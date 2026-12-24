@@ -46,7 +46,10 @@ export function ProgramList({
   return (
     <div className="space-y-4">
       <p className="max-w-3xl text-md text-text">{t("partners.program.intro")}</p>
-      <Button onPress={() => router.push(`${base}/new`)}>{t("partners.program.new")}</Button>
+      <div className="flex items-center gap-4">
+        <Button onPress={() => router.push(`${base}/new`)}>{t("partners.program.new")}</Button>
+        <Link href={`${base}/registrations`}>{t("partners.registration.title")}</Link>
+      </div>
       <Problem result={result} />
       <Table>
         <TableHeader>

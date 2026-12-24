@@ -201,7 +201,7 @@
     "noUsers": "Henüz kimse davet edilmedi.",
     "shut": "Oturum açamaz: iş ortağı ya da program etkin değil veya onun için bir şey kaydedilmedi.",
     "linkHelp": "Bu sunucudan e-posta çıkmıyor. Bu bağlantıyı iş ortağı kişisine siz iletin:",
-    "linkMailed": "Bağlantı e-postayla gönderildi.",
+    "linkMailed": "Bağlantı hazır; sunucu e-posta gönderebildiğinde iletilecek.",
     "status": {
       "invited": "Davet edildi",
       "active": "Etkin",
@@ -213,5 +213,48 @@
       "disable": "Devre dışı bırak",
       "enable": "Etkinleştir"
     }
+  },
+  "review": {
+    "title": "Fırsat kaydının incelenmesi",
+    "conflicts": "Şu kayıtlar bu müşteriye ait olabilir. İş ortağı bunları görmez.",
+    "noConflicts": "Bu müşteriye ait bir kayıt bulunmadı.",
+    "concealed": "Erişiminiz olmayan {count} eşleşme daha var.",
+    "why": {
+      "company": "şirket adı",
+      "email": "e-posta",
+      "phone": "telefon",
+      "domain": "web adresi"
+    },
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "approveTitle": "Fırsat kaydını onayla",
+    "approveHelp": "Bir fırsat oluşturulur ve iş ortağına bağlanır. İş ortağı onayı portalda görür.",
+    "findAccount": "Firma ara",
+    "find": "Ara",
+    "account": "Fırsatın firması",
+    "chooseAccount": "Bir firma seçin",
+    "newAccount": "Yeni firma: {name}",
+    "comment": "Yorum (yalnızca kuruluşunuz görür)",
+    "rejectTitle": "Fırsat kaydını reddet",
+    "rejectHelp": "İş ortağı nedeni portalda görür, yorumunuzu görmez.",
+    "reason": "Neden",
+    "chooseReason": "Bir neden seçin"
+  },
+  "registration": {
+    "title": "Fırsat kaydı ayarları",
+    "checks": "Çakışma sayılanlar",
+    "checksHelp": "Yeni bir kayıt sizin kayıtlarınızla karşılaştırılır. Bulunanları inceleyen kişi görür; iş ortağı yalnızca fırsatın incelendiğini görür.",
+    "check": {
+      "company": "Aynı şirket adı",
+      "email": "Aynı e-posta adresi",
+      "phone": "Aynı telefon numarası",
+      "domain": "Aynı web adresi ya da e-posta alan adı"
+    },
+    "modules": "Nerede aransın",
+    "reviewers": "İnceleyenler",
+    "reviewersHelp": "Yeni kayıtlar onlara bildirilir ve kararı onlar verir; en fazla {count} kişi. İş ortaklarını yöneten herkes de karar verebilir; inceleyen seçilmediği sürece bildirim onlara gider.",
+    "mapping": "Onaylanan kayıt neye dönüşür",
+    "mappingHelp": "Yeni firmanın ve fırsatın her alanı için kaydın hangi alanının kullanılacağını seçin.",
+    "nothing": "Hiçbiri"
   }
 }

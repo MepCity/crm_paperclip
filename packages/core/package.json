@@ -171,6 +171,7 @@
     "./compliance/model": "./src/compliance/model.ts",
     "./partners": "./src/partners/index.ts",
     "./partners/model": "./src/partners/model.ts",
+    "./partners/registration-model": "./src/partners/registration-model.ts",
     "./motivator": "./src/motivator/index.ts",
     "./motivator/model": "./src/motivator/model.ts",
     "./variables": "./src/variables/index.ts",

@@ -1976,3 +1976,17 @@ Observed: the settings pages. The rest follows the public help; guesses are list
 | P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
 | P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
 | P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |
+
+## Phase 2 — Partners
+
+The screens were not seen. The rows follow the public help; ADR 0047 names the guesses.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-PR-01 | Modules Partner Companies, Partner Contacts, Deal Registrations; partner fields in Leads, Accounts and Deals | Done, also for existing organizations | `partners.test.ts`, `access-migration.int.test.ts` |
+| P2-PR-02 | Programs without or with up to three tiers: requirements, periods, benefits, partners active or inactive | Done | `programs.int.test.ts`, `partners/model.test.ts` |
+| P2-PR-03 | Where each partner stands; raise, lower or keep by hand, with history | Done. No automatic change of tiers | `programs.int.test.ts`, `partner-programs.test.tsx` |
+| P2-PR-04 | Partner portal: a group for a program or a tier, five modules, fields hidden, readable or writable, invitations | Done, in the portal customers use. No made modules or fields | `partner-portal.int.test.ts`, `partner-programs.test.tsx` |
+| P2-PR-05 | A partner sees records of its own company only | Done, decided in `portal-select.ts` | `partner-portal.int.test.ts` |
+| P2-PR-06 | Deal registration: conflicts, reviewers, field mapping, approval into a deal, rejection with a reason | Done. Maps to Accounts and Deals only | `registrations.int.test.ts`, `registration-model.test.ts` |
+| P2-PR-07 | Commissions | Not started | — |

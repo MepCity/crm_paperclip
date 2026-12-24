@@ -118,6 +118,8 @@ import {
   PARTNER_CONTACT_FIELD,
   PARTNER_CONTACTS,
   PARTNER_FIELD,
+  REGISTRATION_STATUSES,
+  type RegistrationVerdict,
 } from "../partners";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
@@ -726,6 +728,7 @@ export type FixtureRecordService = RecordService &
       RecordService,
       | "convertQuoteToInvoice"
       | "convertDocument"
+      | "decideRegistration"
       | "conversionTargets"
       | "previewDelete"
       | "priceBooksOf"
@@ -790,6 +793,7 @@ const FIXTURE_SERVICE_SHAPE = {
   convertLead: "call",
   convertQuoteToInvoice: "call",
   convertDocument: "call",
+  decideRegistration: "call",
   conversionTargets: "call",
   priceBooksOf: "call",
   previewLines: "call",
@@ -3771,6 +3775,120 @@ export function createFixtureRecordService(
     );
     return created.id;
   };
+  /**
+   * Decides about a registered deal in one write (ADR 0047): a rejection, or the deal of the
+   * partner with a new or existing account. Who may decide is checked by the caller, which acts
+   * for the organization; what it saw has to be what is decided about.
+   */
+  const decideRegistration = async (
+    id: string,
+    verdict: RegistrationVerdict,
+  ): Promise<{ dealId: string | null }> => {
+    if (!options?.system) throw new ForbiddenError(undefined, "permission_denied");
+    assertModuleWritable(DEAL_REGISTRATIONS);
+    const placeholder = { module: "Accounts", id: "0" };
+    const prepared = async (module: string, input: RecordInput, linked: RecordInput = {}) => {
+      assertModuleWritable(module);
+      const bundle = bundleFor(module);
+      const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
+      const whole = { ...linked, ...normalized };
+      validateInput(whole, false, relaxRequired(bundle, whole), bundle.managedFields);
+      validateReferences(module, normalized);
+      await validateUsers(module, normalized);
+      return normalized;
+    };
+    const approved = "deal" in verdict;
+    const stage = bundleFor("Deals")
+      .metadata.fields.find((field) => field.apiName === "Stage")
+      ?.picklist?.find((option) => option.stage?.category === "Open")?.storedValue;
+    const deal = approved
+      ? await prepared(
+          "Deals",
+          { ...verdict.deal, ...(stage ? { Stage: stage } : {}) },
+          { Account_Name: placeholder },
+        )
+      : null;
+    const account =
+      approved && "create" in verdict.account
+        ? await prepared("Accounts", verdict.account.create)
+        : null;
+    await assertUnlocked(DEAL_REGISTRATIONS, [id], "update");
+    let observed: ObservedWrite[] = [];
+    return observedAtomic(
+      { module: DEAL_REGISTRATIONS, recordId: id, mechanism: "registration" },
+      () => {
+        observed = [];
+        const before = recordFor(DEAL_REGISTRATIONS, id);
+        if (before.fields.Status !== REGISTRATION_STATUSES[0])
+          throw new ConflictError(
+            errorText("registrationDecided", "A decided deal registration can no longer change."),
+          );
+        if (String(before.fields.Modified_Time ?? "") !== verdict.seen)
+          throw new ConflictError(
+            errorText(
+              "registrationChanged",
+              "This deal registration has changed. Look at it again before you decide.",
+            ),
+          );
+        assertWritable(DEAL_REGISTRATIONS, before, "update", {});
+        const partner = {
+          [PARTNER_FIELD]: copy(before.fields[PARTNER_FIELD] ?? null),
+          [PARTNER_CONTACT_FIELD]: copy(before.fields[PARTNER_CONTACT_FIELD] ?? null),
+        };
+        const insert = (module: string, input: RecordInput) => {
+          const { id: made } = insertRecord(module, input as Record<string, FieldValue>);
+          const record = recordFor(module, made);
+          observed.push({ module, kind: "create", record, previous: undefined });
+          const name = record.fields[bundleFor(module).displayNameField];
+          return { module, id: made, ...(typeof name === "string" ? { name } : {}) };
+        };
+        let accountRef: FieldValue = null;
+        let dealRef: ReturnType<typeof insert> | null = null;
+        if (approved && deal) {
+          if ("create" in verdict.account)
+            accountRef = insert("Accounts", { ...account, ...copy(partner) });
+          else {
+            const found = recordFor("Accounts", verdict.account.id);
+            accountRef = {
+              module: "Accounts",
+              id: found.id,
+              name: String(found.fields.Account_Name ?? ""),
+            };
+          }
+          dealRef = insert("Deals", { ...deal, ...copy(partner), Account_Name: accountRef });
+        }
+        const stamp = clock().toISOString();
+        const record: RecordData = {
+          id,
+          fields: {
+            ...copy(before.fields),
+            Status: approved ? "Approved" : "Rejected",
+            Reject_Reason: approved ? null : verdict.reason,
+            Review_Comment: verdict.comment || null,
+            Reviewed_By: ctx.userId,
+            Reviewed_Time: stamp,
+            Registered_Account: accountRef,
+            Registered_Deal: dealRef,
+            Modified_By: ctx.userId,
+            Modified_Time: stamp,
+          },
+        };
+        moduleStore(DEAL_REGISTRATIONS).records.set(id, record);
+        observed.push({
+          module: DEAL_REGISTRATIONS,
+          kind: "edit",
+          record,
+          previous: copy(before),
+        });
+        return { dealId: dealRef?.id ?? null };
+      },
+      () =>
+        observed.map((write) => ({
+          ...write,
+          record: copy(resolveRead(write.module, write.record, clock(), false)),
+        })),
+    );
+  };
   const submissionPayload = (options?: RecordWriteOptions) =>
     options?.webformSubmission ? { payload: { webform: options.webformSubmission.formName } } : {};
   const portalDenied = () =>
@@ -3902,6 +4020,7 @@ export function createFixtureRecordService(
     convertLead,
     convertQuoteToInvoice: (id) => convertDocument("Quotes", id, "Invoices"),
     convertDocument,
+    decideRegistration,
     async conversionTargets(source, id) {
       assertWebformCanRead();
       const acc = await accessFor();

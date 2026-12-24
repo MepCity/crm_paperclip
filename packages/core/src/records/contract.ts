@@ -22,6 +22,7 @@ import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { LineItemTotals } from "./line-items";
 import type { LinkedList } from "./multi-lookup";
+import type { RegistrationVerdict } from "./partners";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { RecordRuleScore } from "./scoring";
@@ -668,6 +669,11 @@ export interface RecordService {
     target: ConversionTarget,
     options?: RecordWriteOptions,
   ): Promise<RecordId>;
+  /** Rejects a registered deal, or makes the deal of the partner; for the organization only. */
+  decideRegistration?(
+    id: RecordId,
+    verdict: RegistrationVerdict,
+  ): Promise<{ dealId: RecordId | null }>;
   /** What the document may still be converted to; empty once it has been. */
   conversionTargets?(source: ConvertibleModule, id: RecordId): Promise<readonly ConversionTarget[]>;
   /** The active price books a line of this product may use, with its list price. */

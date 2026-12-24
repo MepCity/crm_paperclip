@@ -1,5 +1,6 @@
 import { type OrgContext, parseEnv, readBoundedBody, systemOrgContext, withOrg } from "@crm/core";
 import { InMemoryJobQueue } from "@crm/core/jobs";
+import { registrationObserver } from "@crm/core/partners";
 import {
   checkPortalCsrf,
   clearPortalCookie,
@@ -104,7 +105,10 @@ export async function stagingPortalLink(
   );
   const mail = [...getPortalMailer().outbox.values()]
     .filter(
-      (one) => one.orgId === ctx.orgId && one.to.toLowerCase() === identity?.email.toLowerCase(),
+      (one) =>
+        one.kind !== "registration" &&
+        one.orgId === ctx.orgId &&
+        one.to.toLowerCase() === identity?.email.toLowerCase(),
     )
     .at(-1);
   return mail
@@ -128,6 +132,7 @@ export function getPortalData(): PortalDataService {
         portalContactDeleteObserver(ctx),
         getAutomation().observer(ctx),
         signalWriteObserver(ctx, getSignals().raise, { portal: true }),
+        registrationObserver(ctx, { portal: true }),
       ),
     assignOwner: (orgId, module, ruleId, fields) =>
       assignOwner(systemOrgContext(orgId), module, ruleId, fields),

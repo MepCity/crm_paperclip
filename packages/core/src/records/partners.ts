@@ -1,4 +1,4 @@
-import type { FieldValue } from "./contract";
+import type { FieldValue, RecordInput } from "./contract";
 import { isJsonObject } from "./json";
 
 /** Partner companies, their people and the deals they register (ADR 0047). Client-safe. */
@@ -37,6 +37,12 @@ export const REJECT_REASONS = [
   "Other",
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
+
+/** What a reviewer decided; `seen` is the last change they had looked at. */
+export type RegistrationVerdict = { seen: string; comment: string } & (
+  | { reason: RejectReason }
+  | { account: { id: string } | { create: RecordInput }; deal: RecordInput }
+);
 
 /** Written by the decision of a reviewer alone, never by a form, a file or a rule. */
 export const REGISTRATION_DECISION_FIELDS = [

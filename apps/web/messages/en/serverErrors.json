@@ -743,7 +743,8 @@
     "partnerInProgram": "A partner company can be in one program only.",
     "partnerTierChanged": "The tier of this partner has changed. Look again.",
     "partnerNoPortal": "The company of this contact is not an active partner of a program with a portal.",
-    "partnerPortalMissing": "Create the portal first."
+    "partnerPortalMissing": "Create the portal first.",
+    "registrationChanged": "This deal registration has changed. Look at it again before you decide."
   },
   "0": "The file of this export is not kept any more."
 }
