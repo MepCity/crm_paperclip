@@ -10,6 +10,7 @@ import type {
   ReportInput,
   ReportUserState,
 } from "./types";
+import { readyReportId } from "./types";
 
 /** Unit-test twin only. Never compose this repository into a product store. */
 export function createMemoryDefinitionRepository(): DefinitionRepository {
@@ -63,6 +64,7 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
           updatedBy: ctx.userId,
           createdAt: now,
           updatedAt: now,
+          ...readyReportId(key),
         };
       else if (family === "assignment_shells")
         row = {

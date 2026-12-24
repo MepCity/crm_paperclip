@@ -6,6 +6,7 @@ import type {
   ReportDefinition,
   ReportInput,
 } from "../../core/src/definitions/types";
+import { readyReportId } from "../../core/src/definitions/types";
 import type { OrgContext } from "../../core/src/tenancy/types";
 import type { createTenantDatabase, OrgTransaction } from "./tenancy";
 
@@ -67,6 +68,7 @@ function project(family: DefinitionFamily, r: Record<string, unknown>): Definiti
     updatedBy: String(r.updated_by),
     createdAt: stamp(r.created_at),
     updatedAt: stamp(r.updated_at),
+    ...readyReportId(r.idempotency_key),
   };
 }
 /** Deleted reports stay in the table so that they can be restored. */
@@ -114,57 +116,67 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
         ).rows[0];
         return row ? project(family, row) : null;
       }),
-    create: (ctx, family, input, key) =>
-      run(ctx, async (tx) => {
-        const name = table(family);
-        // Read committed retry: ON CONFLICT waits for a concurrent insert; the next
-        // statement receives a fresh snapshot and reads its committed original row.
-        const existing = async () =>
-          (
-            await tx.query(
-              `select * from ${name} where organization_id=$1 and idempotency_key=$2`,
-              [ctx.orgId, key],
-            )
-          ).rows[0];
-        const previous = await existing();
-        if (previous) return project(family, previous);
-        let columns: string;
-        let values: unknown[];
-        if (family === "report_definitions") {
-          const r = input as ReportInput;
-          columns =
-            "name,description,module,columns,criteria,grouping,aggregates,sort,folder,related,created_by,updated_by";
-          values = [
-            r.name,
-            r.description,
-            r.module,
-            JSON.stringify(r.columns),
-            r.criteria === null ? null : JSON.stringify(r.criteria),
-            JSON.stringify(r.grouping),
-            JSON.stringify(r.aggregates),
-            r.sort === null ? null : JSON.stringify(r.sort),
-            r.folder,
-            JSON.stringify(r.related ?? []),
-            ctx.userId,
-            ctx.userId,
-          ];
-        } else if (family === "assignment_shells") {
-          const r = input as { name: string; description: string; module: string };
-          columns = "name,description,module";
-          values = [r.name, r.description, r.module];
-        } else {
-          const r = input as { displayName: string; address: string };
-          columns = "display_name,address_normalized,created_by";
-          values = [r.displayName, r.address, ctx.userId];
-        }
-        const parameters = values.map((_, i) => `$${i + 3}`).join(",");
-        const result = await tx.query(
-          `insert into ${name} (organization_id,idempotency_key,${columns}) values ($1,$2,${parameters}) on conflict (organization_id,idempotency_key) do nothing returning *`,
-          [ctx.orgId, key, ...values],
-        );
-        const row = result.rows[0] ?? (await existing());
-        return row ? project(family, row) : reject("unavailable");
-      }),
+    create: async (ctx, family, input, key) => {
+      const insert = () =>
+        run(ctx, async (tx) => {
+          const name = table(family);
+          // Read committed retry: ON CONFLICT waits for a concurrent insert; the next
+          // statement receives a fresh snapshot and reads its committed original row.
+          const existing = async () =>
+            (
+              await tx.query(
+                `select * from ${name} where organization_id=$1 and idempotency_key=$2`,
+                [ctx.orgId, key],
+              )
+            ).rows[0];
+          const previous = await existing();
+          if (previous) return project(family, previous);
+          let columns: string;
+          let values: unknown[];
+          if (family === "report_definitions") {
+            const r = input as ReportInput;
+            columns =
+              "name,description,module,columns,criteria,grouping,aggregates,sort,folder,related,created_by,updated_by";
+            values = [
+              r.name,
+              r.description,
+              r.module,
+              JSON.stringify(r.columns),
+              r.criteria === null ? null : JSON.stringify(r.criteria),
+              JSON.stringify(r.grouping),
+              JSON.stringify(r.aggregates),
+              r.sort === null ? null : JSON.stringify(r.sort),
+              r.folder,
+              JSON.stringify(r.related ?? []),
+              ctx.userId,
+              ctx.userId,
+            ];
+          } else if (family === "assignment_shells") {
+            const r = input as { name: string; description: string; module: string };
+            columns = "name,description,module";
+            values = [r.name, r.description, r.module];
+          } else {
+            const r = input as { displayName: string; address: string };
+            columns = "display_name,address_normalized,created_by";
+            values = [r.displayName, r.address, ctx.userId];
+          }
+          const parameters = values.map((_, i) => `$${i + 3}`).join(",");
+          const result = await tx.query(
+            `insert into ${name} (organization_id,idempotency_key,${columns}) values ($1,$2,${parameters}) on conflict (organization_id,idempotency_key) do nothing returning *`,
+            [ctx.orgId, key, ...values],
+          );
+          const row = result.rows[0] ?? (await existing());
+          return row ? project(family, row) : reject("unavailable");
+        });
+      try {
+        return await insert();
+      } catch (error) {
+        // Of two equal attempts at once, the second may meet the name before the key. A second
+        // look then finds what the first one stored; a foreign name is refused again.
+        if ((error as { definitionCode?: unknown })?.definitionCode !== "conflict") throw error;
+        return insert();
+      }
+    },
     updateReport: (ctx, input, revision) =>
       run(ctx, async (tx) => {
         const result = await tx.query(

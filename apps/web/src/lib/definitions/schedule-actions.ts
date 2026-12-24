@@ -26,8 +26,7 @@ async function guarded<T>(
   try {
     await permission;
     const item = (await listReportItems(ctx)).find((row) => row.id === reportId && !row.deleted);
-    if (!item || item.systemFolder !== null || !item.canManage)
-      return { ok: false, error: { code: "not_found" } };
+    if (!item || item.ready || !item.canManage) return { ok: false, error: { code: "not_found" } };
     return { ok: true, value: await work() };
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: { code: "forbidden" } };

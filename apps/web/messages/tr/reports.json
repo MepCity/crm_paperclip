@@ -27,7 +27,7 @@
   "addFavorite": "{name} raporunu favorilere ekle",
   "removeFavorite": "{name} raporunu favorilerden çıkar",
   "deleteTitle": "Raporu Sil",
-  "deleteText": "\"{name}\" silinsin mi? Son Silinenler bölümünden geri yükleyebilirsiniz.",
+  "deleteText": "\"{name}\" silinsin mi? Kısa Süre Önce Silinen klasöründen geri yükleyebilirsiniz.",
   "actionError": "Değişiklik kaydedilemedi. Tekrar deneyin.",
   "nameTaken": "Bu adda bir rapor zaten var.",
   "forbidden": "Bu işlem için yetkiniz yok.",
@@ -340,5 +340,10 @@
   "run": "Çalıştır",
   "showFolder": "Çevreleyen Klasörü Göster",
   "manageFolders": "Klasörleri Yönet",
-  "moveFolder": "Taşı: {name} (yukarı ve aşağı ok tuşları)"
+  "moveFolder": "Taşı: {name} (yukarı ve aşağı ok tuşları)",
+  "selected": "{count} rapor seçildi",
+  "clearSelection": "Temizle",
+  "moveTo": "Klasöre Taşı",
+  "select": "{name} raporunu seç",
+  "deleteManyText": "{count} rapor silinsin mi? Kısa Süre Önce Silinen klasöründen geri yükleyebilirsiniz."
 }

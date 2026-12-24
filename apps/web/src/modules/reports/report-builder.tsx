@@ -100,7 +100,7 @@ export function ReportBuilder({
 }: {
   module: string;
   actions: ReportBuilderActions;
-  initial?: ReportDefinition;
+  initial?: ReportInput & Pick<ReportDefinition, "id" | "revision">;
   /** Folder names already in use. */
   folders?: readonly string[];
   onCancel(): void;

@@ -1,4 +1,5 @@
 import type {
+  ChangedReadyReport,
   ReportChart,
   ReportDefinition,
   ReportInput,
@@ -39,7 +40,15 @@ import type {
   ReportNote,
   ReportResult,
 } from "./port";
-import { isCloneable, isFixed, READY_MADE_REPORTS, type ReadyMadeReport } from "./ready-made";
+import {
+  deliveredReport,
+  isCloneable,
+  isFixed,
+  READY_MADE_REPORTS,
+  type ReadyMadeReport,
+  readyTexts,
+  systemFolderOf,
+} from "./ready-made";
 
 /** Rows sent to the screen. Counts, groups and totals always cover every record. */
 export const SCREEN_ROWS = 2000;
@@ -344,6 +353,10 @@ export interface ReportViewer {
   canManage: boolean;
 }
 
+const folderOf = (folder: string) => {
+  const systemFolder = systemFolderOf(folder);
+  return { folder: systemFolder ? "" : folder, systemFolder };
+};
 /** The list as one person sees it, with their favourites and last views. */
 export function listItems(
   saved: readonly ReportDefinition[],
@@ -352,6 +365,8 @@ export function listItems(
   names: ReadonlyMap<string, string>,
   viewer: ReportViewer,
   canViewModule: (module: string) => boolean,
+  /** The ready-made reports somebody changed, moved or deleted. */
+  changed: readonly ChangedReadyReport[] = [],
   /** Whether what a ready-made report needs is there. */
   has: (need: NonNullable<ReadyMadeReport["needs"]>) => boolean = () => false,
 ): ReportListItem[] {
@@ -365,8 +380,7 @@ export function listItems(
     id: definition.id,
     name: definition.name,
     description: definition.description,
-    folder: definition.folder,
-    systemFolder: null,
+    ...folderOf(definition.folder),
     module: definition.module,
     createdBy: {
       id: definition.createdBy,
@@ -375,31 +389,40 @@ export function listItems(
     ...personal(definition.id),
     deleted: removed,
     canManage: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
+    canEdit: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
     canClone: viewer.canManage && !removed,
     canChart:
       !removed && viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
   });
+  const changes = new Map(changed.map((change) => [change.definition.readyId, change]));
+  const manages = viewer.canManage && viewer.admin;
   return [
     ...saved.filter(open).map((definition) => own(definition, false)),
     ...deleted.filter(open).map((definition) => own(definition, true)),
-    ...READY_MADE_REPORTS.filter(
-      (report) => open(report.input) && (!report.needs || has(report.needs)),
-    ).map(
-      (report): ReportListItem => ({
-        id: report.id,
-        name: report.input.name,
-        description: report.input.description,
-        folder: "",
-        systemFolder: report.systemFolder,
-        module: report.input.module,
-        createdBy: null,
-        ...personal(report.id),
-        deleted: false,
-        canManage: false,
-        canClone: viewer.canManage && isCloneable(report),
-        canChart: viewer.canManage && viewer.admin && !isFixed(report),
-        ...(report.offList ? { offList: true } : {}),
-      }),
-    ),
+    ...READY_MADE_REPORTS.flatMap((report): ReportListItem[] => {
+      const { definition, deleted: removed = false } = changes.get(report.id) ?? {};
+      const input = definition ?? deliveredReport(report);
+      if (!open(input) || (report.needs && !has(report.needs))) return [];
+      if (removed && !manages) return [];
+      const ready = readyTexts(report.id, input);
+      return [
+        {
+          id: report.id,
+          name: input.name,
+          description: input.description,
+          ...folderOf(input.folder),
+          ...(ready ? { ready } : {}),
+          module: input.module,
+          createdBy: null,
+          ...personal(report.id),
+          deleted: removed,
+          canManage: manages,
+          canEdit: manages && isCloneable(report),
+          canClone: viewer.canManage && !removed && isCloneable(report),
+          canChart: manages && !removed && !isFixed(report),
+          ...(report.offList ? { offList: true } : {}),
+        },
+      ];
+    }),
   ];
 }

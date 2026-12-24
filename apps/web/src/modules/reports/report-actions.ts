@@ -52,6 +52,8 @@ export interface ReportItemActions {
   saveChart(id: string, chart: ReportChart | null): Promise<DefinitionResult<null>>;
   favorite(id: string, favorite: boolean): Promise<DefinitionResult<null>>;
   viewed(id: string): Promise<DefinitionResult<null>>;
+  /** Into a folder by its stored name. */
+  move(id: string, folder: string): Promise<DefinitionResult<null>>;
   remove(id: string): Promise<DefinitionResult<null>>;
   restore(id: string): Promise<DefinitionResult<ReportDefinition>>;
   clone(id: string, name: string): Promise<DefinitionResult<ReportDefinition>>;

@@ -4,7 +4,7 @@ import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { componentTitle } from "@/modules/analytics/labels";
 import { READY_TITLES } from "@/modules/analytics/ready-made";
-import { currentReportId } from "@/modules/reports/ready-made";
+import { currentReportId, readyTexts } from "@/modules/reports/ready-made";
 import { reportTitle } from "@/modules/reports/report-paths";
 import type { HomeResult } from "./port";
 
@@ -36,14 +36,11 @@ export function homeComponentTitle(
     return t(`homePages.lists.${component.id as ReadyList}`);
   if (result?.state === "records") return display.getNamedLabel(result.name, !result.systemDefined);
   if (result?.state === "kiosk") return result.title;
-  if (component.kind === "report" && result?.state === "report")
-    return reportTitle(
-      {
-        id: currentReportId(component.reportId),
-        name: result.table.name,
-        systemFolder: result.table.systemReport ? "deal" : null,
-      },
-      t,
-    );
+  if (component.kind === "report" && result?.state === "report") {
+    const { table } = result;
+    const id = currentReportId(component.reportId);
+    const ready = table.systemReport ? readyTexts(id, table) : undefined;
+    return reportTitle({ id, name: table.name, ...(ready ? { ready } : {}) }, t);
+  }
   return t(`homePages.kinds.${component.kind}`);
 }

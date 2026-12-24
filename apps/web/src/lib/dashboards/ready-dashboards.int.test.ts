@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { listReportItems, runStoredReport } from "@/lib/definitions/reports";
 import { getRecordService } from "@/lib/records";
 import type { ComponentResult } from "@/modules/analytics/port";
-import { READY_DASHBOARDS } from "@/modules/analytics/ready-made";
+import { GALLERY, READY_DASHBOARDS } from "@/modules/analytics/ready-made";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
 import { runComponents } from "./dashboards";
 
@@ -182,6 +182,40 @@ describe("ready-made numbers at the turn of the year", () => {
           ...over,
         },
       });
+    // Both leads of the new year become contacts; what each of them bought belongs to somebody.
+    const known = await getRecordService(admin).readAll("Leads", { fields: ["Last_Name"] });
+    const isNew = ({ fields }: (typeof known)[number]) =>
+      [NEW, NOW].includes(String(fields.Last_Name));
+    const leads = known.filter(isNew);
+    expect(leads).toHaveLength(2);
+    for (const [index, { id, fields }] of leads.entries()) {
+      const over = fields.Last_Name === NEW ? mine : {};
+      const { contactId } = await getRecordService(admin).convertLead(id, {
+        account: { create: { Account_Name: `Account ${index}`, ...over } },
+        contact: { create: { Last_Name: `Contact ${index}`, ...over } },
+      });
+      for (const [Stage, owner] of [
+        ["Closed Won", {}],
+        ["Qualification", mine],
+        ...(fields.Last_Name === NEW ? [["Closed Won", mine] as const] : []),
+      ] as const)
+        await create(NOW, "Deals", {
+          ...{ Deal_Name: `${Stage} ${index}`, Stage, Closing_Date: "2027-01-05", Amount: 11 },
+          Contact_Name: { module: "Contacts", id: contactId },
+          Account_Name: { module: "Accounts", id: account.id },
+          ...owner,
+        });
+      await create(NOW, "Notes", {
+        Note_Content: "Called",
+        Parent_Id: { module: "Contacts", id: contactId },
+      });
+    }
+    for (const lead of known.filter((item) => !isNew(item)).slice(0, 3))
+      await create(NOW, "Campaign_Members", {
+        Campaign: { module: "Campaigns", id: campaign.id },
+        Lead: { module: "Leads", id: lead.id },
+        Member_Status: "Planned",
+      });
     vi.setSystemTime(new Date(NOW));
   });
   afterAll(async () => {
@@ -193,9 +227,9 @@ describe("ready-made numbers at the turn of the year", () => {
   });
 
   const part = (id: string): DashboardComponent => {
-    const found = READY_DASHBOARDS.flatMap(({ input }) => [...input.components]).find(
-      (item) => item.id === id,
-    );
+    const found = [...READY_DASHBOARDS.map(({ input }) => input), ...GALLERY]
+      .flatMap(({ components }) => [...components])
+      .find((item) => item.id === id);
     if (!found) throw new Error(`No component ${id}`);
     return found;
   };
@@ -228,6 +262,7 @@ describe("ready-made numbers at the turn of the year", () => {
   const YEAR = ["2027-01-01", "2027-12-31"] as const;
   const WON = "f->>'Stage' = 'Closed Won'";
   const LOST = "f->>'Stage' = 'Closed Lost'";
+  const UNCONVERTED = "f->>'Converted__s' IS DISTINCT FROM 'true'";
   const OPEN = "f->>'Stage' = 'Qualification'";
 
   const NUMBERS: readonly [string, string, string | null, string, string?][] = [
@@ -301,7 +336,10 @@ describe("ready-made numbers at the turn of the year", () => {
     ],
     ["amountByStage", "Deals", "Amount", "f->>'Stage'", "true"],
     ["callsByPurpose", "Calls", null, "f->>'Call_Purpose'", "true"],
-    ["campaignsByRevenue", "Deals", "Amount", "f->'Campaign_Source'->>'id'", WON],
+    [
+      ...(["campaignsByRevenue", "Deals", "Amount", "f->'Campaign_Source'->>'id'"] as const),
+      "f->'Campaign_Source'->>'id' IS NOT NULL",
+    ],
   ] as const)("%s has the groups of the database", async (id, module, amount, key, where) => {
     const { rows } = await pool.query(
       `${FOUND} SELECT DISTINCT ${key} AS key FROM found WHERE ${owned} AND ${where}`,
@@ -320,6 +358,146 @@ describe("ready-made numbers at the turn of the year", () => {
     }
   });
 
+  it("follows leads to contacts and to customers like the database", async () => {
+    for (const ctx of [admin, seller]) {
+      const { rows } = await pool.query(
+        `WITH r AS (
+          SELECT module, coalesce(data->'record'->>'id', data->>'id') AS id,
+            coalesce(data->'record'->'fields', data->'fields') AS f
+          FROM record_store_entries WHERE organization_id = $1 AND kind = 'record'),
+        seen AS (SELECT * FROM r
+          WHERE $2::text IS NULL OR f->>'Owner' = $2 OR f->'Owner'->>'id' = $2)
+        SELECT l.f->>'Lead_Source' AS source, count(DISTINCT l.id)::int AS leads,
+          count(DISTINCT l.id) FILTER (WHERE c.id IS NOT NULL)::int AS contacts,
+          count(DISTINCT l.id) FILTER (WHERE d.id IS NOT NULL)::int AS customers
+        FROM seen l
+        LEFT JOIN seen c ON c.module = 'Contacts' AND c.id = l.f->'Converted_Contact'->>'id'
+        LEFT JOIN seen d ON d.module = 'Deals' AND d.f->'Contact_Name'->>'id' = c.id
+          AND d.f->>'Stage' = 'Closed Won'
+        WHERE l.module = 'Leads'
+          AND ((l.f->>'Created_Time')::timestamptz AT TIME ZONE 'Europe/Istanbul')::date
+            BETWEEN '2027-01-01' AND '2027-12-31'
+        GROUP BY 1`,
+        [ctx.orgId, ctx === seller ? ctx.userId : null],
+      );
+      const result = await compute(ctx, "salesFunnel");
+      if (result.state !== "conversion") throw new Error(JSON.stringify(result));
+      const expected = rows.map((row) => [row.source, row.leads, row.contacts, row.customers]);
+      expect(result.rows.map(({ key, counts }) => [key, ...counts]).sort()).toEqual(
+        expected.sort(),
+      );
+      expect(result.totals[2]).toBeGreaterThan(0);
+    }
+    const own = await compute(seller, "salesFunnel");
+    const all = await compute(admin, "salesFunnel");
+    expect(own).not.toMatchObject({ totals: (all as { totals: unknown }).totals });
+  });
+
+  it.each([
+    ["monthlyLeadsBySource", "Leads", null, "true"],
+    ["monthlyLeadsByOwner", "Leads", null, "true"],
+    ["leadStatusByOwner", "Leads", null, "true"],
+    ["stageAmountByUsers", "Deals", "Amount", "true"],
+    ["openAmountByClosing", "Deals", "Amount", OPEN],
+    ["monthlyRevenueByUsers", "Deals", "Amount", WON],
+    ["monthlyAccountsByOwner", "Accounts", null, "true"],
+    ["callPurposeByUsers", "Calls", null, "true"],
+    ["campaignsByType", "Campaigns", null, "true"],
+  ] as const)("%s has every cell of the database", async (id, module, amount, where) => {
+    // The definition names both groupings; the database groups by the same two fields.
+    const { grouping, breakdown } = part(id);
+    if (!grouping || !breakdown) throw new Error("Two groupings expected");
+    const key = ({ field, unit }: typeof grouping) =>
+      unit === "month"
+        ? field.endsWith("_Time")
+          ? `to_char((f->>'${field}')::timestamptz AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-01')`
+          : `to_char((f->>'${field}')::date, 'YYYY-MM-01')`
+        : `coalesce(f->'${field}'->>'id', f->>'${field}')`;
+    for (const ctx of [admin, seller]) {
+      const { rows } = await pool.query(
+        `${FOUND} SELECT ${key(grouping)} AS a, ${key(breakdown)} AS b, count(*)::int AS count, ${
+          amount
+            ? `coalesce(sum(round((f->>'${amount}')::numeric * coalesce((f->>'Exchange_Rate')::numeric, 1), 2)), 0)::float8`
+            : "count(*)::int"
+        } AS amount FROM found WHERE ${owned} AND ${where} GROUP BY 1, 2`,
+        [ctx.orgId, ctx === seller ? ctx.userId : null, module],
+      );
+      const result = await compute(ctx, id);
+      if (result.state !== "cohort") throw new Error(JSON.stringify(result));
+      const cells = result.rows.flatMap((row) =>
+        row.cells.flatMap((cell, index) =>
+          cell?.count
+            ? [[row.key, result.columns[index]?.key ?? null, cell.count, cell.amount ?? 0]]
+            : [],
+        ),
+      );
+      const text = (list: unknown[][]) => list.map((item) => JSON.stringify(item)).sort();
+      expect(text(cells)).toEqual(text(rows.map((row) => [row.a, row.b, row.count, row.amount])));
+      if (ctx === admin) expect(rows.length).toBeGreaterThan(0);
+    }
+    if (amount) expect(await compute(masked, id)).toMatchObject({ state: "unavailable" });
+  });
+
+  it("counts the other new components like the database", async () => {
+    // The current month is the last of six.
+    const months = await compute(admin, "salesLastSixMonths");
+    if (months.state !== "monitor") throw new Error(JSON.stringify(months));
+    expect([months.months.at(0), months.months.at(-1), months.months.length]).toEqual([
+      ...["2026-08-01", "2027-01-01"],
+      6,
+    ]);
+    for (const [index, line] of months.lines.entries())
+      for (const [at, month] of months.months.entries()) {
+        const row = part("salesLastSixMonths").rows[index];
+        if (!row) throw new Error("No line");
+        const { criteria, module, measure, dateField } = row;
+        const cast = dateField.endsWith("_Time")
+          ? "timestamptz AT TIME ZONE 'Europe/Istanbul'"
+          : "date";
+        const found = await bySql(
+          admin,
+          module,
+          measure.function === "sum" ? measure.field : null,
+          `${!criteria ? "true" : row.title === "openAmount" ? OPEN : WON}
+            AND to_char((f->>'${dateField}')::${cast}, 'YYYY-MM-01') = '${month}'`,
+        );
+        expect(line.amounts[at] ?? 0).toBe(found.amount ?? 0);
+      }
+    for (const [id, module, amount, where] of [
+      ["untouchedLeads", "Leads", null, "f->>'Last_Activity_Time' IS NULL"],
+      ["untouchedDeals", "Deals", null, `${OPEN} AND f->>'Last_Activity_Time' IS NULL`],
+      ["topDealsWon", "Deals", "Amount", WON],
+      ["openDealsByAmount", "Deals", "Amount", OPEN],
+      ["amountByDealSource", "Deals", "Amount", "true"],
+      ["checkInsThisYear", "Events", null, "f->>'Check_In_Time' IS NOT NULL"],
+    ] as const)
+      for (const ctx of [admin, seller]) {
+        const { count, amount: sum } = await bySql(ctx, module, amount, where);
+        expect(await compute(ctx, id), id).toMatchObject({ state: "ready", count, amount: sum });
+      }
+    // Every lead stands once per campaign it is in, and once if it is in none.
+    const { rows } = await pool.query(
+      `WITH r AS (
+        SELECT module, coalesce(data->'record'->>'id', data->>'id') AS id,
+          coalesce(data->'record'->'fields', data->'fields') AS f
+        FROM record_store_entries WHERE organization_id = $1 AND kind = 'record')
+      SELECT m.f->'Campaign'->>'id' AS key, count(*)::int AS count
+      FROM r l LEFT JOIN r m ON m.module = 'Campaign_Members' AND m.f->'Lead'->>'id' = l.id
+      WHERE l.module = 'Leads' GROUP BY 1`,
+      [admin.orgId],
+    );
+    const result = await compute(admin, "campaignsByLeads");
+    if (result.state !== "ready") throw new Error(JSON.stringify(result));
+    expect(result.points.map(({ key, count }) => [key, count]).sort()).toEqual(
+      rows.map(({ key, count }) => [key, count]).sort(),
+    );
+    expect(rows).toHaveLength(2);
+    // Notes stand under the day they were written, with what belongs to somebody else left out.
+    const notes = await compute(admin, "notesCreatedTrend");
+    if (notes.state !== "ready") throw new Error(JSON.stringify(notes));
+    expect(notes.points.reduce((sum, point) => sum + (point.amount ?? 0), 0)).toBe(2);
+  });
+
   it("tells nobody an amount that is masked for them", async () => {
     for (const id of ["revenueThisMonth", "lostRevenue", "revenueByUsers", "amountByStage"])
       expect(await compute(masked, id)).toMatchObject({ state: "unavailable" });
@@ -328,20 +506,26 @@ describe("ready-made numbers at the turn of the year", () => {
   });
 
   it("computes every ready-made dashboard and report without a single record", async () => {
-    for (const { input } of READY_DASHBOARDS) {
-      const { results } = await runComponents(empty, input.components, null);
-      for (const result of results) expect(result.state).not.toBe("unavailable");
+    for (const { components } of [...READY_DASHBOARDS.map(({ input }) => input), ...GALLERY]) {
+      const { results } = await runComponents(empty, components, null);
+      const missing = results.filter(({ state }) => state === "unavailable");
+      expect(missing.map(({ id }) => id)).toEqual(
+        components.filter(({ pending }) => pending).map(({ id }) => id),
+      );
     }
     // Those of an app wait until it is installed.
-    const listed = (await listReportItems(empty)).filter(({ systemFolder }) => systemFolder);
+    const listed = (await listReportItems(empty)).filter(({ ready }) => ready);
     expect(listed.length).toBeGreaterThan(60);
     for (const { id } of listed)
       expect(await runStoredReport(empty, id), id).toMatchObject({ rowCount: 0 });
   });
 
   const REPORTS: readonly [string, string, string][] = [
-    ["Today's Leads", "Leads", moment("Created_Time", "2027-01-01", "2027-01-01")],
-    ["Leads by Source", "Leads", "true"],
+    [
+      ...(["Today's Leads", "Leads"] as const),
+      `${UNCONVERTED} AND ${moment("Created_Time", "2027-01-01", "2027-01-01")}`,
+    ],
+    ["Leads by Source", "Leads", UNCONVERTED],
     ["Today's Sales", "Deals", `${WON} AND ${day("Closing_Date", "2027-01-01", "2027-01-01")}`],
     ["This Month Sales", "Deals", `${WON} AND ${day("Closing_Date", ...JANUARY)}`],
     ["Sales by Lead Source", "Deals", WON],

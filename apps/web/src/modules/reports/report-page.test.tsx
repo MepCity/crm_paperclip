@@ -355,9 +355,9 @@ describe("menu of a report", () => {
   it("offers what this person may do and is plain about mail that cannot be sent", async () => {
     const id = await save();
     let user = await open(id);
-    expect(screen.getByRole("link", { name: "Edit" }).getAttribute("href")).toContain(`${id}/edit`);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(entries()).toEqual([
+      "Edit",
       "Clone",
       "Excel, as shown",
       "CSV, as shown",
@@ -371,20 +371,20 @@ describe("menu of a report", () => {
     expect((await screen.findByText(/No mail account is connected/)).textContent).toContain(
       "nothing was sent",
     );
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("menuitem", { name: "Clone" }));
     await waitFor(() => expect(assign).toHaveBeenCalledOnce());
 
     // Somebody else's report can be copied and exported, not changed.
     backend().signInAs("member");
     user = await open(id, "tr");
-    expect(screen.queryByRole("link", { name: "Düzenle" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Diğer" }));
+    await user.click(screen.getByRole("button", { name: "Düzenle" }));
     expect(entries()).toContain("E-posta Gönder");
     expect(entries()).not.toContain("Sil");
+    expect(entries()).not.toContain("Düzenle");
     backend().feature.manage = false;
     backend().feature.export = false;
     await open(id);
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });

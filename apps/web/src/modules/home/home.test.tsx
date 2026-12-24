@@ -187,17 +187,27 @@ describe("the home page of a person", () => {
       ...{ width: 6, height: 3 },
     };
     const table = {
-      ...{ id: "sample-report-61", name: "Stored name", description: "", module: "Calls" },
+      ...{
+        id: "sample-report-61",
+        name: "Email and Activities Analytics Report",
+        description: "",
+        module: "Calls",
+      },
       ...{ relations: [], systemReport: true, fixed: true, columns: [], grouping: [] },
       ...{ aggregates: [], rows: [], rowCount: 0, groups: [], totals: [], ownerNames: {} },
       ...{ currency: null, timeZone: "UTC", notes: [], chart: null },
       updatedAt: "2026-12-01T00:00:00.000Z",
     };
     results = { old: { state: "report", table } };
-    show(home({ current: { id: "built", components: [report] } }));
+    show(home({ current: { id: "built", components: [report] } }), "tr");
     expect(
-      await screen.findByRole("region", { name: "Email and Activities Analytics Report" }),
+      await screen.findByRole("region", { name: "E-posta ve Faaliyetler Analitik Raporu" }),
     ).toBeTruthy();
+    // A name somebody gave it stands in every language.
+    cleanup();
+    results = { old: { state: "report", table: { ...table, name: "Our mails" } } };
+    show(home({ current: { id: "built", components: [report] } }), "tr");
+    expect(await screen.findByRole("region", { name: "Our mails" })).toBeTruthy();
   });
 
   it("lets people arrange their own page", async () => {

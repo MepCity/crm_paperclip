@@ -38,6 +38,15 @@ const definitionError = (error: unknown) =>
         : "unavailable"
       : "unavailable";
 
+/** The ready-made report of this id as delivered; null for a saved one. */
+async function readyMade(id: string) {
+  const { deliveredReport, isCloneable, READY_MADE_REPORTS } = await import(
+    "@/modules/reports/ready-made"
+  );
+  const report = READY_MADE_REPORTS.find((item) => item.id === id);
+  return report && { id, builtIn: deliveredReport(report), cloneable: isCloneable(report) };
+}
+
 export async function saveReport(
   orgSlug: string,
   input: ReportInput,
@@ -54,13 +63,14 @@ export async function saveReport(
     const valid = await validateReportDefinition(definitionMetadata(), ctx, input);
     if (!(await mayStoreReport(ctx, valid, "id" in options ? options.id : undefined)))
       return forbidden;
-    return "id" in options
-      ? await reports.update(
-          ctx,
-          { ...input, id: options.id },
-          { expectedRevision: options.expectedRevision },
-        )
-      : await reports.create(ctx, input, options);
+    if (!("id" in options)) return await reports.create(ctx, input, options);
+    const { id, expectedRevision } = options;
+    const ready = await readyMade(id);
+    if (!ready) return await reports.update(ctx, { ...input, id }, { expectedRevision });
+    // Only what stored conditions can express: the rest of such a report would be lost.
+    if (!ready.cloneable || valid.module !== ready.builtIn.module)
+      return { ok: false, error: { code: "validation" } };
+    return await reports.changeReady(ctx, ready, { input, expectedRevision });
   } catch (error) {
     return { ok: false, error: { code: definitionError(error) } };
   }
@@ -305,7 +315,12 @@ export async function deleteReport(orgSlug: string, id: string): Promise<Definit
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
-    (ctx, reports) => reports.remove(ctx, id),
+    async (ctx, reports) => {
+      const ready = await readyMade(id);
+      if (!ready) return reports.remove(ctx, id);
+      const removed = await reports.changeReady(ctx, ready, { deleted: true });
+      return removed.ok ? { ok: true, value: null } : removed;
+    },
   );
 }
 
@@ -316,7 +331,28 @@ export async function restoreReport(
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
-    (ctx, reports) => reports.restore(ctx, id),
+    async (ctx, reports) => {
+      const ready = await readyMade(id);
+      return ready ? reports.changeReady(ctx, ready, { deleted: false }) : reports.restore(ctx, id);
+    },
+  );
+}
+
+/** Puts a report into a folder; its conditions and columns stay as they are. */
+export async function moveReport(
+  orgSlug: string,
+  id: string,
+  folder: string,
+): Promise<DefinitionResult<null>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
+    async (ctx, reports) => {
+      const ready = await readyMade(id);
+      if (!ready) return reports.move(ctx, id, folder);
+      const moved = await reports.changeReady(ctx, ready, { folder });
+      return moved.ok ? { ok: true, value: null } : moved;
+    },
   );
 }
 
@@ -329,23 +365,12 @@ export async function cloneReport(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
     async (ctx, reports) => {
-      const { isCloneable, READY_MADE_REPORTS } = await import("@/modules/reports/ready-made");
-      const { mayStoreReport, storeChart } = await import("./reports");
-      const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
-      if (readyMade && !isCloneable(readyMade)) return { ok: false, error: { code: "validation" } };
-      let source: ReportInput;
-      if (readyMade) source = readyMade.input;
-      else {
-        const found = await reports.get(ctx, id);
-        if (!found.ok) return found;
-        source = found.value;
-      }
-      const { description, module, columns, criteria, grouping, aggregates, sort, folder } = source;
-      const { related } = source;
-      const copy = {
-        ...{ description, module, columns, criteria, grouping, aggregates, sort, folder },
-        ...(related ? { related } : {}),
-      };
+      const { mayStoreReport, storeChart, storedInput } = await import("./reports");
+      if ((await readyMade(id))?.cloneable === false)
+        return { ok: false, error: { code: "validation" } };
+      const source = await storedInput(ctx, id);
+      if (!source) return { ok: false, error: { code: "not_found" } };
+      const copy = source.input;
       if (!(await mayStoreReport(ctx, { ...copy, name }, id))) return forbidden;
       // "Name (copy)", then "Name (copy) 2", … until one is free.
       for (let count = 1; ; count++) {
