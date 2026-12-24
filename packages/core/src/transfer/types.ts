@@ -82,6 +82,8 @@ export interface ImportPreview {
     type: string;
     /** Other accepted column names (API name excluded); used by Auto Mapping. */
     aliases?: string[];
+    /** Everyday words for the field; used where no column name matches. */
+    synonyms?: readonly string[];
     /** The options of a picklist, to choose a default value from. */
     options?: { value: string; label: string }[];
   }[];
@@ -254,6 +256,8 @@ export interface TransferLocale {
   fieldLabel(module: string, field: FieldDefinition): string;
   /** Extra header names accepted on import (other languages, reference wording). */
   fieldAliases(module: string, field: FieldDefinition): readonly string[];
+  /** Everyday words for a field, where only one field of the module can be meant. */
+  fieldSynonyms?(module: string, field: FieldDefinition): readonly string[];
   /** Extra names accepted for a picklist option on import. */
   optionLabels(module: string, field: FieldDefinition, option: PicklistOption): readonly string[];
   /** What the option is called in the language; omitted means its own name. */

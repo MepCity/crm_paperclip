@@ -29,6 +29,9 @@ const isSecretName = (name: string) =>
       .replace(/([a-z0-9])([A-Z])/g, "$1_$2"),
   );
 
+/** The key in the address of a function that somebody runs in a cloud is called `code`. */
+const isSecretParameter = (name: string) => isSecretName(name) || /^code$/i.test(name);
+
 type Swap = (secret: string) => string;
 
 /** The address of a webhook is a secret as a whole: many services put the key into the path. */
@@ -48,10 +51,14 @@ function addressParameters(value: string, swap: Swap): string {
     .replace(/^(https?:\/\/)[^@/?#]*@/i, "$1")
     .replace(/([?&#;])([^=&#;]+)=([^&#;]+)/g, (all, before: string, name: string, held: string) => {
       // Merge fields such as ${Leads.Email} are no secrets.
-      if (!isSecretName(name) || /^(\$|%24)/.test(held)) return all;
+      if (!isSecretParameter(name) || /^(\$|%24)/.test(held)) return all;
       return `${before}${name}=${swap(held)}`;
     });
 }
+
+/** The links of an e-mail stand inside its text. */
+const addressesInside = (html: string, swap: Swap): string =>
+  html.replace(/https?:\/\/[^\s"'<>]+/gi, (address) => addressParameters(address, swap));
 
 const isObject = (value: Json): value is JsonObject =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -82,7 +89,14 @@ function walk(value: Json, swap: Swap): Json {
   // A parameter of its own, such as those of a web tab.
   if (typeof name === "string" && typeof held === "string" && held && isSecretName(name))
     return { ...value, value: /^(\$|%24)/.test(held) ? held : swap(held) };
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item, swap)]));
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      key === "body_html" && typeof item === "string"
+        ? addressesInside(item, swap)
+        : walk(item, swap),
+    ]),
+  );
 }
 
 /** The value without its secrets. Marks in it stay as they are. */

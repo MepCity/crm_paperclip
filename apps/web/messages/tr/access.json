@@ -406,6 +406,8 @@
       "attachment_deleted": "Ek silindi",
       "locked": "Kilitlendi",
       "unlocked": "Kilidi açıldı",
+      "shared": "Paylaşıldı",
+      "share_revoked": "Paylaşım geri alındı",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
       "password_reset": "Parola bağlantıyla sıfırlandı",
       "run_started": "Çalıştırıldı",
@@ -492,8 +494,8 @@
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller",
-      "sandbox": "Kum Havuzu",
-      "sandbox_deployment": "Kum Havuzu Dağıtımı",
+      "sandbox": "Korumalı Alan",
+      "sandbox_deployment": "Korumalı Alan Dağıtımı",
       "copy_customization": "Kopya Özelleştirmesi"
     }
   },

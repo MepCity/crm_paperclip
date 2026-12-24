@@ -337,6 +337,8 @@ export function namesOf(item: Item): readonly (readonly string[])[] {
   const { kind, key, module, value } = item;
   if (kind === "module") return isMadeModule(key) ? [[key]] : [];
   if (kind === "global_set") return [["globalSet", key], ...(item.offers ?? [])];
+  // As a message writes it; see `unsubscribeToken`.
+  if (kind === "unsubscribe_link") return [[`L${key.replaceAll("-", "").toLowerCase()}`]];
   if (kind === "layout") {
     const { layouts } = value as { layouts?: { sections: { id: string }[] }[] };
     return (layouts ?? []).flatMap(({ sections }) => sections.map(({ id }) => [id]));

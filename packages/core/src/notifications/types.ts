@@ -23,6 +23,8 @@ export const NOTIFICATION_KINDS = [
   "incentive_approval",
   /** The reminder of a sticky note (ADR 0053); its row names the note, never its words. */
   "sticky_note",
+  /** Somebody shared a record with the person (ADR 0054). */
+  "record_shared",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

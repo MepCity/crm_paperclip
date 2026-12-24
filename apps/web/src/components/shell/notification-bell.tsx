@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
+import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
@@ -33,6 +34,7 @@ const KIND_KEYS = {
   deal_registration: "feeds.bellRegistration",
   incentive_approval: "feeds.bellIncentiveApproval",
   sticky_note: "feeds.bellStickyNote",
+  record_shared: "feeds.bellRecordShared",
 } as const;
 
 /** Decisions name their outcome; the subject carries `approved` or `rejected`. */
@@ -77,6 +79,12 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }
+
+/** The singular name; a module of the organization is not in the messages, so it stays unnamed. */
+const moduleName = (t: ReturnType<typeof useUiTranslations>, module: unknown) =>
+  typeof module === "string" && Object.hasOwn(english.metadata.modules, module)
+    ? t(`metadata.modules.${module}.singular` as MessageKey)
+    : "none";
 
 const TABS = ["all", "signals"] as const;
 
@@ -257,6 +265,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                             actor: item.actor?.name ?? "",
                             title: typeof title === "string" ? title : "",
                             count: Number(item.subject.count ?? 1),
+                            module: moduleName(t, item.subject.recordModule),
                           })
                         : item.kind === "workflow_rule"
                           ? String(item.subject.message ?? "")

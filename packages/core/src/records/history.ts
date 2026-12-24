@@ -29,6 +29,9 @@ export type HistoryEventKind =
   /** The payload names the source, and the rule or the reason. */
   | "record_locked"
   | "record_unlocked"
+  /** The payload names who was given the record (`given`) and who lost it (`taken`). */
+  | "record_shared"
+  | "record_share_revoked"
   /** A step of an approval or review; the payload names the process and the action. */
   | "approval_action"
   /** A step in a blueprint: entered, moved on, completed or left; the payload has the states. */

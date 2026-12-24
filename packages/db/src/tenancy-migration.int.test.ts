@@ -135,6 +135,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0302_unsubscribe.sql",
       "0303_mass_mail.sql",
       "0306_mail_merge.sql",
+      "0314_record_sharing.sql",
       "0321_sticky_notes.sql",
       "0322_command_window.sql",
     ]);

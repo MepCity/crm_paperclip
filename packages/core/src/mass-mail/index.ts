@@ -9,7 +9,7 @@ import {
 } from "../errors";
 import { zonedDateTime } from "../format";
 import { type JobDefinition, type JobQueue, jobKey } from "../jobs";
-import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
+import { assertNotSandbox, getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   MASS_MAIL_DAILY_LIMIT,
@@ -197,6 +197,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     },
 
     async create(ctx: OrgContext, input: CreateMassMail): Promise<string> {
+      await assertNotSandbox(ctx.orgId);
       const at = timeOf(input.scheduledAt, now());
       const chosen = "ids" in input.audience ? [...new Set(input.audience.ids)] : null;
       if (chosen && !chosen.length)
@@ -221,6 +222,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
 
     /** Only what has not started yet has a time to change. */
     async reschedule(ctx: OrgContext, id: string, scheduledAt: string): Promise<void> {
+      await assertNotSandbox(ctx.orgId);
       const at = timeOf(scheduledAt, now());
       await withOrg(ctx, async (tx) => {
         const row = await lockOf(tx, ctx.orgId, id);
@@ -244,6 +246,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
 
     /** Goes on where it stopped, or at its time when that is still ahead. */
     async start(ctx: OrgContext, id: string): Promise<void> {
+      await assertNotSandbox(ctx.orgId);
       await withOrg(ctx, async (tx) => {
         const row = await lockOf(tx, ctx.orgId, id);
         own(ctx, row);

@@ -62,8 +62,9 @@
   "deleteMessage": "Herkes için kaldırılır ve geri getirilemez.",
   "bellBackupReady": "CRM yedeğiniz indirilmeye hazır.",
   "bellBackupFailed": "CRM yedeği hazırlanamadı.",
-  "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
-  "bellMergeFailed": "Posta birleştirme tamamlanamadı.",
+  "bellIncentiveApproval": "{count, plural, one {Onayınızı bekleyen bir prim var} other {Onayınızı bekleyen # prim var}}",
+  "bellRecordShared": "{actor} sizinle bir kayıt paylaştı{module, select, none {} other { ({module})}}",
   "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
-  "bellIncentiveApproval": "{count, plural, one {Onayınızı bekleyen bir prim var} other {Onayınızı bekleyen # prim var}}"
+  "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
+  "bellMergeFailed": "Posta birleştirme tamamlanamadı."
 }
