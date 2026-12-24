@@ -5,7 +5,13 @@ import {
   type TransferService,
   userNameMap,
 } from "@crm/core";
-import { can, configures, getAccessSnapshot, isClosedTeamModule } from "@crm/core/access";
+import {
+  can,
+  configures,
+  currentAccessSnapshot,
+  getAccessSnapshot,
+  isClosedTeamModule,
+} from "@crm/core/access";
 import { thresholdCalendar } from "@crm/core/automation";
 import { erasedAddresses } from "@crm/core/compliance";
 import { ForbiddenError } from "@crm/core/errors";
@@ -42,11 +48,12 @@ export function getTransferService(): TransferService {
     erasedAddresses,
     thresholdCalendar: (ctx) => thresholdCalendar(ctx.orgId),
     assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
-    // Profile gate of ADR 0017 §7 (import/export module lists + module actions).
+    // Profile gate of ADR 0017 §7 (import/export module lists + module actions). Imports and undos
+    // ask again while they run, and hear of a right that was taken away meanwhile.
     authorize: async (ctx, module, action) => {
       const members = await listMembers(storedNames(ctx));
       if (!members.some((member) => member.userId === ctx.userId)) throw new ForbiddenError();
-      const snapshot = await getAccessSnapshot(ctx);
+      const snapshot = await currentAccessSnapshot(ctx);
       if (snapshot.profileKind === "administrator") return;
       const lists = snapshot.permissions;
       if (module === "Notes") {

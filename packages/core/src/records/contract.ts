@@ -177,6 +177,8 @@ export interface FieldViewFlags {
 export const MAX_SELECTED_RECORDS = 500;
 /** Sizes a page of a list may have. */
 export const RECORD_PAGE_SIZES = [10, 20, 30, 40, 50, 100] as const;
+/** The page of a read that goes on to the last one, for a few named fields: fewer searches. */
+export const WHOLE_READ_PAGE_SIZE = 500;
 
 export interface FieldDefinition {
   /** Opt-in opaque array values, independent of the exported JSON representation. */

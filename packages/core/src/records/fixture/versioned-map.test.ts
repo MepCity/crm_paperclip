@@ -4,6 +4,7 @@ import {
   indexedRows,
   indexedRowsOf,
   openRows,
+  prepareIndex,
   settleRows,
   trackedCopy,
   VersionedMap,
@@ -267,6 +268,26 @@ describe("the indexes of plain maps", () => {
 });
 
 /** The application's bundles hold the module more than once, and the store of one serves all. */
+describe("an index that is made ahead", () => {
+  it("lets others work meanwhile and answers later questions without another look", async () => {
+    const rows = new Map(
+      Array.from({ length: 200 }, (_, i) => [`r${i}`, row(`r${i}`, `g${i % 3}`)]),
+    );
+    const expected = [...rows.values()].filter(({ group }) => group === "g1");
+    const keysOf = vi.fn(groupOf);
+    let pauses = 0;
+    await prepareIndex(rows, "group", keysOf, async () => {
+      pauses++;
+    });
+    expect(pauses).toBeGreaterThan(5);
+    expect(keysOf).toHaveBeenCalledTimes(200);
+    expect(indexedRows(rows, "group", keysOf, "g1")).toEqual(expected);
+    keysOf.mockClear();
+    await prepareIndex(rows, "group", keysOf, () => undefined);
+    expect(keysOf).not.toHaveBeenCalled();
+  });
+});
+
 describe("a map that another copy of the module made", () => {
   it("is known, looked up and compared like one of its own", async () => {
     vi.resetModules();

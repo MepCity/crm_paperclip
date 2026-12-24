@@ -1,7 +1,7 @@
 "use client";
 
 import NextLink, { type LinkProps as NextLinkProps, useLinkStatus } from "next/link";
-import type { Ref } from "react";
+import { type Ref, useState } from "react";
 import {
   Link as AriaLink,
   type LinkProps as AriaLinkProps,
@@ -24,6 +24,10 @@ export interface LinkProps extends Omit<AriaLinkProps, "render"> {
   href: string;
   variant?: LinkVariant;
   size?: keyof typeof buttonSizes;
+  /**
+   * By default the target is fetched ahead when somebody turns to the link. A page has fifty to a
+   * hundred links in sight; asking for all of them kept the server from what the page itself needs.
+   */
   prefetch?: NextLinkProps["prefetch"];
   replace?: boolean;
   scroll?: boolean;
@@ -52,6 +56,7 @@ export function Link({
   onPress,
   ...props
 }: LinkProps) {
+  const [near, setNear] = useState(false);
   const laterRef = useLaterModule(laterModule, forwardedRef);
   const variantClasses =
     variant === "rail" || variant === "railNested"
@@ -77,7 +82,24 @@ export function Link({
       )}
       render={(domProps, renderProps) =>
         "href" in domProps && !renderProps.isDisabled && !laterModule ? (
-          <NextLink {...domProps} prefetch={prefetch} replace={replace} scroll={scroll}>
+          <NextLink
+            {...domProps}
+            prefetch={prefetch === undefined && !near ? false : prefetch}
+            replace={replace}
+            scroll={scroll}
+            onMouseEnter={(event) => {
+              setNear(true);
+              domProps.onMouseEnter?.(event);
+            }}
+            onTouchStart={(event) => {
+              setNear(true);
+              domProps.onTouchStart?.(event);
+            }}
+            onFocus={(event) => {
+              setNear(true);
+              domProps.onFocus?.(event);
+            }}
+          >
             {domProps.children}
             <LinkPending />
           </NextLink>

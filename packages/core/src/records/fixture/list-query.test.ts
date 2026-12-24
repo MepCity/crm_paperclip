@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Criteria, ListQuery, RecordData } from "../contract";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Criteria, FieldValue, ListQuery, RecordData } from "../contract";
 import { installSharerAccess } from "../sharer-access";
 import { createFixtureRecordService } from "./index";
+import { onceForLink } from "./list-query";
 import { listOrganization, MODULES, VIEWERS } from "./list-query-cases";
 import { loadedStore, readyStore } from "./open-store";
 
@@ -129,6 +130,34 @@ describe("the rows of a list", () => {
   });
 });
 
+describe("some fields of all records", () => {
+  it("are the same as when every field is read, for every viewer", async () => {
+    const org = await listOrganization(orgId, createFixtureRecordService, { size: 40, seed: 3 });
+    let compared = 0;
+    for (const viewer of VIEWERS)
+      for (const module of MODULES) {
+        const service = org.as(viewer);
+        // A team module does not exist for the others.
+        const metadata = await service.getModule(module).catch(() => undefined);
+        if (!metadata) continue;
+        compared++;
+        const fields = metadata.fields.map(({ apiName }) => apiName);
+        const whole = await service.readAll(module, { fields });
+        // Each field alone, and all that charts most often take together.
+        for (const names of [...fields.map((name) => [name]), fields.slice(0, 8)]) {
+          const rows = await org.as(viewer).readAll(module, { fields: names });
+          expect(rows, `${viewer} ${module} ${names}`).toEqual(
+            whole.map(({ id, fields }) => ({
+              id,
+              fields: Object.fromEntries(names.map((name) => [name, fields[name]])),
+            })),
+          );
+        }
+      }
+    expect(compared).toBeGreaterThan((VIEWERS.length * MODULES.length) / 2);
+  });
+});
+
 /** `count` contacts that note when somebody looks into them or reads them as a whole. */
 async function watched(count: number) {
   const ctx = { orgId, orgSlug: "s", orgName: "S", userId: "alice", role: "admin" as const };
@@ -163,18 +192,24 @@ async function watched(count: number) {
   const contacts = store.modules.get("Contacts");
   if (!contacts) throw new Error("No contacts.");
   store.modules = new Map(store.modules).set("Contacts", { ...contacts, records });
-  const work = async (query: Partial<ListQuery>, kind: "list" | "count" = "list") => {
+  type Service = ReturnType<typeof make>;
+  const work = async (
+    query: Partial<ListQuery>,
+    kind: "list" | "count" | ((service: Service, query: ListQuery) => Promise<number>) = "list",
+  ) => {
     looked.clear();
     read.clear();
     const asked = { viewId, page: 1, perPage: PAGE, ...query };
     const service = make();
     const answer =
-      kind === "list"
-        ? (await service.list("Contacts", asked)).records.length
-        : await service.count("Contacts", asked);
+      typeof kind === "function"
+        ? await kind(service, asked)
+        : kind === "list"
+          ? (await service.list("Contacts", asked)).records.length
+          : await service.count("Contacts", asked);
     return { answer, looked: looked.size, read: read.size };
   };
-  return { work, make, ids: [...records.keys()] };
+  return { work, make, viewId, ids: [...records.keys()] };
 }
 
 describe("the work of a list", () => {
@@ -236,4 +271,44 @@ describe("the work of a list", () => {
       expect(await work(query)).toMatchObject({ answer: PAGE, read: PAGE });
     expect(await work({ filters: contains }, "count")).toMatchObject({ read: 0 });
   });
+
+  it("works nothing out for a chart that it does not show", async () => {
+    const { work, make } = await watched(3_000);
+    await work({});
+    const { read } = await work({}, async (service, query) => {
+      await service.readAll("Contacts", { fields: ["Last_Name", "Phone"] });
+      await service.summarize("Contacts", { ...query, groupBy: "Lead_Source" });
+      return 0;
+    });
+    expect(read).toBe(0);
+    expect(await make().readAll("Contacts", { fields: ["Last_Name"] })).toHaveLength(3_000);
+  });
+
+  it("names a linked record once for all that link to it when they are sorted by it", async () => {
+    const { make, viewId } = await watched(3_000);
+    const accounts = loadedStore(orgId)?.modules.get("Accounts")?.records;
+    if (!accounts) throw new Error("No accounts.");
+    const asked = vi.spyOn(accounts, "get");
+    const sort = { field: "Account_Name", order: "asc" as const };
+    const list = await make().list("Contacts", { viewId, page: 1, perPage: PAGE, sort });
+    expect(list.records).toHaveLength(PAGE);
+    // A few for the link itself and for the rows of the page, none for the other thousands.
+    expect(asked.mock.calls.length).toBeLessThan(100);
+  });
+});
+
+it("a link is read once for all records that hold it, and other values each time", () => {
+  const read = vi.fn((stored: RecordData) => ({ id: stored.id, fields: { ...stored.fields } }));
+  const once = onceForLink("Of", read);
+  const of = (id: string, value: FieldValue): RecordData => ({ id, fields: { Of: value } });
+  const link = (module: string, id: string) => ({ module, id });
+  const rows = [
+    of("1", link("Accounts", "7")),
+    of("2", link("Accounts", "7")),
+    of("3", link("Contacts", "7")),
+    of("4", null),
+    of("5", null),
+  ];
+  expect(rows.map(once)).toEqual(rows);
+  expect(read.mock.calls.map(([{ id }]) => id)).toEqual(["1", "3", "4", "5"]);
 });

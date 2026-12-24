@@ -132,6 +132,9 @@ export function partFor(
     const formula = calculated.get(name);
     if (!field || retired.has(name)) return undefined;
     if (name === "Tag") continue;
+    // Stored, or that of the time before there were others; the reader of the part knows it.
+    if ((name === CURRENCY_FIELD || name === EXCHANGE_RATE_FIELD) && !readFields?.includes(name))
+      continue;
     if (formula) for (const used of formula.uses) wanted.add(used);
     else if (
       (field.dataType === "lookup" || isMultiLookup(field)) &&
@@ -200,6 +203,36 @@ export function onceForSame(
     return ask(answers, key, stored);
   };
 }
+/**
+ * `read` asked once for all records with the same link in `field`, the only field it reads: what
+ * the link shows, to this reader, does not depend on the record that holds it. Only while what
+ * the links lead to stays as it is.
+ */
+export function onceForLink(
+  field: string,
+  read: (stored: RecordData) => RecordData,
+): (stored: RecordData) => RecordData {
+  /** By module, by id: the fields as they are shown. */
+  const linked = new Map<string, Map<string, RecordData["fields"]>>();
+  return (stored) => {
+    const value = stored.fields[field];
+    if (typeof value !== "object" || value === null || !("id" in value) || !("module" in value))
+      return read(stored);
+    const { id, module } = value;
+    if (typeof id !== "string" || typeof module !== "string") return read(stored);
+    let own = linked.get(module);
+    if (!own) {
+      own = new Map();
+      linked.set(module, own);
+    }
+    let fields = own.get(id);
+    if (!fields) {
+      fields = read(stored).fields;
+      own.set(id, fields);
+    }
+    return { id: stored.id, fields };
+  };
+}
 /** The fields that criteria compare; undefined when a condition looks at more than its field. */
 export function comparedFields(
   criteria: readonly Criteria[],
@@ -258,6 +291,9 @@ const linkKeys =
     if (Array.isArray(value)) return linkedRefs(value).map(({ id }) => id);
     return typeof value === "object" && value !== null && "id" in value ? [String(value.id)] : [];
   };
+/** The records whose lookup `field` names the record `id` of any module. */
+export const linkedTo = (rows: Rows, field: string, id: string): RecordData[] =>
+  indexedRows(rows, `link ${field}`, linkKeys(field), id);
 const withValue = (rows: Rows, name: string, value: string | number) =>
   indexedRows(rows, `value ${name}`, valueKeys(name), foldCase(String(value)));
 
@@ -267,8 +303,7 @@ function linkCandidates(
   field: FieldDefinition,
   value: CriteriaValue,
 ): RecordData[] | undefined {
-  const withLink = (id: string) =>
-    indexedRows(rows, `link ${field.apiName}`, linkKeys(field.apiName), id);
+  const withLink = (id: string) => linkedTo(rows, field.apiName, id);
   if (typeof value === "object" && value !== null)
     return "id" in value && typeof value.id === "string" && !isRestrictedId(value.id)
       ? withLink(value.id)
@@ -375,6 +410,10 @@ export class FoundRecords {
         await eachRow(this.rows, pause, (stored) => ({ ...part(stored), stored })),
       );
     else this.shown = await eachRow(this.rows, pause, (record) => this.read?.(record) ?? record);
+  }
+  /** What `part` gives of each record; the whole records when they are read already. */
+  async parted(part: (stored: RecordData) => RecordData, pause: Pause): Promise<RecordData[]> {
+    return this.shown ?? eachRow(this.rows, pause, part);
   }
   /** Whether `page` still has to read every record for an order by this field. */
   unread(field: string): boolean {

@@ -22,6 +22,7 @@ vi.mock("@crm/core", async (importOriginal) => ({
 vi.mock("@crm/core/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core/access")>()),
   getAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator" })),
+  currentAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator" })),
 }));
 vi.mock("@/lib/records", () => ({ getRecordService: vi.fn() }));
 

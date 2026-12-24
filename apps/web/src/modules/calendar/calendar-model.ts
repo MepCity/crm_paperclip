@@ -1,5 +1,11 @@
 import { zonedDateTime, zonedDateTimeToInstant } from "@crm/core/format";
-import type { Criteria, FieldValue, RecordData, RecordService } from "@crm/core/records";
+import {
+  type Criteria,
+  type FieldValue,
+  type RecordData,
+  type RecordService,
+  WHOLE_READ_PAGE_SIZE,
+} from "@crm/core/records";
 import { addDays, dateOrdinal, monthDays, weekDays } from "@/components/calendar/calendar-date";
 import type { CalendarMove, CalendarSelection } from "@/components/calendar/calendar-interactions";
 import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
@@ -29,7 +35,6 @@ export const CALENDAR_TAB = {
 export const CALL_SLOT_MINUTES = 15;
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
-const PAGE_SIZE = 100;
 
 export interface CalendarItem extends CalendarEvent {
   kind: CalendarKind;
@@ -327,7 +332,7 @@ async function readAll(
     const result = await service.list(CALENDAR_MODULE[kind], {
       viewId: VIEW[kind],
       page,
-      perPage: PAGE_SIZE,
+      perPage: WHOLE_READ_PAGE_SIZE,
       fields: FIELDS[kind],
       filters,
     });

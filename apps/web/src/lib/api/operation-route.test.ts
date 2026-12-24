@@ -59,6 +59,37 @@ describe("operationRoute", () => {
     expect(input.ctx).toBe(ctx);
   });
 
+  it("lets the browser keep a large answer that it has to ask for again each time", async () => {
+    let label = "Name";
+    const route = operationRoute({
+      run: async () => ({ status: 200, body: { fields: [{ label }] } }),
+      method: "GET",
+      path: operations.fields.path,
+      revalidates: true,
+    });
+    const get = (tag?: string) =>
+      route(
+        new Request(`${origin}${operations.fields.path}?module=Leads`, {
+          headers: { "X-CRM-ORG": "acme", ...(tag ? { "If-None-Match": tag } : {}) },
+        }),
+        { params: Promise.resolve({}) },
+      );
+    const first = await get();
+    const tag = first.headers.get("etag") ?? "";
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    expect(await first.json()).toEqual({ fields: [{ label }] });
+    const same = await get(`W/${tag}`);
+    expect([same.status, await same.text()]).toEqual([304, ""]);
+    // What the reader may see is worked out anew, so a change shows at once.
+    label = "Full name";
+    const changed = await get(tag);
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ fields: [{ label }] });
+    vi.mocked(getSession).mockResolvedValueOnce(null as never);
+    expect((await get(tag)).status).toBe(401);
+    expect(operations.fields.revalidates && operations.layouts.revalidates).toBe(true);
+  });
+
   it.each(["documents", "Documents", "DOCUMENTS"])(
     "rejects %s before creating record services",
     async (module) => {

@@ -84,6 +84,7 @@ const RESTING_MS = 5_000;
 const LONGEST_READER_MS = 60_000;
 /** Reads that go on for a while and let others work meanwhile; they keep one state to the end. */
 const LONG_READS: ReadonlySet<string> = new Set([
+  "findDuplicateGroups",
   ...["openView", "scan", "list", "readAll", "count", "summarize", "search"],
 ]);
 /** Those whose result is worked out while it is read, on the same state. */

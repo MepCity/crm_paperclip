@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConflictError, NotFoundError, RecordLockedError, ValidationError } from "../errors";
 import type { FieldDefinition, RecordData } from "./contract";
 import { describeDiscoveryContract } from "./discovery-contract-suite";
@@ -65,6 +65,21 @@ describe("discovery helpers", () => {
     expect(searchableText(12345)).toBe("12345");
     expect(searchableText({ module: "Contacts", id: "opaque", name: "Display" })).toBe("Display");
     expect(searchableText({ module: "Contacts", id: "opaque" })).toBe("");
+  });
+  it("asks for the name of a linked record once for all that link to it", () => {
+    const field = { apiName: "Of", label: "Of", dataType: "lookup" } as FieldDefinition;
+    const name = vi.fn((value: unknown) =>
+      (value as { id: string }).id === "1" ? "Işık Ltd" : "",
+    );
+    const finds = globalSearchMatcher([field, { ...field, apiName: "Also" }], "isik ltd", name);
+    const row = (of: string, also: string) => ({
+      id: `${of}${also}`,
+      fields: { Of: { module: "Accounts", id: of }, Also: { module: "Accounts", id: also } },
+    });
+    const rows = Array.from({ length: 50 }, (_, index) => row(index % 5 ? "2" : "1", "3"));
+    expect(rows.filter(finds)).toHaveLength(10);
+    expect(finds(row("2", "1"))).toBe(true);
+    expect(name).toHaveBeenCalledTimes(4);
   });
   it("rule 12: reports differing read-only business values but ignores system identity and attribution", () => {
     const bundle = fixtureModules.Contacts;

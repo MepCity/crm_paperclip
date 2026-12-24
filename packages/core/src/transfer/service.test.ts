@@ -446,6 +446,14 @@ describe("transfer preflight and isolation", () => {
     time = new Date(time.getTime() + 7 * 24 * 60 * 60 * 1000);
     expect(await s.service.listImports(s.ctx)).toEqual([]);
   });
+  it("undoes nothing when the right to delete went while the undo waited for its turn", async () => {
+    const s = setup();
+    const job = await s.run("Contacts", [{ Last_Name: "Example" }]);
+    s.authorize.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ForbiddenError());
+    await expect(s.service.undoImport(s.ctx, job.id)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await s.service.getImport(s.ctx, job.id)).toMatchObject({ undoable: true });
+    expect((await s.service.undoImport(s.ctx, job.id)).status).toBe("undone");
+  });
   it("rejects permissions before writes and rechecks undo/download rights", async () => {
     const s = setup();
     const job = await s.run("Contacts", [{ Last_Name: "Example" }]);

@@ -79,6 +79,18 @@ test("changes between the CRM and an installed app; others are offered nothing t
   expect(router.push).toHaveBeenLastCalledWith(prm.href);
 });
 
+test("loads the page anew when it is the one that was not found before the app was there", async () => {
+  const reload = vi.fn();
+  vi.stubGlobal("location", { pathname: prm.href, reload });
+  mount({ apps: [prm], installed: ["prm"], current: "crm", isAdministrator: true });
+  router.push.mockClear();
+  const user = await open("App menu: MepCity CRM");
+  await user.click(screen.getByRole("menuitemradio", { name: "PRM" }));
+  vi.unstubAllGlobals();
+  expect(reload).toHaveBeenCalledOnce();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
 test("lists who added each app and removes one after the question", async () => {
   actions.listInstalledApps.mockResolvedValueOnce([{ id: "prm", by: "Ada" }]);
   actions.listInstalledApps.mockResolvedValueOnce([]);

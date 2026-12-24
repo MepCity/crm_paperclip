@@ -102,7 +102,9 @@ export function AppMenu({
             else if (key === "crm") router.push(`/crm/${orgSlug}`);
             else {
               const open = apps.find(({ id }) => id === key);
-              if (open) router.push(open.href);
+              // A page that was not found before the app was there stays so until it is loaded anew.
+              if (open?.href === window.location.pathname) window.location.reload();
+              else if (open) router.push(open.href);
               else setInstalling(key as MenuAppId);
             }
           }}

@@ -1,12 +1,52 @@
 import { campaignMemberStatuses } from "../campaigns";
 import type { FieldValue, RecordData } from "../contract";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
+import type { Pause } from "./list-query";
+import { indexedRowsOf, prepareIndex } from "./versioned-map";
 
 type Row = Record<string, unknown>;
 const isObject = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const idOf = (value: unknown) =>
   isObject(value) && typeof value.id === "string" ? value.id : null;
+
+const NAMED = "named records";
+/**
+ * The ids of all records that a record names, wherever `mergedRows`, `mergedGuests` and the links
+ * of the fields look for them: in a value, in the items of a list and in the cells of its rows.
+ */
+const namedIds = ({ fields }: RecordData): string[] => {
+  let ids: string[] | undefined;
+  const add = (value: unknown) => {
+    if (!isObject(value) || value.id == null || !("module" in value || "type" in value)) return;
+    ids ??= [];
+    ids.push(String(value.id));
+  };
+  // Asked for every record of the organization, most of whose values are no objects.
+  for (const name in fields) {
+    const value: unknown = fields[name];
+    if (typeof value !== "object" || value === null) continue;
+    if (!Array.isArray(value)) {
+      add(value);
+      continue;
+    }
+    for (const item of value) {
+      if (!isObject(item)) continue;
+      add(item);
+      for (const cell of Object.values(item)) add(cell);
+    }
+  }
+  return ids ?? NO_IDS;
+};
+const NO_IDS: string[] = [];
+/** The rows that name one of the records `ids`; of another module with the same id also some. */
+export const rowsNaming = (
+  rows: ReadonlyMap<string, RecordData>,
+  ids: ReadonlySet<string>,
+): Set<RecordData> => new Set(indexedRowsOf(rows, NAMED, namedIds, ids));
+/** Makes what `rowsNaming` looks into, which takes a look at every record, before it is needed. */
+export const prepareNaming = (rows: ReadonlyMap<string, RecordData>, pause: Pause) =>
+  prepareIndex(rows, NAMED, namedIds, pause);
 
 /** The kind under which a person of the module is invited to a meeting. */
 const INVITED_AS: Readonly<Record<string, string>> = { Leads: "lead", Contacts: "contact" };

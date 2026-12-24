@@ -84,7 +84,7 @@ describe("fixtureHistoryStore", () => {
         sequence: index,
       });
     store.appendBatch(Array.from({ length: 30 }, (_, index) => event(index)));
-    const reads = vi.spyOn(events, "values");
+    const reads = vi.spyOn(events, Symbol.iterator);
     const page = (recordId: string) =>
       fixtureHistoryStore(events)
         .readPage({ module: "Leads", recordId }, 100)
