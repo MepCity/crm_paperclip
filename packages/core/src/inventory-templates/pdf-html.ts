@@ -16,6 +16,8 @@ export const HEADINGS: Readonly<Record<string, number>> = {
   h6: 1,
 };
 export const CELL_PADDING = 4;
+/** A row this long may continue on the next page; every shorter one stays in one piece. */
+export const LONG_CELL = 600;
 
 const NAMED: Readonly<Record<string, string>> = {
   black: "#000000",
@@ -306,6 +308,22 @@ function cellWidth(cell: HtmlElement): number | string {
 const SPAN_MAX = 50;
 const span = (value: string | undefined) => Math.min(SPAN_MAX, Math.max(1, Number(value) || 1));
 
+/** Too much for one piece: a long text, many lines or a table inside. */
+function isLong(cell: HtmlElement): boolean {
+  let size = 0;
+  const count = (nodes: readonly HtmlNode[]) => {
+    for (const node of nodes) {
+      if (typeof node === "string") size += node.length;
+      else {
+        size += node.tag === "table" ? LONG_CELL : 20;
+        count(node.children);
+      }
+    }
+  };
+  count(cell.children);
+  return size > LONG_CELL;
+}
+
 function htmlTable(table: HtmlElement, run: Run): Content | null {
   const rows: { cells: HtmlElement[]; head: boolean }[] = [];
   const captions: Content[] = [];
@@ -381,6 +399,7 @@ function htmlTable(table: HtmlElement, run: Run): Content | null {
       {
         table: {
           headerRows,
+          dontBreakRows: !rows.some((row) => row.cells.some(isLong)),
           widths: Array.from({ length: count }, (_, at) => widths[at] ?? "*"),
           body,
         },

@@ -3,7 +3,16 @@ import pdfmake, { type Content, type DocumentDefinition } from "pdfmake";
 import fonts from "pdfmake/build/vfs_fonts.js";
 import { readHtml } from "./html";
 import { contentWidth, PAPER, SPACES } from "./model";
-import { blank, filled, hexColor, htmlContent, LINE_HEIGHT, PT, ruler } from "./pdf-html";
+import {
+  blank,
+  filled,
+  hexColor,
+  htmlContent,
+  LINE_HEIGHT,
+  LONG_CELL,
+  PT,
+  ruler,
+} from "./pdf-html";
 import { type PrintBlock, type PrintDocument, type PrintLeaf, withPageNumbers } from "./print";
 
 /** Space between columns and inside a coloured block, in pixels; the screen uses the same. */
@@ -11,8 +20,6 @@ export const COLUMN_GAP = 24;
 export const FILL_PADDING = 10;
 const PT_PER_MM = 72 / 25.4;
 const FONT = "Roboto";
-/** A row this long may continue on the next page; every shorter one stays in one piece. */
-const LONG_CELL = 600;
 
 let ready = false;
 /** The fonts come with the library. Nothing else is read: no file and no address. */

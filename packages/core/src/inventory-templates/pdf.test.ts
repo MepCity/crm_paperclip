@@ -101,6 +101,30 @@ describe("the PDF of a template", () => {
     for (let line = 1; line <= 90; line += 1) expect(shown).toContain(`Kalem-${line};`);
   });
 
+  it("keeps a row of an HTML table on one page, unless it is long", async () => {
+    const row = (at: number, more: string) =>
+      `<tr><td>Kalem-${at}<br>orta<br>son-${at};${more}</td><td>1</td></tr>`;
+    const table = (more = "") =>
+      pages(
+        print({
+          body: [
+            {
+              ...look,
+              type: "text",
+              html: `<table>${Array.from({ length: 60 }, (_, at) => row(at, more)).join("")}</table>`,
+            },
+          ],
+        }),
+      );
+    const all = await table();
+    expect(all.length).toBeGreaterThan(1);
+    for (let at = 0; at < 60; at += 1) {
+      const page = all.find((text) => text.includes(`Kalem-${at}orta`));
+      expect(page).toContain(`son-${at};`);
+    }
+    expect((await table(" uzun".repeat(1500))).length).toBeGreaterThan(60);
+  });
+
   it("shows the header on the first page only and the footer on the last only when asked", async () => {
     const all = await pages(
       print({
