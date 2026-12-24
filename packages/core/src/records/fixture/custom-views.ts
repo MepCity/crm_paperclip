@@ -53,6 +53,8 @@ export interface ViewViewer {
   absent: ReadonlySet<string>;
   /** The same for the fields of a related module. */
   hiddenOf(module: string): ReadonlySet<string>;
+  /** Whether the profile shows the viewer a related module at all. */
+  opens(module: string): boolean;
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -68,8 +70,13 @@ const usedFields = (view: ViewConditions): [module: string, field: string][] => 
 ];
 export const viewUsesField = (view: ViewConditions, module: string, apiName: string) =>
   usedFields(view).some(([owner, field]) => owner === module && field === apiName);
-/** Whether the view would tell its viewer about a field that is hidden from them. */
+const isShut = (name: RelatedModuleFilter["module"], viewer: ViewViewer) => {
+  const { module, outside } = relatedFilterRelations[name];
+  return !outside && !viewer.opens(module);
+};
+/** Whether the view would tell its viewer about a field or a module that is hidden from them. */
 const usesHidden = (view: ViewConditions, viewer: ViewViewer) =>
+  view.relatedModules?.some(({ module }) => isShut(module, viewer)) ||
   usedFields(view).some(([module, field]) =>
     (module === view.module ? viewer.hidden : viewer.hiddenOf(module)).has(field),
   );
@@ -196,6 +203,7 @@ export function createFixtureCustomViews(
       const relation = relatedFilterRelations[name];
       if (!offered.includes(name))
         throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
+      if (isShut(name, viewer)) throw new ForbiddenError(undefined, "field_forbidden");
       const fields = relation.outside ? emailFilterFields : moduleOf(relation.module).fields;
       const byName = new Map(fields.map((field) => [field.apiName, field]));
       for (const criterion of criteria) {

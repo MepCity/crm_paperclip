@@ -201,4 +201,61 @@ describe("filters answered outside the record store", () => {
       { code: "field_forbidden" },
     );
   });
+
+  it("does not tell what a view asks of a module that is closed to its viewer", async () => {
+    const input = {
+      name: "Large deals",
+      columns: ["Last_Name"],
+      criteria: null,
+      relatedModules: [
+        {
+          module: "Deals",
+          presence: "without",
+          criteria: [{ field: "Amount", comparator: "greater_than", value: 750_000 }],
+        },
+      ],
+      sort: null,
+      sharing: { access: "everyone", userIds: [], roleIds: [] },
+    } as const;
+    const { id } = await service.createView("Contacts", input);
+    const permissions = structuredClone(standardPermissions());
+    permissions.modules.Deals.view = false;
+    const snapshot = buildAccessSnapshot({
+      orgId: ctx.orgId,
+      userId: "colleague",
+      version: 1,
+      profile: { id: "p", kind: "standard", permissions },
+      fieldRows: [],
+      roles: [{ id: "r", name: "R", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: "colleague", roleId: "r", profileId: "p" }],
+      groupMembers: [],
+      defaults: [{ module: "Contacts", level: "public_read_write_delete" }],
+      rules: [],
+    });
+    const colleague = createFixtureRecordService(
+      { ...ctx, userId: "colleague" },
+      { access: async () => snapshot, now: () => now },
+    );
+    const seen = await colleague.getView("Contacts", id);
+    expect(seen).toMatchObject({ criteriaHidden: true });
+    expect(JSON.stringify(seen)).not.toContain("750000");
+    await expect(
+      colleague.createView("Contacts", { ...input, name: "My own" }),
+    ).rejects.toMatchObject({ code: "field_forbidden" });
+    for (const [parent, module] of [
+      ["Contacts", "Tasks"],
+      ["Contacts", "Meetings"],
+      ["Contacts", "Notes"],
+      ["Contacts", "Emails"],
+      ["Contacts", "Invited_Meetings"],
+      ["Leads", "Appointments"],
+      ["Sales_Orders", "Invoices"],
+    ] as const) {
+      const view = await colleague.createView(parent, {
+        ...{ ...input, name: `${parent} with ${module}`, columns: ["Owner"] },
+        relatedModules: [{ module, presence: "with", criteria: [] }],
+      });
+      expect(view.relatedModules, module).toHaveLength(1);
+    }
+  });
 });

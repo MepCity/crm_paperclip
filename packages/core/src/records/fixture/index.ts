@@ -1198,10 +1198,12 @@ export function createFixtureRecordService(
           hidden: acc.hiddenFields(module),
           absent: acc.absentFields(module),
           hiddenOf: (other) => acc.hiddenFields(other),
+          opens: (other) => acc.canView(other),
         }
       : {
           ...{ userId: ctx.userId, administrator: true, manages: true },
           ...{ hidden: NO_NAMES, absent: NO_NAMES, hiddenOf: () => NO_NAMES },
+          opens: () => true,
         };
   const viewAs = (view: ListView, module: string, acc: RecordAccessChecker) =>
     projectViewForViewer(view, acc.hiddenFields(module), acc.absentFields(module));
