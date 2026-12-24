@@ -11,7 +11,7 @@ import { noteSettings } from "@/server/audit-log/record";
 import { incentives } from "@/server/incentives";
 
 const MINE =
-  "Everybody has incentives of their own; the service limits them to theirs, their team's and those that wait for them.";
+  "Everybody has incentives of their own; the service limits them to theirs, their team's, those that wait for them and, for who manages partners, those of partners.";
 
 export async function readCommission(orgSlug: string, id: string): Promise<Result<CommissionView>> {
   declareActionExempt("memberOnly", MINE);
@@ -62,11 +62,12 @@ export async function approveMany(
   });
 }
 
-const MANAGES = { admin: "manageIncentives" } as const;
+/** Which of the two a plan or an amount asks for, the service knows. */
+const EITHER = { anyOf: [{ admin: "manageIncentives" }, { admin: "managePartners" }] } as const;
 
 export async function resubmit(orgSlug: string, id: string): Promise<Result<null>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, MANAGES);
+    await requireActionPermission(ctx, EITHER);
     await incentives().resubmit(ctx, id);
     return null;
   });
@@ -78,7 +79,7 @@ export async function setPaid(
   input: { paid: boolean; paidOn?: string; note?: string },
 ): Promise<Result<null>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, MANAGES);
+    await requireActionPermission(ctx, EITHER);
     await incentives().setPaid(ctx, ids, input);
     return null;
   });
@@ -104,7 +105,7 @@ export async function savePlan(
   version?: number,
 ): Promise<Result<{ id: string; version: number }>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, MANAGES);
+    await requireActionPermission(ctx, EITHER);
     const saved = await incentives().savePlan(ctx, id, input, version);
     // Named only for a team module: the log then keeps the plan from those outside it.
     const team = await loggedModule(ctx, [null, input.event.module]);
@@ -121,7 +122,7 @@ export async function activatePlan(
   overlap: boolean,
 ): Promise<Result<string[]>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, MANAGES);
+    await requireActionPermission(ctx, EITHER);
     const { overlaps } = await incentives().activate(ctx, id, { overlap });
     if (!overlaps.length) await noted(ctx, "activated", id, name);
     return overlaps;
@@ -130,7 +131,7 @@ export async function activatePlan(
 
 export async function endPlan(orgSlug: string, id: string, name: string): Promise<Result<null>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, MANAGES);
+    await requireActionPermission(ctx, EITHER);
     await incentives().endPlan(ctx, id);
     await noted(ctx, "deactivated", id, name);
     return null;
@@ -139,7 +140,7 @@ export async function endPlan(orgSlug: string, id: string, name: string): Promis
 
 export async function removePlan(orgSlug: string, id: string): Promise<Result<null>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, MANAGES);
+    await requireActionPermission(ctx, EITHER);
     const name = await incentives().removePlan(ctx, id);
     await noted(ctx, "deleted", id, name);
     return null;

@@ -18,7 +18,9 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { Result } from "@/modules/functions/result";
 import { NO_ANSWER } from "@/modules/functions/shared";
 import { endPlan, removePlan } from "./actions";
+import { useAudience } from "./audience";
 import { PlanBadge, Refusal, useIncentiveText } from "./shared";
+import { areaPath } from "./tabs";
 
 const COLUMNS = ["name", "state", "type", "module", "dates", "recipients"] as const;
 
@@ -28,7 +30,7 @@ export function PlansView({ orgSlug, plans }: { orgSlug: string; plans: readonly
   const router = useRouter();
   const [asked, setAsked] = useState<PlanLine | null>(null);
   const [result, setResult] = useState<Result<null> | null>(null);
-  const path = `/crm/${orgSlug}/incentives/plans`;
+  const path = `${areaPath(orgSlug, useAudience())}/plans`;
   const draft = asked?.state === "draft";
   return (
     <div className="space-y-4">
@@ -68,7 +70,7 @@ export function PlansView({ orgSlug, plans }: { orgSlug: string; plans: readonly
               </TableCell>
               <TableCell>{display.getModulePlural(plan.module)}</TableCell>
               <TableCell>{range(plan)}</TableCell>
-              <TableCell>{plan.recipients}</TableCell>
+              <TableCell>{plan.program || plan.recipients}</TableCell>
               <TableCell>
                 {plan.state !== "ended" && (
                   <Button variant="ghost" size="sm" onPress={() => setAsked(plan)}>

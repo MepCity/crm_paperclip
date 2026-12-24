@@ -11,6 +11,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   "my-requests": "my-requests",
   motivator: "motivator",
   incentives: "incentives",
+  "partner-commissions": "partner-commissions",
   "motivator-settings": "motivator",
   reports: "reports",
   analytics: "analytics",

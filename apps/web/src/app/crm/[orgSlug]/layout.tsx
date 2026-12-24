@@ -143,6 +143,7 @@ export default async function OrganizationLayout({
                   canInvite={canInvite}
                   motivator={await motivatorEnabled(org)}
                   incentives={await incentives().opens(org)}
+                  partnerCommissions={await incentives().opens(org, "partners")}
                   feedsAccess={{
                     view: admin || feedsFeature.view,
                     post: admin || feedsFeature.post,

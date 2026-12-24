@@ -5,7 +5,8 @@
     "team": "Ekip",
     "approvals": "Onaylar ({count})",
     "payments": "Ödemeler",
-    "plans": "Planlar"
+    "plans": "Planlar",
+    "partners": "Komisyonlar"
   },
   "range": "{from} – {to}",
   "none": "—",
@@ -65,7 +66,8 @@
     "team": "Bu seçime uyan prim yok.",
     "approvals": "Onayınızı bekleyen prim yok.",
     "payments": "Ödeme kaydı yok. Onaylanan primler burada görünür.",
-    "plans": "Henüz prim planı yok."
+    "plans": "Henüz prim planı yok.",
+    "partners": "Bu seçime uyan komisyon yok."
   },
   "byPerson": "Kişilere göre",
   "byPlan": "Planlara göre",
@@ -368,6 +370,11 @@
     "past": "Bitiş tarihi geçmişte.",
     "past_day": "Ödeme tarihi gelecekte olamaz.",
     "own_incentive": "Kişinin kendi primi için bu yapılamaz.",
+    "program": "Bir iş ortağı programı seçin.",
+    "tier_gone": "Seçilen bir seviye artık programda yok.",
+    "companies": "En az bir iş ortağı firması ekleyin.",
+    "company_gone": "Seçilen bir iş ortağı firması silinmiş. Listeden çıkarın.",
+    "forecast_partner": "Öngörüler’de iş ortaklarının hedefi yok; bir hedef girin.",
     "invalid": "Geçersiz bir değer var."
   }
 }

@@ -15,6 +15,7 @@ import { Link } from "@/components/ui/link";
 import type { Result } from "@/modules/functions/result";
 import { NO_ANSWER, panelClass } from "@/modules/functions/shared";
 import { activatePlan, savePlan } from "./actions";
+import { useAudience } from "./audience";
 import { HistoryList } from "./commission-dialog";
 import { newPlan } from "./plan-draft";
 import {
@@ -28,6 +29,7 @@ import {
 } from "./plan-steps";
 import { StepSummary } from "./plan-summary";
 import { Heading, PlanBadge, Refusal, useIncentiveText, useProblemText } from "./shared";
+import { areaPath } from "./tabs";
 
 /** Steps whose answers a running plan has promised. */
 const LOCKED: readonly PlanStep[] = ["event", "adjustment", "structure"];
@@ -48,7 +50,8 @@ export function PlanWizard({
   const { t } = useIncentiveText(choices.currency);
   const problemText = useProblemText();
   const router = useRouter();
-  const list = `/crm/${orgSlug}/incentives?tab=plans`;
+  const area = areaPath(orgSlug, useAudience());
+  const list = `${area}?tab=plans`;
   const [plan, setPlan] = useState<PlanInput>(() => {
     if (!stored) return newPlan(choices);
     const { id: _id, version: _version, state: _state, history: _history, ...input } = stored;
@@ -65,7 +68,10 @@ export function PlanWizard({
   const state = stored?.state ?? "draft";
   const draft = state === "draft";
   const ended = state === "ended";
-  const locked = ended || (!draft && LOCKED.includes(step));
+  const locked =
+    ended ||
+    (!draft &&
+      (LOCKED.includes(step) || (step === "recipients" && plan.partners?.kind === "program")));
   const problems = planProblems(plan);
   const at = PLAN_STEPS.indexOf(step);
 
@@ -90,7 +96,7 @@ export function PlanWizard({
     if (!answer) return;
     if (stored) router.refresh();
     // The address names the plan from now on, so a reload finds it again.
-    else window.history.replaceState(null, "", `/crm/${orgSlug}/incentives/plans/${answer.id}`);
+    else window.history.replaceState(null, "", `${area}/plans/${answer.id}`);
   };
   const activate = async (overlap: boolean) => {
     setAsked(true);
@@ -161,7 +167,7 @@ export function PlanWizard({
           ) : step === "structure" ? (
             <StructureStep {...props} />
           ) : step === "recipients" ? (
-            <RecipientsStep {...props} />
+            <RecipientsStep {...props} fixed={!draft} />
           ) : step === "approval" ? (
             <ApprovalStep {...props} />
           ) : (

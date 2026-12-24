@@ -1,5 +1,11 @@
 import type { PlanChoices } from "@crm/core/incentives";
-import { EVENT_WHEN, ITEM_FIELDS, isEarnerField, type PlanInput } from "@crm/core/incentives/model";
+import {
+  EVENT_WHEN,
+  ITEM_FIELDS,
+  isEarnerField,
+  type PlanInput,
+  partnerPaths,
+} from "@crm/core/incentives/model";
 import { EMPTY_STRUCTURE } from "./structure-editor";
 
 const fieldsOf = (choices: PlanChoices, module: string) =>
@@ -18,9 +24,10 @@ export function eventOf(
     when: EVENT_WHEN[0],
     criteria: null,
     dateField: null,
-    recipientField:
-      (fields.find(({ apiName }) => apiName === "Owner") ?? fields.find(isEarnerField))?.apiName ??
-      "",
+    recipientField: choices.partners
+      ? (partnerPaths(fields)[0] ?? "")
+      : ((fields.find(({ apiName }) => apiName === "Owner") ?? fields.find(isEarnerField))
+          ?.apiName ?? ""),
     amountField:
       (
         amounts.find(({ apiName }) => apiName === "Amount" || apiName === "Grand_Total") ??
@@ -56,6 +63,15 @@ export function newPlan(choices: PlanChoices): PlanInput {
     quota: null,
     sets: [{ name: "", products: null, structure: EMPTY_STRUCTURE }],
     recipients: [],
+    ...(choices.partners
+      ? {
+          partners: {
+            kind: "program" as const,
+            programId: choices.partners.programs[0]?.id ?? "",
+            tiers: [],
+          },
+        }
+      : {}),
     approval: { steps: [], method: "all", order: "sequential", allowSelf: false },
     from: choices.today,
     to: nextYear(choices.today),

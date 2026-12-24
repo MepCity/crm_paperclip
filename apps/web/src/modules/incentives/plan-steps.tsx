@@ -6,7 +6,9 @@ import {
   ITEM_AMOUNTS,
   ITEM_FIELDS,
   isEarnerField,
+  type PartnerScope,
   type PlanInput,
+  partnerPaths,
   QUOTA_PERIODS,
 } from "@crm/core/incentives/model";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
@@ -22,18 +24,20 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Icons } from "@/components/ui/icon";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
 import { accessName } from "@/i18n/access-names";
-import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { Choice } from "@/modules/automation-rules/controls";
 import { PeoplePicker } from "@/modules/automation-rules/people-picker";
+import { useWords } from "./audience";
 import { NumberBox } from "./number-box";
 import { eventOf, withKind } from "./plan-draft";
 import { StructureEditor } from "./structure-editor";
+import { usePathName } from "./use-path-name";
 
 export interface StepProps {
   plan: PlanInput;
@@ -57,7 +61,7 @@ function Conditions({
   value: Criteria | null;
   onChange: (criteria: Criteria | null) => void;
 }) {
-  const t = useUiTranslations();
+  const t = useWords();
   const { timeZone } = useFormat();
   const [draft, setDraft] = useState(() =>
     value ? draftFromCriteria(value, timeZone) : EMPTY_CRITERIA,
@@ -100,7 +104,7 @@ function Conditions({
 }
 
 export function DetailsStep({ plan, choices, onChange, fixed }: StepProps & { fixed: boolean }) {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <div className="space-y-4">
       <TextField
@@ -162,7 +166,7 @@ const fieldsOf = ({ choices, plan }: Pick<StepProps, "choices" | "plan">) =>
   choices.modules.find(({ module }) => module === plan.event.module)?.fields ?? [];
 
 export function EventStep({ plan, choices, onChange }: StepProps) {
-  const t = useUiTranslations();
+  const t = useWords();
   const display = useMetadataDisplayAdapter();
   const { event } = plan;
   const fields = fieldsOf({ plan, choices });
@@ -177,6 +181,10 @@ export function EventStep({ plan, choices, onChange }: StepProps) {
       }))
       .sort((a, b) => a.label.localeCompare(b.label, "tr"));
   const none = { id: "", label: t("incentives.wizard.choose") };
+  const pathName = usePathName(choices);
+  const earners = plan.partners
+    ? partnerPaths(fields).map((id) => ({ id, label: pathName(event.module, id) }))
+    : options(isEarnerField);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-4">
@@ -191,7 +199,7 @@ export function EventStep({ plan, choices, onChange }: StepProps) {
         <Choice
           label={t("incentives.wizard.recipientField")}
           value={event.recipientField}
-          options={[none, ...options(isEarnerField)]}
+          options={[none, ...earners]}
           onChange={(recipientField) => update({ recipientField })}
         />
         {plan.basis === "total" ? (
@@ -246,7 +254,7 @@ export function EventStep({ plan, choices, onChange }: StepProps) {
 }
 
 export function AdjustmentStep({ plan, choices, onChange }: StepProps) {
-  const t = useUiTranslations();
+  const t = useWords();
   const { adjustment } = plan;
   const { clawback } = adjustment;
   const update = (changes: Partial<PlanInput["adjustment"]>) =>
@@ -309,7 +317,7 @@ export function AdjustmentStep({ plan, choices, onChange }: StepProps) {
 }
 
 export function StructureStep({ plan, choices, onChange }: StepProps) {
-  const t = useUiTranslations();
+  const t = useWords();
   const { quota } = plan;
   const update = (changes: Partial<NonNullable<PlanInput["quota"]>>) => {
     if (!quota) return;
@@ -358,7 +366,10 @@ export function StructureStep({ plan, choices, onChange }: StepProps) {
             }
             options={[
               { value: "fixed", label: t("incentives.wizard.targetFixed") },
-              { value: "forecast", label: t("incentives.wizard.targetForecast") },
+              // Forecasts have targets of people only.
+              ...(plan.partners
+                ? []
+                : [{ value: "forecast", label: t("incentives.wizard.targetForecast") }]),
             ]}
           />
           {quota.target.kind === "fixed" && (
@@ -380,8 +391,104 @@ export function StructureStep({ plan, choices, onChange }: StepProps) {
   );
 }
 
-export function RecipientsStep({ plan, choices, onChange }: StepProps) {
-  const t = useUiTranslations();
+/** Which partners earn: those of a program, on all of its tiers or some, or chosen ones. */
+function PartnersStep({
+  plan,
+  scope,
+  choices,
+  onChange,
+  fixed,
+}: StepProps & { scope: PartnerScope; fixed: boolean }) {
+  const t = useWords();
+  const { programs = [], companies = [] } = choices.partners ?? {};
+  const change = (partners: PartnerScope) => onChange({ ...plan, partners });
+  const tiers =
+    scope.kind === "program" ? programs.find(({ id }) => id === scope.programId)?.tiers : [];
+  const known = new Set(companies.map(({ id }) => id));
+  const gone =
+    scope.kind === "companies"
+      ? scope.companies
+          .filter((id) => !known.has(id))
+          .map((id) => ({ id, label: t("incentives.unknown") }))
+      : [];
+  return (
+    <div className="space-y-5">
+      <RadioGroup
+        label={t("partnerCommissions.scope.label")}
+        isDisabled={fixed}
+        value={scope.kind}
+        onChange={(kind) =>
+          change(
+            kind === "companies"
+              ? { kind, companies: [] }
+              : { kind: "program", programId: programs[0]?.id ?? "", tiers: [] },
+          )
+        }
+        options={[
+          { value: "program", label: t("partnerCommissions.scope.program") },
+          { value: "companies", label: t("partnerCommissions.scope.companies") },
+        ]}
+      />
+      {scope.kind === "companies" ? (
+        <MultiSelect
+          label={t("partnerCommissions.scope.chosen")}
+          placeholder={t("partnerCommissions.scope.choose")}
+          options={[...gone, ...companies.map(({ id, name }) => ({ id, label: name }))]}
+          showLabel
+          value={scope.companies}
+          onChange={(ids) => change({ kind: "companies", companies: [...ids] })}
+        />
+      ) : (
+        <>
+          <Choice
+            label={t("partnerCommissions.scope.programName")}
+            value={scope.programId}
+            options={[
+              { id: "", label: t("incentives.wizard.choose") },
+              ...programs.map(({ id, name }) => ({ id, label: name })),
+            ]}
+            onChange={(programId) => change({ kind: "program", programId, tiers: [] })}
+          />
+          {tiers && tiers.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-sm text-text-muted">
+                {t("partnerCommissions.scope.tiers")}
+              </legend>
+              {tiers.map(({ id, name }) => (
+                <Checkbox
+                  key={id}
+                  label={name}
+                  isSelected={scope.tiers.includes(id)}
+                  onChange={(selected) =>
+                    change({
+                      ...scope,
+                      tiers: selected
+                        ? [...scope.tiers, id]
+                        : scope.tiers.filter((one) => one !== id),
+                    })
+                  }
+                />
+              ))}
+              <p className="text-sm text-text-muted">{t("partnerCommissions.scope.tiersHelp")}</p>
+            </fieldset>
+          )}
+        </>
+      )}
+      <p className="text-sm text-text-muted">
+        {t(
+          scope.kind === "companies"
+            ? "incentives.wizard.recipientsHelp"
+            : "partnerCommissions.scope.programHelp",
+        )}
+      </p>
+    </div>
+  );
+}
+
+export function RecipientsStep({ plan, choices, onChange, fixed }: StepProps & { fixed: boolean }) {
+  const t = useWords();
+  if (plan.partners)
+    return <PartnersStep {...{ plan, choices, onChange, fixed }} scope={plan.partners} />;
   return (
     <div className="space-y-3">
       <PeoplePicker
@@ -396,7 +503,7 @@ export function RecipientsStep({ plan, choices, onChange }: StepProps) {
 }
 
 export function ApprovalStep({ plan, choices, onChange }: StepProps) {
-  const t = useUiTranslations();
+  const t = useWords();
   const { approval } = plan;
   const { steps } = approval;
   const update = (changes: Partial<PlanInput["approval"]>) =>
@@ -493,17 +600,19 @@ export function ApprovalStep({ plan, choices, onChange }: StepProps) {
           )}
         </>
       )}
-      <Checkbox
-        label={t("incentives.wizard.allowSelf")}
-        isSelected={approval.allowSelf}
-        onChange={(allowSelf) => update({ allowSelf })}
-      />
+      {!plan.partners && (
+        <Checkbox
+          label={t("incentives.wizard.allowSelf")}
+          isSelected={approval.allowSelf}
+          onChange={(allowSelf) => update({ allowSelf })}
+        />
+      )}
     </div>
   );
 }
 
 export function CalendarStep({ plan, choices, onChange, fixed }: StepProps & { fixed: boolean }) {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <div className="flex flex-wrap gap-4">
       <DatePicker

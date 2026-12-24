@@ -3,6 +3,7 @@ import { type PortalModules, readPortalModules } from "@crm/core/portals";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { and, eq, schema } from "@crm/db";
 import { exemptRoute } from "@/lib/access/route-permission";
+import { incentives } from "@/server/incentives";
 import { clearedCookie, getPortalAuth, portalHandler, portalJson } from "@/server/portals";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,15 @@ async function valueNames(orgId: string, modules: PortalModules) {
   }
   return names;
 }
+
+/** Whether the menu of a partner has its commissions. */
+const hasCommissions = (orgId: string, contactId: string) =>
+  incentives()
+    .ofPartner(orgId, contactId)
+    .then(
+      ({ count }) => count > 0,
+      () => false,
+    );
 
 export const GET = exemptRoute(
   "portal",
@@ -74,6 +84,9 @@ export const GET = exemptRoute(
         recordModule: p.recordModule,
       },
       portal: { name },
+      ...(p.recordModule === "Partner_Contacts" && (await hasCommissions(p.orgId, p.recordId))
+        ? { commissions: true }
+        : {}),
       userType: {
         modules: Object.fromEntries(
           Object.entries(modules).flatMap(([module, config]) =>

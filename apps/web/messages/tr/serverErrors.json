@@ -789,6 +789,7 @@
     "partnerTierInUse": "İçinde iş ortağı olan bir seviye kaldırılamaz.",
     "partnerInProgram": "Bir iş ortağı firması yalnızca tek bir programda olabilir.",
     "partnerTierChanged": "Bu iş ortağının seviyesi bu arada değişti. Yeniden bakın.",
+    "partnerProgramInPlan": "Bu programa göre komisyon hesaplandı. Programı silmek yerine pasif yapın.",
     "partnerNoPortal": "Bu kişinin şirketi, portalı olan bir programın etkin iş ortağı değil.",
     "partnerPortalMissing": "Önce portalı oluşturun.",
     "registrationChanged": "Bu fırsat kaydı değişti. Karar vermeden önce yeniden bakın.",

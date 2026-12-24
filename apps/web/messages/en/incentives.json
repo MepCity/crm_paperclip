@@ -5,7 +5,8 @@
     "team": "Team",
     "approvals": "Approvals ({count})",
     "payments": "Payments",
-    "plans": "Plans"
+    "plans": "Plans",
+    "partners": "Commissions"
   },
   "range": "{from} – {to}",
   "none": "—",
@@ -65,7 +66,8 @@
     "team": "No incentives match this selection.",
     "approvals": "No incentives await your approval.",
     "payments": "There are no payments. Approved incentives appear here.",
-    "plans": "There are no incentive plans yet."
+    "plans": "There are no incentive plans yet.",
+    "partners": "No commissions match this selection."
   },
   "byPerson": "By person",
   "byPlan": "By plan",
@@ -368,6 +370,11 @@
     "past": "The end date is in the past.",
     "past_day": "The payment date cannot be in the future.",
     "own_incentive": "This is not possible for a person’s own incentive.",
+    "program": "Choose a partner program.",
+    "tier_gone": "A selected tier is no longer part of the program.",
+    "companies": "Add at least one partner company.",
+    "company_gone": "A selected partner company has been deleted. Remove it.",
+    "forecast_partner": "Forecasts have no targets for partners; enter a target.",
     "invalid": "A value is not valid."
   }
 }

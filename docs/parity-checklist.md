@@ -2028,7 +2028,7 @@ The screens were not seen. The rows follow the public help; ADR 0047 names the g
 | P2-PR-04 | Partner portal: a group for a program or a tier, five modules, fields hidden, readable or writable, invitations | Done, in the portal customers use. No made modules or fields | `partner-portal.int.test.ts`, `partner-programs.test.tsx` |
 | P2-PR-05 | A partner sees records of its own company only | Done, decided in `portal-select.ts` | `partner-portal.int.test.ts` |
 | P2-PR-06 | Deal registration: conflicts, reviewers, field mapping, approval into a deal, rejection with a reason | Done. Maps to Accounts and Deals only | `registrations.int.test.ts`, `registration-model.test.ts` |
-| P2-PR-07 | Commissions | Not started | — |
+| P2-PR-07 | Commissions by program, tier or company: plans, approval, payouts, clawback, totals per partner, and the own ones in the portal | Done with the engine of incentives. ADR 0057 names the guesses | `incentives/partners.int.test.ts`, `partner-portal.int.test.ts`, `partner-commissions.test.tsx`, `e2e/partner-commissions.spec.ts` |
 
 ## Phase 2 — Account-based marketing
 

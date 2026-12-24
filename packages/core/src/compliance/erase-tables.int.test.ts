@@ -34,7 +34,7 @@ const NOBODY = list(`
   incentive_commissions incentive_entries incentive_history incentive_payments
   inventory_template_favorites invitations login_history macro_runs mail_credentials mail_mailboxes
   mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships
-  motivator_results partner_memberships password_reset_links public_rate_limits
+  motivator_results partner_company_merges partner_memberships password_reset_links public_rate_limits
   record_store_commits record_store_heads report_schedule_runs report_user_state
   sandbox_baseline sandbox_deployments sandbox_users sandboxes signal_preferences
   split_view_defaults teamspace_users webform_ab_visitors webform_daily_stats

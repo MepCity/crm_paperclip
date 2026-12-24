@@ -81,7 +81,7 @@ export default function PortalHomePage() {
         <h2 className="mb-4 text-base font-semibold text-[var(--color-text)]">
           {t("publicPages.portal.homePage.availableModules")}
         </h2>
-        {enabledModules.length === 0 ? (
+        {enabledModules.length === 0 && !session.commissions ? (
           <div className="rounded-lg border border-dashed border-[var(--color-border)] p-8 text-center text-sm text-[var(--color-text-muted)]">
             {t("publicPages.portal.homePage.noModules")}
           </div>
@@ -124,6 +124,31 @@ export default function PortalHomePage() {
                 </div>
               </div>
             ))}
+            {session.commissions && (
+              <div className="flex flex-col justify-between rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs transition hover:border-[var(--color-primary)]">
+                <div>
+                  <div className="mb-3 flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[var(--color-bg-muted)] text-lg">
+                      💰
+                    </span>
+                    <h3 className="text-base font-semibold text-[var(--color-text)]">
+                      {t("publicPages.portal.commissions.title")}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+                    {t("publicPages.portal.commissions.subtitle")}
+                  </p>
+                </div>
+                <div className="mt-5 border-t border-[var(--color-border)] pt-3">
+                  <Link
+                    href={`/portal/${encodeURIComponent(slug)}/commissions`}
+                    className="text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                  >
+                    {t("publicPages.portal.commissions.open")}
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

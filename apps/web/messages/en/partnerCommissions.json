@@ -1,0 +1,81 @@
+{
+  "scope": {
+    "label": "Who earns?",
+    "program": "Partners of a program",
+    "companies": "Chosen partner companies",
+    "programName": "Partner program",
+    "tiers": "Tiers",
+    "tiersHelp": "With no tier selected, every tier earns. The tier on the day of the sale counts, even if it changes later.",
+    "programHelp": "Partners that join the program later earn too. A partner that leaves keeps what it earned until then.",
+    "chosen": "Partner companies",
+    "choose": "Choose partner companies"
+  },
+  "words": {
+    "title": "Partner Commissions",
+    "unknown": "Deleted partner",
+    "sums": {
+      "earned": "Earned"
+    },
+    "columns": {
+      "person": "Partner",
+      "earned": "Commission"
+    },
+    "empty": {
+      "approvals": "No commissions await your approval.",
+      "payments": "There are no payouts. Approved commissions appear here.",
+      "plans": "There are no commission plans yet."
+    },
+    "byPerson": "By partner",
+    "list": "Commissions",
+    "filter": {
+      "label": "Filter commissions",
+      "person": "Partner"
+    },
+    "exportName": "Partner Commissions",
+    "more": "The first {count} commissions are shown.",
+    "commission": {
+      "noCalculation": "This sale earns nothing at the moment.",
+      "result": "Commission",
+      "payments": "Payouts"
+    },
+    "history": {
+      "clawback": "Commission taken back, difference {amount}",
+      "payment_created": "Payout entry of {amount} created"
+    },
+    "approvals": {
+      "failed": "{count, plural, one {# commission was not approved because it changed in the meantime.} other {# commissions were not approved because they changed in the meantime.}}"
+    },
+    "plans": {
+      "endHelp": "New sales earn nothing. Commissions already earned stay, and changed sales are balanced within the adjustment window.",
+      "recipients": "Partners",
+      "broken": "Its module, a field or its partner program is gone; nothing is calculated until it is back."
+    },
+    "tabs": {
+      "payments": "Payouts"
+    },
+    "steps": {
+      "structure": "Commission structure",
+      "recipients": "Partners"
+    },
+    "wizard": {
+      "new": "New Commission Plan",
+      "type": "When is a commission earned?",
+      "recipientField": "Which partner earns the commission",
+      "daysHelp": "The difference of a sale that changes within this time is added to or deducted from the commission. The difference needs its own approval.",
+      "clawback": "When is a commission taken back?",
+      "targetFixed": "The same target for every partner",
+      "fixedAmount": "Commission ({currency})",
+      "perPiece": "Commission per piece ({currency})",
+      "exampleResult": "Commission: {amount}",
+      "recipients": "Partners who can earn",
+      "recipientsHelp": "What a removed partner has earned stays; its new sales and adjustments are not calculated.",
+      "selfHelp": "If a step has nobody left, an administrator approves.",
+      "overlapTitle": "The same sales could earn twice",
+      "overlap": "These plans pay the same partners for the same sales at the same time: {names}. Start anyway?"
+    },
+    "problems": {
+      "recipient_field": "Choose the field that names the partner.",
+      "percent_quantity": "With a quantity target the commission cannot be a percentage; choose an amount."
+    }
+  }
+}

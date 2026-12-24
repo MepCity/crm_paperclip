@@ -59,13 +59,13 @@ export async function notifyApprovers(
       ),
     ))
       counts.set(holder, (counts.get(holder) ?? 0) + 1);
-  await notifyHolders(tx, orgId, plan.id, counts, null);
+  await notifyHolders(tx, orgId, plan, counts, null);
 }
 
 export async function notifyHolders(
   tx: Transaction,
   orgId: string,
-  planId: string,
+  plan: Pick<StoredPlan, "id" | "partners">,
   counts: ReadonlyMap<string, number>,
   actorUserId: string | null,
 ): Promise<void> {
@@ -73,7 +73,7 @@ export async function notifyHolders(
     await getNotificationService().notify(tx, orgId, {
       recipients: [holder],
       kind: "incentive_approval",
-      subject: { planId, count },
+      subject: { planId: plan.id, count, ...(plan.partners ? { partners: true } : {}) },
       actorUserId,
     });
 }
