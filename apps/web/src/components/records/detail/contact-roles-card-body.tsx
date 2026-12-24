@@ -1,6 +1,7 @@
 "use client";
 
 import type { Criteria, FieldValue, ModuleRecordReference, RecordId } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { type ReactNode, useMemo, useState } from "react";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
@@ -137,7 +138,9 @@ export function ContactRolesCardBody({
             return (
               <tr key={row.id} className="border-b border-panel-border last:border-b-0">
                 <td className="whitespace-nowrap px-2 py-2">
-                  {contactRef ? (
+                  {isRestrictedId(contactRef?.id) ? (
+                    contactName
+                  ) : contactRef ? (
                     <Link
                       href={contactPath(contactRef.id)}
                       variant="body"
@@ -148,7 +151,9 @@ export function ContactRolesCardBody({
                   ) : null}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2">
-                  {account ? (
+                  {isRestrictedId(account?.id) ? (
+                    account?.name
+                  ) : account ? (
                     <Link
                       href={accountPath(account.id)}
                       variant="body"

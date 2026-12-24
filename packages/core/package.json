@@ -128,6 +128,7 @@
     "./records/locking-input": "./src/records/locking-input.ts",
     "./records/record-shares": "./src/records/record-shares.ts",
     "./records/record-shares-input": "./src/records/record-shares-input.ts",
+    "./records/restricted-name": "./src/records/restricted-name.ts",
     "./records/sharer-access": "./src/records/sharer-access.ts",
     "./records/validation-rules": "./src/records/validation-rules.ts",
     "./records/record-guard": "./src/records/record-guard.ts",
