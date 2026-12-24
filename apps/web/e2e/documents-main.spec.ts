@@ -19,7 +19,7 @@ async function openDocuments(page: Page) {
   await page.getByRole("button", { name: "Add team folder" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Projects");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Projects" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "Projects", exact: true })).toHaveAttribute(
     "aria-current",
     "true",
   );
@@ -71,7 +71,7 @@ test("Documents: upload, preview, version, trash and restore survive a reload", 
   await page.getByRole("button", { name: "Trash", exact: true }).click();
   await rowAction(page, "Plan.pdf", "Restore");
   await expect(page.getByText("No items available.")).toBeVisible();
-  await page.getByRole("button", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Projects", exact: true }).click();
   await expect(rows(page)).toHaveCount(2);
 
   const download = page.waitForEvent("download");
@@ -92,7 +92,7 @@ test("Documents: a document attached to a record shows up in My Folders", async 
   await card.getByRole("button", { name: "Attach" }).click();
   await page.getByRole("menuitem", { name: "Documents" }).click();
   const dialog = page.getByRole("dialog", { name: "Attach from Documents" });
-  await dialog.getByRole("button", { name: "Projects" }).click();
+  await dialog.getByRole("button", { name: "Projects", exact: true }).click();
   await dialog.getByRole("checkbox", { name: "terms.txt" }).check();
   await dialog.getByRole("button", { name: "Attach 1 file" }).click();
   await expect(card.getByText("terms.txt")).toBeVisible();
