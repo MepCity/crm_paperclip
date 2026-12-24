@@ -89,22 +89,46 @@ export function globalSearchMatcher(
   const lookups = fields.filter(isLookup);
   const own = fields.filter((field) => !isLookup(field)).map((field) => field.apiName);
   const keyOf = storedSearchKeys(own);
+  const inText = (text: string) => {
+    const key = searchKey(text);
+    return terms.filter((term) => hasWordStart(key, term));
+  };
+  /** By field and link: the words its name has. Thousands of records name the same few others. */
+  const linked = new Map(lookups.map((field) => [field, new Map<string, readonly string[]>()]));
+  const inName = (value: FieldValue, field: FieldDefinition) => {
+    if (typeof value !== "object" || value === null || !("id" in value) || !("module" in value))
+      return inText(lookupName(value, field));
+    const known = linked.get(field);
+    const link = `${value.module} ${value.id} ${value.name ?? ""}`;
+    let words = known?.get(link);
+    if (!words) {
+      words = inText(lookupName(value, field));
+      known?.set(link, words);
+    }
+    return words;
+  };
   return (record) => {
     const key = keyOf(record);
-    const missing = terms.filter((term) => !hasWordStart(key, term));
+    let missing = terms.filter((term) => !hasWordStart(key, term));
     if (!missing.length) return true;
-    const names = lookups.flatMap((field) => {
+    for (const field of lookups) {
       const value = record.fields[field.apiName];
-      if (isMultiLookup(field)) return linkedRefs(value).map((ref) => lookupName(ref, field));
-      return value == null ? [] : [lookupName(value, field)];
-    });
-    const shown = read?.(record) ?? record;
+      if (value == null) continue;
+      for (const one of isMultiLookup(field) ? linkedRefs(value) : [value]) {
+        const words = inName(one, field);
+        if (words.length) missing = missing.filter((term) => !words.includes(term));
+      }
+      if (!missing.length) return true;
+    }
+    if (!read) return false;
+    const names: string[] = [];
+    const shown = read(record);
     if (shown !== record)
       for (const name of own)
         if (shown.fields[name] !== record.fields[name])
           names.push(searchableText(shown.fields[name]));
-    const rest = searchKey(names.join(FIELD_BREAK));
-    return missing.every((term) => hasWordStart(rest, term));
+    const words = inText(names.join(FIELD_BREAK));
+    return missing.every((term) => words.includes(term));
   };
 }
 
