@@ -151,7 +151,8 @@ tags, history, the recycle bin and attachment metadata.
 - An approval decision and the field updates it causes are still two transactions.
 - Attachment bytes stay on local disk (20 MB per file) and need their own backup.
 - The history of imports and exports, their row results, the rows an import did not take and what Undo deletes are in `transfer_imports`
-  and `transfer_exports` for 7 days. A job is stored as running before it starts and renews its
+  and `transfer_exports` for 7 days; the lines of the exports stay for 180 days after their files are
+  gone. A job is stored as running before it starts and renews its
   `busy_until`; when that runs out it is shown as interrupted. An import stores its result just before
   its records and a mark (`unit_mark`) in the same commit as the records, so after a crash the mark
   tells whether they were stored. This needs an import to be **one** commit.

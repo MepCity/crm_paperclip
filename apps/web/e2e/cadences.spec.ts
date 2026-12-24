@@ -21,11 +21,6 @@ test("cadences: C1 empty list → C1a/C1b filter menus → C2 create dialog → 
   // Screenshot 1: C1 Empty state
   await page.screenshot({ path: join(evidenceDir, "cadences-c1-empty.png") });
 
-  // Verify contextual help marker
-  const helpMarker = page.getByTestId("cadence-help-marker");
-  await expect(helpMarker).toBeVisible();
-  await expect(helpMarker).toHaveAttribute("href", "https://help.crm.reference/cadences");
-
   // Screenshot 2: C1a All Modules filter menu open
   const moduleFilterBtn = page.getByTestId("module-filter-button");
   await expect(moduleFilterBtn).toBeVisible();

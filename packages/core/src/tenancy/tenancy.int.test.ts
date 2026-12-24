@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError } from "../errors";
+import { getPathFinder, listPathFinders } from "../path-finder";
 import { addTestMember, createTestOrganization, createTestUser } from "../testing";
 import {
   acceptInvitation,
@@ -53,6 +54,33 @@ describe("organizations", () => {
       .where(eq(schema.organizations.slug, first.slug));
     expect(rows).toHaveLength(1);
     expect(second.id).not.toBe(first.id);
+  });
+
+  it("starts with one active rule, everything else as a draft, apart from other organizations", async () => {
+    const first = await createTestOrganization();
+    const second = await createTestOrganization();
+    const names = (table: "workflow_rules" | "journeys") =>
+      withOrg(first.ctx, async (tx) =>
+        (
+          await tx.execute(
+            table === "journeys"
+              ? sql`SELECT name, status AS state FROM journeys
+                  WHERE organization_id = ${first.ctx.orgId} ORDER BY name`
+              : sql`SELECT name, active AS state FROM workflow_rules
+                  WHERE organization_id = ${first.ctx.orgId} ORDER BY name`,
+          )
+        ).rows.map(({ name, state }) => [name, state]),
+      );
+    expect(await names("workflow_rules")).toEqual([["Big Deal Rule", true]]);
+    expect(await names("journeys")).toEqual([
+      ["Qualify Leads through Call", "draft"],
+      ["Qualify Leads through Email", "draft"],
+    ]);
+    const finders = await listPathFinders(first.ctx);
+    expect(finders.map(({ status }) => status)).toEqual(["draft"]);
+    await expect(getPathFinder(second.ctx, String(finders[0]?.id))).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it("returns the same not found error for absent and inaccessible organizations", async () => {

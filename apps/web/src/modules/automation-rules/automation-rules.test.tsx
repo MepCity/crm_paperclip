@@ -175,10 +175,7 @@ it("takes a Turkish number and offers only writable fields to a field update", a
       </FormatProvider>
     </LanguageProvider>,
   );
-  await user.selectOptions(
-    screen.getByLabelText("Anında yapılacaklar: + Eylem ekle"),
-    "field_update",
-  );
+  await user.selectOptions(screen.getByLabelText("Anlık Eylemler: + Eylem ekle"), "field_update");
   const target = screen.getByLabelText("Alan");
   expect(within(target).queryByRole("option", { name: /Created|Oluştur/ })).toBeNull();
   await user.selectOptions(target, "Annual_Revenue");
@@ -299,6 +296,30 @@ it("shows in the log what was not sent, and why", async () => {
   expect(log.getByRole("link", { name: "Yılmaz" }).getAttribute("href")).toContain("/Leads/7");
 });
 
+const choose = async (user: ReturnType<typeof userEvent.setup>, rule: string, action: string) => {
+  await user.click(screen.getByRole("button", { name: `More actions for ${rule}` }));
+  await user.click(screen.getByRole("menuitem", { name: action }));
+};
+
+it("counts the actions and finds rules by name and state", async () => {
+  const user = userEvent.setup();
+  render(
+    <RuleList
+      orgSlug="acme"
+      kind="workflow"
+      rules={[rule("a"), rule("b", { active: false })]}
+      users={choices.users}
+    />,
+  );
+  const actionCount = () => screen.getAllByRole("cell")[3]?.textContent;
+  expect(actionCount()).toMatch(/^\d+$/);
+  await user.click(screen.getByRole("button", { name: "Filter by status Status" }));
+  await user.click(screen.getByRole("option", { name: "Inactive" }));
+  expect(screen.queryByText("Rule a")).toBeNull();
+  await user.type(screen.getByRole("searchbox", { name: "Search" }), "rule a");
+  expect(screen.getByText("No rules yet.")).toBeTruthy();
+});
+
 it("switches, clones, reorders and deletes from the list", async () => {
   const user = userEvent.setup();
   render(
@@ -307,27 +328,27 @@ it("switches, clones, reorders and deletes from the list", async () => {
       kind="workflow"
       rules={[rule("a"), rule("b"), rule("c", { module: "Deals" })]}
       users={choices.users}
-      webhooks={{ enabled: false, canChange: false }}
     />,
   );
   await user.click(screen.getByRole("switch", { name: "Rule a is active" }));
   expect(actions.setRuleActive).toHaveBeenCalledWith("acme", "workflow", "a", false);
   await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-  await user.click(screen.getByRole("button", { name: "Clone Rule b" }));
+  await choose(user, "Rule b", "Clone");
   expect(actions.cloneRule).toHaveBeenCalledWith("acme", "workflow", "b", "Copy of Rule b");
-  expect(screen.getByRole<HTMLInputElement>("switch", { name: "Send webhooks" }).disabled).toBe(
-    true,
-  );
 
-  expect(screen.getByRole("button", { name: "Reorder Rules" }).hasAttribute("disabled")).toBe(true);
-  await user.selectOptions(screen.getByLabelText("Filter by module"), "Leads");
+  const reorder = () => screen.getByRole("button", { name: "Reorder Rules" });
+  expect(reorder().getAttribute("aria-disabled")).toBe("true");
+  expect(reorder().title).toContain("Choose a module first");
+  await user.click(screen.getByRole("button", { name: "Filter by module All" }));
+  await user.click(screen.getByRole("option", { name: "Leads" }));
   expect(screen.queryByText("Rule c")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Reorder Rules" }));
   await user.click(screen.getByRole("button", { name: "Move Rule b up" }));
   await user.click(screen.getByRole("button", { name: "Save order" }));
   expect(actions.reorderRules).toHaveBeenCalledWith("acme", "Leads", ["b", "a"]);
 
-  await user.click(await screen.findByRole("button", { name: "Delete Rule a" }));
+  await screen.findByRole("button", { name: "More actions for Rule a" });
+  await choose(user, "Rule a", "Delete");
   expect(actions.deleteRule).not.toHaveBeenCalled();
   await user.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
@@ -356,14 +377,14 @@ it("opens for the module the reader comes from", async () => {
     address.query = "";
   });
   const { rerender } = render(<RuleList orgSlug="acme" kind="assignment" rules={[]} users={[]} />);
-  const filter = () => (screen.getByLabelText("Filter by module") as HTMLSelectElement).value;
+  const filter = () => screen.getByRole("button", { name: /^Filter by module/ }).textContent;
   expect(filter()).toBe("Leads");
   await user.click(screen.getByRole("button", { name: "Create Assignment Rule" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect((dialog.getByLabelText("Module") as HTMLSelectElement).value).toBe("Leads");
   address.query = "module=x";
   rerender(<RuleList key="other" orgSlug="acme" kind="assignment" rules={[]} users={[]} />);
-  expect(filter()).toBe("");
+  expect(filter()).toBe("All Modules");
 });
 
 it("sends assignment entries in the order shown", async () => {
@@ -427,7 +448,7 @@ it("lists rules in a table that the keyboard reaches in reading order", async ()
       .getAllByRole("columnheader")
       .slice(0, 3)
       .map((head) => head.textContent),
-  ).toEqual(["Rule Name", "Module", "Execute On"]);
+  ).toEqual(["Rule Name", "Filter by moduleAll", "Execute On"]);
   await user.tab();
   expect(focused()).toBe(list.getByRole("tab", { name: "Rules" }));
   await user.keyboard("{ArrowRight}");
@@ -435,9 +456,14 @@ it("lists rules in a table that the keyboard reaches in reading order", async ()
   expect(list.getByRole("tabpanel", { name: "Usage" })).toBeTruthy();
   await user.keyboard("{Home}");
   await user.tab();
-  expect(focused()).toBe(list.getByRole("combobox", { name: "Filter by module" }));
+  expect(focused()).toBe(list.getByRole("searchbox", { name: "Search" }));
+  await user.tab();
+  await user.tab();
   await user.tab();
   expect(focused()).toBe(list.getByRole("button", { name: "Create Rule" }));
+  await user.tab();
+  expect(focused()).toBe(list.getByRole("button", { name: "Filter by module All" }));
+  await user.tab();
   await user.tab();
   expect(focused()).toBe(list.getByRole("link", { name: "Rule a" }));
   await user.tab();

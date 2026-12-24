@@ -79,7 +79,8 @@ it("changes a connection without its secret and says when it must be typed again
     fields: { secret: ["reenter"] },
   });
   show(<ConnectionsScreen orgSlug="acme" connections={[cargo]} users={users} ready />);
-  await user.click(screen.getByRole("button", { name: /Kargo.*düzenle/i }));
+  await user.click(screen.getByRole("button", { name: "Kargo için diğer işlemler" }));
+  await user.click(screen.getByRole("menuitem", { name: "Düzenle" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByLabelText<HTMLInputElement>("API anahtarı").value).toBe("");
   expect(dialog.getByRole<HTMLOptionElement>("option", { name: /OAuth 2\.0/ }).disabled).toBe(true);
@@ -131,7 +132,7 @@ it("asks for the values of a query and shows its rows", async () => {
   expect(screen.getByText('crm.query("By_City", { city: … })')).toBeTruthy();
 });
 
-it("adds up the calls of the REST API", () => {
+it("adds up the calls of the REST API", async () => {
   const row = { method: "GET", route: "/crm/v2.2/{module}/{recordId}", failed: 0 };
   const usage: ApiUsage = {
     hours: [
@@ -158,8 +159,10 @@ it("adds up the calls of the REST API", () => {
     />,
   );
   const table = (name: string) => within(screen.getByRole("region", { name }));
-  expect(table("Saatlere göre").getAllByRole("row")).toHaveLength(2);
-  expect(table("Sürümlere göre").getByText("1.203")).toBeTruthy();
-  expect(table("Modüllere göre").getByText("Müşteri Adayları")).toBeTruthy();
-  expect(table("Kullanıcılara göre").getByText("Ada")).toBeTruthy();
+  expect(table("API Kullanım Deseni").getAllByRole("listitem")).toHaveLength(1);
+  expect(table("Sürümler").getByText("1.203")).toBeTruthy();
+  expect(table("Modüle Göre Krediler").getByText("Müşteri Adayları")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Tablo" }));
+  expect(screen.getByRole("cell", { name: "Ada" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Sürümler" })).toBeNull();
 });

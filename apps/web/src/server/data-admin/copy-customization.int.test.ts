@@ -243,6 +243,7 @@ it("leaves behind what names a record, and says so", async () => {
   await receive(target);
   expect((await getAutomationRules().listWorkflows(target)).map(({ name }) => name)).toEqual([
     "Everywhere",
+    "Big Deal Rule",
   ]);
 });
 

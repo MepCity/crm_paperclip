@@ -1,6 +1,6 @@
 "use client";
 
-import type { ExportJob, ExportRequest, ImportJob, TransferModule } from "@crm/core";
+import type { ExportRequest, ImportJob, TransferModule } from "@crm/core";
 import { TRANSFER_MODULES } from "@crm/core/transfer/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,6 @@ import { isSettingsPageAllowed } from "@/components/shell/nav";
 import { PageTitle } from "@/components/shell/page-title";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { builtInViewLabel } from "@/i18n/record-labels";
 import { useAdminPermission, usePermissions } from "@/lib/access";
 import { useExportHistory, useImportHistory, useTransferClient } from "@/lib/api/client/hooks";
 import { useOrgSlug } from "@/lib/api/client/provider";
@@ -27,6 +26,7 @@ import { ExportStart } from "./export/export-start";
 import { ExportLauncher } from "./export-launcher";
 import { ExportHistory } from "./history/export-history";
 import { ImportHistory } from "./history/import-history";
+import type { ImportTab } from "./history/types";
 import { ImportWizard } from "./import/import-wizard";
 import type { ImportWizardClient, NewImportField } from "./import/types";
 
@@ -106,12 +106,12 @@ export function ImportWizardScreen({
       client={wizardClient}
       onCancel={() => router.push(listPath)}
       onDone={() => router.push(listPath)}
-      historyHref={importHistoryPath(orgSlug)}
+      historyHref={`${importHistoryPath(orgSlug)}?tab=history`}
     />
   );
 }
 
-export function ImportHistoryScreen() {
+export function ImportHistoryScreen({ tab }: { tab?: ImportTab }) {
   const moduleLabel = useModuleLabel();
   const t = useUiTranslations();
   const orgSlug = useOrgSlug();
@@ -124,6 +124,7 @@ export function ImportHistoryScreen() {
   }
   return (
     <ImportHistory
+      {...(tab ? { tab } : {})}
       jobs={history.data ?? []}
       loading={history.isLoading}
       moduleLabel={moduleLabel}
@@ -140,21 +141,6 @@ export function ImportHistoryScreen() {
   );
 }
 
-/** What an export took, in the interface language. */
-function useScopeLabel(): (job: ExportJob) => string {
-  const t = useUiTranslations();
-  const adapter = useMetadataDisplayAdapter();
-  return ({ module, scope }) =>
-    scope.kind === "selected"
-      ? t("records.transfer.selectedRecords", { count: scope.count })
-      : builtInViewLabel(
-          { ...scope, isDefault: false },
-          scope.plural,
-          adapter.getModulePlural(module, scope.plural),
-          t,
-        );
-}
-
 /** The dialog to show: a new export of a module, or an earlier one that is repeated. */
 type StartedExport = Omit<ExportRequest, "fields"> & {
   key: number;
@@ -163,7 +149,6 @@ type StartedExport = Omit<ExportRequest, "fields"> & {
 
 export function ExportHistoryScreen() {
   const moduleLabel = useModuleLabel();
-  const scopeLabel = useScopeLabel();
   const t = useUiTranslations();
   const orgSlug = useOrgSlug();
   const client = useTransferClient();
@@ -189,7 +174,6 @@ export function ExportHistoryScreen() {
         }
         onStart={(module) => start({ module })}
       />
-      <h2 className="mb-4 text-xl font-semibold">{t("records.transfer.exportHistoryTitle")}</h2>
       {history.isError ? (
         <p role="alert">{t("records.transfer.exportHistoryLoadError")}</p>
       ) : (
@@ -197,7 +181,6 @@ export function ExportHistoryScreen() {
           jobs={history.data ?? []}
           loading={history.isLoading}
           moduleLabel={moduleLabel}
-          scopeLabel={scopeLabel}
           canExport={canExport}
           downloadHref={(job) => client.exportDownloadUrl(job.id)}
           onRetry={(job) => start({ module: job.module, ...job.request })}

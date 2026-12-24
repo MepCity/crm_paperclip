@@ -44,6 +44,7 @@ const workflow: ConnectedWorkflow = {
   updatedBy: "ada",
   updatedAt: "2026-12-01T09:00:00.000Z",
 };
+const relations = [{ module: "Deals", related: ["Contacts", "Quotes"] }];
 const choices = {
   module: "Deals" as const,
   fields: [],
@@ -70,7 +71,7 @@ afterEach(cleanup);
 
 it("offers only modules that are not primary yet, and says when there is nothing", async () => {
   const user = userEvent.setup();
-  show(<ConnectedList orgSlug="acme" workflows={[]} users={[]} />, "tr");
+  show(<ConnectedList orgSlug="acme" workflows={[]} users={[]} relations={relations} />, "tr");
   expect(screen.getByText("Herhangi bir Bağlı İş Akışı yapılandırılmadı.")).toBeTruthy();
   cleanup();
   show(
@@ -78,9 +79,15 @@ it("offers only modules that are not primary yet, and says when there is nothing
       orgSlug="acme"
       workflows={[{ ...workflow, groups: 0 }]}
       users={[{ id: "ada", name: "Ada" }]}
+      relations={relations}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Create Connected Workflow" }));
+  await user.click(screen.getByRole("button", { name: "Show Configuration" }));
+  const setup = within(screen.getByRole("dialog"));
+  expect(setup.getByRole("heading", { name: "Deal (2)" })).toBeTruthy();
+  expect(setup.getByText("Quotes")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Create New Connected Workflow" }));
   const primary = within(screen.getByRole("dialog")).getByRole("combobox");
   expect(within(primary).queryByRole("option", { name: "Deals" })).toBeNull();
   expect(within(primary).getByRole("option", { name: "Leads" })).toBeTruthy();

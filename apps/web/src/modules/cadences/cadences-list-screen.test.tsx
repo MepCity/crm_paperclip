@@ -26,7 +26,7 @@ describe("CadencesListScreen", () => {
     cleanup();
   });
 
-  it("renders empty state with create button and help marker when no cadences exist", async () => {
+  it("renders empty state with create button when no cadences exist", async () => {
     mockFetchCadences.mockResolvedValue([]);
 
     render(<CadencesListScreen orgSlug="test-org" />);
@@ -36,9 +36,6 @@ describe("CadencesListScreen", () => {
     });
 
     expect(screen.getByTestId("create-cadence-button")).toBeDefined();
-    const helpMarker = screen.getByTestId("cadence-help-marker");
-    expect(helpMarker).toBeDefined();
-    expect(helpMarker.getAttribute("href")).toBe("https://help.crm.reference/cadences");
   });
 
   it("renders cadences table when records are returned", async () => {

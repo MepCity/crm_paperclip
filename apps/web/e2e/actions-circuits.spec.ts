@@ -79,7 +79,12 @@ test("a saved action starts a circuit, and a connected workflow follows an accou
   await page.goto(`${settings}/actions/circuits`);
   const row = page.getByRole("row", { name: /Start the welcome/ });
   await expect(row).toContainText("New lead");
-  await expect(row.getByRole("button", { name: "Delete Start the welcome" })).toBeDisabled();
+  await row.getByRole("button", { name: "More actions for Start the welcome" }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.keyboard.press("Escape");
   await expectNoA11yViolations(page, { include: ['section[aria-label="Actions"]'] });
 
   await page.goto(`${home}/tab/Leads/create`);
@@ -101,7 +106,7 @@ test("a saved action starts a circuit, and a connected workflow follows an accou
 
   // A connected workflow makes a contact for each new account.
   await page.goto(`${settings}/connected-workflow`);
-  await page.getByRole("button", { name: "Create Connected Workflow" }).click();
+  await page.getByRole("button", { name: "Create New Connected Workflow" }).click();
   await dialog.getByLabel("Connected Workflow Name").fill("New customer");
   await dialog.getByRole("combobox").selectOption("Accounts");
   await dialog.getByRole("button", { name: "Next" }).click();

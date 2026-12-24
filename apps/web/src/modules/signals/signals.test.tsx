@@ -44,24 +44,31 @@ const settings: SignalSetting[] = [
   })),
   { source: "custom:d1", enabled: true, alsoNotify: [] },
 ];
-const show = () =>
+const show = (current: SignalSetting[] = settings) =>
   render(
     <SignalsScreen
       orgSlug="acme"
-      settings={settings}
+      settings={current}
       definitions={[shop]}
-      people={{ users: [{ id: "u1", name: "Ayşe" }], roles: [], groups: [] }}
+      people={{
+        users: [{ id: "u1", name: "Ayşe" }],
+        roles: [{ id: "r1", name: "Boss" }],
+        groups: [],
+      }}
     />,
   );
 
 test("lists the services and says which signals cannot be had here", async () => {
   show();
   expect(screen.getByText("shop.order_placed")).toBeTruthy();
-  const row = screen.getByRole("row", { name: /^Email insights/ });
-  expect(within(row).getByText("Not available")).toBeTruthy();
-  expect(within(row).queryByRole("checkbox")).toBeNull();
-  await userEvent.type(screen.getByRole("searchbox"), "calls");
-  expect(screen.getByRole("checkbox", { name: "Missed call" })).toBeTruthy();
+  const row = screen.getByRole("row", { name: /^Email Insights/ });
+  expect(within(row).getAllByText("Not available")).toHaveLength(3);
+  for (const box of within(row).getAllByRole("checkbox"))
+    expect((box as HTMLInputElement).disabled).toBe(true);
+  // Signals only we have are listed where they are on.
+  expect(screen.queryByRole("row", { name: /^Portals/ })).toBeNull();
+  await userEvent.type(screen.getByRole("searchbox"), "call");
+  expect(screen.getByRole("checkbox", { name: "Call: Missed" })).toBeTruthy();
   expect(screen.queryByText("shop.order_placed")).toBeNull();
 });
 
@@ -71,18 +78,41 @@ test("saves what is on and who hears of it, and nothing before a change", async 
   show();
   const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
   expect(save().disabled).toBe(true);
-  await user.click(screen.getByRole("checkbox", { name: "New note" }));
-  await user.click(screen.getByRole("button", { name: "Receivers of New note" }));
-  await user.selectOptions(screen.getByRole("combobox"), "Ayşe");
-  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(screen.getByRole("checkbox", { name: "Support: New comment on a case" }));
   await user.click(save());
   await waitFor(() => expect(actions.saveSignalSettings).toHaveBeenCalled());
   const [, sent] = actions.saveSignalSettings.mock.calls[0] ?? [];
   expect(sent).toHaveLength(settings.length);
   expect(sent).toContainEqual({
+    source: "case_commented",
+    enabled: true,
+    alsoNotify: [],
+  });
+});
+
+test("keeps the receivers and the signals of our own that an organization already uses", async () => {
+  const user = userEvent.setup();
+  actions.saveSignalSettings.mockResolvedValue({ ok: true, value: null });
+  show(
+    settings.map((one) =>
+      one.source === "note_added"
+        ? { ...one, enabled: true, alsoNotify: [{ kind: "role", id: "r1" }] }
+        : one,
+    ),
+  );
+  expect(screen.getByRole("checkbox", { name: "Notes: New note" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Receivers of New note" }));
+  await user.selectOptions(screen.getByRole("combobox"), "Ayşe");
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(actions.saveSignalSettings).toHaveBeenCalled());
+  expect(actions.saveSignalSettings.mock.calls[0]?.[1]).toContainEqual({
     source: "note_added",
     enabled: true,
-    alsoNotify: [{ kind: "user", id: "u1" }],
+    alsoNotify: [
+      { kind: "role", id: "r1" },
+      { kind: "user", id: "u1" },
+    ],
   });
 });
 
@@ -94,13 +124,13 @@ test("creates a signal and shows what the server refuses", async () => {
     fields: { label: ["taken"] },
   });
   show();
-  await user.click(screen.getByRole("button", { name: "Create new signal" }));
+  await user.click(screen.getByRole("button", { name: "Create New Signal" }));
   const create = screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
   expect(create.disabled).toBe(true);
   await user.type(screen.getByRole("textbox", { name: "Label" }), "Order placed");
   await user.type(screen.getByRole("textbox", { name: "Service" }), "Shop");
   await user.upload(
-    screen.getByLabelText("Signal icon"),
+    screen.getByLabelText("Signal Icon"),
     new File(["x"], "a.png", { type: "image/png" }),
   );
   await waitFor(() => expect(create.disabled).toBe(false));
@@ -172,7 +202,7 @@ test("keeps what a person does not want to hear of", async () => {
   });
   const done = vi.fn();
   render(<SignalChoices orgSlug="acme" onDone={done} />);
-  await user.click(await screen.findByRole("checkbox", { name: "Calls: Missed call" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Call: Missed call" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(done).toHaveBeenCalled());
   expect(apiFetch).toHaveBeenLastCalledWith("acme", "/crm/v2.2/signals/preferences", {

@@ -8,6 +8,7 @@ import {
   type StoredWorkflowRule,
 } from "@crm/core/automation/model";
 import { formatDateTime } from "@crm/core/format";
+import { searchKey } from "@crm/core/text";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,8 +30,9 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
 import { AssignmentTabs } from "@/modules/assignment-thresholds/assignment-tabs";
-import { cloneRule, deleteRule, reorderRules, setRuleActive, setWebhookDelivery } from "./actions";
+import { cloneRule, deleteRule, reorderRules, setRuleActive } from "./actions";
 import { Choice, controlClass, Labeled, Problem } from "./controls";
+import { HeaderFilter, PageHead, RowMenu } from "./list-parts";
 import type { Named, RuleResult } from "./types";
 
 type Rule = StoredWorkflowRule | StoredAssignmentRule;
@@ -148,7 +150,6 @@ export function RuleList({
   users,
   fieldLabels = {},
   usage = {},
-  webhooks,
 }: {
   orgSlug: string;
   kind: RuleKind;
@@ -157,8 +158,6 @@ export function RuleList({
   /** Field labels per module, for the fields named by triggers. */
   fieldLabels?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   usage?: Readonly<Record<string, RuleUsage>>;
-  /** Only workflow rules send webhooks; only an administrator may switch them. */
-  webhooks?: { enabled: boolean; canChange: boolean };
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -169,6 +168,8 @@ export function RuleList({
   // The menu of a module opens the list with that module chosen.
   const asked = useSearchParams().get("module") ?? "";
   const [module, setModule] = useState(modules.some((id) => id === asked) ? asked : "");
+  const [state, setState] = useState<"on" | "off" | "">("");
+  const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [order, setOrder] = useState<readonly string[] | null>(null);
@@ -190,7 +191,15 @@ export function RuleList({
     else router.refresh();
   };
 
-  const filtered = rules.filter((rule) => !module || rule.module === module);
+  /** The rules of the chosen module: only these have an order. */
+  const ofModule = module ? rules.filter((rule) => rule.module === module) : [];
+  const wanted = searchKey(query.trim());
+  const filtered = rules.filter(
+    (rule) =>
+      (!module || rule.module === module) &&
+      (!state || rule.active === (state === "on")) &&
+      (!wanted || searchKey(`${rule.name} ${rule.description}`).includes(wanted)),
+  );
   const shown = order
     ? order.flatMap((id) => filtered.find((rule) => rule.id === id) ?? [])
     : filtered;
@@ -199,19 +208,57 @@ export function RuleList({
     next.splice(to, 0, ...next.splice(from, 1));
     setOrder(next);
   };
-  const columns = workflow ? 7 : 6;
+  const columns = workflow ? 7 : 5;
+  const activeSwitch = ({ id, name, active }: Rule) => (
+    <Switch
+      hideLabel
+      label={t("automation.activate", { name })}
+      isSelected={active}
+      isDisabled={busy}
+      onChange={(next) => run(() => setRuleActive(orgSlug, kind, id, next))}
+    />
+  );
 
   const table = (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>{t("automation.name")}</TableHead>
-          <TableHead>{t("automation.module")}</TableHead>
+          <TableHead>
+            <HeaderFilter
+              label={t("automation.filterModule")}
+              all={t(workflow ? "automation.all" : "automation.allModules")}
+              value={module}
+              options={modules.map((id) => ({
+                id: id as string,
+                label: display.getModulePlural(id),
+              }))}
+              onChange={(next) => {
+                setModule(next);
+                setOrder(null);
+              }}
+            />
+          </TableHead>
           {workflow ? (
             <>
               <TableHead>{t("automation.executeOn")}</TableHead>
               <TableHead>{t("automation.actions")}</TableHead>
               <TableHead>{t("automation.modified")}</TableHead>
+              <TableHead>
+                <HeaderFilter<"on" | "off">
+                  label={t("automation.filterStatus")}
+                  all={t("automation.status")}
+                  value={state}
+                  options={[
+                    { id: "on", label: t("automation.active") },
+                    { id: "off", label: t("automation.inactive") },
+                  ]}
+                  onChange={(next) => {
+                    setState(next);
+                    setOrder(null);
+                  }}
+                />
+              </TableHead>
             </>
           ) : (
             <>
@@ -219,7 +266,6 @@ export function RuleList({
               <TableHead>{t("automation.modifiedBy")}</TableHead>
             </>
           )}
-          <TableHead>{t("automation.status")}</TableHead>
           <TableHead>
             <span className="sr-only">{t("automation.edit")}</span>
           </TableHead>
@@ -241,18 +287,21 @@ export function RuleList({
                 <>
                   <TableCell>{triggerText(rule.trigger, fieldLabels[rule.module] ?? {})}</TableCell>
                   <TableCell>
-                    {[
-                      ...new Set(
-                        rule.branches.flatMap((branch) =>
-                          [
-                            ...branch.actions,
-                            ...branch.scheduled.flatMap(({ actions }) => actions),
-                          ].map((action) => t(`automation.kind.${action.kind}`)),
-                        ),
-                      ),
-                    ].join(", ")}
+                    {rule.branches.reduce(
+                      (sum, { actions, scheduled }) =>
+                        sum +
+                        actions.length +
+                        scheduled.reduce((later, block) => later + block.actions.length, 0),
+                      0,
+                    )}
                   </TableCell>
-                  <TableCell>{formatDateTime(rule.updatedAt, format)}</TableCell>
+                  <TableCell>
+                    {person(rule.updatedBy)}
+                    <span className="block text-text-muted">
+                      {formatDateTime(rule.updatedAt, format)}
+                    </span>
+                  </TableCell>
+                  <TableCell>{activeSwitch(rule)}</TableCell>
                 </>
               ) : (
                 <>
@@ -260,15 +309,6 @@ export function RuleList({
                   <TableCell>{person(rule.updatedBy)}</TableCell>
                 </>
               )}
-              <TableCell>
-                <Switch
-                  hideLabel
-                  label={t("automation.activate", { name })}
-                  isSelected={rule.active}
-                  isDisabled={busy}
-                  onChange={(active) => run(() => setRuleActive(orgSlug, kind, rule.id, active))}
-                />
-              </TableCell>
               <TableCell>
                 {order ? (
                   <div className="flex gap-1">
@@ -292,38 +332,38 @@ export function RuleList({
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("automation.editRule", { name })}
-                      onPress={() => router.push(`${base}/${rule.id}`)}
-                    >
-                      {t("automation.edit")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      isDisabled={busy}
-                      aria-label={t("automation.cloneRule", { name })}
-                      onPress={() =>
-                        run(() =>
-                          cloneRule(orgSlug, kind, rule.id, t("automation.copyOf", { name })),
-                        )
-                      }
-                    >
-                      {t("automation.clone")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      isDisabled={busy}
-                      aria-label={t("automation.deleteRule", { name })}
-                      onPress={() => setDeleting(rule)}
-                    >
-                      {t("automation.delete")}
-                    </Button>
-                  </div>
+                  <RowMenu
+                    name={name}
+                    actions={[
+                      // The list of the reference CRM does not show this state, so it is set here.
+                      ...(workflow
+                        ? []
+                        : [
+                            {
+                              id: "active",
+                              label: t(rule.active ? "automation.turnOff" : "automation.turnOn"),
+                              isDisabled: busy,
+                              onAction: () =>
+                                void run(() => setRuleActive(orgSlug, kind, rule.id, !rule.active)),
+                            },
+                          ]),
+                      {
+                        id: "clone",
+                        label: t("automation.clone"),
+                        isDisabled: busy,
+                        onAction: () =>
+                          void run(() =>
+                            cloneRule(orgSlug, kind, rule.id, t("automation.copyOf", { name })),
+                          ),
+                      },
+                      {
+                        id: "delete",
+                        label: t("automation.delete"),
+                        isDisabled: busy,
+                        onAction: () => setDeleting(rule),
+                      },
+                    ]}
+                  />
                 )}
               </TableCell>
             </TableRow>
@@ -333,75 +373,76 @@ export function RuleList({
     </Table>
   );
 
+  const search = (
+    <input
+      type="search"
+      aria-label={t("automation.search")}
+      placeholder={t("automation.search")}
+      className={controlClass}
+      value={query}
+      onChange={(event) => {
+        setQuery(event.target.value);
+        setOrder(null);
+      }}
+    />
+  );
+  const buttons = order ? (
+    <>
+      <Button variant="secondary" onPress={() => setOrder(null)}>
+        {t("automation.cancel")}
+      </Button>
+      <Button
+        isDisabled={busy}
+        onPress={() =>
+          run(
+            () => reorderRules(orgSlug, module, order),
+            () => {
+              setOrder(null);
+              router.refresh();
+            },
+          )
+        }
+      >
+        {t("automation.saveOrder")}
+      </Button>
+    </>
+  ) : (
+    <>
+      {workflow && (
+        <>
+          <Button variant="secondary" laterModule="P3">
+            {t("automation.createWithZia")}
+          </Button>
+          <Button
+            variant="secondary"
+            {...(ofModule.length < 2
+              ? { laterModule: "P3" as const, unavailableReason: t("automation.reorderHint") }
+              : {})}
+            onPress={() => {
+              setQuery("");
+              setState("");
+              setOrder(ofModule.map(({ id }) => id));
+            }}
+          >
+            {t("automation.reorder")}
+          </Button>
+        </>
+      )}
+      <Button onPress={() => setCreating(true)}>
+        {t(workflow ? "automation.createRule" : "automation.createAssignment")}
+      </Button>
+    </>
+  );
   const rulesPanel = (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Choice
-          hideLabel
-          label={t("automation.filterModule")}
-          value={module}
-          options={[
-            { id: "", label: t("automation.allModules") },
-            ...modules.map((id) => ({
-              id: id as string,
-              label: display.getModulePlural(id),
-            })),
-          ]}
-          onChange={(next) => {
-            setModule(next);
-            setOrder(null);
-          }}
-        />
-        <div className="grow" />
-        {workflow &&
-          (order ? (
-            <>
-              <Button variant="secondary" onPress={() => setOrder(null)}>
-                {t("automation.cancel")}
-              </Button>
-              <Button
-                isDisabled={busy}
-                onPress={() =>
-                  run(
-                    () => reorderRules(orgSlug, module, order),
-                    () => {
-                      setOrder(null);
-                      router.refresh();
-                    },
-                  )
-                }
-              >
-                {t("automation.saveOrder")}
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="secondary"
-              isDisabled={!module || filtered.length < 2}
-              onPress={() => setOrder(filtered.map(({ id }) => id))}
-            >
-              {t("automation.reorder")}
-            </Button>
-          ))}
-        {!order && (
-          <Button onPress={() => setCreating(true)}>
-            {t(workflow ? "automation.createRule" : "automation.createAssignment")}
-          </Button>
-        )}
-      </div>
-      {workflow && !module && (
-        <p className="text-sm text-text-muted">{t("automation.reorderHint")}</p>
-      )}
+      <PageHead
+        title={t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
+        intro={t(workflow ? "automation.workflowIntro" : "automation.assignmentIntro")}
+      >
+        {workflow && search}
+        {buttons}
+      </PageHead>
       {table}
-      {webhooks && (
-        <Switch
-          label={t("automation.webhookDelivery")}
-          description={t("automation.webhookDeliveryHint")}
-          isSelected={webhooks.enabled}
-          isDisabled={busy || !webhooks.canChange}
-          onChange={(enabled) => run(() => setWebhookDelivery(orgSlug, enabled))}
-        />
-      )}
     </div>
   );
 
@@ -411,12 +452,6 @@ export function RuleList({
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
       {!workflow && <AssignmentTabs orgSlug={orgSlug} current="rules" />}
-      <h2 className="text-xl font-semibold text-text">
-        {t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
-      </h2>
-      <p className="text-md text-text-muted">
-        {t(workflow ? "automation.workflowIntro" : "automation.assignmentIntro")}
-      </p>
       <Problem result={result} />
       {workflow ? (
         <Tabs>
@@ -426,6 +461,7 @@ export function RuleList({
           </TabList>
           <TabPanel id="rules">{rulesPanel}</TabPanel>
           <TabPanel id="usage">
+            <h2 className="mb-4 text-xl font-semibold text-text">{t("automation.usage")}</h2>
             <Table>
               <TableHeader>
                 <TableRow>

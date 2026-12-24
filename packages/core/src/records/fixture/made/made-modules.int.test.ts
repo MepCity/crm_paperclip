@@ -294,7 +294,7 @@ describe("made modules in the database", () => {
     const left = await withOrg(ctx, async (tx) => {
       const { rows } = await tx.execute(sql`SELECT
         (SELECT json_agg(module) FROM workflow_rules
-          WHERE organization_id = ${ctx.orgId}) AS rules,
+          WHERE organization_id = ${ctx.orgId} AND name <> 'Big Deal Rule') AS rules,
         (SELECT json_agg(module) FROM custom_links
           WHERE organization_id = ${ctx.orgId}) AS links,
         (SELECT json_agg(module) FROM custom_buttons

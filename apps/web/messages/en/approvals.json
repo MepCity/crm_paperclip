@@ -61,7 +61,6 @@
     "reviewFields": "Fields to Review",
     "layout": "Layout",
     "trigger": "Execute On",
-    "schedule": "Schedule",
     "action": "Action",
     "user": "User",
     "date": "Date",
@@ -69,7 +68,8 @@
     "blueprint": "Blueprint",
     "failureAction": "Action on Failure",
     "pendingImages": "Pending Images",
-    "owners": "All Owners"
+    "owners": "All Owners",
+    "rules": "Rules"
   },
   "jobs": {
     "tabs": {
@@ -173,6 +173,7 @@
     "inactive": "Inactive",
     "toggle": "Change the status of {name}",
     "reorder": "Reorder",
+    "search": "Search",
     "reorderTitle": "Reorder Processes",
     "reorderText": "A record uses the first active process that fits, from top to bottom:",
     "moveUp": "Move {name} up",
@@ -180,8 +181,8 @@
     "approval": {
       "title": "Approval Processes",
       "subtitle": "Send records to one or more approvers automatically.",
-      "add": "+ New Approval Process",
-      "empty": "You have no approval processes",
+      "add": "Create Approval Process",
+      "empty": "No approval process has been set up yet.",
       "emptyFilter": "No process fits these filters",
       "deleteTitle": "Delete Approval Process",
       "new": "New Approval Process",
@@ -191,13 +192,14 @@
     "review": {
       "title": "Review Processes",
       "subtitle": "Have people check chosen fields of a record.",
-      "add": "New Review Process",
+      "add": "Create New Process",
       "empty": "You have no review processes",
       "emptyFilter": "No process fits these filters",
       "deleteTitle": "Delete Review Process",
       "new": "New Review Process",
       "edit": "Edit Review Process: {name}",
-      "formSubtitle": "Choose which records are reviewed, which fields are checked and by whom."
+      "formSubtitle": "Choose which records are reviewed, which fields are checked and by whom.",
+      "tab": "Review Processes"
     },
     "reviewManualTitle": "Review Information Manually",
     "reviewManualText": "Your organization needs the submitted information to be checked field by field.",
@@ -325,5 +327,6 @@
     "saved": "The reasons were saved.",
     "full": "{max} reasons are open. Close one to add another.",
     "twice": "Two reasons have the same name."
-  }
+  },
+  "allStatus": "All Status"
 }

@@ -54,7 +54,7 @@ test("the data model is found on the map and in the list, and a component reache
   await expectNoA11yViolations(page);
   await button("Review and Publish").click();
   await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByText("UI Builder · Published")).toBeVisible();
+  await expect(page.getByText("SlyteUI · Published")).toBeVisible();
   await button("Places (0)").click();
   const places = page.getByRole("dialog");
   await places.getByLabel("Where").selectOption("tab");

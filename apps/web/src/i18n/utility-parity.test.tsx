@@ -146,12 +146,11 @@ test("import history has tabs and an empty panel instead of an empty history tab
       importHref={(m) => `/imports/${m}`}
     />,
   );
-  expect(
-    screen.getByRole("tab", { name: "İçe Aktarma Geçmişi" }).getAttribute("aria-selected"),
-  ).toBe("true");
+  await userEvent.click(screen.getByRole("tab", { name: "İçe Aktarma Geçmişi" }));
   expect(screen.getByText("Yeni İçe aktarım yok")).toBeTruthy();
   expect(screen.queryByRole("table")).toBeNull();
   await userEvent.click(screen.getByRole("tab", { name: "İçeri aktar" }));
+  await userEvent.click(screen.getByRole("button", { name: "Diğer CRM" }));
   expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe("/imports/Leads");
 });
 

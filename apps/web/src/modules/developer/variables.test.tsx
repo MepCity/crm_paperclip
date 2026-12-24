@@ -98,7 +98,7 @@ it("creates one and keeps a secret name out of templates", async () => {
     fields: { apiName: ["taken"] },
   });
   show("en", [{ ...groups[0], variables: [] } as VariableGroup]);
-  await userEvent.click(screen.getByRole("button", { name: "Create your first variable" }));
+  await userEvent.click(screen.getByRole("button", { name: "Create your first CRM variable" }));
   const dialog = await screen.findByRole("dialog");
   const box = within(dialog).getByRole("checkbox", { name: "Can be used in email templates" });
   expect(box).toHaveProperty("checked", true);
@@ -147,7 +147,8 @@ it("says what names a variable before it is deleted", async () => {
   });
   actions.removeVariable.mockResolvedValue({ ok: true, value: null });
   show();
-  await userEvent.click(screen.getByRole("button", { name: "Oran öğesini sil" }));
+  await userEvent.click(screen.getByRole("button", { name: "Oran için diğer işlemler" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Sil" }));
   const dialog = await screen.findByRole("alertdialog");
   expect(await within(dialog).findByRole("link", { name: "İşlev: Fiyat" })).toBeTruthy();
   await userEvent.click(within(dialog).getByRole("button", { name: "Sil" }));
