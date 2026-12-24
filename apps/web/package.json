@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#catalog-source": {
+      "browser": {
+        "production": "./src/i18n/catalog-source.browser.ts",
+        "default": "./src/i18n/catalog-source.ts"
+      },
+      "default": "./src/i18n/catalog-source.ts"
+    }
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

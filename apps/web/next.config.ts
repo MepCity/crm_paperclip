@@ -1,7 +1,9 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import createNextIntlPlugin from "next-intl/plugin";
+import { writeSourceTexts } from "./source-texts";
 
 const monorepoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -120,4 +122,9 @@ const config: NextConfig = {
   },
 };
 
-export default createNextIntlPlugin()(config);
+const complete = createNextIntlPlugin()(config);
+
+export default function nextConfig(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) writeSourceTexts();
+  return complete;
+}

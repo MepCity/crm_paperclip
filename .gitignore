@@ -8,6 +8,7 @@ dist/
 build/
 .next/
 next-env.d.ts
+apps/web/src/i18n/generated/
 coverage/
 .data/
 crm-backup-*/

@@ -2,7 +2,7 @@ import { getInvitationPreview, type InvitationPreview, type Session } from "@crm
 import { InvitationCard, type InvitationCardState } from "@/components/onboarding/invitation-card";
 import { OnboardingFrame } from "@/components/onboarding/onboarding-frame";
 import { translator } from "@/i18n/catalogs";
-import { LanguageProvider } from "@/i18n/client-provider";
+import { PageLanguage } from "@/i18n/language";
 import { pageLanguage } from "@/lib/page-language";
 import { hrefWithNext } from "@/lib/safe-next-path";
 import { getSession } from "@/lib/session";
@@ -19,7 +19,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const t = translator(language);
   // Signed out, the invitation follows the visitor's browser language.
   return (
-    <LanguageProvider language={language}>
+    <PageLanguage language={language}>
       <div lang={language}>
         <OnboardingFrame
           title={t("app.invite.title")}
@@ -29,7 +29,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           <InvitationCard state={invitationState(preview, session, token)} />
         </OnboardingFrame>
       </div>
-    </LanguageProvider>
+    </PageLanguage>
   );
 }
 

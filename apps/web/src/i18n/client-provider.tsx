@@ -3,7 +3,8 @@
 import type { NameTranslations } from "@crm/core/translations/model";
 import { useRouter } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import { createContext, type ReactNode, use, useContext, useEffect, useMemo } from "react";
+import { pendingTexts } from "#catalog-source";
 import { UiProvider } from "@/components/ui/ui-provider";
 import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { catalog, type MessageKey, type MessageValues, SAFE_ERROR, translator } from "./catalogs";
@@ -29,6 +30,8 @@ export function LanguageProvider({
   language: UiLanguage;
   children: ReactNode;
 }) {
+  const waiting = pendingTexts(language);
+  if (waiting) use(waiting);
   const router = useRouter();
   useEffect(() => {
     document.documentElement.lang = language;
