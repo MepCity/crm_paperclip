@@ -30,7 +30,7 @@ it.each(INVENTORY_TEMPLATE_MODULES)(
         expect(checked.error?.issues ?? []).toEqual([]);
         // Nothing of the design is lost when the server cleans it.
         expect(checked.data).toEqual(start);
-        expect(unknownFields(start, fields)).toEqual([]);
+        expect(unknownFields(start, fields, module)).toEqual([]);
       }
     }
   },
@@ -65,13 +65,13 @@ it("finds fields that do not exist or cannot stand where they are", async () => 
     ],
     footer: [text("d", token("Page.Number"))],
   } as TemplateDefinition;
-  expect(unknownFields(definition, fields)).toEqual([
+  expect(unknownFields(definition, fields, "Quotes")).toEqual([
     { path: "Quotes.Gone", zone: "body", blockId: "a" },
     { path: "Page.Number", zone: "body", blockId: "b" },
     { path: "Products.Quantity", zone: "body", blockId: "c" },
   ]);
   const sources = (kind: "design" | "html", zone: "body" | "footer") => [
-    ...new Set(fieldsFor(fields, kind, zone).map(({ module }) => module)),
+    ...new Set(fieldsFor(fields, kind, zone, "Quotes").map(({ module }) => module)),
   ];
   expect(sources("design", "body")).not.toContain("Page");
   expect(sources("design", "footer")).toContain("Page");

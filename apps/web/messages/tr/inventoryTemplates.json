@@ -34,7 +34,10 @@
     "simple": "Sade liste",
     "addHtml": "HTML ekle",
     "addText": "Düz metin ekle",
-    "module": "Modül"
+    "module": "Modül",
+    "personal": "Mektup",
+    "notice": "Bildirim",
+    "certificate": "Sertifika"
   },
   "sample": {
     "greeting": "Sayın müşterimiz,",
@@ -44,7 +47,14 @@
     "prepared": "Hazırlayan",
     "approval": "Müşteri onayı",
     "text": "Metninizi buraya yazın.",
-    "cell": "Metin"
+    "cell": "Metin",
+    "personalGreeting": "Sayın [name],",
+    "personalText": "Mektubunuzun metnini buraya yazın. Kaydın bir alanını eklemek için # yazın.",
+    "noticeTitle": "BİLDİRİM",
+    "about": "İlgili",
+    "date": "Tarih",
+    "certificateTitle": "Teşekkür Belgesi",
+    "certificateText": "[company] olarak iyi iş birliğiniz için teşekkür ederiz."
   },
   "zones": {
     "label": "Sayfanın bölümü",
@@ -173,7 +183,10 @@
     "userName": "Adınız",
     "userEmail": "E-posta adresiniz",
     "pageNumber": "Sayfa numarası",
-    "pageCount": "Sayfa sayısı"
+    "pageCount": "Sayfa sayısı",
+    "recordName": "Kayıt adı",
+    "ownerName": "Ad",
+    "ownerEmail": "E-posta"
   },
   "sources": {
     "Organization": "Kuruluş",
@@ -211,5 +224,42 @@
     "email": "E-posta eki olarak gönder",
     "failed": "PDF oluşturulamadı.",
     "loadFailed": "Belge yüklenemedi."
+  },
+  "merge": {
+    "publicFolder": "Genel Posta Birleştirme Şablonları",
+    "create": "Posta Birleştirme Şablonu Oluştur",
+    "title": "Posta Birleştirme",
+    "template": "Şablon",
+    "noTemplates": "Bu modül için henüz posta birleştirme şablonu yok.",
+    "makeTemplate": "Şablonlara git",
+    "noPermission": "Şablonları yöneten birinden bir şablon oluşturmasını isteyin.",
+    "records": "{count, plural, one {# kayıt} other {# kayıt}}",
+    "position": "Kayıt {at} / {total}",
+    "previous": "Önceki kayıt",
+    "next": "Sonraki kayıt",
+    "notThere": "Bu kayıt dışarıda bırakılacak: kaydı göremiyorsunuz veya kaydın dışarı verilmesine izin yok.",
+    "output": "Dosya",
+    "one": "Tüm kayıtlar tek PDF'te",
+    "each": "Her kayıt için ayrı PDF (ZIP)",
+    "attach": "{count, plural, one {Belgeyi kayda ekle} other {Her belgeyi kendi kaydına ekle}}",
+    "start": "Belge oluştur",
+    "again": "Geri",
+    "working": "Belge hazırlanıyor: {done} / {total}…",
+    "background": "Bu pencereyi kapatabilirsiniz. Dosya hazır olunca zil size haber verir.",
+    "ready": "Belge hazır",
+    "skipped": "{count, plural, one {# kayıt dışarıda bırakıldı: kaydı göremiyorsunuz veya dışarı verilmesine izin yok.} other {# kayıt dışarıda bırakıldı: kayıtları göremiyorsunuz veya dışarı verilmelerine izin yok.}}",
+    "attached": "{count, plural, one {Belge kayda eklendi.} other {Belgeler # kayda eklendi.}}",
+    "expires": "Dosya {hours} saat boyunca indirilebilir.",
+    "download": "İndir",
+    "print": "Yazdır",
+    "email": "E-posta eki olarak gönder",
+    "tooMany": "En fazla {max} kayıt seçin",
+    "needsExport": "Birden çok kayıt için dışa aktarma izni gerekir",
+    "problems": {
+      "empty": "Belge oluşturulmadı: bu kayıtların hiçbirini göremiyorsunuz veya dışarı verilmelerine izin yok.",
+      "too_large": "Dosya çok büyük. Daha az kayıt veya daha küçük görüntüler seçin.",
+      "not_allowed": "Bunun için gereken izniniz artık yok veya şablon silinmiş.",
+      "failed": "Belge oluşturulamadı. Yeniden deneyin."
+    }
   }
 }

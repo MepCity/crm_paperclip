@@ -29,6 +29,7 @@ import { segmentations } from "@/lib/segmentations";
 import { getSignals } from "@/lib/signals";
 import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
+import { documentMerges } from "@/server/document-merges/service";
 import { forecasts } from "@/server/forecasts/service";
 import { mailProvider } from "@/server/mail/provider";
 import { mailState } from "@/server/mail/state";
@@ -78,6 +79,7 @@ export const jobHandlers = (): JobHandler[] => [
   ...createAutomationHandlers(getAutomation()),
   createReportScheduleHandler({ jobQueue, isReportOpen }),
   backups.handler(),
+  documentMerges.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
@@ -124,6 +126,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),
+    "merge cleanup": () => documentMerges.clean(orgId),
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
