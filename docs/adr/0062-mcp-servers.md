@@ -33,8 +33,9 @@ have to follow every change of the protocol. Its older single package would brin
 along. `@modelcontextprotocol/client` serves tests only.
 
 The library checks neither origin nor token. `apps/web/src/server/mcp/endpoint.ts` does, in this order:
-size of the body, `Origin` (absent or our own), token, membership and policies, right and access list,
-scope. Only then does a tool run.
+`Origin` (absent or our own), a token being there, size of the body (256 KB), token, membership and
+policies, right and access list, scope. Only then does a tool run. Lists of requests and subscriptions
+are refused: one would hide many calls behind one, the other would outlive a withdrawal.
 
 ## Signing in
 
@@ -63,7 +64,8 @@ door as the pages (`assertEntry`: address, second factor, age of the password). 
 - after the days and the idle time of the session rules, counted from consent and last use (guess);
 - beyond the number of sessions: the newest clients stay (guess).
 
-A person sees and withdraws connections under personal settings, beside the account security.
+The page is at `/tab/mcp` and among the settings for developers, for whoever may use or manage the
+servers. A person sees and withdraws connections under personal settings, beside the account security.
 
 ## Who may
 
@@ -90,11 +92,12 @@ an access list; neither holds the content of a record.
 ## Adding a tool or a server
 
 - A tool: a file under `apps/web/src/server/mcp/tools/`, made with `defineTool` (name, title,
-  description, `access: "read" | "execute"`, strict zod input, `run(ctx, input)`), and its place in the list of the server
-  in `servers.ts`. It uses the services of the pages and never the database. A tool that changes
+  description, `access: "read" | "execute"`, strict zod input, `run(tools, input)`), its place in the
+  list of the server in `servers.ts` and one line for people in the messages `mcp.tools`. It uses the services of the pages and never the database. A tool that changes
   something says `access: "execute"`; scope and right are then checked before it runs.
-- A server: set `available` in the catalogue, add its list in `servers.ts`. The page, the addresses, the
-  consent and the metadata follow from both. A test compares the two.
+- A server: set `available` in the catalogue, add its list and one sentence for models in
+  `servers.ts`, and its text `mcp.servers.<key>.about`. The page, the addresses, the
+  consent and the metadata follow from both. A test compares them all.
 
 ## Left out
 

@@ -45,6 +45,8 @@ const leadsTo = (field: string, module: string, id: string): Criteria => ({
   value: { module, id },
 });
 
+const AT_ONCE = 4;
+
 const recordInput = {
   module: moduleInput,
   id: z.string().min(1).max(60).describe("Id of the record whose related records you want."),
@@ -62,22 +64,25 @@ export const countRelatedRecords = defineTool({
     const { apiName } = await readModule(tools, input.module);
     // A record the person may not open has no related records to count.
     await tools.records.get(apiName, input.id);
-    const counted = await Promise.all(
-      (await relationsOf(tools, apiName)).map(async ({ name, label, module, field }) => {
-        const count = field
-          ? await tools.records.count(module.apiName, {
-              viewId: (await viewOf(tools, module.apiName)).id,
-              filters: leadsTo(field, apiName, input.id),
+    const countOne = async ({ name, label, module, field }: Relation) => {
+      const count = field
+        ? await tools.records.count(module.apiName, {
+            viewId: (await viewOf(tools, module.apiName)).id,
+            filters: leadsTo(field, apiName, input.id),
+          })
+        : (
+            await getRecordLinks(tools.ctx).list(apiName, input.id, module.apiName, {
+              page: 1,
+              perPage: 10,
             })
-          : (
-              await getRecordLinks(tools.ctx).list(apiName, input.id, module.apiName, {
-                page: 1,
-                perPage: 10,
-              })
-            ).total;
-        return { relation: name, label, count };
-      }),
-    );
+          ).total;
+      return { relation: name, label, count };
+    };
+    const relations = await relationsOf(tools, apiName);
+    const counted: Awaited<ReturnType<typeof countOne>>[] = [];
+    // A few at a time: one call must not take every connection of the database.
+    for (let index = 0; index < relations.length; index += AT_ONCE)
+      counted.push(...(await Promise.all(relations.slice(index, index + AT_ONCE).map(countOne))));
     return {
       related: counted.filter(({ count }) => count > 0),
       empty: counted.filter(({ count }) => count === 0).map(({ relation }) => relation),

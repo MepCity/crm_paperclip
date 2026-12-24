@@ -21,6 +21,7 @@ import {
 } from "@crm/core/mcp";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
+import { english, turkish } from "@/i18n/catalogs";
 import { getRecordLinks, getRecordService } from "@/lib/records";
 import { answerMcp, appOrigin, REQUEST_LIMIT } from "./endpoint";
 import { toolsOf } from "./servers";
@@ -369,9 +370,13 @@ describe("what a person may not see", () => {
 
 describe("the list of servers", () => {
   it("offers exactly the servers that have tools", () => {
-    for (const { name, available, access } of MCP_SERVERS) {
+    for (const { name, key, available, access } of MCP_SERVERS) {
       expect(toolsOf(name).length > 0, name).toBe(available);
       for (const tool of toolsOf(name)) expect(access, tool.name).toContain(tool.access);
+      for (const { mcp } of [english, turkish]) {
+        expect("about" in mcp.servers[key], `${key}: text for people`).toBe(available);
+        for (const tool of toolsOf(name)) expect(Object.keys(mcp.tools)).toContain(tool.name);
+      }
     }
   });
 });
