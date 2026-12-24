@@ -28,10 +28,15 @@ export const busyError = () =>
     errorText("busy", "The system is very busy at the moment. Try again in a few seconds."),
   );
 
-/** Whether a request ended because all database connections stayed in use for too long. */
+/** What the pool says about a connection in use, and about a new one that did not open in time. */
+const NO_CONNECTION: readonly string[] = [
+  "timeout exceeded when trying to connect",
+  "Connection terminated due to connection timeout",
+];
+/** Whether a request ended because it got no database connection in time. */
 export function waitedForConnection(error: unknown): boolean {
   for (let next = error, depth = 0; next instanceof Error && depth < 8; depth++) {
-    if (next.message === "timeout exceeded when trying to connect") return true;
+    if (NO_CONNECTION.includes(next.message)) return true;
     next = next.cause;
   }
   return false;

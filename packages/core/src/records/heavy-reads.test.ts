@@ -95,6 +95,8 @@ it("knows a request that got no database connection in time", () => {
   const timeout = new Error("timeout exceeded when trying to connect");
   expect(waitedForConnection(timeout)).toBe(true);
   expect(waitedForConnection(new Error("Failed query", { cause: timeout }))).toBe(true);
+  const late = new Error("Connection terminated due to connection timeout");
+  expect(waitedForConnection(new Error("Failed query", { cause: late }))).toBe(true);
   expect(waitedForConnection(new Error("Failed query", { cause: "no" }))).toBe(false);
   expect(waitedForConnection(undefined)).toBe(false);
 });
