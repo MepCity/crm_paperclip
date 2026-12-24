@@ -223,7 +223,21 @@ export function createMetadataDisplayAdapter(
     if (before) return before;
     const label = getFieldLabel(moduleApiName, field);
     const optioned = withTranslatedOptions(translations, language, moduleApiName, field);
-    const result = label === field.label ? optioned : { ...optioned, label };
+    // The product's own list of rows; those that organizations make are named by them.
+    const subform = field.subform?.system && field.subform;
+    const named = subform
+      ? {
+          ...optioned,
+          subform: {
+            ...subform,
+            columns: subform.columns.map((column) => ({
+              ...withTranslatedOptions(translations, language, moduleApiName, column),
+              label: getFieldLabel(moduleApiName, column),
+            })),
+          },
+        }
+      : optioned;
+    const result = label === field.label ? named : { ...named, label };
     known.set(moduleApiName, result);
     adapted.set(field, known);
     return result;

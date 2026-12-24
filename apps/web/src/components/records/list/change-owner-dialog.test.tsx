@@ -106,6 +106,38 @@ describe("ChangeOwnerDialog", () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["Keep the deal team", undefined],
+    ["Remove the deal team", { removeTeam: true }],
+  ])("asks what becomes of deal teams: %s", async (choice, options) => {
+    const records = createFixtureRecordService(ctx);
+    const change = vi
+      .spyOn(records, "changeOwner")
+      .mockResolvedValue({ updated: 1 } as unknown as never);
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    const user = userEvent.setup();
+    render(
+      <ChangeOwnerDialog
+        isOpen
+        asksForTeam
+        onOpenChange={() => {}}
+        module="Deals"
+        recordIds={["a"]}
+        ownerField={ownerField}
+        users={users}
+        onSuccess={() => {}}
+      />,
+      { wrapper: wrapper(service) },
+    );
+    await user.click(screen.getByRole("button", { name: "Lead Owner" }));
+    await user.click(screen.getByRole("option", { name: /User One/ }));
+    await user.click(screen.getByRole("radio", { name: choice }));
+    await user.click(screen.getByRole("button", { name: "Change Owner" }));
+    await waitFor(() =>
+      expect(change).toHaveBeenCalledWith("Deals", ["a"], "user-1", ...(options ? [options] : [])),
+    );
+  });
+
   it("lets the first user of the owner picker be chosen", async () => {
     const service = createClientRecordService(createFixtureRecordService(ctx), {
       listUsers: async () => [],
