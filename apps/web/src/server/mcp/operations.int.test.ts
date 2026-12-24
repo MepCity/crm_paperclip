@@ -126,6 +126,12 @@ describe("the tools of the server", () => {
     });
   });
 
+  it("are all asked for when a client signs in", async () => {
+    const { status, headers } = await ask("none", "tools/list");
+    expect(status).toBe(401);
+    expect(headers.get("WWW-Authenticate")).toContain('scope="mcp:read mcp:execute"');
+  });
+
   it("change nothing for a client that was only allowed to read", async () => {
     const listed = await ask(reader, "tools/list");
     const names = listed.message.result.tools.map(({ name }: { name: string }) => name);

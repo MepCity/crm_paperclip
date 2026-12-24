@@ -35,7 +35,7 @@ of the same form and is marked "guess" here; so far there is none.
 
 | Tool of `crm-data-operations` | Does |
 | --- | --- |
-| `getModules`, `getFields`, `getRecords`, `getRecord`, `searchRecords`, `getRelatedRecords`, `getRecordCount`, `executeCOQLQuery` | the same tools as above, not copies |
+| `getModules`, `getFields`, `getRecords`, `getRecord`, `searchRecords`, `getRecordCount`, `getRelatedRecordsCount`, `getRelatedRecords`, `executeCOQLQuery` | the same tools as above, not copies |
 | `getUsers`, `getOrganization` | who can own a record; currency, time zones and the time now |
 | `createRecords`, `updateRecords`, `upsertRecords` | up to 100 records of one module |
 | `deleteRecords`, `getRecycleBinRecords`, `restoreRecycleBinRecords` | to the recycle bin and back; no tool deletes for good |

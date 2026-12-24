@@ -6,7 +6,7 @@ import { getOrganization, getUsers } from "../tools/organization";
 import { executeCOQLQuery } from "../tools/query";
 import { getRecord, getRecordCount, getRecords, searchRecords } from "../tools/records";
 import { getRecycleBinRecords, restoreRecycleBinRecords } from "../tools/recycle-bin";
-import { getRelatedRecords } from "../tools/related";
+import { getRelatedRecords, getRelatedRecordsCount } from "../tools/related";
 import { postAddTags, postRemoveTags } from "../tools/tags";
 import { createRecords, deleteRecords, updateRecords, upsertRecords } from "../tools/write-records";
 
@@ -23,6 +23,7 @@ export const operations: ServerTools = {
     getRecord,
     searchRecords,
     getRecordCount,
+    getRelatedRecordsCount,
     getRelatedRecords,
     createRecords,
     updateRecords,
