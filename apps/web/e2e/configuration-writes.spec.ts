@@ -136,7 +136,7 @@ test("Turkish definition write screens preserve translated labels and pending st
   expect(language.ok()).toBe(true);
   await page.goto(`/crm/${org.slug}/tab/Reports`);
   await page.getByRole("button", { name: "Rapor Oluştur", exact: true }).click();
-  await page.getByRole("button", { name: /Birincil Modülü Seç/ }).click();
+  await page.getByRole("button", { name: /Birincil Modül Seç/ }).click();
   await page.getByRole("option", { name: "Müşteri Adayları", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("report-entry-tr.png"), fullPage: true });
   await page.getByRole("button", { name: "Devam", exact: true }).click();
