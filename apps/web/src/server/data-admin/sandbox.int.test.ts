@@ -419,12 +419,12 @@ it("carries a new module, and copies the newest records with their parents", asy
   expect((await records.get("Deals", deal.id)).fields.Deal_Name).toBe("Deal");
 
   const project = await getMadeModules(inside).create({
-    singular: "Project",
-    plural: "Projects",
+    singular: "Building Site",
+    plural: "Building Sites",
     profileIds: [],
   });
   const { changes } = await sandboxChanges(ctx, sandbox.id);
-  expect(changes.find(({ kind }) => kind === "module")).toMatchObject({ name: "Projects" });
+  expect(changes.find(({ kind }) => kind === "module")).toMatchObject({ name: "Building Sites" });
   await deployChanges(
     ctx,
     sandbox.id,

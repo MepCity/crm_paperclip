@@ -88,8 +88,8 @@ it("takes the configuration over without records, people or secrets", async () =
   await getRecordService(source).create("Leads", { Last_Name: "Source person", Company: "S" });
   await addTestFields(source, "Leads", [text("Channel"), text("Same_Name")]);
   const project = await getMadeModules(source).create({
-    singular: "Project",
-    plural: "Projects",
+    singular: "Building Site",
+    plural: "Building Sites",
     profileIds: [],
   });
   await getAutomationRules().saveWorkflow(source, rule("Hook", project.apiName));
@@ -103,8 +103,8 @@ it("takes the configuration over without records, people or secrets", async () =
     Old_One: "old value",
   });
   const old = await getMadeModules(target).create({
-    singular: "Project",
-    plural: "Projects",
+    singular: "Building Site",
+    plural: "Building Sites",
     profileIds: [],
   });
   expect(old.apiName).toBe(project.apiName);
@@ -132,7 +132,7 @@ it("takes the configuration over without records, people or secrets", async () =
   for (const secret of ["very-secret", "Source person", source.userId])
     expect(packed).not.toContain(secret);
 
-  expect((await transferOverview(target)).blockers.modules).toEqual(["Projects"]);
+  expect((await transferOverview(target)).blockers.modules).toEqual(["Building Sites"]);
   await expect(receive(target)).rejects.toMatchObject({ messageKey: "transferModules" });
   await getMadeModules(target).delete(old.apiName);
   const done = await receive(target);
@@ -147,7 +147,7 @@ it("takes the configuration over without records, people or secrets", async () =
   expect(kept.Same_Name ?? null).toBeNull();
   // The number of the deleted module is not given out again; what names the module follows.
   const [arrived] = await getMadeModules(target).list();
-  expect(arrived).toMatchObject({ plural: "Projects" });
+  expect(arrived).toMatchObject({ plural: "Building Sites" });
   expect(arrived?.apiName).not.toBe(project.apiName);
   const [hook] = (await getAutomationRules().listWorkflows(target)) as {
     id: string;
