@@ -5,6 +5,7 @@ import { RelatedDealsCardBody } from "@/components/records/detail/related-deals-
 import { Icons } from "@/components/ui/icon";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -220,6 +221,7 @@ export function createCampaignsRelatedLists(
   return [
     {
       id: "connected-records",
+      renderCard: connectedRecordsCard("Campaigns"),
       title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3",
       order: 1,

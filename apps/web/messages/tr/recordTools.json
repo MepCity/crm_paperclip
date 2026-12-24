@@ -61,5 +61,61 @@
     "and": "ve",
     "failedTitle": "Tekrarlananları düzeltme başarısız oldu",
     "failed": "Tekrarlananları düzeltme başarısız oldu."
+  },
+  "page": {
+    "backTo": "{name} sayfasına dön",
+    "noRight": "Profiliniz buna izin vermiyor.",
+    "noLists": "Bu sayfada ilgili liste yok.",
+    "editLayout": "Sayfanın alanlarını ve bölümlerini düzenle",
+    "cardTitle": "Kartvizit Görünümü",
+    "cardShown": "Kartı göster",
+    "cardLimit": "Kartvizit görünümünde en fazla {max} alan görünebilir.",
+    "cardSearch": "Alan ara",
+    "cardNoField": "Aramanızla eşleşen alan yok.",
+    "cardNote": "Not: Değişiklikler yalnız bu düzende, onu kullanan herkes için geçerli olur.",
+    "cardSaved": "Kartvizit kaydedildi.",
+    "cardStale": "Bu sırada biri düzeni değiştirdi. Alanları kontrol edip yeniden kaydedin.",
+    "reviewEmpty": "Bu kayıt gözden geçirme sürecine girmedi.",
+    "reviewFailed": "Gözden geçirme geçmişi yüklenemedi. Lütfen yeniden deneyin."
+  },
+  "lists": {
+    "resizeColumn": "{column} sütununun genişliği",
+    "resizeHelp": "Genişliği değiştirmek için sürükleyin; varsayılan genişlik için çift tıklayın",
+    "activityDue": "{activity} – {state}",
+    "overdue": "gecikmiş",
+    "today": "bugün",
+    "upcoming": "yaklaşan"
+  },
+  "timeline": {
+    "upcoming": "Yaklaşan otomatik eylemler",
+    "showUpcoming": "Yaklaşan Otomatik Eylemleri Göster",
+    "hideUpcoming": "Yaklaşan Otomatik Eylemleri Gizle",
+    "upcomingEmpty": "Bu kayıt için bekleyen otomatik eylem yok.",
+    "upcomingFailed": "Yaklaşan eylemler yüklenemedi. Lütfen yeniden deneyin.",
+    "byRule": "İş akışı kuralı: {rule}"
+  },
+  "activities": {
+    "view": "Görünüm",
+    "chronological": "Kronolojik Görünüm",
+    "tab": "Sekme Görünümü",
+    "customize": "{list} listesini özelleştir",
+    "limit": "Her etkinlik türüne en fazla {max} alan ekleyebilirsiniz. Konu, tarih ve sahip her zaman gösterilir.",
+    "kinds": "Etkinlik türleri",
+    "note": "Bu seçimi yalnızca siz görürsünüz; tüm modüllerin kayıtlarında geçerlidir.",
+    "subject": "Konu",
+    "date": "Tarih"
+  },
+  "connected": {
+    "modules": "Yapılandırılan Modüller",
+    "search": "Modül ara",
+    "noModule": "Aramanızla eşleşen modül yok.",
+    "pick": "{module}: kayıt bağla",
+    "name": "Kayıt Adı",
+    "module": "Modül",
+    "owner": "Kayıt Sahibi",
+    "date": "Bağlanma Tarihi",
+    "by": "Bağlanma Biçimi",
+    "byHand": "Elle eklendi",
+    "byWorkflow": "İş akışı: {name}"
   }
 }

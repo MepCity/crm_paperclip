@@ -6,6 +6,7 @@ import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import type {
   ActivityFilterValue,
+  ActivityKind,
   CampaignFilterValue,
   Criteria,
   FieldDefinition,
@@ -18,6 +19,7 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { activityRules, isActivityParent } from "@crm/core/records/activities";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
@@ -31,7 +33,7 @@ import { RecordBoard, type RecordBoardProps } from "@/components/records/board/r
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
 import { DeleteNote } from "@/components/records/delete-note";
 import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
-import { supportsListPrint } from "@/components/records/print/print-modules";
+import { supportsPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
 import { AssignTerritoriesDialog } from "@/components/records/territories/assign-territories-dialog";
 import { TerritoryMenu } from "@/components/records/territories/territory-menu";
@@ -81,6 +83,7 @@ import { SplitView } from "../split/split-view";
 import { SPLIT_PARAM } from "../split/use-split-views";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
+import { useColumnWidths } from "./column-widths";
 import { CreateTasksDialog } from "./create-tasks-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
@@ -114,6 +117,7 @@ import {
   moduleDeduplicatePath,
   moduleDraftsPath,
   moduleImportPath,
+  moduleRecordPath,
   moduleSubmissionsPath,
   moduleTagsPath,
   notesImportPath,
@@ -140,6 +144,7 @@ import {
 } from "@/lib/records/list-search-params";
 import { writeRecordListContext } from "@/lib/records/record-list-context";
 import { resolveSortFieldLabels } from "@/lib/records/sort-fields";
+import { rememberSettingsReturn } from "@/lib/settings-return";
 import { RecordTable } from "./record-table";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { ViewTabStrip } from "./view-tab-strip";
@@ -188,6 +193,9 @@ export interface ModuleZeroStateConfig {
 /** A row of the list's Actions menu; `tableOnly` rows are not offered on the stage board. */
 export type ListMenuAction = Omit<MenuAction, "onAction"> & { tableOnly?: boolean };
 
+const activityModule = (kind: ActivityKind): ModuleApiName =>
+  Object.keys(activityRules).find((module) => activityRules[module]?.kind === kind) ?? "Tasks";
+
 export interface ModuleListScreenConfig {
   module: ModuleApiName;
   defaultPresentation?: ListPresentation;
@@ -218,8 +226,6 @@ export interface ModuleListScreenConfig {
   /** ISO 4217 code for currency cells of the table; plain number when omitted. */
   cellCurrencyCode?: string;
   badgeColumn?: boolean;
-  /** L-41 is visible in this module’s saved list evidence. */
-  activityRibbon?: boolean;
   /** Interim: Search box in the view menu, filtering the view rows by name (Tasks). */
   viewMenuSearch?: boolean;
   /** Fields the Sheet presentation edits in place; omitted keeps the sheet read-only. */
@@ -379,6 +385,7 @@ function ModuleListScreenLoaded({
   const searchParams = useSearchParams();
   // Leads too: the reference's Records Per Page shows 30 (research/specs/list-views.md, A4-13).
   const [storedPerPage, setStoredPerPage] = usePreference("list.per-page", LIST_PER_PAGE_DEFAULT);
+  const columnWidths = useColumnWidths(config.module, viewId);
   const [wrapText, setWrapText] = usePreference(`list.wrap-text.${viewId}`, true);
   // The address reaches the screen after the stored size does. Until then the screen keeps the
   // size it had, or it would load the page being left in the new size.
@@ -595,13 +602,13 @@ function ModuleListScreenLoaded({
       ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
       ...(applied.system ? { systemFilters: applied.system } : {}),
       ...(applied.related ? { relatedModules: applied.related } : {}),
-      ...(config.activityRibbon ? { includeActivitySummary: true } : {}),
+      ...(isActivityParent(config.module) ? { includeActivitySummary: true } : {}),
     };
   }, [
     applied,
     columnApiNames,
     config.allDayField,
-    config.activityRibbon,
+    config.module,
     lockable,
     dependencies,
     config.linkField,
@@ -1027,6 +1034,20 @@ function ModuleListScreenLoaded({
       changePresentation("sheet");
       return;
     }
+    if (action === "client-script" || action === "assignment-rules") {
+      // The settings page leads back to this list as the person left it.
+      rememberSettingsReturn(orgSlug, {
+        name: pluralLabel,
+        href: `${window.location.pathname}${window.location.search}`,
+      });
+      const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
+      router.push(
+        action === "assignment-rules"
+          ? `${settings}/assignment-rules`
+          : `${settings}/client-script?create=1&module=${encodeURIComponent(config.module)}&page=list`,
+      );
+      return;
+    }
     if (action === "approve") {
       router.push(moduleSubmissionsPath(orgSlug, config.module));
       return;
@@ -1135,6 +1156,20 @@ function ModuleListScreenLoaded({
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
     (id !== "drafts" || allow.create);
+  /** The rows that lead to a settings page are open to whoever may use that page. */
+  const setupTarget = (id: string) => {
+    const may =
+      id === "client-script"
+        ? !permissions || permissions.profile.kind === "administrator"
+        : id === "assignment-rules"
+          ? !permissions || permissions.admin.manageAutomation
+          : null;
+    if (may === null) return {};
+    return {
+      laterModule: undefined,
+      ...(may ? {} : { unavailableReason: t("recordTools.page.noRight") }),
+    };
+  };
   const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter(
     (item) => toolbarActionAllowed(item.id) && !(item.tableOnly && presentation === "board"),
   );
@@ -1147,6 +1182,7 @@ function ModuleListScreenLoaded({
   const viewSettings = (
     <ViewSettingsMenu
       onManageColumns={() => setColumnsOpen(true)}
+      onResetColumnSize={columnWidths.reset}
       perPage={searchState.perPage}
       onPerPageChange={changePerPage}
       wrapText={wrapText}
@@ -1377,11 +1413,12 @@ function ModuleListScreenLoaded({
           actions={toolbarActions?.map((item) => ({
             ...item,
             onAction: () => openToolbarAction(item.id),
-            // These modules have no list print page, so the row has nothing to open.
-            ...(item.id === "print" && !item.submenu
-              ? { unavailableReason: t("records.bulk.notAvailable") }
+            ...setupTarget(item.id),
+            // Without a second way to print, the row itself opens the print page.
+            ...(item.id === "print" && !item.submenu && supportsPrint(config.module)
+              ? { submenuIndicator: false, onAction: openPrintDefaultView }
               : {}),
-            ...(item.id === "print" && item.submenu && supportsListPrint(config.module)
+            ...(item.id === "print" && item.submenu && supportsPrint(config.module)
               ? {
                   submenu: item.submenu.map((child) =>
                     child.id === "print-default"
@@ -1702,8 +1739,16 @@ function ModuleListScreenLoaded({
 <PlacedButtonsProvider value={customButtons}>
             <RecordTable
               laterInventory={Boolean(config.inventory)}
-              badgeColumn={config.badgeColumn}
-              activitySummaries={config.activityRibbon ? listPage.activitySummaries : undefined}
+              badgeColumn={
+                (config.badgeColumn ?? true) ||
+                Object.keys(listPage.activitySummaries ?? {}).length > 0
+              }
+              activitySummaries={listPage.activitySummaries}
+              activityHref={(activity) =>
+                moduleRecordPath(orgSlug, activityModule(activity.kind), activity.activityId)
+              }
+              columnWidths={columnWidths.widths}
+              onColumnResize={columnWidths.resize}
               phoneCallModule={config.phoneCall ? config.module : undefined}
               linkWebsite={config.linkWebsite}
               numericDates={config.listVariant === "activities"}

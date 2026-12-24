@@ -24,6 +24,7 @@ function actionOf(type: string, active: unknown, known: boolean): Action {
   if (verb === "activate") return active ? "activated" : "deactivated";
   if (verb === "retire" || verb === "delete") return "deleted";
   if (verb === "restore") return "restored";
+  if (type === "businessCard.save") return "updated";
   if (verb === "create" || (verb === "save" && !known)) return "created";
   return "updated";
 }

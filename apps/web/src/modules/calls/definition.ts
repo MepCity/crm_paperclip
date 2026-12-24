@@ -96,6 +96,7 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
       buildCallsRecordMoreMenuGroups({
         onEdit: handlers.onEdit ?? (() => {}),
         onDelete: handlers.onDelete,
+        onPrintPreview: handlers.onPrintPreview,
       }),
     deleteTitle: CALLS_DELETE_CONFIRM_TITLE,
     deleteMessage: CALLS_DELETE_CONFIRM_MESSAGE,
@@ -106,7 +107,6 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
       modules: CALLS_TIMELINE_MODULE_OPTIONS,
       sources: CALLS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeCallsEventKind,
-      upcomingAutomatedActions: { label: english.work.labels.upcomingActions, laterModule: "M11" },
     },
   },
 };

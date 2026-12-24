@@ -46,7 +46,7 @@ are emitted; the captures do not justify synthesizing the remaining properties.
 
 | Endpoint operation | Emitted spec keys | Omitted |
 | --- | --- | --- |
-| module | `modules[].api_name`, `singular_label`, `plural_label`, `business_card_fields[]{api_name}` | Other module properties, identifiers, profiles, permissions, embedded views and related lists |
+| module | `modules[].api_name`, `singular_label`, `plural_label`, `business_card_fields[]{api_name}`; per layout also our `show_business_card` | Other module properties, identifiers, profiles, permissions, embedded views and related lists |
 | fields | `fields[].api_name`, `field_label`, `data_type`, `system_mandatory`, `read_only`, `mass_update`, `unique`, `view_type{view,edit,create,quick_create}`, optional `length`, `pick_list_values[]{display_value,actual_value}`, `lookup.module.api_name` | Field IDs, permissions, other UI flags, dependencies, currency settings, category objects and other configuration |
 | layouts | `layouts[].sections[]{display_label,column_count,fields[]}` and interim `columns[][]`; fields use the field codec | Layout ID/name, section API name/ID, profiles, layout-specific field/UI flags |
 | views | `custom_views[]{id,name,system_defined,default}`, `info{per_page,count,page,more_records,default}`; per view also `category`, `editable`, `access_type`, `shared_to[]`, `created_by`, `modified_by`, `favorite`, `user_default`, `last_accessed_time` | Pin/history and translation properties, field IDs |

@@ -141,6 +141,13 @@ export interface PipelineDefinition extends RuleStamp {
   stages: readonly string[];
 }
 
+/** The summary card of the record page, for one layout. Entries are stable field IDs, in order. */
+export interface BusinessCardDefinition {
+  layoutId: string;
+  shown: boolean;
+  fields: readonly string[];
+}
+
 export interface CustomizationSnapshot {
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   baselineVersion: string;
@@ -150,6 +157,8 @@ export interface CustomizationSnapshot {
   /** Omitted means inherit the baseline; supplied arrays replace placement. */
   layouts?: readonly LayoutDefinition[];
   views?: readonly SavedViewDefinition[];
+  /** Omitted until somebody customizes the card. */
+  businessCard?: BusinessCardDefinition;
   /** Leads only. */
   conversionMapping?: ConversionMapping;
   validationRules?: readonly ValidationRuleDefinition[];
@@ -163,6 +172,7 @@ export interface CustomizationSnapshot {
 export type ReplacedValues = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
 export interface CustomizationPatch {
+  businessCard?: BusinessCardDefinition;
   conversionMapping?: ConversionMapping;
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   retireFields?: readonly string[];
@@ -197,6 +207,8 @@ export interface EffectiveModuleDefinition {
   /** API names allowed only in saved-view criteria, outside the field catalog. */
   externalCriteriaFields: readonly string[];
   conversionMapping?: ConversionMapping;
+  /** Absent while the card is the built-in one; without fields that were deleted since. */
+  businessCard?: BusinessCardDefinition;
   /** Inactive rules included; empty without any. */
   validationRules: readonly ValidationRuleDefinition[];
   layoutRules: readonly LayoutRuleDefinition[];

@@ -1,4 +1,5 @@
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
+import { withPrintPreviewAction } from "@/components/records/print/print-preview-menu";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { english } from "@/i18n/catalogs";
 
@@ -8,6 +9,7 @@ export const MEETINGS_DELETE_CONFIRM_MESSAGE = "Are you sure you want to delete 
 type Handlers = {
   onClone: () => void;
   onDelete: () => void;
+  onPrintPreview?: () => void;
   onFindMergeDuplicates?: () => void;
 };
 type Row = { id: string; label: string; handler?: keyof Handlers; laterModule?: ModuleKey };
@@ -41,11 +43,12 @@ export const MEETINGS_RECORD_MORE_OPTIONS_GROUPS: readonly {
 ];
 
 export function buildMeetingsRecordMoreMenuGroups(handlers: Handlers): RecordMenuGroup[] {
-  return MEETINGS_RECORD_MORE_OPTIONS_GROUPS.map((group) => ({
+  const groups = MEETINGS_RECORD_MORE_OPTIONS_GROUPS.map((group) => ({
     id: group.id,
     items: group.items.map(({ handler, ...row }) => ({
       ...row,
       ...(handler ? { onAction: handlers[handler] } : {}),
     })),
   }));
+  return withPrintPreviewAction(groups, handlers.onPrintPreview);
 }
