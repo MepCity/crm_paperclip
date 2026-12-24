@@ -70,7 +70,7 @@ describe("interface language and catalogs", () => {
         "Plan",
       ],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
-      ...["Zia", "Motor", "Minimum"],
+      ...["Zia", "Motor", "Minimum", "Aa"],
       ...[
         "Custom AI Studio",
         "CEO",

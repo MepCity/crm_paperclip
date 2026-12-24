@@ -129,7 +129,7 @@ export function TextSizeSlider() {
       </Label>
       <div className="flex flex-wrap items-center gap-3">
         <span aria-hidden className="text-sm text-text-muted">
-          Aa
+          {t("display.page.sample")}
         </span>
         <input
           id={id}
@@ -145,7 +145,7 @@ export function TextSizeSlider() {
           }
         />
         <span aria-hidden className="text-xl text-text-muted">
-          Aa
+          {t("display.page.sample")}
         </span>
         <ResetChoice setting="textSize" />
       </div>
