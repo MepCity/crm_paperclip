@@ -61,6 +61,10 @@ it("removes for good what was deleted more than 30 days ago", async () => {
     [kept.id, ctx.userId],
   ]);
   expect(components).toEqual([]);
+  // Nobody has to open the trash for that.
+  await repository.clean({ ...ctx, orgId: "00000000-0000-4000-8000-0000000000ff" }, 30);
+  expect((await admin.query("select 1 from dashboards")).rowCount).toBe(4);
+  await repository.clean(ctx, 30);
   const { rows } = await admin.query("select name from dashboards order by name");
   // The row of the ready-made one keeps it deleted.
   expect(rows.map(({ name }) => name)).toEqual(["Kept", "Live", "Ready"]);

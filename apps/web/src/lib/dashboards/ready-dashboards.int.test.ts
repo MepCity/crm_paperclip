@@ -210,6 +210,23 @@ describe("ready-made numbers at the turn of the year", () => {
         Parent_Id: { module: "Contacts", id: contactId },
       });
     }
+    // What lies in the recycle bin counts nowhere, not even as the last step of a funnel.
+    const [third] = await getRecordService(admin).readAll("Contacts", { fields: ["Last_Name"] });
+    for (const [module, input] of [
+      ["Leads", { Last_Name: "Deleted", Company: "Mep", Lead_Source: "Partner" }],
+      ["Accounts", { Account_Name: "Deleted" }],
+      [
+        "Deals",
+        {
+          ...{ Deal_Name: "Deleted", Stage: "Closed Won", Closing_Date: "2027-01-05", Amount: 999 },
+          Account_Name: { module: "Accounts", id: account.id },
+          Contact_Name: { module: "Contacts", id: third?.id ?? "" },
+        },
+      ],
+    ] as const) {
+      const { id } = await create(NOW, module, input);
+      await getRecordService(admin).delete(module, [id]);
+    }
     for (const lead of known.filter((item) => !isNew(item)).slice(0, 3))
       await create(NOW, "Campaign_Members", {
         Campaign: { module: "Campaigns", id: campaign.id },

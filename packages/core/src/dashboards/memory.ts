@@ -96,6 +96,8 @@ export function createMemoryDashboardRepository(): DashboardRepository {
       if (!entry) return reject("not_found");
       entry.deleted = { by: ctx.userId, at: new Date().toISOString() };
     },
+    // Nothing here lives long enough to grow old.
+    clean: async () => {},
     trash: async (ctx) =>
       structuredClone({
         dashboards: [...rows.values()].flatMap(({ org, key, deleted, row }) =>

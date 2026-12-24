@@ -393,7 +393,9 @@ export interface DashboardRepository {
     trash?: { deleted: readonly DashboardComponent[] } | { restored: string },
   ): Promise<Dashboard>;
   remove(ctx: OrgContext, id: string): Promise<void>;
-  /** Everything deleted in the last days; what is older is removed for good on the way. */
+  /** Removes for good what was deleted before the last days. */
+  clean(ctx: OrgContext, days: number): Promise<void>;
+  /** Everything deleted in the last days. */
   trash(
     ctx: OrgContext,
     days: number,

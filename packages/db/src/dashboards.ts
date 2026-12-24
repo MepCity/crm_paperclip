@@ -133,24 +133,28 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
         );
         if (!removed.rowCount) reject("not_found");
       }),
+    clean: (ctx, days) =>
+      run(ctx, async (tx) => {
+        const old = "deleted_at < now() - make_interval(days => $2)";
+        await tx.query(
+          `delete from dashboards where organization_id=$1 and ${old} and idempotency_key not like 'ready:%'`,
+          [ctx.orgId, days],
+        );
+        await tx.query(
+          `delete from deleted_dashboard_components where organization_id=$1 and ${old}`,
+          [ctx.orgId, days],
+        );
+      }),
     trash: (ctx, days) =>
       run(ctx, async (tx) => {
-        const old = "< now() - make_interval(days => $2)";
-        await tx.query(
-          `delete from dashboards where organization_id=$1 and deleted_at ${old} and idempotency_key not like 'ready:%'`,
-          [ctx.orgId, days],
-        );
-        await tx.query(
-          `delete from deleted_dashboard_components where organization_id=$1 and deleted_at ${old}`,
-          [ctx.orgId, days],
-        );
+        const kept = "deleted_at >= now() - make_interval(days => $2)";
         const dashboards = await tx.query(
-          `select * from dashboards where organization_id=$1 and deleted_at is not null and not deleted_at ${old} order by deleted_at desc, id`,
+          `select * from dashboards where organization_id=$1 and ${kept} order by deleted_at desc, id`,
           [ctx.orgId, days],
         );
         const components = await tx.query(
-          "select * from deleted_dashboard_components where organization_id=$1 order by deleted_at desc, id",
-          [ctx.orgId],
+          `select * from deleted_dashboard_components where organization_id=$1 and ${kept} order by deleted_at desc, id`,
+          [ctx.orgId, days],
         );
         return {
           dashboards: dashboards.rows.map((row) => ({

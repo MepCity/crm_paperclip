@@ -8,7 +8,9 @@ import { createPostgresDefinitionRepository } from "@crm/db/definitions";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { createInvitationProcessor } from "../calendar/invitation-store";
 import { createDashboardPort, type DashboardDependencies } from "../dashboards/service";
+import { DASHBOARD_TRASH_DAYS } from "../dashboards/types";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
+import { systemOrgContext } from "../tenancy";
 import { createDefinitionPorts } from "./service";
 import type { DefinitionDependencies, DefinitionMetadata } from "./types";
 
@@ -53,6 +55,12 @@ export async function getPersistentDashboardPort(
     ...dependencies,
     repository: createPostgresDashboardRepository(await tenantDatabase()),
   });
+}
+
+/** Ends the days of deleted dashboards and components, whether or not somebody opens the trash. */
+export async function cleanDashboardTrash(orgId: string): Promise<void> {
+  const repository = createPostgresDashboardRepository(await tenantDatabase());
+  await repository.clean(systemOrgContext(orgId), DASHBOARD_TRASH_DAYS);
 }
 
 /** Per-user calendar preferences, stored in PostgreSQL. */
