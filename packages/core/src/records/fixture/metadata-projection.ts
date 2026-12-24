@@ -20,6 +20,7 @@ import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract
 import { isSystemFieldId } from "../currencies";
 import type { FieldDependency } from "../field-dependencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
+import { PARTNER_CONTACT_FIELD, PARTNER_FIELD, PARTNER_LINKED_MODULES } from "../partners";
 import { PIPELINE_FIELD, STAGE_FIELD_ID } from "../pipelines";
 import {
   isTerritoryModule,
@@ -147,6 +148,9 @@ function moduleBaseline(module: string): ModuleBaseline {
     })),
     externalCriteriaFields,
     reservedApiNames: [],
+    ...((PARTNER_LINKED_MODULES as readonly string[]).includes(module)
+      ? { yieldingFields: [PARTNER_FIELD, PARTNER_CONTACT_FIELD].map(fieldId) }
+      : {}),
     customFieldTypes: [...ADDABLE_FIELD_TYPES],
     supportedColumnCounts: [
       ...new Set([1, 2, ...metadata.layout.map((section) => section.columnCount)]),

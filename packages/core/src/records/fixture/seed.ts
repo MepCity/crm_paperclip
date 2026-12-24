@@ -1,4 +1,5 @@
 import type { FieldValue, RecordData } from "../contract";
+import { NO_PARTNER } from "../partners";
 import { leadsMetadata } from "./metadata";
 
 const DAY_MS = 86_400_000;
@@ -78,9 +79,10 @@ export function generateFixtureLeads(
     const locked = !converted && (index === 6 || (!boundary && index % 13 === 0));
     const emailOptOut = !converted && (index === 7 || (!boundary && index % 11 === 0));
     const times = leadTimes(index, now);
-    const fields: Record<string, FieldValue> = Object.fromEntries(
-      leadsMetadata.fields.map((field) => [field.apiName, null]),
-    );
+    const fields: Record<string, FieldValue> = {
+      ...Object.fromEntries(leadsMetadata.fields.map((field) => [field.apiName, null])),
+      ...NO_PARTNER,
+    };
     Object.assign(fields, {
       id,
       Last_Name: `Lead ${suffix}`,

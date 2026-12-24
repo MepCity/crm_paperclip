@@ -12,6 +12,7 @@ import type {
 } from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { LOCK_ACTIONS } from "@crm/core/records/locking";
+import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
@@ -111,6 +112,7 @@ import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
+import { RegistrationReview } from "@/modules/partner-programs/registration-review";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
@@ -744,6 +746,9 @@ export function RecordDetailScreen({
           >
             {scripts.notices}
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            {moduleApiName === DEAL_REGISTRATIONS && (
+              <RegistrationReview orgSlug={orgSlug} recordId={recordId} />
+            )}
             <PrivacyNotice orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             {lock.info?.lock ? (
               <RecordLockNotice

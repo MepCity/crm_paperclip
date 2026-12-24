@@ -7,5 +7,6 @@ export * from "./auth/service";
 export * from "./auth/tokens";
 export * from "./contacts";
 export * from "./data";
+export * from "./group";
 export * from "./mail";
 export * from "./matrix";

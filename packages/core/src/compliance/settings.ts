@@ -16,10 +16,10 @@ import {
   type ComplianceInput,
   type ComplianceSettings,
   complianceInputSchema,
-  DEFAULT_MODULES,
   isMarkable,
   NO_COMPLIANCE,
   NOT_RESTRICTED,
+  PEOPLE_MODULES,
 } from "./model";
 
 export const isComplianceManager = (ctx: OrgContext): Promise<boolean> =>
@@ -92,7 +92,7 @@ export interface MarkableModule {
 export async function markableModules(ctx: OrgContext): Promise<MarkableModule[]> {
   const store = await recordStoreOf(ctx);
   const names = [
-    ...DEFAULT_MODULES,
+    ...PEOPLE_MODULES,
     ...[...store.made].flatMap(([name, entry]) => (entry.deletedTime ? [] : [name])),
   ];
   return (await peopleModules(ctx, names)).map(({ module, fields }) => ({
@@ -160,4 +160,4 @@ export async function saveComplianceSettings(
 
 /** Whether the module is one where the area can look after people. */
 export const holdsPeople = (module: string): boolean =>
-  (DEFAULT_MODULES as readonly string[]).includes(module) || isMadeModule(module);
+  (PEOPLE_MODULES as readonly string[]).includes(module) || isMadeModule(module);

@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getAccessSnapshot } from "../access/context";
 import { defaultLanguage } from "../default-language";
@@ -11,12 +11,15 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { PARTNER_CONTACTS } from "../records/partners";
+import type { PortalContactModule } from "../records/portal-select";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { issueToken, recordPortalEvent, revokeIdentitySessions } from "./auth/service";
 import { hashPortalSlug } from "./auth/tokens";
 import { fixtureContactReader, type PortalContactReader } from "./contacts";
+import { portalGroupOf } from "./group";
 import { buildPortalMail, type PortalMailer, portalLink, senderMissingError } from "./mail";
 import {
   type PortalModules,
@@ -50,10 +53,11 @@ export interface PortalUserType {
 export interface PortalIdentity {
   id: string;
   portalId: string;
-  userTypeId: string;
+  /** Null for a partner: its group follows its company (ADR 0047). */
+  userTypeId: string | null;
   email: string;
   displayName: string;
-  recordModule: "Contacts";
+  recordModule: PortalContactModule;
   recordId: string;
   status: "invited" | "active" | "disabled";
   lockedUntil: string | null;
@@ -94,11 +98,19 @@ export const inviteSchema = z.strictObject({
   contactId: z.string().trim().min(1).max(64),
   userTypeId: z.uuid(),
 });
+export const partnerInviteSchema = z.strictObject({
+  contactId: z.string().trim().min(1).max(64),
+});
 export const changeUserTypeSchema = z.strictObject({ userTypeId: z.uuid() });
 
 const uuidInput = z.uuid();
 
 export interface PortalAdminDeps {
+  /**
+   * Whose logins this service looks after. The customers' one keeps the portal itself as well; each
+   * sees and changes its own logins only.
+   */
+  audience?: PortalContactModule;
   contacts?: PortalContactReader;
   mailer?: PortalMailer;
   appUrl?: string;
@@ -126,7 +138,7 @@ function mapIdentity(row: typeof schema.portalIdentities.$inferSelect): PortalId
     userTypeId: row.userTypeId,
     email: row.email,
     displayName: row.displayName,
-    recordModule: "Contacts",
+    recordModule: row.recordModule as PortalContactModule,
     recordId: row.recordId,
     status: row.status as PortalIdentity["status"],
     lockedUntil: row.lockedUntil?.toISOString() ?? null,
@@ -154,6 +166,8 @@ function isFkViolation(error: unknown): boolean {
  */
 export function createPortalAdminService(deps: PortalAdminDeps = {}) {
   const contacts = deps.contacts ?? fixtureContactReader;
+  const audience = deps.audience ?? "Contacts";
+  const partners = audience === PARTNER_CONTACTS;
   const clock = () => deps.now?.() ?? new Date();
   const appUrl = () => deps.appUrl ?? process.env.APP_URL ?? "http://127.0.0.1:3000";
 
@@ -161,9 +175,17 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
     const allowed = deps.canManage
       ? await deps.canManage(ctx)
       : await getAccessSnapshot(ctx).then(
-          (s) => s.profileKind === "administrator" || s.permissions.admin.managePortals === true,
+          (s) =>
+            s.profileKind === "administrator" ||
+            s.permissions.admin[partners ? "managePartners" : "managePortals"] === true,
         );
     if (!allowed) throw new ForbiddenError(undefined, "permission_denied");
+  }
+
+  /** The portal and the groups of customers belong to who manages portals. */
+  async function requirePortalOwner(ctx: OrgContext): Promise<void> {
+    if (partners) throw new ForbiddenError(undefined, "permission_denied");
+    await requireManager(ctx);
   }
 
   async function portalRow(tx: Transaction, orgId: string) {
@@ -186,7 +208,11 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
       .select()
       .from(schema.portalIdentities)
       .where(
-        and(eq(schema.portalIdentities.organizationId, orgId), eq(schema.portalIdentities.id, id)),
+        and(
+          eq(schema.portalIdentities.organizationId, orgId),
+          eq(schema.portalIdentities.recordModule, audience),
+          eq(schema.portalIdentities.id, id),
+        ),
       )
       .for("update");
     if (!row) throw new NotFoundError();
@@ -202,11 +228,28 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
         and(
           eq(schema.portalUserTypes.organizationId, orgId),
           eq(schema.portalUserTypes.portalId, portalId),
+          eq(schema.portalUserTypes.primaryModule, audience),
           eq(schema.portalUserTypes.id, id),
         ),
       );
     if (!row) throw new NotFoundError();
     return row;
+  }
+
+  async function requirePartnerGroup(
+    tx: Transaction,
+    organizationId: string,
+    portalId: string,
+    recordId: string,
+  ) {
+    const login = { organizationId, portalId, recordId, recordModule: audience, userTypeId: null };
+    if (!(await portalGroupOf(tx, login, contacts)))
+      throw new ConflictError(
+        errorText(
+          "partnerNoPortal",
+          "The company of this contact is not an active partner of a program with a portal.",
+        ),
+      );
   }
 
   /** Resolves the sender before any write so a missing sender fails without side effects. */
@@ -281,7 +324,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
     },
 
     async createPortal(ctx: OrgContext, input: unknown): Promise<Portal> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       const data = parseInput(createPortalSchema, input);
       const now = clock();
       try {
@@ -320,7 +363,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
 
     /** Enable/disable/rename. Disabling revokes every portal session in the same transaction. */
     async updatePortal(ctx: OrgContext, input: unknown): Promise<Portal> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       const data = parseInput(updatePortalSchema, input);
       const now = clock();
       return withOrg(ctx, async (tx) => {
@@ -356,7 +399,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
 
     /** Deletes the portal; identities, tokens and sessions go with it (cascade). */
     async deletePortal(ctx: OrgContext): Promise<void> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       await withOrg(ctx, async (tx) => {
         const portal = await requirePortal(tx, ctx.orgId);
         await tx
@@ -377,7 +420,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
     },
 
     async listUserTypes(ctx: OrgContext): Promise<PortalUserType[]> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       return withOrg(ctx, async (tx) => {
         const portal = await requirePortal(tx, ctx.orgId);
         const rows = await tx
@@ -387,6 +430,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             and(
               eq(schema.portalUserTypes.organizationId, ctx.orgId),
               eq(schema.portalUserTypes.portalId, portal.id),
+              eq(schema.portalUserTypes.primaryModule, audience),
             ),
           )
           .orderBy(asc(schema.portalUserTypes.createdAt));
@@ -395,7 +439,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
     },
 
     async createUserType(ctx: OrgContext, input: unknown): Promise<PortalUserType> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       const data = parseInput(userTypeInputSchema, input);
       const modules = validatePortalModules(data.modules ?? {});
       const settings = parseInput(portalUserTypeSettingsSchema, data.settings ?? {});
@@ -430,7 +474,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
     },
 
     async updateUserType(ctx: OrgContext, id: string, input: unknown): Promise<PortalUserType> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       const data = parseInput(userTypeUpdateSchema, input);
       const modules = data.modules === undefined ? undefined : validatePortalModules(data.modules);
       const settings =
@@ -472,7 +516,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
 
     /** A user type that still has portal users cannot be deleted. */
     async deleteUserType(ctx: OrgContext, id: string): Promise<void> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       try {
         await withOrg(ctx, async (tx) => {
           const portal = await requirePortal(tx, ctx.orgId);
@@ -504,6 +548,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             and(
               eq(schema.portalIdentities.organizationId, ctx.orgId),
               eq(schema.portalIdentities.portalId, portal.id),
+              eq(schema.portalIdentities.recordModule, audience),
             ),
           )
           .orderBy(asc(schema.portalIdentities.createdAt));
@@ -523,7 +568,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
           .where(
             and(
               eq(schema.portalIdentities.organizationId, ctx.orgId),
-              eq(schema.portalIdentities.recordModule, "Contacts"),
+              eq(schema.portalIdentities.recordModule, audience),
               eq(schema.portalIdentities.recordId, contactId),
             ),
           );
@@ -533,12 +578,15 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
 
     /**
      * Invites a Contact (ADR 0019a §2.3): it must have an email and not be in the recycle bin;
-     * one identity per Contact; the login email is the Contact's email at this moment.
+     * one identity per Contact; the login email is the Contact's email at this moment. A partner
+     * contact is invited when its company is an active partner whose group has a portal.
      */
     async invite(ctx: OrgContext, input: unknown): Promise<PortalIdentity> {
       await requireManager(ctx);
-      const data = parseInput(inviteSchema, input);
-      const contact = await contacts(ctx.orgId, data.contactId);
+      const { contactId, userTypeId } = partners
+        ? { ...parseInput(partnerInviteSchema, input), userTypeId: null }
+        : parseInput(inviteSchema, input);
+      const contact = await contacts(ctx.orgId, contactId, audience);
       if (!contact) throw new NotFoundError(errorText("contactNotFound", "Contact not found."));
       if (!contact.email)
         throw new ValidationError({
@@ -551,14 +599,15 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
       try {
         result = await withOrg(ctx, async (tx) => {
           const portal = await requirePortal(tx, ctx.orgId);
-          await userTypeRow(tx, ctx.orgId, portal.id, data.userTypeId);
+          if (userTypeId) await userTypeRow(tx, ctx.orgId, portal.id, userTypeId);
+          else await requirePartnerGroup(tx, ctx.orgId, portal.id, contact.id);
           const [existing] = await tx
             .select({ id: schema.portalIdentities.id })
             .from(schema.portalIdentities)
             .where(
               and(
                 eq(schema.portalIdentities.organizationId, ctx.orgId),
-                eq(schema.portalIdentities.recordModule, "Contacts"),
+                eq(schema.portalIdentities.recordModule, audience),
                 eq(schema.portalIdentities.recordId, contact.id),
               ),
             );
@@ -568,10 +617,10 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             .values({
               organizationId: ctx.orgId,
               portalId: portal.id,
-              userTypeId: data.userTypeId,
+              userTypeId,
               email,
               displayName: contact.name,
-              recordModule: "Contacts",
+              recordModule: audience,
               recordId: contact.id,
               status: "invited",
               createdAt: now,
@@ -616,12 +665,13 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
           const identity = await identityRow(tx, ctx.orgId, identityId);
           if (identity.status !== "invited")
             throw new ConflictError("Only invited users can be re-invited. Send a reset instead.");
-          const contact = await contacts(ctx.orgId, identity.recordId);
+          const contact = await contacts(ctx.orgId, identity.recordId, audience);
           if (!contact) throw new NotFoundError(errorText("contactNotFound", "Contact not found."));
           if (!contact.email)
             throw new ValidationError({
               contactId: [errorText("contactNoEmail", "The contact has no email address.")],
             });
+          if (partners) await requirePartnerGroup(tx, ctx.orgId, portal.id, contact.id);
           const email = contact.email.toLowerCase();
           const [row] = await tx
             .update(schema.portalIdentities)
@@ -764,7 +814,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
       identityId: string,
       input: unknown,
     ): Promise<PortalIdentity> {
-      await requireManager(ctx);
+      await requirePortalOwner(ctx);
       const data = parseInput(changeUserTypeSchema, input);
       const now = clock();
       return withOrg(ctx, async (tx) => {
@@ -797,12 +847,29 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
       return withOrg(ctx, async (tx) => {
         const portal = await requirePortal(tx, ctx.orgId);
         const rows = await tx
-          .select()
+          .select({
+            id: schema.portalAuthEvents.id,
+            identityId: schema.portalAuthEvents.identityId,
+            kind: schema.portalAuthEvents.kind,
+            at: schema.portalAuthEvents.at,
+          })
           .from(schema.portalAuthEvents)
+          .leftJoin(
+            schema.portalIdentities,
+            and(
+              eq(schema.portalIdentities.organizationId, schema.portalAuthEvents.organizationId),
+              eq(schema.portalIdentities.id, schema.portalAuthEvents.identityId),
+            ),
+          )
           .where(
             and(
               eq(schema.portalAuthEvents.organizationId, ctx.orgId),
               eq(schema.portalAuthEvents.portalId, portal.id),
+              // An unknown email is nobody's; who keeps the portal sees those.
+              or(
+                eq(schema.portalIdentities.recordModule, audience),
+                partners ? undefined : isNull(schema.portalAuthEvents.identityId),
+              ),
             ),
           )
           .orderBy(desc(schema.portalAuthEvents.at), desc(schema.portalAuthEvents.id))
@@ -828,6 +895,7 @@ export async function revokePortalSessionsForContacts(
   orgId: string,
   contactIds: readonly string[],
   now = new Date(),
+  module: PortalContactModule = "Contacts",
 ): Promise<number> {
   if (contactIds.length === 0) return 0;
   return withOrg(systemOrgContext(orgId), async (tx) => {
@@ -837,7 +905,7 @@ export async function revokePortalSessionsForContacts(
       .where(
         and(
           eq(schema.portalIdentities.organizationId, orgId),
-          eq(schema.portalIdentities.recordModule, "Contacts"),
+          eq(schema.portalIdentities.recordModule, module),
           inArray(schema.portalIdentities.recordId, [...contactIds]),
         ),
       );
@@ -860,9 +928,10 @@ export function portalContactDeleteObserver(ctx: { orgId: string }): RecordWrite
     async assertEditable() {},
     async afterWrite() {},
     async afterDelete(event) {
-      if (event.module !== "Contacts") return;
+      // The contacts of a deleted partner company lose their sessions at their next request.
+      if (event.module !== "Contacts" && event.module !== PARTNER_CONTACTS) return;
       try {
-        await revokePortalSessionsForContacts(ctx.orgId, event.ids);
+        await revokePortalSessionsForContacts(ctx.orgId, event.ids, new Date(), event.module);
       } catch (error) {
         console.error("Portal session revoke after Contact delete failed", error);
       }

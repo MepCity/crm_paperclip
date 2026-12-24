@@ -1,4 +1,5 @@
 import type { FieldDefinition, ModuleMetadata } from "../../contract";
+import { PARTNER_COMPANIES } from "../../partners";
 import {
   MILESTONES,
   PROJECTS,
@@ -408,7 +409,7 @@ export const tasksWhatTargets = relatedTargets
   .filter((row) => row.module === "Tasks" && row.href === `${row.sourceModule}/{ENTITYID}/Tasks`)
   .map((row) => row.sourceModule)
   .filter((module) => !tasksWhoTargets.some((target) => target === module))
-  .concat(PROJECTS);
+  .concat(PARTNER_COMPANIES, PROJECTS);
 /** Not in the export: the place of a task in one of our projects (ADR 0044). */
 const projectField = (
   apiName: string,

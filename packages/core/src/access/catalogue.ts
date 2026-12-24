@@ -30,6 +30,9 @@ export const OWNED_MODULES = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Projects",
 ] as const;
 /** Modules whose access follows their parent record (ADR 0017 §4.3 item 5). */
@@ -99,6 +102,9 @@ const ADDED_MODULES: readonly string[] = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Projects",
 ];
 
@@ -148,7 +154,7 @@ export const profilePermissionsSchema = z.object({
       Object.fromEntries(
         OWNED_MODULES.map((m) => [
           m,
-          // Without a stored setting nothing is allowed; a migration (0060, 0090) copies one per profile.
+          // Without a stored setting nothing is allowed; a migration (0060, 0090, 0286) copies one per profile.
           ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
         ]),
       ) as unknown as Record<(typeof OWNED_MODULES)[number], typeof moduleActions>,
@@ -224,6 +230,7 @@ export const profilePermissionsSchema = z.object({
     manageMotivator: z.boolean().default(false),
     manageIncentives: z.boolean().default(false),
     manageTeamspace: z.boolean().default(false),
+    managePartners: z.boolean().default(false),
     manageAbm: z.boolean().default(false),
     viewAllRecords: moduleList,
     modifyAllRecords: moduleList,
@@ -287,6 +294,7 @@ export function administratorPermissions(opts?: {
           manageMotivator: true,
           manageIncentives: true,
           manageTeamspace: true,
+          managePartners: true,
           manageAbm: true,
           viewAllRecords: all(),
           modifyAllRecords: all(),
@@ -414,6 +422,7 @@ export function standardPermissions(opts?: {
           manageMotivator: false,
           manageIncentives: false,
           manageTeamspace: false,
+          managePartners: false,
           manageAbm: false,
           viewAllRecords: [],
           modifyAllRecords: [],

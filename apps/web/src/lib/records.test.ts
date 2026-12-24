@@ -24,7 +24,7 @@ it("selects the fixture adapter with the caller's organization and user context"
     role: "admin" as const,
   };
   const service = getRecordService(ctx);
-  expect((await service.getModule("Leads")).fields).toHaveLength(56);
+  expect((await service.getModule("Leads")).fields).toHaveLength(58);
   const views = await service.listViews("Leads");
   const view = views.find((candidate) => candidate.isDefault);
   expect(view).toBeDefined();

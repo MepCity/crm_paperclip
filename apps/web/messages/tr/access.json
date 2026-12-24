@@ -258,6 +258,7 @@
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
       "manageTeamspace": "Teamspace Yönetimi",
+      "managePartners": "İş Ortaklarını Yönet",
       "manageAbm": "Hesap Bazlı Pazarlama Yönetimi",
       "manageIncentives": "Primleri Yönet"
     },
@@ -483,6 +484,7 @@
       "connections": "Bağlantılar",
       "compliance": "Uyumluluk Ayarları",
       "motivator": "Motivator",
+      "partner_programs": "İş Ortağı Programları",
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller"
