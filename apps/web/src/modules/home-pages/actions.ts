@@ -43,6 +43,27 @@ export async function saveHomePage(
   });
 }
 
+/** Puts the components of a shared page in the order of `ids`; everything else stays. */
+export async function reorderHomePage(
+  orgSlug: string,
+  id: string,
+  ids: readonly string[],
+): Promise<ActionState> {
+  const ctx = await requireOrgContext(orgSlug);
+  return change(ctx, "updated", async () => {
+    await requireActionPermission(ctx, { admin: "customizeHome" });
+    const page = await getHomePages().get(ctx, id);
+    const place = (item: string) => (ids.includes(item) ? ids.indexOf(item) : ids.length);
+    const components = [...page.components].sort((a, b) => place(a.id) - place(b.id));
+    return getHomePages().update(ctx, id, page.revision, {
+      name: page.name,
+      description: page.description,
+      subjects: page.subjects,
+      components,
+    });
+  });
+}
+
 export async function setHomePageEnabled(
   orgSlug: string,
   id: string,

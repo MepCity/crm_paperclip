@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { HomePageEditor } from "@/modules/home-pages/home-page-editor";
 import { HomePageList } from "@/modules/home-pages/home-page-list";
 import { PersonalHome } from "./personal-home";
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   chooseHomePage: vi.fn(),
   saveOwnHomePage: vi.fn(),
+  reorderHomePage: vi.fn(),
   saveHomePage: vi.fn(),
   setHomePageEnabled: vi.fn(),
   deleteHomePage: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock("./actions", () => ({
 }));
 vi.mock("@/modules/home-pages/actions", () => ({
   saveHomePage: mocks.saveHomePage,
+  reorderHomePage: mocks.reorderHomePage,
   setHomePageEnabled: mocks.setHomePageEnabled,
   deleteHomePage: mocks.deleteHomePage,
 }));
@@ -94,20 +97,23 @@ const home = (patch: Partial<Home>): Home => ({
     { id: "start", name: null },
   ],
   current: { id: "built", components: [text, links] },
-  offersChoice: true,
   revision: 2,
   ...patch,
 });
+const may = (customizeHome: boolean) =>
+  ({ profile: { kind: "standard" }, admin: { customizeHome } }) as unknown as ClientPermissions;
 const show = (value: Home, language: "en" | "tr" = "en") =>
   render(
     <LanguageProvider language={language}>
-      <PersonalHome orgSlug="acme" userName="Ada" home={value} />
+      <PermissionsProvider permissions={may(false)}>
+        <PersonalHome orgSlug="acme" userName="Ada" home={value} />
+      </PermissionsProvider>
     </LanguageProvider>,
   );
 
 describe("the home page of a person", () => {
-  it("is the start page without a switcher until there is a choice", async () => {
-    show(home({ current: { id: "start", components: [] }, offersChoice: false }));
+  it("shows the setup introduction only where it is a page of its own", async () => {
+    show(home({ current: { id: "start", components: [] } }));
     expect(screen.getByTestId("home-onboarding")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Home page:/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Skip" }));
@@ -120,10 +126,9 @@ describe("the home page of a person", () => {
     expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe(
       "/crm/acme/tab/Leads",
     );
-    // Only the own page can be changed here.
-    expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
+    expect(screen.getByText("Welcome Ada")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Home page: Sales floor" }));
-    await userEvent.click(await screen.findByRole("menuitemradio", { name: "My Home Page" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Ada's Home Page" }));
     expect(mocks.chooseHomePage).toHaveBeenCalledWith("acme", "own");
   });
 
@@ -139,7 +144,8 @@ describe("the home page of a person", () => {
     choices = { ...emptyChoices, kiosks: [{ id: "p1", title: "Visit" }] };
     results = {};
     show(home({ current: { id: "own", components: [text, links] } }));
-    await userEvent.click(screen.getByRole("button", { name: "Customize" }));
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add Component" }));
     await userEvent.click(screen.getByRole("button", { name: "Component actions: Handy" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Move earlier" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Components" }), "Kiosk");
@@ -162,13 +168,13 @@ describe("the menu of the home page", () => {
 
   it("puts the own page in order without opening the editor", async () => {
     show(home({ current: { id: "own", components: [text, links] } }));
-    await open("Reorder components");
+    await open("Reorder");
     const dialog = within(await screen.findByRole("dialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
     await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
     expect(mocks.saveOwnHomePage).toHaveBeenCalledWith("acme", 2, [links, text]);
-    await open("Add component");
+    await open("Add Component");
     expect(screen.getByRole("combobox", { name: "Components" })).toBeTruthy();
   });
 
@@ -183,12 +189,59 @@ describe("the menu of the home page", () => {
     await waitFor(() => expect(reads()).toBe(before + 1));
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
-      "Full screen",
+      "View in Full Screen",
     ]);
-    await userEvent.click(screen.getByRole("menuitem", { name: "Full screen" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "View in Full Screen" }));
     expect(screen.getByTestId("home-canvas").className).toContain("fixed");
     await userEvent.click(screen.getByRole("button", { name: "Leave full screen" }));
     expect(screen.getByTestId("home-canvas").className).not.toContain("fixed");
+  });
+});
+
+describe("shared home pages for people who customize them", () => {
+  const manager = home({
+    pages: [
+      { id: "classic", name: null },
+      { id: "own", name: null },
+      { id: "manager", name: null },
+    ],
+    current: { id: "manager", components: [text, links] },
+  });
+  const admin = () =>
+    render(
+      <PermissionsProvider permissions={may(true)}>
+        <PersonalHome orgSlug="acme" userName="Ada" home={manager} />
+      </PermissionsProvider>,
+    );
+
+  it("offers the pages in order and the way to customize them", async () => {
+    admin();
+    await userEvent.click(screen.getByRole("button", { name: "Home page: Manager's Home" }));
+    expect((await screen.findAllByRole("menuitemradio")).map((item) => item.textContent)).toEqual([
+      "Classic View",
+      "Ada's Home Page",
+      "Manager's Home",
+      "Customize Home Page",
+    ]);
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Customize Home Page" }));
+    expect(mocks.push).toHaveBeenCalledWith("/crm/acme/settings/home-customization");
+    expect(mocks.chooseHomePage).not.toHaveBeenCalled();
+  });
+
+  it("adds to the manager's page in its editor and reorders it for everybody", async () => {
+    mocks.reorderHomePage.mockResolvedValue({ status: "success" });
+    admin();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add Component" }));
+    expect(mocks.push).toHaveBeenCalledWith("/crm/acme/settings/home-customization/manager");
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Reorder" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
+    await waitFor(() =>
+      expect(mocks.reorderHomePage).toHaveBeenCalledWith("acme", "manager", ["links", "note"]),
+    );
   });
 });
 

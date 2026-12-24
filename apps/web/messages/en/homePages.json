@@ -95,15 +95,17 @@
   "switcher": "Home page: {name}",
   "choose": "Choose a home page",
   "start": "Getting Started",
-  "own": "My Home Page",
-  "classic": "Classic",
+  "own": "{name}'s Home Page",
+  "classic": "Classic View",
   "manager": "Manager's Home",
-  "customize": "Customize",
+  "customize": "Customize Home Page",
   "reset": "Restore the default",
   "resetTitle": "Restore the default page?",
   "resetText": "Your own home page goes back to the components it began with.",
-  "welcome": "Welcome, {name}",
+  "welcome": "Welcome {name}",
   "more": "More options",
-  "addComponent": "Add component",
-  "refreshAll": "Refresh all components"
+  "addComponent": "Add Component",
+  "refreshAll": "Refresh all components",
+  "reorder": "Reorder",
+  "fullScreen": "View in Full Screen"
 }

@@ -18,13 +18,17 @@ dropped when the page or teamspace is saved.
 
 - Tables `home_pages` (made pages, and the manager page once it is changed) and `home_page_users`
   (each person's choice and own page). The ready-made pages are code, so an organization that
-  changed nothing has no rows and keeps its start page.
+  changed nothing has no rows.
 - A page holds references, never results. `POST home_components` works out each component with the
   record service of the person who looks: their record access, hidden fields, and the visibility of
   the dashboard, view or report. A component they may not open says so; the others still load.
 - Limits: 20 components a page, 5 pages for a role or profile, switched-off ones included.
-- Guesses: the start page stays the default until a page is shared with the person or they choose
-  one; "Skip" opens their own page; the first page shared with them is the default until they choose.
+- The page opened last is the default. Before that it is the first page shared with the person, else
+  the manager's page for people with roles below them, else their own page.
+- The setup introduction is in front of no page: `HOME_INTRODUCTION` in `home-pages/model.ts` is off.
+- The components of the manager's page are `managerHome` in `modules/analytics/ready-made.ts`; no
+  dashboard shows them. Adding to a shared page opens its editor in the settings; its order can be
+  changed on the page itself by people who may customize home pages.
 
 ## Teamspaces
 

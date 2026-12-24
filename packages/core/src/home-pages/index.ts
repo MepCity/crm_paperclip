@@ -10,6 +10,7 @@ import type { Transaction } from "../tenancy/types";
 import { foldCase } from "../text";
 import {
   CLASSIC_COMPONENTS,
+  HOME_INTRODUCTION,
   HOME_LIMITS,
   type HomeComponent,
   type HomePage,
@@ -274,26 +275,24 @@ export function createHomePages(deps: HomePageDependencies) {
 
     /**
      * The home page of the signed-in person: the one opened last while it is still theirs, else
-     * the first one they were given, else the start page everybody begins with.
+     * the first one they were given, else the manager's page, else their own.
      */
     async personal(ctx: OrgContext): Promise<PersonalHome> {
       const { given, manager, row } = await personal(ctx);
       const own = (row?.components as HomeComponent[] | null | undefined) ?? [...OWN_COMPONENTS];
       const pages = [
         ...given.map(({ id, name, components }) => ({ id, name, components })),
-        ...(manager ? [{ id: "manager", name: null, components: manager.components }] : []),
-        { id: "own", name: null, components: own },
         { id: "classic", name: null, components: [...CLASSIC_COMPONENTS] },
-        { id: "start", name: null, components: [] },
+        { id: "own", name: null, components: own },
+        ...(manager ? [{ id: "manager", name: null, components: manager.components }] : []),
+        ...(HOME_INTRODUCTION ? [{ id: "start", name: null, components: [] }] : []),
       ];
       const chosen = pages.find(({ id }) => id === row?.selected);
-      const [first] = given;
-      const current =
-        chosen ?? pages.find(({ id }) => id === (first?.id ?? "start")) ?? (pages[0] as never);
+      const first = given[0]?.id ?? (manager ? "manager" : "own");
+      const current = chosen ?? pages.find(({ id }) => id === first) ?? (pages[0] as never);
       return {
         pages: pages.map(({ id, name }) => ({ id, name })),
         current: { id: current.id, components: current.components },
-        offersChoice: Boolean(row?.selected) || given.length > 0,
         revision: Number(row?.revision ?? 0),
       };
     },
@@ -302,7 +301,9 @@ export function createHomePages(deps: HomePageDependencies) {
       const { given, manager } = await personal(ctx);
       const known =
         given.some((page) => page.id === id) ||
-        (id === "manager" ? Boolean(manager) : READY_HOME_PAGES.some((name) => name === id));
+        (id === "manager"
+          ? Boolean(manager)
+          : (id !== "start" || HOME_INTRODUCTION) && READY_HOME_PAGES.some((name) => name === id));
       if (!known) throw missing();
       await withOrg(ctx, (tx) =>
         tx.execute(sql`INSERT INTO home_page_users (organization_id, user_id, selected)

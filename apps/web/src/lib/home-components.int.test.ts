@@ -6,7 +6,7 @@ import {
   putFieldPermissions,
   updateProfile,
 } from "@crm/core/access";
-import type { HomeComponent } from "@crm/core/home-pages/model";
+import { type HomeComponent, MANAGER_COMPONENTS } from "@crm/core/home-pages/model";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
@@ -125,6 +125,19 @@ describe("components of a home page", () => {
     installRecordPersistence(undefined);
     vi.unstubAllEnvs();
     if (db) await closeDb(db);
+  });
+
+  it("draws every component of the ready-made manager's page", async () => {
+    const results = await runHomeComponents(admin, MANAGER_COMPONENTS);
+    expect(Object.keys(results)).toEqual(MANAGER_COMPONENTS.map(({ id }) => id));
+    for (const [id, result] of Object.entries(results)) {
+      if (result.state !== "dashboard") throw new Error(`${id}: ${JSON.stringify(result)}`);
+      expect(result, id).toMatchObject({ readyMade: true, component: { id } });
+      if (result.result.state === "unavailable") throw new Error(`${id}: ${result.result.reason}`);
+    }
+    expect(await runHomeComponents(closed, MANAGER_COMPONENTS.slice(0, 1))).toMatchObject({
+      dealsCreatedThisMonth: { state: "unavailable", reason: "forbidden" },
+    });
   });
 
   const rows = (result: HomeResult | undefined) =>

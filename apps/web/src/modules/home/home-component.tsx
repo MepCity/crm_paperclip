@@ -1,7 +1,7 @@
 "use client";
 
 import { formatNumber } from "@crm/core/format";
-import type { HomeComponent } from "@crm/core/home-pages/model";
+import { type HomeComponent, MANAGER_HOME_DASHBOARD } from "@crm/core/home-pages/model";
 import type { ReactNode } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -258,7 +258,7 @@ export function HomeComponentBody({
                     })
             }
           />
-          {dashboardId !== null && (
+          {dashboardId !== null && dashboardId !== MANAGER_HOME_DASHBOARD && (
             <p className="pt-2 text-right">
               <Link href={dashboardPath(orgSlug, dashboardId)}>{t("homePages.openDashboard")}</Link>
             </p>

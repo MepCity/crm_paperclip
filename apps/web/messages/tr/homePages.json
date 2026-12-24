@@ -95,15 +95,17 @@
   "switcher": "Ana sayfa: {name}",
   "choose": "Bir ana sayfa seçin",
   "start": "Başlangıç",
-  "own": "Kendi Ana Sayfam",
-  "classic": "Klasik",
+  "own": "{name} Kullanıcısının Giriş Sayfası",
+  "classic": "Klasik görünüm",
   "manager": "Yöneticinin Ana Sayfası",
-  "customize": "Özelleştir",
+  "customize": "Giriş Sayfasını Özelleştir",
   "reset": "Varsayılana dön",
   "resetTitle": "Varsayılan sayfaya dönülsün mü?",
   "resetText": "Kendi ana sayfanız başlangıçtaki bileşenlerine döner.",
-  "welcome": "Hoş geldiniz, {name}",
+  "welcome": "Hoş geldiniz {name}",
   "more": "Diğer seçenekler",
-  "addComponent": "Bileşen ekle",
-  "refreshAll": "Tüm bileşenleri yenile"
+  "addComponent": "Bileşen Ekle",
+  "refreshAll": "Tüm bileşenleri yenile",
+  "reorder": "Yeniden Sırala",
+  "fullScreen": "Tam Ekran Görüntüle"
 }

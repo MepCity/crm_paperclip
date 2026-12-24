@@ -17,6 +17,13 @@ export const HOME_LIMITS = {
 /** The home pages that exist without anybody building one. */
 export const READY_HOME_PAGES = ["start", "classic", "own", "manager"] as const;
 export type ReadyHomePage = (typeof READY_HOME_PAGES)[number];
+/** Where the components of the ready-made manager's page are found. */
+export const MANAGER_HOME_DASHBOARD = "manager-home";
+/**
+ * The setup introduction (`start`) as a home page. The reference CRM has it on no page of its
+ * chooser, so it is off; people whose last page it was see the page they would begin with.
+ */
+export const HOME_INTRODUCTION: boolean = false;
 
 /** A page of this application (`/crm/…`) or an http or https address. */
 export const isHomeLink = (url: string): boolean =>
@@ -93,21 +100,10 @@ export interface PersonalHome {
   /** In the order of the switcher; pages built by the organization come first. */
   pages: readonly { id: string; name: string | null }[];
   current: { id: string; components: readonly HomeComponent[] };
-  /** Whether the person has chosen a page or was given one; before that the switcher is absent. */
-  offersChoice: boolean;
   /** Of the person's own page. */
   revision: number;
 }
 
-const dashboard = (componentId: string, width: number, height = 2): HomeComponent => ({
-  id: componentId,
-  kind: "dashboard",
-  title: "",
-  dashboardId: "org-overview",
-  componentId,
-  width,
-  height,
-});
 const view = (viewId: string, module: string, width: number, height: number): HomeComponent => ({
   id: viewId,
   kind: "view",
@@ -138,12 +134,31 @@ export const OWN_COMPONENTS: readonly HomeComponent[] = [
   view("my-deals-closing-this-month", "Deals", 6, 3),
 ];
 /** The manager's page until an administrator changes it. */
-export const MANAGER_COMPONENTS: readonly HomeComponent[] = [
-  dashboard("leadsThisMonth", 3),
-  dashboard("revenueThisMonth", 3),
-  dashboard("dealsInPipeline", 3),
-  dashboard("accountsThisMonth", 3),
-  pipeline(7),
-  dashboard("prolificReps", 5, 3),
-  dashboard("performanceMonitor", 12, 3),
-];
+export const MANAGER_COMPONENTS: readonly HomeComponent[] = (
+  [
+    ["dealsCreatedThisMonth", 3, 1],
+    ["thisMonthRevenue", 3, 1],
+    ["dealsClosingThisMonth", 3, 1],
+    ["overdueTasks", 3, 1],
+    ["lastFourQuarters", 12, 2],
+    ["leadAnomaly", 8, 3],
+    ["leadsBySourceThisMonth", 4, 3],
+    ["dealAnomaly", 8, 3],
+    ["pipelineByStage", 4, 3],
+    ["topOpenDeals", 3, 3],
+    ["topClosedDeals", 3, 3],
+    ["bigDealsLost", 3, 3],
+    ["topAccounts", 3, 3],
+    ["pipelineByRep", 4, 3],
+    ["topRepsByRevenue", 4, 3],
+    ["topRepsByTasks", 4, 3],
+  ] as const
+).map(([componentId, width, height]) => ({
+  id: componentId,
+  kind: "dashboard",
+  title: "",
+  dashboardId: MANAGER_HOME_DASHBOARD,
+  componentId,
+  width,
+  height,
+}));
