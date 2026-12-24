@@ -1,0 +1,115 @@
+/* The printed document. The same sizes as in the PDF (`@crm/core/inventory-templates/pdf`). */
+.print-sheet {
+  box-sizing: border-box;
+  margin-inline: auto;
+  background: #ffffff;
+  font-family: Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.print-sheet__columns {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 24px;
+}
+
+.print-text h1 {
+  font-size: 1.8em;
+}
+.print-text h2 {
+  font-size: 1.45em;
+}
+.print-text h3 {
+  font-size: 1.2em;
+}
+.print-text :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700;
+}
+.print-text p:empty::before {
+  content: "\00a0";
+}
+.print-text pre {
+  font: inherit;
+  white-space: pre-wrap;
+}
+.print-text ul {
+  list-style: disc;
+  padding-left: 1.2em;
+}
+.print-text ol {
+  list-style: decimal;
+  padding-left: 1.2em;
+}
+.print-text blockquote {
+  padding-left: 12px;
+}
+.print-text a {
+  color: #1a5fb4;
+  text-decoration: underline;
+}
+/* As the PDF: columns without a width share the room, and `border` draws a grid. */
+.print-text table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.print-text :is(td, th) {
+  padding: 4px;
+  text-align: inherit;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.print-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+.print-grid :is(td, th) {
+  padding: 5px 6px;
+  vertical-align: top;
+}
+.print-grid--lines :is(td, th) {
+  border-bottom: 1px solid #cccccc;
+}
+.print-grid--grid :is(td, th) {
+  border: 1px solid #cccccc;
+}
+.print-grid tr {
+  break-inside: avoid;
+}
+
+.print-sheet__break {
+  border-top: 1px dashed #999999;
+  color: #777777;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media print {
+  .print-sheet {
+    /* biome-ignore lint/complexity/noImportantStyles: the inline sizes of the screen. */
+    width: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the inline sizes of the screen. */
+    min-height: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the inline sizes of the screen. */
+    padding: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the inline sizes of the screen. */
+    box-shadow: none !important;
+  }
+  .print-sheet__break {
+    break-after: page;
+    border: 0;
+    font-size: 0;
+  }
+}
+
+::highlight(unknown-fields) {
+  background-color: #fdd9d7;
+  color: #b3261e;
+}
+
+.print-text table[border]:not([border="0"]) :is(td, th) {
+  border: 1px solid #bbbbbb;
+}

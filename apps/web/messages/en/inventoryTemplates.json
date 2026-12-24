@@ -4,6 +4,7 @@
   "visibilityShared": "Selected people, roles and groups",
   "groupName": "Group: {name}",
   "accessOf": "What {name} may do",
+  "addShare": "Add a person, role or group",
   "canUse": "Can use",
   "canEdit": "Can edit",
   "publicEdit": "Everyone who manages templates can edit it",
@@ -138,7 +139,7 @@
     "logoFile": "Logo file",
     "uploadLogo": "Upload logo",
     "replaceLogo": "Replace logo",
-    "removeLogo": "Remove logo",
+    "removeLogo": "Delete organization logo",
     "noLogo": "No logo has been uploaded yet.",
     "color": "Line color",
     "cell": "Row {row}, column {column}"
@@ -153,13 +154,6 @@
   },
   "columnNames": {
     "number": "Sequence number"
-  },
-  "totals": {
-    "Sub_Total": "Sub Total",
-    "Discount": "Discount",
-    "Tax": "Tax",
-    "Adjustment": "Adjustment",
-    "Grand_Total": "Grand Total"
   },
   "percent": "{value}%",
   "signature": "Signature",

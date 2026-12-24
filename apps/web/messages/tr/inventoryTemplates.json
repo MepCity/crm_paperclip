@@ -4,6 +4,7 @@
   "visibilityShared": "Seçili kişiler, roller ve gruplar",
   "groupName": "Grup: {name}",
   "accessOf": "{name} ne yapabilir",
+  "addShare": "Kişi, rol veya grup ekle",
   "canUse": "Kullanabilir",
   "canEdit": "Düzenleyebilir",
   "publicEdit": "Şablonları yöneten herkes düzenleyebilir",
@@ -138,7 +139,7 @@
     "logoFile": "Logo dosyası",
     "uploadLogo": "Logo yükle",
     "replaceLogo": "Logoyu değiştir",
-    "removeLogo": "Logoyu kaldır",
+    "removeLogo": "Kuruluş logosunu sil",
     "noLogo": "Henüz logo yüklenmedi.",
     "color": "Çizgi rengi",
     "cell": "{row}. satır, {column}. sütun"
@@ -153,13 +154,6 @@
   },
   "columnNames": {
     "number": "Sıra numarası"
-  },
-  "totals": {
-    "Sub_Total": "Ara Toplam",
-    "Discount": "İndirim",
-    "Tax": "Vergi",
-    "Adjustment": "Düzeltme",
-    "Grand_Total": "Genel Toplam"
   },
   "percent": "%{value}",
   "signature": "İmza",
