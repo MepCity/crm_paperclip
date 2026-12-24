@@ -294,7 +294,7 @@
     "openAmount": "OPEN AMOUNT",
     "invoicesThisMonth": "INVOICES THIS MONTH",
     "quotesThisMonth": "QUOTES THIS MONTH",
-    "pipeline": "DEALS BY STAGES",
+    "openDealsByStage": "DEALS BY STAGES",
     "accountsByIndustry": "ACCOUNTS BY INDUSTRY",
     "leadsToday": "TODAY'S LEADS",
     "leadsThisWeek": "THIS WEEK'S LEADS",

@@ -294,7 +294,7 @@
     "openAmount": "AÇIK MİKTAR",
     "invoicesThisMonth": "FATURALAR BU AY",
     "quotesThisMonth": "TEKLİFLER BU AY",
-    "pipeline": "AŞAMALARA GÖRE SATIŞ FIRSATLARI",
+    "openDealsByStage": "AŞAMALARA GÖRE SATIŞ FIRSATLARI",
     "accountsByIndustry": "SEKTÖR BAZINDA FİRMALAR",
     "leadsToday": "BUGÜNÜN MÜŞTERİ ADAYLARI",
     "leadsThisWeek": "BU HAFTANIN MÜŞTERİ ADAYLARI",

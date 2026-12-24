@@ -137,7 +137,7 @@ export const ORG_OVERVIEW: DashboardInput = ready("Org Overview", [
 
 /** Open deals by stage; also a component of home pages. */
 export const PIPELINE: DashboardComponent = component(
-  "pipeline",
+  "openDealsByStage",
   "column",
   { ...deals, criteria: stage("Open") },
   { grouping: { field: "Stage", direction: "asc" } },
