@@ -83,6 +83,23 @@ scoring rules and assignment thresholds, which name their modules in code. A loo
 organization module cannot point to a team module; one of a team module can point to both. Backups
 contain team modules and stay with the administrators of the organization.
 
+Account-based marketing and the requirements of partner programs count no records of a team module,
+whoever sets them up: their numbers and labels are for everybody with the right to those pages. A
+portal session, of a customer or a partner, reaches the modules of ADR 0019a and ADR 0047 alone; a
+link to a record of any made module is empty there. Only modules with a fixed name have the list of
+connected records.
+
+## What is not told
+
+- A teamspace leaves out the entries of closed team modules, also for the person who manages it.
+  Their change keeps those entries where they were, or below everything when the folder is gone.
+- A report or dashboard over a closed team module is refused like one over a module that is not
+  there, whatever fields it names.
+- The audit log names a kiosk, a connected workflow or an incentive plan to nobody outside a team
+  module it ever worked with, also not in entries from before.
+- A teamspace that goes while a module is made in it leaves the module in the ready-made one, with
+  its founder as the only person in it.
+
 ## Guesses
 
 - The choice of fields while creating, and the seven starts (from scratch and six templates).
