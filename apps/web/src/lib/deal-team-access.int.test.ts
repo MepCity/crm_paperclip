@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { requireRecordEdit, requireRecordRead } from "@/server/access/record-guard";
 import { answerQuery } from "@/server/developer/queries";
 import { forecastSource } from "@/server/forecasts/service";
+import { listMailConversations } from "@/server/mail/service";
 import { listRecentItems, rememberRecentItem } from "@/server/recent-items";
 import { getCustomizationCoordinator } from "./customization";
 import { listReportItems, runReportInput, runStoredReport } from "./definitions/reports";
@@ -153,6 +154,7 @@ describe("a deal that only its team opens", () => {
       const params = { module: "Deals", recordId: deal };
       return (await call(who, "GET", path, api.files(), params)).status < 300;
     },
+    mails: ({ ctx }) => allowed(listMailConversations(ctx, { module: "Deals", recordId: deal })),
     history: ({ ctx }) =>
       allowed(getRecordHistoryService(ctx).list("Deals", deal, { perPage: 20 })),
     "stage history": async ({ ctx }) =>
