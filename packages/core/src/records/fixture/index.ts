@@ -2614,20 +2614,18 @@ export function createFixtureRecordService(
     const records = moduleStore(module).records;
     const current = id === undefined ? undefined : records.get(id)?.fields[unique.field];
     if (!restored && typeof current === "string" && foldCase(current.trim()) === key) return;
-    const rows = state.inLongUnit
-      ? indexedRows(
-          records,
-          `name ${unique.field}`,
-          ({ fields }) => {
-            const name = fields[unique.field];
-            return typeof name === "string" ? [foldCase(name.trim())] : [];
-          },
-          key,
-        ).map((record) => [record.id, record] as const)
-      : records;
-    for (const [otherId, record] of rows) {
+    const rows = indexedRows(
+      records,
+      `name ${unique.field}`,
+      ({ fields }) => {
+        const name = fields[unique.field];
+        return typeof name === "string" ? [foldCase(name.trim())] : [];
+      },
+      key,
+    );
+    for (const record of rows) {
       const name = record.fields[unique.field];
-      if (otherId !== id && typeof name === "string" && foldCase(name.trim()) === key)
+      if (record.id !== id && typeof name === "string" && foldCase(name.trim()) === key)
         throw new ValidationError({ [unique.field]: [unique.message] });
     }
   };
@@ -3742,12 +3740,7 @@ export function createFixtureRecordService(
           overrides.set(record.id, fields);
           return { id: record.id, fields };
         });
-        assertUniqueOverrides(
-          bundle.metadata.fields,
-          moduleState.records,
-          overrides,
-          state.inLongUnit,
-        );
+        assertUniqueOverrides(bundle.metadata.fields, moduleState.records, overrides);
         for (const record of updates) {
           bundle.afterWrite?.(record, copy(moduleState.records.get(record.id)), hookContext);
           moduleState.records.set(record.id, record);
@@ -3888,12 +3881,7 @@ export function createFixtureRecordService(
     const record = { id, fields };
     if (options?.assignment) placeOwner(module, record, options.assignment, members);
     assertRules(module, record);
-    assertUniqueOverrides(
-      bundle.metadata.fields,
-      moduleState.records,
-      new Map([[id, fields]]),
-      state.inLongUnit,
-    );
+    assertUniqueOverrides(bundle.metadata.fields, moduleState.records, new Map([[id, fields]]));
     moduleState.records.set(id, record);
     bundle.afterWrite?.(record, undefined, hookContext);
     return copy(resolveRead(module, record, clock(), false));
@@ -4456,7 +4444,6 @@ export function createFixtureRecordService(
                 bundle.metadata.fields,
                 moduleState.records,
                 new Map([[existing.id, fields]]),
-                state.inLongUnit,
               );
               record = { id: existing.id, fields };
               assertRules(module, record, existing);
@@ -6095,7 +6082,6 @@ export function createFixtureRecordService(
             bundle.metadata.fields,
             moduleState.records,
             new Map([[id, fields]]),
-            state.inLongUnit,
           );
           bundle.afterWrite?.(updated, copy(record), hookContext);
           moduleState.records.set(id, updated);

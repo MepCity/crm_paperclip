@@ -34,19 +34,14 @@ export function assertUniqueFieldValues(
   }
 }
 
-/** The same for a write of the rows in `overrides`; `indexed` looks up only the rows they meet. */
+/** The same for a write of the rows in `overrides`; looks up only the rows they meet. */
 export function assertUniqueOverrides(
   fields: readonly FieldDefinition[],
   records: Map<string, RecordData>,
   overrides: ReadonlyMap<string, Record<string, FieldValue>>,
-  indexed: boolean,
 ): void {
   const uniqueFields = fields.filter((field) => field.unique);
   if (!uniqueFields.length) return;
-  if (!indexed) {
-    assertUniqueFieldValues(uniqueFields, projectRecordsWithOverrides(records, overrides));
-    return;
-  }
   for (const field of uniqueFields) {
     const { apiName, dataType } = field;
     const written = [...overrides].map(([id, values]) => ({
@@ -67,19 +62,4 @@ export function assertUniqueOverrides(
       [...written, ...met.filter((record) => !overrides.has(record.id))],
     );
   }
-}
-
-export function projectRecordsWithOverrides(
-  records: Map<string, RecordData>,
-  overrides: ReadonlyMap<string, Record<string, FieldValue>>,
-): RecordData[] {
-  const projected = [...records.values()].map((record) => {
-    const patch = overrides.get(record.id);
-    if (!patch) return record;
-    return { id: record.id, fields: { ...record.fields, ...patch } };
-  });
-  for (const [id, fields] of overrides) {
-    if (!records.has(id)) projected.push({ id, fields });
-  }
-  return projected;
 }
