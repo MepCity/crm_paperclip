@@ -12,6 +12,7 @@ import {
   type DashboardComponent,
   type DashboardPeriod,
   type DashboardUserState,
+  type DeletedDashboardComponent,
 } from "@crm/core/dashboards";
 import type { DefinitionResult } from "@crm/core/definitions";
 import { reportModules } from "@crm/core/definitions/report-relations";
@@ -114,10 +115,11 @@ const DAY = 86_400_000;
 /** What this person may take back, with the days that are left for it. */
 export async function dashboardTrash(ctx: OrgContext): Promise<DefinitionResult<TrashList>> {
   const port = await dashboardPort();
-  const [found, live, names] = await Promise.all([
+  const [found, live, names, snapshot] = await Promise.all([
     port.trash(ctx),
     port.list(ctx).then(unwrap),
     userNameMap(ctx),
+    getAccessSnapshot(ctx),
   ]);
   if (!found.ok) return found;
   const now = Date.now();
@@ -128,7 +130,12 @@ export async function dashboardTrash(ctx: OrgContext): Promise<DefinitionResult<
       Math.ceil(DASHBOARD_TRASH_DAYS - (now - Date.parse(item.deletedAt)) / DAY),
     ),
   });
-  const nameOf = new Map(live.map(({ id, name }) => [id, name]));
+  const known = new Map(live.map((item) => [item.id, item]));
+  // As on the dashboard itself: nothing of a team module closed to them.
+  const isOpen = ({ dashboardId, component }: DeletedDashboardComponent) =>
+    ctx.role === "admin" ||
+    known.get(dashboardId)?.createdBy === ctx.userId ||
+    !componentModules(component).some((name) => isClosedTeamModule(snapshot, name));
   return {
     ok: true,
     value: {
@@ -140,12 +147,12 @@ export async function dashboardTrash(ctx: OrgContext): Promise<DefinitionResult<
         components: item.dashboard.components.length,
         access: item.dashboard.access,
       })),
-      components: found.value.components.map((item) => ({
+      components: found.value.components.filter(isOpen).map((item) => ({
         ...common(item),
         id: item.id,
         title: item.component.title,
         type: item.component.type,
-        dashboard: { id: item.dashboardId, name: nameOf.get(item.dashboardId) ?? "" },
+        dashboard: { id: item.dashboardId, name: known.get(item.dashboardId)?.name ?? "" },
       })),
     },
   };

@@ -16,7 +16,12 @@ import { createReportBackend, type ReportBackend } from "@/modules/reports/test-
 import { toInput } from "./stored";
 
 // Only storage and sign-in are replaced; actions, permissions and the report engine are real.
-const holder = vi.hoisted(() => ({ backend: null as unknown, repository: null as unknown }));
+const holder = vi.hoisted(() => ({
+  backend: null as unknown,
+  repository: null as unknown,
+  /** Team modules the signed-in person is not in. */
+  closed: [] as string[],
+}));
 const backend = () => holder.backend as ReportBackend;
 const refresh = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
@@ -58,11 +63,15 @@ vi.mock("@crm/core", async (original) => ({
 }));
 vi.mock("@crm/core/access", async (original) => ({
   ...(await original<object>()),
-  getAccessSnapshot: async () => ({ ...(await backend().snapshot()), teamModules: new Map() }),
+  getAccessSnapshot: async () => ({
+    ...(await backend().snapshot()),
+    teamModules: new Map(holder.closed.map((name) => [name, { requests: false, profile: null }])),
+  }),
   listRoleNames: async () => [{ id: "r", name: "CEO" }],
 }));
 
 beforeEach(() => {
+  holder.closed = [];
   holder.backend = createReportBackend();
   holder.repository = createMemoryDashboardRepository();
   push.mockReset();
@@ -206,6 +215,28 @@ describe("manage dashboards", () => {
     await waitFor(async () =>
       expect((await list()).some(({ id }) => id === "marketing-metrics")).toBe(true),
     );
+  });
+
+  it("keeps deleted components of a closed team module from who is not in it", async () => {
+    const view = await findDashboard(backend().context(), "org-overview");
+    if (!view) throw new Error("No dashboard");
+    const kept = view.components.filter(
+      ({ id }) => id !== "leadsThisMonth" && id !== "accountsThisMonth",
+    );
+    const saved = await saveDashboard(
+      "org",
+      { ...toInput(view), components: kept },
+      { id: view.id, expectedRevision: view.revision },
+    );
+    expect(saved.ok).toBe(true);
+    const titles = async () => {
+      const found = await dashboardTrash(backend().context());
+      return found.ok && found.value.components.map(({ title }) => title).sort();
+    };
+    holder.closed = ["Accounts"];
+    expect(await titles()).toHaveLength(2);
+    backend().signInAs("member");
+    expect(await titles()).toEqual(["leadsThisMonth"]);
   });
 
   it("lets somebody who may only look see the list, and nothing deleted", async () => {
