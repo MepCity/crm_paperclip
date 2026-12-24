@@ -26,6 +26,7 @@ import { saveMaskingSettings } from "../masking";
 import { NO_MASKING } from "../masking/model";
 import { createFixtureRecordService, createFixtureTagService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
+import { busyError } from "../records/heavy-reads";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { realObserver } from "../records/persistence/crash-probe/observers";
 import { listMembers, withOrg } from "../tenancy";
@@ -81,9 +82,13 @@ const assertManager = async (ctx: OrgContext) => {
 const setup = new KioskSetup({ assertManager, records, blueprintUses: blueprintKioskUses });
 const webhook = vi.fn(async () => ({ status: 200 }));
 let clock: (() => Date) | undefined;
+let refuseLists = false;
 const runner: KioskRunner = new KioskRunner({
   assertManager,
-  records,
+  records: (ctx) => {
+    const service = records(ctx);
+    return refuseLists ? { ...service, readAll: () => Promise.reject(busyError()) } : service;
+  },
   tags: (ctx) => createFixtureTagService(ctx, { access: async () => getAccessSnapshot(ctx) }),
   people: async (ctx) =>
     new Map((await listMembers(ctx)).map(({ userId, name, email }) => [userId, { name, email }])),
@@ -427,6 +432,27 @@ describe("a run", () => {
     expect(await go(list, {}, { r1: [a.id, b.id] })).toMatchObject({ status: "finished" });
     const companies = await system(ctx).readAll("Leads", { fields: ["Company"] });
     expect(companies.filter(({ fields }) => fields.Company === "Chosen")).toHaveLength(2);
+  });
+
+  it("keeps the page open when the server is too busy to look the list up", async () => {
+    const { id } = await lead();
+    const { run } = await open(
+      kiosk(
+        screen("s1", null, [
+          {
+            ...{ kind: "records", id: "r1", label: "Leads", module: "Leads", criteria: null },
+            ...{ columns: ["Last_Name"], choose: "many", required: true },
+          },
+        ]),
+      ),
+    );
+    refuseLists = true;
+    try {
+      await expect(go(run, {}, { r1: [id] })).rejects.toMatchObject({ code: "busy" });
+    } finally {
+      refuseLists = false;
+    }
+    expect(await go(run, {}, { r1: [id] })).toMatchObject({ status: "finished" });
   });
 
   it("changes all chosen records or none", async () => {
