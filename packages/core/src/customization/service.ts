@@ -480,7 +480,11 @@ export class CustomizationService {
         targetIds.push(id);
         break;
       }
-      case "field.patch":
+      case "field.patch": {
+        // No form asks for a value the system gives, and every new record would be refused.
+        const field = current.fields.find(({ id }) => id === command.fieldId);
+        if (command.properties.required && field && !field.required && !field.views.create)
+          throw refusal("customization", "The system gives this value.", "fieldProtected");
         if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
           throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
         guard = () => this.assertTargets(module, command.properties);
@@ -491,6 +495,7 @@ export class CustomizationService {
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
         break;
+      }
       case "field.retire": {
         const uses = await this.fieldUses(module, command.fieldId);
         if (uses.length)
