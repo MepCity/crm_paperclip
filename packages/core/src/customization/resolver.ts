@@ -854,6 +854,14 @@ export function resolveEffectiveModule(
       : views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
+    ...(overlay.businessCard
+      ? {
+          businessCard: {
+            ...overlay.businessCard,
+            fields: overlay.businessCard.fields.filter((field) => active.has(field)),
+          },
+        }
+      : {}),
     validationRules: overlay.validationRules ?? [],
     layoutRules: overlay.layoutRules ?? [],
     fieldDependencies,

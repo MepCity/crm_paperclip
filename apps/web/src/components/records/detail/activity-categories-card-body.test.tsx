@@ -14,6 +14,7 @@ const task: ParentActivityRow = {
   subject: "Prepare sample proposal",
   href: "/crm/demo/Tasks/task-1",
   dateText: "15.10.2026",
+  date: null,
   ownerName: "Alex Example",
   details: [
     { label: "Status", value: "In Progress" },
@@ -26,6 +27,7 @@ const meeting: ParentActivityRow = {
   subject: "Sample planning meeting",
   href: "/crm/demo/Meetings/meeting-1",
   dateText: "16.10.2026 10:00 AM - 11:00 AM",
+  date: null,
   ownerName: "Taylor Example",
   details: [],
 };
@@ -35,6 +37,7 @@ const call: ParentActivityRow = {
   subject: "Sample follow-up call",
   href: "/crm/demo/Calls/call-1",
   dateText: null,
+  date: null,
   ownerName: null,
   details: [],
 };

@@ -84,6 +84,7 @@
     "durationFormat": "Süreyi dd:ss biçiminde girin.",
     "httpUrl": "HTTP veya HTTPS adresi girin.",
     "positivePaging": "Sayfalama için pozitif tam sayılar seçin.",
+    "selfConnection": "Bir kayıt kendisine bağlanamaz.",
     "unknownSort": "Bilinmeyen sıralama alanı veya yönü.",
     "invalidCursor": "Geçersiz konum.",
     "knownFields": "Bilinen alan API adlarını seçin.",

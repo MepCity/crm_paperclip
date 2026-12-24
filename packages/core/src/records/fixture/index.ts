@@ -600,9 +600,12 @@ function effectiveBundle(
       ...bundle.metadata,
       singularLabel: effective.singularLabel,
       pluralLabel: effective.pluralLabel,
-      businessCardFields: bundle.metadata.businessCardFields.filter((field) =>
-        effective.fields.some((candidate) => candidate.apiName === field),
-      ),
+      businessCardFields:
+        effective.businessCard?.fields.map(name) ??
+        bundle.metadata.businessCardFields.filter((field) =>
+          effective.fields.some((candidate) => candidate.apiName === field),
+        ),
+      ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
       fields,
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
@@ -873,7 +876,7 @@ const FIXTURE_SERVICE_SHAPE = {
     "removeTags",
     "listRecordTags",
   ],
-  links: ["list", "add", "remove"],
+  links: ["list", "add", "remove", "connections", "connect", "disconnect"],
   recycleBin: ["list", "restore", "purge", "empty"],
   territories: ["of", "choices", "assign", "settle"],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
@@ -2286,7 +2289,12 @@ export function createFixtureRecordService(
     }
     return settled;
   };
-  const linkedActivities = (module: string, now: Date) => {
+  /** Open and closed activities of every record of a module, as far as the reader may see them. */
+  const linkedActivities = (
+    module: string,
+    now: Date,
+    reader: Awaited<ReturnType<typeof accessFor>>,
+  ) => {
     const result = new Map<string, LinkedActivity[]>();
     if (!isActivityParent(module)) return result;
     for (const [activityModule, rule] of Object.entries(activityRules)) {
@@ -2294,7 +2302,7 @@ export function createFixtureRecordService(
       const { readRecord } = bundleFor(activityModule);
       for (const record of moduleStore(activityModule).records.values()) {
         const ids = activityParentIds(module, record);
-        if (!ids.length) continue;
+        if (!ids.length || reader?.visible(activityModule, record.fields) === false) continue;
         const computed = readRecord?.(record, now, readSettings()) ?? record;
         for (const id of ids) {
           const items = result.get(id) ?? [];
@@ -2504,7 +2512,7 @@ export function createFixtureRecordService(
     const relatedRows = query.relatedModules?.length
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
-    const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
+    const activities = query.activityFilter ? linkedActivities(module, now, acc) : undefined;
     const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
@@ -2898,6 +2906,7 @@ export function createFixtureRecordService(
     now: clock,
     links: linkStore,
     record: recordFor,
+    nameField: (module) => bundleFor(module).displayNameField,
     access: accessFor,
     assertModuleView,
     rows: (module, search) => matching(module, { viewId: "", search }, false),
@@ -4423,6 +4432,18 @@ export function createFixtureRecordService(
         assertWebformCanMutate();
         return linkedListOf(input[2]) ? linkedLists.remove(...input) : links.remove(...input);
       },
+      async connections(...input) {
+        assertWebformCanRead();
+        return links.connections(...input);
+      },
+      async connect(...input) {
+        assertWebformCanMutate();
+        return links.connect(...input);
+      },
+      async disconnect(...input) {
+        assertWebformCanMutate();
+        return links.disconnect(...input);
+      },
     },
     recycleBin: {
       list(query) {
@@ -4789,7 +4810,9 @@ export function createFixtureRecordService(
       (await accessFor())?.assertCriteria(module, undefined, applied);
       const rows = inOrder(await matching(module, query, true, now), applied, fieldMap);
       const start = (query.page - 1) * query.perPage;
-      const activities = query.includeActivitySummary ? linkedActivities(module, now) : undefined;
+      const activities = query.includeActivitySummary
+        ? linkedActivities(module, now, viewAcc)
+        : undefined;
       const activitySummaries = Object.fromEntries(
         rows.slice(start, start + query.perPage).flatMap((row) => {
           const summary = selectActivitySummary(activities?.get(row.id) ?? []);

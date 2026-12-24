@@ -452,9 +452,12 @@ export async function readFixtureModuleProjection(
       apiName: effective.apiName,
       singularLabel: effective.singularLabel,
       pluralLabel: effective.pluralLabel,
-      businessCardFields: bundle.metadata.businessCardFields.filter((name) =>
-        fields.some((field) => field.apiName === name),
-      ),
+      businessCardFields:
+        effective.businessCard?.fields.map(apiName) ??
+        bundle.metadata.businessCardFields.filter((name) =>
+          fields.some((field) => field.apiName === name),
+        ),
+      ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
       fields,
       layoutId: layout.id,
       revision: `${effective.baselineVersion}:${effective.revision}`,

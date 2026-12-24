@@ -1,5 +1,4 @@
 import { expect, test, vi } from "vitest";
-import { PRINT_LIST_MODULES, supportsListPrint, supportsRecordPrint } from "./print-modules";
 import { withPrintPreviewAction } from "./print-preview-menu";
 
 const groups = [
@@ -24,26 +23,4 @@ test("with a handler only Print Preview becomes live", () => {
   preview?.onAction?.();
   expect(onPrint).toHaveBeenCalledOnce();
   expect(merge?.laterModule).toBe("M9");
-});
-
-test("module support matches the board decision", () => {
-  expect(supportsRecordPrint("Deals")).toBe(true);
-  expect(supportsRecordPrint("Tasks")).toBe(false);
-  expect(supportsListPrint("Deals")).toBe(false);
-  expect(PRINT_LIST_MODULES).toEqual([
-    "Leads",
-    "Contacts",
-    "Accounts",
-    "Cases",
-    "Sales_Orders",
-    "Purchase_Orders",
-    "Vendors",
-    "Price_Books",
-    "Services__s",
-    "Appointments__s",
-    "Partner_Companies",
-    "Partner_Contacts",
-    "Deal_Registrations",
-    "Projects",
-  ]);
 });

@@ -1,4 +1,4 @@
-import type { FieldDataType, PicklistColor } from "../records/contract";
+import type { FieldDataType, FieldDefinition, PicklistColor } from "../records/contract";
 
 /** What the settings and the validation both know about field types; safe in the browser. */
 /** Types an organization can add; percent is a decimal and a user field an owner lookup. */
@@ -60,3 +60,19 @@ export const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
   "fileupload",
   "profileimage",
 ]);
+
+/** How many fields the business card of a record page can have. */
+export const BUSINESS_CARD_LIMIT = 5;
+
+/** Rows, pictures, files and opaque schedules do not fit into one line of the card. */
+const NOT_ON_CARD: ReadonlySet<string> = new Set([
+  "subform",
+  "profileimage",
+  "imageupload",
+  "fileupload",
+  "ALARM",
+  "RRULE",
+  "multireminder",
+]);
+export const fitsBusinessCard = (field: Pick<FieldDefinition, "dataType" | "views"> | undefined) =>
+  field?.views.view === true && !NOT_ON_CARD.has(field.dataType);

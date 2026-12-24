@@ -1,5 +1,11 @@
-import type { Criteria, FieldValue, ModuleRecordReference, RecordData } from "@crm/core/records";
-import { APPOINTMENT_PARENTS } from "@crm/core/records/booking";
+import type {
+  Criteria,
+  FieldValue,
+  ModuleApiName,
+  ModuleRecordReference,
+  RecordData,
+} from "@crm/core/records";
+import { APPOINTMENT_PARENTS, APPOINTMENTS } from "@crm/core/records/booking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 
 export type ActivityKind = "task" | "meeting" | "call" | "appointment";
@@ -14,6 +20,8 @@ export interface ParentActivityRow {
   /** Contact (Who_Id) the activity is with, when it names one. */
   contactName?: string | null;
   details: readonly { label: string; value: string }[];
+  /** The activity itself, for the fields a reader adds to the card. */
+  record?: RecordData;
 }
 export interface ParentActivityCategory {
   kind: ActivityKind;
@@ -22,6 +30,26 @@ export interface ParentActivityCategory {
 }
 
 export type ActivityVariant = "open" | "closed";
+
+export const ACTIVITY_MODULE: Record<ActivityKind, ModuleApiName> = {
+  task: "Tasks",
+  meeting: "Events",
+  call: "Calls",
+  appointment: APPOINTMENTS,
+};
+
+const ALWAYS_SHOWN: Record<ActivityKind, readonly string[]> = {
+  task: ["Subject", "Due_Date", "Owner", "Who_Id"],
+  meeting: ["Event_Title", "Start_DateTime", "End_DateTime", "Owner", "Who_Id"],
+  call: ["Subject", "Call_Start_Time", "Call_Type", "Owner", "Who_Id"],
+  appointment: ["Appointment_Name", "Appointment_Start_Time", "Owner", "Service_Name", "Status"],
+};
+
+/** Whether the cards show a field anyway, so that nobody has to add it. */
+export const isShownInCards = (kind: ActivityKind, variant: ActivityVariant, field: string) =>
+  ALWAYS_SHOWN[kind].includes(field) ||
+  (kind === "task" &&
+    (variant === "open" ? ["Status", "Priority"] : ["Closed_Time"]).includes(field));
 
 const KINDS: readonly ActivityKind[] = ["task", "meeting", "call", "appointment"];
 
@@ -195,6 +223,7 @@ export function buildParentActivityCategories(
         ownerName: input.ownerName(record.fields.Owner),
         contactName: text(record.fields.Who_Id),
         details: detailPairs(kind, record, input.variant, input),
+        record,
       }),
     );
     return { kind, count: rows.length, rows };

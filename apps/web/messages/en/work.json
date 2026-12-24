@@ -4,8 +4,7 @@
     "expand": "Expand",
     "approveCases": "Approve Cases",
     "exportMeeting": "Export Meeting",
-    "organizeTaskDetails": "Organize Task Details",
-    "upcomingActions": "Upcoming Automated Actions"
+    "organizeTaskDetails": "Organize Task Details"
   },
   "calls": {
     "reschedule": "Reschedule Call",

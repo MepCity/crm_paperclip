@@ -5,7 +5,7 @@ import { MAX_FIELD_IMAGES } from "../records/files";
 import { ROLLUP_FUNCTIONS } from "../records/rollup";
 import { MAX_SUBFORM_ROWS, SUBFORM_COLUMN_TYPES } from "../records/subform";
 import { RULE_OCCASIONS } from "../records/validation-rules";
-import { PICKLIST_COLORS } from "./field-types";
+import { BUSINESS_CARD_LIMIT, PICKLIST_COLORS } from "./field-types";
 
 const id = z.string().min(1);
 const dataType = z.enum([
@@ -159,6 +159,14 @@ export const layoutSchema = z.strictObject({
     }),
   ),
 });
+export const businessCardSchema = z.strictObject({
+  layoutId: id,
+  shown: z.boolean(),
+  fields: z
+    .array(id)
+    .max(BUSINESS_CARD_LIMIT)
+    .refine((fields) => new Set(fields).size === fields.length),
+});
 export const comparatorSchema = z.enum([
   "equal",
   "contains",
@@ -310,6 +318,7 @@ export const patchSchema = z.strictObject({
   layouts: z.array(layoutSchema).optional(),
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
+  businessCard: businessCardSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
   fieldDependencies: z.array(fieldDependencySchema).optional(),
@@ -331,6 +340,7 @@ export const snapshotSchema = z.strictObject({
   layouts: z.array(layoutSchema).optional(),
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
+  businessCard: businessCardSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
   fieldDependencies: z.array(fieldDependencySchema).optional(),

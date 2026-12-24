@@ -4,10 +4,13 @@ import { Icons } from "@/components/ui/icon";
 import "./activity-ribbon.css";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import type { ActivityDue } from "./activity-due";
 
 export interface ActivityRibbonProps {
   kind: ActivityKind;
   dateText: string | null;
+  /** Colours the flag; the tooltip says the same in words. */
+  due?: ActivityDue | null;
   href?: string;
   className?: string;
 }
@@ -38,11 +41,14 @@ function formatAccessibleLabel(
  * Activity date ribbon displayed on list row (L-41 / AX-44).
  * Rendered between row checkbox and record link when an open activity exists.
  */
-export function ActivityRibbon({ kind, dateText, href, className }: ActivityRibbonProps) {
+export function ActivityRibbon({ kind, dateText, due, href, className }: ActivityRibbonProps) {
   const Icon = KIND_ICONS[kind] ?? Icons.check;
   const hasDateText = Boolean(dateText && dateText.trim().length > 0);
   const t = useUiTranslations();
-  const accessibleLabel = formatAccessibleLabel(kind, dateText, t);
+  const label = formatAccessibleLabel(kind, dateText, t);
+  const accessibleLabel = due
+    ? t("recordTools.lists.activityDue", { activity: label, state: t(`recordTools.lists.${due}`) })
+    : label;
 
   const classes = [
     "activity-ribbon",
@@ -69,7 +75,9 @@ export function ActivityRibbon({ kind, dateText, href, className }: ActivityRibb
       <a
         href={href}
         aria-label={accessibleLabel}
+        title={accessibleLabel}
         className={classes}
+        data-due={due ?? undefined}
         data-part="activity-ribbon"
         data-kind={kind}
       >
@@ -82,7 +90,9 @@ export function ActivityRibbon({ kind, dateText, href, className }: ActivityRibb
     <span
       role="img"
       aria-label={accessibleLabel}
+      title={accessibleLabel}
       className={classes}
+      data-due={due ?? undefined}
       data-part="activity-ribbon"
       data-kind={kind}
     >

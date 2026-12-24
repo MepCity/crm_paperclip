@@ -98,6 +98,9 @@ export const customizationOperations = {
   patchField: mutation("PATCH", fields, ["field.patch", "field.restore"]),
   retireField: mutation("DELETE", fields, ["field.retire"]),
   patchModule: mutation("PATCH", "/crm/v2.2/settings/modules/{module}", ["module.patch"]),
-  patchLayout: mutation("PATCH", "/crm/v2.1/settings/layouts", ["layout.patch"]),
+  patchLayout: mutation("PATCH", "/crm/v2.1/settings/layouts", [
+    "layout.patch",
+    "businessCard.save",
+  ]),
   patchConversion: mutation("PATCH", "/crm/v2.2/settings/conversion_mapping", ["conversion.patch"]),
 };
