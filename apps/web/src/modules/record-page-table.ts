@@ -309,7 +309,7 @@ export const RECORD_PAGES: Readonly<Record<string, RecordPage>> = {
       "deals",
       "accounts",
       "leads",
-      ...DOCUMENT_LISTS,
+      ...ACTIVITIES,
     ],
   },
   Partner_Contacts: {
@@ -325,7 +325,7 @@ export const RECORD_PAGES: Readonly<Record<string, RecordPage>> = {
   Projects: {
     menu: PLAIN_MENU,
     buttons: ["edit", "save-as-template"],
-    lists: ["project-plan", "time-records", "notes", "attachments", ...DOCUMENT_LISTS],
+    lists: ["project-plan", "time-records", "notes", "attachments", ...ACTIVITIES],
   },
 };
 
@@ -333,7 +333,7 @@ export const RECORD_PAGES: Readonly<Record<string, RecordPage>> = {
 export const MADE_RECORD_PAGE: RecordPage = {
   menu: [RECORD, FULL, PAGE_SETUP],
   buttons: ["edit"],
-  lists: ["notes", "attachments", ...DOCUMENT_LISTS],
+  lists: ["notes", "attachments", ...ACTIVITIES],
 };
 
 export const recordPageOf = (module: string): RecordPage =>
