@@ -12,6 +12,7 @@ import {
 import { type HealthInput, NO_HEALTH } from "@crm/core/compliance/model";
 import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { mergeToken } from "@crm/core/mail/merge";
+import { saveTrustedDomain } from "@crm/core/security";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -268,6 +269,18 @@ describe("code of somebody else", () => {
       (error: Error) => error.message,
     );
     expect(locked).not.toContain("Silent");
+  });
+
+  it("reaches the network only at a trusted domain", async () => {
+    await limit({});
+    const reach = () => asked("invokeUrl", { url: "https://127.0.0.1.nip.example/v1" });
+    const said = async () => JSON.stringify(await reach());
+    const refused = await said();
+    expect(refused).toContain("error");
+    expect(refused).toContain("127.0.0.1.nip.example");
+    // A listed host gets past the list and on to the request, which finds no such address.
+    await saveTrustedDomain(ctx, null, { name: "Shipping", domain: "127.0.0.1.nip.example" });
+    expect(await said()).not.toBe(refused);
   });
 
   it("hears from the page what it must not hand to its scripts", async () => {
