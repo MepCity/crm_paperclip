@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { assertSetupOpen, closedSetups } from "../../access/team-setup";
 import { isUuid, pgCode, requireProcessAdmin, rowsOf } from "../../approvals/shared";
-import { ConflictError, errorText, NotFoundError, ValidationError } from "../../errors";
+import { ConflictError, errorText, isAppError, NotFoundError, ValidationError } from "../../errors";
 import { EmailTemplateStore } from "../../mail/templates";
 import type { FieldDefinition } from "../../records/contract";
 import { withOrg } from "../../tenancy";
@@ -274,9 +274,13 @@ export class ConnectedWorkflows {
 
   /** What the workflow did, the newest first. */
   async runs(ctx: OrgContext, id: string, limit = 50): Promise<AutomationRun[]> {
-    await this.get(ctx, id);
+    // A workflow that is not there, or belongs to a closed team module, has done nothing.
+    const found = await this.get(ctx, id).catch((error: unknown) => {
+      if (isAppError(error) && error.code === "not_found") return null;
+      throw error;
+    });
     return this.managed(ctx, async (tx) =>
-      isUuid(id)
+      found
         ? rowsOf(
             await tx.execute(sql`SELECT * FROM automation_runs
               WHERE organization_id = ${ctx.orgId} AND connected_id = ${id}
