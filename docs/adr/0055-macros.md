@@ -8,7 +8,7 @@
 ## Decision
 
 1. **A macro is a list of actions somebody starts by hand**: one e-mail from a template, up to three field updates, up to three tasks. Deals have no mass e-mail, so their macros have no e-mail. Nothing starts a macro by itself.
-2. **No second engine.** Field updates and tasks go through the action code of workflow rules (`performRecordAction`), the message through the template writer, daily limit, opt-out and compliance checks of mass e-mail.
+2. **No second engine.** Field updates and tasks go through the action code of workflow rules (`performRecordAction`), the message through the template writer, daily limit, opt-out and compliance checks of mass e-mail. An address that several records of a run have gets one message.
 3. **Order**: e-mail, field updates, tasks. The updates of a record are written together, and one by one if the record refuses them together. An action that fails does not hold up the others.
 4. **It runs as the runner.** View and edit permission of the module, visibility of each record, edit level (also of a record shared for reading), field permissions, record locks and validation rules are always the runner's own.
 5. **What the creator lends.** The documentation lets people run a shared macro without the permissions needed to create one. So the creator lends exactly two things, while they are a member and still have them: the tools for many records (mass update, mass e-mail, creating tasks) and the text of the template. A runner who has the tools needs nobody's.
