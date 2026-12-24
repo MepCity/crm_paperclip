@@ -9,7 +9,7 @@ test("an administrator reads what blueprints, reviews and functions did", async 
   await signUpNewUser(page);
   const { slug } = await createOrganization(page);
   const settings = `/crm/${slug}/settings`;
-  const chosen = (label: string) => page.getByLabel(label, { exact: true });
+  const chosen = (label: string) => page.getByRole("combobox", { name: label, exact: true });
 
   await test.step("blueprints", async () => {
     await page.goto(`${settings}/blueprint`);
@@ -30,8 +30,12 @@ test("an administrator reads what blueprints, reviews and functions did", async 
     await expect(page.getByRole("button", { name: "No answer", exact: true })).toBeVisible();
 
     await page.goto(`${settings}/blueprint`);
-    await page.getByRole("tab", { name: "Usage" }).click();
     const reports = page.getByRole("navigation", { name: "Reports" });
+    // A click before the page is ready to answer is lost.
+    await expect(async () => {
+      await page.getByRole("tab", { name: "Usage" }).click();
+      await expect(reports).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     const open = async (name: string) => {
       await reports.getByRole("button", { name }).click();
       const report = page.getByRole("region", { name, exact: true }).first();
@@ -47,7 +51,7 @@ test("an administrator reads what blueprints, reviews and functions did", async 
     const durations = await open("Duration of States");
     await expect(durations.getByRole("link", { name: "Kaya" })).toHaveCount(2);
     const now = await open("Active Records in a Blueprint");
-    await expect(now.getByLabel("Period")).toHaveCount(0);
+    await expect(now.getByRole("combobox", { name: "Period" })).toHaveCount(0);
     await expectNoA11yViolations(page, { include: ["main"] });
     await now.getByRole("link", { name: "Kaya" }).click();
     await expect(page).toHaveURL(new RegExp(`/tab/Leads/${id}`));
