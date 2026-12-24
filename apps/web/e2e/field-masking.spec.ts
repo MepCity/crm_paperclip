@@ -44,7 +44,9 @@ test("a masked phone number is shown to one person and kept from another", async
   const settings = page.getByRole("region", { name: "Field Masking" });
   await settings.getByLabel("Module", { exact: true }).selectOption({ label: "Leads" });
   await page.getByLabel("Add a field").selectOption({ label: "Phone" });
-  await page.getByLabel("Mask of Phone", { exact: true }).selectOption({ label: "Last characters" });
+  await page
+    .getByLabel("Mask of Phone", { exact: true })
+    .selectOption({ label: "Last characters" });
   await page.getByLabel("Number of masked characters of Phone").fill("7");
   await page.getByRole("button", { name: /Profiles that may see Phone/ }).click();
   await page.getByRole("option", { name: "Administrator" }).click();

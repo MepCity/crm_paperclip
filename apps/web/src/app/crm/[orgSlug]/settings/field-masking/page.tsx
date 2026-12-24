@@ -5,6 +5,7 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { FieldMaskingScreen } from "@/modules/field-masking/field-masking-screen";
+import { InsideSandbox } from "@/modules/sandbox/inside-sandbox";
 
 export const generateMetadata = titleMetadata("settings.fieldMasking.title");
 
@@ -15,6 +16,7 @@ export default async function FieldMaskingPage({
 }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
+  if (ctx.sandboxOf) return <InsideSandbox />;
   const [settings, modules, profiles] = await Promise.all([
     maskingSettings(ctx),
     maskableModules(ctx),

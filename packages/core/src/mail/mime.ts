@@ -26,6 +26,8 @@ export interface ComposeMimeInput {
   messageId?: string;
   date?: Date;
   attachments?: MimeAttachment[];
+  /** Where a mail program asks for no more mail; one click is enough over https (RFC 8058). */
+  unsubscribeUrl?: string;
   /** Injected for deterministic output in tests. */
   generateBoundary?: () => string;
 }
@@ -199,6 +201,13 @@ export function composeMime(input: ComposeMimeInput): string {
   if (input.references?.length) {
     for (const ref of input.references) assertNoLineBreak(ref, "references");
     headers.push(foldHeader("References", input.references.join(" ")));
+  }
+  if (input.unsubscribeUrl) {
+    if (!/^https?:\/\/[\x21-\x3b\x3d\x3f-\x7e]{1,900}$/.test(input.unsubscribeUrl))
+      throw new Error("invalid unsubscribeUrl");
+    headers.push(`List-Unsubscribe: <${input.unsubscribeUrl}>`);
+    if (input.unsubscribeUrl.startsWith("https:"))
+      headers.push("List-Unsubscribe-Post: List-Unsubscribe=One-Click");
   }
   headers.push("MIME-Version: 1.0");
 

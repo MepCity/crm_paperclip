@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { isAdmin, iso, isUuid, pgCode, rowsOf } from "../approvals/shared";
 import { recordSettingChanges } from "../audit-log/record-settings";
 import { ConflictError, errorText, ForbiddenError, NotFoundError, parseInput } from "../errors";
-import { type OrgContext, withOrg } from "../tenancy";
+import { assertNotSandbox, type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import {
   parseDomain,
@@ -52,6 +52,7 @@ export async function saveTrustedDomain(
   const { name, description, domain: typed } = parseInput(trustedDomainInputSchema, input);
   if (id !== null && !isUuid(id)) throw missing();
   const domain = parseDomain(typed) as string;
+  await assertNotSandbox(ctx.orgId);
   try {
     await withOrg(ctx, async (tx) => {
       await assertAdministrator(tx, ctx);
@@ -97,6 +98,7 @@ export async function saveTrustedDomain(
 
 export async function deleteTrustedDomain(ctx: OrgContext, id: string): Promise<void> {
   if (!isUuid(id)) throw missing();
+  await assertNotSandbox(ctx.orgId);
   await withOrg(ctx, async (tx) => {
     await assertAdministrator(tx, ctx);
     const [row] = rowsOf(

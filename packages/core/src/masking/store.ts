@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { withOrg } from "../tenancy";
+import { productionOf, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type MaskingSettings, NO_MASKING } from "./model";
 
@@ -34,6 +34,48 @@ export async function activeMasking(
   return settings.enabled && Object.keys(settings.fields).length ? settings : undefined;
 }
 
+/**
+ * The masks that hold for an organization. A sandbox may hold copies of production's records, so
+ * it has none of its own: those of production hold in it as they are at this moment (ADR 0043).
+ */
+export async function governingMasking(ctx: OrgContext): Promise<MaskingSettings | undefined> {
+  const home = (await productionOf(ctx.orgId)) || ctx.orgId;
+  return withOrg({ ...ctx, orgId: home }, (tx) => activeMasking(tx, home));
+}
+
+/**
+ * The masks a person meets in a sandbox, undefined outside of one. Whether they may see a value is
+ * decided by their profile in production: inside they could give themselves another.
+ */
+export async function sandboxMasking(
+  ctx: Pick<OrgContext, "orgId" | "userId">,
+  profileId: string,
+): Promise<{ masking: MaskingSettings | undefined } | undefined> {
+  const home = await productionOf(ctx.orgId);
+  if (!home) return undefined;
+  return withOrg({ ...ctx, orgId: home } as OrgContext, async (tx) => {
+    const masking = await activeMasking(tx, home);
+    if (!masking) return { masking };
+    const { rows } = (await tx.execute(
+      sql`SELECT profile_id FROM member_access
+          WHERE organization_id = ${home} AND user_id = ${ctx.userId}`,
+    )) as unknown as { rows: { profile_id: string }[] };
+    const own = rows[0]?.profile_id;
+    const fields = Object.fromEntries(
+      Object.entries(masking.fields).map(([module, rules]) => [
+        module,
+        Object.fromEntries(
+          Object.entries(rules).map(([field, rule]) => [
+            field,
+            { ...rule, profiles: own && rule.profiles.includes(own) ? [profileId] : [] },
+          ]),
+        ),
+      ]),
+    );
+    return { masking: { ...masking, fields } };
+  });
+}
+
 /** Whether templates carry the masks for everybody, also for people who may see the values. */
 export const masksTemplates = async (ctx: OrgContext): Promise<boolean> =>
-  (await withOrg(ctx, (tx) => activeMasking(tx, ctx.orgId)))?.templates ?? false;
+  (await governingMasking(ctx))?.templates ?? false;

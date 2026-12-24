@@ -20,7 +20,8 @@ export type AdminPermissionKey =
   | "manageTeamspace"
   | "managePartners"
   | "manageIncentives"
-  | "manageAbm";
+  | "manageAbm"
+  | "manageSandbox";
 
 export type AccessLoader = (ctx: OrgContext) => Promise<AccessSnapshot>;
 

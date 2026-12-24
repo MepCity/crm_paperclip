@@ -51,6 +51,7 @@ import { leadsMetadata } from "./metadata";
 import { notesHooks, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
 import { generateFixtureNotes } from "./notes/seed";
+import { applyOptOutRules } from "./opt-out-rules";
 import {
   companiesMetadata,
   companiesViews,
@@ -579,7 +580,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Leads: {
     transferMergedRecords: parentMergeHook("Leads"),
-    applyRules: partnerLinkRules,
+    applyRules: chained(applyOptOutRules, partnerLinkRules),
     metadata: withPartnerLinks(leadsMetadata),
     views: leadsViews,
     displayNameField: "Full_Name",
@@ -636,6 +637,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
   },
   Contacts: {
+    applyRules: applyOptOutRules,
     transferMergedRecords: parentMergeHook("Contacts"),
     metadata: contactsMetadata,
     views: contactsViews,

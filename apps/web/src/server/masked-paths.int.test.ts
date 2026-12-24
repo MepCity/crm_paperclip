@@ -25,6 +25,7 @@ import { backups } from "./data-admin/backups";
 import { answerQuery } from "./developer/queries";
 import { fillTemplate } from "./inventory-templates/fill";
 import { recordTexts } from "./mail/templates";
+import { sortOut } from "./mass-mail/service";
 
 // Every way the application hands out the values of a record, asked by a person who may see the
 // masked ones and by one who may not (ADR 0053). The values occur nowhere else, so one that turns
@@ -537,4 +538,16 @@ describe("copies and files", () => {
       expect(found(detail)).toEqual([]);
     }
   });
+});
+
+it("a mass e-mail has no address for somebody who only sees the mask of it", async () => {
+  const verdict = async ({ ctx }: Person) => {
+    const { id: contact } = await getRecordService(owner.ctx).create("Contacts", {
+      ...{ Last_Name: "Toplu", Email: `${ctx.userId}.toplu.${EMAIL}`, Owner: ctx.userId },
+    });
+    return [...(await sortOut(ctx, "Contacts", [contact])).values()];
+  };
+  expect(await verdict(denied)).toEqual([{ skip: "no_address" }]);
+  // Development writes to one test address alone, which is asked only when there is an address.
+  expect(await verdict(trusted)).toEqual([{ skip: "test_only" }]);
 });

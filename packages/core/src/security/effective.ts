@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { descendantRoleIds, resolveGroupUsers } from "../access/groups";
 import type { AccessGroupMemberRow, AccessRoleRow } from "../access/types";
 import { rowsOf } from "../approvals/shared";
@@ -202,6 +202,8 @@ export async function accountRules(userId: string): Promise<AccountRules | null>
       and(
         eq(schema.organizations.id, schema.memberships.organizationId),
         schema.organizations.securityRules,
+        // What is tried out in a sandbox says nothing about the account.
+        isNull(schema.organizations.sandboxOf),
       ),
     )
     .leftJoin(

@@ -20,7 +20,8 @@ const STYLE = `
   button.second { background: #fff; color: #1e293b; border-color: #64748b; }
 `;
 
-const frame = (language: UiLanguage, title: string, body: string) => `<!DOCTYPE html>
+/** The page of a visitor without an account. */
+export const frame = (language: UiLanguage, title: string, body: string) => `<!DOCTYPE html>
 <html lang="${language}">
 <head>
   <meta charset="utf-8">

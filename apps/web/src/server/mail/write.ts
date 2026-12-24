@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { OrgContext } from "@crm/core";
+import { assertNotSandbox, type OrgContext } from "@crm/core";
 import {
   AppError,
   errorText,
@@ -89,6 +89,8 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
       record.id,
       "send_email",
     );
+  // Nothing leaves a sandbox, whatever mailbox somebody has in it.
+  if (ctx.sandboxOf) await assertNotSandbox(ctx.orgId);
   const source = await mailWriteSource.create(ctx);
   const target = record &&
     isMailRecordName(record.module) && {
@@ -110,6 +112,9 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   }
   const parsed = parseInput(composeRequest, input);
   await ownMailbox(ctx, source, parsed.mailboxId);
+  // Only the server names a file of a template, after it checked that the writer may use it.
+  if (parsed.attachments.some(({ blobRef }) => blobRef.startsWith("template:")))
+    throw new ValidationError({ attachments: ["This file is no longer there."] });
   const normalize = (field: "to" | "cc" | "bcc") => {
     const value = parsed[field];
     if (typeof value === "string") {

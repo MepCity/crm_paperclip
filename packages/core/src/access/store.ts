@@ -1,7 +1,8 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "../errors";
-import { activeMasking } from "../masking/store";
+import { maskedAccess } from "../masking/access";
+import { activeMasking, sandboxMasking } from "../masking/store";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot } from "./evaluate";
@@ -203,6 +204,14 @@ type LoadDeps = {
   skipCacheWrite?: boolean;
 };
 
+/** With the masks of production, which are asked every time: a sandbox does not hear of a change. */
+async function inSandbox(ctx: OrgContext, snapshot: AccessSnapshot): Promise<AccessSnapshot> {
+  const governed = await sandboxMasking(ctx, snapshot.profileId);
+  return governed?.masking
+    ? maskedAccess({ ...snapshot, masking: governed.masking }, [])
+    : snapshot;
+}
+
 /**
  * Snapshot of the signed-in user. A cache hit costs no query: the version rides on the
  * membership query of `requireOrgContext` (`ctx.accessVersion`). Without a version (older
@@ -212,11 +221,11 @@ export async function loadAccessSnapshot(ctx: OrgContext, deps: LoadDeps): Promi
   const cache = deps.cache ?? snapshotCache;
   if (typeof ctx.accessVersion === "number") {
     const hit = cache.get(ctx.orgId, ctx.userId, ctx.accessVersion);
-    if (hit) return hit;
+    if (hit) return inSandbox(ctx, hit);
   }
   const snapshot = await deps.withOrg(ctx, async (tx) =>
     buildAccessSnapshot(await loadAccessData(tx, ctx.orgId, ctx.userId)),
   );
   if (!deps.skipCacheWrite) cache.set(snapshot);
-  return snapshot;
+  return inSandbox(ctx, snapshot);
 }

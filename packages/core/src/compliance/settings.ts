@@ -9,7 +9,7 @@ import { bundleOf } from "../records/fixture/made/store";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
 import { type PeopleModule, recordStoreOf } from "../records/fixture/people";
 import { isMadeModule } from "../records/made-modules";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, productionOf, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   COMPLIANCE_LIMITS,
@@ -27,6 +27,8 @@ export const isComplianceManager = (ctx: OrgContext): Promise<boolean> =>
 
 export async function requireComplianceManager(ctx: OrgContext): Promise<void> {
   if (!(await isComplianceManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
+  // Everything of the area is looked after in production; a sandbox only keeps to it.
+  await assertNotSandbox(ctx.orgId);
 }
 
 /** The settings as stored; an organization that never opened the page has the area switched off. */
@@ -61,8 +63,19 @@ export async function readSettings(
   };
 }
 
-export const complianceSettings = (ctx: OrgContext): Promise<ComplianceSettings> =>
-  withOrg(ctx, (tx) => readSettings(tx, ctx.orgId));
+/**
+ * Whose settings, bases and consents count. A sandbox may hold copies of production's records, so
+ * the restrictions of production hold in it as they are at this moment (ADR 0043).
+ */
+export async function governing(ctx: OrgContext): Promise<OrgContext> {
+  const production = await productionOf(ctx.orgId);
+  return production ? { ...ctx, orgId: production } : ctx;
+}
+
+export async function complianceSettings(ctx: OrgContext): Promise<ComplianceSettings> {
+  const home = await governing(ctx);
+  return withOrg(home, (tx) => readSettings(tx, home.orgId));
+}
 
 const system = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, { system: true, schema: fixtureSchemaCoordinator() });

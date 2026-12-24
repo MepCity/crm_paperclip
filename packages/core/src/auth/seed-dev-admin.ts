@@ -1,6 +1,6 @@
 import { type Database, eq, schema, sql } from "@crm/db";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { and } from "drizzle-orm";
+import { and, isNull } from "drizzle-orm";
 import { seedDemoApprovals } from "../approvals/seed";
 import { insertOrganization } from "../tenancy/create-organization";
 import { DEV_ADMIN_EMAIL, isDevLoginEnabled } from "./dev-login";
@@ -62,9 +62,13 @@ export async function seedDevAdmin(
       await insertOrganization(tx, user, { name: "Development CRM", slug: "dev-admin" });
     }
     const [home] = await tx
-      .select()
+      .select({ organizationId: schema.memberships.organizationId })
       .from(schema.memberships)
-      .where(eq(schema.memberships.userId, user.id));
+      .innerJoin(
+        schema.organizations,
+        eq(schema.organizations.id, schema.memberships.organizationId),
+      )
+      .where(and(eq(schema.memberships.userId, user.id), isNull(schema.organizations.sandboxOf)));
     if (home) await seedDemoApprovals(tx, { orgId: home.organizationId, adminUserId: user.id });
   });
 }

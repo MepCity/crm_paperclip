@@ -63,6 +63,8 @@ profiles.
 | Kiosks | mask; cannot be stored or compared | same |
 | Backup of all data | refused | complete |
 | Import | cannot match by the field | works |
+| Mass e-mail | records count as having no address (guess) | works |
+| Sandbox | as in production, by the profile there | same |
 
 Exits: "by permission" (default), "always masked", "not at all"; "without a mask" for all three is a
 choice the page warns of. Where one way runs inside another the stricter rule holds. Work for nobody
@@ -85,7 +87,7 @@ The settings page lists these, so that none is a surprise:
 - Sent and received mail, notes and files keep their contents. Mail to a masked address is sent by the
   server to the real one.
 - Import files, earlier exports and earlier backups.
-- A unique field refuses a value that exists.
+- A unique field refuses a value that exists. Opting an address out marks every record that has it.
 - Workflows, approvals and blueprints may decide by a masked value; the result is visible.
 - Unit prices are copied to the lines of documents.
 - Group names and figures of a dashboard show the value to people who may see it, without a note in
@@ -94,6 +96,13 @@ The settings page lists these, so that none is a surprise:
 - Figures worked out from a value (expected revenue, shares of a deal team, forecasts) are shown as
   they are to people who may see the value; for everybody else they are absent.
 - Applying a change to later occurrences of an activity leaves out fields one cannot see.
+
+### Sandboxes and copied configurations
+
+A sandbox can hold production's records, so production's masks hold in it at every moment, as its
+compliance settings do (ADR 0043). Who may see a value is decided by their profile in production,
+because inside a sandbox they could give themselves another. The settings page is closed there. A copy
+of the configuration for another organization brings no masks; the receiver keeps its own.
 
 ## Consequences
 

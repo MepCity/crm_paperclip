@@ -1174,7 +1174,7 @@
       "automation": "Maskeli değeri başka bir alana kopyalayan kurallar, fonksiyonlar, devreler ve onaylanan fırsat kayıtları oraya gerçek değeri yazar. O alanı da maskeleyin.",
       "mail": "Gönderilen ve alınan iletiler gerçek adresleri ve içeriklerini, notlar ve dosyalar da içlerine yazılanı gösterir. Portal hesapları oturum açtıkları adresi gösterir.",
       "files": "İçe aktarma dosyaları ile önceki dışa aktarmalar ve yedekler içlerindekini korur. Tam yedek yalnızca bütün alanları görenlere verilir.",
-      "unique": "Yinelenmeye izin vermeyen bir alan, değer giren kişiye o değerin zaten bulunduğunu söyler.",
+      "unique": "Yinelenmeye izin vermeyen bir alan, değer giren kişiye o değerin zaten bulunduğunu söyler. Bir adres e-posta gönderiminden çıkarılınca o adresi taşıyan bütün kayıtlar işaretlenir.",
       "criteria": "İş akışları, onaylar ve diğer süreçler maskeli bir değere göre karar verebilir; sonuçları görülebilir.",
       "subforms": "Alt form sütunları maskelenemez."
     },

@@ -2,11 +2,10 @@ import { catalogueNameOf } from "../access/catalogue";
 import type { WayOut } from "../access/channel";
 import type { AccessSnapshot } from "../access/types";
 import { coveringMasks, maskedAccess, withMasks } from "../masking/access";
-import { activeMasking } from "../masking/store";
+import { governingMasking } from "../masking/store";
 import type { RecordData } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
-import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { withheldHealth } from "./health";
 import { withheldFields } from "./model";
@@ -88,7 +87,7 @@ export async function outgoingFields(
   ...channels: readonly WayOut[]
 ): Promise<RecordData["fields"] | null> {
   // Work for nobody has nobody's right to lift a mask.
-  const masking = await withOrg(ctx, (tx) => activeMasking(tx, ctx.orgId));
+  const masking = await governingMasking(ctx);
   const everything = { ...unlimited(ctx), ...(masking ? { masking } : {}) };
   // Without a way out it is what everybody inside may see.
   const access = maskedAccess(await limitedAccess(ctx, everything, ...channels), []);

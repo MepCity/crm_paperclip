@@ -17,7 +17,7 @@ import { bundleOf, moduleNamesOf } from "../records/fixture/made/store";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { recordStoreOf } from "../records/fixture/people";
 import { criteriaFields } from "../records/validation-rules";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import type { WizardDefinition } from "../wizards/model";
 import {
@@ -30,7 +30,7 @@ import {
   type StoredMaskRule,
   stylesOf,
 } from "./model";
-import { activeMasking, readMasking } from "./store";
+import { governingMasking, readMasking } from "./store";
 
 export const isMaskingManager = (ctx: OrgContext): Promise<boolean> =>
   adminPermitted(ctx, "moduleCustomization", getAccessSnapshot);
@@ -222,6 +222,7 @@ export async function saveMaskingSettings(
   revision: number,
 ): Promise<{ settings: MaskingSettings; before: MaskingSettings }> {
   await requireMaskingManager(ctx);
+  await assertNotSandbox(ctx.orgId);
   const input: MaskingInput = parseInput(maskingInputSchema, raw);
   const { problems, kept } = await problemsOf(ctx, input.fields, await maskingSettings(ctx));
   // Settings that are switched off hide nothing, so they may be put right later.
@@ -250,6 +251,6 @@ export async function maskedFieldsOf(
   ctx: OrgContext,
   module: string,
 ): Promise<ReadonlyMap<string, StoredMaskRule>> {
-  const settings = await withOrg(ctx, (tx) => activeMasking(tx, ctx.orgId));
+  const settings = await governingMasking(ctx);
   return new Map(Object.entries(settings?.fields[module] ?? {}));
 }

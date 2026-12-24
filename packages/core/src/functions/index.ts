@@ -13,6 +13,7 @@ export {
   type ButtonResult,
   type ButtonRun,
   type FinishedRun,
+  FUNCTION_RUN_JOB_KIND,
   type FunctionChain,
   Functions,
   type FunctionsOptions,
