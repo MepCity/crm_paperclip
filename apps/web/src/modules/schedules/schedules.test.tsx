@@ -84,9 +84,11 @@ it("filters the list and switches a schedule", async () => {
   expect(screen.getByRole("cell", { name: "2 saatte bir" })).toBeTruthy();
   await user.click(screen.getByRole("switch", { name: "Often etkin" }));
   expect(actions.setScheduleActive).toHaveBeenCalledWith("acme", "h", true);
-  await user.selectOptions(screen.getByLabelText("Sıklık filtresi"), "monthly");
+  await user.click(screen.getByRole("button", { name: "Sıklık filtresi Sıklık" }));
+  await user.click(screen.getByRole("option", { name: "Ayda bir" }));
   expect(screen.queryByRole("link", { name: "Often" })).toBeNull();
-  await user.selectOptions(screen.getByLabelText("Durum filtresi"), "inactive");
+  await user.click(screen.getByRole("button", { name: "Durum filtresi Durum" }));
+  await user.click(screen.getByRole("option", { name: "Aktif Değil" }));
   expect(screen.getByText("Eşleşen program yok.")).toBeTruthy();
 });
 

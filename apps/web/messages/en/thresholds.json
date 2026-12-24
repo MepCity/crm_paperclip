@@ -112,5 +112,6 @@
   "error": "The change could not be saved. Try again.",
   "unknown": "No longer a member",
   "warning": "{name} has reached the assignment threshold for {module}. The record is still given to them.",
-  "warningMany": "{name} can take {remaining} more records of {module} by the assignment threshold. All of them are still given to them."
+  "warningMany": "{name} can take {remaining} more records of {module} by the assignment threshold. All of them are still given to them.",
+  "ziaTab": "Zia"
 }

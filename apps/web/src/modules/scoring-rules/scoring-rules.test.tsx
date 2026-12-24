@@ -75,7 +75,7 @@ const editor = (props: Partial<Parameters<typeof ScoringEditor>[0]> = {}) =>
 it("asks for name, type and module, and says honestly why the AI type is off", async () => {
   const user = userEvent.setup();
   list([]);
-  expect(screen.getByText("No scoring rules yet.")).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
   await user.click(screen.getByRole("button", { name: "New Scoring Rule" }));
   const dialog = within(screen.getByRole("dialog"));
   const next = dialog.getByRole("button", { name: "Next" });
@@ -97,14 +97,20 @@ it("asks for name, type and module, and says honestly why the AI type is off", a
 it("switches, copies, runs and deletes a rule from the list", async () => {
   const user = userEvent.setup();
   list([rule(), rule({ id: "off", name: "Off", active: false, module: "Deals" })]);
+  const more = (name: string) =>
+    user.click(screen.getByRole("button", { name: `More actions for ${name}` }));
+  await more("Off");
   expect(
-    screen.getByRole("button", { name: "Run Off on existing records" }).hasAttribute("disabled"),
-  ).toBe(true);
+    screen.getByRole("menuitem", { name: "Run on existing records" }).getAttribute("aria-disabled"),
+  ).toBe("true");
+  await user.keyboard("{Escape}");
   await user.click(screen.getByRole("switch", { name: "Off is active" }));
   expect(actions.setScoringRuleActive).toHaveBeenCalledWith("acme", "off", true);
-  await user.click(screen.getByRole("button", { name: "Copy Steel" }));
+  await more("Steel");
+  await user.click(screen.getByRole("menuitem", { name: "Copy" }));
   expect(actions.cloneScoringRule).toHaveBeenCalledWith("acme", "steel");
-  await user.click(screen.getByRole("button", { name: "Run Steel on existing records" }));
+  await more("Steel");
+  await user.click(screen.getByRole("menuitem", { name: "Run on existing records" }));
   expect(actions.runScoringRule).not.toHaveBeenCalled();
   await user.click(
     within(screen.getByRole("alertdialog")).getByRole("button", {
@@ -112,10 +118,12 @@ it("switches, copies, runs and deletes a rule from the list", async () => {
     }),
   );
   await waitFor(() => expect(actions.runScoringRule).toHaveBeenCalledWith("acme", "steel"));
-  await user.click(screen.getByRole("button", { name: "Delete Steel" }));
+  await more("Steel");
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(actions.deleteScoringRule).toHaveBeenCalledWith("acme", "steel"));
-  await user.selectOptions(screen.getByLabelText("Filter by module"), "Deals");
+  await user.click(screen.getByRole("button", { name: "Filter by module All Modules" }));
+  await user.click(screen.getByRole("option", { name: "Deals" }));
   expect(screen.queryByRole("link", { name: "Steel" })).toBeNull();
 });
 

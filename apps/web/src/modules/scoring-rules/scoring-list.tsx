@@ -3,7 +3,7 @@
 import { formatDateTime } from "@crm/core/format";
 import { SCORING_MODULES, type ScoringRule } from "@crm/core/records/scoring";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -22,7 +22,8 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
-import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import {
   cloneScoringRule,
   deleteScoringRule,
@@ -188,101 +189,101 @@ export function ScoringList({
     if (outcome.status === "success") router.refresh();
   };
   const shown = rules.filter((rule) => !module || rule.module === module);
-  const action = (label: string, text: string, onPress: () => void, off = false): ReactNode => (
-    <Button variant="ghost" size="sm" isDisabled={busy || off} aria-label={label} onPress={onPress}>
-      {text}
-    </Button>
-  );
   return (
     <section
       aria-label={t("scoring.title")}
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <h2 className="text-xl font-semibold text-text">{t("scoring.title")}</h2>
-      <p className="text-md text-text-muted">{t("scoring.intro")}</p>
-      <Problems state={result} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Choice
-          hideLabel
-          label={t("scoring.filterModule")}
-          value={module}
-          options={[
-            { id: "", label: t("scoring.allModules") },
-            ...SCORING_MODULES.map((id) => ({
-              id: id as string,
-              label: display.getModulePlural(id),
-            })),
-          ]}
-          onChange={setModule}
-        />
-        <div className="grow" />
+      <PageHead title={t("scoring.title")} intro={t("scoring.intro")}>
         <Button onPress={() => setCreating(true)}>{t("scoring.create")}</Button>
-      </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("scoring.name")}</TableHead>
-            <TableHead>{t("scoring.module")}</TableHead>
-            <TableHead>{t("scoring.type")}</TableHead>
-            <TableHead>{t("scoring.modified")}</TableHead>
-            <TableHead>{t("scoring.lastRun")}</TableHead>
-            <TableHead>{t("scoring.status")}</TableHead>
-            <TableHead>
-              <span className="sr-only">{t("scoring.actions")}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody columnCount={7} emptyMessage={t("scoring.empty")}>
-          {shown.map((rule) => {
-            const { id, name } = rule;
-            const running = Boolean(rule.run && !rule.run.finishedAt);
-            return (
-              <TableRow key={id}>
-                <TableCell>
-                  <Link href={`${base}/${id}`}>{name}</Link>
-                  {rule.description && (
-                    <span className="block text-text-muted">{rule.description}</span>
-                  )}
-                </TableCell>
-                <TableCell>{display.getModulePlural(rule.module)}</TableCell>
-                <TableCell>{t("scoring.manual")}</TableCell>
-                <TableCell>{formatDateTime(rule.updatedAt, format)}</TableCell>
-                <TableCell>
-                  <RunState rule={rule} />
-                </TableCell>
-                <TableCell>
-                  <Switch
-                    hideLabel
-                    label={t("scoring.activate", { name })}
-                    isSelected={rule.active}
-                    isDisabled={busy}
-                    onChange={(active) => run(() => setScoringRuleActive(orgSlug, id, active))}
-                  />
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {action(t("scoring.editRule", { name }), t("scoring.edit"), () =>
-                      router.push(`${base}/${id}`),
+      </PageHead>
+      <Problems state={result} />
+      {rules.length === 0 ? (
+        <hr className="border-border" />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("scoring.name")}</TableHead>
+              <TableHead>
+                <HeaderFilter
+                  label={t("scoring.filterModule")}
+                  all={t("scoring.allModules")}
+                  value={module}
+                  options={SCORING_MODULES.map((id) => ({
+                    id: id as string,
+                    label: display.getModulePlural(id),
+                  }))}
+                  onChange={setModule}
+                />
+              </TableHead>
+              <TableHead>{t("scoring.type")}</TableHead>
+              <TableHead>{t("scoring.modified")}</TableHead>
+              <TableHead>{t("scoring.lastRun")}</TableHead>
+              <TableHead>{t("scoring.status")}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t("scoring.actions")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody columnCount={7}>
+            {shown.map((rule) => {
+              const { id, name } = rule;
+              const running = Boolean(rule.run && !rule.run.finishedAt);
+              return (
+                <TableRow key={id}>
+                  <TableCell>
+                    <Link href={`${base}/${id}`}>{name}</Link>
+                    {rule.description && (
+                      <span className="block text-text-muted">{rule.description}</span>
                     )}
-                    {action(
-                      t("scoring.runRule", { name }),
-                      t("scoring.run"),
-                      () => setAsked({ kind: "run", rule }),
-                      !rule.active || running,
-                    )}
-                    {action(t("scoring.cloneRule", { name }), t("scoring.clone"), () =>
-                      run(() => cloneScoringRule(orgSlug, id)),
-                    )}
-                    {action(t("scoring.deleteRule", { name }), t("scoring.delete"), () =>
-                      setAsked({ kind: "delete", rule }),
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                  </TableCell>
+                  <TableCell>{display.getModulePlural(rule.module)}</TableCell>
+                  <TableCell>{t("scoring.manual")}</TableCell>
+                  <TableCell>{formatDateTime(rule.updatedAt, format)}</TableCell>
+                  <TableCell>
+                    <RunState rule={rule} />
+                  </TableCell>
+                  <TableCell>
+                    <Switch
+                      hideLabel
+                      label={t("scoring.activate", { name })}
+                      isSelected={rule.active}
+                      isDisabled={busy}
+                      onChange={(active) => run(() => setScoringRuleActive(orgSlug, id, active))}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu
+                      name={name}
+                      actions={[
+                        {
+                          id: "run",
+                          label: t("scoring.run"),
+                          isDisabled: busy || !rule.active || running,
+                          onAction: () => setAsked({ kind: "run", rule }),
+                        },
+                        {
+                          id: "clone",
+                          label: t("scoring.clone"),
+                          isDisabled: busy,
+                          onAction: () => void run(() => cloneScoringRule(orgSlug, id)),
+                        },
+                        {
+                          id: "delete",
+                          label: t("scoring.delete"),
+                          isDisabled: busy,
+                          onAction: () => setAsked({ kind: "delete", rule }),
+                        },
+                      ]}
+                    />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
       {creating && <CreateDialog base={base} onClose={() => setCreating(false)} />}
       <RuleQuestion
         asked={asked}
