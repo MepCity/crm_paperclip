@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getAccessSnapshot } from "../access";
+import { can, closedModules, getAccessSnapshot } from "../access";
 import type { BlobStore } from "../attachments/blob-store";
 import {
   openContentBlob,
@@ -16,6 +16,7 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { isMadeModule } from "../records/made-modules";
 import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
@@ -156,7 +157,13 @@ interface FileRow {
   byte_size: string;
   media_type: string;
 }
-type Reader = { groups: readonly string[]; admin: boolean; manages: boolean };
+type Reader = {
+  groups: readonly string[];
+  /** Team modules this person does not open: their templates are not there (ADR 0046). */
+  closed: readonly string[];
+  admin: boolean;
+  manages: boolean;
+};
 
 const folderTaken = () =>
   new ConflictError(errorText("folderExists", "You already have a folder with this name."));
@@ -175,10 +182,11 @@ export class InventoryTemplateStore {
 
   private known: Promise<Reader> | undefined;
   private reader(): Promise<Reader> {
-    this.known ??= getAccessSnapshot(this.ctx).then((access) => {
+    this.known ??= getAccessSnapshot(this.ctx).then(async (access) => {
       const admin = access.profileKind === "administrator";
       return {
         groups: [...(access.groupIds ?? [])],
+        closed: [...(await closedModules(this.ctx))],
         admin,
         manages: admin || access.permissions.admin.manageTemplates,
       };
@@ -219,6 +227,7 @@ export class InventoryTemplateStore {
         ${this.share(reader, sql`and s.can_edit`)} as shared_edit
       from inventory_templates t
       where t.organization_id = ${orgId} and ${this.visible(reader)} and ${where}
+        ${reader.closed.length ? sql`and t.module not in (select jsonb_array_elements_text(${JSON.stringify(reader.closed)}::jsonb))` : sql``}
       order by t.modified_at desc, t.id`);
     return result.rows as unknown as Row[];
   }
@@ -356,6 +365,12 @@ export class InventoryTemplateStore {
     const reader = await this.manager();
     const value = parseInput(createSchema, input);
     const { orgId, userId } = this.ctx;
+    if (
+      !reader.admin &&
+      isMadeModule(value.module) &&
+      !can(await getAccessSnapshot(this.ctx), value.module, "view")
+    )
+      throw new NotFoundError();
     const id = await withOrg(this.ctx, async (tx) => {
       await this.assertFolder(tx, reader, value.folderId, value.use);
       const result = await tx.execute(sql`

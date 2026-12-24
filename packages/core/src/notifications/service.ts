@@ -54,8 +54,9 @@ function iso(value: unknown): string {
 async function aboutOpenModules(ctx: OrgContext) {
   const closed = closedTeamModules(await getAccessSnapshot(ctx));
   return closed.length
-    ? sql`(n.subject->>'recordModule' IS NULL OR n.subject->>'recordModule' NOT IN (
-        SELECT jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb)))`
+    ? sql`NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb) closed (module)
+        WHERE closed.module IN (n.subject->>'recordModule', n.subject->>'mergeModule'))`
     : sql`true`;
 }
 
