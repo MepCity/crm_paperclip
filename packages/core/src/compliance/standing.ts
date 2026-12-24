@@ -227,7 +227,7 @@ export async function addressesWithoutMail(
   const people = peopleIn(
     await recordStoreOf(ctx),
     await peopleModules(ctx, settings.modules),
-    (person) => wanted.has(person.email),
+    ({ email, others }) => [email, ...others].some((address) => wanted.has(address)),
   ).filter((person) => !person.deleted);
   if (!people.length) return [];
   const home = await governing(ctx);
@@ -258,7 +258,8 @@ export async function addressesWithoutMail(
               now,
             ).email,
         )
-        .map((person) => person.email),
+        .flatMap(({ email, others }) => [email, ...others])
+        .filter((address) => wanted.has(address)),
     ),
   ];
 }
