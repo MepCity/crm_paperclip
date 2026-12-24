@@ -127,6 +127,44 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
   });
 
+  it("saves conditions on related records and shows them again", async () => {
+    const user = userEvent.setup();
+    const own = { ...ctx, orgId };
+    const records = createFixtureRecordService(own);
+    const service = createClientRecordService(records, {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    const { unmount } = render(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />,
+      { wrapper: wrapper(service) },
+    );
+    await screen.findByRole("table", { name: "Records" });
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New Custom View" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "New Custom View" }));
+    await user.type(dialog.getByLabelText("Enter Custom View Name"), "Without notes");
+    await user.click(dialog.getByRole("button", { name: "+ Add related module" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    // A block without a module is not finished.
+    expect(dialog.getByRole("alert")).toBeTruthy();
+    await user.selectOptions(dialog.getByLabelText("Related module 1"), "Notes");
+    await user.selectOptions(dialog.getByLabelText("Presence 1"), "has none");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+    const saved = (await records.listViews("Leads")).find(({ name }) => name === "Without notes");
+    expect(saved?.relatedModules).toEqual([{ module: "Notes", presence: "without", criteria: [] }]);
+    unmount();
+    render(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId={saved?.id} />,
+      { wrapper: wrapper(service) },
+    );
+    await screen.findByRole("table", { name: "Records" });
+    await openTab(user, "Edit");
+    const again = within(await screen.findByRole("dialog", { name: /Without notes/ }));
+    expect((again.getByLabelText("Related module 1") as HTMLSelectElement).value).toBe("Notes");
+    expect((again.getByLabelText("Presence 1") as HTMLSelectElement).value).toBe("without");
+  });
+
   it("member can view and select shared custom views created on the server", async () => {
     const user = userEvent.setup();
     const sharedView = {

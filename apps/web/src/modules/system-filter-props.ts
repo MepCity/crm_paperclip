@@ -1,4 +1,5 @@
 import type { RecordActionKind } from "@crm/core/records";
+import { CADENCE_FILTER_MODULES, EMAIL_FILTER_MODULES } from "@crm/core/records/outside-filters";
 import type { FilterItem } from "@/components/records/list/filter-panel";
 import { english } from "@/i18n/catalogs";
 
@@ -10,6 +11,8 @@ const editorByLabel = {
   "Related Records Action": "related_records_action",
   "Touched Records": "touched",
   "Untouched Records": "untouched",
+  "Latest Email Status": "latest_email",
+  Cadences: "cadences",
 } as const;
 
 const activityParents = ["Leads", "Contacts", "Accounts", "Deals"];
@@ -32,14 +35,19 @@ function relatedModules(module: string) {
   ];
 }
 
-/** Editor props for one of the five generic system filter rows, undefined for any other row. */
+/** Editor props for one of the generic system filter rows, undefined where it has no meaning. */
 export function systemFilterProps(label: string, module: string): SystemProps | undefined {
   const systemEditor = editorByLabel[label as keyof typeof editorByLabel];
-  if (!systemEditor) return undefined;
+  if (
+    !systemEditor ||
+    (systemEditor === "latest_email" && !EMAIL_FILTER_MODULES.includes(module)) ||
+    (systemEditor === "cadences" && !CADENCE_FILTER_MODULES.includes(module))
+  )
+    return undefined;
   const recordActions: readonly RecordActionKind[] =
     module === "Leads" ? ["created", "updated", "converted"] : ["created", "updated"];
   return {
     systemEditor,
-    systemOptions: { relatedModules: relatedModules(module), recordActions },
+    systemOptions: { module, relatedModules: relatedModules(module), recordActions },
   };
 }

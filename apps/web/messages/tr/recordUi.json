@@ -222,7 +222,15 @@
     "locked": "Kilitli",
     "notLocked": "Kilitli değil",
     "by": "{label} Yapan",
-    "anyUser": "Herhangi bir kullanıcı"
+    "anyUser": "Herhangi bir kullanıcı",
+    "emailSent": "Gönderildi",
+    "emailReceived": "Alındı",
+    "emailReplied": "Yanıtlandı",
+    "cadenceInProgress": "Devam ediyor",
+    "cadenceCompleted": "Tamamlandı",
+    "cadenceLeft": "Erken sona erdi",
+    "cadenceNotIn": "Bir cadence’te değil",
+    "anyCadence": "Herhangi bir cadence"
   },
   "relatedFilter": {
     "with": "ile",

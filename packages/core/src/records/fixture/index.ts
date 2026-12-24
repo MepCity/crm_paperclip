@@ -116,6 +116,7 @@ import { missingFields, requirementFields } from "../layout-rules";
 import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
+import { emailFilterFields, type OutsideRecordFilters } from "../outside-filters";
 import {
   DEAL_REGISTRATIONS,
   PARTNER_COMPANIES,
@@ -177,7 +178,7 @@ import {
   summaryAmount,
   summaryGroupKey,
 } from "../summary-groups";
-import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
+import { asksHistory, matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
 import {
   checkedTaxes,
@@ -527,6 +528,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   layoutRules?: boolean;
   /** Internal synchronous failure seam; runs before staged history publication. */
   beforeHistoryAppend?: (events: readonly RecordHistoryEvent[]) => void;
+  /** Answers the filters on e-mails and cadences for this viewer; without it they are refused. */
+  outside?: OutsideRecordFilters;
   /** Clock for seed times, write timestamps and date tokens. Defaults to the system clock. */
   now?: () => Date;
   /** Live membership source; defaults to authorized contexts opened in this fixture org. */
@@ -566,6 +569,12 @@ const effectiveBundles = new WeakMap<EffectiveModuleDefinition, EffectiveBundle>
 /** One copy per definition, for readers that ask for every record (`sharedMetadata`). */
 const sharedMetadata = new WeakMap<ModuleMetadata, ModuleMetadata>();
 const NO_NAMES: ReadonlySet<string> = new Set();
+const EMAIL_FIELDS: ReadonlyMap<string, FieldDefinition> = new Map(
+  emailFilterFields.map((field) => [field.apiName, field]),
+);
+/** How many scans of a list one service keeps, and for how long. */
+const SCANS_KEPT = 4;
+const SCAN_AGE_MS = 5_000;
 /** Added fields of these types are found by the search box; a long text or a choice is filtered. */
 const SEARCHED_TYPES: ReadonlySet<string> = new Set([
   "text",
@@ -1141,8 +1150,15 @@ export function createFixtureRecordService(
           administrator: acc.viewer.administrator,
           manages: acc.viewer.managesViews,
           hidden: acc.hiddenFields(module),
+          hiddenOf: (other) => acc.hiddenFields(other),
         }
-      : { userId: ctx.userId, administrator: true, manages: true, hidden: NO_NAMES };
+      : {
+          userId: ctx.userId,
+          administrator: true,
+          manages: true,
+          hidden: NO_NAMES,
+          hiddenOf: () => NO_NAMES,
+        };
   /** The ready views, with the two of shared records where records are shared one by one. */
   const systemViews = (module: string, acc: RecordAccessChecker | undefined) => {
     const { views, metadata } = bundleFor(module);
@@ -1176,6 +1192,10 @@ export function createFixtureRecordService(
     const system = systemViews(module, acc).find((candidate) => candidate.id === id);
     return system ? system.criteria : customViews.criteria(module, id, viewViewer(module, acc));
   };
+  const viewRelatedModules = (module: string, id: string, acc: RecordAccessChecker | undefined) =>
+    systemViews(module, acc).some((candidate) => candidate.id === id)
+      ? undefined
+      : customViews.relatedModules(module, id, viewViewer(module, acc));
   const noteParentVisible = (fields: RecordData["fields"]) => {
     const parent = fields.Parent_Id;
     return (
@@ -2514,11 +2534,45 @@ export function createFixtureRecordService(
     return result;
   };
   /**
+   * What `options.outside` answered. A list that is read page by page asks once, and the number
+   * of the answer stands in the key of a scan, which no commit of this store would renew.
+   */
+  const answers = new Map<string, { at: number; id: number; ids: Promise<ReadonlySet<string>> }>();
+  let answered = 0;
+  const outsideAnswer = (
+    question: readonly unknown[],
+    ask: (source: OutsideRecordFilters) => Promise<ReadonlySet<string>>,
+  ) => {
+    const source = options?.outside;
+    if (!source)
+      throw new ValidationError({ filters: ["E-mail and cadence filters cannot be used here."] });
+    const key = JSON.stringify(question);
+    const at = clock().getTime();
+    const known = answers.get(key);
+    if (known && at >= known.at && at - known.at < SCAN_AGE_MS) return known;
+    const answer = { at, id: ++answered, ids: ask(source) };
+    answers.delete(key);
+    answers.set(key, answer);
+    for (const oldest of answers.keys()) {
+      if (answers.size <= SCANS_KEPT) break;
+      answers.delete(oldest);
+    }
+    // A failure is not an answer: the next reader asks again.
+    answer.ids.catch(() => answers.delete(key));
+    return answer;
+  };
+  const outsideSet = (...input: Parameters<typeof outsideAnswer>) => outsideAnswer(...input).ids;
+  /**
    * Builds a per-parent predicate for `relatedModules` conditions (EXISTS / NOT EXISTS). Only
    * children the viewer can read count, on fields the viewer can see: a hidden record must look
    * the same as no record.
    */
-  const relatedModuleMatcher = async (module: string, rows: readonly RelatedModuleFilter[]) => {
+  const relatedModuleMatcher = async (
+    module: string,
+    rows: readonly RelatedModuleFilter[],
+    /** A saved view goes on filtering by what its viewer may not read, as `viewCriteria` does. */
+    ofView = false,
+  ) => {
     validateRelatedModules(rows);
     const offered = new Set(
       relatedFilterRowsOf(module).flatMap(({ relation }) => (relation ? [relation] : [])),
@@ -2530,16 +2584,33 @@ export function createFixtureRecordService(
       record !== undefined &&
       options?.canReadRecord?.(childModule, record.id) !== false &&
       (!acc || acc.visible(childModule, record.fields));
-    const linked = rows.map((row) => {
+    const parentsOf = async (row: RelatedModuleFilter): Promise<ReadonlySet<string>> => {
       const relation = relatedFilterRelations[row.module];
-      if (!offered.has(row.module) || !registered(relation.module))
+      if (!offered.has(row.module) || !(relation.outside || registered(relation.module)))
         throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
+      if (relation.outside) {
+        for (const criterion of row.criteria) validateCriteria(criterion, EMAIL_FIELDS);
+        return outsideSet(["emails", module, row.criteria], async (source) => {
+          if (!row.criteria.length) return source.emailed(module);
+          const asked = [...new Set(row.criteria.map((criterion) => criterion.field))];
+          const found = new Set<string>();
+          for (const { recordId, fields } of await source.sentEmails(module, asked)) {
+            const email = { id: recordId, fields } as RecordData;
+            if (
+              !found.has(recordId) &&
+              row.criteria.every((c) => matches(email, c, runtimeCtx, EMAIL_FIELDS))
+            )
+              found.add(recordId);
+          }
+          return found;
+        });
+      }
       const childFields = new Map(
         bundleFor(relation.module).metadata.fields.map((field) => [field.apiName, field]),
       );
       for (const criterion of row.criteria) {
         validateCriteria(criterion, childFields);
-        acc?.assertCriteria(relation.module, criterion);
+        if (!ofView) acc?.assertCriteria(relation.module, criterion);
       }
       const hidden = acc?.hiddenFields(relation.module);
       const links = relation.links.filter((field) => !hidden?.has(field));
@@ -2556,12 +2627,16 @@ export function createFixtureRecordService(
           })
         )
           continue;
-        const resolved = resolveRead(relation.module, child, now);
-        if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
+        if (row.criteria.length) {
+          const resolved = resolveRead(relation.module, child, now);
+          if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
+        }
         for (const id of parentIds) parents.add(id);
       }
-      return { presence: row.presence, parents };
-    });
+      return parents;
+    };
+    const linked: { presence: "with" | "without"; parents: ReadonlySet<string> }[] = [];
+    for (const row of rows) linked.push({ presence: row.presence, parents: await parentsOf(row) });
     return (id: string) =>
       linked.every(({ presence, parents }) => (presence === "with") === parents.has(id));
   };
@@ -2572,8 +2647,6 @@ export function createFixtureRecordService(
    * age limit keeps criteria such as "now" right for a service that lives longer.
    */
   const scans = new Map<string, { basis: readonly unknown[]; at: number; rows: RecordData[] }>();
-  const SCANS_KEPT = 4;
-  const SCAN_AGE_MS = 5_000;
   const scanBasis = (module: string): readonly unknown[] => [
     state.modules,
     state.recordShares,
@@ -2662,13 +2735,37 @@ export function createFixtureRecordService(
       query.systemFilters && Object.keys(query.systemFilters).length
         ? query.systemFilters
         : undefined;
-    const systemEvents = systemFilters
-      ? [...state.history.values()].filter(
-          (event) =>
-            options?.canReadRecord?.(event.subject.module, event.subject.recordId) !== false,
+    const systemEvents = new Map<string, RecordHistoryEvent[]>();
+    if (systemFilters && asksHistory(systemFilters))
+      for (const event of state.history.values()) {
+        if (
+          event.stream.module !== module ||
+          options?.canReadRecord?.(event.subject.module, event.subject.recordId) === false
         )
-      : [];
+          continue;
+        const own = systemEvents.get(event.stream.recordId);
+        if (own) own.push(event);
+        else systemEvents.set(event.stream.recordId, [event]);
+      }
+    const { latestEmail, cadences } = systemFilters ?? {};
+    const [emailed, enrolled] = await Promise.all([
+      latestEmail
+        ? outsideSet(["latestEmail", module, latestEmail], (source) =>
+            source.latestEmail(module, latestEmail),
+          )
+        : undefined,
+      cadences
+        ? outsideSet(["cadences", module, cadences], (source) =>
+            source.cadences(
+              module,
+              cadences.standing === "not_in" ? "in_progress" : cadences.standing,
+              cadences.cadenceIds?.length ? cadences.cadenceIds : undefined,
+            ),
+          )
+        : undefined,
+    ]);
     const viewFilter = applyView ? viewCriteria(module, query.viewId, acc) : null;
+    const viewRelated = applyView ? viewRelatedModules(module, query.viewId, acc) : undefined;
     const shareView = applyView ? shareViewOf(query.viewId) : undefined;
     const fieldMap = withLineItemFilterFields(
       new Map(bundle.metadata.fields.map((field) => [field.apiName, field])),
@@ -2707,9 +2804,12 @@ export function createFixtureRecordService(
           campaignMembers.add(parent.id);
       }
     }
-    const relatedRows = query.relatedModules?.length
-      ? await relatedModuleMatcher(module, query.relatedModules)
-      : undefined;
+    const relatedRows = [
+      ...(query.relatedModules?.length
+        ? [await relatedModuleMatcher(module, query.relatedModules)]
+        : []),
+      ...(viewRelated?.length ? [await relatedModuleMatcher(module, viewRelated, true)] : []),
+    ];
     const activities = query.activityFilter ? linkedActivities(module, now, acc) : undefined;
     const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const hiddenFields = acc?.hiddenFields(module);
@@ -2732,6 +2832,9 @@ export function createFixtureRecordService(
             query.campaignFilter,
             query.systemFilters,
             query.relatedModules,
+            viewRelated,
+            // What was asked outside is not in the basis of a scan; its answer is.
+            [...answers].map(([asked, { id }]) => [asked, id]),
           ]);
     const read = (stored: RecordData) => {
       // The search runs before the read projection, which costs far more than the prepared keys.
@@ -2746,17 +2849,26 @@ export function createFixtureRecordService(
         (acc && !acc.visible(module, stored.fields)) ||
         (module === "Notes" && !noteParentVisible(stored.fields)) ||
         (module === "Attachments" && stored.fields.$state !== "ready") ||
-        (systemFilters && !matchesSystemFilters(module, stored, systemFilters, systemEvents)) ||
+        (emailed && !emailed.has(stored.id)) ||
+        (enrolled && enrolled.has(stored.id) === (cadences?.standing === "not_in")) ||
+        relatedRows.some((holds) => !holds(stored.id)) ||
+        (systemFilters &&
+          !matchesSystemFilters(
+            module,
+            stored,
+            systemFilters,
+            systemEvents.get(stored.id) ?? [],
+          )) ||
         (searched && !searched(stored)) ||
         (found && !found(stored))
       )
         return;
       const record = resolveRead(module, stored, now);
       if (
-        ((systemFilters || relatedRows) && options?.canReadRecord?.(module, record.id) === false) ||
+        ((systemFilters || relatedRows.length > 0) &&
+          options?.canReadRecord?.(module, record.id) === false) ||
         (viewFilter && !matches(record, viewFilter, runtimeCtx, fieldMap)) ||
         (query.filters && !matches(record, query.filters, runtimeCtx, fieldMap)) ||
-        (relatedRows && !relatedRows(record.id)) ||
         (campaignMembers && !campaignMembers.has(record.id)) ||
         (query.activityFilter &&
           !matchesActivityFilter(

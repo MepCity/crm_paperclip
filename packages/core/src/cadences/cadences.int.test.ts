@@ -424,6 +424,16 @@ describe("cadences backend integration", () => {
     expect(exited.generation).toBe(4);
     expect(exited.nextStepId).toBeNull();
 
+    const other = await createTestOrganization();
+    const recordId = enrollment.recordId;
+    const isIn = async (standing: "in_progress" | "completed" | "left", ids?: string[]) =>
+      (await service.recordsIn(ctx, enrollment.recordModule, standing, ids)).has(recordId);
+    expect(await isIn("left")).toBe(true);
+    expect(await isIn("left", [enrollment.cadenceId])).toBe(true);
+    expect(await isIn("left", ["no-id"])).toBe(false);
+    expect(await isIn("in_progress")).toBe(false);
+    expect(await service.recordsIn(other.ctx, enrollment.recordModule, "left")).toEqual(new Set());
+
     // 6. After unenroll (final state), re-enrollment is permitted (creates a new row)
     const reEnrolled = await service.enrollRecord(ctx, {
       cadenceId: cadence.id,

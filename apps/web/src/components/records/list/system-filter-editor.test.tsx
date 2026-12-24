@@ -1,7 +1,9 @@
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import { ApiProvider } from "@/lib/api/client/provider";
+import { fetchCadences } from "@/modules/cadences/api";
 import { render } from "@/test/render";
 import {
   initialSystemFilterDraft,
@@ -11,6 +13,7 @@ import {
   systemFilterValue,
 } from "./system-filter-editor";
 
+vi.mock("@/modules/cadences/api", () => ({ fetchCadences: vi.fn() }));
 afterEach(cleanup);
 const users = [{ id: "u1", label: "First user" }];
 const relatedModules = [
@@ -130,4 +133,58 @@ test("By selects actor IDs, and deselecting returns to any user", async () => {
   await user.click(screen.getByRole("option", { name: /First user/ }));
   await user.keyboard("{Escape}");
   expect(screen.getByRole("button", { name: "Sample By" }).textContent).toContain("Any user");
+});
+
+test("Latest Email Status asks for a status and a period, and for no person", async () => {
+  const user = userEvent.setup();
+  render(<Editor kind="latest_email" />);
+  await user.click(screen.getByRole("button", { name: /Sample state/ }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "Sent",
+    "Received",
+    "Replied",
+  ]);
+  await user.click(screen.getByRole("option", { name: "Replied" }));
+  expect(screen.getByRole("button", { name: /Sample period/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sample By" })).toBeNull();
+  const draft = { ...initialSystemFilterDraft("latest_email"), status: "replied" as const };
+  expect(
+    systemFilterValue("latest_email", draft, new Date("2026-03-10T12:00:00Z"), "UTC"),
+  ).toMatchObject({ latestEmail: { status: "replied", period: { to: expect.any(String) } } });
+});
+
+test("Cadences offers those of the module and sends the chosen ones", async () => {
+  const user = userEvent.setup();
+  vi.mocked(fetchCadences).mockResolvedValue([{ id: "c1", name: "Welcome" }] as never);
+  let value = initialSystemFilterDraft("cadences");
+  function Cadences() {
+    const [draft, setDraft] = useState(value);
+    value = draft;
+    return (
+      <SystemFilterEditor
+        kind="cadences"
+        module="Leads"
+        label="Cadences"
+        value={draft}
+        onChange={setDraft}
+      />
+    );
+  }
+  render(
+    <ApiProvider orgSlug="acme">
+      <Cadences />
+    </ApiProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: /Cadences state/ }));
+  await user.click(screen.getByRole("option", { name: "Not in a cadence" }));
+  const now = new Date();
+  expect(systemFilterValue("cadences", value, now, "UTC")).toEqual({
+    cadences: { standing: "not_in" },
+  });
+  await user.click(screen.getByRole("button", { name: "Cadences" }));
+  await user.click(await screen.findByRole("option", { name: /Welcome/ }));
+  expect(fetchCadences).toHaveBeenCalledWith("acme", { module: "Leads" });
+  expect(systemFilterValue("cadences", value, now, "UTC")).toEqual({
+    cadences: { standing: "not_in", cadenceIds: ["c1"] },
+  });
 });

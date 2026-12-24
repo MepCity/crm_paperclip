@@ -27,6 +27,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { PatternEditor } from "./pattern-editor";
+import { RelatedConditions, relatedDrafts, relatedFromDrafts } from "./related-conditions";
 import { SharingFields } from "./sharing-fields";
 import "./custom-view-dialog.css";
 
@@ -87,6 +88,7 @@ export function CustomViewDialog({
   );
   const [stored] = useState(() => patternDraft(view?.criteria ?? null, timeZone));
   const [criteria, setCriteria] = useState(stored);
+  const [related, setRelated] = useState(() => relatedDrafts(view?.relatedModules, timeZone));
   const [columns, setColumns] = useState<readonly string[]>(() =>
     view
       ? view.columns.filter((column) => known.has(column))
@@ -129,6 +131,7 @@ export function CustomViewDialog({
       )
     )
       return t("criteria.incomplete");
+    if (related.some((draft) => !draft.complete)) return t("criteria.incomplete");
     if (!columns.length) return t("common.customViews.errors.selectColumn");
     if (sharing.access === "selected" && !sharing.userIds.length && !sharing.roleIds.length)
       return t("common.customViews.errors.chooseSubjects");
@@ -148,6 +151,7 @@ export function CustomViewDialog({
             criteria: criteria.rows.length
               ? criteriaFromPattern(criteria.rows.map(leafFromRow), criteria.pattern)
               : null,
+            relatedModules: relatedFromDrafts(related),
           }),
       sort,
       sharing,
@@ -238,6 +242,15 @@ export function CustomViewDialog({
               />
             )}
           </div>
+
+          {view?.criteriaHidden ? null : (
+            <RelatedConditions
+              module={module}
+              users={users}
+              drafts={related}
+              onChange={(drafts) => setRelated([...drafts])}
+            />
+          )}
 
           <div className="custom-view-section">
             <span className="custom-view-section-title">

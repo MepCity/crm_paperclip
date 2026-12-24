@@ -6,13 +6,13 @@ test("preserves inventory order and later-module keys before metadata resolves",
   expect(contactsFilterGroups[0]?.items.map((row) => [row.label, row.laterModule])).toEqual([
     ["Activities", undefined],
     ["Campaigns", undefined],
-    ["Latest Email Status", "M10"],
+    ["Latest Email Status", undefined],
     ["Locked", undefined],
     ["Record Action", undefined],
     ["Related Records Action", undefined],
     ["Touched Records", undefined],
     ["Untouched Records", undefined],
-    ["Cadences", "P3"],
+    ["Cadences", undefined],
   ]);
   expect(contactsFilterGroups[0]?.items[0]).toEqual({
     id: "Activities",

@@ -555,7 +555,10 @@
     "Note": "Note",
     "Template_Name": "Template Name",
     "Milestones": "Milestones",
-    "Tasks": "Tasks"
+    "Tasks": "Tasks",
+    "Sent_By": "Sent By",
+    "Sent_Time": "Sent Time",
+    "Sent_To": "Sent To"
   },
   "sections": {
     "Lead Information": "Lead Information",

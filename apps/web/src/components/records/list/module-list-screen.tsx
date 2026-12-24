@@ -712,13 +712,19 @@ function ModuleListScreenLoaded({
     return effectiveColumns(columnApiNames, adaptedFields);
   }, [columnApiNames, adaptedFields]);
 
+  const seesCadences = permissions?.features.cadences.view !== false;
   const filterGroups = useMemo(
     () =>
       effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel, {
         users: users.data?.map((user) => ({ id: user.userId, label: user.name })),
         currencyCode: homeCurrencyCode(orgFormat),
-      }),
+      }).map((group) =>
+        seesCadences
+          ? group
+          : { ...group, items: group.items.filter((item) => item.systemEditor !== "cadences") },
+      ),
     [
+      seesCadences,
       config.filterGroups,
       config.linkField,
       orgFormat,
@@ -1059,7 +1065,7 @@ function ModuleListScreenLoaded({
       const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
       router.push(
         action === "assignment-rules"
-          ? `${settings}/assignment-rules`
+          ? `${settings}/assignment-rules?module=${encodeURIComponent(config.module)}`
           : `${settings}/client-script?create=1&module=${encodeURIComponent(config.module)}&page=list`,
       );
       return;

@@ -6,9 +6,11 @@ import type {
   RelatedFilterModule,
   RelatedModuleFilter,
 } from "@crm/core/records";
+import { emailFilterFields } from "@crm/core/records/outside-filters";
 import {
   MAX_RELATED_MODULE_CRITERIA,
   MAX_RELATED_MODULE_FILTERS,
+  relatedFilterRelations,
 } from "@crm/core/records/related-module-filters";
 import { foldCase } from "@crm/core/text";
 import {
@@ -164,10 +166,11 @@ function useRelatedChildFields(
   config: RelatedModuleFilterConfig,
   users: readonly MultiSelectOption[],
 ): readonly ChildField[] {
-  const metadata = useModule(config.fieldModule);
+  const outside = relatedFilterRelations[config.module].outside === true;
+  const metadata = useModule(config.fieldModule, { enabled: !outside });
   const adapter = useMetadataDisplayAdapter();
   const language = adapter.language;
-  const fieldDefinitions = metadata.data?.fields;
+  const fieldDefinitions = outside ? emailFilterFields : metadata.data?.fields;
   const catalog = useModuleTags(isTagModule(config.fieldModule) ? config.fieldModule : undefined);
   const tags = useMemo<TagOptions>(
     () => ({

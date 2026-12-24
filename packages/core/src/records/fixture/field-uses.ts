@@ -11,6 +11,7 @@ import { type KioskDefinition, recordSources } from "../../kiosks/model";
 import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
 import { lookupTargetModules } from "../contract";
+import { relatedFilterRelations } from "../related-module-filters";
 import { viewUsesField } from "./custom-views";
 import { fixtureCustomizationPort } from "./metadata-projection";
 import { loadedStore, openRecordStore } from "./open-store";
@@ -302,8 +303,14 @@ export async function fieldUses(
   };
   for (const view of store?.views.values() ?? [])
     if (
-      view.module === module &&
-      (options.values ? mentions(view.criteria, module) : viewUsesField(view, field.apiName))
+      options.values
+        ? (view.module === module && mentions(view.criteria, module)) ||
+          view.relatedModules?.some(
+            (row) =>
+              relatedFilterRelations[row.module].module === module &&
+              row.criteria.some((criterion) => mentions(criterion, module)),
+          )
+        : viewUsesField(view, module, field.apiName)
     )
       uses.push({ kind: "view", name: view.name });
   for (const { name, categorizeBy, aggregateBy } of store?.kanban.get(module)?.views ?? [])
