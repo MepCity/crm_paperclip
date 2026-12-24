@@ -241,6 +241,8 @@
     "allRecords": "All {module}",
     "myRecords": "My {module}",
     "allLockedRecords": "All Locked {module}",
+    "sharedByMe": "{module} Shared by Me",
+    "sharedToMe": "{module} Shared to Me",
     "allModules": "All Modules",
     "specificSearch": "Press # for specific search",
     "quickCreate": "Quick Create",

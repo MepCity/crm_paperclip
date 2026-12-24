@@ -7,6 +7,8 @@ import {
   recoverPendingWrites,
 } from "@crm/core/records/persistence";
 import { installRecordRestrictions } from "@crm/core/records/restrictions";
+import { installSharerAccess } from "@crm/core/records/sharer-access";
+import { memberSnapshot } from "./record-sharing";
 import { recordWriteObserver } from "./records";
 
 /** Synthetic records are a development aid; the end-to-end runner asks for them explicitly. */
@@ -26,6 +28,7 @@ export function installApplicationRecordPersistence(): () => void {
     }),
   );
   installRecordRestrictions(processingRestrictions);
+  installSharerAccess(memberSnapshot);
   // Not awaited: requests are served meanwhile and open their organization themselves.
   return () => void recoverPendingWrites({ repository, organizations: listOrganizationIds });
 }
