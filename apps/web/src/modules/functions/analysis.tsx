@@ -233,7 +233,7 @@ function CallTable({
   const most = Math.max(1, ...rows.map(({ count }) => allOf(count)));
   const columns = ["total", "done", "failed", ...(open ? (["open"] as const) : [])] as const;
   const table = (
-    <Table>
+    <Table scrollLabel={title}>
       <TableHeader>
         <TableRow>
           <TableHead>{head}</TableHead>
