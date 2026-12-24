@@ -152,5 +152,31 @@
   "solutions": {
     "heading": "Sağlayın: Olay Çözümler",
     "text": "Çözümler, sık karşılaşılan sorunların yanıtlarını saklar; böylece yeni servis dosyaları daha hızlı kapanır."
+  },
+  "quotesOverview": {
+    "title": "Teklifler - Genel Bakış",
+    "show": "Göster",
+    "refresh": "Yenile: {name}",
+    "settings": "Ayarlar: {name}",
+    "unit": "Teklif",
+    "days": "Gün",
+    "none": "Kullanılabilir veri yok",
+    "failed": "Sayılar yüklenemedi.",
+    "stalled": {
+      "title": "Durdurulan Teklifler",
+      "note": "Teklifler, {days} Gün için durduruldu",
+      "ask": "Teklifler şunun için durduruldu"
+    },
+    "closing": {
+      "title": "Teklifler yakında kapanıyor",
+      "note": "Teklifler {days} Gün içinde kapanıyor",
+      "ask": "Teklifler kapanma zamanı"
+    },
+    "modified": {
+      "title": "Teklifler yeni değiştirildi",
+      "note": "Teklifler son {days} Gün içinde değiştirildi",
+      "ask": "Teklifler değiştirilme zamanı son"
+    },
+    "compare": "Teklifler ve {field} karşılaştırması"
   }
 }

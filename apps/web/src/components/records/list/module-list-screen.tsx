@@ -34,7 +34,7 @@ import { isNoteParent } from "@crm/core/records/note-parents";
 import { territoryFieldIn } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { readSelectionTagsAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
 import { ModuleBoard } from "@/components/records/board/module-board";
@@ -89,7 +89,7 @@ import { RowMenuProvider } from "../row-menu";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { SplitToolbar } from "../split/split-toolbar";
 import { SplitView } from "../split/split-view";
-import { SPLIT_PARAM } from "../split/use-split-views";
+import { SPLIT_PARAM, useHasSplitViews } from "../split/use-split-views";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { browserListChoices } from "./browser-list-choices";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
@@ -135,6 +135,7 @@ import {
   moduleMassEmailPath,
   moduleMassToolPath,
   moduleRecordPath,
+  moduleSplitViewCreatePath,
   moduleSubmissionsPath,
   moduleTabPath,
   moduleTagsPath,
@@ -208,7 +209,16 @@ export interface ModuleListBoardProps {
 const activityModule = (kind: ActivityKind): ModuleApiName =>
   Object.keys(activityRules).find((module) => activityRules[module]?.kind === kind) ?? "Tasks";
 
+export interface ListOverviewProps {
+  /** The fields under the names the reader knows. */
+  fields: readonly FieldDefinition[];
+  /** English name of the ready-made view with every record. */
+  allView: string | undefined;
+}
+
 export interface ModuleListScreenConfig {
+  /** Figures about the module that stand above the tabs of its views. */
+  overview?: ComponentType<ListOverviewProps>;
   module: ModuleApiName;
   defaultPresentation?: ListPresentation;
   board?: (input: {
@@ -375,6 +385,7 @@ function ModuleListScreenLoaded({
   hasDrafts,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
+  const Overview = config.overview;
   const t = useUiTranslations();
   const catalogText = useCatalogText();
   const adapter = useMetadataDisplayAdapter();
@@ -425,6 +436,7 @@ function ModuleListScreenLoaded({
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
   const listCanvas = useListCanvas(orgSlug, config.module, presentation === "table");
+  const hasSplitViews = useHasSplitViews(config.module);
   const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -1029,6 +1041,13 @@ function ModuleListScreenLoaded({
     setRowTarget(null);
   }
 
+  async function choosePresentation(next: ListPresentation) {
+    // The first split view of a module is made on a page of its own; until then nothing changes.
+    if (next === "split" && allow.manageViews && !(await hasSplitViews().catch(() => true)))
+      router.push(moduleSplitViewCreatePath(orgSlug, config.module));
+    else changePresentation(next);
+  }
+
   function changePresentation(next: ListPresentation, canvasId = "") {
     const params = searchParamsFromListState(searchState);
     params.set("presentation", next);
@@ -1617,6 +1636,7 @@ function ModuleListScreenLoaded({
       data-list-variant={config.listVariant}
       data-list-module={config.listVariant ? config.module : undefined}
     >
+      {Overview ? <Overview fields={adaptedFields} allView={config.pinnedViews?.[0]} /> : null}
       <ViewTabStrip
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
         views={shownViews}
@@ -1682,7 +1702,7 @@ function ModuleListScreenLoaded({
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
           presentation={presentation}
-          onPresentationChange={changePresentation}
+          onPresentationChange={(next) => void choosePresentation(next)}
           filterOpen={filterOpen}
           onFilterChange={(open) => {
             setFilterSelection(appliedItemIds());
@@ -1755,7 +1775,6 @@ function ModuleListScreenLoaded({
           <SplitToolbar
             module={config.module}
             fields={adaptedFields}
-            initialColumns={columnApiNames}
           />
         </div>
       ) : null}
@@ -2061,7 +2080,6 @@ function ModuleListScreenLoaded({
             <SplitView
               {...scopedProps}
               metadata={{ ...moduleQuery.data, fields: adaptedFields }}
-              columns={columnApiNames}
               selection={{ ids: selectedIds, onChange: setSelectedIds }}
             />
           ) : listCanvas.active && moduleQuery.data ? (

@@ -7,6 +7,7 @@ import {
   moduleRecordPath,
 } from "@/lib/crm-paths";
 import { quotesFilterGroups } from "./list-filters";
+import { QuotesOverview } from "./quotes-overview";
 
 export const QUOTES_LIST_CURRENCY_CODE = "TRY";
 
@@ -37,6 +38,7 @@ export const quotesListPageConfig: ModuleListScreenConfig = {
   sortFieldLabels: QUOTES_SORT_FIELD_LABELS,
   pinnedViews: ["All Quotes"],
   badgeColumn: false,
+  overview: QuotesOverview,
   emptyState: english.commerce.quotes,
   paths: {
     defaultList: moduleListDefaultPath,

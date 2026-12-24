@@ -1,16 +1,11 @@
 "use client";
 
 import { dashboardPeriodDays } from "@crm/core/dashboards/period";
-import type {
-  DashboardComponent,
-  DashboardComponentType,
-  DashboardPeriod,
-} from "@crm/core/dashboards/types";
+import type { DashboardComponentType, DashboardPeriod } from "@crm/core/dashboards/types";
 import { zonedDay } from "@crm/core/format";
 import { isClosed } from "@crm/core/masking/model";
 import type {
   FieldDefinition,
-  FieldValue,
   ModuleApiName,
   SummaryAggregate,
   SummaryInterval,
@@ -34,7 +29,7 @@ import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { ComponentView } from "@/modules/analytics/component-view";
 import { PeriodSelect } from "@/modules/analytics/period-select";
-import type { ComponentResult, DashboardPoint } from "@/modules/analytics/port";
+import { summaryChart } from "./summary-chart";
 import { useSavedSettings } from "./use-saved-settings";
 
 const CHART_TYPES = [
@@ -134,56 +129,22 @@ export function ChartView({
   );
   if (!group) return <p className="p-6 text-md text-text-muted">{t("records.chart.noFields")}</p>;
 
-  const points = (summary.data ?? [])
-    // An option without records has nothing to draw.
-    .filter((item) => item.count > 0)
-    .map(
-      (item): DashboardPoint => ({
-        key: item.value,
-        value: (group.dataType === "boolean" && item.value !== null
-          ? item.value === "true"
-          : item.value) as FieldValue,
-        count: item.count,
-        amount: measure.field ? item.sum : item.count,
-      }),
-    );
-  const count = points.reduce((total, point) => total + point.count, 0);
-  const result: ComponentResult | undefined = summary.isError
-    ? { id: module, state: "unavailable", reason: "failed" }
-    : summary.data && {
-        id: module,
-        state: "ready",
-        module,
-        measure,
-        grouping: { field: group, unit: isSummaryDate(group) ? interval : null },
-        points,
-        count,
-        amount: totalAmount(points, aggregate),
-        rest: null,
-        previous: null,
-        currency: measure.field?.dataType === "currency" ? homeCurrencyCode(format) : null,
-        range,
-        ownerNames,
-      };
-  const component: DashboardComponent = {
+  const { component, result, count } = summaryChart({
     id: module,
+    label,
     type,
-    title: label,
-    module,
-    criteria: null,
-    measure: { function: "count" },
+    group,
+    unit: isSummaryDate(group) ? interval : null,
+    measure,
+    aggregate,
+    groups: summary.data,
+    failed: summary.isError,
     dateField: dateField?.apiName ?? "",
-    reportId: null,
-    grouping: null,
-    order: "group",
-    limit: null,
     period: saved.period,
-    compare: false,
-    target: null,
-    rows: [],
-    width: 12,
-    height: 1,
-  };
+    range,
+    ownerNames,
+    currency: measure.field?.dataType === "currency" ? homeCurrencyCode(format) : null,
+  });
   const functionLabel = (item: SummaryAggregate, field: FieldDefinition) =>
     t(`reports.aggregate.${FUNCTION_NAMES[item]}`, { field: field.label });
 
@@ -263,18 +224,6 @@ export function ChartView({
       />
     </section>
   );
-}
-
-/** An average of groups is not the average of their records, so it has no total. */
-function totalAmount(
-  points: readonly DashboardPoint[],
-  aggregate: SummaryAggregate | undefined,
-): number | null {
-  const amounts = points.flatMap((point) => (point.amount === null ? [] : [point.amount]));
-  if (aggregate === "avg" || (aggregate && amounts.length === 0)) return null;
-  if (aggregate === "min") return Math.min(...amounts);
-  if (aggregate === "max") return Math.max(...amounts);
-  return amounts.reduce((total, amount) => total + amount, 0);
 }
 
 function Choice({
