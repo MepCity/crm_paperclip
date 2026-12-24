@@ -1,6 +1,7 @@
 import { listFormerMembers, listMembers } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
+import { coveredRecords } from "@crm/core/masking";
 import { viewUserStates } from "@crm/core/records/view-states";
 import { getAttribution } from "@/lib/ads";
 import { assignOwner } from "@/lib/automation";
@@ -8,6 +9,7 @@ import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
 import { shareSubjects } from "@/lib/share-subjects";
 import { moveLeadMailToContact } from "@/server/mail/service";
+import { channelAccess } from "./../access/channel";
 import { operationPermission } from "./route-permissions";
 import { apiRoute } from "./server";
 import type { Operation } from "./wire/operations";
@@ -20,7 +22,8 @@ export function operationRoute(operation: Operation) {
       return (
         await operation.run(
           {
-            records: getRecordService(input.ctx),
+            // A page offers to lift the masks its reader may lift; a program gets those values at once.
+            records: coveredRecords(getRecordService(input.ctx), () => channelAccess(input.ctx)),
             members: () => listMembers(input.ctx),
             formerMembers: () => listFormerMembers(input.ctx),
             pickableUserIds: async () => {

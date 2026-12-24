@@ -1,5 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
+import { catalogueNameOf } from "../access/catalogue";
 import type { InMemorySchemaCoordinator } from "../customization/coordinator";
 import {
   ConflictError,
@@ -8,6 +9,10 @@ import {
   RecordLockedError,
   ValidationError,
 } from "../errors";
+import { coveringMasks, masksFor, withMasks } from "../masking/access";
+import type { FieldMask, MaskingSettings } from "../masking/model";
+import { activeMasking } from "../masking/store";
+import { withoutMasks } from "../masking/write";
 import type {
   Criteria,
   FieldValue,
@@ -210,7 +215,24 @@ function positiveInt(value: string | null | undefined, fallback: number, key: st
   return parsed;
 }
 
+/** What a visitor meets of the masks of the organization: they have no profile that lifts one. */
+interface PortalMasks {
+  of(module: string): ReadonlyMap<string, FieldMask>;
+  /** Fields that would tell a masked value. */
+  absent(module: string): ReadonlySet<string>;
+}
+const VISITOR = { profileId: "", profileKind: "standard" as const, fieldAccess: new Map() };
+function portalMasks(settings: MaskingSettings | undefined): PortalMasks | undefined {
+  if (!settings) return undefined;
+  const { masks, withheld } = masksFor(VISITOR, settings);
+  return {
+    of: (module) => coveringMasks({ masks }, module),
+    absent: (module) => withheld?.get(catalogueNameOf(module)) ?? new Set(),
+  };
+}
+
 interface UserTypeView {
+  masks?: PortalMasks;
   modules: PortalModules;
   settings: PortalUserTypeSettings;
   portalCreator: string;
@@ -224,11 +246,13 @@ export function buildPortalListQuery(
   modules: PortalModules,
   params: PortalListParams,
   parent?: PortalSelectQuery["parent"],
+  masks?: PortalMasks,
 ): PortalSelectQuery {
   const config = modules[module];
   if (!config) throw new NotFoundError("Not found.");
-  const columns = portalColumns(module, config);
-  const projected = new Set(columns);
+  const columns = portalColumns(module, config).filter((name) => !masks?.absent(module).has(name));
+  // Sorting or filtering by a masked value would tell what it is.
+  const projected = new Set(columns.filter((name) => !masks?.of(module).has(name)));
   const page = positiveInt(params.page, 1, "page");
   const perPage = positiveInt(params.perPage, DEFAULT_PER_PAGE, "per_page");
   if (perPage > PORTAL_MAX_PER_PAGE)
@@ -289,6 +313,7 @@ export function buildPortalRecordQuery(
   module: PortalModule,
   modules: PortalModules,
   id: string,
+  masks?: PortalMasks,
 ): PortalSelectQuery {
   const config = modules[module];
   if (!config) throw new NotFoundError("Not found.");
@@ -296,7 +321,7 @@ export function buildPortalRecordQuery(
     module,
     proof: portalProof(module, config),
     id,
-    columns: portalColumns(module, config),
+    columns: portalColumns(module, config).filter((name) => !masks?.absent(module).has(name)),
     sort: { field: "id", order: "desc" },
     page: 1,
     perPage: 1,
@@ -336,7 +361,9 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       if (!row) return null;
       const modules = portalModulesSchema.safeParse(row.modules);
       const settings = portalUserTypeSettingsSchema.safeParse(row.settings);
+      const masks = portalMasks(await activeMasking(tx, principal.orgId));
       return {
+        ...(masks ? { masks } : {}),
         modules: modules.success ? (modules.data as PortalModules) : {},
         settings: settings.success ? settings.data : { caseOwner: null },
         portalCreator: row.creator,
@@ -420,19 +447,31 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     }
   };
 
+  const masked = (view: UserTypeView, module: string, row: PortalSelectRow): PortalSelectRow =>
+    view.masks
+      ? { ...row, fields: withMasks(row.fields as RecordInput, view.masks.of(module)) }
+      : row;
+
   const one = (
     records: ReturnType<typeof recordsFor>,
     view: UserTypeView,
     module: PortalModule,
     id: string,
   ): PortalSelectRow => {
-    const [row] = records.portalSelect(buildPortalRecordQuery(module, view.modules, id)).records;
+    const [row] = records.portalSelect(
+      buildPortalRecordQuery(module, view.modules, id, view.masks),
+    ).records;
     if (!row) throw new NotFoundError("Not found.");
-    return row;
+    return masked(view, module, row);
   };
 
-  const page = (result: PortalSelectResult, sort: SortSpec): PortalListPage => ({
-    data: result.records,
+  const page = (
+    view: UserTypeView,
+    module: string,
+    result: PortalSelectResult,
+    sort: SortSpec,
+  ): PortalListPage => ({
+    data: result.records.map((row) => masked(view, module, row)),
     info: {
       page: result.page,
       per_page: result.perPage,
@@ -489,10 +528,10 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       params: PortalListParams,
     ): Promise<PortalDataResult<PortalListPage>> {
       return run(principal, module, async (view, _config, m) => {
-        const query = buildPortalListQuery(m, view.modules, params);
+        const query = buildPortalListQuery(m, view.modules, params, undefined, view.masks);
         return {
           status: 200,
-          data: page(recordsFor(principal, view).portalSelect(query), query.sort),
+          data: page(view, m, recordsFor(principal, view).portalSelect(query), query.sort),
         };
       });
     },
@@ -527,12 +566,17 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
         const child = isPortalModule(childModule) ? view.modules[childModule] : undefined;
         if (!field || !child?.enabled || !child.actions.view || !isPortalModule(childModule))
           throw new NotFoundError("Not found.");
-        const query = buildPortalListQuery(childModule, view.modules, params, {
-          field,
-          module: m,
-          id,
-        });
-        return { status: 200, data: page(records.portalSelect(query), query.sort) };
+        const query = buildPortalListQuery(
+          childModule,
+          view.modules,
+          params,
+          { field, module: m, id },
+          view.masks,
+        );
+        return {
+          status: 200,
+          data: page(view, childModule, records.portalSelect(query), query.sort),
+        };
       });
     },
 
@@ -592,6 +636,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       return run(principal, module, async (view, config, m) => {
         if (m !== "Cases" || !config.actions.create) throw new NotFoundError("Not found.");
         assertKeys(input, editableColumns(m, config), portalServerSetFields(m));
+        if (view.masks) withoutMasks(input as RecordInput, view.masks.of(m));
         const records = recordsFor(principal, view);
         const { id: Owner, assignment } = await caseOwner(principal, view, input as RecordInput);
         const created = await records.create(
@@ -613,11 +658,18 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       return run(principal, module, async (view, config, m) => {
         const records = recordsFor(principal, view);
         // Proof first, from the same query path as reads: other ids are plain 404s.
-        one(records, view, m, id);
+        const shown = one(records, view, m, id);
         if (m !== "Contacts" || !config.actions.edit || id !== principal.recordId)
           throw new NotFoundError("Not found.");
         assertKeys(input, editableColumns(m, config), []);
-        await records.update(m, id, input as RecordInput);
+        const sent = view.masks
+          ? withoutMasks(input as RecordInput, view.masks.of(m), {
+              // What was shown comes from the record, so a mask only ever stands for its value.
+              fields: shown.fields as RecordInput,
+              mode: "update",
+            })
+          : (input as RecordInput);
+        await records.update(m, id, sent);
         return { status: 200, data: { data: one(records, view, m, id) } };
       });
     },

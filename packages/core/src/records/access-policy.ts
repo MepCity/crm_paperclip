@@ -1,7 +1,9 @@
 import { catalogueNameOf, isCatalogueModule, profileModuleOf } from "../access/catalogue";
-import { can, fieldAccess, levelAllows, maxLevel, recordLevel } from "../access/evaluate";
+import { can, levelAllows, maxLevel, permittedAccess, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
+import { coveringMasks, withMasks } from "../masking/access";
+import type { FieldMask } from "../masking/model";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { PROCESSING_STOPPED } from "./restrictions";
 import { sameValue } from "./same-value";
@@ -68,7 +70,16 @@ export interface RecordAccessChecker {
     input: Readonly<Record<string, FieldValue>>,
     stored?: Readonly<Record<string, FieldValue>>,
   ): void;
+  /**
+   * Fields whose value the viewer may not read, with the calculated ones that would tell it. That
+   * includes fields they only see the mask of; `absentFields` are those they do not see at all.
+   */
   hiddenFields(module: string): ReadonlySet<string>;
+  absentFields(module: string): ReadonlySet<string>;
+  /** The masks over what the viewer gets. */
+  masksOf(module: string): ReadonlyMap<string, FieldMask>;
+  /** Also the masks a screen starts with although the viewer may lift them; one can come back. */
+  shownMasks(module: string): ReadonlyMap<string, FieldMask>;
   readOnlyFields(module: string): ReadonlySet<string>;
   /** Hidden fields in filters, sort or group-by are rejected (403 `field_forbidden`). */
   assertCriteria(module: string, criteria?: Criteria, sort?: SortSpec, groupBy?: string): void;
@@ -80,7 +91,7 @@ export interface RecordAccessChecker {
     administrator: boolean;
     managesViews: boolean;
   };
-  /** Removes hidden fields from a payload copy. */
+  /** Removes hidden fields from a payload copy and puts the masks over the others. */
   project<T extends { fields: Record<string, FieldValue> }>(module: string, record: T): T;
 }
 
@@ -154,9 +165,24 @@ export function createRecordAccessChecker(
       ...(snapshot.fieldAccess?.get(module)?.keys() ?? []),
       ...(snapshot.withheld?.get(module) ?? []),
     ])
-      if (fieldAccess(snapshot, module, field) === mode) found.add(field);
+      if (permittedAccess(snapshot, module, field) === mode) found.add(field);
     return found;
   };
+  const maskCache = new Map<string, ReadonlyMap<string, FieldMask>>();
+  const masksOf = (module: string) => {
+    const known = maskCache.get(module);
+    if (known) return known;
+    const masks = coveringMasks(snapshot, module);
+    maskCache.set(module, masks);
+    return masks;
+  };
+  /** What the viewer may not read: hidden fields and those behind a mask they cannot lift. */
+  const unreadable = (module: string) => {
+    const hidden = collect(module, "hidden");
+    for (const name of coveringMasks(snapshot, module).keys()) hidden.add(name);
+    return hidden;
+  };
+  const absentCache = new Map<string, ReadonlySet<string>>();
   /** Whether nobody may read the record this way, or the one that a note or file belongs to. */
   const isHeld: RecordAccessChecker["visible"] = (module, fields) => {
     if (!snapshot.held?.size) return false;
@@ -229,7 +255,7 @@ export function createRecordAccessChecker(
     managesTerritory: (id) =>
       snapshot.profileKind === "administrator" || snapshot.managedTerritoryIds?.has(id) === true,
     assertWrite(module, input, stored) {
-      const hidden = checker.hiddenFields(module);
+      const hidden = checker.absentFields(module);
       const readOnly = checker.readOnlyFields(module);
       for (const [name, value] of Object.entries(input)) {
         if (hidden.has(name)) throw new ForbiddenError(undefined, "field_forbidden");
@@ -241,14 +267,22 @@ export function createRecordAccessChecker(
       const cached = hiddenCache.get(module);
       if (cached) return cached;
       const set =
-        revealing?.(
-          module,
-          (name) => collect(name, "hidden"),
-          (name) => moduleViewAllowed(snapshot, name),
-        ) ?? collect(module, "hidden");
+        revealing?.(module, unreadable, (name) => moduleViewAllowed(snapshot, name)) ??
+        unreadable(module);
       hiddenCache.set(module, set);
       return set;
     },
+    absentFields(module) {
+      const cached = absentCache.get(module);
+      if (cached) return cached;
+      const hidden = checker.hiddenFields(module);
+      const masks = coveringMasks(snapshot, module);
+      const set = masks.size ? new Set([...hidden].filter((name) => !masks.has(name))) : hidden;
+      absentCache.set(module, set);
+      return set;
+    },
+    masksOf,
+    shownMasks: (module) => coveringMasks(snapshot, module, true),
     readOnlyFields(module) {
       const cached = readOnlyCache.get(module);
       if (cached) return cached;
@@ -272,14 +306,16 @@ export function createRecordAccessChecker(
         throw new ForbiddenError(undefined, "field_forbidden");
     },
     project(module, record) {
-      const hidden = checker.hiddenFields(module);
+      const hidden = checker.absentFields(module);
       const have = level(module, record.fields);
       // Absent `$access` means full access (administrators see exactly what they saw before).
       const $access = have === "none" || have === "read_write_delete" ? undefined : have;
-      const fields =
+      const fields = withMasks(
         hidden.size === 0
           ? record.fields
-          : Object.fromEntries(Object.entries(record.fields).filter(([name]) => !hidden.has(name)));
+          : Object.fromEntries(Object.entries(record.fields).filter(([name]) => !hidden.has(name))),
+        masksOf(module),
+      );
       return $access ? { ...record, fields, $access } : { ...record, fields };
     },
   };

@@ -1,6 +1,7 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "../errors";
+import { activeMasking } from "../masking/store";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot } from "./evaluate";
@@ -95,7 +96,7 @@ export async function loadTerritories(
   }));
 }
 
-/** Reads every row the engine needs for one user (8 small queries, one transaction). */
+/** Reads every row the engine needs for one user (10 small queries, one transaction). */
 export async function loadAccessData(
   tx: Transaction,
   orgId: string,
@@ -151,6 +152,7 @@ export async function loadAccessData(
     .from(schema.accessSharingRules)
     .where(eq(schema.accessSharingRules.organizationId, orgId));
   const territories = await loadTerritories(tx, orgId);
+  const masking = await activeMasking(tx, orgId);
   return {
     orgId,
     userId,
@@ -189,6 +191,7 @@ export async function loadAccessData(
       level: r.level as SharingLevel,
     })),
     territories,
+    ...(masking ? { masking } : {}),
   };
 }
 

@@ -70,6 +70,7 @@ export const AUDIT_AREAS = [
   "sample_data",
   "admin_tools",
   "compliance",
+  "field_masking",
   "motivator",
   "incentives",
 ] as const;
@@ -102,6 +103,7 @@ export const AUDIT_ACTIONS = [
   "second_factor_disabled",
   "second_factor_removed",
   "downloaded",
+  "revealed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

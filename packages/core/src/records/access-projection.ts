@@ -1,3 +1,4 @@
+import type { FieldMask } from "../masking/model";
 import type {
   Criteria,
   FieldDefinition,
@@ -11,6 +12,27 @@ import { criteriaFields, ruleFields } from "./validation-rules";
 export interface FieldRestrictions {
   hidden: ReadonlySet<string>;
   readOnly: ReadonlySet<string>;
+  /** Fields that carry a mask instead of their value (ADR 0053). */
+  masks?: ReadonlyMap<string, FieldMask>;
+}
+
+/**
+ * A masked field as its viewer uses it. A mask is a text, whatever is behind it, so a field that
+ * stays masked is one: nothing calculates with it, links it or offers to filter by its kind. Outside
+ * the application a value of the field's own kind stands for it.
+ */
+function maskedField<T extends FieldDefinition>(field: T, mask: FieldMask): T {
+  const masked = { type: mask.type, open: mask.open };
+  if (mask.open) return { ...field, masked };
+  // Such a default would be the value of every new record.
+  const { defaultValue: _, ...rest } = field;
+  return {
+    ...(rest as T),
+    ...(mask.outside ? {} : { dataType: "text" as const }),
+    massUpdate: false,
+    unique: false,
+    masked,
+  };
 }
 
 /** Drops criteria nodes on hidden fields; empty groups vanish, a lone child stays grouped. */
@@ -24,12 +46,19 @@ function pruneCriteria(node: Criteria | null, hidden: ReadonlySet<string>): Crit
   return group.length ? { ...node, group } : null;
 }
 
-/** Saved views never reference a field the viewer cannot see (dropped, not refused). */
-export function projectViewForViewer<T extends ListView>(view: T, hidden: ReadonlySet<string>): T {
+/**
+ * Saved views never reference a field the viewer cannot see (dropped, not refused). A column can
+ * hold a mask, so columns only lose what is `absent`.
+ */
+export function projectViewForViewer<T extends ListView>(
+  view: T,
+  hidden: ReadonlySet<string>,
+  absent = hidden,
+): T {
   if (hidden.size === 0) return view;
   return {
     ...view,
-    columns: view.columns.filter((name) => !hidden.has(name)),
+    columns: view.columns.filter((name) => !absent.has(name)),
     criteria: pruneCriteria(view.criteria, hidden),
     sort: view.sort && hidden.has(view.sort.field) ? null : view.sort,
   };
@@ -38,8 +67,9 @@ export function projectViewForViewer<T extends ListView>(view: T, hidden: Readon
 /** Viewer-aware metadata: hidden fields are omitted, read-only fields are marked `readOnly`. */
 export function projectMetadataForViewer<
   T extends ModuleMetadata & { fields: readonly FieldDefinition[] },
->(metadata: T, { hidden, readOnly }: FieldRestrictions): T {
-  if (hidden.size === 0 && readOnly.size === 0) return metadata;
+>(metadata: T, { hidden, readOnly, masks }: FieldRestrictions): T {
+  if (hidden.size === 0 && readOnly.size === 0 && !masks?.size) return metadata;
+  const unreadable = (name: string) => hidden.has(name) || masks?.get(name)?.open === false;
   const layout: LayoutSection[] = metadata.layout.map((section) => ({
     ...section,
     columns: section.columns.map((column) => column.filter((name) => !hidden.has(name))),
@@ -50,7 +80,11 @@ export function projectMetadataForViewer<
     businessCardFields: metadata.businessCardFields.filter((name) => !hidden.has(name)),
     fields: metadata.fields
       .filter((field) => !hidden.has(field.apiName))
-      .map((field) => (readOnly.has(field.apiName) ? { ...field, readOnly: true } : field)),
+      .map((field) => (readOnly.has(field.apiName) ? { ...field, readOnly: true } : field))
+      .map((field) => {
+        const mask = masks?.get(field.apiName);
+        return mask ? maskedField(field, mask) : field;
+      }),
     layout,
     // The server still holds a child to a parent that this viewer cannot see.
     ...(metadata.fieldDependencies
@@ -64,7 +98,7 @@ export function projectMetadataForViewer<
     ...(metadata.validationRules
       ? {
           validationRules: metadata.validationRules.filter(
-            (rule) => !ruleFields(rule).some((name) => hidden.has(name)),
+            (rule) => !ruleFields(rule).some(unreadable),
           ),
         }
       : {}),
@@ -73,9 +107,7 @@ export function projectMetadataForViewer<
           layoutRules: metadata.layoutRules
             .filter(
               (rule) =>
-                !rule.conditions.some(({ criteria }) =>
-                  criteriaFields(criteria).some((name) => hidden.has(name)),
-                ),
+                !rule.conditions.some(({ criteria }) => criteriaFields(criteria).some(unreadable)),
             )
             .map((rule) => ({
               ...rule,

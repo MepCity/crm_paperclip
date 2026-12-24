@@ -2,7 +2,7 @@ import { listOrganizationsForUser } from "@crm/core";
 import {
   can,
   catalogueNameOf,
-  fieldAccess,
+  permittedAccess,
   getAccessSnapshot,
   isCatalogueModule,
   toClientPermissions,
@@ -73,7 +73,7 @@ export default async function OrganizationLayout({
     .filter(
       ({ module, field }) =>
         can(snapshot, catalogueNameOf(module), "view") &&
-        fieldAccess(snapshot, catalogueNameOf(module), field) !== "hidden",
+        permittedAccess(snapshot, catalogueNameOf(module), field) !== "hidden",
     );
   const known = new Set(made.map((module) => module.apiName));
   const names = renamedModules(

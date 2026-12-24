@@ -34,7 +34,9 @@ export interface ViewViewer {
   administrator: boolean;
   /** `tools.manageViews` of the profile. */
   manages: boolean;
+  /** Fields the viewer may not read, and among them those that no column can show either. */
   hidden: ReadonlySet<string>;
+  absent: ReadonlySet<string>;
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -121,7 +123,7 @@ export function createFixtureCustomViews(
     } satisfies ListView;
     const masked = [...viewer.hidden].some((name) => viewUsesField(view, name));
     return {
-      ...projectViewForViewer(shown, viewer.hidden),
+      ...projectViewForViewer(shown, viewer.hidden, viewer.absent),
       // The view keeps filtering, but its criteria would name the field and its value.
       ...(masked ? { criteria: null, criteriaHidden: true as const } : {}),
       category,
@@ -162,7 +164,7 @@ export function createFixtureCustomViews(
     };
     const { fields, systemViews } = moduleOf(module);
     const byName = new Map(fields.map((field) => [field.apiName, field]));
-    const usable = (name: string) => byName.has(name) && !viewer.hidden.has(name);
+    const usable = (name: string) => byName.has(name) && !viewer.absent.has(name);
     const name = typeof input.name === "string" ? input.name.trim() : "";
     const taken = [
       ...systemViews,
@@ -177,7 +179,7 @@ export function createFixtureCustomViews(
     else if (columns.some((column) => !usable(column))) refuse("columns", "viewColumnsUnknown");
     else if (new Set(columns).size !== columns.length) refuse("columns", "viewColumnsRepeated");
     // Columns the editor cannot see stay in the view for everybody else.
-    const unseen = (current?.columns ?? []).filter((column) => viewer.hidden.has(column));
+    const unseen = (current?.columns ?? []).filter((column) => viewer.absent.has(column));
 
     let criteria = current?.criteria ?? null;
     if (input.criteria !== undefined) {
@@ -204,7 +206,7 @@ export function createFixtureCustomViews(
     const keepsSort = input.sort === null && current?.sort && viewer.hidden.has(current.sort.field);
     const sort = keepsSort ? (current?.sort ?? null) : input.sort;
     if (input.sort) {
-      const field = usable(input.sort.field) ? byName.get(input.sort.field) : undefined;
+      const field = viewer.hidden.has(input.sort.field) ? undefined : byName.get(input.sort.field);
       if (
         input.sort.field !== "id" &&
         (!field || field.acceptsJsonArray || ["ALARM", "RRULE", "subform"].includes(field.dataType))
