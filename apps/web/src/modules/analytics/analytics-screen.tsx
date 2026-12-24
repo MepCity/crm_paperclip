@@ -13,10 +13,12 @@ import { Menu, MenuItem, MenuTrigger, SubmenuTrigger } from "@/components/ui/men
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { saveBlob } from "@/lib/save-blob";
 import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { download, type ExportFormat, exportFile } from "@/modules/reports/present";
 import { type Category, inCategory } from "./categories";
 import { ComponentGrid } from "./component-grid";
+import { cardFile } from "./component-picture";
 import { DashboardChooser } from "./dashboard-chooser";
 import { DashboardEditor, type EditorContext, errorKey } from "./dashboard-editor";
 import { dashboardRows } from "./export";
@@ -257,6 +259,21 @@ export function AnalyticsScreen({
           ),
         ),
     );
+
+  async function savePicture(component: DashboardComponent, kind: "png" | "pdf") {
+    const card = document.querySelector<HTMLElement>(
+      `[data-component="${CSS.escape(component.id)}"]`,
+    );
+    if (!card) return;
+    try {
+      const name = componentTitle(component.title, t)
+        .replace(/[\\/:*?"<>|]/g, " ")
+        .trim();
+      saveBlob(await cardFile(card, kind), `${name || component.id}.${kind}`);
+    } catch {
+      setErrorCode("picture");
+    }
+  }
 
   if (mode !== "view")
     return (
@@ -585,6 +602,12 @@ export function AnalyticsScreen({
                   <SubmenuTrigger>
                     <MenuItem>{t("dashboards.card.download")}</MenuItem>
                     <Menu>
+                      <MenuItem onAction={() => void savePicture(component, "png")}>
+                        {t("dashboards.card.image")}
+                      </MenuItem>
+                      <MenuItem onAction={() => void savePicture(component, "pdf")}>
+                        {t("dashboards.card.pdf")}
+                      </MenuItem>
                       <MenuItem onAction={() => void save(component, "xlsx")}>
                         {t("dashboards.card.xlsx")}
                       </MenuItem>

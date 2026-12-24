@@ -60,7 +60,8 @@
     "forbidden": "You are not allowed to do this.",
     "not_found": "This dashboard no longer exists or is not shared with you.",
     "validation": "Check the settings of the component.",
-    "unavailable": "This did not work. Try again."
+    "unavailable": "This did not work. Try again.",
+    "picture": "The picture could not be made in this browser."
   },
   "folder": "Folder",
   "sharing": "Who can see this dashboard",
@@ -88,6 +89,8 @@
     "addToHome": "Add to Home",
     "move": "Move to another dashboard",
     "download": "Download",
+    "image": "Image",
+    "pdf": "PDF",
     "xlsx": "Excel",
     "csv": "CSV",
     "link": "Embed URL",

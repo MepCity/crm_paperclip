@@ -117,6 +117,7 @@ export function GridFrame<T extends GridItem>({
           <section
             key={item.id}
             aria-label={title}
+            data-component={item.id}
             style={
               {
                 "--columns": shown.width,

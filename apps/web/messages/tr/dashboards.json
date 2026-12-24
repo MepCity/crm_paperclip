@@ -60,7 +60,8 @@
     "forbidden": "Bu işlem için yetkiniz yok.",
     "not_found": "Bu pano artık yok veya sizinle paylaşılmıyor.",
     "validation": "Bileşenin ayarlarını kontrol edin.",
-    "unavailable": "İşlem tamamlanamadı. Tekrar deneyin."
+    "unavailable": "İşlem tamamlanamadı. Tekrar deneyin.",
+    "picture": "Görüntü bu tarayıcıda oluşturulamadı."
   },
   "folder": "Klasör",
   "sharing": "Bu panoyu kim görebilir",
@@ -88,6 +89,8 @@
     "addToHome": "Girişe Ekle",
     "move": "Başka bir Panoya taşı",
     "download": "İndir",
+    "image": "Görüntü",
+    "pdf": "PDF",
     "xlsx": "Excel",
     "csv": "CSV",
     "link": "Url ekle",
