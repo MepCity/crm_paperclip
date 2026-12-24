@@ -218,7 +218,12 @@ async function computeMonitor(
   const unit = component.grouping?.unit ?? "month";
   // A long period shows its last twelve months, or the quarters they begin.
   const months = [
-    ...new Set(monthsOf(range).map((day) => periodStart(day, unit, options.fiscalYear))),
+    // The ends count too: a fiscal quarter may begin in the middle of a month.
+    ...new Set(
+      [range.from, ...monthsOf(range), range.to].map((day) =>
+        periodStart(day, unit, options.fiscalYear),
+      ),
+    ),
   ].slice(-12);
   const first = months[0] ?? range.from;
   const shown = { from: range.from > first ? range.from : first, to: range.to };

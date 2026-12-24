@@ -62,8 +62,8 @@ function Told({
   const Icon =
     module === "Accounts" ? Icons.building : module === "Contacts" ? Icons.userRound : Icons.folder;
   return (
-    <span className="inline-flex items-center gap-1">
-      <Icon aria-hidden className="size-3.5 shrink-0 text-text-muted" />
+    <span>
+      <Icon aria-hidden className="-mt-0.5 mr-1 inline size-3.5 text-text-muted" />
       <Link href={shown.link.href ?? "#"} prefetch={false}>
         {shown.link.text}
       </Link>
@@ -163,6 +163,7 @@ function ColumnsDialog({
   onSave(columns: string[]): void;
   onClose(): void;
 }) {
+  const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const { module, name, start, required, standard } = HOME_ACTIVITY_FIELDS[kind];
   const { data } = useModule(module);
@@ -176,6 +177,8 @@ function ColumnsDialog({
       isOpen
       onClose={onClose}
       moduleLabel={display.getModulePlural(module)}
+      title={t("records.actions.manageColumns")}
+      closeLabel={t("common.actions.close")}
       allFields={fields}
       selectedColumns={[...always, ...(chosen ?? standard)].filter((column) =>
         fields.some(({ apiName }) => apiName === column),
