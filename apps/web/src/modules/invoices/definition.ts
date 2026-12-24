@@ -1,5 +1,4 @@
 import { Icons } from "@/components/ui/icon";
-import { english } from "@/i18n/catalogs";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,

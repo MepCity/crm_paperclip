@@ -1,9 +1,7 @@
 import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/records";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
-import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import { lineItemDetailSection } from "@/components/records/line-items";
-import { english } from "@/i18n/catalogs";
 import { isUnpaintedDetailField } from "@/lib/records/detail-hidden-fields";
 import { formatAccountsAddress } from "./accounts/accounts-detail-sections";
 
