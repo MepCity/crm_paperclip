@@ -140,14 +140,16 @@ export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordServ
   coveredRecords(getRecordService(ctx), () => channelAccess(ctx));
 
 /**
- * Ends what teams of deals, territories and projects gave to somebody who was removed from the
- * organization, so that an invitation does not bring it back.
+ * Ends what teams of deals, territories, projects and shared records gave to somebody who was
+ * removed from the organization, so that an invitation does not bring it back.
  */
 export async function leaveRecords(ctx: OrgContext, userId: string): Promise<void> {
-  await createFixtureRecordService(ctx, {
+  const records = createFixtureRecordService(ctx, {
     system: true,
     schema: getCustomizationCoordinator(),
-  }).dealTeams.leave(userId);
+  });
+  await records.dealTeams.leave(userId);
+  await records.sharing.leave(userId);
 }
 
 /** Many-to-many related lists, with the same access rules as the records they join. */

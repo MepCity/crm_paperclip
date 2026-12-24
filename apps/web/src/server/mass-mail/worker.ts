@@ -71,14 +71,18 @@ function refusalOf(error: unknown): MassMailSkip | null {
   return isRefusal(error) || error.code === "record_locked" ? "refused" : null;
 }
 
-async function send(
-  ctx: OrgContext,
-  mail: MassMail,
-  checkpoint: () => Promise<void>,
-): Promise<void> {
+/** The sender as they are now: still a member, allowed to send, with their account and template. */
+async function senderNow(orgId: string, mail: MassMail) {
+  const ctx = await memberContext(orgId, mail.createdBy);
+  if (!ctx) throw new Halt("not_a_member");
+  if (!(await maySend(ctx, mail.module))) throw new Halt("not_allowed");
   const sender = await senderOf(ctx, mail.mailboxId);
   if (!sender) throw new Halt("no_mailbox");
-  const template = await templateOf(ctx, mail);
+  return { ctx, sender, template: await templateOf(ctx, mail) };
+}
+
+async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<void>): Promise<void> {
+  const { ctx, sender, template } = await senderNow(orgId, mail);
   template.bodyHtml = await withWayOut(ctx, template.bodyHtml);
   if (mail.status === "scheduled") {
     if (!(await massMails.begin(mail, ctx.orgId, await audienceOf(ctx, mail)))) return;
@@ -100,8 +104,10 @@ async function send(
   for (;;) {
     const batch = await massMails.waiting(mail, ctx.orgId, BATCH);
     if (!batch.length) return massMails.finish(mail, ctx.orgId);
+    // A long one takes a while: rights that were taken away meanwhile count from the next batch.
+    const now = (await senderNow(orgId, mail)).ctx;
     const verdicts = await sortOut(
-      ctx,
+      now,
       mail.module,
       batch.flatMap(({ recordId }) => (recordId ? [recordId] : [])),
     );
@@ -115,7 +121,7 @@ async function send(
         result = await settle({ skip: "skip" in verdict ? verdict.skip : "not_visible" });
       } else {
         try {
-          const { subject, bodyHtml } = await fillTemplate(ctx, template, recordId);
+          const { subject, bodyHtml } = await fillTemplate(now, template, recordId);
           const body = htmlToPlainText(bodyHtml);
           const key = `mass-${mail.id}-${position}`;
           result = await settle({
@@ -169,10 +175,7 @@ export const massMailHandler = (): JobHandler => ({
     if (String(mail.generation) !== runGeneration) return;
     if (mail.status !== "scheduled" && mail.status !== "sending") return;
     try {
-      const ctx = await memberContext(organizationId, mail.createdBy);
-      if (!ctx) throw new Halt("not_a_member");
-      if (!(await maySend(ctx, mail.module))) throw new Halt("not_allowed");
-      await send(ctx, mail, checkpoint);
+      await send(organizationId, mail, checkpoint);
     } catch (error) {
       if (!(error instanceof Halt)) throw error;
       await massMails.fail(organizationId, mail.id, mail.generation, error.reason);

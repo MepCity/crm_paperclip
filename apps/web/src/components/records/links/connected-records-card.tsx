@@ -16,6 +16,7 @@ import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { recordAllows, useModulePermission, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { LINKS_PAGE_SIZE, useChangeConnections, useConnections } from "./use-record-links";
@@ -59,9 +60,9 @@ export function ConnectedRecordsCard({
   const lastPage = Math.max(1, Math.ceil(total / LINKS_PAGE_SIZE));
   // The last row of a page can be removed here or by somebody else.
   if (connections.data && !connections.isPlaceholderData && page > lastPage) setPage(lastPage);
-  const modules = CONNECTED_MODULES.filter(
-    (name) => permissions?.modules[name]?.view !== false,
-  ).map((name) => ({ name, label: adapter.getModulePlural(name) }));
+  const modules = CONNECTED_MODULES.filter((name) => moduleAllows(permissions, name, "view")).map(
+    (name) => ({ name, label: adapter.getModulePlural(name) }),
+  );
   const wanted = searchKey(search.trim());
   const offered = modules.filter(({ label }) => searchKey(label).includes(wanted));
   const failed = (failure: unknown) =>

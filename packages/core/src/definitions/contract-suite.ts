@@ -252,7 +252,7 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
         name: "Grouped",
         folder: "Sales",
         grouping: [
-          { field: "Lead_Source", direction: "asc" },
+          { field: "Lead_Source", direction: "desc", by: "summary" },
           { field: "Created_Time", direction: "desc", unit: "month" },
         ],
         aggregates: [{ field: "Annual_Revenue", function: "average" }],
@@ -397,6 +397,7 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
       expect(unwrap(await p.reports.chart(context, id))).toEqual(byMonth);
       for (const wrong of [
         { ...chart, grouping: { field: "Nothing", direction: "asc" } },
+        { ...chart, grouping: { field: "Lead_Source", direction: "asc", by: "summary" } },
         { ...chart, grouping: { field: "Created_Time", direction: "asc" } },
         { ...chart, measure: { function: "sum", field: "Last_Name" } },
         { ...chart, limit: 0 },
@@ -438,6 +439,7 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
         { ...reportInput, criteria: { groupOperator: "and", group: [null] } },
         { ...reportInput, grouping: ["Last_Name"] },
         { ...reportInput, grouping: [{ field: "Unknown_Field", direction: "asc" }] },
+        { ...reportInput, grouping: [{ field: "Lead_Source", direction: "asc", by: "name" }] },
         { ...reportInput, grouping: [{ field: "Created_Time", direction: "asc" }] },
         { ...reportInput, grouping: [{ field: "Last_Name", direction: "asc", unit: "month" }] },
         {

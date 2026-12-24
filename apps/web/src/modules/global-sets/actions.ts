@@ -8,7 +8,7 @@ import type {
   ValueImpact,
 } from "@crm/core/records/global-set-service";
 import { revalidatePath } from "next/cache";
-import { requireActionPermission } from "@/lib/access/action-guard";
+import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { getGlobalSetService } from "@/lib/customization";
@@ -82,11 +82,9 @@ export async function loadJoinImpact(
   fieldId: string,
   id: string,
 ): Promise<Answer<ValueImpact[]>> {
+  declareActionExempt("memberOnly", "The service asks who sets up this module.");
   const ctx = await requireOrgContext(orgSlug);
-  return read(async () => {
-    await requireActionPermission(ctx, ACCESS);
-    return getGlobalSetService(ctx).joinImpact(module, fieldId, id);
-  });
+  return read(() => getGlobalSetService(ctx).joinImpact(module, fieldId, id));
 }
 
 export async function saveGlobalSet(

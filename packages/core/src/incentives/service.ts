@@ -2,6 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
 import { catalogueNameOf } from "../access/catalogue";
 import { can, fieldAccess } from "../access/evaluate";
+import { closedSetups } from "../access/team-setup";
 import type { AccessSnapshot } from "../access/types";
 import { adminPermitted } from "../access-gate";
 import { iso, isUuid, pgCode, rowsOf } from "../approvals/shared";
@@ -995,6 +996,14 @@ export class Incentives {
 
   // ---- Plans
 
+  /** A plan reads its module as the system, so one over a team module is for who sets that up. */
+  private async assertPlanOpen(ctx: OrgContext, id: string): Promise<void> {
+    const closed = await closedSetups(ctx);
+    if (!closed.size) return;
+    const [plan] = await withOrg(ctx, (tx) => plansIn(tx, ctx.orgId, requireId(id)));
+    if (plan && closed.has(plan.event.module)) throw new NotFoundError();
+  }
+
   private async fieldsOf(ctx: OrgContext, module: string): Promise<readonly FieldDefinition[]> {
     const store = await recordStoreOf(ctx);
     if (!store.modules.has(module) || store.made.get(module)?.deletedTime) return [];
@@ -1007,8 +1016,10 @@ export class Incentives {
       plans: await plansIn(tx, ctx.orgId),
       ...(await clockOf(tx, ctx.orgId, this.now())),
     }));
+    const closed = await closedSetups(ctx);
+    const open = plans.filter((plan) => !closed.has(plan.event.module));
     return Promise.all(
-      plans.map(async (plan) => {
+      open.map(async (plan) => {
         const known = new Set((await this.fieldsOf(ctx, plan.event.module)).map((f) => f.apiName));
         return {
           id: plan.id,
@@ -1055,6 +1066,7 @@ export class Incentives {
   async plan(ctx: OrgContext, id: string): Promise<PlanView & { history: HistoryLine[] }> {
     await this.requireManager(ctx);
     requireId(id);
+    await this.assertPlanOpen(ctx, id);
     const nameOf = await this.names(ctx);
     return withOrg(ctx, async (tx) => {
       const [plan] = await plansIn(tx, ctx.orgId, id);
@@ -1085,11 +1097,12 @@ export class Incentives {
     await this.requireManager(ctx);
     const access = await getAccessSnapshot(ctx);
     const store = await recordStoreOf(ctx);
+    const closed = await closedSetups(ctx);
     const modules: PlanModule[] = [];
     for (const module of store.modules.keys()) {
       const catalogue = catalogueNameOf(module);
       if (!STANDARD_MODULES.includes(module) && !isMadeModule(module)) continue;
-      if (!can(access, catalogue, "view")) continue;
+      if (closed.has(module) || !can(access, catalogue, "view")) continue;
       const fields = (await this.fieldsOf(ctx, module)).filter(
         (field) => fieldAccess(access, catalogue, field.apiName) !== "hidden",
       );
@@ -1145,6 +1158,7 @@ export class Incentives {
     );
     if (!STANDARD_MODULES.includes(event.module) && !isMadeModule(event.module))
       return { event: ["module"] };
+    if ((await closedSetups(ctx)).has(event.module)) return { event: ["module"] };
     if (!fields.size) return { event: ["module"] };
     const found: Partial<Record<PlanStep, string[]>> = {};
     const fits = (name: string | null, test: (field: FieldDefinition) => boolean) => {
@@ -1183,6 +1197,7 @@ export class Incentives {
   ): Promise<string> {
     await this.requireManager(ctx);
     const input: PlanInput = parseInput(planInputSchema, raw);
+    if (id) await this.assertPlanOpen(ctx, id);
     refuse(await this.fieldProblems(ctx, input));
     const saved = await this.unique(() =>
       withOrg(ctx, async (tx) => {
@@ -1275,6 +1290,7 @@ export class Incentives {
   ): Promise<{ overlaps: string[] }> {
     await this.requireManager(ctx);
     requireId(id);
+    await this.assertPlanOpen(ctx, id);
     const { home } = await readCurrencies(ctx);
     const [draft] = await withOrg(ctx, (tx) => plansIn(tx, ctx.orgId, id));
     if (!draft) throw new NotFoundError();
@@ -1313,6 +1329,7 @@ export class Incentives {
   async endPlan(ctx: OrgContext, id: string): Promise<void> {
     await this.requireManager(ctx);
     requireId(id);
+    await this.assertPlanOpen(ctx, id);
     await withOrg(ctx, async (tx) => {
       await lockPlan(tx, id);
       const [plan] = await plansIn(tx, ctx.orgId, id);
@@ -1331,6 +1348,7 @@ export class Incentives {
   async removePlan(ctx: OrgContext, id: string): Promise<string> {
     await this.requireManager(ctx);
     requireId(id);
+    await this.assertPlanOpen(ctx, id);
     return withOrg(ctx, async (tx) => {
       const [row] = rowsOf(
         await tx.execute(sql`DELETE FROM incentive_plans WHERE organization_id = ${ctx.orgId}

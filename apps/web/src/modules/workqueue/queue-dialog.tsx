@@ -28,6 +28,7 @@ import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { builtInViewLabel } from "@/i18n/record-labels";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { usePermissions } from "@/lib/access/permissions";
 import { useModule, useUsers, useViews } from "@/lib/api/client/hooks";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
@@ -85,7 +86,7 @@ export function QueueDialog({
   const users = useUsers();
 
   const modules = useModuleScreens()
-    .filter((screen) => permissions?.modules[screen.apiName]?.view !== false)
+    .filter((screen) => moduleAllows(permissions, screen.apiName, "view"))
     .map((screen) => ({
       id: screen.apiName,
       label: display.getModulePlural(screen.apiName, screen.pluralLabel),
@@ -369,8 +370,8 @@ function SuggestedQueues({
   const permissions = usePermissions();
   const saving = useSaving();
   const [chosen, setChosen] = useState<readonly string[]>([]);
-  const offered = suggestedQueues.filter(
-    ({ basis }) => permissions?.modules[basis.module]?.view !== false,
+  const offered = suggestedQueues.filter(({ basis }) =>
+    moduleAllows(permissions, basis.module, "view"),
   );
   return (
     <QueueWindow

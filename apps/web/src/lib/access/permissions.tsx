@@ -2,6 +2,7 @@
 
 import type { ClientPermissions } from "@crm/core/access";
 import { createContext, type ReactNode, useContext } from "react";
+import { type ModuleFlag, moduleAllows } from "./module-allows";
 
 export type { ClientPermissions };
 
@@ -22,14 +23,10 @@ export function usePermissions(): ClientPermissions | null {
   return useContext(PermissionsContext);
 }
 
-type ModuleFlag = keyof ClientPermissions["modules"][string];
-
-/** Module-level flag. Outside a provider, or for a module the payload does not list, allowed. */
+/** Module-level flag, as `moduleAllows` answers it. */
 export function useModulePermission(module: string | undefined, flag: ModuleFlag): boolean {
   const permissions = usePermissions();
-  if (!permissions || !module) return true;
-  const entry = permissions.modules[module];
-  return entry ? entry[flag] : true;
+  return !module || moduleAllows(permissions, module, flag);
 }
 
 /** Record-level access returned by the server as `$access`. Absent = no extra restriction. */
@@ -58,4 +55,11 @@ export function useAdminPermission(key: keyof ClientPermissions["admin"]): boole
 export function useToolPermission(key: keyof ClientPermissions["tools"]): boolean {
   const permissions = usePermissions();
   return permissions ? permissions.tools[key] : true;
+}
+
+/** Whether the setup of a module opens: in a team module only its administrators change it. */
+export function configuresModule(permissions: ClientPermissions | null, module: string): boolean {
+  if (!permissions || permissions.profile.kind === "administrator") return true;
+  const team = permissions.teamModules?.[module];
+  return team ? team.profile === "administrator" : permissions.admin.moduleCustomization;
 }

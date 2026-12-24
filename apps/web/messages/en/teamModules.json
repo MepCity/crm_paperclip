@@ -1,0 +1,294 @@
+{
+  "new": "New Team Module",
+  "newOrganization": "New Organization Module",
+  "title": "Create Team Module",
+  "intro": "A team module is only for the people you add to it. You become its administrator.",
+  "templates": {
+    "title": "Start with",
+    "help": "A template fills in names and fields. You can change all of them before the module is created.",
+    "scratch": {
+      "name": "From scratch",
+      "description": "Begin with the fields every module has."
+    },
+    "leave": {
+      "name": "Leave Requests",
+      "description": "Who is away, when, and whether it is approved.",
+      "singular": "Leave Request",
+      "plural": "Leave Requests",
+      "fields": {
+        "kind": "Leave Type",
+        "start": "Start Date",
+        "end": "End Date",
+        "days": "Number of Days",
+        "status": "Status",
+        "reason": "Reason"
+      },
+      "options": {
+        "kind": "Annual | Sick | Unpaid | Other",
+        "status": "Waiting | Approved | Rejected"
+      }
+    },
+    "purchase": {
+      "name": "Purchase Requests",
+      "description": "What a team needs, what it costs and how urgent it is.",
+      "singular": "Purchase Request",
+      "plural": "Purchase Requests",
+      "fields": {
+        "item": "Item",
+        "quantity": "Quantity",
+        "cost": "Estimated Cost",
+        "needed": "Needed By",
+        "priority": "Priority",
+        "status": "Status",
+        "reason": "Reason"
+      },
+      "options": {
+        "priority": "Low | Normal | High",
+        "status": "Waiting | Approved | Ordered | Received | Rejected"
+      }
+    },
+    "support": {
+      "name": "IT Requests",
+      "description": "Problems and wishes about computers, accounts and software.",
+      "singular": "IT Request",
+      "plural": "IT Requests",
+      "fields": {
+        "category": "Category",
+        "priority": "Priority",
+        "status": "Status",
+        "due": "Due Date",
+        "description": "Description"
+      },
+      "options": {
+        "category": "Hardware | Software | Account | Network | Other",
+        "priority": "Low | Normal | High",
+        "status": "New | In Progress | Waiting | Done"
+      }
+    },
+    "event": {
+      "name": "Events",
+      "description": "Plans, dates and budgets of events.",
+      "singular": "Event Plan",
+      "plural": "Event Plans",
+      "fields": {
+        "kind": "Event Type",
+        "start": "Starts",
+        "end": "Ends",
+        "place": "Place",
+        "budget": "Budget",
+        "guests": "Expected Guests",
+        "status": "Status",
+        "notes": "Details"
+      },
+      "options": {
+        "kind": "Fair | Seminar | Webinar | Dinner | Other",
+        "status": "Idea | Planned | Held | Cancelled"
+      }
+    },
+    "content": {
+      "name": "Content Calendar",
+      "description": "What is published where, and who works on it.",
+      "singular": "Content Item",
+      "plural": "Content Calendar",
+      "fields": {
+        "channel": "Channel",
+        "publish": "Publish Date",
+        "status": "Status",
+        "link": "Link",
+        "brief": "Brief"
+      },
+      "options": {
+        "channel": "Blog | Email | Social Media | Video",
+        "status": "Idea | Writing | Review | Published"
+      }
+    },
+    "candidate": {
+      "name": "Candidates",
+      "description": "Applicants for open positions and where they stand.",
+      "singular": "Candidate",
+      "plural": "Candidates",
+      "fields": {
+        "position": "Position",
+        "phone": "Phone",
+        "source": "Source",
+        "interview": "Interview",
+        "stage": "Stage",
+        "notes": "Impressions"
+      },
+      "options": {
+        "source": "Website | Referral | Agency | Other",
+        "stage": "Applied | Interview | Offer | Hired | Rejected"
+      }
+    }
+  },
+  "steps": {
+    "template": "Template",
+    "module": "Module"
+  },
+  "next": "Next",
+  "back": "Back",
+  "create": "Create",
+  "creating": "Creating…",
+  "failed": "The module could not be created. Try again.",
+  "names": "Names",
+  "fieldList": {
+    "title": "Fields",
+    "help": "The module also has a name, an owner, an email address and the times and authors of changes. More kinds of fields, lookups among them, can be added after the module is created.",
+    "none": "No additional fields.",
+    "add": "Add Field",
+    "name": "Name of field {number}",
+    "kind": "Type of {name}",
+    "options": "Options of {name}, one per line",
+    "required": "Required",
+    "remove": "Remove {name}",
+    "full": "At most {max} fields here. Add more after the module is created.",
+    "untitled": "field {number}"
+  },
+  "place": {
+    "title": "Place in the menu",
+    "teamspace": "Teamspace",
+    "folder": "Folder",
+    "noFolder": "Without a folder",
+    "help": "Only people of this teamspace can use the module. A module stays in its teamspace."
+  },
+  "profiles": {
+    "title": "Manage Profiles",
+    "help": "These profiles count only in this module. What somebody's profile in the organization says about it does not matter here.",
+    "choose": "Profile",
+    "names": {
+      "administrator": "Administrator",
+      "manager": "Manager",
+      "member": "Member",
+      "participant": "Participant",
+      "requester": "Requester"
+    },
+    "about": {
+      "administrator": "Has every right over the records, changes the module and decides who uses it.",
+      "manager": "Works with all records of the module.",
+      "member": "Sees all records; edits and deletes only their own.",
+      "participant": "Sees and changes only their own records.",
+      "requester": "Does not see the module. Makes requests and follows them under \"My Requests\"."
+    },
+    "actions": "Actions",
+    "fixed": "Always",
+    "action": {
+      "view": "View records",
+      "create": "Create",
+      "edit": "Edit",
+      "delete": "Delete",
+      "import": "Import",
+      "export": "Export",
+      "massUpdate": "Mass update",
+      "massDelete": "Mass delete",
+      "changeOwner": "Change owner",
+      "findAndMerge": "Find and merge duplicates",
+      "printView": "Print",
+      "sendEmail": "Send email",
+      "lock": "Lock and unlock records",
+      "notesView": "See notes",
+      "notesCreate": "Add notes",
+      "notesEdit": "Edit notes",
+      "notesDelete": "Delete notes",
+      "attachmentsView": "See attachments",
+      "attachmentsCreate": "Add attachments",
+      "attachmentsDelete": "Delete attachments"
+    },
+    "groups": {
+      "records": "Records",
+      "notes": "Notes",
+      "attachments": "Attachments"
+    },
+    "childHelp": "Notes and attachments are off for everybody until you turn them on.",
+    "fields": "Fields",
+    "fieldsAdministrator": "Administrators read and change every field.",
+    "field": "Field",
+    "access": "Access to {field}",
+    "accessHead": "Access",
+    "readWrite": "Read and write",
+    "readOnly": "Read only",
+    "hidden": "Hidden",
+    "requiredField": "Required, so it stays open",
+    "saved": "The profile is saved.",
+    "leave": "Save or discard your changes before choosing another profile.",
+    "discard": "Discard"
+  },
+  "users": {
+    "title": "Manage User Access",
+    "help": "Only the people listed here use the module, besides the administrators of the organization.",
+    "count": "{users} of {maxUsers} users, {administrators} of {maxAdministrators} administrators",
+    "add": "Add Users",
+    "choose": "Choose users",
+    "profile": "Profile",
+    "addButton": "Add",
+    "outside": "Not in the teamspace",
+    "outsideHelp": "People outside the teamspace can only be requesters.",
+    "lost": "Not in the teamspace, so the module does not open",
+    "allAdded": "Everybody is already in this module.",
+    "user": "User",
+    "email": "Email",
+    "profileOf": "Profile of {name}",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "removeTitle": "Remove from the module?",
+    "removeText": "{name} loses the module at once. The records they own stay.",
+    "search": "Search users",
+    "none": "No users found."
+  },
+  "requests": {
+    "title": "My Requests",
+    "intro": "Requests you made in modules of other teams. You see only your own.",
+    "new": "New {module}",
+    "none": "You have not made a request here yet.",
+    "noModules": "No team has given you a place for requests.",
+    "closed": "New requests are closed here.",
+    "created": "Created",
+    "changed": "Last Change",
+    "owner": "Owner",
+    "send": "Send Request",
+    "sending": "Sending…",
+    "back": "Back to My Requests",
+    "failed": "The request could not be sent. Try again.",
+    "more": "Show more",
+    "unsupported": "These fields can only be filled in by the team: {fields}"
+  },
+  "menu": {
+    "module": "Settings of {name}",
+    "teamspace": "Actions of teamspace {name}",
+    "folder": "Add to folder {name}",
+    "groups": {
+      "access": "Access",
+      "shape": "Module",
+      "interface": "Interface",
+      "rules": "Rules",
+      "automation": "Automation"
+    },
+    "profiles": "Manage Profiles",
+    "users": "Manage User Access",
+    "fields": "Fields",
+    "layouts": "Layouts",
+    "buttons": "Buttons",
+    "canvas": "Canvas",
+    "wizards": "Wizards",
+    "webforms": "Web Forms",
+    "layoutRules": "Layout Rules",
+    "validationRules": "Validation Rules",
+    "clientScripts": "Client Script",
+    "workflowRules": "Workflow Rules",
+    "assignmentRules": "Assignment Rules",
+    "blueprint": "Blueprint",
+    "approvals": "Approval Processes",
+    "connected": "Connected Workflow",
+    "newTeamspace": "New Teamspace",
+    "createFolder": "Create Folder",
+    "addModule": "Add Module",
+    "manageTeamspaces": "Manage CRM Teamspaces"
+  },
+  "newConfigurations": "New Configurations",
+  "list": {
+    "filter": "Kind of module",
+    "all": "All modules",
+    "organization": "Organization modules",
+    "team": "Team modules",
+    "members": "Users of the module"
+  }
+}

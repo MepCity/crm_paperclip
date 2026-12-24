@@ -142,7 +142,7 @@ async function deal(name: string, Amount: number | null, Stage: string) {
 describe("report list", () => {
   it("lists the ready-made reports without invented people or dates, in the user's language", async () => {
     await openList();
-    expect(listed()).toHaveLength(46);
+    expect(listed()).toHaveLength(56);
     const row = screen.getByRole("row", { name: /Weekly outreach overview/ });
     expect(within(row).getAllByRole("cell").at(-1)?.textContent).toBe("-");
     await openList("tr");
@@ -234,7 +234,7 @@ describe("report list", () => {
     await openList();
     expect(screen.queryByRole("button", { name: "Create Report" })).toBeNull();
     // Reports on a module the profile cannot view are not even named, also as a related module.
-    expect(listed()).toHaveLength(39);
+    expect(listed()).toHaveLength(48);
     expect(listed()).not.toContain("Campaign revenue");
     const [stored] = (await backend()
       .ports.reports.list(backend().context())
@@ -262,7 +262,7 @@ describe("report list", () => {
     );
     expect(screen.getByRole("alert").textContent).toBe("Reports could not be loaded.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(listed()).toHaveLength(46));
+    await waitFor(() => expect(listed()).toHaveLength(56));
   });
 });
 
@@ -339,11 +339,17 @@ describe("report builder", () => {
     );
     const quarter = await screen.findByRole("combobox", { name: "Group level 2 period" });
     expect(quarter).toHaveProperty("value", "quarter");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Group level 1 order" }),
+      "Highest summary first",
+    );
     await user.click(screen.getByRole("button", { name: "Remove group level 2" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => {
       const now = await backend().ports.reports.get(backend().context(), saved.value[0]?.id ?? "");
-      expect(now.ok && now.value.grouping).toEqual([{ field: "Stage", direction: "asc" }]);
+      expect(now.ok && now.value.grouping).toEqual([
+        { field: "Stage", direction: "desc", by: "summary" },
+      ]);
     });
   });
 

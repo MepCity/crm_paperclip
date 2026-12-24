@@ -2,6 +2,7 @@ import { NotFoundError, ValidationError } from "../errors";
 import { findsText } from "../text";
 import type { Criteria, FieldDefinition, FieldValue, RecordData, SortSpec } from "./contract";
 import { isJsonObject } from "./json";
+import { isMadeModule } from "./made-modules";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS, PARTNER_FIELD } from "./partners";
 
 /**
@@ -147,8 +148,10 @@ interface Bindings {
   readonly partner: boolean;
 }
 
+/** Modules of the organization's own, those of a team among them, stay out of every portal. */
 const mayRead = (module: string, record: RecordData, bindings: Bindings): boolean =>
-  !bindings.partner || ownedByPartner(module, record, bindings.partnerCompany);
+  !isMadeModule(module) &&
+  (!bindings.partner || ownedByPartner(module, record, bindings.partnerCompany));
 
 /** `A` is read from `C`'s current row inside the same evaluation, never from the session. */
 function bind(
