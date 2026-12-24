@@ -28,7 +28,7 @@ test("leads are filtered by e-mails and cadences, and a view keeps a condition o
     Note_Content: "Call in spring",
   });
   await page.reload();
-  const panel = page.getByRole("complementary", { name: "Filter Leads by" });
+  const panel = page.locator(".module-list-page");
   const rows = page.getByRole("table", { name: "Records" }).locator("tbody tr");
   await expect(rows.first()).toBeVisible();
 
@@ -50,10 +50,12 @@ test("leads are filtered by e-mails and cadences, and a view keeps a condition o
   await dialog.getByRole("button", { name: "+ Add related module" }).click();
   await dialog.getByLabel("Related module 1").selectOption("Notes");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText("With a note");
+  // The sample data has one lead with notes of its own.
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "With a note" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "Sample 001 Lead 001" })).toHaveCount(1);
   await page.reload();
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(2);
 });
 
 test("a dashboard is narrowed as a whole, put in order and shown alone", async ({ page }) => {
