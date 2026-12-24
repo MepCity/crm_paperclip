@@ -28,7 +28,7 @@ import { isValidTimeZone } from "../format";
 import { leaveMail, type MailLeft, waitingMailCounts } from "../mail/leave";
 import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
-import { personalFormatOf, userNameFor } from "./personal-settings";
+import { namesOf, personalFormatOf, userNameFor } from "./personal-settings";
 import { assertNotSandbox, sandboxDoor } from "./sandbox";
 import type {
   Invitation,
@@ -581,6 +581,7 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
     const nameOf = userNameFor(ctx.format);
     return rows.map(({ profile, ...row }) => ({
       ...row,
+      ...namesOf({ name: row.name, profile }),
       name: nameOf({ name: row.name, profile }),
       role: row.role as OrgRole,
     }));

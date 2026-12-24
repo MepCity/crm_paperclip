@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import {
   createAdminResetToken,
   type OrgContext,
@@ -277,6 +278,32 @@ it("carries no secret into the copy and sends nothing out of it", async () => {
   await expect(
     callConnection(inside, { connection: "Any", url: "https://api.example.com/" }),
   ).rejects.toMatchObject({ messageKey: "sandboxOnly" });
+});
+
+it("has what every organization starts with only once, as production does", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const ready = (orgId: string) =>
+    rows(
+      orgId,
+      `SELECT id FROM email_templates WHERE organization_id = $1
+       UNION ALL SELECT id FROM workflow_rules WHERE organization_id = $1`,
+      [orgId],
+    );
+  expect(await ready(ctx.orgId)).toHaveLength(2);
+  expect(await ready(inside.orgId)).toEqual(await ready(ctx.orgId));
+  expect((await sandboxChanges(ctx, sandbox.id)).changes).toEqual([]);
+  // PathFinder stays in production, also when older organizations are given theirs.
+  const file = "../../../../../packages/db/migrations/0347_path_finder_for_all.sql";
+  const owner = createDb(process.env.DATABASE_URL ?? "");
+  await owner.$client
+    .query(await readFile(new URL(file, import.meta.url), "utf8"))
+    .finally(() => closeDb(owner));
+  const finders = "SELECT id FROM path_finders WHERE organization_id = $1";
+  expect(await rows(ctx.orgId, finders, [ctx.orgId])).toHaveLength(1);
+  expect(await rows(inside.orgId, finders, [inside.orgId])).toEqual([]);
 });
 
 it("deploys chosen changes with what they need, and puts secrets back", async () => {

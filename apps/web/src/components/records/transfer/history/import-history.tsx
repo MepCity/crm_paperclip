@@ -85,8 +85,8 @@ export function ImportHistory({
       </div>
       {tab === "import" ? (
         <div role="tabpanel" className="p-6">
-          <h2 className="text-xl font-semibold">{t("records.utilities.moveTitle")}</h2>
-          <p className="mt-2 max-w-3xl text-text-muted">{t("records.utilities.moveText")}</p>
+          <h2 className="sr-only">{t("records.utilities.moveTitle")}</h2>
+          <p className="max-w-3xl text-text-muted">{t("records.utilities.moveText")}</p>
           <h3 className="mt-6 mb-3 font-semibold">{t("records.utilities.moveFrom")}</h3>
           {/* Moving straight out of another CRM needs an account there; a file from any does not. */}
           <button

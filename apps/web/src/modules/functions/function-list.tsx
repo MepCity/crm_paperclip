@@ -210,7 +210,7 @@ export function FunctionList({
   return (
     <section aria-label={t("functions.title")} className={panelClass}>
       <PageTabs orgSlug={orgSlug} page="functions" current="list" />
-      <PageHead title={t("functions.title")} intro={t("functions.intro")}>
+      <PageHead hideTitle title={t("functions.title")} intro={t("functions.intro")}>
         <Button onPress={() => setCreating(true)}>{t("functions.create")}</Button>
       </PageHead>
       <Refusal result={result} />

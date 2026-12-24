@@ -27,6 +27,7 @@ import {
   definitionInputSchema,
   enabledAtFirst,
   type ICON_TYPES,
+  isOurs,
   namespaceOf,
   raisedSignalSchema,
   SIGNAL_LIMITS,
@@ -86,14 +87,18 @@ const definitionsIn = async (tx: Transaction, orgId: string) =>
       WHERE organization_id = ${orgId} ORDER BY lower(service), created_at, id`),
   ).map(definitionRow);
 
-async function settingsIn(tx: Transaction, orgId: string) {
+async function storedSettings(tx: Transaction, orgId: string) {
   const rows = rowsOf(
     await tx.execute(
       sql`SELECT source, enabled, also_notify FROM signal_settings WHERE organization_id = ${orgId}`,
     ),
   );
-  const stored = new Map(rows.map((row) => [String(row.source), row]));
-  return (source: SignalSource): SignalSetting => {
+  return new Map(rows.map((row) => [String(row.source), row]));
+}
+
+const settingsFrom =
+  (stored: ReadonlyMap<string, Row>) =>
+  (source: SignalSource): SignalSetting => {
     const row = stored.get(source);
     return {
       source,
@@ -101,7 +106,9 @@ async function settingsIn(tx: Transaction, orgId: string) {
       alsoNotify: (row?.also_notify ?? []) as SignalRecipient[],
     };
   };
-}
+
+const settingsIn = async (tx: Transaction, orgId: string) =>
+  settingsFrom(await storedSettings(tx, orgId));
 
 /** Refuses anything but a small picture that a browser only shows. */
 function checkedIcon(icon: string): string {
@@ -145,14 +152,19 @@ export class Signals {
 
   // --- settings ----------------------------------------------------------------------------
 
-  settings(
-    ctx: OrgContext,
-  ): Promise<{ settings: SignalSetting[]; definitions: SignalDefinition[] }> {
+  settings(ctx: OrgContext): Promise<{
+    settings: SignalSetting[];
+    definitions: SignalDefinition[];
+    /** Signals only we have that this organization has had on, whether they are on now or not. */
+    ours: SignalSource[];
+  }> {
     return this.managed(ctx, async (tx) => {
       const definitions = await definitionsIn(tx, ctx.orgId);
-      const setting = await settingsIn(tx, ctx.orgId);
+      const stored = await storedSettings(tx, ctx.orgId);
+      const setting = settingsFrom(stored);
       return {
         definitions,
+        ours: BUILT_IN_SIGNALS.filter((source) => isOurs(source) && stored.has(source)),
         settings: [...BUILT_IN_SIGNALS, ...definitions.map(({ id }) => customKey(id))].map(setting),
       };
     });
@@ -309,13 +321,17 @@ export class Signals {
     });
   }
 
+  /** A signal that is off now is not among the choices: the wish for it waits until it is on again. */
   async saveMuted(ctx: OrgContext, muted: readonly string[]): Promise<SignalChoice[]> {
     await withOrg(ctx, async (tx) => {
       const known = new Set<string>([
         ...BUILT_IN_SIGNALS,
         ...(await definitionsIn(tx, ctx.orgId)).map(({ id }) => customKey(id)),
       ]);
-      const kept = [...new Set(muted)].filter((source) => known.has(source));
+      const setting = await settingsIn(tx, ctx.orgId);
+      const before = (await mutedIn(tx, ctx.orgId, [ctx.userId])).get(ctx.userId) ?? new Set();
+      const off = [...before].filter((source) => !setting(source as SignalSource).enabled);
+      const kept = [...new Set([...muted, ...off])].filter((source) => known.has(source));
       await tx.execute(sql`INSERT INTO signal_preferences (organization_id, user_id, muted)
         VALUES (${ctx.orgId}, ${ctx.userId}, ${sql.param(kept)})
         ON CONFLICT (organization_id, user_id) DO UPDATE SET muted = EXCLUDED.muted`);

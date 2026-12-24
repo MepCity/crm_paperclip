@@ -825,6 +825,7 @@
     "unset": "Business hours are not set yet. The values below are a suggestion until you save them."
   },
   "holidays": {
+    "title": "Holiday Details",
     "help": "Holidays show as days off in every calendar, and business days in workflow rules skip them.",
     "date": "Date",
     "name": "Holiday",
@@ -879,7 +880,7 @@
     "deletesConfirm": "Save and Delete"
   },
   "hierarchy": {
-    "choose": "The hierarchy that decides whose records people in your organization see",
+    "choose": "Choose the hierarchy you prefer for your organization.",
     "roles": "Role Hierarchy",
     "reporting": "Reporting Hierarchy",
     "rolesHelp": "Everybody sees the records of the people in the roles below their own.",

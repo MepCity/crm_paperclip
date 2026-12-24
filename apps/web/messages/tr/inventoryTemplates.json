@@ -260,6 +260,7 @@
       "too_large": "Dosya çok büyük. Daha az kayıt veya daha küçük görüntüler seçin.",
       "not_allowed": "Bunun için gereken izniniz artık yok veya şablon silinmiş.",
       "failed": "Belge oluşturulamadı. Yeniden deneyin."
-    }
+    },
+    "lastUsed": "Son Kullanılan"
   }
 }

@@ -69,7 +69,6 @@ export function HierarchyScreen({
         <h2 className="text-xl font-semibold text-text">{copy("Hierarchy Preference")}</h2>
         <RadioGroup
           label={t("settings.hierarchy.choose")}
-          description={t(`settings.hierarchy.${kind}Help`)}
           value={kind}
           isDisabled={!administrator}
           onChange={(value) => {
@@ -79,6 +78,7 @@ export function HierarchyScreen({
           options={(["roles", "reporting"] as const).map((value) => ({
             value,
             label: t(`settings.hierarchy.${value}`),
+            description: t(`settings.hierarchy.${value}Help`),
           }))}
         />
         {kind === "reporting" && (

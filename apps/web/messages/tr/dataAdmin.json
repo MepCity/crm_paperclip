@@ -455,6 +455,6 @@
     "cancelled": "İptal edildi",
     "expired": "Süresi doldu",
     "numbers": "{written} öğe yazıldı, {deleted} öğe silindi",
-    "empty": "Henüz bir şey gönderilmedi veya alınmadı."
+    "empty": "Kopya Özelleştirme geçmişi bulunamadı"
   }
 }

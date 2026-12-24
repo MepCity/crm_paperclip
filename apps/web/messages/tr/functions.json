@@ -167,7 +167,14 @@
   "usesNone": "Hiçbir program, iş akışı kuralı, kayıtlı eylem, devre veya düğme kullanmıyor.",
   "usesHint": "İşlev kullanıldığı sürece kategorisi değiştirilemez.",
   "failuresEmpty": "Başarısız çalıştırma yok.",
-  "failuresIntro": "Tüm işlevlerin en yeni başarısız çalıştırmaları.",
+  "failuresIntro": "Yürütülemeyen işlevler burada listelenir. Ada, modüle veya nedene göre arayabilirsiniz.",
+  "failuresSearch": "Hatalarda ara",
+  "failuresFilter": "Filtre",
+  "failuresNoMatch": "Eşleşen hata yok.",
+  "failuresCut": "Yalnızca en yeni {count} hata listelenir ve aranır.",
+  "entity": "Varlık",
+  "failedAt": "Başarısız Olduğu Zaman",
+  "failedReason": "Neden",
   "function": "İşlev",
   "problemLabel": "Sorun",
   "problem": {
@@ -275,7 +282,6 @@
     "saved": "Program kaydedildi.",
     "deleteTitle": "Program silinsin mi?",
     "deleteText": "\"{name}\" artık çalışmaz. Yaptığı çalıştırmalar işlevin geçmişinde kalır.",
-    "failuresIntro": "Programların en yeni başarısız çalıştırmaları.",
     "schedule": "Program",
     "history": "Çalıştırmalar",
     "historyEmpty": "Program henüz çalışmadı.",
@@ -285,7 +291,11 @@
       "custom_week": "{count, plural, one {Her hafta} other {# haftada bir}}",
       "custom_month": "{count, plural, one {Her ay} other {# ayda bir}}",
       "custom_year": "{count, plural, one {Her yıl} other {# yılda bir}}"
-    }
+    },
+    "allSchedules": "Tüm Zamanlamalar",
+    "allDays": "Tüm günler",
+    "runAt": "Yürütme Zamanı",
+    "answer": "Yanıt Mesajı"
   },
   "analysis": {
     "title": "Analiz",

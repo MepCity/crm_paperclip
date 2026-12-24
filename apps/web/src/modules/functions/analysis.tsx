@@ -40,7 +40,7 @@ export function FunctionAnalysis({ orgSlug, usage }: { orgSlug: string; usage: F
   return (
     <section aria-label={t("functions.analysis.title")} className={panelClass}>
       <PageTabs orgSlug={orgSlug} page="functions" current="analysis" />
-      <h2 className="text-xl font-semibold text-text">{t("functions.analysis.title")}</h2>
+      <h2 className="sr-only">{t("functions.analysis.title")}</h2>
       <p className="max-w-3xl text-md text-text-muted">
         {t("functions.analysis.intro", { days: FUNCTION_KEEP_DAYS })}
       </p>

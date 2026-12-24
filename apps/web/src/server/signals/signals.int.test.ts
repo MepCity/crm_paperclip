@@ -212,6 +212,33 @@ it("follows the settings of the administrator and the wishes of each person", as
   expect(mine.map(({ source }) => source)).toEqual(["call_missed"]);
 });
 
+it("keeps a signal of our own at hand once it was on", async () => {
+  const { ctx, turn } = await setup();
+  const ours = async () => (await getSignals().settings(ctx)).ours;
+  expect(await ours()).not.toContain("webform_submitted");
+  await turn("webform_submitted", true);
+  await turn("webform_submitted", false);
+  expect(await ours()).toContain("webform_submitted");
+  const [again] = await turn("webform_submitted", true);
+  expect(again).toMatchObject({ before: { enabled: false }, after: { enabled: true } });
+});
+
+it("keeps the wish of each person for a signal while it is off", async () => {
+  const { member, turn } = await setup();
+  const mutedOf = async () =>
+    (await getSignals().choices(member)).flatMap(({ source, muted }) => (muted ? [source] : []));
+  await turn("portal_added", true);
+  await getSignals().saveMuted(member, ["portal_added"]);
+  await turn("portal_added", false);
+  // The page sends only the signals that it lists.
+  await getSignals().saveMuted(member, ["call_missed"]);
+  expect(await mutedOf()).toEqual(["call_missed"]);
+  await turn("portal_added", true);
+  expect((await mutedOf()).sort()).toEqual(["call_missed", "portal_added"]);
+  await getSignals().saveMuted(member, []);
+  expect(await mutedOf()).toEqual([]);
+});
+
 const post = (admin: { headers: Headers }, ctx: OrgContext, signals: unknown) => {
   const headers = new Headers(admin.headers);
   headers.set("X-CRM-ORG", ctx.orgSlug);

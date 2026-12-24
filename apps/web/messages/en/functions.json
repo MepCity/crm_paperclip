@@ -167,7 +167,14 @@
   "usesNone": "No schedule, workflow rule, saved action, circuit or button uses it.",
   "usesHint": "The category cannot be changed while something uses the function.",
   "failuresEmpty": "No run has failed.",
-  "failuresIntro": "The newest failed runs of all functions.",
+  "failuresIntro": "Functions that could not run are listed here. Search by name, module or reason.",
+  "failuresSearch": "Search failures",
+  "failuresFilter": "Filter",
+  "failuresNoMatch": "No failure matches.",
+  "failuresCut": "Only the newest {count} failures are listed and searched.",
+  "entity": "Entity",
+  "failedAt": "Failed Time",
+  "failedReason": "Reason",
   "function": "Function",
   "problemLabel": "Problem",
   "problem": {
@@ -275,7 +282,6 @@
     "saved": "The schedule was saved.",
     "deleteTitle": "Delete schedule?",
     "deleteText": "\"{name}\" no longer runs. The runs it made stay in the history of the function.",
-    "failuresIntro": "The newest failed runs of schedules.",
     "schedule": "Schedule",
     "history": "Runs",
     "historyEmpty": "The schedule has not run yet.",
@@ -285,7 +291,11 @@
       "custom_week": "{count, plural, one {Every week} other {Every # weeks}}",
       "custom_month": "{count, plural, one {Every month} other {Every # months}}",
       "custom_year": "{count, plural, one {Every year} other {Every # years}}"
-    }
+    },
+    "allSchedules": "All Schedules",
+    "allDays": "All days",
+    "runAt": "Execution Time",
+    "answer": "Response Message"
   },
   "analysis": {
     "title": "Analysis",

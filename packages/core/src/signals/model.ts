@@ -128,8 +128,9 @@ export const serviceOf = (signal: BuiltInSignal): SignalServiceId =>
     ?.id as SignalServiceId;
 
 /**
- * Signals the reference does not have. They are off, and the settings page lists one only where it
- * is on, so that it can be switched off (0339 keeps them on where they were).
+ * Signals the reference does not have. They are off, and the settings page lists one only where
+ * the organization has had it on, so that it can be switched off and on again (0339 keeps them on
+ * where they were).
  */
 const OURS: ReadonlySet<string> = new Set([
   "webform_submitted",

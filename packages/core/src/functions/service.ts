@@ -16,7 +16,7 @@ import { zonedDay } from "../format";
 import { JobExecutionError, type JobQueue, jobKey } from "../jobs";
 import { memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
-import { FUNCTION_KEEP_DAYS } from "./limits";
+import { FUNCTION_KEEP_DAYS, FUNCTION_RUNS_LISTED } from "./limits";
 import {
   type FunctionCategory,
   type FunctionCode,
@@ -464,7 +464,7 @@ export class Functions {
           ${scheduleId ? sql`AND r.schedule_id = ${scheduleId}` : sql``}
           ${filter.scheduled ? sql`AND r.schedule_id IS NOT NULL` : sql``}
           ${filter.failed ? sql`AND r.status = 'failed'` : sql``}
-          ORDER BY r.created_at DESC, r.id LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
+          ORDER BY r.created_at DESC, r.id LIMIT ${Math.min(Math.max(limit, 1), FUNCTION_RUNS_LISTED)}`),
       ).map(runRow),
     );
   }

@@ -347,7 +347,13 @@ export function TemplatesScreen<Item extends TemplateRow>({
                 </TableHead>
                 <TableHead>{t("modules.templates.name")}</TableHead>
                 <TableHead>{t("modules.templates.modified")}</TableHead>
-                <TableHead>{t("modules.templates.lastUsed")}</TableHead>
+                <TableHead>
+                  {t(
+                    kind.type === "merge"
+                      ? "inventoryTemplates.merge.lastUsed"
+                      : "modules.templates.lastUsed",
+                  )}
+                </TableHead>
                 {kind.hasStats ? <TableHead>{t("modules.templates.stats")}</TableHead> : null}
                 <TableHead>
                   <span className="sr-only">{t("modules.templates.rowActions")}</span>

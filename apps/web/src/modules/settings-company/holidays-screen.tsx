@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useSettingsLabel } from "@/i18n/settings-labels";
 import type { ActionState } from "@/lib/action";
 import { useFormat } from "@/lib/format-context";
 import { CompanyTabs } from "./company-tabs";
@@ -35,7 +34,6 @@ export function HolidaysScreen({
   actions: HolidayActions;
 }) {
   const t = useUiTranslations();
-  const copy = useSettingsLabel();
   const router = useRouter();
   const format = useFormat();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -50,7 +48,7 @@ export function HolidaysScreen({
     <div className="rounded-lg border border-border bg-surface shadow-xs">
       <CompanyTabs orgSlug={orgSlug} active="Holidays" />
       <div className="flex max-w-3xl flex-col items-start gap-4 p-6">
-        <h2 className="text-xl font-semibold text-text">{copy("Holidays")}</h2>
+        <h2 className="text-xl font-semibold text-text">{t("settings.holidays.title")}</h2>
         <p className="text-sm text-text-muted">{t("settings.holidays.help")}</p>
         {holidays.length ? (
           <table className="w-full text-left text-md">

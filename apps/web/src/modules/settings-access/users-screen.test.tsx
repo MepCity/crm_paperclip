@@ -4,13 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { render } from "@/test/render";
-import {
-  splitName,
-  type UserAccessInfo,
-  type UserDetails,
-  type UserRow,
-  UsersScreen,
-} from "./users-screen";
+import { type UserAccessInfo, type UserDetails, type UserRow, UsersScreen } from "./users-screen";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -20,6 +14,8 @@ vi.mock("next/navigation", () => ({
 const ada: UserRow = {
   userId: "ada",
   name: "Ada Admin",
+  firstName: "Ada",
+  lastName: "Admin",
   email: "ada@example.test",
   role: "admin",
   joinedAt: "Oct 4, 2026",
@@ -27,6 +23,8 @@ const ada: UserRow = {
 const bea: UserRow = {
   userId: "bea",
   name: "Bea Member",
+  firstName: "Bea",
+  lastName: "Member",
   email: "bea@example.test",
   role: "member",
   joinedAt: "Oct 5, 2026",
@@ -97,9 +95,19 @@ function renderScreen(props: Partial<Parameters<typeof UsersScreen>[0]> = {}) {
   );
 }
 
-test("splitName keeps the last word as the last name", () => {
-  expect(splitName("Ada Lovelace King")).toEqual({ first: "Ada Lovelace", last: "King" });
-  expect(splitName("Cher")).toEqual({ first: "Cher", last: "" });
+test("the two names stay apart for a viewer who reads the last name first", async () => {
+  // Without the right to manage users nothing more than the list is loaded.
+  const [first, last] = ["Ayşe Nur", "Yılmaz"];
+  renderScreen({
+    users: [{ ...bea, name: `${last} ${first}`, firstName: first, lastName: last }],
+    canManage: false,
+    access: undefined,
+    loadDetails: async () => null,
+  });
+  const detail = within(await screen.findByRole("article", { name: /Yılmaz Ayşe Nur/ }));
+  const value = (label: string) => detail.getByText(label).nextElementSibling?.textContent;
+  expect(value("First Name")).toBe(first);
+  expect(value("Last Name")).toBe(last);
 });
 
 test("the list shows tabs, status count, role and profile lines and the super admin pill", () => {

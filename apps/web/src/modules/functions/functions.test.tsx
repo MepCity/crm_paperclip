@@ -6,6 +6,7 @@ import { LanguageProvider } from "@/i18n/client-provider";
 import { FormatProvider } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
+import { FunctionFailures, ScheduleFailures } from "./failures";
 import { FunctionEditor } from "./function-editor";
 import { FunctionGallery } from "./function-gallery";
 import { FunctionList } from "./function-list";
@@ -267,4 +268,70 @@ it("restores an older version after asking", async () => {
       "return 1",
     ),
   );
+});
+
+const failed = (values: Partial<FunctionRun>): FunctionRun => ({
+  ...run,
+  status: "failed",
+  reason: "script_error",
+  message: "city is not known",
+  source: "schedule",
+  scheduleId: "s",
+  scheduleName: "Nightly",
+  ...values,
+});
+const heads = () => screen.getAllByRole("columnheader").map(({ textContent }) => textContent);
+
+it("lists failed functions with the reason, and says who they ran for in the details", async () => {
+  const user = userEvent.setup();
+  actions.loadFunctionRun.mockResolvedValue({ ok: true, value: failed({ version: 2 }) });
+  show(
+    <FunctionFailures
+      orgSlug="acme"
+      users={users}
+      runs={[
+        failed({ record: { module: "Leads", id: "7" } }),
+        failed({ id: "b", functionName: "Count", message: "too many" }),
+      ]}
+    />,
+  );
+  expect(heads()).toEqual(["Name", "Entity", "Module", "Failed Time", "Reason", "Actions"]);
+  expect(screen.getByRole("link", { name: "Record" }).getAttribute("href")).toContain("/7");
+  await user.type(screen.getByRole("searchbox", { name: "Search failures" }), "not known");
+  expect(screen.queryByRole("link", { name: "Count" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Details/i }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(await dialog.findByText("Ada")).toBeTruthy();
+  expect(dialog.getByText("Remind")).toBeTruthy();
+});
+
+it("says so when older failures are left out", () => {
+  const many = Array.from({ length: 200 }, (_, index) => failed({ id: String(index) }));
+  const note = /Yalnızca en yeni 200 hata/;
+  const { unmount } = show(
+    <FunctionFailures orgSlug="acme" users={users} runs={many.slice(1)} />,
+    "tr",
+  );
+  expect(screen.queryByText(note)).toBeNull();
+  unmount();
+  show(<FunctionFailures orgSlug="acme" users={users} runs={many} />, "tr");
+  expect(screen.getByText(note)).toBeTruthy();
+});
+
+it("lists failed schedules and keeps one of them", async () => {
+  const user = userEvent.setup();
+  show(
+    <ScheduleFailures
+      orgSlug="acme"
+      users={users}
+      runs={[failed({}), failed({ id: "b", scheduleId: "w", scheduleName: "Weekly" })]}
+    />,
+    "tr",
+  );
+  expect(heads().slice(0, 3)).toEqual(["Zamanlama Adı", "Yürütme Zamanı", "Yanıt Mesajı"]);
+  expect(screen.getByRole("heading", { name: "Programlar" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Program/ }));
+  await user.click(await screen.findByRole("option", { name: "Weekly" }));
+  expect(screen.getByRole("link", { name: "Weekly" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Nightly" })).toBeNull();
 });

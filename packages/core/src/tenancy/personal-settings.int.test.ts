@@ -105,6 +105,14 @@ describe("personal settings", () => {
     const named = async (reader: typeof ctx) =>
       (await listMembers(reader)).find(({ userId }) => userId === ctx.userId)?.name;
     expect(await named(theirs)).toBe("Yılmaz Ayşe Nur");
+    // The two names never change places.
+    for (const reader of [ctx, theirs])
+      expect((await listMembers(reader)).find(({ userId }) => userId === ctx.userId)).toMatchObject(
+        {
+          firstName: "Ayşe Nur",
+          lastName: "Yılmaz",
+        },
+      );
     expect(await named(storedNames(theirs))).toBe("Ayşe Nur Yılmaz");
     expect(await named(ctx)).toBe("Ayşe Nur Yılmaz");
     await expect(
