@@ -275,7 +275,13 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { fixtureRecordSharing, isInShareView, settleShares, shareGrants } from "./record-shares";
+import {
+  fixtureRecordSharing,
+  isInShareView,
+  isOpenModule,
+  settleShares,
+  shareGrants,
+} from "./record-shares";
 import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import type { FixtureModuleBundle } from "./registry";
@@ -1147,9 +1153,8 @@ export function createFixtureRecordService(
   const systemViews = (module: string, acc: RecordAccessChecker | undefined) => {
     const { views, metadata } = bundleFor(module);
     const usual = views.find((view) => view.isDefault) ?? views[0];
-    const access = acc && viewer && (viewer.snapshot.defaults.get(module) ?? "none");
-    if (!usual || !access || !isShareableModule(module) || access.startsWith("read_write"))
-      return views;
+    if (!usual || !acc || !viewer || !isShareableModule(module)) return views;
+    if (isOpenModule(viewer.snapshot, module)) return views;
     return [
       ...views,
       ...Object.entries(SHARE_VIEWS).map(

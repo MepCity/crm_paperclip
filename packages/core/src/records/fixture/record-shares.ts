@@ -27,6 +27,10 @@ type Shares = RecordState["recordShares"];
 /** Whom a share can name: the viewer of this service, or anybody else with a snapshot. */
 type Viewer = Pick<AccessSnapshot, "userId" | "roleId" | "groupIds">;
 
+/** Everybody may already change the records of the module, so sharing one has no use. */
+export const isOpenModule = ({ defaults }: Pick<AccessSnapshot, "defaults">, module: string) =>
+  defaults.get(module)?.startsWith("read_write") === true;
+
 const maxOf = (a: AccessLevel, b: AccessLevel) =>
   ACCESS_LEVELS.indexOf(a) >= ACCESS_LEVELS.indexOf(b) ? a : b;
 const minOf = (a: AccessLevel, b: AccessLevel) => (maxOf(a, b) === a ? b : a);
@@ -43,10 +47,15 @@ interface ViewerShares {
   parents: ReadonlyMap<string, readonly { level: AccessLevel; by: string }[]>;
 }
 
-function sharesFor(shares: Shares, viewer: Viewer): ViewerShares {
+function sharesFor(
+  shares: Shares,
+  viewer: Viewer & Pick<AccessSnapshot, "defaults">,
+): ViewerShares {
   const direct = new Map<string, AccessLevel>();
   const parents = new Map<string, { level: AccessLevel; by: string }[]>();
-  for (const [key, { entries }] of shares)
+  for (const [key, { entries }] of shares) {
+    // Nobody could take back what such a share gives beyond the module.
+    if (isOpenModule(viewer, key.slice(0, key.indexOf("/")))) continue;
     for (const entry of entries) {
       if (!names(entry, viewer)) continue;
       direct.set(key, maxOf(direct.get(key) ?? "none", entry.level));
@@ -55,6 +64,7 @@ function sharesFor(shares: Shares, viewer: Viewer): ViewerShares {
       if (known) known.push({ level: entry.level, by: entry.by });
       else parents.set(key, [{ level: entry.level, by: entry.by }]);
     }
+  }
   return { direct, parents };
 }
 
@@ -77,7 +87,7 @@ function relatedLinks(module: string, fields: readonly FieldDefinition[]): reado
  */
 export function shareGrants(deps: {
   shares(): Shares;
-  viewer: Viewer;
+  viewer: Viewer & Pick<AccessSnapshot, "defaults">;
   fields(module: string): readonly FieldDefinition[];
   /** False for a finished activity, which stays closed. */
   isOpen(module: string, fields: Fields): boolean;
@@ -223,7 +233,7 @@ export function fixtureRecordSharing(deps: {
     const access = await deps.access();
     if (!access) return null;
     const { snapshot, own } = access;
-    if (snapshot.defaults.get(module)?.startsWith("read_write")) return "open";
+    if (isOpenModule(snapshot, module)) return "open";
     if (!own.canView(module) || !own.tool("share", module)) return "permission";
     return own.level(module, deps.record(module, id).fields) === "read_write_delete"
       ? null

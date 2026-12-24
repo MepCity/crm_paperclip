@@ -223,6 +223,26 @@ describe("who may share", () => {
     expect((await org.as("owner").sharing.info("Tasks", task.id)).refusal).toBe("module");
   });
 
+  it("gives nothing while everybody may change the module, and counts again when it closes", async () => {
+    const owner = org.as("owner");
+    const account = (await owner.create("Accounts", { Account_Name: "Steel" })).id;
+    const link = { module: "Accounts", id: account, name: "Steel" } as never;
+    const contact = (await owner.create("Contacts", { Last_Name: "Kaya", Account_Name: link })).id;
+    const level = "read_write_delete";
+    await org.share(account, [{ id: "mate", level, related: true }], { module: "Accounts" });
+    org.state.defaults.Accounts = "public_read_write";
+    // The owner cannot take the share back now, so it must not let anybody delete the record.
+    await expect(org.as("owner").sharing.revoke("Accounts", account)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(await reads("mate", account, "Accounts")).toBe("read_write");
+    expect(await reads("mate", contact, "Contacts")).toBe("none");
+    await expect(org.as("mate").delete("Accounts", [account])).rejects.toThrow(ForbiddenError);
+    org.state.defaults.Accounts = "public_read";
+    expect(await reads("mate", account, "Accounts")).toBe(level);
+    expect(await reads("mate", contact, "Contacts")).toBe(level);
+  });
+
   it("holds the limits and refuses strangers, repetitions and what somebody else changed", async () => {
     const id = await org.lead();
     await expect(org.share(id, [{ id: "stranger" }])).rejects.toThrow(ValidationError);
