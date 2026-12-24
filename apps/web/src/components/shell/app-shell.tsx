@@ -262,7 +262,7 @@ export function AppShell({
           className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
           data-shell-utilities
         >
-          <div className="flex h-full items-center gap-6">
+          <div className="flex h-full items-center gap-2 sm:gap-6">
             <LiveChatBottomBar
               orgSlug={orgSlug}
               user={{ id: user.id, name: user.name, initials }}
@@ -270,7 +270,7 @@ export function AppShell({
               canInvite={canInvite}
             />
           </div>
-          <div className="flex h-full items-center gap-3">
+          <div className="flex h-full items-center gap-2 sm:gap-3">
             <CommandWindowTool
               key={`commands:${orgSlug}`}
               orgSlug={orgSlug}
