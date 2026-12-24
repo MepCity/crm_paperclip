@@ -1,0 +1,129 @@
+{
+  "title": "Makro Çalıştır",
+  "timeline": "Makrolar",
+  "failed": "İşlem yapılamadı. Yeniden deneyin.",
+  "back": "Geri",
+  "kinds": {
+    "email": "E-posta gönder",
+    "field_update": "Alan güncelle",
+    "create_task": "Görev ekle"
+  },
+  "list": {
+    "label": "Makrolar",
+    "empty": "Henüz makro yok. Makro birkaç işi tek tıkla yapar: e-posta gönderir, alanları günceller, görev ekler.",
+    "emptyReader": "Size açık bir makro henüz yok. Makro oluşturmak için toplu güncelleme, toplu e-posta ve görev oluşturma izinleri gerekir.",
+    "mine": "Sizin",
+    "mineShared": "Sizin, paylaşılıyor",
+    "by": "Oluşturan: {name}",
+    "creatorLeft": "Oluşturan kişi ayrılmış",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "editNamed": "{name} makrosunu düzenle",
+    "deleteNamed": "{name} makrosunu sil",
+    "create": "Makro Oluştur",
+    "runs": "Son çalıştırmalarınız",
+    "oneRun": "{name}, {time}, kayıt: {count}"
+  },
+  "delete": {
+    "title": "Makroyu Sil",
+    "message": "“{name}” onu kullanan herkes için silinecek. Bu işlem geri alınamaz. Sürmekte olan çalıştırma tamamlanır."
+  },
+  "form": {
+    "createTitle": "Makro Oluştur",
+    "editTitle": "Makroyu Düzenle",
+    "create": "Oluştur",
+    "name": "Ad",
+    "description": "Açıklama",
+    "template": "E-posta şablonu",
+    "noEmail": "E-posta yok",
+    "emailHint": "İleti, makroyu çalıştıran kişinin e-posta hesabından kaydın E-posta alanındaki adrese gider. Toplu e-posta sayılır: abonelikten çıkanlara gönderilmez.",
+    "add": {
+      "field_update": "Alan ekle",
+      "create_task": "Görev ekle"
+    },
+    "remove": "{name}: kaldır",
+    "full": "Bir makroda bunlardan en çok üç tane olabilir.",
+    "share": "Diğer kullanıcıların bu makroyu kullanmasına izin verin.",
+    "shareWith": "Kimler kullanabilir",
+    "everybody": "Bu modülü açabilen herkes",
+    "chosen": "Seçilen kişiler, roller ve gruplar",
+    "people": "Kişiler",
+    "shareHint": "Toplu güncelleme, toplu e-posta ve görev oluşturma izinleri olmasa da makroyu çalıştırabilirler. Makro yalnızca kendilerinin değiştirebildiği kayıtları ve alanları değiştirir.",
+    "needsName": "Bir ad girin.",
+    "needsAction": "En az bir eylem ekleyin.",
+    "needsField": "Güncellenecek alanı seçin.",
+    "sameField": "Her alanı yalnızca bir kez seçin.",
+    "needsSubject": "Her görev için bir konu girin.",
+    "dueInvalid": "Görevin bitiş süresini tam gün sayısı olarak girin.",
+    "needsPeople": "Makroyu kimlerin kullanabileceğini seçin."
+  },
+  "steps": {
+    "label": "Eylemler",
+    "email": "“{template}” e-postasını gönder",
+    "emailGone": "Şablonu artık bulunmayan bir e-postayı gönder",
+    "hiddenField": "Göremediğiniz bir alanı güncelle",
+    "set": "{field} alanını “{value}” yap",
+    "empty": "{field} alanını boşalt",
+    "task": "“{subject}” görevini ekle",
+    "recordOwner": "Kaydın sahibi için",
+    "owner": "{name} için",
+    "due": "Bitişe kalan gün: {count}",
+    "problem": "Bu eylem yapılmayacak: {reason}"
+  },
+  "review": {
+    "records": "Çalışacağı kayıt sayısı: {count}",
+    "yourRights": "Makro sizin yetkilerinizle çalışır: değiştiremediğiniz kayıtlar ve alanlar olduğu gibi kalır.",
+    "run": "Çalıştır"
+  },
+  "status": {
+    "queued": "Başlamayı bekliyor",
+    "running": "Çalışıyor",
+    "done": "Tamamlandı",
+    "stopped": "Durduruldu"
+  },
+  "stopped": {
+    "person": "Siz durdurdunuz. Yapılanlar olduğu gibi kalır.",
+    "not_a_member": "Başlatan kişi kuruluştan ayrılmış.",
+    "module_closed": "Bu modülü artık açamıyorsunuz.",
+    "failed": "Bir hata nedeniyle durdu. Yapılmadı olarak görünen kayıtlarda bazı eylemler yapılmış olabilir."
+  },
+  "run": {
+    "title": "Makro Çalıştırması",
+    "counts": "Tamamlanan kayıt: {settled}/{total}. Yapılmayan eylemi olan: {problems}.",
+    "goesOn": "Bu pencereyi kapatabilirsiniz; makro çalışmaya devam eder. Sonuçları yine Makro Çalıştır altında bulursunuz.",
+    "record": "Kayıt",
+    "results": "Sonuçlar",
+    "hidden": "Gizli ya da silinmiş kayıt",
+    "waiting": "Bekliyor",
+    "left": "Yapılmadı",
+    "done": "Yapıldı",
+    "more": "Daha fazla göster",
+    "stop": "Durdur",
+    "all": "Tüm makrolar"
+  },
+  "mail": {
+    "sent": "Gönderildi",
+    "queued": "Gönderilmeyi bekliyor",
+    "not_sent": "Gönderilemedi"
+  },
+  "reasons": {
+    "already_set": "Kayıtta zaten bu değer var",
+    "not_visible": "Bu kaydı göremiyorsunuz ya da kayıt silinmiş",
+    "no_address": "E-posta adresi yok",
+    "opted_out": "Abonelikten çıkmış",
+    "restricted": "Uyumluluk ayarları izin vermiyor",
+    "locked": "Kayıt kilitli",
+    "test_only": "Şimdilik yalnızca deneme adresine e-posta gönderilebilir",
+    "limit": "Bugünkü toplu e-posta sınırı doldu",
+    "no_edit": "Bu kaydı değiştirme yetkiniz yok",
+    "no_field": "Bu alanı değiştirme yetkiniz yok",
+    "not_allowed": "Bu eylem için ne sizin ne de makroyu oluşturan kişinin izni var",
+    "field_gone": "Alan silinmiş",
+    "template_gone": "Şablon silinmiş ya da size açık değil",
+    "owner_gone": "Görevin verileceği kişi ayrılmış",
+    "no_mailbox": "Bağlı bir e-posta hesabınız yok",
+    "sandbox": "Deneme ortamından e-posta gönderilmez",
+    "refused": "Modülün bir kuralı bu değere izin vermiyor",
+    "error": "Bir hata oluştu"
+  }
+}

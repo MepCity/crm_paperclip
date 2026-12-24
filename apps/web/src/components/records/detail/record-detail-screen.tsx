@@ -2,6 +2,7 @@
 
 import { NotFoundError } from "@crm/core/errors";
 import { isMergeModule } from "@crm/core/inventory-templates/model";
+import { hasMacros } from "@crm/core/macros/model";
 import type {
   FieldDefinition,
   ListQuery,
@@ -114,6 +115,7 @@ import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
+import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { RegistrationReview } from "@/modules/partner-programs/registration-review";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
@@ -241,6 +243,7 @@ export function RecordDetailScreen({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [macrosOpen, setMacrosOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
   const [headerDialog, setHeaderDialog] = useState<((close: () => void) => ReactNode) | null>(null);
@@ -677,6 +680,12 @@ export function RecordDetailScreen({
     recordId,
     onChanged: () => void recordQuery.refetch(),
   };
+  // The menus of the modules an administrator made have no row of their own for it.
+  const madeMacroGroup =
+    hasMacros(moduleApiName) &&
+    !moreMenuGroups.some(({ items }) => items.some(({ id }) => id === "run-macro"))
+      ? [{ id: "macros", items: [{ id: "run-macro", label: t("records.chrome.runMacro") }] }]
+      : [];
   const lockGroup = lock.info?.canLock
     ? [
         {
@@ -917,6 +926,7 @@ export function RecordDetailScreen({
               label: optionLabel(option.label),
             })),
             { id: "blueprint", label: t("blueprints.blueprint") },
+            { id: "macro", label: t("macros.timeline") },
           ]}
           applyLabel={t("records.filter.apply")}
           onApply={() => {}}
@@ -1079,6 +1089,15 @@ export function RecordDetailScreen({
           onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
         />
       ) : null}
+      {macrosOpen ? (
+        <MacroDialog
+          orgSlug={orgSlug}
+          module={moduleApiName}
+          recordIds={[recordId]}
+          onDone={() => void recordQuery.refetch()}
+          onClose={() => setMacrosOpen(false)}
+        />
+      ) : null}
       {mergeOpen ? (
         <MergeDialog
           orgSlug={orgSlug}
@@ -1175,7 +1194,12 @@ export function RecordDetailScreen({
                   onPress: () => customButtons.press(button, { recordIds: [recordId] }),
                 })),
               )}
-            menuGroups={[...moreMenuGroups, ...lockGroup, ...(followGroup ? [followGroup] : [])]
+            menuGroups={[
+              ...moreMenuGroups,
+              ...madeMacroGroup,
+              ...lockGroup,
+              ...(followGroup ? [followGroup] : []),
+            ]
               .map((group) => ({
                 ...group,
                 items: group.items.filter((item) => !hiddenActionIds.has(item.id)),
@@ -1189,6 +1213,9 @@ export function RecordDetailScreen({
                   ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
                   ...(item.id === "mail-merge" && isMergeModule(moduleApiName)
                     ? { laterModule: undefined, onAction: () => setMergeOpen(true) }
+                    : {}),
+                  ...(item.id === "run-macro"
+                    ? { laterModule: undefined, onAction: () => setMacrosOpen(true) }
                     : {}),
                 })),
               }))

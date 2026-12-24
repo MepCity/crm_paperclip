@@ -1,0 +1,129 @@
+{
+  "title": "Run Macro",
+  "timeline": "Macros",
+  "failed": "That did not work. Try again.",
+  "back": "Back",
+  "kinds": {
+    "email": "Send Email",
+    "field_update": "Update Field",
+    "create_task": "Add Task"
+  },
+  "list": {
+    "label": "Macros",
+    "empty": "There are no macros yet. A macro does several things with one click: it sends an e-mail, updates fields and adds tasks.",
+    "emptyReader": "There are no macros for you yet. To create one, you need the permissions for mass update, mass e-mail and creating tasks.",
+    "mine": "Yours",
+    "mineShared": "Yours, shared",
+    "by": "By {name}",
+    "creatorLeft": "Its creator has left",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editNamed": "Edit {name}",
+    "deleteNamed": "Delete {name}",
+    "create": "Create Macro",
+    "runs": "Your latest runs",
+    "oneRun": "{name}, {time}, records: {count}"
+  },
+  "delete": {
+    "title": "Delete Macro",
+    "message": "“{name}” will be deleted for everybody who uses it. This cannot be undone. A run under way is completed."
+  },
+  "form": {
+    "createTitle": "Create Macro",
+    "editTitle": "Edit Macro",
+    "create": "Create",
+    "name": "Name",
+    "description": "Description",
+    "template": "E-mail template",
+    "noEmail": "No e-mail",
+    "emailHint": "The message goes to the Email field of the record, from the mail account of whoever runs the macro. It counts as mass e-mail: people who unsubscribed get none.",
+    "add": {
+      "field_update": "Add a field",
+      "create_task": "Add a task"
+    },
+    "remove": "Remove {name}",
+    "full": "A macro has room for three of these.",
+    "share": "Allow other users to use this macro.",
+    "shareWith": "Who may use it",
+    "everybody": "Everybody who can open this module",
+    "chosen": "Chosen people, roles and groups",
+    "people": "People",
+    "shareHint": "They may run it even without the permissions for mass update, mass e-mail and creating tasks. It changes only records and fields that they may change themselves.",
+    "needsName": "Enter a name.",
+    "needsAction": "Add at least one action.",
+    "needsField": "Choose the field to update.",
+    "sameField": "Choose each field only once.",
+    "needsSubject": "Enter a subject for each task.",
+    "dueInvalid": "Enter the due date of the task as a whole number of days.",
+    "needsPeople": "Choose who may use the macro."
+  },
+  "steps": {
+    "label": "Actions",
+    "email": "Send the e-mail “{template}”",
+    "emailGone": "Send an e-mail whose template is not there any more",
+    "hiddenField": "Update a field you cannot see",
+    "set": "Set {field} to “{value}”",
+    "empty": "Empty {field}",
+    "task": "Add the task “{subject}”",
+    "recordOwner": "For the owner of the record",
+    "owner": "For {name}",
+    "due": "Days until due: {count}",
+    "problem": "This action will not be done: {reason}"
+  },
+  "review": {
+    "records": "Records it runs on: {count}",
+    "yourRights": "The macro runs with your rights: records and fields you may not change stay as they are.",
+    "run": "Run"
+  },
+  "status": {
+    "queued": "Waiting to start",
+    "running": "Running",
+    "done": "Finished",
+    "stopped": "Stopped"
+  },
+  "stopped": {
+    "person": "You stopped it. What was done stays.",
+    "not_a_member": "The person who started it has left.",
+    "module_closed": "You cannot open this module any more.",
+    "failed": "An error stopped it. The records shown as not done may have been worked on in part."
+  },
+  "run": {
+    "title": "Macro Run",
+    "counts": "Records done: {settled} of {total}. With an action that was not done: {problems}.",
+    "goesOn": "You can close this window; the macro goes on. You find the results here again under Run Macro.",
+    "record": "Record",
+    "results": "Results",
+    "hidden": "Hidden or deleted record",
+    "waiting": "Waiting",
+    "left": "Not done",
+    "done": "Done",
+    "more": "Show more",
+    "stop": "Stop",
+    "all": "All macros"
+  },
+  "mail": {
+    "sent": "Sent",
+    "queued": "Waiting to be sent",
+    "not_sent": "Could not be sent"
+  },
+  "reasons": {
+    "already_set": "The record already has this value",
+    "not_visible": "You cannot see this record, or it was deleted",
+    "no_address": "No e-mail address",
+    "opted_out": "Unsubscribed",
+    "restricted": "Stopped by the compliance settings",
+    "locked": "The record is locked",
+    "test_only": "Only the test address may get mail for now",
+    "limit": "Today's limit for mass e-mail is used up",
+    "no_edit": "You may not change this record",
+    "no_field": "You may not change this field",
+    "not_allowed": "Neither you nor the creator of the macro has the permission for this action",
+    "field_gone": "The field was deleted",
+    "template_gone": "The template was deleted, or it is not open to you",
+    "owner_gone": "The person the task is for has left",
+    "no_mailbox": "You have no connected mail account",
+    "sandbox": "Nothing is sent from a sandbox",
+    "refused": "A rule of the module does not allow this value",
+    "error": "An error occurred"
+  }
+}
