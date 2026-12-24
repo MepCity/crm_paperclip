@@ -28,7 +28,7 @@ import { ExportLauncher } from "./export-launcher";
 import { ExportHistory } from "./history/export-history";
 import { ImportHistory } from "./history/import-history";
 import { ImportWizard } from "./import/import-wizard";
-import type { ImportWizardClient } from "./import/types";
+import type { ImportWizardClient, NewImportField } from "./import/types";
 
 function moduleListPath(orgSlug: string, module: TransferModule): string {
   return moduleListDefaultPath(orgSlug, resolveModuleScreenByApiName(module)?.tab ?? module);
@@ -65,16 +65,23 @@ export function ImportWizardScreen({
     () => ({
       ...(mayCustomize && module !== "Notes"
         ? {
-            createFields: async (labels: string[]) => {
-              const created = await createImportFields(orgSlug, module, labels);
+            createFields: async (fields: NewImportField[]) => {
+              const created = await createImportFields(orgSlug, module, fields);
               await queryClient.invalidateQueries({ queryKey: apiKeys.root(orgSlug) });
               return created;
             },
           }
         : {}),
       sampleCsvUrl: client.sampleCsvUrl(module),
-      preview: (file, charset, delimiter) =>
-        client.previewImport(module, { file, charset, ...(delimiter ? { delimiter } : {}) }),
+      sampleXlsxUrl: client.sampleXlsxUrl(module),
+      refusedRows: (job) => client.refusedRows(job.id),
+      preview: (file, charset, delimiter, sheet) =>
+        client.previewImport(module, {
+          file,
+          charset,
+          ...(delimiter ? { delimiter } : {}),
+          ...(sheet === undefined ? {} : { sheet }),
+        }),
       run: async (uploadId, settings) => {
         const named = settings.defaults.some((item) => item.field === "$se_module");
         const job = await client.runImport(module, uploadId, {
@@ -123,6 +130,7 @@ export function ImportHistoryScreen() {
       canImport={(module) => permissions?.modules[module]?.import !== false}
       importHref={(module) => moduleImportPath(orgSlug, module)}
       canUndo={(job: ImportJob) => job.status !== "undone"}
+      loadRefused={(job) => client.refusedRows(job.id)}
       onUndo={async (job) => {
         await client.undoImport(job.id);
         await queryClient.invalidateQueries({ queryKey: apiKeys.imports(orgSlug) });

@@ -41,6 +41,9 @@ import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
 import { getSignals } from "./signals";
 
+/** Stored with the writes of an import that starts no automation, for a delivery after a crash. */
+const QUIET: WriteOrigin = { kind: "quiet" };
+
 /**
  * Everything that reacts to a record write, delete or restore, bound to the acting user. `origin`
  * is what an earlier process stored with a write that no member made directly.
@@ -51,6 +54,17 @@ export function recordWriteObserver(
   /** `background` answers bulk writes before the rules they start are done. */
   rules: { background?: boolean } = {},
 ): RecordWriteObserver {
+  if (origin?.kind === QUIET.kind) {
+    const { assertEditable } = getApprovals().writeObserver(ctx);
+    return combineWriteObservers(
+      processingGuard(ctx),
+      // An open approval still locks its record.
+      { assertEditable, afterWrite: async () => {}, origin: QUIET },
+      portalContactDeleteObserver(ctx),
+      activityWriteObserver(ctx, activityAutomation),
+      signalWriteObserver(ctx, getSignals().raise),
+    );
+  }
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
   if (origin?.kind === "rules")
     return combineWriteObservers(automation, incentives().observer(ctx));
@@ -75,8 +89,11 @@ export function getRecordService(
     layoutRules,
     blueprint,
     channel,
+    automation = true,
     ...rules
   }: {
+    /** False starts no workflow, approval, journey or cadence for what is written. */
+    automation?: boolean;
     background?: boolean;
     source?: HistorySource;
     layoutRules?: boolean;
@@ -100,7 +117,7 @@ export function getRecordService(
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
-    writeObserver: recordWriteObserver(ctx, undefined, rules),
+    writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
 }
 
