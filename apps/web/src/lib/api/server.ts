@@ -1,4 +1,4 @@
-import { getSession, type OrgContext, parseEnv, requireOrgContext } from "@crm/core";
+import { getSession, type OrgContext, parseEnv, requireOrgContext, storedNames } from "@crm/core";
 import { getAccessSnapshot, throughChannel } from "@crm/core/access";
 import { countApiCall } from "@crm/core/api-usage";
 import { defaultLanguage } from "@crm/core/default-language";
@@ -97,8 +97,11 @@ export function apiRoute<Params extends Record<string, string>>(
         });
       }
       const noteSetting = await watchSettingRequest(request, ctx, params, query);
-      const answer = () => handler({ ctx, request, params, query });
-      const result = await (fromProgram(request) ? throughChannel("api", answer) : answer());
+      const answer = (reader: OrgContext) => handler({ ctx: reader, request, params, query });
+      // The order a person chose for names is for their screens; a program gets the stored names.
+      const result = await (fromProgram(request)
+        ? throughChannel("api", () => answer(storedNames(ctx)))
+        : answer(ctx));
       await noteSetting?.(result);
       count(!(result instanceof Response) || result.ok, true);
       if (result instanceof Response) return result;
