@@ -420,30 +420,43 @@ export async function renameDashboard(
   );
 }
 
-/** One step with something deleted; the port decides who may take it. */
-const withTrash = (
+/** Takes back something deleted; the port decides who may do that. */
+export async function restoreDashboard(
   orgSlug: string,
-  work: (
-    port: Awaited<ReturnType<typeof dashboardPort>>,
-    ctx: OrgContext,
-  ) => Promise<DefinitionResult<null>>,
-) =>
-  act(
+  id: string,
+): Promise<DefinitionResult<null>> {
+  return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
-    async (ctx) => work(await dashboardPort(), ctx),
+    async (ctx) => (await dashboardPort()).restore(ctx, id),
   );
-export async function restoreDashboard(orgSlug: string, id: string) {
-  return withTrash(orgSlug, (port, ctx) => port.restore(ctx, id));
 }
-export async function restoreComponent(orgSlug: string, id: string) {
-  return withTrash(orgSlug, (port, ctx) => port.restoreComponent(ctx, id));
+
+export async function restoreComponent(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
+    async (ctx) => (await dashboardPort()).restoreComponent(ctx, id),
+  );
 }
-export async function purgeDashboard(orgSlug: string, id: string) {
-  return withTrash(orgSlug, (port, ctx) => port.purge(ctx, id));
+
+export async function purgeDashboard(orgSlug: string, id: string): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
+    async (ctx) => (await dashboardPort()).purge(ctx, id),
+  );
 }
-export async function purgeComponent(orgSlug: string, id: string) {
-  return withTrash(orgSlug, (port, ctx) => port.purgeComponent(ctx, id));
+
+export async function purgeComponent(orgSlug: string, id: string): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
+    async (ctx) => (await dashboardPort()).purgeComponent(ctx, id),
+  );
 }
 
 export async function favoriteComponent(

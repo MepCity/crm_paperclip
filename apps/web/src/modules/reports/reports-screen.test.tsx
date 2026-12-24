@@ -21,7 +21,11 @@ import { createReportBackend, type ReportBackend } from "./test-backend";
 const holder = vi.hoisted(() => ({ backend: null as unknown }));
 const backend = () => holder.backend as ReportBackend;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/lib/session", () => ({ requireOrgContext: async () => backend().context() }));
+vi.mock("@/components/shell/page-title", () => ({ PageTitle: () => null }));
+vi.mock("@/lib/session", () => ({
+  requireOrgContext: async () => backend().context(),
+  getSession: async () => null,
+}));
 vi.mock("@/lib/records", () => ({ getRecordService: () => backend().records() }));
 vi.mock("@/lib/definitions/ports", () => ({
   definitionPorts: async () => backend().ports,
