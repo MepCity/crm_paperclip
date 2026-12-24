@@ -285,6 +285,54 @@ describe("the tools", () => {
     expect((await call("getRelatedRecords", wrong)).refused).toContain("Contacts.Account_Name");
   });
 
+  it("count and list the converted leads of what they became", async () => {
+    const records = getRecordService(ctx);
+    const lead = await records.create("Leads", { Last_Name: "Became", Company: "Example" });
+    await records.convertLead(lead.id, { contact: { create: { Last_Name: "Became" } } });
+    const { fields } = await records.get("Leads", lead.id);
+    const contact = (fields.Converted_Contact as { id: string }).id;
+    const relation = "Leads.Converted_Contact";
+    const { related } = await call("getRelatedRecordsCount", { module: "Contacts", id: contact });
+    expect(related).toContainEqual(expect.objectContaining({ relation, count: 1 }));
+    const listed = await call("getRelatedRecords", { module: "Contacts", id: contact, relation });
+    expect(listed.records).toEqual([expect.objectContaining({ id: lead.id })]);
+  });
+
+  it("compare days with every operator, and name the filter that does not fit", async () => {
+    const deals = getRecordService(ctx);
+    for (const day of ["2031-03-01", "2031-03-02", "2031-03-03"])
+      await deals.create("Deals", {
+        ...{ Deal_Name: day, Closing_Date: day, Stage: "Qualification" },
+        Account_Name: { module: "Accounts", id: account },
+      });
+    const count = (operator: string, value: unknown, field = "Closing_Date") =>
+      call("getRecordCount", {
+        module: "Deals",
+        filters: [
+          { field: "Closing_Date", operator: "between", value: ["2031-03-01", "2031-03-31"] },
+          { field, operator, value },
+        ],
+      });
+    const fitting = { less_than: 1, less_equal: 2, equal: 1, greater_equal: 2, greater_than: 1 };
+    for (const [operator, expected] of Object.entries(fitting))
+      expect((await count(operator, "2031-03-02")).count, operator).toBe(expected);
+    expect((await count("greater_equal", "yesterday")).refused).toMatch(/Closing_Date.*YYYY-MM-DD/);
+    expect((await count("contains", "5", "Amount")).refused).toMatch(/Amount.*a number/);
+  });
+
+  it("refuse more values in the filters than a call may compare", async () => {
+    const filters = (size: number) => [
+      { field: "Last_Name", operator: "equal", value: Array(100).fill("a") },
+      { field: "Last_Name", operator: "contains", value: Array(size).fill("b") },
+    ];
+    const count = (size: number) =>
+      call("getRecordCount", { module: "Contacts", filters: filters(size) });
+    expect(await count(100)).toHaveProperty("count");
+    const over = { module: "Contacts", filters: [...filters(100), ...filters(1).slice(1)] };
+    expect((await call("getRecordCount", over)).refused).toContain("201 values");
+    expect((await call("getRecords", over)).refused).toContain("201 values");
+  });
+
   it("list the custom views", async () => {
     const { views } = await call("getCustomViews", { module: "Leads" });
     expect(views.length).toBeGreaterThan(1);
