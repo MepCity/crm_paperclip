@@ -11,7 +11,8 @@ import {
   updateProfile,
 } from "../access";
 import { getDb } from "../database";
-import type { FieldValue, RecordData } from "../records/contract";
+import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
+import { dealTeamFields } from "../records/fixture/deal-team";
 import { dealsMetadata } from "../records/fixture/deals/metadata";
 import { getFiscalYear, previewFiscalYear, saveFiscalYear, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -48,7 +49,10 @@ const MAY: ForecastInput = {
 };
 
 /** An organization with an administrator, a manager and two people below the manager. */
-async function setup(settings: ForecastSettingsInput | null = SETTINGS) {
+async function setup(
+  settings: ForecastSettingsInput | null = SETTINGS,
+  more: readonly FieldDefinition[] = [],
+) {
   const { ctx: admin } = await createTestOrganization();
   const manager = (await listRoles(admin)).find((role) => role.name === "Manager");
   if (!manager) throw new Error("No manager role");
@@ -73,7 +77,7 @@ async function setup(settings: ForecastSettingsInput | null = SETTINGS) {
     return deal;
   };
   const clock = { now: new Date("2026-05-20T09:00:00Z") };
-  let fields = dealsMetadata.fields;
+  let fields = [...dealsMetadata.fields, ...more];
   const source: ForecastSource = {
     fields: async () => fields,
     setStageCategories: async (_ctx, categories) => {
@@ -601,4 +605,90 @@ it("forecasts by territory: rows, what managers and members see, and the end of 
   expect((await service.overview(admin)).forecasts).toEqual([]);
   await service.endTerritories(admin);
   expect((await service.overview(admin)).settings?.hierarchy).toBe("roles");
+});
+
+const TEAMS = dealTeamFields({
+  ...{ layoutIds: [], preferred: false, active: true, revision: 1 },
+  roles: [{ id: "r", name: "Engineer", active: true, revenue: 0, overlay: 0 }],
+  ...{ splits: { revenue: true, overlay: false }, updatedBy: "u", updatedAt: "" },
+});
+const share = (user: string, percent: number, amount: number | null, split = "revenue") => ({
+  ...{ id: `${user}:${split}`, Member: user, Team_Role: "r", Team_Access: "read" },
+  ...{ Split_Type: split, Split_Percentage: percent, Split_Amount: amount },
+});
+
+it("counts the shares of a deal split, and every deal once in a total", async () => {
+  const { admin, boss, one, two, rep, add, clock, service, start, figures } = await setup(
+    { ...SETTINGS, split: "revenue" },
+    TEAMS,
+  );
+  expect(await service.splitInUse(admin)).toBe("revenue");
+  add(one.userId, 100, {
+    Deal_Team: [
+      { ...share(one.userId, 66.67, 66.67), Team_Role: "owner" },
+      share(two.userId, 33.33, 33.33),
+    ],
+  });
+  add(two.userId, 10, {
+    ...{ Currency: "USD", Exchange_Rate: 40.5 },
+    Deal_Team: [share(two.userId, 50, 5), share(boss.userId, 50, 5)],
+  });
+  // A deal without shares is its owner's, and one without an amount counts without one.
+  add(one.userId, 7);
+  add(one.userId, null, { Deal_Team: [share(one.userId, 40, null), share(two.userId, 60, null)] });
+  // Overlay shares are no part of a forecast by revenue.
+  add(boss.userId, 1, {
+    Deal_Team: [share(boss.userId, 100, 1), share(one.userId, 500, 5, "overlay")],
+  });
+  const id = await service.create(admin, MAY);
+  const check = async (reader: OrgContext, by = service) => {
+    const { tree } = (await by.get(reader, id)).forecast;
+    const closed = (node: string) => findNode(tree, node)?.figures.closed;
+    expect(closed(userNode(one.userId))).toEqual({ count: 3, value: 73.67 });
+    expect(closed(userNode(two.userId))).toEqual({ count: 3, value: 235.83 });
+    expect(closed(userNode(boss.userId))).toEqual({ count: 2, value: 203.5 });
+    expect(closed(roleNode(rep.id))).toEqual({ count: 4, value: 309.5 });
+    expect(tree.figures.closed).toEqual({ count: 5, value: 513 });
+    for (const node of forecastNodes(tree)) {
+      const query = { node: node.id, category: "closed" as const, page: 1, pageSize: 50 };
+      const page = await by.deals(reader, id, query);
+      expect({ count: page.count, value: page.value }).toEqual(
+        node.figures.closed ?? { count: 0, value: 0 },
+      );
+      expect(new Set(page.deals.map((deal) => deal.id)).size).toBe(page.count);
+    }
+  };
+  await check(admin);
+  const theirs = await service.deals(two, id, {
+    ...{ node: userNode(two.userId), page: 1, pageSize: 50 },
+  });
+  expect(theirs.deals.find(({ value }) => value === 33.33)?.owner).toBe(one.userId);
+  // Quantities count deals, which are their owner's.
+  const quantity = await service.create(admin, { ...MAY, measure: "quantity" });
+  const counted = await figures(admin, quantity);
+  expect(findNode(counted, userNode(one.userId))?.figures.closed?.count).toBe(3);
+  expect(findNode(counted, userNode(two.userId))?.figures.closed?.count).toBe(1);
+  // The same numbers stay when the period is over.
+  clock.now = new Date("2026-06-20T09:00:00Z");
+  const later = start();
+  expect((await later.get(admin, id)).forecast.state).toBe("completed");
+  await check(admin, later);
+});
+
+it("ends the revenue forecasts when what they count changes, and takes only splits that are on", async () => {
+  const { admin, one, add, service, figures } = await setup(SETTINGS, TEAMS);
+  add(one.userId, 100, { Deal_Team: [share(one.userId, 40, 40)] });
+  const id = await service.create(admin, MAY);
+  const quantity = await service.create(admin, { ...MAY, measure: "quantity" });
+  expect((await figures(admin, id)).figures.closed).toEqual({ count: 1, value: 100 });
+  expect(await service.splitInUse(admin)).toBeNull();
+  await expect(
+    service.saveSettings(admin, { ...SETTINGS, split: "overlay" }),
+  ).rejects.toMatchObject({ fieldErrors: { split: [expect.anything()] } });
+  const next: ForecastSettingsInput = { ...SETTINGS, split: "revenue" };
+  const effect = await service.previewSettings(admin, next);
+  expect(effect).toEqual({ deleted: 1, archived: 0 });
+  await service.saveSettings(admin, next, effect);
+  expect((await service.overview(admin)).forecasts.map((row) => row.id)).toEqual([quantity]);
+  expect((await service.overview(admin)).splits).toEqual(["revenue"]);
 });
