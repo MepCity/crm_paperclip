@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { resetPreferenceStoreForTests } from "@/lib/preferences";
@@ -91,6 +92,32 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(screen.getByRole("menuitem", { name: "All Leads" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "New Custom View" }));
     expect(await screen.findByRole("dialog", { name: "New Custom View" })).toBeTruthy();
+  });
+
+  it("names the fields to sort by and to update together in the reader's language", async () => {
+    const user = userEvent.setup();
+    const service = createClientRecordService(createFixtureRecordService({ ...ctx, orgId }), {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    render(
+      <LanguageProvider language="tr">
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
+      </LanguageProvider>,
+      { wrapper: wrapper(service) },
+    );
+    await user.click(await screen.findByRole("button", { name: "Sırala" }));
+    await user.click(await screen.findByRole("button", { name: /Hiçbiri/ }));
+    expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Müşteri Adayı Adı" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Company" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Şirket" }));
+    await user.click(await screen.findByRole("button", { name: "İptal" }));
+    const table = await screen.findByRole("table", { name: "Kayıtlar" });
+    await user.click(within(table).getAllByRole("checkbox")[1] as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "Toplu Güncelleştir" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Toplu Güncelleştir" }));
+    await user.click(dialog.getByText("Bir alan seçin"));
+    expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
   });
 
   it("opens New Custom View dialog from ViewTabStrip custom views menu", async () => {

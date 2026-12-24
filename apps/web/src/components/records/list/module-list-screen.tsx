@@ -539,15 +539,17 @@ function ModuleListScreenLoaded({
     () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
     [savedColumns, view?.columns],
   );
-  const sortFields = useMemo(
-    () =>
-      resolveSortFieldLabels(config, moduleQuery.data?.fields ?? []).map((field) =>
-        isMadeModule(config.module) && field.apiName === config.linkField
-          ? { ...field, label: linkFieldLabel }
-          : field,
-      ),
-    [config, moduleQuery.data?.fields, linkFieldLabel],
-  );
+  const sortFields = useMemo(() => {
+    const fields = moduleQuery.data?.fields ?? [];
+    const shown = new Map(fields.map((field) => [field.apiName, field]));
+    return resolveSortFieldLabels(config, fields).map(({ apiName, label }) => ({
+      apiName,
+      label:
+        apiName === config.linkField
+          ? linkFieldLabel
+          : adapter.getFieldLabel(config.module, shown.get(apiName) ?? { apiName, label }),
+    }));
+  }, [adapter, config, moduleQuery.data?.fields, linkFieldLabel]);
   const eligibleSortFields = useMemo(
     () => new Set(sortFields.map((field) => field.apiName)),
     [sortFields],
@@ -735,8 +737,13 @@ function ModuleListScreenLoaded({
   );
 
   const massUpdateFields = useMemo(
-    () => (moduleQuery.data ? massUpdateFieldsInLayoutOrder(moduleQuery.data) : []),
-    [moduleQuery.data],
+    () =>
+      moduleQuery.data
+        ? massUpdateFieldsInLayoutOrder(moduleQuery.data).map((field) =>
+            adapter.adaptField(config.module, field),
+          )
+        : [],
+    [adapter, config.module, moduleQuery.data],
   );
 
   const hasTerritories = territoryField !== undefined;
