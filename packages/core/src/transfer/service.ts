@@ -234,14 +234,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     // Whoever goes on reads the rights of the person again.
     const { accessVersion: _version, ...who } = ctx;
     let done = false;
-    let ended: number | undefined;
+    let asked = 0;
     // Starts where the last part ended each time: it runs again when another process wrote meanwhile.
     const work = async () => {
       run.reset();
       let began: number | undefined;
-      // As long as the others took since the last part: with many of them it would never end.
-      const others = ended === undefined ? 0 : performance.now() - ended;
-      const shared = Math.min(limits.partMs, Math.max(limits.sharedPartMs, others));
+      // As long as the others took before it was its turn: with many of them it would never end.
+      const waited = performance.now() - asked;
+      const shared = Math.min(limits.partMs, Math.max(limits.sharedPartMs, waited));
       done = await run.take(() => {
         // What the first row had to look up for all of them is not the time of the rows.
         began ??= performance.now();
@@ -270,8 +270,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       if (!records.storeWithUnit?.(keep)) await keep();
     };
     while (!done) {
+      asked = performance.now();
       await (records.atomically ? records.atomically(work) : work());
-      ended = performance.now();
       run.keep();
       stored.parts++;
     }
