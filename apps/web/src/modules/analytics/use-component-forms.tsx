@@ -39,7 +39,7 @@ export function ComponentPalette({
     { label: t("modules.observedFlows.waterfall"), icon: Icons.barChart, type: "waterfall" },
   ] as const;
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2">
       {kinds.map((kind) => (
         <Button
           key={kind.label}
@@ -47,13 +47,13 @@ export function ComponentPalette({
           className="w-full justify-start gap-3 py-2"
           onPress={() => onChoose(kind.type)}
         >
-          <kind.icon className="size-5 text-text-muted" aria-hidden />
+          <kind.icon className="size-5 shrink-0 text-text-muted" aria-hidden />
           {kind.label}
         </Button>
       ))}
       <Button
         variant="secondary"
-        className="col-span-2 w-full justify-start gap-3 py-2"
+        className="col-span-full w-full justify-start gap-3 py-2"
         onPress={onGallery}
       >
         <Icons.plus className="size-5 text-text-muted" aria-hidden />
@@ -138,7 +138,7 @@ export function useComponentForms({
             isOpen
             aria-labelledby={titleId}
             onOpenChange={(open) => !open && close()}
-            panelStyle={{ width: "min(420px, 95vw)", maxHeight: "95dvh", overflow: "auto" }}
+            panelStyle={{ width: "min(480px, 95vw)", maxHeight: "95dvh", overflow: "auto" }}
           >
             <div className="space-y-5 p-8">
               <header className="flex items-center justify-between">
@@ -216,15 +216,17 @@ export function useComponentForms({
                   <Button
                     key={component.id}
                     variant="secondary"
-                    className="w-full justify-between gap-3 py-2 text-left"
+                    className="w-full justify-start py-2 text-left"
                     onPress={() => {
                       close();
                       onChange([...components, copyComponent(component, component.title)]);
                     }}
                   >
-                    {componentTitle(component.title, t)}
-                    <span className="shrink-0 text-xs text-text-muted">
-                      {t(`dashboards.types.${component.type}`)}
+                    <span className="flex min-w-0 flex-col whitespace-normal">
+                      {componentTitle(component.title, t)}
+                      <span className="text-xs font-normal text-text-muted">
+                        {t(`dashboards.types.${component.type}`)}
+                      </span>
                     </span>
                   </Button>
                 ))}
