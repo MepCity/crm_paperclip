@@ -97,7 +97,8 @@ Every stored export file of the organization goes, whatever its module: a file o
 name the person too. An export that is running then ends without a file. The history of imports
 loses the numbers of the erased records. In both histories, the export history being kept for 180
 days, the name of a file or of an exported view that holds the name or the address becomes a dash,
-as such a name leaves the audit log.
+as such a name leaves the audit log. Capitals, accents and what stands between the words do not
+count here: `sukru_isik.csv` goes too.
 
 A further address of the person is looked for like the first one, unless it is the first address of
 somebody who stays. A chat message with an address is deleted as its author would delete it, and a
