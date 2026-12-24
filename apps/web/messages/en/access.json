@@ -443,6 +443,7 @@
       "tags": "Tags",
       "email_templates": "Email Templates",
       "inventory_templates": "Inventory Templates",
+      "unsubscribe_links": "Unsubscribe Links",
       "webforms": "Webforms",
       "auto_response_rules": "Auto-response Rules",
       "portals": "Portals",

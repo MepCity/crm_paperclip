@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { ErrorText } from "@/modules/documents/document-dialogs";
 import { documentErrorKey } from "@/modules/documents/errors";
 import { createFixtureTemplatesPort } from "./fixture-port";
@@ -27,6 +28,7 @@ export interface EmailTemplatesScreenProps {
 
 export function EmailTemplatesScreen({ port: givenPort, orgSlug }: EmailTemplatesScreenProps) {
   const t = useUiTranslations();
+  const modules = useWithMadeModules<string>(TEMPLATE_MODULES);
   const port = useMemo(
     () => givenPort ?? (orgSlug ? createHttpTemplatesPort(orgSlug) : createFixtureTemplatesPort()),
     [givenPort, orgSlug],
@@ -36,7 +38,7 @@ export function EmailTemplatesScreen({ port: givenPort, orgSlug }: EmailTemplate
       port={port}
       kind={{
         type: "email",
-        modules: TEMPLATE_MODULES,
+        modules,
         folders: [
           { id: "all", label: t("modules.templates.all"), holds: () => true },
           {

@@ -21,6 +21,7 @@ import { formatSize } from "@/modules/documents/file-types";
 import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
 import type { EmailTemplateItem, EmailTemplatesPort } from "@/modules/email-templates/port";
+import { UnsubscribeLinkButton } from "@/modules/email-templates/unsubscribe-link-button";
 import { resolveAllowedType } from "../../../../../../packages/core/src/attachments/file-policy";
 import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
 import {
@@ -547,6 +548,11 @@ function ComposeWindow({
                     ))}
                   </select>
                 ) : null}
+                <UnsubscribeLinkButton
+                  port={templates}
+                  isDisabled={locked}
+                  onInsert={(html) => editor.current?.insertHtml(html)}
+                />
                 <Button
                   variant="ghost"
                   size="sm"

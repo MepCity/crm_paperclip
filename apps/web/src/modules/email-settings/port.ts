@@ -9,7 +9,11 @@ export const configurationTabs = [
 ] as const;
 
 export type EmailConfigurationTab = (typeof configurationTabs)[number]["id"];
-export type EmailSettingsArea = "email-configuration" | "email-parser" | "bcc-dropbox";
+export type EmailSettingsArea =
+  | "email-configuration"
+  | "email-parser"
+  | "bcc-dropbox"
+  | "unsubscribe-link";
 
 export interface EmailSettingsData {
   /** Addresses of the viewer's own connected mail accounts. */

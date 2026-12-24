@@ -1,3 +1,4 @@
+import { mergeToken } from "@crm/core/mail/merge";
 import { translator } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { frame } from "./compliance-public-html";
@@ -17,7 +18,7 @@ export function unsubscribePage(
   { organization = "", text = "" }: { organization?: string; text?: string } = {},
 ): string {
   const t = translator(language);
-  const own = text.replaceAll("${Organization.Name}", organization);
+  const own = text.replaceAll(mergeToken("Organization", "Name"), organization);
   if (kind === "ask")
     return frame(
       language,

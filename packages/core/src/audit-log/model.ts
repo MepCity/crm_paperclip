@@ -34,6 +34,7 @@ export const AUDIT_AREAS = [
   "tags",
   "email_templates",
   "inventory_templates",
+  "unsubscribe_links",
   "webforms",
   "auto_response_rules",
   "portals",
