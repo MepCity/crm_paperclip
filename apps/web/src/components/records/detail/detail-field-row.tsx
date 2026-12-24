@@ -9,6 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
 import { isFieldValueEmpty } from "../field-format";
+import { isLiftable, MaskToggle, useRecordMasks } from "../masked-values";
 import { FieldPencil } from "./field-pencil";
 import { FieldValueView } from "./field-value";
 import { useInlineEdit } from "./inline-edit-context";
@@ -51,7 +52,7 @@ export interface DetailFieldPieces {
 
 export function DetailFieldRow({
   field,
-  value,
+  value: stored,
   ownerNames,
   format,
   auditTimestamp,
@@ -67,6 +68,8 @@ export function DetailFieldRow({
   const adapter = useMetadataDisplayAdapter();
   const inline = useInlineEdit();
   const openCall = useRecordCall();
+  const masks = useRecordMasks();
+  const value = (isLiftable(field, stored) ? masks?.value(field.apiName) : undefined) ?? stored;
   const rowId = useId();
   const editable = inline?.eligible(field) ?? false;
   const editing = editable && inline?.activeId === rowId;
@@ -176,6 +179,7 @@ export function DetailFieldRow({
     );
   const extras = editing ? null : (
     <>
+      <MaskToggle field={field} value={stored} />
       {(suffix ?? valueSuffix) && !isFieldValueEmpty(field, value) ? (
         <span className="detail-field-value" data-field-suffix style={{ whiteSpace: "pre-wrap" }}>
           {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}

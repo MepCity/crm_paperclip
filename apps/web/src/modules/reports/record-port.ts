@@ -14,10 +14,12 @@ import {
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
 import type { FiscalYearSettings } from "@crm/core/format";
+import { coverValue } from "@crm/core/masking/model";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
   type FieldDefinition,
+  type FieldValue,
   homeAmount,
   type RecordData,
   type RecordReader,
@@ -54,6 +56,8 @@ export interface ReportRunOptions {
   userId?: string;
   /** Profile gate. A report over a module this person may not open does not run at all. */
   canViewModule?: (module: string) => boolean;
+  /** Covers what the person may see as well, so that showing it is a step of its own (ADR 0053). */
+  cover?: boolean;
 }
 
 /** What a report needs from the record service. */
@@ -114,20 +118,23 @@ export async function executeReport(
     .map(see)
     .filter(present)
     .map((field) => ({ label: field.label, field }));
+  // A masked value can stand in a column. Grouping, adding up or sorting would tell more of it.
+  const readable = new Map([...visible].filter(([, field]) => field.masked?.open !== false));
+  const use = (name: string): FieldDefinition | null => (readable.has(name) ? see(name) : see(""));
   const grouping = input.grouping.flatMap((group) => {
-    const field = see(group.field);
+    const field = use(group.field);
     return field ? [{ field, unit: group.unit ?? null, direction: group.direction }] : [];
   });
   const aggregates = input.aggregates.flatMap((item) => {
-    const field = see(item.field);
+    const field = use(item.field);
     return field ? [{ field, function: item.function }] : [];
   });
-  const chart = chartFields(options.chart ?? null, visible);
-  const sortField = input.sort ? see(input.sort.field) : null;
+  const chart = chartFields(options.chart ?? null, readable);
+  const sortField = input.sort ? use(input.sort.field) : null;
   // Filtering by a hidden field would reveal its values, so such a report shows nothing.
   // So would joining by a hidden link.
   const hiddenFilter =
-    criteriaFields(input.criteria).some((name) => !visible.has(name)) ||
+    criteriaFields(input.criteria).some((name) => !readable.has(name)) ||
     parts.some(({ relation, fields }) =>
       relation.type === "subform"
         ? !own.get(relation.link)?.subform
@@ -241,6 +248,21 @@ export async function executeReport(
       currency: await homeCurrency([field]),
     };
   };
+  const covers = (field: FieldDefinition | null | undefined) =>
+    options.cover === true && field?.masked?.open === true;
+  const shown = (field: FieldDefinition | null, value: FieldValue) =>
+    field && covers(field) ? coverValue(field, value) : value;
+  /** The group of a masked value is named by its mask, and its key says nothing more. */
+  const coverGroups = (nodes: ReportResult["groups"], depth = 0): ReportResult["groups"] =>
+    nodes.map((node, index) => ({
+      ...node,
+      ...(covers(grouping[depth]?.field) && node.key !== null
+        ? { key: `masked:${index}`, value: shown(grouping[depth]?.field ?? null, node.value) }
+        : {}),
+      groups: coverGroups(node.groups, depth + 1),
+    }));
+  const covered = [...columns, ...grouping].some(({ field }) => covers(field));
+  const drawing = options.chart ? await draw() : null;
   const shownNumbers = [
     ...columns.map((column) => column.field),
     ...aggregates.map((a) => a.field),
@@ -263,7 +285,7 @@ export async function executeReport(
     rows: records.slice(0, options.limit ?? SCREEN_ROWS).map((record) => ({
       id: record.id,
       values: [
-        ...columns.map((column) => record.fields[column.field?.apiName ?? ""] ?? null),
+        ...columns.map(({ field }) => shown(field, record.fields[field?.apiName ?? ""] ?? null)),
         ...(readyMade?.untracked ?? []).map(() => null),
       ],
       ...(moneyPaths.size
@@ -277,13 +299,33 @@ export async function executeReport(
         : {}),
     })),
     rowCount: records.length,
-    groups,
+    groups: covered ? coverGroups(groups) : groups,
     totals,
     ownerNames,
     currency: await homeCurrency(shownNumbers),
     timeZone,
     notes: [...notes],
-    chart: options.chart ? { definition: options.chart, drawing: await draw() } : null,
+    chart: options.chart
+      ? {
+          definition: options.chart,
+          drawing:
+            drawing && covers(drawing.grouping.field)
+              ? {
+                  ...drawing,
+                  points: drawing.points.map((point, index) => ({
+                    ...point,
+                    ...(point.key === null
+                      ? {}
+                      : {
+                          key: `masked:${index}`,
+                          value: shown(drawing.grouping.field, point.value),
+                        }),
+                  })),
+                }
+              : drawing,
+        }
+      : null,
+    ...(covered ? { covered } : {}),
     updatedAt: now.toISOString(),
   };
 }

@@ -486,6 +486,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "compliance_settings",
   "connections",
   "email_template_files",
+  // As with compliance, those of production hold in a sandbox.
+  "field_masking",
   "forecast_settings",
   "function_schedules",
   "incentive_plans",

@@ -968,6 +968,7 @@ export async function componentRecords(
     fiscalYear: options.fiscalYear,
     ownerNames: options.ownerNames,
     limit: Number.MAX_SAFE_INTEGER,
+    cover: true,
     canViewModule: options.canViewModule,
     ...(options.userId ? { userId: options.userId } : {}),
   });

@@ -7,6 +7,7 @@ import type {
   DashboardPeriod,
 } from "@crm/core/dashboards/types";
 import { zonedDay } from "@crm/core/format";
+import { isClosed } from "@crm/core/masking/model";
 import type {
   FieldDefinition,
   FieldValue,
@@ -85,7 +86,7 @@ export function ChartView({
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const format = useFormat();
-  const visible = fields.filter((field) => field.views.view);
+  const visible = fields.filter((field) => field.views.view && !isClosed(field));
   const groups = visible.filter(canSummarizeBy);
   const dates = visible.filter(isSummaryDate);
   const amounts = visible.filter(canSummarizeAmount);

@@ -132,6 +132,8 @@ export interface ReportResult extends Pick<ReportInput, "name" | "description" |
   timeZone: string;
   notes: readonly ReportNote[];
   chart: ReportChartResult | null;
+  /** Some values stand behind a mask that this person may lift. */
+  covered?: boolean;
   updatedAt: string;
 }
 

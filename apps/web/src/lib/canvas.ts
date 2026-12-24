@@ -1,5 +1,5 @@
 import type { OrgContext } from "@crm/core";
-import { can, catalogueNameOf, fieldAccess, getAccessSnapshot } from "@crm/core/access";
+import { can, catalogueNameOf, getAccessSnapshot, permittedAccess } from "@crm/core/access";
 import { type CanvasModule, type CanvasService, createCanvasService } from "@crm/core/canvas";
 import { NotFoundError } from "@crm/core/errors";
 import type { ModuleApiName } from "@crm/core/records";
@@ -49,7 +49,7 @@ async function readModule(ctx: OrgContext, module: string): Promise<CanvasModule
           ({ module: holder, field, targets }) =>
             targets.includes(module) &&
             can(access, catalogueNameOf(holder), "view") &&
-            fieldAccess(access, catalogueNameOf(holder), field) !== "hidden",
+            permittedAccess(access, catalogueNameOf(holder), field) !== "hidden",
         )
         .map(({ module: holder, field }) => customListId(holder, field)),
     ]);

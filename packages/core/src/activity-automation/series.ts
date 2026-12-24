@@ -3,6 +3,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { expandRecurrence, UnsupportedRecurrenceError } from "../calendar/recurrence";
 import { NotFoundError } from "../errors";
 import { type JobHandler, jobKey } from "../jobs";
+import { isClosed } from "../masking/model";
 import type { FieldValue, ModuleMetadata, RecordData, RecordService } from "../records";
 import { activityState } from "../records/activities";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
@@ -406,7 +407,10 @@ export async function applyToUpcoming(
   const record = await records.get(module, recordId);
   const metadata = await records.getModule(module);
   const writable = new Set(
-    metadata.fields.filter((field) => field.views.edit && !field.readOnly).map((f) => f.apiName),
+    metadata.fields
+      // Somebody who only sees the mask of a value has nothing of it to pass on.
+      .filter((field) => field.views.edit && !field.readOnly && !isClosed(field))
+      .map((f) => f.apiName),
   );
   const names = fieldNames.filter((name) => writable.has(name) && !OWN_FIELDS.has(name));
   const moved =

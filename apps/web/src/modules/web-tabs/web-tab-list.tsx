@@ -77,6 +77,9 @@ export function WebTabList({
           {t("webTabs.title")}
         </span>
         <Link href={`/crm/${orgSlug}/settings/global-sets`}>{t("settings.globalSets.title")}</Link>
+        <Link href={`/crm/${orgSlug}/settings/field-masking`}>
+          {t("settings.fieldMasking.title")}
+        </Link>
       </nav>
       <div className="flex flex-wrap items-center gap-4">
         <p className="grow text-md text-text-muted">

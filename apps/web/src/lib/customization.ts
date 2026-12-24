@@ -1,6 +1,7 @@
 import type { OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { CustomizationService, type InMemorySchemaCoordinator } from "@crm/core/customization";
+import { maskedFieldsOf } from "@crm/core/masking";
 import { fieldUses } from "@crm/core/records/field-uses";
 import {
   fixtureCustomizationPort,
@@ -42,5 +43,6 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
     getAccessSnapshot,
     moduleNameGuard(ctx.orgId),
     usesOf(ctx),
+    (module) => maskedFieldsOf(ctx, module),
   );
 }

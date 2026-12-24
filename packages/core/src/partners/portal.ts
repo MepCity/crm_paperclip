@@ -1,7 +1,9 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
+import { getAccessSnapshot } from "../access/context";
 import { rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
+import { coveringMasks, withMasks } from "../masking/access";
 import type { PortalAdminService, PortalIdentity } from "../portals/admin";
 import { type PortalModules, readPortalModules, validatePortalModules } from "../portals/matrix";
 import { recordStoreOf } from "../records/fixture/people";
@@ -88,6 +90,8 @@ export function createPartnerPortal(admin: Pick<PortalAdminService, "listIdentit
       const store = await recordStoreOf(ctx);
       const companies = store.modules.get(PARTNER_COMPANIES)?.records;
       const contacts = store.modules.get(PARTNER_CONTACTS)?.records;
+      // The page has no way to lift a mask, so everybody gets it here.
+      const masks = coveringMasks(await getAccessSnapshot(ctx), PARTNER_CONTACTS, true);
       const companyOf = (contactId: string) =>
         linkedId(contacts?.get(contactId)?.fields[PARTNER_FIELD], PARTNER_COMPANIES);
       const nameOf = (companyId: string) =>
@@ -129,7 +133,7 @@ export function createPartnerPortal(admin: Pick<PortalAdminService, "listIdentit
                   {
                     id,
                     name: String(row.fields.Full_Name ?? row.fields.Last_Name ?? ""),
-                    email: String(row.fields.Email ?? ""),
+                    email: String(withMasks({ Email: row.fields.Email ?? "" }, masks).Email ?? ""),
                     company: nameOf(company),
                   },
                 ]
