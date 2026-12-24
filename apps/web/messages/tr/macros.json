@@ -63,6 +63,7 @@
     "email": "“{template}” e-postasını gönder",
     "emailGone": "Şablonu artık bulunmayan bir e-postayı gönder",
     "hiddenField": "Göremediğiniz bir alanı güncelle",
+    "hiddenValue": "{field} alanını göremediğiniz bir değere ayarla",
     "set": "{field} alanını “{value}” yap",
     "empty": "{field} alanını boşalt",
     "task": "“{subject}” görevini ekle",

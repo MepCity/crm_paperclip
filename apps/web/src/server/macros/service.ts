@@ -119,8 +119,10 @@ export async function planMacro(
   { module, actions, lentBy }: Pick<MacroRun, "module" | "actions" | "lentBy">,
 ): Promise<MacroPlan> {
   const lender = lentBy === ctx.userId ? ctx : await memberContext(ctx.orgId, lentBy);
-  const [own, lent, members, metadata] = await Promise.all([
+  const [own, mayEdit, lent, members, metadata] = await Promise.all([
     toolsOf(ctx, module),
+    // The record service leaves the profile to its callers; a route would have asked it.
+    getAccessSnapshot(ctx).then((access) => permissionAllows(access, { module, action: "edit" })),
     lender ? toolsOf(lender, module) : null,
     listMembers(ctx),
     getRecordService(ctx).getModule(module),
@@ -132,6 +134,7 @@ export async function planMacro(
     if (!own[action.kind] && !lent?.[action.kind]) return "not_allowed";
     switch (action.kind) {
       case "field_update": {
+        if (!mayEdit) return "no_edit";
         const field = fields.get(action.field);
         if (field) return isMacroField(field) ? null : "no_field";
         const all = await automationRecords(ctx, {
@@ -253,7 +256,13 @@ async function open(ctx: OrgContext, id: string) {
 /** One action as the reader may know it: a field they do not see has no name and no value. */
 export type ShownAction = { problem: MacroReason | null } & (
   | { kind: "email"; templateName: string | null }
-  | { kind: "field_update"; field: FieldDefinition | null; value: string | null }
+  | {
+      kind: "field_update";
+      field: FieldDefinition | null;
+      /** Null: the field is emptied, unless the value is one the reader may not see. */
+      value: string | null;
+      isValueHidden: boolean;
+    }
   | {
       kind: "create_task";
       subject: string;
@@ -302,7 +311,10 @@ async function shownActions(
               format,
             )
           : null;
-        return { kind: "field_update", problem, field, value: texts?.get(action.field) ?? null };
+        const value = texts?.get(action.field) || null;
+        const given = Array.isArray(action.value) ? action.value.length > 0 : action.value;
+        const isValueHidden = field !== null && !value && Boolean(given);
+        return { kind: "field_update", problem, field, value, isValueHidden };
       }
       const { subject, dueInDays, ownerId, description } = action;
       return {

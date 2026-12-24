@@ -15,12 +15,18 @@ import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { NO_MASKING } from "@crm/core/masking/model";
 import { MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
 import type { RecordData, RecordInput } from "@crm/core/records";
+import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createSandbox } from "@crm/core/sandbox";
 import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
-import { sql } from "@crm/db";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { closeDb, createDb, type Database, sql } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getAutomationRules } from "@/lib/automation";
+import { getMadeModules } from "@/lib/made-modules";
 import { shareRecord } from "@/lib/record-sharing";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
+import { territories } from "@/lib/territories";
 import { jobCatalog, jobQueue } from "@/server/automation/queue";
 import { optOut } from "@/server/mail/opt-out";
 import { mailState } from "@/server/mail/state";
@@ -57,6 +63,27 @@ vi.mock("@/server/mail/provider", () => ({
 }));
 beforeEach(() => {
   left.length = 0;
+});
+
+// Records in the database, as the application keeps them: territories are read from there.
+let db: Database;
+beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  db = createDb(url.toString());
+  const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => repository,
+      demoRecords: false,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+});
+afterAll(async () => {
+  installRecordPersistence(undefined);
+  if (db) await closeDb(db);
 });
 
 const { createMailSendHandler } = await import("@crm/core/mail/outbox");
@@ -645,6 +672,141 @@ describe("what a macro of somebody else lends", () => {
     await putFieldPermissions(ctx, { profileId, module: "Leads", fields: [] });
     expect((await go())[0]?.[1]).toBe("done");
     expect(await title(ctx, theirs)).toBe("Ankara");
+  });
+
+  it("no change to a record of the runner's own when their profile may only view the module", async () => {
+    const { runner, id } = await lent();
+    const mine = await lead(await runner.now(), "Benim", { Email: "benim@example.test" });
+    await runner.allow((p) => ({
+      ...p,
+      modules: { ...p.modules, Leads: { ...p.modules.Leads, edit: false } },
+    }));
+    const now = await runner.now();
+    expect((await getMacro(now, id)).steps.map(({ problem }) => problem)).toEqual([
+      null,
+      "no_edit",
+      null,
+    ]);
+    expect(await outcomes(now, await run(now, id, [mine]))).toEqual([["done", "no_edit", "done"]]);
+    expect(await title(now, mine)).toBeNull();
+  });
+
+  it("goes on when an update takes the record out of the runner's sight", async () => {
+    const { ctx, runner, maker } = await lent();
+    const service = territories(ctx);
+    await service.start("scratch");
+    await service.switchRules({ leadRules: true, dealRules: false });
+    await service.save({
+      name: "Izmir",
+      description: "",
+      parentId: null,
+      managerId: null,
+      memberIds: [runner.ctx.userId],
+      permission: "read_write_delete",
+      rules: {
+        Accounts: null,
+        Leads: { rows: [{ field: "Industry", comparator: "equal", value: ["ERP"] }], pattern: "1" },
+        Deals: null,
+      } as never,
+    });
+    const id = await make(
+      await maker.now(),
+      [set("Industry", null), set("Fax", "1"), task("Bir")],
+      everybody,
+    );
+    const ids = [
+      await lead(ctx, "A", { Industry: "ERP" }),
+      await lead(ctx, "B", { Industry: "ERP" }),
+    ];
+    const now = await runner.now();
+    const runId = await run(now, id, ids);
+    expect(await outcomes(now, runId)).toEqual([
+      ["done", "done", "not_visible"],
+      ["done", "done", "not_visible"],
+    ]);
+    expect((await getMacroRun(now, runId)).status).toBe("done");
+    expect(await tasksOf(ctx)).toEqual([]);
+  });
+
+  it("not the name of a record the runner cannot open", async () => {
+    const { ctx, maker, runner } = await lent();
+    await addTestFields(ctx, "Leads", [
+      {
+        ...fieldBase,
+        apiName: "Yer",
+        label: "Yer",
+        dataType: "lookup",
+        lookup: { module: "Accounts" },
+      } as never,
+    ]);
+    const own = await maker.now();
+    const account = await getRecordService(own).create("Accounts", { Account_Name: "Gizli Firma" });
+    const id = await make(own, [set("Yer", { module: "Accounts", id: account.id })], everybody);
+    expect((await getMacro(own, id)).steps[0]).toMatchObject({ value: "Gizli Firma" });
+    const now = await runner.now();
+    const review = await getMacro(now, id);
+    expect(review.steps[0]).toMatchObject({ value: null, isValueHidden: true });
+    expect(JSON.stringify(review)).not.toContain("Gizli Firma");
+    const mine = await lead(now, "Benim");
+    expect(await outcomes(now, await run(now, id, [mine]))).toEqual([["refused"]]);
+  });
+
+  it("works on made modules, and a team module stays closed to people outside it", async () => {
+    const { ctx, runner } = await lent();
+    const made = getMadeModules(ctx);
+    const standard = (await listProfiles(ctx)).map(({ id }) => id);
+    const { apiName } = await made.create({
+      singular: "Site",
+      plural: "Sites",
+      profileIds: standard,
+    });
+    const { apiName: team } = await made.createTeam({
+      ...{ singular: "Izin", plural: "Izinler", teamspaceId: "default", folderId: null },
+    });
+    // The next request of the administrator, who made the modules a moment ago.
+    const { accessVersion: _, ...admin } = ctx;
+    for (const module of [apiName, team]) {
+      const { id } = await createMacro(admin, module, {
+        name: "M",
+        actions: [task(`Ara ${"$"}{Name}`)],
+        visibility: "public",
+      });
+      const record = await getRecordService(admin).create(module, { Name: "Köprü" });
+      const runId = await run(admin, id, [record.id]);
+      expect(await outcomes(admin, runId)).toEqual([["done"]]);
+      if (module === team)
+        for (const attempt of [
+          async () => listMacros(await runner.now(), team),
+          async () => getMacro(await runner.now(), id),
+          async () => startMacro(await runner.now(), id, { ids: [record.id] }),
+          async () => listMacroRuns(await runner.now(), team),
+        ])
+          await expect(attempt()).rejects.toMatchObject({ code: "not_found" });
+    }
+    expect((await tasksOf(admin)).map(({ Subject }) => Subject)).toEqual([
+      "Ara Köprü",
+      "Ara Köprü",
+    ]);
+  });
+
+  it("starts a workflow once for each changed record", async () => {
+    const { ctx } = await setup();
+    await getAutomationRules().saveWorkflow(ctx, {
+      module: "Leads",
+      name: "Rule",
+      description: "",
+      active: true,
+      trigger: { kind: "record", on: "edit", repeat: true } as never,
+      branches: [{ criteria: null, actions: [task("Kural") as never], scheduled: [] }],
+    });
+    const id = await make(ctx, [set("Designation", "Ankara"), set("Fax", "1")]);
+    const ids = [await lead(ctx, "A"), await lead(ctx, "B")];
+    await run(ctx, id, ids);
+    await vi.waitFor(async () => expect(await tasksOf(ctx)).toHaveLength(2), { timeout: 15_000 });
+    await run(ctx, id, ids);
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    // Everything was there already: nothing changed, so nothing starts.
+    expect(await tasksOf(ctx)).toHaveLength(2);
   });
 
   it("changes a record shared with the runner only when the share lets them write", async () => {

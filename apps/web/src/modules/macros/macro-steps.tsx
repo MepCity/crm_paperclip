@@ -24,6 +24,7 @@ export function MacroSteps({ module, steps }: { module: string; steps: readonly 
     if (step.kind === "field_update") {
       if (!step.field) return t("macros.steps.hiddenField");
       const field = display.getFieldLabel(module, step.field);
+      if (step.isValueHidden) return t("macros.steps.hiddenValue", { field });
       return step.value
         ? t("macros.steps.set", { field, value: step.value })
         : t("macros.steps.empty", { field });
