@@ -329,6 +329,15 @@ describe("who may send and change a mass e-mail", () => {
     expect((await listMassMails(ctx, "Leads")).data).toEqual([]);
   });
 
+  it("says no more about a hidden record than about one that does not exist", async () => {
+    const { ctx } = await setup();
+    const ids = [await lead(ctx, "Gizli", "gizli@example.test")];
+    const member = await addAccessTestMember(ctx);
+    const seen = await previewAudience(member.ctx, "Leads", { ids });
+    expect(seen).toMatchObject({ ready: 0, skipped: { not_visible: 1 } });
+    expect(await previewAudience(member.ctx, "Leads", { ids: ["no-such-record"] })).toEqual(seen);
+  });
+
   it("needs a mail account, and shows nothing to another organization", async () => {
     const { ctx, templateId } = await setup();
     const ids = [await lead(ctx, "Bir", "bir@example.test")];

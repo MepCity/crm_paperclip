@@ -233,7 +233,7 @@
   },
   "unsubscribe": {
     "title": "Unsubscribe from {organization}",
-    "text": "You will no longer get e-mails from {organization} at this address.",
+    "text": "Do you no longer want e-mails from {organization} at this address? Confirm with the button.",
     "confirm": "Unsubscribe",
     "doneTitle": "You have been unsubscribed",
     "doneText": "{organization} will send no more e-mails to this address.",

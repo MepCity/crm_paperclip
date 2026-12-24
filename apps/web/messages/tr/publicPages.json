@@ -233,7 +233,7 @@
   },
   "unsubscribe": {
     "title": "{organization} e-postalarından çık",
-    "text": "{organization} artık bu adrese e-posta göndermeyecek.",
+    "text": "{organization} bu adrese artık e-posta göndermesin mi? Düğmeyle onaylayın.",
     "confirm": "Abonelikten Çık",
     "doneTitle": "Abonelikten çıktınız",
     "doneText": "{organization} bu adrese bir daha e-posta göndermeyecek.",

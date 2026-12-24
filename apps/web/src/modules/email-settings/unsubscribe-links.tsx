@@ -289,98 +289,101 @@ function LinkDialog({
   return (
     <DialogFrame
       title={t(link ? "massMail.links.editTitle" : "massMail.links.createTitle")}
+      wide
       onClose={onClose}
     >
       <form
         noValidate
-        className="space-y-5 overflow-y-auto p-1"
+        className="flex min-h-0 flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <TextField
-          label={t("massMail.links.name")}
-          isRequired
-          autoFocus
-          maxLength={100}
-          value={draft.name}
-          onChange={(name) => change({ name })}
-          {...problem("name")}
-        />
-        <RadioGroup
-          label={t("massMail.links.page")}
-          value={hasPageText ? "standard" : "custom"}
-          onChange={(value) =>
-            change({ pageUrl: value === "custom" ? (link?.pageUrl ?? "") : null })
-          }
-          options={[
-            { value: "standard", label: t("massMail.links.standardPage") },
-            { value: "custom", label: t("massMail.links.customPage") },
-          ]}
-        />
-        {hasPageText ? (
-          <TextArea
-            label={t("massMail.links.pageText")}
-            description={t("massMail.links.textHelp", { field: ORGANIZATION_NAME })}
-            rows={3}
-            maxLength={2000}
-            value={draft.pageText}
-            onChange={(pageText) => change({ pageText })}
-          />
-        ) : (
+        <div className="min-h-0 space-y-5 overflow-y-auto p-1">
           <TextField
-            label={t("massMail.links.pageUrl")}
-            description={t("massMail.links.pageUrlHelp")}
+            label={t("massMail.links.name")}
             isRequired
-            type="url"
-            maxLength={2000}
-            value={draft.pageUrl ?? ""}
-            onChange={(pageUrl) => change({ pageUrl })}
-            {...problem("pageUrl")}
+            autoFocus
+            maxLength={100}
+            value={draft.name}
+            onChange={(name) => change({ name })}
+            {...problem("name")}
           />
-        )}
-        <RadioGroup
-          label={t("massMail.links.action")}
-          value={hasDoneText ? "message" : "redirect"}
-          onChange={(value) =>
-            change({ redirectUrl: value === "redirect" ? (link?.redirectUrl ?? "") : null })
-          }
-          options={[
-            { value: "message", label: t("massMail.links.showMessage") },
-            { value: "redirect", label: t("massMail.links.redirect") },
-          ]}
-        />
-        {hasDoneText ? (
-          <TextArea
-            label={t("massMail.links.doneText")}
-            description={t("massMail.links.textHelp", { field: ORGANIZATION_NAME })}
-            rows={3}
-            maxLength={2000}
-            value={draft.doneText}
-            onChange={(doneText) => change({ doneText })}
+          <RadioGroup
+            label={t("massMail.links.page")}
+            value={hasPageText ? "standard" : "custom"}
+            onChange={(value) =>
+              change({ pageUrl: value === "custom" ? (link?.pageUrl ?? "") : null })
+            }
+            options={[
+              { value: "standard", label: t("massMail.links.standardPage") },
+              { value: "custom", label: t("massMail.links.customPage") },
+            ]}
           />
-        ) : (
-          <TextField
-            label={t("massMail.links.redirectUrl")}
-            isRequired
-            type="url"
-            maxLength={2000}
-            value={draft.redirectUrl ?? ""}
-            onChange={(redirectUrl) => change({ redirectUrl })}
-            {...problem("redirectUrl")}
+          {hasPageText ? (
+            <TextArea
+              label={t("massMail.links.pageText")}
+              description={t("massMail.links.textHelp", { field: ORGANIZATION_NAME })}
+              rows={3}
+              maxLength={2000}
+              value={draft.pageText}
+              onChange={(pageText) => change({ pageText })}
+            />
+          ) : (
+            <TextField
+              label={t("massMail.links.pageUrl")}
+              description={t("massMail.links.pageUrlHelp")}
+              isRequired
+              type="url"
+              maxLength={2000}
+              value={draft.pageUrl ?? ""}
+              onChange={(pageUrl) => change({ pageUrl })}
+              {...problem("pageUrl")}
+            />
+          )}
+          <RadioGroup
+            label={t("massMail.links.action")}
+            value={hasDoneText ? "message" : "redirect"}
+            onChange={(value) =>
+              change({ redirectUrl: value === "redirect" ? (link?.redirectUrl ?? "") : null })
+            }
+            options={[
+              { value: "message", label: t("massMail.links.showMessage") },
+              { value: "redirect", label: t("massMail.links.redirect") },
+            ]}
           />
-        )}
-        {preview ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {hasPageText ? (
-              <Page title={t("massMail.links.previewPage")} html={preview.page} />
-            ) : null}
-            {hasDoneText ? (
-              <Page title={t("massMail.links.previewDone")} html={preview.done} />
-            ) : null}
-          </div>
-        ) : null}
+          {hasDoneText ? (
+            <TextArea
+              label={t("massMail.links.doneText")}
+              description={t("massMail.links.textHelp", { field: ORGANIZATION_NAME })}
+              rows={3}
+              maxLength={2000}
+              value={draft.doneText}
+              onChange={(doneText) => change({ doneText })}
+            />
+          ) : (
+            <TextField
+              label={t("massMail.links.redirectUrl")}
+              isRequired
+              type="url"
+              maxLength={2000}
+              value={draft.redirectUrl ?? ""}
+              onChange={(redirectUrl) => change({ redirectUrl })}
+              {...problem("redirectUrl")}
+            />
+          )}
+          {preview ? (
+            <div ref={showPreview} className="grid gap-3 sm:grid-cols-2">
+              {hasPageText ? (
+                <Page title={t("massMail.links.previewPage")} html={preview.page} />
+              ) : null}
+              {hasDoneText ? (
+                <Page title={t("massMail.links.previewDone")} html={preview.done} />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         {errors.form ? (
           <p role="alert" className="text-sm text-danger">
             {errors.form}
@@ -414,6 +417,9 @@ function LinkDialog({
     </DialogFrame>
   );
 }
+
+/** Below the fields, where it may be out of sight. */
+const showPreview = (element: HTMLElement | null) => element?.scrollIntoView?.({ block: "end" });
 
 /** A page of ours, shown as a picture: it can neither run anything nor send its form. */
 function Page({ title, html }: { title: string; html: string }) {

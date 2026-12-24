@@ -1,10 +1,11 @@
+import { defaultLanguage } from "@crm/core/default-language";
 import { parseInput } from "@crm/core/errors";
 import { z } from "zod";
-import { requestLanguage } from "@/i18n/request";
 import { apiRoute } from "@/lib/api/server";
 
 import { unsubscribePage } from "@/lib/unsubscribe-html";
 import { readMailJson } from "@/server/mail/write";
+import { readSavedLanguage } from "@/server/personal-settings/language";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ const body = z.strictObject({
 export const POST = apiRoute(
   async ({ ctx, request }) => {
     const { pageText, doneText } = parseInput(body, await readMailJson(request));
-    const language = await requestLanguage();
+    const language = (await readSavedLanguage(ctx.userId)) ?? defaultLanguage();
     const organization = ctx.orgName;
     return {
       data: {
