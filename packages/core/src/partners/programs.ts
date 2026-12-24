@@ -188,8 +188,7 @@ export function partnerMergeObserver(ctx: OrgContext): RecordWriteObserver {
               (organization_id, company_id, into_company_id)
             VALUES (${ctx.orgId}, ${company}, ${record.id})
             ON CONFLICT (organization_id, company_id)
-            DO UPDATE SET into_company_id = excluded.into_company_id, at = now()
-            WHERE partner_company_merges.into_company_id <> excluded.into_company_id`);
+            DO UPDATE SET into_company_id = excluded.into_company_id, at = now()`);
         const rows = rowsOf(
           await tx.execute(sql`SELECT *, tier_since::text AS since FROM partner_memberships
             WHERE organization_id = ${ctx.orgId} AND company_id = ANY(ARRAY(

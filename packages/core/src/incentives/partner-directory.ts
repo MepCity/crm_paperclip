@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { rowsOf } from "../approvals/shared";
 import { zonedDay } from "../format";
+import { fixtureHistoryStore } from "../records/fixture/history-store";
 import { recordStoreOf } from "../records/fixture/people";
 import { PARTNER_COMPANIES } from "../records/partners";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -33,6 +34,8 @@ export interface PartnerDirectory {
   nameOf(id: string): string;
   /** The last active place it had on that day; "inactive" when it only had others. */
   placeOn(id: string, day: string): Place | "inactive" | null;
+  /** Ids of the companies that others took over. */
+  merged: readonly string[];
   programs: ReadonlyMap<string, { active: boolean; tiers: ReadonlySet<string> }>;
   /** Changes with everything that is read here from the database. */
   state: string;
@@ -43,15 +46,23 @@ export async function partnerDirectory(
   ctx: OrgContext,
   timeZone: string,
 ): Promise<PartnerDirectory> {
-  const companies = (await recordStoreOf(ctx)).modules.get(PARTNER_COMPANIES);
+  const { modules, history } = await recordStoreOf(ctx);
+  const companies = modules.get(PARTNER_COMPANIES);
+  const changes = fixtureHistoryStore(history);
+  /** A company that came back after its merge is one of its own again, also once it is deleted. */
+  const cameBack = (id: string, at: string) =>
+    changes
+      .readPage({ module: PARTNER_COMPANIES, recordId: id }, Number.MAX_SAFE_INTEGER)
+      .some(({ kind, occurredAt }) => kind === "record_restored" && occurredAt > at);
   const merges = new Map(
     rowsOf(
       await tx.execute(sql`SELECT company_id, into_company_id, at FROM partner_company_merges
         WHERE organization_id = ${ctx.orgId} ORDER BY company_id`),
-    ).map((row) => [
-      String(row.company_id),
-      { into: String(row.into_company_id), at: new Date(row.at as string).toISOString() },
-    ]),
+    ).flatMap((row) => {
+      const id = String(row.company_id);
+      const at = new Date(row.at as string).toISOString();
+      return cameBack(id, at) ? [] : [[id, { into: String(row.into_company_id), at }] as const];
+    }),
   );
   const programRows = rowsOf(
     await tx.execute(sql`SELECT id, status, tiers FROM partner_programs
@@ -76,9 +87,10 @@ export async function partnerDirectory(
     const tierId = row.to_tier_id ? String(row.to_tier_id) : null;
     const programId = String(row.program_id);
     const before = open?.programId === programId ? open : undefined;
+    const tierStays = row.kind === "activated" || row.kind === "deactivated";
     own.push({
       programId,
-      tierId: tierId ?? (row.kind === "added" ? null : (before?.tierId ?? null)),
+      tierId: tierId ?? (tierStays ? (before?.tierId ?? null) : null),
       active:
         row.kind === "added" || row.kind === "activated"
           ? true
@@ -122,6 +134,7 @@ export async function partnerDirectory(
         (companies?.records.get(id) ?? companies?.deletedRecords?.get(id))?.fields
           .Partner_Company_Name ?? "",
       ),
+    merged: [...merges.keys()],
     placeOn(id, day) {
       const own = ownPlace(id, day);
       if (own && own !== "inactive") return own;
@@ -159,8 +172,13 @@ export interface Earners {
   whoIs(id: string): string;
   /** False: what this one has stays as it is, whatever happens to the sale. */
   followed(id: string): boolean;
-  /** Whether a sale of that day is for this plan. */
-  earns(id: string, day: string): boolean;
+  /**
+   * Whether a sale of that day is for this plan. `seller` is who had it before a merge, and `had`
+   * tells that the plan pays for it already.
+   */
+  earns(id: string, day: string, seller?: string, had?: boolean): boolean;
+  /** Recipients that somebody else took over. */
+  merged: readonly string[];
   /** Whether sales that earned nothing so far can begin to. */
   open: boolean;
   state: string;
@@ -171,6 +189,7 @@ export const userEarners = (kind: string, recipients: ReadonlySet<string>): Earn
   whoIs: (id) => id,
   followed: (id) => recipients.has(id),
   earns: (id) => recipients.has(id),
+  merged: [],
   open: true,
   state: JSON.stringify([...recipients].sort()),
 });
@@ -180,17 +199,23 @@ export function partnerEarners(
   scope: PartnerScope,
   directory: PartnerDirectory,
 ): Earners {
-  const { rootOf, isLive, placeOn, programs, state } = directory;
-  const chosen = new Set(scope.kind === "companies" ? scope.companies.map((id) => rootOf(id)) : []);
+  const { rootOf, isLive, placeOn, programs, merged, state } = directory;
+  const named = new Set(scope.kind === "companies" ? scope.companies : []);
+  const chosen = new Set([...named].map((id) => rootOf(id)));
   return {
     kind,
     whoIs: rootOf,
     // A company that is gone can neither be paid more nor give anything back.
     followed: (id) => isLive(rootOf(id)) && (scope.kind === "program" || chosen.has(rootOf(id))),
-    earns(id, day) {
+    merged,
+    earns(id, day, seller = id, had = false) {
       if (!isLive(id)) return false;
-      const place = placeOn(id, day);
-      if (scope.kind === "companies") return chosen.has(id) && place !== "inactive";
+      // The place of the company that sold decides, not that of the one it was merged into.
+      const place = placeOn(seller, day) ?? placeOn(id, day);
+      if (scope.kind === "companies")
+        return (
+          chosen.has(id) && (had || seller === id || named.has(seller)) && place !== "inactive"
+        );
       return (
         place !== null &&
         place !== "inactive" &&

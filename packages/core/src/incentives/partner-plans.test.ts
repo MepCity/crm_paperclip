@@ -84,6 +84,7 @@ describe("plans for partners", () => {
         id === "idle"
           ? "inactive"
           : { programId: PROGRAM, tierId: day < "2026-06-01" ? GOLD : null },
+      merged: [],
       programs: new Map([[PROGRAM, { active: false, tiers: new Set([GOLD]) }]]),
       state: "",
     };

@@ -23,8 +23,8 @@ accounts are its recipients. The rest is marked "guess" or "own addition".
 
 - A plan names a program, on all of its tiers or some, or chosen partner companies (own addition: the
   reference picks the companies of a program by hand).
-- The partner of a deal is its partner company. A deal without one belongs to the partner of its
-  approved registration. Other records can name the company themselves or through their deal
+- The partner of a deal is its partner company, which the approval of a registration fills in. A deal
+  whose partner was taken off earns nothing for anybody. Other records can name the company themselves or through their deal
   (`Deal_Name.Partner_Company`), so quotes, orders and invoices can earn by their line items.
 - **The day of the sale decides.** The place of a company in its program on that day is read from
   the history of the program, not from today. Where it changed on the day itself, the last active
@@ -34,15 +34,17 @@ accounts are its recipients. The rest is marked "guess" or "own addition".
 |---|---|
 | The tier changes after the sale | Nothing. The tier of the day of the sale pays, also when the run comes later |
 | The date of the sale moves into another tier | The plan of the one tier takes back what that of the other pays |
-| The deal goes to another partner | As with a new owner in ADR 0045: the commission moves inside the window; one that is settled stays, and the second partner earns nothing |
+| The deal goes to another partner | As with a new owner in ADR 0045: the commission moves inside the window; one that is settled stays, and the second partner earns nothing, also when it had the deal before or by a quota |
+| The deal behind a document is deleted | The document still earns, also once the deal is removed for good |
 | The partner leaves the program or becomes inactive | No new sales. Sales of earlier days are still balanced and taken back (guess) |
 | A chosen company leaves the plan | What it has stays as it is, as for people |
 | The program is inactive | No new commissions; those there are balanced. Once it is active again the sales in between earn (guess) |
 | The program is to be deleted | Refused once a plan that names it has started; it can be made inactive |
-| Companies are merged | The commissions of the merged ones belong to the one that stays, without a new amount. If both had one for the same sale or period, one of them carries it and the other goes to zero |
+| Companies are merged | The commissions of the merged ones belong to the one that stays, without a new amount. If both had one for the same sale or period, one of them carries it and the other goes to zero. A sale that a commission shows to be of a merged company keeps the place that company had, so the plans of the other one do not pay for it. A sale without a commission counts for the one that stays (limit) |
+| A merged company is restored | It is a company of its own again, also when it is deleted later |
 | The company is deleted | What it earned stays payable; nothing is added or taken back (guess) |
 | The deal is lost or deleted | The clawback of the plan |
-| Two plans match a deal | Both pay. The start of the second one of the same type warns first, as for people. Plans for different tiers of a program do not overlap, and a plan for people never overlaps with one for partners |
+| Two plans match a deal | Both pay. The start of the second one of the same type warns first, as for people and as in the reference. Plans for different tiers of a program do not overlap, and a plan for people never overlaps with one for partners |
 
 - A chosen company that is in no program earns. One whose place that day was inactive does not
   (guess).

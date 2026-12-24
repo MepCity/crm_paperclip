@@ -437,7 +437,7 @@ describe("commissions of partners", () => {
     ).rejects.toMatchObject({ code: "conflict" });
   });
 
-  it("counts a deal that came from a registration, and one behind a document", async () => {
+  it("counts a deal of a registration as long as it names the partner, and one behind a document", async () => {
     const world = await setup();
     const { admin, records, north, service, deal, plan } = world;
     const contact = await records.create("Partner_Contacts", {
@@ -473,10 +473,13 @@ describe("commissions of partners", () => {
     await records.update("Deals", made.id, { Stage: "Closed Won" } as never);
     await world.follow();
     expect(await world.earned("North")).toEqual([400]);
-    // The registration still says whose deal it is.
-    await records.update("Deals", made.id, { Partner_Company: null } as never);
+    // Whoever takes the partner off the deal takes the commission back.
+    await records.update("Deals", made.id, {
+      Partner_Company: null,
+      Partner_Contact: null,
+    } as never);
     await world.follow();
-    expect(await world.earned("North")).toEqual([400]);
+    expect(await world.earned("North")).toEqual([0]);
 
     const { modules } = await service.choices(admin, "partners");
     expect(modules.map(({ module }) => module)).toEqual(
@@ -533,6 +536,276 @@ describe("commissions of partners", () => {
     const [row] = await world.all();
     expect(row).toMatchObject({ base: 40_000, earned: 4_000 });
     expect((await service.home(admin, "partners")).currency).toBe(isoCode);
+  });
+});
+
+describe("a sale of a partner is paid once", () => {
+  const DAYS = (n: number) => n * DAY;
+  const tierFlat = (value: number) => [
+    {
+      name: "",
+      products: null,
+      structure: {
+        kind: "tier_flat" as const,
+        value: "percent" as const,
+        amount: null,
+        tiers: [{ upTo: null, value }],
+      },
+    },
+  ];
+
+  it("keeps what a merged company earned when the other has a tier of its own", async () => {
+    const world = await setup();
+    const { admin, records, resellers, north, south, service, deal, plan } = world;
+    const scope = (tier: string): PartnerScope => ({
+      kind: "program",
+      programId: resellers,
+      tiers: [tier],
+    });
+    const target = { kind: "fixed", amount: 100 } as const;
+    const quota = (code: string, tier: string, percent: number) =>
+      plan({
+        ...{ name: code, code, type: "quota", partners: scope(tier), sets: tierFlat(percent) },
+        quota: { period: "plan", measure: "amount", target },
+      });
+    await world.start(plan({ partners: scope(GOLD) }, 10));
+    await world.start(plan({ name: "B", code: "B", partners: scope(BRONZE) }, 5));
+    await world.start(quota("QG", GOLD, 2));
+    await world.start(quota("QB", BRONZE, 1));
+    const sold = await deal(south, 1_000, { Closing_Date: ago(5) });
+    await world.follow();
+    await world.approveAll();
+    const amounts = async () =>
+      (await service.payments(admin, undefined, "partners")).map((p) => p.amount).sort();
+    expect(await amounts()).toEqual([10, 50]);
+    await records.merge("Partner_Companies", {
+      masterId: north,
+      duplicateIds: [south],
+      values: {},
+    });
+    await world.follow();
+    await world.follow();
+    await world.approveAll();
+    expect(await amounts()).toEqual([10, 50]);
+    // It is still balanced by the plan it was sold under, and new sales have the tier of today.
+    await records.update("Deals", sold.id, { Amount: 2_000 } as never);
+    await deal(north, 3_000);
+    await world.follow();
+    const list = (await world.all()).map((row) => [row.plan.code, row.earned]);
+    expect(list.sort()).toEqual([
+      ["B", 100],
+      ["QB", 20],
+      ["QG", 60],
+      ["R-1", 300],
+    ]);
+  });
+
+  it("does not pay again when a deal comes back to a partner after the other was settled", async () => {
+    const world = await setup();
+    const { records, north, south, deal, plan, clock } = world;
+    await world.start(plan({ adjustment: { ...plan().adjustment, days: 10, from: "approval" } }));
+    const { id } = await deal(north, 1_000);
+    await world.follow();
+    await records.update("Deals", id, { Partner_Company: link(south) } as never);
+    await world.follow();
+    await world.approveAll();
+    clock.now = new Date(clock.now.getTime() + DAYS(12));
+    await records.update("Deals", id, { Partner_Company: link(north) } as never);
+    await world.follow();
+    expect(await world.earned("South")).toEqual([100]);
+    expect(await world.earned("North")).toEqual([0]);
+  });
+
+  it("does not count a sale of a settled quota for another partner", async () => {
+    const world = await setup();
+    const { records, north, south, deal, plan, clock } = world;
+    await world.start(
+      plan({
+        type: "quota",
+        sets: tierFlat(10),
+        quota: { period: "plan", measure: "amount", target: { kind: "fixed", amount: 500 } },
+        adjustment: { ...plan().adjustment, days: 10, from: "approval" },
+      }),
+    );
+    const { id } = await deal(north, 1_000);
+    await world.follow();
+    await world.approveAll();
+    clock.now = new Date(clock.now.getTime() + DAYS(12));
+    await records.update("Deals", id, { Partner_Company: link(south) } as never);
+    await world.follow();
+    expect(await world.earned("North")).toEqual([100]);
+    expect(await world.earned("South")).toEqual([]);
+  });
+
+  it("works out the quota of two merged companies the same way every time", async () => {
+    const world = await setup();
+    const { admin, records, company, north, south, service, deal, plan } = world;
+    const third = await company("Third");
+    await world.start(
+      plan({
+        type: "quota",
+        sets: tierFlat(10),
+        quota: { period: "plan", measure: "amount", target: { kind: "fixed", amount: 500 } },
+      }),
+    );
+    await deal(north, 1_000);
+    await deal(south, 2_000);
+    await world.follow();
+    await records.merge("Partner_Companies", {
+      masterId: third,
+      duplicateIds: [north, south],
+      values: {},
+    });
+    const entries = async () => {
+      const views = await Promise.all(
+        (await world.all()).map(({ id }) => service.commission(admin, id)),
+      );
+      return views.flatMap((view) => view.entries.map(({ amount }) => amount)).sort();
+    };
+    await world.follow();
+    const first = await entries();
+    for (const Amount of [2_001, 2_000]) {
+      const last = await deal(third, Amount, { Stage: "Qualification" });
+      expect(last.id).toBeTruthy();
+      await world.follow();
+      expect(await entries()).toEqual(first);
+    }
+    expect((await world.earned("Third")).sort((a, b) => a - b)).toEqual([0, 300]);
+  });
+
+  it("ends a merge with the return of the merged company", async () => {
+    const world = await setup();
+    const { admin, records, north, south, service, deal, plan } = world;
+    await world.start(plan());
+    const contact = await records.create("Partner_Contacts", {
+      Partner_Company: link(north),
+      Last_Name: "Person",
+      Email: "north@example.test",
+    });
+    await records.merge("Partner_Companies", {
+      masterId: north,
+      duplicateIds: [south],
+      values: {},
+    });
+    const [deletion] = (await records.recycleBin.list()).entries.filter(
+      ({ module }) => module === "Partner_Companies",
+    );
+    await records.recycleBin.restore([deletion?.id ?? ""]);
+    await deal(south, 1_000);
+    await world.follow();
+    expect(await world.earned("South")).toEqual([100]);
+    await records.delete("Partner_Companies", [south]);
+    await world.follow();
+    expect((await service.ofPartner(admin.orgId, contact.id)).count).toBe(0);
+    expect((await world.all()).map(({ recipient }) => recipient.name)).toEqual(["South"]);
+  });
+
+  it("does not guess a tier that the history cannot tell", async () => {
+    const world = await setup();
+    const { admin, resellers, north, deal, plan } = world;
+    await world.start(plan({ partners: { kind: "program", programId: resellers, tiers: [GOLD] } }));
+    // A change from before tiers were kept by their id, to a tier that has another name today.
+    await withOrg(admin, (tx) =>
+      tx.execute(sql`INSERT INTO partner_membership_events
+          (organization_id, program_id, company_id, kind, from_tier, to_tier, actor_id, at)
+        VALUES (${admin.orgId}, ${resellers}, ${north}, 'lowered', 'Gold', 'Old name', ${admin.userId},
+          ${new Date(Date.now() - 20 * DAY).toISOString()})`),
+    );
+    await deal(north, 1_000, { Closing_Date: ago(5) });
+    await deal(north, 500, { Closing_Date: ago(30) });
+    await world.follow();
+    expect(await world.earned("North")).toEqual([50]);
+  });
+
+  it("keeps the commission of a document whose deal was removed for good", async () => {
+    const world = await setup();
+    const { records, north, deal, plan } = world;
+    await world.start(
+      plan({
+        event: {
+          ...plan().event,
+          module: "Quotes",
+          criteria: { field: "Subject", comparator: "equal", value: "Offer" } as never,
+          dateField: null,
+          recipientField: "Deal_Name.Partner_Company",
+          amountField: "Grand_Total",
+        },
+      }),
+    );
+    const source = await deal(north, 1, { Stage: "Qualification" });
+    const account = await records.create("Accounts", { Account_Name: "Buyer" });
+    const product = await records.create("Products", { Product_Name: "Seat" } as never);
+    await records.create("Quotes", {
+      Subject: "Offer",
+      Account_Name: { module: "Accounts", id: account.id },
+      Deal_Name: { module: "Deals", id: source.id },
+      Quoted_Items: [
+        { Product_Name: { module: "Products", id: product.id }, Quantity: 2, List_Price: 50 },
+      ],
+    } as never);
+    await world.follow();
+    expect(await world.earned("North")).toEqual([10]);
+    await records.delete("Deals", [source.id]);
+    await world.follow();
+    expect(await world.earned("North")).toEqual([10]);
+    const [entry] = (await records.recycleBin.list()).entries.filter(
+      ({ module }) => module === "Deals",
+    );
+    await records.recycleBin.purge([entry?.id ?? ""]);
+    await deal(north, 2, { Stage: "Qualification" });
+    await world.follow();
+    expect(await world.earned("North")).toEqual([10]);
+  });
+  it("books once when several processes run, decide and pay at the same time", async () => {
+    const world = await setup();
+    const { admin, boss, records, north, service, clock, deal, plan } = world;
+    const other = new Incentives({ now: () => clock.now });
+    await world.start(plan());
+    const { id } = await deal(north, 1_000);
+    await Promise.all([world.follow(), other.follow(admin.orgId), world.follow()]);
+    expect(await world.earned("North")).toEqual([100]);
+    const [waiting] = (await service.approvals(boss, "partners")).rows;
+    const decision = { round: waiting?.round ?? 0, decision: "approve" } as const;
+    const decided = await Promise.allSettled([
+      service.decide(boss, waiting?.id ?? "", decision),
+      other.decide(boss, waiting?.id ?? "", decision),
+      other.follow(admin.orgId),
+    ]);
+    expect(decided.filter(({ status }) => status === "rejected")).toHaveLength(1);
+    const [payment] = await service.payments(admin, undefined, "partners");
+    const pay = () => service.setPaid(admin, [payment?.id ?? ""], { paid: true });
+    const paid = await Promise.allSettled([pay(), pay()]);
+    expect(paid.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    // Deleted and restored again: taken back while nobody decided, so nothing is left to decide.
+    await records.delete("Deals", [id]);
+    await world.follow();
+    expect(await world.all()).toMatchObject([{ earned: 0, pending: -100, approved: 100 }]);
+    const [entry] = (await records.recycleBin.list()).entries;
+    await records.recycleBin.restore([entry?.id ?? ""]);
+    await Promise.all([world.follow(), other.follow(admin.orgId)]);
+    expect(await world.all()).toMatchObject([
+      { earned: 100, pending: 0, approved: 100, paid: 100, state: "approved" },
+    ]);
+    expect(await service.payments(admin, undefined, "partners")).toHaveLength(1);
+  });
+
+  it("decides what is open after the plan has ended and takes nothing new", async () => {
+    const world = await setup();
+    const { records, north, service, admin, deal, plan } = world;
+    const id = await world.start(plan({ to: ago(-30) }));
+    const { id: sold } = await deal(north, 1_000, { Closing_Date: ago(3) });
+    await world.follow();
+    await service.endPlan(admin, id);
+    await deal(north, 5_000, { Closing_Date: ago(-1) });
+    await world.follow();
+    await world.approveAll();
+    expect(await world.all()).toMatchObject([{ earned: 100, approved: 100, pending: 0 }]);
+    await records.update("Deals", sold, { Amount: 0 } as never);
+    await world.follow();
+    await world.approveAll();
+    expect((await service.payments(admin, undefined, "partners")).map((p) => p.amount)).toEqual([
+      -100, 100,
+    ]);
   });
 });
 

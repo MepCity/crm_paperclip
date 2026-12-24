@@ -1684,7 +1684,7 @@ const rank = (index: number) => (index < 0 ? STANDARD_MODULES.length : index);
 /** A quota says how many sales it counted, not which: some may not be the viewer's to see. */
 const visibleDetail = ({ sets, quota }: CommissionDetail): CommissionDetail => ({
   sets,
-  ...(quota ? { quota: { ...quota, records: {} } } : {}),
+  ...(quota && sets.length ? { quota: { ...quota, records: {} } } : {}),
 });
 
 function sharesProducts(a: StoredPlan, b: StoredPlan): boolean {
