@@ -18,6 +18,7 @@ import {
   MASS_MAIL_RECORDS,
   type MassMail,
   type MassMailSkip,
+  mailsThroughContact,
   tooMany,
 } from "@crm/core/mass-mail";
 import type { ModuleApiName, RecordData } from "@crm/core/records";
@@ -44,10 +45,10 @@ async function assertMaySend(ctx: OrgContext, module: string): Promise<void> {
   if (!(await maySend(ctx, module))) throw new ForbiddenError(undefined, "permission_denied");
 }
 
-/** The field the messages go to: the module's first address. */
+/** The field the messages go to: the first address of the module, or of the contact. */
 async function addressField(records: Records, module: string): Promise<string> {
   if (!hasMassMail(module)) throw new NotFoundError();
-  const { fields } = await records.getModule(module);
+  const { fields } = await records.getModule(mailsThroughContact(module) ? "Contacts" : module);
   const found =
     fields.find((field) => field.apiName === "Email" && field.dataType === "email") ??
     fields.find((field) => field.dataType === "email");
@@ -84,9 +85,18 @@ export async function sortOut(
   const found: RecordData[] = [];
   for (const record of await service.scan(module, { ids: new Set(ids) }))
     if (record) found.push(record);
+  // An address the person may not see on the contact is no address for the deal either.
+  const contactOf = ({ fields }: RecordData) => (fields.Contact_Name as { id?: string } | null)?.id;
+  const ofContact = new Map<string | undefined, RecordData["fields"][string]>();
+  if (mailsThroughContact(module)) {
+    const contacts = new Set(found.flatMap((record) => contactOf(record) ?? []));
+    for (const contact of await service.scan("Contacts", { ids: contacts }))
+      if (contact) ofContact.set(contact.id, contact.fields[field] ?? null);
+  }
   const addresses = new Map<string, string>();
-  for (const { id, fields } of found) {
-    const value = fields[field];
+  for (const record of found) {
+    const { id, fields } = record;
+    const value = mailsThroughContact(module) ? ofContact.get(contactOf(record)) : fields[field];
     const parsed = mailParticipantSchema.shape.address.safeParse(
       typeof value === "string" ? value.trim() : value,
     );

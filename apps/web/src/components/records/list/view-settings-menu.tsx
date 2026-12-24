@@ -39,7 +39,7 @@ const rowValueClass = "ml-auto shrink-0 font-bold";
 
 /**
  * View Settings control for the header's trailing cell: the page size submenu and the
- * Wrap Text switch under View Mode. Metadata consumers can supply Manage Columns;
+ * text choice (wrap or clip) under View Mode. Metadata consumers can supply Manage Columns;
  * Reset Column Size is disabled while no column of the view was resized.
  *
  * `list-settings` names each parent row by its label plus the value in effect
@@ -58,9 +58,9 @@ export function ViewSettingsMenu({
   const t = useUiTranslations();
   const wrapTextLabel = t("records.chrome.wrapText");
   const perPageLabel = `${t("records.chrome.recordsPerPage")} ${perPage}`;
-  const viewModeLabel = wrapText
-    ? `${t("records.chrome.viewMode")} ${wrapTextLabel}`
-    : t("records.chrome.viewMode");
+  const clipTextLabel = t("records.chrome.clipText");
+  const modeLabel = wrapText ? wrapTextLabel : clipTextLabel;
+  const viewModeLabel = `${t("records.chrome.viewMode")} ${modeLabel}`;
   return (
     <MenuTrigger>
       <Button
@@ -144,26 +144,28 @@ export function ViewSettingsMenu({
             aria-label={viewModeLabel}
             textValue={viewModeLabel}
           >
-            <RowContent
-              icon={Icons.eye}
-              label={t("records.chrome.viewMode")}
-              value={wrapText ? wrapTextLabel : null}
-            />
+            <RowContent icon={Icons.eye} label={t("records.chrome.viewMode")} value={modeLabel} />
           </MenuItem>
           <Submenu
             ariaLabel={t("records.chrome.viewMode")}
-            selectionMode="multiple"
-            selectedKeys={wrapText ? ["wrap-text"] : []}
+            selectionMode="single"
+            selectedKeys={[wrapText ? "wrap-text" : "clip-text"]}
           >
-            <MenuItem
-              appearance="measured"
-              id="wrap-text"
-              textValue={wrapTextLabel}
-              shouldCloseOnSelect
-              onAction={() => onWrapTextChange(!wrapText)}
-            >
-              {({ isSelected }) => <MarkedRow isMarked={isSelected}>{wrapTextLabel}</MarkedRow>}
-            </MenuItem>
+            {[
+              { id: "wrap-text", label: wrapTextLabel, wraps: true },
+              { id: "clip-text", label: clipTextLabel, wraps: false },
+            ].map((mode) => (
+              <MenuItem
+                key={mode.id}
+                appearance="measured"
+                id={mode.id}
+                textValue={mode.label}
+                shouldCloseOnSelect
+                onAction={() => onWrapTextChange(mode.wraps)}
+              >
+                {({ isSelected }) => <MarkedRow isMarked={isSelected}>{mode.label}</MarkedRow>}
+              </MenuItem>
+            ))}
           </Submenu>
         </SubmenuTrigger>
       </Menu>
@@ -182,13 +184,13 @@ function RowContent({
 }: {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   label: string;
-  value: string | null;
+  value: string;
 }) {
   return (
     <>
       <Icon aria-hidden="true" className={iconWidth} />
       <span>{label}</span>
-      {value ? <span className={rowValueClass}>{value}</span> : null}
+      <span className={rowValueClass}>{value}</span>
       <Icons.chevronRight aria-hidden="true" className={submenuIndicatorWidth} />
     </>
   );

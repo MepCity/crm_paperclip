@@ -18,7 +18,9 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
 
   // Pinned tabs AL-01, AL-52
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
-  await expect(list.getByRole("button", { name: "All Locked Accounts" })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: "All Locked Accounts", exact: true }),
+  ).toBeVisible();
 
   // Column headers AL-35, AL-39, AL-60, AL-61
   await expect(list.getByRole("columnheader", { name: "Account Name", exact: true })).toBeVisible();
@@ -36,10 +38,10 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   }
 
   // Switch to pinned tab "All Locked Accounts" (AL-52)
-  await list.getByRole("button", { name: "All Locked Accounts" }).click();
+  await list.getByRole("button", { name: "All Locked Accounts", exact: true }).click();
   await expect(page).toHaveURL(/\/custom-view\/all-locked-accounts\/list$/);
   await expect(list.locator("[data-view-pill]")).toHaveText("All Locked Accounts");
-  await expect(list.getByRole("button", { name: "All Accounts" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "All Accounts", exact: true })).toBeVisible();
 
   // Ellipsis menu (AL-02)
   await list.getByRole("button", { name: "Custom views" }).click();
@@ -82,12 +84,18 @@ test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)",
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
   const url = page.url();
   await list.getByRole("button", { name: "Custom views" }).click();
-  await page.getByRole("menuitem", { name: "Show custom views as Dropdown" }).click();
+  // Shown as not available, like every entry that is not built yet.
+  const dropdown = page.getByRole("menuitem", { name: "Show custom views as Dropdown" });
+  await expect(dropdown).toHaveAttribute("aria-disabled", "true");
+  await dropdown.click({ force: true });
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   await expect(page).toHaveURL(url);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
-  await expect(list.getByRole("button", { name: "All Locked Accounts" })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: "All Locked Accounts", exact: true }),
+  ).toBeVisible();
 });
 
 test("Accounts filters, alphabet, paging and record route", async ({ page }) => {
@@ -171,7 +179,7 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
   await expect(list.locator('button[aria-label="Record activity"]')).toHaveCount(0);
   await expect(list.locator('[data-part="badge"]')).toHaveCount(0);
 
-  // AL-14: Actions menu (10 items in reference order)
+  // AL-14: Actions menu (11 items in reference order)
   await list.getByRole("button", { name: "Actions", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Mass Transfer",
@@ -182,7 +190,7 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
     "Deduplicate Accounts",
     "Create Client Script",
     "Export Accounts",
-    "Sheet view",
+    "Sheet View",
     "Print View",
   ]);
 
@@ -212,7 +220,8 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
 
   // Print View (AL-14.10)
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
-  await expect(print.locator("svg")).toBeVisible();
+  // Its own icon and the arrow of the submenu.
+  await expect(print.locator("svg")).toHaveCount(2);
   await print.click();
   const printMenu = page.getByRole("menu", { name: "Print View", exact: true });
   await expect(printMenu.getByRole("menuitem")).toHaveText([

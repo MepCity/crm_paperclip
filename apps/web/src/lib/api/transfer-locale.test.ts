@@ -54,11 +54,13 @@ describe("transfer locale", () => {
     const custom = field("Custom_1", "Örnek Alan");
     expect(createTransferLocale("tr").fieldLabel("Accounts", custom)).toBe("Örnek Alan");
   });
-  it("uses natural Turkish phrasing for module menu items", async () => {
+  it("names the menu items of a module as the reference does", async () => {
     const { translator } = await import("@/i18n/catalogs");
     const t = translator("tr");
-    expect(t("records.transfer.exportItem.Leads")).toBe("Müşteri Adaylarını Dışa Aktar");
-    expect(t("records.transfer.importItem.Contacts")).toBe("Kişileri İçe Aktar");
+    expect(t("records.chrome.exportModule", { module: t("metadata.modules.Leads.plural") })).toBe(
+      "Dışa Aktar Müşteri Adayları",
+    );
+    expect(t("records.transfer.importItem.Contacts")).toBe("Kişileri Aktar");
   });
 });
 

@@ -95,6 +95,7 @@ const expectedIcons = [
   "viewTypeArrow",
   "settingsSliders",
   "columns",
+  "columnMenu",
   "command",
   "eye",
   "eyeOff",

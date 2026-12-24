@@ -341,6 +341,15 @@ describe("related records", () => {
     expect(await reads("mate", contact, "Contacts")).toBe("read_write");
     expect(await reads("mate", open, "Tasks")).toBe("read_write");
     expect(await reads("mate", closed, "Tasks")).toBe("none");
+    const tasks = async (who: Person, view: string) =>
+      (
+        await org.as(who).list("Tasks", { viewId: `${view}-tasks`, page: 1, perPage: 10 })
+      ).records.map((record) => record.id);
+    expect(await tasks("owner", "shared-by-me")).toEqual([open]);
+    expect(await tasks("owner", "shared-to-me")).toEqual([]);
+    expect(await tasks("mate", "shared-to-me")).toEqual([open]);
+    expect(await tasks("mate", "shared-by-me")).toEqual([]);
+    expect(await tasks("other", "shared-to-me")).toEqual([]);
     // The owner of the account cannot open this contact, so nobody opens it through them.
     expect(await reads("owner", theirs, "Contacts")).toBe("none");
     expect(await reads("mate", theirs, "Contacts")).toBe("none");

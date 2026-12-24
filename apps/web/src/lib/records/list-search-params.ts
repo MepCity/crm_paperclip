@@ -58,6 +58,13 @@ export function parseListSearchParams(
   };
 }
 
+/** An address that names no order shows the one kept for the view, as `field:order`. */
+export function withSavedSort(state: ListSearchState, saved: string): ListSearchState {
+  const [sortBy, order] = saved.split(":");
+  if (state.sortBy || !sortBy) return state;
+  return { ...state, sortBy, sortOrder: order === "desc" ? "desc" : "asc" };
+}
+
 export function searchParamsFromListState(state: ListSearchState): URLSearchParams {
   const params = new URLSearchParams();
   if (state.page !== LIST_PAGE_DEFAULT) params.set("page", String(state.page));

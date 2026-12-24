@@ -9,9 +9,6 @@ import {
 import { invoicesFilterGroups } from "./list-filters";
 
 export const INVOICES_LIST_CURRENCY_CODE = "TRY";
-export const INVOICES_EMPTY_HEADING = english.commerce.invoices.emptyHeading;
-export const INVOICES_EMPTY_TEXT = "No Invoices found.";
-export const INVOICES_EMPTY_DESCRIPTION = english.commerce.invoices.emptyDescription;
 
 /** Interim: Sort By contents were not observable (empty reference list); field labels from metadata. */
 export const INVOICES_SORT_FIELD_LABELS = [
@@ -39,18 +36,8 @@ export const invoicesListPageConfig: ModuleListScreenConfig = {
   filterGroups: invoicesFilterGroups,
   sortFieldLabels: INVOICES_SORT_FIELD_LABELS,
   pinnedViews: ["All Invoices"],
-  emptyState: { heading: INVOICES_EMPTY_HEADING, text: INVOICES_EMPTY_DESCRIPTION },
   badgeColumn: false,
-  inventory: {
-    actions: [
-      { id: "mass-transfer", label: english.records.chrome.massTransfer },
-      { id: "mass-delete", label: english.records.actions.massDelete },
-      { id: "mass-update", label: english.records.actions.massUpdate },
-      { id: "tags", label: english.records.actions.manageTags },
-      { id: "export", label: english.commerce.labels.exportInvoices },
-      { id: "print", label: english.records.chrome.printView, submenuIndicator: true },
-    ],
-  },
+  emptyState: english.commerce.invoices,
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

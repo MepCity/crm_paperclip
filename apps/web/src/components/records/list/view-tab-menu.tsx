@@ -6,6 +6,8 @@ import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface TabMenuActions {
   pinned: boolean;
+  /** A board, chart or other picture of the view is not edited from its tab. */
+  hideEdit?: boolean;
   onEdit?: () => void;
   onPin?: () => void;
   onClone?: () => void;
@@ -13,10 +15,11 @@ export interface TabMenuActions {
   onDelete?: () => void;
 }
 
-/** The arrow on the tab of the open view: always the same five commands, muted where not allowed. */
+/** The arrow on the tab of a view: always the same five commands, muted where not allowed. */
 export function ViewTabMenu({
   viewName,
   pinned,
+  hideEdit,
   onEdit,
   onPin,
   onClone,
@@ -45,11 +48,13 @@ export function ViewTabMenu({
         aria-label={t("common.customViews.tab.options", { name: viewName })}
         placement="bottom start"
       >
-        {items.map(({ id, text, run }) => (
-          <MenuItem key={id} id={id} isDisabled={!run} onAction={run}>
-            {t(text)}
-          </MenuItem>
-        ))}
+        {items
+          .filter(({ id }) => id !== "edit" || !hideEdit)
+          .map(({ id, text, run }) => (
+            <MenuItem key={id} id={id} isDisabled={!run} onAction={run}>
+              {t(text)}
+            </MenuItem>
+          ))}
       </Menu>
     </MenuTrigger>
   );

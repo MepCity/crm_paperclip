@@ -521,8 +521,8 @@ describe("who may make, see and delete a macro", () => {
     await expect(
       createMacro(ctx, "Accounts", { name: "No", actions: [task("1")] }),
     ).rejects.toMatchObject({ code: "not_found" });
-    // Deals have no address: their macros go without e-mail.
-    expect((await macroChoices(ctx, "Deals")).hasEmail).toBe(false);
+    // A deal is written to through its contact, with a template of its own module.
+    expect((await macroChoices(ctx, "Deals")).hasEmail).toBe(true);
     await expect(
       createMacro(ctx, "Deals", { name: "No", actions: [{ kind: "email", templateId }] }),
     ).rejects.toMatchObject({ code: "validation" });

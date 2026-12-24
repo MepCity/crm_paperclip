@@ -44,7 +44,6 @@ export const partnerCompaniesScreenDefinition = (): ModuleScreenDefinition =>
       "Phone",
       "Website",
     ],
-    massActions: true,
     empty: english.partners.empty.companies,
     form: {
       countries: [{ field: "Country", state: "State" }],
@@ -76,7 +75,6 @@ export const partnerContactsScreenDefinition = (): ModuleScreenDefinition =>
       "Phone",
       "Title",
     ],
-    massActions: true,
     empty: english.partners.empty.contacts,
     form: { omitted: [...INVENTORY_OMITTED_FIELDS, "Full_Name"] },
     notInline: ["Full_Name"],
@@ -103,7 +101,6 @@ export const dealRegistrationsScreenDefinition = (): ModuleScreenDefinition =>
       "Registration Name",
       "Status",
     ],
-    massActions: true,
     empty: english.partners.empty.registrations,
     form: { omitted: [...INVENTORY_OMITTED_FIELDS, ...REGISTRATION_DECISION_FIELDS] },
     notInline: REGISTRATION_DECISION_FIELDS,

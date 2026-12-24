@@ -9,7 +9,13 @@ import type {
   SortSpec,
 } from "@crm/core/records";
 import { LOCK_FIELD } from "@crm/core/records/locking";
-import { type ReactNode, useState } from "react";
+import {
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+  type SVGProps,
+  useState,
+} from "react";
 import { SharedMark } from "@/components/records/sharing/shared-mark";
 import { AlphabetFilter } from "@/components/ui/alphabet-filter";
 import { Button } from "@/components/ui/button";
@@ -41,6 +47,13 @@ export interface RecordTableProps {
   shared?: ListResult["shared"];
   /** Page of the activity a row's flag stands for. */
   activityHref?: (activity: ActivitySummary) => string;
+  /** Columns that stay in sight while the others scroll, drawn first. */
+  pinnedColumns?: readonly string[];
+  onPinColumn?: (field: string) => void;
+  onHideColumn?: (field: string) => void;
+  /** Columns the filter panel has an editor for. */
+  filterableFields?: ReadonlySet<string>;
+  onFilterColumn?: (field: string) => void;
   /** Widths the person gave to columns, by API name. */
   columnWidths?: ColumnWidths;
   /** Makes the column edges movable; null asks for the default width. */
@@ -137,12 +150,17 @@ export function RecordTable({
   activitySummaries,
   shared,
   activityHref,
+  pinnedColumns = [],
+  onPinColumn,
+  onHideColumn,
+  filterableFields,
+  onFilterColumn,
   columnWidths,
   onColumnResize,
   phoneCallModule,
   module,
   linkWebsite = false,
-  columns,
+  columns: givenColumns,
   records,
   linkField,
   linkFieldLabel,
@@ -169,10 +187,34 @@ export function RecordTable({
   const empty = records.length === 0;
   const masks = useLiftedMasks(module, records);
   const [draft, setDraft] = useState<{ field: string; width: number } | null>(null);
-  const columnStyle = (field: string) => {
-    const width = draft?.field === field ? draft.width : columnWidths?.[field];
-    return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
+  const columns = [
+    ...givenColumns.filter((field) => pinnedColumns.includes(field.apiName)),
+    ...givenColumns.filter((field) => !pinnedColumns.includes(field.apiName)),
+  ];
+  const widthOf = (field: string) => (draft?.field === field ? draft.width : columnWidths?.[field]);
+  /** Where a pinned column stops: behind the row tools and the pinned columns before it. */
+  const pinnedLeft = (field: string) =>
+    `calc(${[
+      "var(--size-list-leading-pair-width)",
+      ...(badgeColumn && !empty ? ["var(--size-list-badge-width)"] : []),
+      ...columns
+        .slice(
+          0,
+          columns.findIndex(({ apiName }) => apiName === field),
+        )
+        .map((before) => {
+          const width = widthOf(before.apiName);
+          return width === undefined ? "var(--size-list-column-width)" : `${width}px`;
+        }),
+    ].join(" + ")})`;
+  const columnStyle = (field: string): CSSProperties | undefined => {
+    const width = widthOf(field);
+    const size = width === undefined ? {} : { width, minWidth: width, maxWidth: width };
+    const pinned = pinnedColumns.includes(field) ? { left: pinnedLeft(field) } : {};
+    return { ...size, ...pinned };
   };
+  const pinnedClass = (field: string, layer: string) =>
+    pinnedColumns.includes(field) ? `sticky ${layer}` : "";
   const canEdit = useModulePermission(module, "edit");
   const hasRowButtons = usePlacedButtons().at("row").length > 0;
   const toolsFor = (record: RecordData & { $access?: RecordAccess }) =>
@@ -268,7 +310,7 @@ export function RecordTable({
                     data-part="column"
                     aria-label={label}
                     style={columnStyle(field.apiName)}
-                    className={`${dataColumn} ${headerBox} z-20 group/column`}
+                    className={`${dataColumn} ${headerBox} ${pinnedClass(field.apiName, "z-30") || "z-20"} group/column`}
                   >
                     <div className={`flex h-full items-center overflow-hidden ${inset}`}>
                       <span data-part="header-label" className="min-w-0 truncate">
@@ -283,13 +325,19 @@ export function RecordTable({
                         />
                       ) : null}
                     </div>
-                    {sortableFields.has(field.apiName) || field.masked?.open ? (
+                    {sortableFields.has(field.apiName) || field.masked?.open || onHideColumn ? (
                       <ColumnOptionsMenu
                         field={field.apiName}
                         label={label}
                         alwaysVisible={isLinkField}
                         onSortChange={sortableFields.has(field.apiName) ? onSortChange : undefined}
                         masks={field.masked?.open ? masks : undefined}
+                        pinned={pinnedColumns.includes(field.apiName)}
+                        onPin={onPinColumn}
+                        onFilter={filterableFields?.has(field.apiName) ? onFilterColumn : undefined}
+                        onHide={onHideColumn}
+                        // Without the name there is no way into a record.
+                        mayHide={!isLinkField}
                       />
                     ) : null}
                     <span
@@ -436,7 +484,7 @@ export function RecordTable({
                       key={field.apiName}
                       data-part="column"
                       style={columnStyle(field.apiName)}
-                      className={`${dataColumn} ${bodyBox}`}
+                      className={`${dataColumn} ${bodyBox} ${pinnedClass(field.apiName, "z-10")}`}
                     >
                       <div className={`${cellLine} ${inset} ${wrapText ? "" : "overflow-hidden"}`}>
                         <div
@@ -542,7 +590,7 @@ const hoverReveal = [
 /**
  * Column header options: the trigger sits at the header cell's trailing end, before its
  * divider, and is placed outside the label flow so the label keeps its truncation width.
- * The menu offers `Asc` and `Desc` only; the reference's other three entries are not drawn.
+ * It offers the order, Pin Column, Filter by and Hide Column.
  */
 function ColumnOptionsMenu({
   field,
@@ -550,7 +598,17 @@ function ColumnOptionsMenu({
   alwaysVisible,
   onSortChange,
   masks,
+  pinned,
+  onPin,
+  onFilter,
+  onHide,
+  mayHide,
 }: {
+  pinned: boolean;
+  onPin?: (field: string) => void;
+  onFilter?: (field: string) => void;
+  onHide?: (field: string) => void;
+  mayHide: boolean;
   field: string;
   label: string;
   alwaysVisible: boolean;
@@ -574,7 +632,10 @@ function ColumnOptionsMenu({
           alwaysVisible || open ? "" : hoverReveal,
         ].join(" ")}
       >
-        <Icons.sort aria-hidden="true" className="h-(--size-menu-icon) w-(--size-menu-icon)" />
+        <Icons.columnMenu
+          aria-hidden="true"
+          className="h-(--size-menu-icon) w-(--size-menu-icon)"
+        />
       </Button>
       <Menu
         aria-label={name}
@@ -584,6 +645,9 @@ function ColumnOptionsMenu({
         onAction={(key) => {
           if (key === "show") void masks?.lift(field);
           else if (key === "hide") masks?.cover(field);
+          else if (key === "pin") onPin?.(field);
+          else if (key === "filter") onFilter?.(field);
+          else if (key === "hide-column") onHide?.(field);
           else onSortChange?.({ field, order: key === "desc" ? "desc" : "asc" });
         }}
       >
@@ -605,9 +669,36 @@ function ColumnOptionsMenu({
             {t("recordUi.list.desc")}
           </MenuItem>
         ) : null}
+        {onPin ? (
+          <MenuItem id="pin" appearance="measured">
+            <ColumnMenuIcon of={Icons.pin} />
+            {t(pinned ? "recordUi.list.unpinColumn" : "recordUi.list.pinColumn")}
+          </MenuItem>
+        ) : null}
+        {onFilter ? (
+          <MenuItem id="filter" appearance="measured">
+            <ColumnMenuIcon of={Icons.filterToggle} />
+            {t("recordUi.list.filterBy")}
+          </MenuItem>
+        ) : null}
+        {onHide ? (
+          <MenuItem id="hide-column" appearance="measured" isDisabled={!mayHide}>
+            <ColumnMenuIcon of={Icons.eyeOff} />
+            {t("recordUi.list.hideColumn")}
+          </MenuItem>
+        ) : null}
         {masks ? <MaskMenuItem shown={masks.isLifted(field)} /> : null}
       </Menu>
     </MenuTrigger>
+  );
+}
+
+function ColumnMenuIcon({ of: Glyph }: { of: ComponentType<SVGProps<SVGSVGElement>> }) {
+  return (
+    <Glyph
+      aria-hidden="true"
+      className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
+    />
   );
 }
 

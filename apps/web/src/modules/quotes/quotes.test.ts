@@ -40,14 +40,6 @@ test("list config", () => {
     createLabel: "Create Quote",
     pinnedViews: ["All Quotes"],
   });
-  // The reference Quotes list menu has no mass transfer, delete or update.
-  expect(quotesListPageConfig.inventory?.actions.map((action) => action.id)).toEqual([
-    "tags",
-    "drafts",
-    "client-script",
-    "export",
-    "print",
-  ]);
 });
 
 test("filters list system rows and field rows", () => {

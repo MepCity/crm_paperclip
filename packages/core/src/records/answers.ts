@@ -13,6 +13,12 @@ const ANSWERS: Readonly<
     ...page,
     records: page.records.map((record) => cover(module, record)),
   }),
+  // Covered one by one as the reader goes on, so a change that looks ahead does not see them.
+  scan: (records: Iterable<RecordData | null>, cover, module) => ({
+    *[Symbol.iterator]() {
+      for (const record of records) yield record && cover(module, record);
+    },
+  }),
   search: (groups: readonly SearchGroup[], cover) =>
     groups.map((group) => ({
       ...group,

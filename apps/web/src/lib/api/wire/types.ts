@@ -3,6 +3,7 @@ import type {
   FieldDataType,
   FieldValue,
   RollupFunction,
+  SavedListFilter,
   SubformFormat,
   ViewAccess,
   ViewCategory,
@@ -180,6 +181,7 @@ export type WireView = {
   favorite?: boolean;
   user_default?: boolean;
   last_accessed_time?: string | null;
+  saved_filters?: readonly SavedListFilter[];
 };
 export type WireInfo = {
   revision?: string;

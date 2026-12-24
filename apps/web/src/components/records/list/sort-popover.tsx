@@ -38,6 +38,11 @@ export interface SortPopoverProps {
   isDisabled?: boolean | undefined;
 }
 
+/** Marks a toolbar button whose choice changes the list. */
+export function AppliedDot() {
+  return <span aria-hidden data-applied className="h-1.5 w-1.5 rounded-full bg-accent-blue" />;
+}
+
 export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverProps) {
   const t = useUiTranslations();
   const [open, setOpen] = useState(false);
@@ -65,16 +70,7 @@ export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverPr
       >
         <Icons.sort aria-hidden="true" className="h-4 w-4" />
         {t("records.list.sort")}
-        {sort ? (
-          <>
-            <span data-sort-count className="rounded bg-surface-selected px-1 text-xs">
-              1
-            </span>
-            <span aria-hidden data-sort-direction>
-              {sort.order === "asc" ? "↑" : "↓"}
-            </span>
-          </>
-        ) : null}
+        {sort ? <AppliedDot /> : null}
       </Button>
       <Popover
         title={t("records.list.sort")}
