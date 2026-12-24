@@ -519,6 +519,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "team_modules",
   "translation_imports",
   "trusted_domains",
+  "webform_ab_tests",
+  "webform_ab_variants",
   "webform_auto_response_rules",
   "webform_locations",
   "webform_versions",

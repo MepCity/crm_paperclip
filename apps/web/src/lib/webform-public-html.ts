@@ -5,6 +5,7 @@ import {
   type VisitorField,
   visitorFields,
   type WebformField,
+  type WebformStyle,
 } from "@crm/core/webforms";
 import { english, translator, turkish } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
@@ -275,6 +276,29 @@ export interface WebformPageInput {
   captureAttribution?: boolean;
   challengeSvg?: string | null;
   numberFormat: Parameters<typeof formatNumberInput>[1];
+  style?: WebformStyle;
+  /** The visitor takes part in an A/B test: the page tells that it was seen and begun. */
+  counted?: boolean;
+  /** Only to look at: the page runs nothing. */
+  still?: boolean;
+}
+
+const SYSTEM_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const FONTS: Readonly<Record<string, string>> = {
+  system: SYSTEM_FONT,
+  sans: "Arial, Helvetica, sans-serif",
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: '"Courier New", Courier, monospace',
+};
+/** Stored values are checked again here: this text ends up in a style sheet. */
+const colourOr = (value: string | undefined, other: string) =>
+  value && /^#[0-9a-f]{6}$/i.test(value) ? value : other;
+/** Black or white, whichever can be read on this colour. */
+function textOn(colour: string): string {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) =>
+    Number.parseInt(colour.slice(at, at + 2), 16),
+  );
+  return red * 299 + green * 587 + blue * 114 > 150_000 ? "#0f172a" : "white";
 }
 
 export function renderWebformHtml(input: WebformPageInput): string {
@@ -449,6 +473,37 @@ export function renderWebformHtml(input: WebformPageInput): string {
       </script>`
     : "";
 
+  const seenScriptHtml = input.counted
+    ? `
+      <script>
+        (function() {
+          var form = document.getElementById("mep-webform");
+          if (!form) return;
+          var tell = function(step) {
+            fetch(${JSON.stringify(`/api/public/webforms/${encodeURIComponent(input.publicKey)}/seen`)}, {
+              method: "POST",
+              keepalive: true,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token: form.elements.namedItem("_token").value, step: step })
+            }).catch(function() {});
+          };
+          tell("seen");
+          var begun = false;
+          var begin = function() {
+            if (begun) return;
+            begun = true;
+            tell("started");
+          };
+          form.addEventListener("input", begin);
+          form.addEventListener("change", begin);
+        })();
+      </script>`
+    : "";
+
+  const font = FONTS[input.style?.font ?? "system"] ?? SYSTEM_FONT;
+  const background = colourOr(input.style?.background, "#f8fafc");
+  const button = colourOr(input.style?.button, "#2563eb");
+
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
@@ -456,11 +511,12 @@ export function renderWebformHtml(input: WebformPageInput): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(input.formName)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 1.5rem 1rem; display: flex; justify-content: center; }
+    body { font-family: ${font}; background-color: ${background}; color: #1e293b; margin: 0; padding: 1.5rem 1rem; display: flex; justify-content: center; }
     .form-container { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2rem; max-width: 540px; width: 100%; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
     h1 { font-size: 1.25rem; font-weight: 600; margin: 0 0 1.5rem 0; color: #0f172a; }
-    .submit-btn { width: 100%; background: #2563eb; color: white; border: none; border-radius: 6px; padding: 0.625rem 1rem; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background-color 0.15s ease; }
-    .submit-btn:hover { background: #1d4ed8; }
+    .submit-btn { width: 100%; background: ${button}; color: ${textOn(button)}; border: none; font-family: inherit; border-radius: 6px; padding: 0.625rem 1rem; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background-color 0.15s ease; }
+    input, select, textarea { font-family: inherit; }
+    .submit-btn:hover { ${button === "#2563eb" ? "background: #1d4ed8" : "filter: brightness(0.92)"}; }
   </style>
 </head>
 <body>
@@ -477,7 +533,7 @@ export function renderWebformHtml(input: WebformPageInput): string {
       <button type="submit" class="submit-btn">${escapeHtml(submitBtnLabel)}</button>
     </form>
   </div>
-  ${validationScriptHtml}${mappingScriptHtml}
+  ${input.still ? "" : validationScriptHtml + mappingScriptHtml + seenScriptHtml}
 </body>
 </html>`;
 }
