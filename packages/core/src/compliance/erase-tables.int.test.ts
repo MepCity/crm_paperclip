@@ -30,7 +30,7 @@ const NOBODY = list(`
   calendar_preferences calendar_processed_messages calendar_unavailability
   command_shortcuts command_window_state chat_conversations chat_members chat_presence chat_stars chat_thread_reads
   configuration_transfers custom_view_user_state dashboard_user_state data_backup_log
-  data_backup_schedules deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users
+  data_backup_schedules deleted_dashboard_components deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users
   incentive_commissions incentive_entries incentive_history incentive_payments
   inventory_template_favorites invitations login_history macro_runs mail_credentials mail_mailboxes
   mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships

@@ -4,12 +4,20 @@ import {
   type Dashboard,
   type DashboardRepository,
   type DashboardUserState,
+  type DeletedDashboardComponent,
   isReadyKey,
 } from "./types";
 
 /** Unit-test twin only. Never compose this repository into a product store. */
 export function createMemoryDashboardRepository(): DashboardRepository {
-  const rows = new Map<string, { org: string; key: string; deleted: boolean; row: Dashboard }>();
+  interface Entry {
+    org: string;
+    key: string;
+    deleted: { by: string; at: string } | null;
+    row: Dashboard;
+  }
+  const rows = new Map<string, Entry>();
+  const parts = new Map<string, DeletedDashboardComponent & { org: string }>();
   const states = new Map<string, Map<string, DashboardUserState>>();
   const reject = (definitionCode: "conflict" | "not_found"): never => {
     throw { definitionCode };
@@ -52,10 +60,10 @@ export function createMemoryDashboardRepository(): DashboardRepository {
         createdAt: now,
         updatedAt: now,
       };
-      rows.set(row.id, { org: ctx.orgId, key, deleted: false, row });
+      rows.set(row.id, { org: ctx.orgId, key, deleted: null, row });
       return structuredClone(row);
     },
-    async update(ctx, input, revision) {
+    async update(ctx, input, revision, trash) {
       const entry = present(ctx.orgId).find(({ row }) => row.id === input.id);
       if (!entry) return reject("not_found");
       if (
@@ -71,12 +79,46 @@ export function createMemoryDashboardRepository(): DashboardRepository {
         updatedBy: ctx.userId,
         updatedAt: new Date().toISOString(),
       };
+      if (trash && "restored" in trash) parts.delete(trash.restored);
+      else
+        for (const component of trash?.deleted ?? []) {
+          const id = randomUUID();
+          const deletedAt = new Date().toISOString();
+          parts.set(id, {
+            org: ctx.orgId,
+            ...{ id, dashboardId: input.id, component, deletedBy: ctx.userId, deletedAt },
+          });
+        }
       return structuredClone(entry.row);
     },
     async remove(ctx, id) {
       const entry = present(ctx.orgId).find(({ row }) => row.id === id);
       if (!entry) return reject("not_found");
-      entry.deleted = true;
+      entry.deleted = { by: ctx.userId, at: new Date().toISOString() };
+    },
+    trash: async (ctx) =>
+      structuredClone({
+        dashboards: [...rows.values()].flatMap(({ org, key, deleted, row }) =>
+          org === ctx.orgId && deleted
+            ? [{ key, dashboard: row, deletedBy: deleted.by, deletedAt: deleted.at }]
+            : [],
+        ),
+        components: [...parts.values()].flatMap(({ org, ...part }) =>
+          org === ctx.orgId ? [part] : [],
+        ),
+      }),
+    async restore(ctx, id) {
+      const entry = rows.get(id);
+      if (!entry?.deleted || entry.org !== ctx.orgId) return reject("not_found");
+      if (!isReadyKey(entry.key) && nameTaken(ctx.orgId, entry.row.createdBy, entry.row.name))
+        return reject("conflict");
+      entry.deleted = null;
+    },
+    async purge(_ctx, id) {
+      rows.delete(id);
+    },
+    async purgeComponent(_ctx, id) {
+      parts.delete(id);
     },
     states: async (ctx) => structuredClone([...statesOf(ctx).values()]),
     async setState(ctx, dashboardId, change) {
@@ -85,7 +127,7 @@ export function createMemoryDashboardRepository(): DashboardRepository {
         for (const [id, state] of own) own.set(id, { ...state, isDefault: false });
       const { filter, ...state } = {
         ...(own.get(dashboardId) ?? { dashboardId, favorite: false, isDefault: false }),
-        ...structuredClone(change),
+        ...("viewed" in change ? { viewedAt: new Date().toISOString() } : structuredClone(change)),
       } as Omit<DashboardUserState, "filter"> & { filter?: Criteria | null };
       own.set(dashboardId, { ...state, ...(filter ? { filter } : {}) });
     },

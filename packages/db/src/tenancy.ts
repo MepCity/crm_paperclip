@@ -11,7 +11,8 @@ export const definitionTableContracts: readonly TableContract[] = [
   { name: "report_definitions", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "report_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "report_charts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
-  { name: "dashboards", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "dashboards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "deleted_dashboard_components", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "dashboard_user_state", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "assignment_shells", privileges: ["SELECT", "INSERT"] },
   { name: "organization_email_addresses", privileges: ["SELECT", "INSERT"] },
@@ -329,6 +330,7 @@ export const webTabTableContracts: readonly TableContract[] = [
 export const homePageTableContracts: readonly TableContract[] = [
   { name: "home_pages", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "home_page_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "organization_logos", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const teamspaceTableContracts: readonly TableContract[] = [

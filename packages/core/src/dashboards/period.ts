@@ -69,8 +69,19 @@ export function dashboardPeriodDays(
       return byMonths(0, 1);
     case "previous_month":
       return byMonths(-1, 1);
+    // The current month belongs to them, as in the reference CRM.
+    case "last_2_months":
+      return byMonths(-1, 2);
     case "last_3_months":
-      return byMonths(-3, 3);
+      return byMonths(-2, 3);
+    case "last_4_months":
+      return byMonths(-3, 4);
+    case "last_5_months":
+      return byMonths(-4, 5);
+    case "last_6_months":
+      return byMonths(-5, 6);
+    case "last_12_months":
+      return byMonths(-11, 12);
     case "this_quarter":
       return byFiscal("quarter", 0);
     case "previous_quarter":
@@ -79,14 +90,15 @@ export function dashboardPeriodDays(
       return byFiscal("year", 0);
     case "previous_year":
       return byFiscal("year", -1);
+    // Today and that many days before it, as in the reference CRM.
     case "last_7_days":
-      return byDays(addDays(today, -6), today);
+      return byDays(addDays(today, -7), today);
     case "last_30_days":
-      return byDays(addDays(today, -29), today);
+      return byDays(addDays(today, -30), today);
     case "last_90_days":
-      return byDays(addDays(today, -89), today);
+      return byDays(addDays(today, -90), today);
     case "last_365_days":
-      return byDays(addDays(today, -364), today);
+      return byDays(addDays(today, -365), today);
   }
 }
 
