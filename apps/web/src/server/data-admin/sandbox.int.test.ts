@@ -1,4 +1,5 @@
-import { removeMember, requireOrgContext } from "@crm/core";
+import { randomUUID } from "node:crypto";
+import { createAdminResetToken, removeMember, requireOrgContext, withOrg } from "@crm/core";
 import {
   cloneProfile,
   getAccessSnapshot,
@@ -8,7 +9,10 @@ import {
   updateProfile,
 } from "@crm/core/access";
 import { callConnection } from "@crm/core/connections";
-import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
+import { CustomizationService } from "@crm/core/customization";
+import { addTestFields, fieldBase, retireTestField } from "@crm/core/customization/test-fields";
+import { createPortalAdminService, hashPortalSlug, resolvePortalSlug } from "@crm/core/portals";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import {
   changeSandbox,
@@ -23,8 +27,10 @@ import {
   sandboxChanges,
   setSandboxActive,
 } from "@crm/core/sandbox";
+import { saveDefaultPolicy, saveTrustedDomain } from "@crm/core/security";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
-import { closeDb, createDb, type Database } from "@crm/db";
+import { createWebformService } from "@crm/core/webforms";
+import { closeDb, createDb, type Database, schema } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -559,4 +565,57 @@ it("carries global sets with their fields, never past a value that records hold"
   await records.update("Leads", held.id, { Region: "North" });
   await deploy();
   expect(await options(ctx)).toEqual(["North", "West"]);
+});
+
+const plainField = (apiName: string) => ({
+  ...fieldBase,
+  apiName,
+  label: apiName,
+  dataType: "text" as const,
+});
+const onField = (name: string, field: string, value = "x") => {
+  const whole = rule(name);
+  const criteria = { rows: [{ field, comparator: "equal", value }], pattern: "1" };
+  return { ...whole, branches: whole.branches.map((one) => ({ ...one, criteria })) };
+};
+const everything = async (org: Org, id: string, overwrite = false) => {
+  const { changes } = await sandboxChanges(org.ctx, id);
+  await deployChanges(
+    org.ctx,
+    id,
+    { changes: changes.map(({ id: one, state }) => ({ id: one, state })), overwrite, note: "" },
+    { assertModuleNames: moduleNameGuard(org.ctx.orgId) },
+  );
+  return changes;
+};
+
+it("opens no public door: neither a portal nor a web form", async () => {
+  const org = await organization();
+  const sandbox = await createSandbox(org.ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const [portals, forms] = [createPortalAdminService({}), createWebformService()];
+  const slug = `p-${randomUUID().slice(0, 8)}`;
+  await expect(portals.createPortal(inside, { name: "Portal", slug })).rejects.toMatchObject({
+    messageKey: "sandboxOnly",
+  });
+  const form = await forms.createForm(inside, { name: "Contact us", module: "Leads" });
+  await expect(forms.publish(inside, form.id)).rejects.toMatchObject({ messageKey: "sandboxOnly" });
+  await expect(forms.activate(inside, form.id)).rejects.toMatchObject({
+    messageKey: "sandboxOnly",
+  });
+
+  // An address that exists all the same leads nowhere; the same one of production does.
+  const door = async (orgId: string, key: string) => {
+    await withOrg({ ...org.ctx, orgId }, (tx) =>
+      tx.insert(schema.publicEndpointKeys).values({
+        organizationId: orgId,
+        keyHash: hashPortalSlug(key),
+        kind: "portal",
+        targetId: randomUUID(),
+      }),
+    );
+    return resolvePortalSlug(key);
+  };
+  expect(await door(inside.orgId, `${slug}-in`)).toBeNull();
+  expect(await door(org.ctx.orgId, `${slug}-out`)).toMatchObject({ orgId: org.ctx.orgId });
 });

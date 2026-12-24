@@ -2,7 +2,7 @@ import { schema } from "@crm/db";
 import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { getDb } from "../../database";
 import type { PortalContactModule } from "../../records/portal-select";
-import { systemOrgContext, withOrg } from "../../tenancy";
+import { isSandbox, systemOrgContext, withOrg } from "../../tenancy";
 import type { Transaction } from "../../tenancy/types";
 import { computeClientHash } from "../../webforms/tokens";
 import { fixtureContactReader, type PortalContactReader } from "../contacts";
@@ -115,7 +115,8 @@ export async function resolvePortalSlug(slug: string): Promise<ResolvedPortal | 
         isNull(schema.publicEndpointKeys.revokedAt),
       ),
     );
-  return row ?? null;
+  // Nobody comes into a sandbox from outside (ADR 0043).
+  return row && !(await isSandbox(row.orgId)) ? row : null;
 }
 
 type PortalRow = typeof schema.portals.$inferSelect;

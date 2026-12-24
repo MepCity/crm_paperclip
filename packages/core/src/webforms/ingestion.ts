@@ -20,7 +20,7 @@ import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { ChosenOwner } from "../records/thresholds";
 import type { RecordWriteObserver } from "../records/write-observer";
-import { getOrganizationTimeZone, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, isSandbox, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import {
   ATTRIBUTION_KEYS,
@@ -128,7 +128,8 @@ export async function resolvePublicForm(publicKey: string): Promise<ResolvedPubl
       ),
     );
 
-  if (!keyRow) return null;
+  // Nobody comes into a sandbox from outside (ADR 0043).
+  if (!keyRow || (await isSandbox(keyRow.organizationId))) return null;
 
   // 2. Normal tenant-local crm_app transaction under RLS
   const ctx: OrgContext = {
