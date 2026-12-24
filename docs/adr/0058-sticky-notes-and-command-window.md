@@ -1,4 +1,4 @@
-# ADR 0053 — Sticky notes and the command window
+# ADR 0058 — Sticky notes and the command window
 
 - Status: accepted
 - Date: 2026-12-24

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { foldCase } from "../text";
 
-/** Shared with the browser (ADR 0053). */
+/** Shared with the browser (ADR 0058). */
 export const COMMAND_LIMITS = { commands: 30, recent: 8, keys: 3 } as const;
 /** Opens the command window; nobody can give it to a command. */
 export const WINDOW_KEYS = "cc";

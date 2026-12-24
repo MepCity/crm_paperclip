@@ -1,4 +1,4 @@
--- Sticky notes (ADR 0053): what a person writes over the pages, for themselves only.
+-- Sticky notes (ADR 0058): what a person writes over the pages, for themselves only.
 CREATE TABLE sticky_notes (
   organization_id uuid NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,
   id uuid NOT NULL DEFAULT uuidv7(),

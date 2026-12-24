@@ -2,7 +2,7 @@ import { z } from "zod";
 import { htmlToPlainText } from "../mail/html-text";
 import { escapeAttr, type HtmlPolicy, isSafeColor, rebuildHtml } from "../records/note-html";
 
-/** Shared with the browser (ADR 0053). */
+/** Shared with the browser (ADR 0058). */
 export const STICKY_NOTE_LIMITS = {
   notes: 20,
   /** Characters a person reads; the markup is not counted. */

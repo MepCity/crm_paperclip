@@ -1,4 +1,4 @@
--- The command window (ADR 0053): client scripts that people start by name, and what each person
+-- The command window (ADR 0058): client scripts that people start by name, and what each person
 -- keeps for the window.
 ALTER TABLE client_scripts
   DROP CONSTRAINT client_scripts_module_check,
