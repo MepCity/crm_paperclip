@@ -111,7 +111,7 @@
     "noResults": "No results found",
     "lock": "Lock this View",
     "lockHint": "Restrict any changes by users with whom the view is shared.",
-    "lockReadyHint": "Everyone except administrators sees this view with its own columns and order.",
+    "lockReadyHint": "Everyone except administrators sees this view with its ready-made columns and order.",
     "deleteSeveral": "{count, plural, one {The chosen view is} other {The # chosen views are}} deleted for everybody they are shared with. The records stay."
   },
   "all": "All",
