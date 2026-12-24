@@ -583,10 +583,14 @@ describe("the ways to a record of a team module", () => {
     const { revision, ...off } = NO_COMPLIANCE;
     const modules = ["Leads", module];
     await saveComplianceSettings(org.ctx, { ...off, enabled: true, modules }, revision);
+    // Records of one person have the same address; the steps before changed some.
+    const all = getRecordService(actor("organization").ctx);
+    for (const id of Object.values(ids))
+      await all.update(module, id, { Email: "same@example.test" });
     const counted = async (who: string) => {
       const { ctx } = actor(who);
       const lead = await getRecordService(ctx).create("Leads", {
-        ...{ Last_Name: "Same person", Company: "None", Email: "first@example.test" },
+        ...{ Last_Name: "Same person", Company: "None", Email: "same@example.test" },
       });
       const overview = await complianceOverview(ctx);
       const records = await overviewRecords(ctx, module, { basis: "not_applicable" }).catch(
