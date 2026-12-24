@@ -5,6 +5,7 @@ import { closedModules, closedSetups } from "../access/team-setup";
 import { adminPermitted, configures } from "../access-gate";
 import { ForbiddenError, NotFoundError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
+import { SegmentationService } from "../records/fixture/segmentation-service";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS } from "../records/partners";
 import { PROJECT_CHILD_MODULES, PROJECT_TASK_FIELDS, PROJECTS } from "../records/projects";
 import type { OrgContext } from "../tenancy/types";
@@ -94,7 +95,16 @@ it("closes projects with their rows and the plan of their tasks", async () => {
   const { ctx } = await createTestOrganization();
   expect(await closedFields(ctx, "Tasks")).toEqual(new Set(PROJECT_TASK_FIELDS));
   await expect(records(ctx).getModule(PROJECTS)).rejects.toThrow(NotFoundError);
+  const segments = new SegmentationService(ctx, { access: () => getAccessSnapshot(ctx) });
+  const counted = async () =>
+    (await segments.choices()).flatMap(({ module, sources }) => [
+      module,
+      ...sources.map((source) => source.module),
+    ]);
+  expect(await counted()).toContain("Deals");
+  expect(await counted()).not.toContain(PROJECTS);
   await installTestApps(ctx, "projects");
+  expect(await counted()).toContain(PROJECTS);
   expect(await closedFields(ctx, "Tasks")).toEqual(new Set());
   const { id } = await records(ctx).create(PROJECTS, { Project_Name: "Factory" });
   await removeApp(ctx, "projects");

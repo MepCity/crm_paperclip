@@ -281,7 +281,7 @@ test("two members of one organization chat live: send, unread, read, edit, delet
     await expect(page.getByTestId("chat-conversation-title")).toContainText("general-public");
 
     // Bea finds general-public by the search in the chats and joins
-    await bea.getByTestId("chat-footer-chats").click();
+    await bea.getByTestId("chat-conversation-back").click();
     await bea.getByTestId("chat-search").fill("general-pub");
     const browseChannelRow = bea
       .getByTestId("chat-browse-channel-list")

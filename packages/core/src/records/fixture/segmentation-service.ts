@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { AccessLoader } from "../../access-gate";
+import { closesModule } from "../../apps/model";
 import { criteriaProblem } from "../../automation/validate";
 import {
   ConflictError,
@@ -151,7 +152,16 @@ export class SegmentationService {
 
   /** The modules that can be segmented, each with the modules that can be counted for it. */
   async choices(): Promise<SegmentChoice[]> {
-    return segmentChoices(await this.managed(), this.context.orgId);
+    const store = await this.managed();
+    // An app that is not installed offers nothing (ADR 0059); what names its modules stays.
+    const closed = (await this.options.access?.(this.context))?.closedApps;
+    return segmentChoices(store, this.context.orgId)
+      .filter(({ module }) => !closesModule(closed, module))
+      .map((choice) => ({
+        ...choice,
+        sources: choice.sources.filter(({ module }) => !closesModule(closed, module)),
+      }))
+      .filter(({ sources }) => sources.length > 0);
   }
 
   private parse(store: FixtureStore, input: unknown): SegmentationInput {

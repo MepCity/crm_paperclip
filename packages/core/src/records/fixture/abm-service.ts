@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { AccessLoader } from "../../access-gate";
-import { closesFeature } from "../../apps/model";
+import { closesFeature, closesModule } from "../../apps/model";
 import { criteriaProblem } from "../../automation/validate";
 import {
   ConflictError,
@@ -248,7 +248,15 @@ export class AbmService {
   }
 
   async choices(): Promise<AbmChoices> {
-    return this.choicesOf(await this.allowed("manage"));
+    const { accounts } = this.choicesOf(await this.allowed("manage"));
+    // Modules of an app that is not installed are not offered (ADR 0059).
+    const closed = (await this.options.access?.(this.context))?.closedApps;
+    return {
+      accounts: accounts.map((choice) => ({
+        ...choice,
+        deals: choice.deals.filter(({ module }) => !closesModule(closed, module)),
+      })),
+    };
   }
 
   /**
