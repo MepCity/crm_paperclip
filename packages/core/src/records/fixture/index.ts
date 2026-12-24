@@ -99,7 +99,12 @@ import type {
   RelatedModuleFilter,
   SortSpec,
 } from "../contract";
-import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
+import {
+  isCalculated,
+  MAX_SELECTED_RECORDS,
+  RECORD_PAGE_SIZES,
+  WHOLE_READ_PAGE_SIZE,
+} from "../contract";
 import { activeRules as activeCpqRules } from "../cpq/apply";
 import { guidedProducts } from "../cpq/guided";
 import { isCpqModule, LINES_FIELD } from "../cpq/model";
@@ -5737,7 +5742,10 @@ export function createFixtureRecordService(
       const errors: Record<string, string[]> = {};
       if (!Number.isSafeInteger(query.page) || query.page < 1)
         errors.page = ["Choose a positive integer page."];
-      if (!(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage))
+      if (
+        !(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage) &&
+        !(query.perPage === WHOLE_READ_PAGE_SIZE && query.fields)
+      )
         errors.perPage = ["Choose a supported page size."];
       if (
         query.fields?.some(

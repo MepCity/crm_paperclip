@@ -52,7 +52,7 @@ The record service port (MEP-68) is independent of storage, so this decision doe
 ### 4. Wire format
 
 1. Key names and nesting come from the evidence: the Data needs tables and, for metadata resources, the metadata export (it is the output of these endpoints). Field API names are used verbatim. Where an observed key exists, no other name is invented. A key of our own is listed in the codec's README.
-2. Paging uses `page` and `per_page`; the page body carries `info` as observed, with `count` the number of items in this page. The total is the separate count request.
+2. Paging uses `page` and `per_page`; the page body carries `info` as observed, with `count` the number of items in this page. The total is the separate count request. A list page holds 10 to 100 records; a read that goes on to the last page (the calendar) may ask for 500 at a time when it names its fields.
 3. An empty collection is `204` with no body.
 4. The browser sends the reference's parameter names for what our service acts on. Parameters that mean nothing in our system are not sent (deviation 2). Handlers ignore unknown query parameters.
 
