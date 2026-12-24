@@ -161,7 +161,7 @@ function FieldsScreenBody({
         {editor && module === "Leads" ? (
           <Link
             href={`/crm/${orgSlug}/settings/modules/Leads/conversion-mapping`}
-            className="ml-auto text-sm font-semibold text-accent-blue"
+            className="ml-auto text-sm font-semibold text-primary"
           >
             {t("settings.fieldEditor.conversionMapping")}
           </Link>

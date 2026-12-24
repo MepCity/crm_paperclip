@@ -138,6 +138,8 @@ describe("Portal Member Setup UI", () => {
       const helpLink = screen.getByTestId("portal-help-link");
       expect(helpLink).toBeDefined();
       expect(helpLink.getAttribute("href")).toBe("#help");
+      // It stands on the page surface, where the primary colour itself is too light for text.
+      expect(helpLink.className).toContain("text-primary-hover!");
 
       // Click CTA triggers onGetStarted
       if (button) fireEvent.click(button);

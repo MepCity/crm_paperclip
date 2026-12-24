@@ -687,7 +687,7 @@ export function ChatPanel({
                         </span>
                         <button
                           type="button"
-                          className="text-xs font-semibold text-accent-blue hover:underline outline-none"
+                          className="text-xs font-semibold text-primary hover:underline outline-none"
                           onClick={() => setShowPinPicker(true)}
                           data-testid="chat-add-pin-btn"
                         >
@@ -713,7 +713,7 @@ export function ChatPanel({
                       <p className="chat-empty-description">{t("chat.emptyPinsDescription")}</p>
                       <button
                         type="button"
-                        className="mt-4 rounded px-4 py-2 text-sm font-semibold text-accent-blue hover:bg-surface-hover outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        className="mt-4 rounded px-4 py-2 text-sm font-semibold text-primary hover:bg-surface-hover outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                         onClick={() => setShowPinPicker(true)}
                         data-testid="chat-add-chats"
                       >
@@ -765,7 +765,7 @@ export function ChatPanel({
                       <p className="chat-empty-description">{t("chat.emptyChannelsDescription")}</p>
                       <button
                         type="button"
-                        className="mt-4 rounded px-4 py-2 text-sm font-semibold text-accent-blue hover:bg-surface-hover outline-none"
+                        className="mt-4 rounded px-4 py-2 text-sm font-semibold text-primary hover:bg-surface-hover outline-none"
                         onClick={() => setShowCreateChannel(true)}
                         data-testid="chat-create-channel-btn"
                       >
@@ -809,7 +809,7 @@ export function ChatPanel({
                               )}
                             </span>
                             <span className="text-sm text-text truncate">{th.body}</span>
-                            <span className="text-xs text-accent-blue mt-0.5">
+                            <span className="text-xs text-primary mt-0.5">
                               {t("chat.repliesCount", { count: th.replyCount ?? 0 })}
                             </span>
                           </span>

@@ -231,18 +231,15 @@ export async function addressesWithoutMail(
   ).filter((person) => !person.deleted);
   if (!people.length) return [];
   const home = await governing(ctx);
-  const { bases, consents } = await withOrg(home, async (tx) => ({
-    bases: new Map(
-      await Promise.all(
-        [...new Set(people.map((person) => person.module))].map(
-          async (module) => [module, await readBases(tx, home.orgId, module)] as const,
-        ),
-      ),
-    ),
-    consents: await readConsents(tx, home.orgId, [
+  const { bases, consents } = await withOrg(home, async (tx) => {
+    const bases = new Map<string, Awaited<ReturnType<typeof readBases>>>();
+    for (const module of new Set(people.map((person) => person.module)))
+      bases.set(module, await readBases(tx, home.orgId, module));
+    const consents = await readConsents(tx, home.orgId, [
       ...new Set(people.map((person) => subjectOf(home.orgId, person))),
-    ]),
-  }));
+    ]);
+    return { bases, consents };
+  });
   const now = new Date();
   return [
     ...new Set(

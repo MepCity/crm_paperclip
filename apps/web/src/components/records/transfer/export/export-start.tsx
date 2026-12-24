@@ -30,7 +30,7 @@ export function ExportStart({
       <p className="mt-2 text-text-muted">
         {t("records.transfer.exportDataLimit")} {t("records.transfer.exportDataBackup")}{" "}
         {backupHref ? (
-          <Link href={backupHref} variant="text">
+          <Link href={backupHref} variant="text" className="underline">
             {t("records.transfer.exportDataBackupLink")}
           </Link>
         ) : (

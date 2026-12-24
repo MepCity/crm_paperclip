@@ -660,9 +660,9 @@ function RecordPortrait(props: SVGProps<SVGSVGElement>) {
 // Original line drawings for the list chrome; no reference icon assets are used.
 function ListGlyph({ children, ...props }: SVGProps<SVGSVGElement>) {
   return (
+    // biome-ignore lint/a11y/noSvgWithoutTitle: decorative unless aria-label is provided
     <svg
-      role="img"
-      aria-label={props["aria-label"]}
+      {...filterIconRoleProps(props)}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

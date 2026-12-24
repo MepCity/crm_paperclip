@@ -270,7 +270,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
           <>
             {unsaved.dialog}
             <div className="flex items-center justify-between gap-4">
-              <div role="tablist" className="flex gap-2">
+              <div className="flex gap-2">
                 {(
                   [
                     ["defaults", t("access.dataSharing.defaultsTab")],

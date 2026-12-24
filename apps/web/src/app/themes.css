@@ -206,7 +206,7 @@ html[data-mode]
   --color-ribbon-overdue-text: light-dark(#b91c1c, #ffabab);
   --color-ribbon-today: light-dark(#fdeccf, #433014);
   --color-ribbon-today-text: light-dark(#92400e, #f7c67c);
-  --color-approval-quiet: light-dark(#7c8b9e, #a3adc2);
+  --color-approval-quiet: light-dark(#66758a, #a3adc2);
   --color-form-error: light-dark(#ff5d5a, #ff8f8f);
   --color-chat-border: light-dark(#e6e6e6, #3a4356);
   --color-chat-border-hover: light-dark(#d9d9d9, #566178);

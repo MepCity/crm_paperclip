@@ -11,6 +11,7 @@ import {
 } from "./client-provider";
 import type { ModuleNames } from "./module-names";
 import {
+  isActivityContact,
   optionTexts,
   shownModuleNames,
   translatedField,
@@ -136,6 +137,9 @@ export function createMetadataDisplayAdapter(
       field.label === "Title"
     )
       return t("metadata.fields.Meeting_Title");
+    // Activities word the person they are with differently from the other modules.
+    if (isTr && isActivityContact(_moduleApiName, field))
+      return t("metadata.fields.Activity_Contact_Name");
     const labelKey =
       Object.entries(english.metadata.fields).find(([, value]) => value === field.label)?.[0] ??
       field.label.replace(/\s+/g, "_");

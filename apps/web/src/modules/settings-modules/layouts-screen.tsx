@@ -93,12 +93,12 @@ export function LayoutsScreen({
                             aria-label={t("settings.layoutEditor.editNamed", {
                               name: row.id === "standard" ? copy(row.name) : row.name,
                             })}
-                            className="font-semibold text-accent-blue hover:underline text-left cursor-pointer"
+                            className="font-semibold text-primary hover:underline text-left cursor-pointer"
                           >
                             {row.id === "standard" ? copy(row.name) : row.name}
                           </button>
                         ) : (
-                          <span className="font-semibold text-accent-blue">
+                          <span className="font-semibold text-primary">
                             {row.id === "standard" ? copy(row.name) : row.name}
                           </span>
                         )}

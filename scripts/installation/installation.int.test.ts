@@ -11,6 +11,8 @@ import {
   storeContentBlob,
 } from "../../packages/core/src/attachments";
 import { createConnection } from "../../packages/core/src/connections";
+import { syncMailbox } from "../../packages/core/src/mail/connectors/gmail/sync";
+import { createPostgresMailRepository } from "../../packages/core/src/mail/storage";
 import { loadSecretBoxFromEnv } from "../../packages/core/src/secrets/secret-box";
 import { createTestOrganization } from "../../packages/core/src/testing";
 import { backupInstallation } from "./backup";
@@ -38,7 +40,54 @@ let backup: Awaited<ReturnType<typeof backupInstallation>>;
 
 const stream = (text: string) => new Blob([text]).stream();
 const EXPORTED = "00000000-0000-4000-8000-000000000001";
+const ARCHIVE = "00000000-0000-4000-8000-000000000003";
 const EXPORT_LOST = "00000000-0000-4000-8000-000000000002";
+
+/** What a provider hands over: one message, whose file stays there, and one written here. */
+async function receiveMail() {
+  const { orgId: organizationId, userId: ownerUserId } = first.ctx;
+  const repository = createPostgresMailRepository();
+  const mailboxId = "box";
+  await repository.createMailbox({
+    ...{ organizationId, id: mailboxId, ownerUserId, provider: "google", status: "connected" },
+    ...{ credentialRef: null, lastSyncAt: null, lastError: null },
+  });
+  const message = (id: string, folder: "inbox" | "sent") => ({
+    ...{ organizationId, id, mailboxId, threadId: "thread", providerMessageKey: id, folder },
+    ...{ messageIdHeader: null, inReplyTo: null, references: [], subject: ODD, summary: "" },
+    ...{ from: [{ address: "a@example.test" }], to: [{ address: "b@example.test" }], cc: [] },
+    ...{ bcc: [], sentAt: null, receivedAt: null, bodyRef: id, sharedByOwner: false },
+  });
+  const thread = { organizationId, id: "thread", mailboxId, providerThreadKey: "thread" };
+  await syncMailbox(
+    {
+      listChanges: async () => ({ messageIds: ["in", "out"], nextCursor: "2" }),
+      fetchMessage: async (_box, id) => ({
+        thread: { ...thread, source: "provider" },
+        message: message(id, id === "in" ? "inbox" : "sent"),
+        attachments: [
+          {
+            ...{ organizationId, id: `file-${id}`, messageId: id, name: "a.txt", size: 13 },
+            ...{ contentType: "text/plain", storage: "not_stored", blobRef: null },
+          },
+        ],
+      }),
+      sendRaw: async () => ({ providerMessageKey: "" }),
+      revoke: async () => {},
+      disconnect: async () => {},
+    },
+    repository,
+    { organizationId, id: mailboxId, credentialRef: "none" },
+    null,
+  );
+  await repository.putBody(organizationId, mailboxId, "in", { body: `received ${ODD}` });
+  await query(
+    sourceUrl(),
+    `UPDATE mail_attachments SET storage = 'stored', blob_ref = 'draft:x', blob_id = $2
+      WHERE organization_id = $1 AND id = 'file-out'`,
+    [organizationId, blobId],
+  );
+}
 
 /** A database name that does not exist yet and three folders beside it. */
 function emptyTarget() {
@@ -97,6 +146,7 @@ beforeAll(async () => {
       return blob.id;
     },
   );
+  await receiveMail();
   const db = new pg.Client({ connectionString: sourceUrl() });
   await db.connect();
   try {
@@ -244,8 +294,16 @@ beforeAll(async () => {
   } finally {
     await db.end();
   }
-  await mkdir(path.join(source.backups, first.ctx.orgId, "done"), { recursive: true });
-  await writeFile(path.join(source.backups, first.ctx.orgId, "done/1.zip"), "archive");
+  await mkdir(path.join(source.backups, first.ctx.orgId, ARCHIVE), { recursive: true });
+  await writeFile(path.join(source.backups, first.ctx.orgId, ARCHIVE, "1.zip"), "archive");
+  await query(
+    sourceUrl(),
+    `INSERT INTO data_backups (organization_id, id, origin, status, requested_by, finished_at,
+        expires_at, parts)
+      VALUES ($1, $2, 'now', 'ready', $3, now(), now() + interval '7 days',
+        '[{"file":"1.zip"},{"file":"2.zip"}]')`,
+    [first.ctx.orgId, ARCHIVE, first.ctx.userId],
+  );
   await query(
     sourceUrl(),
     `INSERT INTO transfer_exports (organization_id, id, module, file_name, scope, request, columns,
@@ -275,6 +333,7 @@ beforeAll(async () => {
       ]);
       await query(sourceUrl(), "INSERT INTO users (name, email) VALUES ('later', 'later@x.test')");
       await query(sourceUrl(), "DELETE FROM record_files");
+      await query(sourceUrl(), "DELETE FROM mail_mailboxes");
       await query(sourceUrl(), "DELETE FROM content_blobs");
       await blobs.delete({ orgId: org(), attachmentId: blobId });
     },
@@ -304,6 +363,7 @@ it("writes a private backup without any secret and names the files that were los
   expect(manifest).not.toContain(folder);
   expect(backup.manifest.fileProblems).toEqual([
     { root: "attachments", path: `${org()}/gone`, problem: "missing" },
+    { root: "backups", path: `${org()}/${ARCHIVE}/2.zip`, problem: "missing" },
     { root: "exports", path: `${org()}/${EXPORT_LOST}.csv.gz`, problem: "missing" },
   ]);
   expect(backup.manifest.files.exports?.map((file) => file.path)).toEqual([
@@ -312,7 +372,9 @@ it("writes a private backup without any secret and names the files that were los
   expect(backup.manifest.files.attachments?.map((file) => file.path)).toEqual([
     `${org()}/${blobId}`,
   ]);
-  expect(backup.manifest.files.backups?.map((file) => file.path)).toEqual([`${org()}/done/1.zip`]);
+  expect(backup.manifest.files.backups?.map((file) => file.path)).toEqual([
+    `${org()}/${ARCHIVE}/1.zip`,
+  ]);
 });
 
 it("restores the frozen moment into an empty installation", async () => {
@@ -356,6 +418,20 @@ it("restores the frozen moment into an empty installation", async () => {
     expect(await rows()).toEqual([]);
     await app.query("SELECT set_config('app.org_id', $1, false)", [second.ctx.orgId]);
     expect(await rows()).toEqual([{ id: second.ctx.orgId }]);
+    // Mail comes back with its text and files, and only to its own organization.
+    const mail = async () =>
+      (
+        await app.query(`SELECT m.id, b.body, a.blob_id AS file FROM mail_messages m
+          JOIN mail_attachments a ON a.message_id = m.id
+          LEFT JOIN mail_bodies b ON b.ref = m.body_ref ORDER BY m.id`)
+      ).rows;
+    expect(await mail()).toEqual([]);
+    await app.query("SELECT set_config('app.org_id', $1, false)", [org()]);
+    expect(await mail()).toEqual([
+      { id: "in", body: `received ${ODD}`, file: null },
+      { id: "out", body: null, file: blobId },
+    ]);
+    await app.query("SELECT set_config('app.org_id', $1, false)", [second.ctx.orgId]);
     await expect(app.query("SELECT * FROM accounts")).rejects.toThrow("permission denied");
     // A function that runs with the rights of its owner erases in one organization only.
     await app.query("SELECT compliance_forget('{Leads}', '{1}', '')");
@@ -394,6 +470,9 @@ it("restores the frozen moment into an empty installation", async () => {
     blobId,
   );
   expect(await new Response(body).text()).toBe("document text");
+  expect(await readFile(path.join(target.roots.backups, org(), ARCHIVE, "1.zip"), "utf8")).toBe(
+    "archive",
+  );
   const { id, secret } = (await query(target.url, "SELECT id, secret FROM connections")).rows[0];
   expect(
     loadSecretBoxFromEnv(env).open(secret, { organizationId: org(), purpose: `connection:${id}` }),

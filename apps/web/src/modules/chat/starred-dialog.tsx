@@ -106,7 +106,7 @@ export function StarredDialog({
                     </button>
                     <button
                       type="button"
-                      className="font-semibold text-accent-blue hover:underline"
+                      className="font-semibold text-primary hover:underline"
                       onClick={() => {
                         if (m.conversationId) {
                           onGoToMessage(m.conversationId, m.id);

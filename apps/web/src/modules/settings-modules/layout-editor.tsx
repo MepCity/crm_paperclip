@@ -235,7 +235,7 @@ export function LayoutEditor({
       {success ? (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-4 text-sm text-success"
+          className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-4 text-sm text-success-hover"
         >
           <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
           <p className="font-semibold">{success}</p>
