@@ -1,10 +1,11 @@
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { createRecord } from "./support/records";
-import { expect, test } from "./support/test";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 test("an unsubscribe link is made, and a mass e-mail counts its recipients beforehand", async ({
   page,
+  pageErrors,
 }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
   await signUpNewUser(page);
@@ -21,6 +22,7 @@ test("an unsubscribe link is made, and a mass e-mail counts its recipients befor
   await target.fill("javascript:alert(1)");
   await link.getByRole("button", { name: "Save", exact: true }).click();
   await expect(link.getByText("Enter a full address that starts with https://.")).toBeVisible();
+  ignoreFailedResponses(pageErrors, [400]);
   await target.fill("https://example.test/bye");
   await link.getByRole("button", { name: "Save", exact: true }).click();
   await expect(link).toBeHidden();
@@ -50,9 +52,13 @@ test("an unsubscribe link is made, and a mass e-mail counts its recipients befor
   await expect(page.getByText("Nothing is scheduled or being sent.")).toBeVisible();
 });
 
-test("the public page needs no login and refuses a link that was made up", async ({ page }) => {
+test("the public page needs no login and refuses a link that was made up", async ({
+  page,
+  pageErrors,
+}) => {
   const response = await page.goto("/unsubscribe/made-up");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading")).toHaveText("This link cannot be used");
   await expect(page.getByRole("button")).toHaveCount(0);
+  ignoreFailedResponses(pageErrors, [404]);
 });
