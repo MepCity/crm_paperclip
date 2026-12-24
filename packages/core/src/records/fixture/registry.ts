@@ -50,6 +50,7 @@ import { leadsMetadata } from "./metadata";
 import { notesHooks, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
 import { generateFixtureNotes } from "./notes/seed";
+import { applyOptOutRules } from "./opt-out-rules";
 import { priceBooksMetadata } from "./price-books/metadata";
 import { priceBookRules } from "./price-books/rules";
 import { generateFixturePriceBooks, fullName as priceBooksFullName } from "./price-books/seed";
@@ -518,6 +519,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
   },
   Leads: {
+    applyRules: applyOptOutRules,
     transferMergedRecords: parentMergeHook("Leads"),
     metadata: leadsMetadata,
     views: leadsViews,
@@ -573,6 +575,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
   },
   Contacts: {
+    applyRules: applyOptOutRules,
     transferMergedRecords: parentMergeHook("Contacts"),
     metadata: contactsMetadata,
     views: contactsViews,

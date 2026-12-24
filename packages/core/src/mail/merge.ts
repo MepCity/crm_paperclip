@@ -3,6 +3,17 @@ const MERGE_FIELD = /\$\{([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)\}/g;
 
 export const mergeToken = (module: string, field: string) => `\${${module}.${field}}`;
 
+/**
+ * The source of unsubscribe links: `${Unsubscribe.Default}`, or `${Unsubscribe.L<id>}` for a link
+ * of the organization. It stays in the message as written until the moment it is sent, because
+ * the address behind it belongs to one recipient.
+ */
+export const UNSUBSCRIBE = "Unsubscribe";
+export const unsubscribeToken = (linkId: string | null) =>
+  mergeToken(UNSUBSCRIBE, linkId ? `L${linkId.replaceAll("-", "").toLowerCase()}` : "Default");
+export const hasUnsubscribeLink = (html: string) =>
+  /href="\$\{Unsubscribe\.[A-Za-z0-9_]+\}"/.test(html);
+
 /** `undefined` leaves the field as written; an empty string removes it. */
 export type MergeValues = (module: string, field: string) => string | undefined;
 

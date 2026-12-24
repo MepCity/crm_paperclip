@@ -779,6 +779,11 @@
     "timeLogMinutes": "1 dakika ile 24 saat arasında bir süre girin.",
     "projectTemplateName": "Bu adda bir şablon var.",
     "projectTemplatePlan": "Şablonun satırları birbiriyle uyuşmuyor.",
-    "projectTemplateSize": "Bir şablon en çok {tasks} görev ve {milestones} kilometre taşı tutar."
+    "projectTemplateSize": "Bir şablon en çok {tasks} görev ve {milestones} kilometre taşı tutar.",
+    "mailOptedOut": "Bu kişi e-posta almak istemediğini bildirdi. Kayıttaki “E-posta Gönderilmesin” işaretini yalnızca kendisi isterse kaldırın.",
+    "pageAddress": "https:// ile başlayan tam bir adres girin.",
+    "unsubscribeLinkName": "Bu adda bir bağlantı zaten var.",
+    "unsubscribeLinksFull": "En fazla 100 bağlantı olabilir.",
+    "unsubscribeLinkChanged": "Bu bağlantıyı başka biri değiştirdi. Sayfayı yenileyin."
   }
 }

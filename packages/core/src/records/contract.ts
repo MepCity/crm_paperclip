@@ -561,6 +561,8 @@ export interface RecordWriteOptions {
    * hold for it. Never taken from a request.
    */
   assignment?: RuleAssignment;
+  /** What took the person out of the mailings with this write; "Manual" when omitted. */
+  optOutMode?: "Unsubscribe link";
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;

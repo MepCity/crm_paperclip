@@ -509,6 +509,7 @@
   },
   "systemActors": {
     "recurrence": "Recurring activity",
-    "threshold": "Assignment threshold"
+    "threshold": "Assignment threshold",
+    "unsubscribe": "Unsubscribe link"
   }
 }

@@ -509,6 +509,7 @@
   },
   "systemActors": {
     "recurrence": "Yinelenen etkinlik",
-    "threshold": "Atama eşiği"
+    "threshold": "Atama eşiği",
+    "unsubscribe": "Abonelikten çıkma bağlantısı"
   }
 }

@@ -779,6 +779,11 @@
     "timeLogMinutes": "Enter between 1 minute and 24 hours.",
     "projectTemplateName": "A template with this name exists.",
     "projectTemplatePlan": "The rows of the template do not fit together.",
-    "projectTemplateSize": "A template holds up to {tasks} tasks and {milestones} milestones."
+    "projectTemplateSize": "A template holds up to {tasks} tasks and {milestones} milestones.",
+    "mailOptedOut": "This person has unsubscribed from e-mails. Clear “Email Opt Out” on the record only if they asked for it.",
+    "pageAddress": "Enter a full address that starts with https://.",
+    "unsubscribeLinkName": "There is already a link with this name.",
+    "unsubscribeLinksFull": "There can be at most 100 links.",
+    "unsubscribeLinkChanged": "Somebody else changed this link. Reload the page."
   }
 }

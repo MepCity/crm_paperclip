@@ -230,5 +230,16 @@
     },
     "agree": "I Agree",
     "refuse": "I Do Not Agree"
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe from {organization}",
+    "text": "You will no longer get e-mails from {organization} at this address.",
+    "confirm": "Unsubscribe",
+    "doneTitle": "You have been unsubscribed",
+    "doneText": "{organization} will send no more e-mails to this address.",
+    "closedTitle": "This link cannot be used",
+    "closedText": "The link is incomplete or was never valid. Open it again from the e-mail, or ask the sender to take you off the list.",
+    "failedTitle": "You could not be unsubscribed",
+    "failedText": "Something went wrong on our side. Go back and try again in a moment."
   }
 }

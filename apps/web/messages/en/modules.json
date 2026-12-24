@@ -270,7 +270,9 @@
     "ownerShared": "Shared by {name}",
     "ownerFormer": "From the mailbox of {name}, who is no longer a member",
     "ownerUnknown": "an unknown person",
-    "actionFailed": "This could not be done. Please try again."
+    "actionFailed": "This could not be done. Please try again.",
+    "stateOptedOut": "Not sent: unsubscribed",
+    "stateOptedOutHelp": "This person has unsubscribed from e-mails. The message was not sent."
   },
   "calendar": {
     "calendar": "Calendar",
@@ -1974,7 +1976,8 @@
       "processing_stopped": "The compliance settings do not allow it for this person",
       "missing_mailbox_address": "No sender address",
       "actor_lost_access": "The enrolling user lost access",
-      "other": "Other"
+      "other": "Other",
+      "opted_out": "The person has unsubscribed from e-mails"
     },
     "jobs": {
       "title": "Scheduled work",

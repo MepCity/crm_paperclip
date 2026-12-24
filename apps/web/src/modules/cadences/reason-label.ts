@@ -14,6 +14,7 @@ const REASONS: Record<string, MessageKey> = {
   no_mail_account: "modules.cadences.reasons.no_mail_account",
   missing_email: "modules.cadences.reasons.missing_email",
   processing_stopped: "modules.cadences.reasons.processing_stopped",
+  opted_out: "modules.cadences.reasons.opted_out",
   missing_mailbox_address: "modules.cadences.reasons.missing_mailbox_address",
   actor_lost_access: "modules.cadences.reasons.actor_lost_access",
 };

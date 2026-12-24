@@ -32,6 +32,7 @@ import {
 import { signalWriteObserver } from "@crm/core/signals";
 import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
+import { optOutWriteObserver } from "@/server/mail/opt-out";
 import { channelAccess } from "./access/channel";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
@@ -74,6 +75,7 @@ export function recordWriteObserver(
     getCadences().writeObserver(ctx),
     activityWriteObserver(ctx, activityAutomation),
     signalWriteObserver(ctx, getSignals().raise),
+    optOutWriteObserver(ctx),
   );
 }
 
