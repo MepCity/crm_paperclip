@@ -37,7 +37,7 @@ const NOBODY = list(`
   motivator_results partner_memberships password_reset_links public_rate_limits
   record_store_commits record_store_heads report_schedule_runs report_user_state
   sandbox_baseline sandbox_deployments sandbox_users sandboxes signal_preferences
-  split_view_defaults teamspace_users unsubscribe_links webform_daily_stats work_queue_preferences
+  split_view_defaults teamspace_users webform_daily_stats work_queue_preferences
 `);
 /** What stays although it can name the person; ADR 0042 says why. */
 const STAYS = list(`
