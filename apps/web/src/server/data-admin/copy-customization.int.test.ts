@@ -200,6 +200,36 @@ it("takes the configuration over without records, people or secrets", async () =
   ]);
 });
 
+it("puts what every organization starts with in the place of the same thing", async () => {
+  const [source, target] = [
+    (await createTestOrganization()).ctx,
+    (await createTestOrganization()).ctx,
+  ];
+  const ready = (orgId: string) =>
+    rows(
+      orgId,
+      `SELECT t.id AS template, r.id AS rule, r.branches #>> '{0,actions,0,templateId}' AS sends
+       FROM email_templates t FULL JOIN workflow_rules r
+         ON r.organization_id = t.organization_id
+       WHERE coalesce(t.organization_id, r.organization_id) = $1`,
+    );
+  const [theirs] = await ready(source.orgId);
+  expect(theirs?.sends).toBe(theirs?.template);
+  const [before] = await ready(target.orgId);
+  expect(before?.template).not.toBe(theirs?.template);
+  // Twice: the second copy meets what the first one brought.
+  for (let round = 0; round < 2; round++) {
+    await sendConfiguration(source, (await createTransferKey(target)).key);
+    await receive(target);
+    const after = await ready(target.orgId);
+    expect(after).toHaveLength(1);
+    expect(after[0]?.sends).toBe(after[0]?.template);
+  }
+  expect(
+    await rows(target.orgId, "SELECT name FROM path_finders WHERE organization_id = $1"),
+  ).toHaveLength(1);
+});
+
 it("keeps the profile and role of every member, and matches those of the system", async () => {
   const [source, target] = [await createTestOrganization(), await createTestOrganization()];
   const standard = (await listProfiles(source.ctx)).find(({ kind }) => kind === "standard");
