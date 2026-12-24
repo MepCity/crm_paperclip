@@ -76,6 +76,8 @@ export default async function UsersSettingsPage({
         users={members.map((member) => ({
           userId: member.userId,
           name: member.name,
+          firstName: member.firstName,
+          lastName: member.lastName,
           email: member.email,
           role: member.role,
           joinedAt: formatDate(member.joinedAt, orgFormat),

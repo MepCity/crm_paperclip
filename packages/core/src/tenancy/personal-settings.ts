@@ -95,7 +95,7 @@ function splitName(name: string): { firstName: string; lastName: string } {
 type NamedUser = { name: string; profile: Readonly<Record<string, string>> };
 
 /** The two names of a user: what they entered, while the display name still says the same. */
-function namesOf(user: NamedUser): { firstName: string; lastName: string } {
+export function namesOf(user: NamedUser): { firstName: string; lastName: string } {
   const { firstName = "", lastName = "" } = user.profile;
   return [firstName, lastName].filter(Boolean).join(" ") === user.name
     ? { firstName, lastName }

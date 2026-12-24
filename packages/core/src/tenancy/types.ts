@@ -33,7 +33,16 @@ export type Invitation = {
   revokedAt: Date | null;
   createdAt: Date;
 };
-export type Member = { userId: string; name: string; email: string; role: OrgRole; joinedAt: Date };
+export type Member = {
+  userId: string;
+  /** In the order the reader chose. */
+  name: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: OrgRole;
+  joinedAt: Date;
+};
 export type InvitationPreview = {
   organizationName: string;
   email: string;

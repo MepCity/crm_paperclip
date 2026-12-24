@@ -52,7 +52,10 @@ import { SettingsTabs } from "./settings-tabs";
 
 export type UserRow = {
   userId: string;
+  /** In the order the viewer chose; the two names stand on their own below. */
   name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   role: MemberRole;
   joinedAt: string;
@@ -78,13 +81,6 @@ export type RemoveUserAction = (
 ) => Promise<ActionState>;
 
 type StatusFilter = "active" | "admin";
-
-/** First word(s) / last word of a display name, for the First Name and Last Name rows. */
-export function splitName(name: string): { first: string; last: string } {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2) return { first: parts[0] ?? "", last: "" };
-  return { first: parts.slice(0, -1).join(" "), last: parts[parts.length - 1] ?? "" };
-}
 
 /**
  * Users tab of Setup → Users (reference master–detail split): the list of members on the left,
@@ -429,7 +425,6 @@ function UserDetail({
   const t = useUiTranslations();
   const [expanded, setExpanded] = useState(true);
   const [editing, setEditing] = useState(false);
-  const { first, last } = splitName(user.name);
   const language = useUiLanguage() ?? "en";
   const format = useFormat();
   const [details, setDetails] = useState<UserDetails | null>(null);
@@ -555,8 +550,12 @@ function UserDetail({
       {expanded ? (
         <div className="flex flex-col" data-testid="user-detail-sections">
           <Section title={t("access.users.sections.userInformation")}>
-            <Row label={t("access.users.fields.firstName")}>{own?.profile.firstName ?? first}</Row>
-            <Row label={t("access.users.fields.lastName")}>{own?.profile.lastName ?? last}</Row>
+            <Row label={t("access.users.fields.firstName")}>
+              {own?.profile.firstName ?? user.firstName}
+            </Row>
+            <Row label={t("access.users.fields.lastName")}>
+              {own?.profile.lastName ?? user.lastName}
+            </Row>
             <Row label={t("access.common.email")}>
               <a className="text-primary wrap-anywhere" href={`mailto:${user.email}`}>
                 {user.email}
