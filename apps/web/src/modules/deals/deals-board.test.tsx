@@ -179,6 +179,16 @@ describe("buildDealCardRows", () => {
     ]);
   });
 
+  test("shows a linked record that nobody may open without a link", () => {
+    const Account_Name = { module: "Accounts", id: "restricted:hidden", name: "Erişim yok" };
+    const deal: RecordData = { id: "deal-104", fields: { Account_Name } };
+    expect(
+      buildDealCardRows(deal, stageDisplayMap, ownerNames, "test-org", {
+        fields: ["Account_Name"],
+      }),
+    ).toEqual([{ text: "Erişim yok" }]);
+  });
+
   test("uses mapped display value for stage", () => {
     const deal: RecordData = {
       id: "deal-102",

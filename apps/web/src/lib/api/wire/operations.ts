@@ -1,5 +1,5 @@
 import type { CustomizationService } from "@crm/core/customization";
-import { errorText, NotFoundError } from "@crm/core/errors";
+import { errorText, NotFoundError, ValidationError } from "@crm/core/errors";
 import type {
   ConvertibleModule,
   ConvertLeadInput,
@@ -7,8 +7,10 @@ import type {
   ConvertTarget,
   ListQuery,
   ModuleMetadataReader,
+  RecordData,
   RecordInput,
   RecordService,
+  RecordViewReader,
   RecordWriteOptions,
   SearchQuery,
   SortSpec,
@@ -51,13 +53,15 @@ import {
 } from "./codec";
 import { customViewOperations, withUserStates } from "./custom-views";
 import { customizationOperations } from "./customization";
+import type { ErrorLocalizer } from "./errors";
 import { kanbanViewOperations } from "./kanban-views";
 import { MAX_SEARCH_LENGTH } from "./limits";
 import { bodyOf } from "./request-body";
+import { checkedFields, each, existing, rowsOf } from "./several";
 import type { WireMember } from "./types";
 
 export type OperationDeps = {
-  records: RecordService & ModuleMetadataReader;
+  records: RecordService & ModuleMetadataReader & RecordViewReader;
   members: () => Promise<readonly WireMember[]>;
   /** People who left; their names still label the records they own or wrote. */
   formerMembers?: () => Promise<readonly WireMember[]>;
@@ -80,6 +84,8 @@ export type OperationDeps = {
     ruleId: string,
     fields: RecordInput,
   ) => Promise<{ userId: string; chosen?: ChosenOwner; release(): Promise<void> } | null>;
+  /** The language of the errors that stand inside a result. */
+  localizer?: () => Promise<ErrorLocalizer>;
   /** Runs after a committed lead conversion (ad attribution copy, ADR 0019 §7). */
   afterLeadConvert?: (leadId: string, result: ConvertLeadResult) => Promise<void>;
 };
@@ -90,7 +96,11 @@ export type OperationRequest = {
   request?: { text(): Promise<string> };
   body?: unknown;
 };
-export type OperationResult = { status: 200; body: unknown } | { status: 204; body: null };
+export type OperationResult =
+  | { status: 200; body: unknown }
+  | { status: 204; body: null }
+  /** Several records of which some or all were refused; the body has a result for each. */
+  | { status: number; body: { data: readonly unknown[] } };
 export type Operation = {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
@@ -149,6 +159,45 @@ const WRITE_KEYS = ["expectedRevision"];
 /** The JSON object of a write; what the call would not read is refused. */
 const bodyWith = async (input: OperationRequest, key: string, keys: readonly string[]) =>
   onlyKeys(object(await bodyOf(input), key), [...keys, ...WRITE_KEYS]);
+/** How the body of a request writes one of its records: alone and among several the same way. */
+async function writerOf(
+  { records, members, assignOwner }: OperationDeps,
+  input: OperationRequest,
+  body: Record<string, unknown>,
+) {
+  const module = moduleOf(input);
+  const metadata = await records.getModule(module);
+  const rule = body.lar_id;
+  if (rule !== undefined && typeof rule !== "string") invalid("lar_id");
+  const recordMembers = await members();
+  const written = (record: RecordData, message: string) =>
+    encodeRecordWriteResult(record, metadata, recordMembers, message);
+  return {
+    metadata,
+    async add(row: unknown) {
+      const fields = decodeInput(row, metadata);
+      const assigned = rule ? await assignOwner?.(module, rule, fields) : null;
+      const record = await records
+        .create(
+          module,
+          assigned ? { ...fields, Owner: assigned.userId } : fields,
+          ...withAssignment(createOptions(body), assigned?.chosen),
+        )
+        .catch(async (error: unknown) => {
+          await assigned?.release();
+          throw error;
+        });
+      return written(record, "record added");
+    },
+    async change(id: string, row: unknown) {
+      const fields = decodeInput(row, metadata);
+      return written(
+        await records.update(module, id, fields, ...writeOptions(body)),
+        "record updated",
+      );
+    },
+  };
+}
 const isConvertible = (module: string): module is ConvertibleModule =>
   module === "Quotes" || module === "Sales_Orders";
 async function restrictions(
@@ -731,48 +780,65 @@ export const operations = {
   create: {
     method: "POST",
     path: "/crm/v2.2/{module}",
-    async run({ records, members, assignOwner }, input) {
-      const module = moduleOf(input);
-      const metadata = await records.getModule(module);
+    async run(deps, input) {
       const body = await bodyWith(input, "data", ["data", "lar_id", "clone_from"]);
-      if (!Array.isArray(body.data) || body.data.length !== 1)
-        invalid("data", "Send exactly one record.");
-      if (body.lar_id !== undefined && typeof body.lar_id !== "string") invalid("lar_id");
-      const recordMembers = await members();
-      const fields = decodeInput(body.data[0], metadata);
-      const assigned = body.lar_id
-        ? await assignOwner?.(module, body.lar_id as string, fields)
-        : null;
-      const record = await records
-        .create(
-          module,
-          assigned ? { ...fields, Owner: assigned.userId } : fields,
-          ...withAssignment(createOptions(body), assigned?.chosen),
-        )
-        .catch(async (error: unknown) => {
-          await assigned?.release();
-          throw error;
-        });
-      return ok(encodeRecordWriteResult(record, metadata, recordMembers, "record added"));
+      const rows = rowsOf(body.data);
+      if (rows.length > 1 && body.clone_from !== undefined) invalid("clone_from");
+      const { add } = await writerOf(deps, input, body);
+      // The answer to one record is the one the application's own pages read.
+      return rows.length === 1 ? ok(await add(rows[0])) : each(rows, add, deps.localizer);
+    },
+  },
+  updateSeveral: {
+    method: "PUT",
+    path: "/crm/v2.2/{module}",
+    async run(deps, input) {
+      const body = await bodyWith(input, "data", ["data"]);
+      const rows = rowsOf(body.data);
+      const { change } = await writerOf(deps, input, body);
+      const write = (row: unknown) => {
+        const { id, ...fields } = object(row, "data");
+        if (id === undefined || id === null || id === "") {
+          const text = errorText("requiredField", "This field is required.");
+          throw new ValidationError({ id: [text] }, undefined, "mandatory");
+        }
+        if (typeof id !== "string") invalid("id");
+        return change(id, fields);
+      };
+      return each(rows, async (row) => write(row), deps.localizer);
+    },
+  },
+  upsert: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/upsert",
+    async run(deps, input) {
+      const body = await bodyWith(input, "data", ["data", "lar_id", "duplicate_check_fields"]);
+      const rows = rowsOf(body.data);
+      const { add, change, metadata } = await writerOf(deps, input, body);
+      const checked = checkedFields(metadata, body.duplicate_check_fields);
+      const write = async (row: unknown) => {
+        const found = await existing(deps.records, metadata, checked, decodeInput(row, metadata));
+        const { data } = found ? await change(found.id, row) : await add(row);
+        return {
+          data: data.map((result) => ({
+            ...result,
+            action: found ? ("update" as const) : ("insert" as const),
+            duplicate_field: found?.field ?? null,
+          })),
+        };
+      };
+      return each(rows, write, deps.localizer);
     },
   },
   update: {
     method: "PUT",
     path: "/crm/v2.2/{module}/{recordId}",
-    async run({ records, members }, input) {
-      const module = moduleOf(input);
-      const metadata = await records.getModule(module);
+    async run(deps, input) {
       const body = await bodyWith(input, "data", ["data"]);
       if (!Array.isArray(body.data) || body.data.length !== 1)
         invalid("data", "Send exactly one record.");
-      const recordMembers = await members();
-      const record = await records.update(
-        module,
-        recordIdOf(input),
-        decodeInput(body.data[0], metadata),
-        ...writeOptions(body),
-      );
-      return ok(encodeRecordWriteResult(record, metadata, recordMembers, "record updated"));
+      const { change } = await writerOf(deps, input, body);
+      return ok(await change(recordIdOf(input), body.data[0]));
     },
   },
   delete: {

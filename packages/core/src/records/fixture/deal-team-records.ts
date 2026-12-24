@@ -34,7 +34,9 @@ import {
   type TeamRole,
   teamMemberSchema,
 } from "../deal-team";
+import { PROJECTS } from "../projects";
 import { sameValue } from "../same-value";
+import type { Territory } from "../territories";
 import {
   activeTeams,
   DEAL_TEAM_KEY,
@@ -47,6 +49,8 @@ import {
   TEAM_SETTINGS,
   teamValue,
 } from "./deal-team";
+import type { FixtureModuleStore } from "./hooks";
+import { isProjectMember, leaveProjects, withoutMember } from "./leave";
 
 const TEXTS = {
   dealTeamOff: "Team selling is not switched on.",
@@ -156,7 +160,8 @@ export function placed(
 /** The teams of deals, their shares and their setup (ADR 0049). */
 export function fixtureDealTeams(deps: {
   state: DealTeamState & {
-    modules: ReadonlyMap<string, { records: ReadonlyMap<string, RecordData> }>;
+    modules: ReadonlyMap<string, FixtureModuleStore>;
+    territories: ReadonlyMap<string, Territory>;
   };
   system: boolean;
   /** Whether the caller is an administrator, where there is no access checker. */
@@ -180,6 +185,7 @@ export function fixtureDealTeams(deps: {
   /** One commit; nothing of it is kept when `write` throws. */
   commit: <T>(mechanism: string, write: () => T) => T | Promise<T>;
   records: () => Map<string, RecordData>;
+  projects: () => FixtureModuleStore;
 }): DealTeamService & {
   /** Whether the caller may change the teams of deals at all. */
   manages(): Promise<boolean>;
@@ -471,9 +477,17 @@ export function fixtureDealTeams(deps: {
     },
     async leave(user) {
       if (!deps.system) throw denied();
-      if (!state.dealTeamSettings.size) return;
-      await deps.commit("deal_team_left", () => {
-        state.dealTeamsLeft = new Map(state.dealTeamsLeft).set(user, deps.now().toISOString());
+      const at = deps.now().toISOString();
+      const territories = () =>
+        withoutMember(state.territories, user, { updatedBy: deps.userId, updatedAt: at });
+      const hasTeams = state.dealTeamSettings.size > 0;
+      const hasProjects = isProjectMember(state.modules.get(PROJECTS), user);
+      if (!hasTeams && !hasProjects && territories() === state.territories) return;
+      await deps.commit("member_left", () => {
+        state.territories = territories();
+        if (hasProjects) leaveProjects(deps.projects(), user);
+        if (!hasTeams) return;
+        state.dealTeamsLeft = new Map(state.dealTeamsLeft).set(user, at);
         const teams = new Map(state.preferredTeams);
         teams.delete(user);
         state.preferredTeams = teams;

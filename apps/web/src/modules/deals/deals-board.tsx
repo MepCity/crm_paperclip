@@ -17,6 +17,7 @@ import {
 } from "@crm/core/records";
 import { offeredOptions } from "@crm/core/records/field-dependencies";
 import { PIPELINE_FIELD, pipelinesOf } from "@crm/core/records/pipelines";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -119,6 +120,7 @@ function lookupRow(
       "name" in value && typeof value.name === "string" && value.name.trim()
         ? value.name.trim()
         : String(value.id);
+    if (isRestrictedId(value.id)) return { text: name };
     return { text: name, href: moduleRecordPath(orgSlug, moduleName, String(value.id)) };
   }
   if (typeof value === "string" && value.trim()) {

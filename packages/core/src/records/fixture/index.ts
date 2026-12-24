@@ -169,6 +169,8 @@ import {
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
+import { RESTRICTED_NAME } from "../restricted";
+import { restrictedName } from "../restricted-name";
 import { recordRestrictions } from "../restrictions";
 import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
@@ -1411,12 +1413,14 @@ export function createFixtureRecordService(
       currentRows(bundleFor(module).metadata.fields, fields, isLive),
       isLive,
     );
+  let hiddenName = RESTRICTED_NAME;
   /** Hidden links look like "No access" to this reader (ADR 0017 §4.5). */
   const mask = (module: string, record: RecordData) =>
     maskRestrictedRefs(
       record,
       referenceFieldNames(bundleFor(module).metadata.fields),
       hiddenTarget,
+      hiddenName,
     );
   const restoreRefs = (
     module: string,
@@ -1485,6 +1489,7 @@ export function createFixtureRecordService(
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
       ? options.access().then(async (snapshot) => {
+          hiddenName = await restrictedName(ctx);
           const own = checkerOf(snapshot);
           const sharers = new Map<string, RecordAccessChecker>();
           const grants = shareGrants({
@@ -2990,6 +2995,7 @@ export function createFixtureRecordService(
     const previousTeams = state.dealTeamSettings;
     const previousPreferred = state.preferredTeams;
     const previousLeft = state.dealTeamsLeft;
+    const previousTerritories = state.territories;
     movedTasks = [];
     state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
@@ -3212,6 +3218,7 @@ export function createFixtureRecordService(
       state.dealTeamSettings = previousTeams;
       state.preferredTeams = previousPreferred;
       state.dealTeamsLeft = previousLeft;
+      state.territories = previousTerritories;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -3477,6 +3484,7 @@ export function createFixtureRecordService(
       ),
     commit: (mechanism, write) => atomic({ module: DEAL_TEAM_MODULE, mechanism }, write),
     records: () => moduleStore(DEAL_TEAM_MODULE).records,
+    projects: () => moduleStore(PROJECTS),
   });
   const writeBatch = (
     module: string,
@@ -4976,6 +4984,7 @@ export function createFixtureRecordService(
         },
         (module) => registered(module),
         {
+          restrictedName: () => hiddenName,
           canReadRecord: (module, id) => {
             if (options?.canReadRecord?.(module, id) === false) return false;
             const stored = state.modules.get(module)?.records.get(id);

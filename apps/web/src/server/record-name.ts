@@ -23,9 +23,14 @@ const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Events: ["Event_Title", "Subject"],
 };
 
+const nameFields = (module: string): readonly string[] =>
+  NAME_FIELDS[module] ?? [isMadeModule(module) ? MADE_NAME_FIELD : "Subject"];
+
+/** The field in which people type the name of a record. */
+export const typedNameField = (module: string): string | undefined => nameFields(module).at(-1);
+
 export function recordName(module: string, record: RecordData, fallback = record.id): string {
-  const fields = NAME_FIELDS[module] ?? [isMadeModule(module) ? MADE_NAME_FIELD : "Subject"];
-  for (const field of fields) {
+  for (const field of nameFields(module)) {
     const value: FieldValue | undefined = record.fields[field];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
