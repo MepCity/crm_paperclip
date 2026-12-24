@@ -425,6 +425,8 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       "list.open-tabs.Leads": "todays-leads,gone",
       "list.closed-tabs.Leads": "recently-created-leads",
       "list.sort.my-leads": "Company:desc",
+      // No field name; the account would refuse everything for it.
+      "list.sort.todays-leads": "Last, first:asc",
     };
     for (const [key, value] of Object.entries(stored))
       localStorage.setItem(`crm:pref:org-1:user-1:${key}`, JSON.stringify(value));
@@ -446,7 +448,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await waitFor(() =>
       expect(
         Object.keys(stored).map((key) => localStorage.getItem(`crm:pref:org-1:user-1:${key}`)),
-      ).toEqual([null, null, null, null]),
+      ).toEqual([null, null, null, null, null]),
     );
     cleanup();
     const again = screenOf({ viewId: "my-leads" });

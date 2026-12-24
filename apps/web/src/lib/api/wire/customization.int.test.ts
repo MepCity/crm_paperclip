@@ -376,15 +376,16 @@ describe("customization HTTP authorization and publication", () => {
     await state(one, { tab: "pinned", sort: null });
     expect(await of(one)).toMatchObject({ tab: "pinned", user_sort: null });
 
-    // What a browser held fills only what the account does not know.
+    // What a browser held fills only what the account does not know: an order taken off stays off.
     const carried = [
       { id: three, tab: "open" },
+      { id: two, tab: "closed" },
       { id: two, tab: "open", sort },
       { id: one, tab: "closed", sort },
       { id: "gone", tab: "open" },
     ];
     expect((await all({ carried })).status).toBe(200);
-    expect(await of(one)).toMatchObject({ tab: "pinned", user_sort: sort });
+    expect(await of(one)).toMatchObject({ tab: "pinned", user_sort: null });
     const [second, third] = [await of(two), await of(three)];
     expect(second).toMatchObject({ tab: "open", user_sort: sort });
     expect(String(third?.tab_time) < String(second?.tab_time)).toBe(true);

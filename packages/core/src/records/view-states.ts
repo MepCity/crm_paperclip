@@ -29,9 +29,11 @@ function changedFilters(
   return next;
 }
 
+/** Stands for an order the person took off, which an older browser must not bring back. */
+const NO_SORT = "-";
 const storedSort = ({ field, order }: SortSpec) => `${field}:${order}`;
 function readSort(stored: unknown): SortSpec | null {
-  if (typeof stored !== "string") return null;
+  if (typeof stored !== "string" || stored === NO_SORT) return null;
   const at = stored.lastIndexOf(":");
   return { field: stored.slice(0, at), order: stored.endsWith(":desc") ? "desc" : "asc" };
 }
@@ -63,7 +65,7 @@ export const viewUserStates: ViewUserStateRepository = {
       const isDefault = change.isDefault ?? null;
       const usedAt = change.used ? sql`now()` : sql`NULL::timestamptz`;
       const tab = change.tab ?? null;
-      const sort = change.sort ? storedSort(change.sort) : null;
+      const sort = change.sort ? storedSort(change.sort) : change.sort === null ? NO_SORT : null;
       if (change.isDefault)
         await tx.execute(sql`
           UPDATE custom_view_user_state SET is_default = false
@@ -103,7 +105,9 @@ export const viewUserStates: ViewUserStateRepository = {
           ON CONFLICT (organization_id, user_id, module, view_id)
             DO UPDATE SET as_dropdown = excluded.as_dropdown`);
       if (!carried.length) return;
-      const rows = carried.map(({ viewId, tab, sort }) => ({
+      // One row per view: a statement cannot change the same one twice.
+      const byView = new Map(carried.map((item) => [item.viewId, item]));
+      const rows = [...byView.values()].map(({ viewId, tab, sort }) => ({
         id: viewId,
         tab: tab ?? null,
         sort: sort ? storedSort(sort) : null,

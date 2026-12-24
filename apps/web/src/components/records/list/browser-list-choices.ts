@@ -1,4 +1,4 @@
-import type { ModuleViewsChange, ViewTab } from "@crm/core/records";
+import { MAX_CARRIED_VIEWS, type ModuleViewsChange, type ViewTab } from "@crm/core/records";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import { type PreferenceScope, readStoredPreference } from "@/lib/preferences";
 
@@ -48,11 +48,12 @@ export function browserListChoices(
   >;
   for (const { id } of views) {
     const [field, order] = (read(`list.sort.${id}`) ?? "").split(":");
-    if (!field) continue;
+    // The server refuses the whole choice for one name that is no field.
+    if (!field || !/^\w{1,140}$/.test(field)) continue;
     carried.set(id, {
       ...(carried.get(id) ?? { viewId: id }),
       sort: { field, order: order === "desc" ? "desc" : "asc" },
     });
   }
-  return keys.length ? { carried: [...carried.values()], keys } : null;
+  return keys.length ? { carried: [...carried.values()].slice(0, MAX_CARRIED_VIEWS), keys } : null;
 }
