@@ -47,7 +47,16 @@ export interface FeedDeps {
   notify?: (tx: Transaction, notifications: readonly FeedNotification[]) => Promise<void>;
 }
 
-const LABEL_FIELDS = ["Deal_Name", "Account_Name", "Full_Name", "Name", "Subject", "Company"];
+const LABEL_FIELDS = [
+  "Registration_Name",
+  "Partner_Company_Name",
+  "Deal_Name",
+  "Account_Name",
+  "Full_Name",
+  "Name",
+  "Subject",
+  "Company",
+];
 
 export function recordLabel(record: RecordData): string | null {
   const f = record.fields;

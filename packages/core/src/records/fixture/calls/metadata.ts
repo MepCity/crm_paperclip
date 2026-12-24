@@ -1,4 +1,5 @@
 import type { ModuleMetadata } from "../../contract";
+import { PARTNER_COMPANIES } from "../../partners";
 import { PROJECTS } from "../../projects";
 import { callsPicklists } from "./picklists";
 import relatedTargets from "./related-targets.json";
@@ -510,7 +511,7 @@ export const callsWhatTargets = relatedTargets
   .filter((row) => row.module === "Calls" && row.href === `${row.sourceModule}/{ENTITYID}/Calls`)
   .map((row) => row.sourceModule)
   .filter((module) => !callsWhoTargets.some((target) => target === module))
-  .concat(PROJECTS);
+  .concat(PARTNER_COMPANIES, PROJECTS);
 export const callsMetadata: ModuleMetadata = {
   ...callsMetadataSource,
   fields: callsMetadataSource.fields.map((field) => ({

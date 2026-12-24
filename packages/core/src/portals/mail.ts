@@ -8,10 +8,13 @@ export interface PortalMailSender {
   name?: string;
 }
 
+/** `registration`: something was decided about a deal the partner registered. */
+export type PortalMailKind = "invite" | "reset" | "registration";
+
 export interface PortalMail {
-  /** `portal_tokens.id` (ADR 0019a §5). */
+  /** `portal_tokens.id` (ADR 0019a §5), or what the mail is about. */
   idempotencyKey: string;
-  kind: "invite" | "reset";
+  kind: PortalMailKind;
   from: PortalMailSender;
   to: string;
   subject: string;
@@ -132,6 +135,11 @@ const TEXTS = {
       action:
         "Open the link below to choose a new password. The link is valid for 1 hour. If you did not ask for this, ignore this message.",
     },
+    registration: {
+      subject: (p: string) => `Your deal registration at ${p}`,
+      lead: (p: string) => `A deal you registered at ${p} has been reviewed.`,
+      action: "Open the link below to see the decision.",
+    },
   },
   tr: {
     invite: {
@@ -145,12 +153,17 @@ const TEXTS = {
       action:
         "Yeni parola seçmek için aşağıdaki bağlantıyı açın. Bağlantı 1 saat geçerlidir. Bu isteği siz yapmadıysanız bu iletiyi yok sayın.",
     },
+    registration: {
+      subject: (p: string) => `${p} fırsat kaydınız`,
+      lead: (p: string) => `${p} portalında kaydettiğiniz bir fırsat incelendi.`,
+      action: "Kararı görmek için aşağıdaki bağlantıyı açın.",
+    },
   },
 } as const;
 
 /** Fixed templates: portal name and link only, never record data (ADR 0019a §5). */
 export function buildPortalMail(input: {
-  kind: "invite" | "reset";
+  kind: PortalMailKind;
   portalName: string;
   link: string;
   language: string;

@@ -1,15 +1,22 @@
-import { errorText, NotFoundError, ValidationError } from "../../errors";
+import { errorText, isAppError, NotFoundError, ValidationError } from "../../errors";
 import type { RecordAccessChecker } from "../access-policy";
-import type { RecordData } from "../contract";
-import { linkRelation, type RecordLinkService } from "../record-links";
+import type { ModuleRecordReference, RecordData } from "../contract";
+import {
+  type ConnectedRecord,
+  isConnectedModule,
+  linkRelation,
+  type RecordLinkService,
+} from "../record-links";
 import type { FixtureHistoryOperation } from "./history-write";
-import { linkedIds, linkKey, type RecordLinks } from "./links";
+import { connectionsOf, linkedIds, linkKey, type RecordLink, type RecordLinks } from "./links";
 
 interface Dependencies {
   userId: string;
   now: () => Date;
   links: { get(): RecordLinks; set(links: RecordLinks): void };
   record: (module: string, id: string) => RecordData;
+  /** The field that names the records of a module. */
+  nameField: (module: string) => string;
   access: () => Promise<RecordAccessChecker | undefined>;
   assertModuleView: (access: RecordAccessChecker | undefined, module: string) => void;
   /** Readable rows of a module as the caller sees them. */
@@ -22,6 +29,19 @@ interface Dependencies {
 
 const MAX_PER_PAGE = 100;
 const MAX_IDS = 500;
+
+const checkPaging = (page: number, perPage: number) => {
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(perPage) ||
+    perPage < 1 ||
+    perPage > MAX_PER_PAGE
+  )
+    throw new ValidationError({
+      page: [errorText("positivePaging", "Choose positive integer paging values.")],
+    });
+};
 
 export function fixtureLinkService(deps: Dependencies): RecordLinkService {
   const relationOf = (module: string, related: string) => {
@@ -71,19 +91,125 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
       })),
     };
   };
+  const connectable = (...modules: readonly string[]) => {
+    if (!modules.every(isConnectedModule)) throw new NotFoundError("Related list not found.");
+  };
+  /** Checks a change of a record's connections; nothing has been written yet. */
+  const connection = async (
+    module: string,
+    id: string,
+    others: readonly ModuleRecordReference[],
+  ) => {
+    connectable(module, ...others.map((other) => other.module));
+    if (others.length < 1 || others.length > MAX_IDS)
+      throw new ValidationError(
+        { ids: [`Choose between 1 and ${MAX_IDS} records.`] },
+        undefined,
+        "limit",
+      );
+    if (others.some((other) => other.module === module && other.id === id))
+      throw new ValidationError({
+        ids: [errorText("selfConnection", "A record cannot be connected to itself.")],
+      });
+    const access = await deps.access();
+    deps.assertModuleView(access, module);
+    for (const other of others) deps.assertModuleView(access, other.module);
+    access?.assert(module, deps.record(module, id).fields, "read");
+    for (const other of others)
+      access?.assert(other.module, deps.record(other.module, other.id).fields, "read");
+    access?.assert(module, deps.record(module, id).fields, "edit");
+    const assertChangeable = () => {
+      deps.assertWritable(module, deps.record(module, id));
+      for (const other of others) deps.record(other.module, other.id);
+    };
+    assertChangeable();
+    await deps.assertUnlocked(module, [id]);
+    return {
+      assertChangeable,
+      links: others.map(
+        (other): Pick<RecordLink, "holder" | "item" | "connected"> => ({
+          holder: { module, id },
+          item: { module: other.module, id: other.id },
+          connected: true,
+        }),
+      ),
+    };
+  };
+  const put = (module: string, change: Awaited<ReturnType<typeof pairs | typeof connection>>) =>
+    deps.atomic({ module, mechanism: "link" }, () => {
+      // Again without yielding: a record may have been deleted or locked meanwhile.
+      change.assertChangeable();
+      const next = new Map(deps.links.get());
+      const before = next.size;
+      const createdTime = deps.now().toISOString();
+      for (const pair of change.links)
+        if (!next.has(linkKey(pair)))
+          next.set(linkKey(pair), { ...pair, createdBy: deps.userId, createdTime });
+      if (next.size > before) deps.links.set(next);
+      return next.size - before;
+    });
+  const drop = async (
+    module: string,
+    change: Awaited<ReturnType<typeof pairs | typeof connection>>,
+  ) => {
+    await deps.atomic({ module, mechanism: "link" }, () => {
+      change.assertChangeable();
+      const next = new Map(deps.links.get());
+      let removed = false;
+      for (const pair of change.links) removed = next.delete(linkKey(pair)) || removed;
+      // Already gone: somebody else removed it first, and the result is what was asked for.
+      if (removed) deps.links.set(next);
+    });
+  };
   return {
+    async connections(module, id, { page = 1, perPage = 10 } = {}, also = []) {
+      connectable(module);
+      checkPaging(page, perPage);
+      const access = await deps.access();
+      deps.assertModuleView(access, module);
+      access?.assert(module, deps.record(module, id).fields, "read");
+      const seen = new Set<string>();
+      const records = [
+        ...connectionsOf(deps.links.get(), module, id).map((ref) => ({ ...ref, workflow: null })),
+        ...also,
+      ].flatMap((ref): ConnectedRecord[] => {
+        const key = `${ref.module}:${ref.id}`;
+        if (seen.has(key) || (access && !access.canView(ref.module))) return [];
+        const stored = existing(() => deps.record(ref.module, ref.id));
+        if (!stored || access?.visible(ref.module, stored.fields) === false) return [];
+        seen.add(key);
+        const { fields } = access ? access.project(ref.module, stored) : stored;
+        const name = fields[deps.nameField(ref.module)];
+        return [
+          {
+            module: ref.module,
+            id: ref.id,
+            name: typeof name === "string" && name ? name : ref.id,
+            ownerId: typeof fields.Owner === "string" ? fields.Owner : null,
+            connectedTime: ref.connectedTime,
+            workflow: ref.workflow,
+          },
+        ];
+      });
+      records.sort((a, b) => b.connectedTime.localeCompare(a.connectedTime));
+      const start = (page - 1) * perPage;
+      return {
+        records: records.slice(start, start + perPage),
+        total: records.length,
+        page,
+        perPage,
+        moreRecords: start + perPage < records.length,
+      };
+    },
+    async connect(module, id, others) {
+      return put(module, await connection(module, id, others));
+    },
+    async disconnect(module, id, other) {
+      await drop(module, await connection(module, id, [other]));
+    },
     async list(module, id, related, { page = 1, perPage = 10, search } = {}) {
       relationOf(module, related);
-      if (
-        !Number.isSafeInteger(page) ||
-        page < 1 ||
-        !Number.isSafeInteger(perPage) ||
-        perPage < 1 ||
-        perPage > MAX_PER_PAGE
-      )
-        throw new ValidationError({
-          page: [errorText("positivePaging", "Choose positive integer paging values.")],
-        });
+      checkPaging(page, perPage);
       const access = await deps.access();
       deps.assertModuleView(access, module);
       access?.assert(module, deps.record(module, id).fields, "read");
@@ -103,30 +229,20 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
       });
     },
     async add(module, id, related, relatedIds) {
-      const change = await pairs(module, id, related, relatedIds);
-      return deps.atomic({ module, mechanism: "link" }, () => {
-        // Again without yielding: a record may have been deleted or locked meanwhile.
-        change.assertChangeable();
-        const next = new Map(deps.links.get());
-        const before = next.size;
-        const createdTime = deps.now().toISOString();
-        for (const pair of change.links)
-          if (!next.has(linkKey(pair)))
-            next.set(linkKey(pair), { ...pair, createdBy: deps.userId, createdTime });
-        if (next.size > before) deps.links.set(next);
-        return next.size - before;
-      });
+      return put(module, await pairs(module, id, related, relatedIds));
     },
     async remove(module, id, related, relatedIds) {
-      const change = await pairs(module, id, related, relatedIds);
-      await deps.atomic({ module, mechanism: "link" }, () => {
-        change.assertChangeable();
-        const next = new Map(deps.links.get());
-        let removed = false;
-        for (const pair of change.links) removed = next.delete(linkKey(pair)) || removed;
-        // Already gone: somebody else removed it first, and the result is what was asked for.
-        if (removed) deps.links.set(next);
-      });
+      await drop(module, await pairs(module, id, related, relatedIds));
     },
   };
+}
+
+/** Undefined for a record that is deleted or gone. */
+function existing(read: () => RecordData): RecordData | undefined {
+  try {
+    return read();
+  } catch (error) {
+    if (isAppError(error) && error.code === "not_found") return undefined;
+    throw error;
+  }
 }

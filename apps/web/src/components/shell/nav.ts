@@ -52,7 +52,7 @@ export interface NavLink {
   /** Module API name; the link is hidden when the profile cannot view the module. */
   module?: string;
   /** Feature area with a `view` flag; hidden when the profile cannot view it. */
-  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys" | "forecasts";
+  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys" | "forecasts" | "abm";
   /** Settings link shown only to viewers with `admin.userManagement`. */
   requiresUserManagement?: boolean;
 }
@@ -87,6 +87,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "audit-log": "userManagement",
   "compliance-settings": "manageCompliance",
   "motivator-settings": "manageMotivator",
+  "partner-programs": "managePartners",
   email: "emailSettings",
   webforms: "manageWebforms",
   signals: "manageAutomation",
@@ -137,7 +138,8 @@ export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions |
   if (
     link.feature &&
     !permissions.features[link.feature]?.view &&
-    (link.feature !== "journeys" || !permissions.admin.manageJourneys)
+    (link.feature !== "journeys" || !permissions.admin.manageJourneys) &&
+    (link.feature !== "abm" || !permissions.admin.manageAbm)
   ) {
     return false;
   }
@@ -178,6 +180,7 @@ export const flatNavOrder: readonly string[] = [
   "social",
   "feeds",
   "forecasts",
+  "abm",
   "purchase-orders",
   "vendors",
   "salesinbox",
@@ -185,6 +188,9 @@ export const flatNavOrder: readonly string[] = [
   "my-jobs",
   "services",
   "appointments",
+  "partner-companies",
+  "partner-contacts",
+  "deal-registrations",
   "projects",
 ];
 
@@ -241,6 +247,14 @@ function flatNavLinks(): NavLink[] {
     label: english.shell.forecasts,
     icon: Icons.barChart,
     href: (slug) => moduleTabPath(slug, "Forecasts"),
+    match: "prefix",
+  });
+  entries.push({
+    id: "abm",
+    feature: "abm",
+    label: english.shell.abm,
+    icon: Icons.recordTag,
+    href: (slug) => `/crm/${slug}/abm`,
     match: "prefix",
   });
   return entries.sort((a, b) => rank(a.id) - rank(b.id));
@@ -330,6 +344,15 @@ export const shellNav: NavConfig = {
       href: (slug) => `/crm/${slug}/motivator`,
       match: "prefix",
       iconAccentToken: "--color-accent-orange",
+    },
+    // Shown to people who manage, earn or approve incentives.
+    {
+      id: "incentives",
+      label: english.shell.incentives,
+      icon: Icons.wallet,
+      href: (slug) => `/crm/${slug}/incentives`,
+      match: "prefix",
+      iconAccentToken: "--color-accent-blue",
     },
   ],
   sections: [
@@ -463,6 +486,15 @@ export const settingsNav: readonly NavLink[] = [
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/portals`,
     activePrefix: (slug) => `/crm/${slug}/settings/portals`,
+    match: "prefix",
+    group: "Channels",
+  },
+  {
+    id: "partner-programs",
+    label: english.shell["partner-programs"],
+    icon: Icons.network,
+    href: (slug) => `/crm/${slug}/settings/partner-programs`,
+    activePrefix: (slug) => `/crm/${slug}/settings/partner-programs`,
     match: "prefix",
     group: "Channels",
   },

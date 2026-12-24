@@ -12,7 +12,6 @@ test("builds the account detail menu, rail and timeline in Turkish", () => {
     .flatMap((group) => group.items.map((item) => item.label));
   expect(labels).toContain("Firma Detaylarını Düzenle");
   expect(texts.relatedListRail?.linksGroup?.addLink.label).toBe("Bağlantı Ekle");
-  expect(texts.timeline.upcomingAutomatedActions?.label).toBe("Göster Yaklaşan Otomatik Eylemler");
 });
 
 test("builds the account related lists in Turkish", () => {

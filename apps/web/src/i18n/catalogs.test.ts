@@ -57,9 +57,18 @@ describe("interface language and catalogs", () => {
     // in Turkish in both interface languages.
     const shared = new Set([
       ...["Avatar", "Webhook", "URL", "KPI", "PDF", "CPQ", "HTML", "iFrame", "Webform", "Normal"],
-      ...["Logo", "Modern"],
+      ...["Logo", "Modern", "RFM", "3. RFM"],
       ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
-      ...["LinkedIn", "TikTok", "QuickBooks", "Motivator", "Kiosk Studio", "Canvas", "Teamspace"],
+      ...[
+        "LinkedIn",
+        "TikTok",
+        "QuickBooks",
+        "Motivator",
+        "Kiosk Studio",
+        "Canvas",
+        "Teamspace",
+        "Plan",
+      ],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
       ...[
         "Custom AI Studio",
@@ -71,7 +80,7 @@ describe("interface language and catalogs", () => {
         "Unicode",
       ],
       ...["Audit Information", "Invited By", "Confirmed Time"],
-      ...["Kiosk", "CRM Teamspace", "Teamspace: {name}", "Segment"],
+      ...["Kiosk", "CRM", "CRM Teamspace", "Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
     const en = leaves(english);

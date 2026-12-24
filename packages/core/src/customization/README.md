@@ -46,6 +46,8 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
 - One default layout per module. Array positions are the order of sections, columns and fields. A
   field outside every section is an unused field: it keeps its values and is still available to
   views, filters and imports.
+- The business card of the record page belongs to the layout: at most five fields, or no card at all.
+  Until somebody customizes it, each module shows its built-in card. A deleted field leaves the card.
 - `externalCriteriaFields` are names accepted only in view criteria (for example
   `Common_Status`), outside the field list.
 
@@ -53,7 +55,7 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
 
 `CustomizationService` takes a freshly resolved `OrgContext`, checks
 `admin.moduleCustomization` (ADR 0017) before reading the payload and publishes one command at a
-time: `field.create`, `field.patch`, `field.retire`, `field.restore`, `layout.patch`,
+time: `field.create`, `field.patch`, `field.retire`, `field.restore`, `layout.patch`, `businessCard.save`,
 `module.patch`, `conversion.patch`, and `validationRule` and `layoutRule`
 with `.save`, `.activate` and `.delete`. A field command can carry the layout that places the field.
 Every command states the revision it was made for (`schemaRevision`); a stale one is refused with

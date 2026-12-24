@@ -16,6 +16,7 @@ import { dealsListPageConfig } from "@/modules/deals/list-config";
 import { LEADS_LIST_CURRENCY_CODE, leadsListPageConfig } from "@/modules/leads/list-config";
 import { buildLeadsFilterGroups } from "@/modules/leads/list-filters";
 import { meetingsListPageConfig } from "@/modules/meetings/list-config";
+import { tasksListPageConfig } from "@/modules/tasks/list-config";
 import { ModuleListScreen } from "./module-list-screen";
 
 const ctx = {
@@ -1850,13 +1851,13 @@ it("offers table-only menu rows on the table and not on the board", async () => 
   expect(await rows()).toEqual(["Drafts", "Print View"]);
 });
 
-describe("list activity summary capability", () => {
+describe("activity flags of a list", () => {
   it.each([
     leadsListPageConfig,
     contactsListPageConfig,
     accountsListPageConfig,
     { ...dealsListPageConfig, defaultPresentation: "table" as const },
-  ])("requests summaries only for evidenced lists: $module", async (config) => {
+  ])("come with the list itself and lead to the activity: $module", async (config) => {
     // Linked seed activities target the oldest parent records.
     navigation.params = new URLSearchParams("per_page=100&page=3");
     const records = createFixtureRecordService(ctx);
@@ -1867,28 +1868,18 @@ describe("list activity summary capability", () => {
     });
     await screen.findByRole("table", { name: "Records" });
     const query = listSpy.mock.calls.find(([module]) => module === config.module)?.[1];
-    expect(query).toBeTruthy();
-    if (config.activityRibbon) {
-      expect(query?.includeActivitySummary).toBe(true);
-      await waitFor(() =>
-        expect(screen.getAllByRole("img", { name: /^Open / }).length).toBeGreaterThan(0),
-      );
-    } else {
-      expect(query).not.toHaveProperty("includeActivitySummary");
-      expect(screen.queryByRole("img", { name: /^Open / })).toBeNull();
-    }
+    expect(query?.includeActivitySummary).toBe(true);
+    const flags = await screen.findAllByRole("link", { name: /^Open / });
+    expect(flags[0]?.getAttribute("href")).toMatch(/\/tab\/(Tasks|Events|Calls|Appointments__s)\//);
+    expect(flags[0]?.title).toMatch(/ – (overdue|today|upcoming)$/);
   });
-  it("omits the summary request when the capability is absent", async () => {
+  it("are not asked for in a module without activities", async () => {
     const records = createFixtureRecordService(ctx);
     const listSpy = vi.spyOn(records, "list");
     const service = createClientRecordService(records, { listUsers: async () => [] });
-    render(
-      <ModuleListScreen
-        orgSlug={ctx.orgSlug}
-        config={{ ...leadsListPageConfig, activityRibbon: undefined }}
-      />,
-      { wrapper: wrapper(service) },
-    );
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={tasksListPageConfig} />, {
+      wrapper: wrapper(service),
+    });
     await screen.findByRole("table", { name: "Records" });
     expect(listSpy.mock.calls[0]?.[1]).not.toHaveProperty("includeActivitySummary");
   });

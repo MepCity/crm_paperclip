@@ -32,6 +32,7 @@ describe("buildLeadsDetailSections", () => {
       "Lead Information",
       "Address Information",
       "Description Information",
+      "Partner Information",
     ]);
     const leadInfo = sections[0];
     if (!leadInfo) throw new Error("Missing Lead Information section.");

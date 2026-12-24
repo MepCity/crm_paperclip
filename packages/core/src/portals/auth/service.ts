@@ -1,10 +1,12 @@
 import { schema } from "@crm/db";
 import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { getDb } from "../../database";
+import type { PortalContactModule } from "../../records/portal-select";
 import { systemOrgContext, withOrg } from "../../tenancy";
 import type { Transaction } from "../../tenancy/types";
 import { computeClientHash } from "../../webforms/tokens";
 import { fixtureContactReader, type PortalContactReader } from "../contacts";
+import { portalGroupOf } from "../group";
 import { buildPortalMail, type PortalMailer, portalLink } from "../mail";
 import {
   checkPasswordPolicy,
@@ -58,10 +60,11 @@ export interface PortalPrincipal {
   portalId: string;
   sessionId: string;
   identityId: string;
+  /** The group of this moment; for a partner it follows the place of its company. */
   userTypeId: string;
   email: string;
   displayName: string;
-  recordModule: "Contacts";
+  recordModule: PortalContactModule;
   recordId: string;
 }
 
@@ -174,16 +177,20 @@ export async function revokeIdentitySessions(
   return result.rowCount ?? 0;
 }
 
-function principalOf(identity: IdentityRow, sessionId: string): PortalPrincipal {
+function principalOf(
+  identity: IdentityRow,
+  sessionId: string,
+  userTypeId: string,
+): PortalPrincipal {
   return {
     orgId: identity.organizationId,
     portalId: identity.portalId,
     sessionId,
     identityId: identity.id,
-    userTypeId: identity.userTypeId,
+    userTypeId,
     email: identity.email,
     displayName: identity.displayName,
-    recordModule: "Contacts",
+    recordModule: identity.recordModule as PortalContactModule,
     recordId: identity.recordId,
   };
 }
@@ -192,6 +199,7 @@ function principalOf(identity: IdentityRow, sessionId: string): PortalPrincipal 
 async function issueSession(
   tx: Transaction,
   identity: IdentityRow,
+  userTypeId: string,
   clientHash: string,
   now: Date,
 ): Promise<PortalSessionIssued> {
@@ -236,7 +244,7 @@ async function issueSession(
     })
     .returning({ id: schema.portalSessions.id });
   if (!session) throw new Error("Portal session insert failed");
-  return { ok: true, token, principal: principalOf(identity, session.id) };
+  return { ok: true, token, principal: principalOf(identity, session.id, userTypeId) };
 }
 
 async function revokeByToken(tx: Transaction, orgId: string, token: string | null, at: Date) {
@@ -253,22 +261,12 @@ async function revokeByToken(tx: Transaction, orgId: string, token: string | nul
     );
 }
 
-async function userTypeExists(tx: Transaction, orgId: string, id: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: schema.portalUserTypes.id })
-    .from(schema.portalUserTypes)
-    .where(
-      and(eq(schema.portalUserTypes.organizationId, orgId), eq(schema.portalUserTypes.id, id)),
-    );
-  return Boolean(row);
-}
-
 export function createPortalAuthService(deps: PortalAuthDeps = {}) {
   const contacts = deps.contacts ?? fixtureContactReader;
 
-  async function contactAlive(orgId: string, contactId: string): Promise<boolean> {
-    return (await contacts(orgId, contactId)) !== null;
-  }
+  /** The group that lets this login in; null when it may not use the portal at this moment. */
+  const groupOf = async (tx: Transaction, identity: IdentityRow): Promise<string | null> =>
+    (await portalGroupOf(tx, identity, contacts))?.groupId ?? null;
 
   const service = {
     resolvePortalSlug,
@@ -350,12 +348,8 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
           }
           return fail(identity.id);
         }
-        if (
-          !(await userTypeExists(tx, orgId, identity.userTypeId)) ||
-          !(await contactAlive(orgId, identity.recordId))
-        ) {
-          return fail(identity.id);
-        }
+        const group = await groupOf(tx, identity);
+        if (!group) return fail(identity.id);
         // Rotation: the session the browser held before login is revoked (ADR 0019a §1.5).
         await revokeByToken(tx, orgId, meta.previousToken ?? null, now);
         await tx
@@ -375,7 +369,7 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
           clientHash,
           at: now,
         });
-        return issueSession(tx, identity, clientHash, now);
+        return issueSession(tx, identity, group, clientHash, now);
       });
     },
 
@@ -430,8 +424,8 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
         if (identity?.status !== "active" || identity.portalId !== resolved.portalId)
           return revoke();
         if (!(await activePortal(tx, resolved))) return revoke();
-        if (!(await userTypeExists(tx, orgId, identity.userTypeId))) return revoke();
-        if (!(await contactAlive(orgId, identity.recordId))) return revoke();
+        const group = await groupOf(tx, identity);
+        if (!group) return revoke();
         if (!(await hitPortalLimit(tx, orgId, "session", session.id, now)).allowed) return TOO_MANY;
         if (now.getTime() - session.lastSeenAt.getTime() >= SESSION_TOUCH_MS) {
           await tx
@@ -444,7 +438,7 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
               ),
             );
         }
-        return { ok: true, principal: principalOf(identity, session.id) };
+        return { ok: true, principal: principalOf(identity, session.id, group) };
       });
     },
 
@@ -533,7 +527,7 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
             ),
           );
         if (identity?.status !== "active" || !sender || !deps.mailer) return null;
-        if (!(await contactAlive(orgId, identity.recordId))) return null;
+        if (!(await groupOf(tx, identity))) return null;
         const issued = await issueToken(tx, identity, "reset", null, now);
         await recordPortalEvent(tx, {
           orgId,
@@ -576,7 +570,7 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
       const now = meta.now ?? new Date();
       const current = typeof input.currentPassword === "string" ? input.currentPassword : "";
       const next = typeof input.newPassword === "string" ? input.newPassword : "";
-      const { orgId, identityId } = auth.principal;
+      const { orgId, identityId, userTypeId } = auth.principal;
       return withOrg(systemOrgContext(orgId), async (tx) => {
         const [identity] = await tx
           .select()
@@ -604,7 +598,7 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
             ),
           );
         await revokeIdentitySessions(tx, orgId, [identityId], now);
-        return issueSession(tx, identity, computeClientHash(meta.ip), now);
+        return issueSession(tx, identity, userTypeId, computeClientHash(meta.ip), now);
       });
     },
   };
@@ -650,7 +644,8 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
       const expected = kind === "invite" ? "invited" : "active";
       if (!identity || identity.status !== expected || identity.portalId !== portal.id)
         return LINK_INVALID;
-      if (!(await contactAlive(orgId, identity.recordId))) return LINK_INVALID;
+      const group = await groupOf(tx, identity);
+      if (!group) return LINK_INVALID;
       const problem = checkPasswordPolicy(password, identity.email);
       if (problem) return { ok: false, status: 422, message: PASSWORD_MESSAGES[problem], problem };
       const passwordHash = await hashPortalPassword(password);
@@ -687,7 +682,7 @@ export function createPortalAuthService(deps: PortalAuthDeps = {}) {
         clientHash,
         at: now,
       });
-      return issueSession(tx, updated, clientHash, now);
+      return issueSession(tx, updated, group, clientHash, now);
     });
   }
 }

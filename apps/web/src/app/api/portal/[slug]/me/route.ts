@@ -1,5 +1,5 @@
 import { systemOrgContext, withOrg } from "@crm/core";
-import type { PortalModules } from "@crm/core/portals";
+import { type PortalModules, readPortalModules } from "@crm/core/portals";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { and, eq, schema } from "@crm/db";
 import { exemptRoute } from "@/lib/access/route-permission";
@@ -8,7 +8,7 @@ import { clearedCookie, getPortalAuth, portalHandler, portalJson } from "@/serve
 export const dynamic = "force-dynamic";
 
 /** The changed names of the list values in the fields this kind of user may see. */
-async function valueNames(orgId: string, modules: Partial<PortalModules>) {
+async function valueNames(orgId: string, modules: PortalModules) {
   // A portal user is no member, so there is no access of one to read with.
   const service = createFixtureRecordService(systemOrgContext(orgId), { system: true });
   const names: Record<string, Record<string, Record<string, string>>> = {};
@@ -75,12 +75,16 @@ export const GET = exemptRoute(
     });
 
     return portalJson({
-      valueNames: await valueNames(p.orgId, details?.userType?.modules ?? {}),
+      valueNames: await valueNames(
+        p.orgId,
+        readPortalModules(details?.userType?.modules ?? {}, p.recordModule),
+      ),
       user: {
         email: p.email,
         name: p.displayName,
         userTypeId: p.userTypeId,
         recordId: p.recordId,
+        recordModule: p.recordModule,
       },
       portal: details?.portal ?? null,
       userType: details?.userType ?? null,

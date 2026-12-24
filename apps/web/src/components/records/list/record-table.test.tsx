@@ -641,7 +641,7 @@ test("places open activity summaries between selection and record name, with no 
       }}
     />,
   );
-  const ribbon = screen.getByRole("img", { name: "Open task, due Oct 14, 2026" });
+  const ribbon = screen.getByRole("img", { name: /^Open task, due Oct 14, 2026 – / });
   const cell = ribbon.closest("td");
   expect(cell?.dataset.part).toBe("badge");
   expect(cell?.previousElementSibling?.querySelector("input[type=checkbox]")).toBeTruthy();
@@ -665,7 +665,7 @@ test("formats timestamp summaries in the configured time zone", () => {
       }}
     />,
   );
-  expect(screen.getByRole("img", { name: "Open call, Oct 14, 2026" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: /^Open call, Oct 14, 2026 – / })).toBeTruthy();
 });
 
 test("the row more actions open the record's edit and clone forms", async () => {

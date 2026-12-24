@@ -13,9 +13,11 @@ import type {
 } from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { LOCK_ACTIONS } from "@crm/core/records/locking";
+import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
+import { AbmCard } from "@/components/records/detail/abm-card";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { useCustomRelatedLists } from "@/components/records/detail/custom-related-lists";
@@ -27,14 +29,16 @@ import { type RecordCommand, RecordHeader } from "@/components/records/detail/re
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { RuleScores } from "@/components/records/detail/rule-scores";
 import { SegmentCard } from "@/components/records/detail/segment-card";
+import { businessCardFields } from "@/components/records/detail/setup/custom-card";
+import { useRecordSetup } from "@/components/records/detail/setup/use-record-setup";
 import { TimelineSurface } from "@/components/records/detail/timeline";
-import { useLinkCounts } from "@/components/records/links/use-record-links";
+import { useConnections, useLinkCounts } from "@/components/records/links/use-record-links";
 import {
   LockRecordDialog,
   RecordLockNotice,
   useRecordLock,
 } from "@/components/records/locking/record-lock";
-import { supportsRecordPrint } from "@/components/records/print/print-modules";
+import { supportsPrint } from "@/components/records/print/print-modules";
 import {
   type SeriesScope,
   SeriesScopeDialog,
@@ -110,6 +114,7 @@ import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
+import { RegistrationReview } from "@/modules/partner-programs/registration-review";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
@@ -261,6 +266,7 @@ export function RecordDetailScreen({
   const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
   const [lockOpen, setLockOpen] = useState(false);
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
+  const setup = useRecordSetup(orgSlug, moduleApiName, recordId);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -362,6 +368,7 @@ export function RecordDetailScreen({
     recordId,
     rawRelatedLists.flatMap(({ linkedList, linkedModule }) => linkedList ?? linkedModule ?? []),
   );
+  const connectedCount = useConnections(moduleApiName, recordId, 1).data?.total;
   const usedLists = useUsedLists(
     moduleApiName,
     recordId,
@@ -395,11 +402,13 @@ export function RecordDetailScreen({
         railAction,
         ...(item.linkedModule
           ? { countBadge: linkCounts[item.linkedList ?? item.linkedModule] || undefined }
-          : {}),
+          : item.id === "connected-records"
+            ? { countBadge: connectedCount || undefined }
+            : {}),
         title: item.typedTitle ? item.title : adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, linkCounts, permissions, rawRelatedLists, usedKey]);
+  }, [adapter, connectedCount, linkCounts, permissions, rawRelatedLists, usedKey]);
   const hasRelatedLists = relatedLists.length > 0;
   const [listLayout, setListLayout] = useRelatedListLayout(moduleApiName);
   const [organizeOpen, setOrganizeOpen] = useState(false);
@@ -510,7 +519,11 @@ export function RecordDetailScreen({
       }
     : displayRecord;
   const visible = (entry: { field: { apiName: string } }) => !hidden.has(entry.field.apiName);
-  const businessFields = rules.businessCard(adaptedModule ?? module, shownRecord).filter(visible);
+  const businessFields = businessCardFields(
+    rules.businessCard,
+    adaptedModule ?? module,
+    shownRecord,
+  ).filter(visible);
   const detailSections = rules
     .sections({ ...(adaptedModule ?? module), layout: module.layout }, shownRecord)
     .flatMap((section) => {
@@ -632,7 +645,8 @@ export function RecordDetailScreen({
       : []),
   ]);
 
-  const moreMenuGroups = rules.moreOptions({
+  const thisPage = { name: title, href: paths.record(orgSlug, definition.tab, recordId) };
+  const recordMenu = rules.moreOptions({
     onEdit: () => router.push(paths.edit(orgSlug, definition.tab, recordId)),
     onClone: () => router.push(paths.clone(orgSlug, definition.tab, recordId)),
     onDelete: () => void openDeleteDialog(),
@@ -642,7 +656,7 @@ export function RecordDetailScreen({
           onFindMergeDuplicates: () => router.push(paths.merge(orgSlug, definition.tab, recordId)),
         }
       : {}),
-    ...(supportsRecordPrint(moduleApiName)
+    ...(supportsPrint(moduleApiName)
       ? {
           onPrintPreview: () =>
             router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId)),
@@ -650,6 +664,11 @@ export function RecordDetailScreen({
             router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId, { pdf: true })),
         }
       : {}),
+  });
+  const moreMenuGroups = setup.connect(recordMenu, {
+    ...thisPage,
+    module: singularLabel,
+    organize: hasRelatedLists ? () => setOrganizeOpen(true) : undefined,
   });
 
   const lockTarget = {
@@ -684,13 +703,16 @@ export function RecordDetailScreen({
         readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
       />
     ) : null;
-  const businessCard = (
-    <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-  );
+  // Without the customization the empty card keeps its place, as on the reference page.
+  const businessCard =
+    module.businessCard && !businessFields.length ? null : (
+      <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+    );
   const ruleScores = (
     <>
       <TerritoryCard module={moduleApiName} record={record} />
       <SegmentCard module={moduleApiName} record={record} />
+      <AbmCard module={moduleApiName} record={record} />
       <RuleScores module={moduleApiName} record={record} />
     </>
   );
@@ -727,6 +749,9 @@ export function RecordDetailScreen({
           >
             {scripts.notices}
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            {moduleApiName === DEAL_REGISTRATIONS && (
+              <RegistrationReview orgSlug={orgSlug} recordId={recordId} />
+            )}
             <PrivacyNotice orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             {lock.info?.lock ? (
               <RecordLockNotice
@@ -817,7 +842,13 @@ export function RecordDetailScreen({
                   {hasRelatedLists ? (
                     <RelatedCardsContainer
                       relatedLists={shownRelatedLists}
-                      onAddRelatedList={() => setOrganizeOpen(true)}
+                      footer={{
+                        onAddRelatedList: () => setOrganizeOpen(true),
+                        canvas,
+                        onCreatePage: setup.customize.newDesign
+                          ? () => setup.openSettings(setup.customize.newDesign ?? "", thisPage)
+                          : undefined,
+                      }}
                       context={relatedContext}
                     />
                   ) : null}
@@ -889,7 +920,6 @@ export function RecordDetailScreen({
           ]}
           applyLabel={t("records.filter.apply")}
           onApply={() => {}}
-          upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
         />
       )}
     </TimelineSurface>
@@ -1014,6 +1044,11 @@ export function RecordDetailScreen({
           lists={relatedLists.map((item) => ({ id: item.id, label: item.title }))}
           layout={listLayout}
           onSave={setListLayout}
+          onEditLayout={
+            setup.customize.layouts
+              ? () => setup.openSettings(setup.customize.layouts ?? "", thisPage)
+              : undefined
+          }
           onClose={() => setOrganizeOpen(false)}
         />
       ) : null}
@@ -1026,6 +1061,11 @@ export function RecordDetailScreen({
           recordIds={[recordId]}
         />
       ) : null}
+      {setup.dialog(
+        rules
+          .businessCard(adaptedModule ?? module, displayRecord)
+          .map((entry) => entry.field.apiName),
+      )}
       {lockOpen ? <LockRecordDialog {...lockTarget} onClose={() => setLockOpen(false)} /> : null}
       {headerDialog?.(() => {
         setHeaderDialog(null);

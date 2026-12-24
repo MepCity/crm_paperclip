@@ -1,10 +1,9 @@
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import type { ModuleKey } from "@/components/ui/later-module";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { timelinePeriod } from "@/lib/api/wire/timelines";
@@ -29,7 +28,8 @@ export interface TimelineHistoryProps extends TimelineHistoryFilterProps {
   hasMore?: boolean;
   loadingMore?: boolean;
   onShowMore?: () => void;
-  upcomingAutomatedActions?: { label: string; laterModule: ModuleKey };
+  /** Shows and hides the automated actions that wait for the record. */
+  upcoming?: { expanded: boolean; onToggle: () => void; panel: ReactNode };
 }
 
 const NO_FILTER: TimelineHistoryFilterValue = {
@@ -69,7 +69,7 @@ export function TimelineHistory({
   events,
   format,
   initialFilterExpanded = false,
-  upcomingAutomatedActions,
+  upcoming,
   onApply,
   serverFiltered = false,
   loading = false,
@@ -103,12 +103,22 @@ export function TimelineHistory({
           <Icons.filter aria-hidden="true" className="h-4 w-4" />
         </button>
         <span className="flex-1" aria-hidden />
-        {upcomingAutomatedActions ? (
-          <Button variant="ghost" size="compact" laterModule={upcomingAutomatedActions.laterModule}>
-            {label(upcomingAutomatedActions.label)}
+        {upcoming ? (
+          <Button
+            variant="ghost"
+            size="compact"
+            aria-expanded={upcoming.expanded}
+            onPress={upcoming.onToggle}
+          >
+            {t(
+              upcoming.expanded
+                ? "recordTools.timeline.hideUpcoming"
+                : "recordTools.timeline.showUpcoming",
+            )}
           </Button>
         ) : null}
       </div>
+      {upcoming?.expanded ? upcoming.panel : null}
       {filterExpanded && (
         <TimelineHistoryFilterPanel
           {...filterProps}

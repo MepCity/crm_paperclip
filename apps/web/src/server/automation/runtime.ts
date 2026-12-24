@@ -19,6 +19,7 @@ import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/j
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
+import { abm } from "@/lib/abm";
 import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
 import { getAutomation } from "@/lib/automation";
 import { getCircuits } from "@/lib/circuits";
@@ -31,6 +32,7 @@ import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
 import { documentMerges } from "@/server/document-merges/service";
 import { forecasts } from "@/server/forecasts/service";
+import { incentives } from "@/server/incentives";
 import { mailProvider } from "@/server/mail/provider";
 import { mailState } from "@/server/mail/state";
 import { motivator } from "@/server/motivator";
@@ -83,6 +85,7 @@ export const jobHandlers = (): JobHandler[] => [
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
+  incentives().handler(),
   createMailSendHandler({
     ...mailState,
     ...mailProvider,
@@ -116,6 +119,9 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   void segmentations(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: segmentation stopped", error));
+  void abm(ctx)
+    .resume()
+    .catch((error: unknown) => console.error("automation: account-based marketing stopped", error));
   void territories(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: territory rules stopped", error));
@@ -130,6 +136,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
+    incentives: () => incentives().follow(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

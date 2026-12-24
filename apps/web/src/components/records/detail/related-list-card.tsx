@@ -30,6 +30,7 @@ import type {
   RelatedListControlDefinition,
   RelatedListDefinition,
 } from "@/modules/types";
+import { ActivityCardControls } from "./activity-card-view";
 import { createsActivities } from "./record-call-context";
 export interface RelatedListCardProps {
   definition: RelatedListDefinition;
@@ -64,7 +65,11 @@ function ActivityAddNew({
       onPress={() => open("Tasks")}
       items={entries.map((entry) => ({
         id: `add-new-${entry.module}`,
-        label: adapter.getModuleSingular(entry.module, entry.label),
+        // The tab of appointments has another name than their module.
+        label: adapter.getModuleSingular(
+          entry.module === APPOINTMENT_ENTRY.module ? APPOINTMENTS : entry.module,
+          entry.label,
+        ),
         onAction: () => open(entry.module),
       }))}
     />
@@ -85,6 +90,10 @@ const CONTROL_LABELS: Readonly<Record<string, MessageKey>> = {
   Meetings: "metadata.modules.Meetings.plural",
   Calls: "metadata.modules.Calls.plural",
 };
+
+/** The cards whose view and fields a person can choose. */
+const ACTIVITY_CARDS = { "open-activities": "open", "closed-activities": "closed" } as const;
+const ACTIVITY_CONTROL = /^(column-view|table-plus|expand)-/;
 
 export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   const baseLabel = useRecordLabel();
@@ -137,7 +146,13 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     permissions && context?.module ? permissions.modules[context.module] : undefined;
   const parentAccess = (context?.record as { $access?: RecordAccess } | undefined)?.$access;
   const canAdd = (parentFlags?.edit ?? true) && recordAllows(parentAccess, "edit");
-  const visibleControls = upperControls.filter((c) => canAdd || !c.id.startsWith("add"));
+  const activities =
+    definition.renderBody && context?.record && context.module
+      ? ACTIVITY_CARDS[id as keyof typeof ACTIVITY_CARDS]
+      : undefined;
+  const visibleControls = upperControls.filter(
+    (c) => (canAdd || !c.id.startsWith("add")) && !(activities && ACTIVITY_CONTROL.test(c.id)),
+  );
   const afterTitleControls = visibleControls.filter((c) => c.position === "after-title");
   const rightControls = visibleControls.filter((c) => c.position !== "after-title");
 
@@ -273,9 +288,18 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
           {/* Beside the title: some lists draw their own controls into the right corner. */}
           {customButtons}
         </div>
-        {rightControls.length > 0 && (
+        {(rightControls.length > 0 || activities) && (
           <div className="flex items-center gap-2">
             {rightControls.map((ctrl) => renderControl(ctrl))}
+            {activities && context?.record && context.module ? (
+              <ActivityCardControls
+                variant={activities}
+                title={displayTitle}
+                parentModule={context.module}
+                parentRecord={context.record}
+                recordPath={context.recordPath}
+              />
+            ) : null}
           </div>
         )}
       </div>

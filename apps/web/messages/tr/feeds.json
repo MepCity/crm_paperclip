@@ -62,5 +62,7 @@
   "bellBackupReady": "CRM yedeğiniz indirilmeye hazır.",
   "bellBackupFailed": "CRM yedeği hazırlanamadı.",
   "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
-  "bellMergeFailed": "Posta birleştirme tamamlanamadı."
+  "bellMergeFailed": "Posta birleştirme tamamlanamadı.",
+  "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
+  "bellIncentiveApproval": "{count, plural, one {Onayınızı bekleyen bir prim var} other {Onayınızı bekleyen # prim var}}"
 }

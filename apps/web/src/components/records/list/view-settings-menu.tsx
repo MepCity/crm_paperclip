@@ -16,6 +16,8 @@ import { LIST_PER_PAGE_OPTIONS, type ListPerPage } from "@/lib/records/list-sear
 
 export interface ViewSettingsMenuProps {
   onManageColumns?: () => void;
+  /** Gives all columns their default width back; absent while they have it. */
+  onResetColumnSize?: () => void;
   /** Page size in effect: the address value when it carries `per_page`, otherwise the stored preference. */
   perPage: ListPerPage;
   onPerPageChange: (perPage: ListPerPage) => void;
@@ -38,7 +40,7 @@ const rowValueClass = "ml-auto shrink-0 font-bold";
 /**
  * View Settings control for the header's trailing cell: the page size submenu and the
  * Wrap Text switch under View Mode. Metadata consumers can supply Manage Columns;
- * Reset Column Size is shown disabled until column resizing is supported.
+ * Reset Column Size is disabled while no column of the view was resized.
  *
  * `list-settings` names each parent row by its label plus the value in effect
  * ("Records Per Page 30", "View Mode Wrap Text") and puts one glyph at the row's start,
@@ -47,6 +49,7 @@ const rowValueClass = "ml-auto shrink-0 font-bold";
  */
 export function ViewSettingsMenu({
   onManageColumns,
+  onResetColumnSize,
   perPage,
   onPerPageChange,
   wrapText,
@@ -89,7 +92,14 @@ export function ViewSettingsMenu({
         ) : null}
         {onManageColumns ? (
           <>
-            <MenuItem appearance="measured" id="reset-column-size" isDisabled>
+            <MenuItem
+              appearance="measured"
+              id="reset-column-size"
+              textValue={t("records.chrome.resetColumnSize")}
+              shouldCloseOnSelect
+              isDisabled={!onResetColumnSize}
+              onAction={onResetColumnSize}
+            >
               {t("records.chrome.resetColumnSize")}
             </MenuItem>
             <MenuDivider />
