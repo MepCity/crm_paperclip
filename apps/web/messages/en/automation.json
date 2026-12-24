@@ -219,6 +219,7 @@
     "function_waiting": "the function waits for its turn or is running",
     "function_failed": "the function failed; its history has the details",
     "function_gone": "the function is gone or not meant for workflows",
+    "app_removed": "the app of this module is not installed",
     "action_gone": "the saved action is gone",
     "circuit_gone": "the circuit is gone or switched off",
     "too_many_runs": "too many circuits were running; it was not started"

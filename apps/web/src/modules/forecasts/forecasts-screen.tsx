@@ -70,10 +70,7 @@ export function ForecastsScreen({
   if (!settings)
     return (
       <section className="flex min-h-full flex-col items-center gap-8 bg-surface p-10 text-center">
-        <div>
-          <h2 className="text-2xl font-semibold">{t("forecasts.title")}</h2>
-          <p className="mt-2 text-text-muted">{t("forecasts.intro")}</p>
-        </div>
+        <h2 className="text-2xl font-semibold">{t("forecasts.title")}</h2>
         <ul className="grid max-w-4xl gap-6 sm:grid-cols-3">
           {CARDS.map(([id, CardIcon]) => (
             <li key={id} className="rounded-lg border border-border p-6">

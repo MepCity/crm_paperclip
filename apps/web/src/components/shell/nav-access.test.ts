@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import { setupCategories } from "@/modules/setup/setup-data";
 import {
   accessSettingsNav,
+  appNav,
   isNavLinkActive,
   isNavLinkAllowed,
   isSettingsPageAllowed,
-  type NavConfig,
-  navWithoutLink,
   settingsNav,
   settingsNavFor,
   shellNav,
@@ -40,19 +39,6 @@ describe("settingsNavFor", () => {
     expect(users && isNavLinkActive(users, "acme", "/crm/acme/settings/activate-users")).toBe(true);
     expect(users && isNavLinkActive(users, "acme", "/crm/acme/settings/profiles")).toBe(false);
     expect(accessSettingsNav.every((link) => link.requiresUserManagement)).toBe(true);
-  });
-});
-
-describe("navWithoutLink", () => {
-  it("removes the feeds entry everywhere and keeps the rest", () => {
-    const collect = (c: NavConfig) => [
-      ...c.links,
-      ...c.sections.flatMap((s) => [...s.groups.flatMap((g) => g.links), ...(s.links ?? [])]),
-    ];
-    expect(collect(shellNav).some((l) => l.id === "feeds")).toBe(true);
-    const stripped = navWithoutLink(shellNav, "feeds");
-    expect(collect(stripped).some((l) => l.id === "feeds")).toBe(false);
-    expect(collect(stripped)).toHaveLength(collect(shellNav).length - 1);
   });
 });
 
@@ -105,7 +91,7 @@ describe("the Forecasts entry", () => {
 });
 
 it("account-based marketing is for who may see its segments or set it up", () => {
-  const link = shellNav.sections[0]?.links?.find((entry) => entry.id === "abm");
+  const link = appNav.abm.links[0];
   const allowed = (view: boolean, manageAbm: boolean) =>
     link &&
     isNavLinkAllowed(link, {

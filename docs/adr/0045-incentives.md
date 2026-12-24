@@ -66,7 +66,7 @@ stands behind it.
   people below them; approvers also those they decide on.
 - The amount of the sale and the calculation are hidden from somebody who may not read the field.
   Names of records are never stored; they are read with the rights of the viewer.
-- The menu shows the area to people who manage, earn or approve.
+- The area is an app of its own (ADR 0059). Its menu shows it to people who manage, earn or approve.
 
 ## Storage
 

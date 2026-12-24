@@ -63,8 +63,10 @@ export interface WorkWeek {
 
 /** What one user chose; the rest of the organization is not affected. */
 export interface CalendarPreferences extends WorkWeek {
-  /** What the calendar shows when it is opened without a choice. */
+  /** What the calendar shows when it is opened without a choice: the view chosen last. */
   defaultView: CalendarView;
+  /** The activities that are drawn; all of them until the person chooses. */
+  kinds?: readonly CalendarKind[];
 }
 
 /** As observed in the reference: Monday weeks, 09:00–17:00. The working weekdays are a guess. */
@@ -450,6 +452,7 @@ export function parseCalendarLocation(
   params: Readonly<Record<string, string | string[] | undefined>>,
   today: string,
   defaultView: CalendarView = "day",
+  defaultKinds: readonly CalendarKind[] = CALENDAR_KINDS,
 ): CalendarLocation {
   const one = (name: string) => {
     const value = params[name];
@@ -460,7 +463,7 @@ export function parseCalendarLocation(
   const types = one("types");
   const kinds =
     types === undefined
-      ? CALENDAR_KINDS
+      ? defaultKinds
       : CALENDAR_KINDS.filter((kind) => types.split(",").includes(kind));
   return {
     view: CALENDAR_VIEWS.includes(view as CalendarView) ? (view as CalendarView) : defaultView,

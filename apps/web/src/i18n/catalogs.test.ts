@@ -70,6 +70,7 @@ describe("interface language and catalogs", () => {
         "Plan",
       ],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
+      ...["Zia", "Motor", "Minimum", "Aa"],
       ...[
         "Custom AI Studio",
         "CEO",
@@ -80,6 +81,8 @@ describe("interface language and catalogs", () => {
         "Unicode",
       ],
       ...["Audit Information", "Invited By", "Confirmed Time"],
+      // The names of the apps, and the row of the menu the reference keeps in English.
+      ...["ABM", "VoC", "Incentives", "PRM", "Projects"],
       ...["API", "Kiosk", "CRM", "CRM Teamspace", "Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);

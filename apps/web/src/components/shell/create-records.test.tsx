@@ -41,19 +41,19 @@ test("The registry holds CRM and activity entries pointing at their create pages
     "Contact",
     "Account",
     "Deal",
+    "Campaign",
     "Task",
     "Meeting",
     "Call",
-    "Campaign",
-    "Case",
-    "Solution",
+    "Price Book",
     "Product",
     "Quote",
-    "Sales Order",
-    "Purchase Order",
     "Invoice",
+    "Sales Order",
+    "Solution",
+    "Purchase Order",
     "Vendor",
-    "Price Book",
+    "Case",
     "Service",
     "Appointment",
     "Partner Company",
@@ -65,13 +65,8 @@ test("The registry holds CRM and activity entries pointing at their create pages
   expect(createRecordsNav[1]?.path("example")).toBe("/crm/example/tab/Contacts/create");
   expect(createRecordsNav[2]?.path("example")).toBe("/crm/example/tab/Accounts/create");
   expect(createRecordsNav[3]?.path("example")).toBe("/crm/example/tab/Deals/create");
-  expect(createRecordsNav[4]?.path("example")).toBe("/crm/example/tab/Tasks/create");
-  expect(createRecordsNav[5]?.path("example")).toBe("/crm/example/tab/Meetings/create");
-  expect(createRecordsNav[6]?.path("example")).toBe("/crm/example/tab/Calls/create");
-  expect(createRecordsNav[7]?.path("example")).toBe("/crm/example/tab/Campaigns/create");
-  expect(createRecordsNav[8]?.path("example")).toBe("/crm/example/tab/Cases/create");
-  expect(createRecordsNav[9]?.path("example")).toBe("/crm/example/tab/Solutions/create");
-  expect(createRecordsNav[10]?.path("example")).toBe("/crm/example/tab/Products/create");
+  expect(createRecordsNav[4]?.path("example")).toBe("/crm/example/tab/Campaigns/create");
+  expect(createRecordsNav[16]?.path("example")).toBe("/crm/example/tab/Cases/create");
 });
 
 test("The toolbar control is named Create Records and opens an empty search box", async () => {
@@ -117,7 +112,7 @@ test("The Lead row links to the Create Lead page", async () => {
   const dialog = await openMenu(user);
   const row = within(dialog).getByRole("link", { name: "Lead" });
   expect(row.getAttribute("href")).toBe("/crm/example/tab/Leads/create");
-  expect(within(dialog).getAllByRole("link")).toHaveLength(23);
+  expect(within(dialog).getAllByRole("link")).toHaveLength(20);
 });
 
 test("Choosing a row closes the menu", async () => {
@@ -142,25 +137,22 @@ test("The search box filters rows by label and leaves the list empty on no match
     "Contact",
     "Account",
     "Deal",
+    "Campaign",
     "Task",
     "Meeting",
     "Call",
-    "Campaign",
-    "Case",
-    "Solution",
+    "Price Book",
     "Product",
     "Quote",
-    "Sales Order",
-    "Purchase Order",
     "Invoice",
+    "Sales Order",
+    "Solution",
+    "Purchase Order",
     "Vendor",
-    "Price Book",
+    "Case",
     "Service",
     "Appointment",
-    "Partner Company",
-    "Partner Contact",
-    "Deal Registration",
-    "Project",
+    "Projects",
   ]);
   await user.type(search, "CON");
   expect(within(dialog).getByRole("link", { name: "Contact" })).toBeTruthy();
@@ -172,7 +164,12 @@ test("The search box filters rows by label and leaves the list empty on no match
   expect(within(dialog).queryByRole("link", { name: "Call" })).toBeNull();
   await user.clear(search);
   await user.type(search, "warehouse");
-  expect(within(dialog).queryAllByRole("link")).toHaveLength(0);
+  // The search is about the records; projects stand beside them.
+  expect(
+    within(dialog)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["Projects"]);
 });
 
 test("A module joins the menu by adding a registry row", async () => {
@@ -181,4 +178,13 @@ test("A module joins the menu by adding a registry row", async () => {
   const dialog = await openMenu(user);
   const row = within(dialog).getByRole("link", { name: "Contact" });
   expect(row.getAttribute("href")).toBe("/crm/example/tab/Contacts/create");
+});
+
+test("Offers what partner management brings only in its own workspace", async () => {
+  const user = userEvent.setup();
+  navigation.path = "/crm/example/tab/PartnerCompanies/list";
+  render(<CreateRecordsMenu orgSlug="example" />);
+  const dialog = await openMenu(user);
+  expect(within(dialog).getByRole("link", { name: "Deal Registration" })).toBeTruthy();
+  navigation.path = "/crm/example";
 });

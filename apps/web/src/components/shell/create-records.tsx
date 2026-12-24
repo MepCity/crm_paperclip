@@ -1,6 +1,7 @@
 "use client";
 
 import { foldCase } from "@crm/core/text";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -10,10 +11,10 @@ import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { type ClientPermissions, usePermissions } from "@/lib/access";
-import { moduleAllows } from "@/lib/access/module-allows";
-import { moduleCreatePath } from "@/lib/crm-paths";
+import { isShutModule, moduleAllows } from "@/lib/access/module-allows";
+import { moduleCreatePath, moduleTabPath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
-import { type CreateRecordEntry, createRecordsNav } from "./nav";
+import { appNav, type CreateRecordEntry, createRecordsNav, workspaceAt } from "./nav";
 import "./create-records.css";
 
 /** Interim: case-insensitive substring on the label. No search term was observed in the reference. */
@@ -21,6 +22,10 @@ function matchesEntry(entry: CreateRecordEntry, query: string): boolean {
   const needle = foldCase(query.trim());
   return needle === "" || foldCase(entry.label).includes(needle);
 }
+
+/** The reference offers projects among the things people work on together. */
+const COLLABORATION = ["Projects"];
+const PARTNER_MODULES = new Set(appNav.prm.links.flatMap(({ module }) => module ?? []));
 
 /** Without permissions at hand nothing is offered that a page would then refuse. */
 const useCanCreateModules = () => {
@@ -48,10 +53,17 @@ export function CreateRecordsMenu({
       label: singular,
       path: (slug: string) => moduleCreatePath(slug, apiName),
     }));
-  const translated = [...entries, ...made].map((entry) => ({
-    ...entry,
-    label: label(entry.id, entry.label),
-  }));
+  const inPartnerApp = workspaceAt(orgSlug, usePathname() ?? "") === "prm";
+  const translated = [...entries, ...made]
+    .filter(
+      ({ id }) =>
+        (COLLABORATION.includes(id) || !isShutModule(permissions, id)) &&
+        (inPartnerApp || !PARTNER_MODULES.has(id)),
+    )
+    .map((entry) => ({
+      ...entry,
+      label: label(entry.id, entry.label),
+    }));
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLDivElement | null>(null);
@@ -62,7 +74,10 @@ export function CreateRecordsMenu({
       : []),
     ...(isAllowed.team ? [{ id: "team", label: t("teamModules.new"), type: "team" }] : []),
   ];
-  const visible = translated.filter((entry) => matchesEntry(entry, query));
+  const visible = translated.filter(
+    (entry) => !COLLABORATION.includes(entry.id) && matchesEntry(entry, query),
+  );
+  const collaboration = translated.filter(({ id }) => COLLABORATION.includes(id));
   useEffect(() => {
     if (!open) return;
     // The reference opens with the search box focused. React Aria focuses the dialog itself
@@ -70,6 +85,19 @@ export function CreateRecordsMenu({
     const frame = requestAnimationFrame(() => search.current?.querySelector("input")?.focus());
     return () => cancelAnimationFrame(frame);
   }, [open]);
+  const row = (id: string, name: string, href: string) => (
+    <Link
+      key={id}
+      variant="body"
+      className="create-records-row"
+      href={href}
+      prefetch={false}
+      onPress={() => setOpen(false)}
+    >
+      <Icons.createRecordPlus className="create-records-row-icon" aria-hidden />
+      <span>{name}</span>
+    </Link>
+  );
   return (
     <PopoverTrigger
       isOpen={open}
@@ -105,40 +133,32 @@ export function CreateRecordsMenu({
           />
         </div>
         <div className="create-records-list">
-          {visible.map((entry) => (
-            <Link
-              key={entry.id}
-              variant="body"
-              className="create-records-row"
-              href={entry.path(orgSlug)}
-              prefetch={false}
-              onPress={() => setOpen(false)}
-            >
-              <Icons.createRecordPlus className="create-records-row-icon" aria-hidden />
-              <span>{entry.label}</span>
-            </Link>
-          ))}
+          {visible.map(({ id, label: name, path }) => row(id, name, path(orgSlug)))}
         </div>
-        {configurations.length > 0 && (
-          <section
-            className="create-records-configurations"
-            aria-labelledby="create-records-configurations"
-          >
-            <h3 id="create-records-configurations">{t("teamModules.newConfigurations")}</h3>
-            {configurations.map(({ id, label: name, type }) => (
-              <Link
-                key={id}
-                variant="body"
-                className="create-records-row"
-                href={`/crm/${orgSlug}/settings/modules/create?moduleType=${type}`}
-                prefetch={false}
-                onPress={() => setOpen(false)}
-              >
-                <Icons.createRecordPlus className="create-records-row-icon" aria-hidden />
-                <span>{name}</span>
-              </Link>
-            ))}
-          </section>
+        {configurations.length + collaboration.length > 0 && (
+          <div className="create-records-configurations">
+            {configurations.length > 0 && (
+              <section aria-labelledby="create-records-configurations">
+                <h3 id="create-records-configurations">{t("teamModules.newConfigurations")}</h3>
+                {configurations.map(({ id, label: name, type }) =>
+                  row(id, name, `/crm/${orgSlug}/settings/modules/create?moduleType=${type}`),
+                )}
+              </section>
+            )}
+            {collaboration.length > 0 && (
+              <section aria-labelledby="create-records-collaboration">
+                <h3 id="create-records-collaboration">{t("shell.collaborationItems")}</h3>
+                {collaboration.map(({ id, path }) =>
+                  row(
+                    id,
+                    t("metadata.modules.Projects.plural"),
+                    // The page that introduces them, while they are not installed.
+                    isShutModule(permissions, id) ? moduleTabPath(orgSlug, id) : path(orgSlug),
+                  ),
+                )}
+              </section>
+            )}
+          </div>
         )}
       </Popover>
     </PopoverTrigger>

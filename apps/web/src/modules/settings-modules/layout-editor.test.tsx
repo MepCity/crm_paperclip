@@ -141,6 +141,42 @@ describe("LayoutEditor Component", () => {
     expect(screen.getByRole("button", { name: "Add Annual Revenue to layout" })).toBeDefined();
   });
 
+  it("hides fields and sections of an app that is not installed, and keeps their place", async () => {
+    const layout: LayoutDefinition = {
+      ...mockLayout,
+      sections: mockLayout.sections.map((section) =>
+        section.id === "sec-other"
+          ? { ...section, columns: [["field:Annual_Revenue"]], fields: ["field:Annual_Revenue"] }
+          : section,
+      ),
+    };
+    const fetched = vi.fn(async (..._call: unknown[]) => Response.json({}, { status: 500 }));
+    vi.stubGlobal("fetch", fetched);
+    render(
+      <LayoutEditor
+        orgSlug="acme"
+        module="Leads"
+        initialLayout={layout}
+        fields={mockFields}
+        closed={["field:Annual_Revenue", "field:Email"]}
+        initialRevision="v1:0"
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText("Section Name Other Details")).toBeNull();
+    expect(screen.queryByText("Other Details")).toBeNull();
+    expect(screen.queryByText("Annual Revenue")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hide Email" })).toBeNull();
+    const name = sectionName("Lead Information");
+    await userEvent.clear(name);
+    await userEvent.type(name, "People");
+    await userEvent.click(screen.getByRole("button", { name: "Save Layout" }));
+    await waitFor(() => expect(fetched).toHaveBeenCalled());
+    const sent = JSON.stringify(fetched.mock.calls);
+    for (const id of ["field:Annual_Revenue", "field:Email"]) expect(sent).toContain(id);
+    vi.unstubAllGlobals();
+  });
+
   it("allows reordering fields within a column", async () => {
     render(
       <LayoutEditor

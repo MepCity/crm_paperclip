@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { closedSetups } from "../../access/team-setup";
+import { closedTeamSetups } from "../../access/team-setup";
 import { type NamedFieldsOptions, namedFields, namesValue } from "../../customization/named-fields";
 import type { CustomizationField, EffectiveModuleDefinition } from "../../customization/types";
 import {
@@ -371,7 +371,7 @@ export async function fieldUses(
     }
   }
   uses.push(...(await tableUses(ctx, target, mentions, options)));
-  const closed = await closedSetups(ctx);
+  const closed = await closedTeamSetups(ctx);
   const seen = new Set<string>();
   return uses
     .map(

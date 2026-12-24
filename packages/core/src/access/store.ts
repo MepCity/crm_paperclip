@@ -1,5 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
+import { loadClosedApps } from "../apps/store";
 import { NotFoundError } from "../errors";
 import { maskedAccess } from "../masking/access";
 import { maskingHere, sandboxMasking } from "../masking/store";
@@ -134,7 +135,7 @@ export async function loadPeople(
   return { hierarchy: organization ?? ROLE_HIERARCHY, roles, members };
 }
 
-/** Reads every row the engine needs for one user (11 small queries, one transaction). */
+/** Reads every row the engine needs for one user (13 small queries, one transaction). */
 export async function loadAccessData(
   tx: Transaction,
   orgId: string,
@@ -180,6 +181,7 @@ export async function loadAccessData(
     .where(eq(schema.accessSharingRules.organizationId, orgId));
   const territories = await loadTerritories(tx, orgId);
   const teamModules = await loadTeamModules(tx, orgId, userId);
+  const closedApps = await loadClosedApps(tx, orgId);
   const { masking, sandboxOf } = await maskingHere(tx, orgId);
   return {
     orgId,
@@ -216,6 +218,7 @@ export async function loadAccessData(
     })),
     territories,
     teamModules,
+    closedApps,
     ...(masking ? { masking } : {}),
     ...(sandboxOf ? { sandboxOf } : {}),
   };

@@ -8,6 +8,7 @@ import { type ReactNode, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { configuresModule, usePermissions } from "@/lib/access";
+import { isShutModule } from "@/lib/access/module-allows";
 import { useMadeModules } from "@/lib/made-modules-context";
 import {
   hasModulePage,
@@ -45,7 +46,9 @@ export function ModuleFrame({
   const team = all.some((one) => one.team && one.apiName === module);
   const made = all.filter(({ apiName }) => configuresModule(permissions, apiName));
   const modules = [
-    ...(permissions && !permissions.admin.moduleCustomization ? [] : SIDEBAR_MODULES),
+    ...(permissions && !permissions.admin.moduleCustomization ? [] : SIDEBAR_MODULES).filter(
+      (label) => !isShutModule(permissions, settingsModuleOf(label) ?? label),
+    ),
     ...made.map(({ apiName }) => apiName),
   ].filter((m) => foldCase(copy(m)).includes(foldCase(moduleQuery.trim())));
   const teamPage = (TEAM_MODULE_TABS as readonly string[]).includes(page);

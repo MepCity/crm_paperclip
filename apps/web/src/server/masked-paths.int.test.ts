@@ -11,7 +11,7 @@ import { mergeToken } from "@crm/core/mail/merge";
 import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { type MaskingInput, NO_MASKING } from "@crm/core/masking/model";
 import type { Criteria } from "@crm/core/records";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getTransferService } from "@/lib/api/transfer-route";
 import { getApprovals } from "@/lib/approvals";
@@ -104,6 +104,7 @@ const read = (who: Person, program = false) =>
 
 beforeAll(async () => {
   const org = await createTestOrganization();
+  await installTestApps(org.ctx, "prm", "incentives", "abm");
   // A request knows the version of the rights it began with; this one outlives several.
   owner = { ctx: { ...org.ctx, accessVersion: undefined }, headers: org.admin.headers };
   const all = await listProfiles(org.ctx);

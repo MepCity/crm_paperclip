@@ -11,7 +11,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
-import { useMadeModules, useOffered } from "@/lib/made-modules-context";
+import { useMadeModules, useOffered, useOpenModules } from "@/lib/made-modules-context";
 import { FieldSource } from "../global-sets/field-source";
 import type { SetChoice } from "../global-sets/set-draft";
 import {
@@ -81,6 +81,7 @@ export function FieldDialog({
   const made = useMadeModules()
     .map(({ apiName }) => apiName)
     .filter(offered);
+  const own = useOpenModules(Object.values(SETTINGS_MODULES));
   // A field that exists keeps the module it reads.
   const related = draft.field ? allRelated : allRelated.filter((item) => offered(item.module));
   const display = useMetadataDisplayAdapter();
@@ -235,13 +236,14 @@ export function FieldDialog({
                 onChange={(event) => set({ target: event.target.value })}
                 className={input}
               >
-                {[...Object.entries(SETTINGS_MODULES), ...made.map((name) => [name, name])].map(
-                  ([label = "", name]) => (
-                    <option key={name} value={name}>
-                      {copy(label)}
-                    </option>
-                  ),
-                )}
+                {[
+                  ...Object.entries(SETTINGS_MODULES).filter(([, name]) => own.includes(name)),
+                  ...made.map((name) => [name, name]),
+                ].map(([label = "", name]) => (
+                  <option key={name} value={name}>
+                    {copy(label)}
+                  </option>
+                ))}
               </select>
             </label>
           ) : null}

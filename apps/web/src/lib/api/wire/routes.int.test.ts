@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as core from "@crm/core";
 import { removeMember } from "@crm/core";
-import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
+import {
+  addAccessTestMember,
+  addTestMember,
+  createTestOrganization,
+  installTestApps,
+} from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
@@ -282,6 +287,7 @@ describe("operation routes", () => {
   beforeAll(async () => {
     a = await createTestOrganization();
     b = await createTestOrganization();
+    for (const { ctx } of [a, b]) await installTestApps(ctx, "prm", "projects");
   });
   it.each([operations.bulk, operations.count, operations.summarize])(
     "validates system filters through authenticated $path",

@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MadeModuleService } from "../records/fixture/made";
 import type { OrgContext } from "../tenancy/types";
 import { organizationNames } from "./catalogue";
 import { nameKey } from "./model";
+
+// Rights are in the database, which this file goes without; every app is installed here.
+vi.mock("../access/context", () => ({ getAccessSnapshot: async () => ({}) }));
 
 const context = (): OrgContext => ({
   orgId: randomUUID(),

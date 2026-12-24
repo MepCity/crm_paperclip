@@ -27,7 +27,9 @@ import {
   FileCheck,
   Folder,
   FolderKanban,
+  FolderPlus,
   Globe,
+  Grid2X2Plus,
   Grid3X3,
   Handshake,
   History,
@@ -69,7 +71,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { forwardRef, type SVGProps } from "react";
+import { type ComponentType, forwardRef, type SVGProps } from "react";
 
 /** Shared line weight for every Lucide glyph; the reference icons are thin-lined. */
 export const ICON_STROKE_WIDTH = 1.5;
@@ -501,7 +503,7 @@ function CreateRecordPlus(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export type Icon = LucideIcon;
+export type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 const ThinBuilding = thin(Building2);
 const ThinStore = thin(Store);
@@ -636,6 +638,9 @@ export const Icons = {
   recordTag: thin(Tag),
   lock: thin(Lock),
   barChart: thin(BarChart3),
+  reports: ReportsIcon,
+  folderPlus: thin(FolderPlus),
+  gridPlus: thin(Grid2X2Plus),
 };
 
 /** Original silhouette, kept inline rather than adding an image asset. */
@@ -670,6 +675,15 @@ function ListGlyph({ children, ...props }: SVGProps<SVGSVGElement>) {
     >
       {children}
     </svg>
+  );
+}
+/** Bars inside a rounded frame, for Reports. */
+function ReportsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <ListGlyph {...props}>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M8 16.5V12M12 16.5v-9M16 16.5V10" />
+    </ListGlyph>
   );
 }
 function FilterIcon(props: SVGProps<SVGSVGElement>) {

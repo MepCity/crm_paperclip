@@ -11,6 +11,12 @@ import { DEFAULT_WORKQUEUE_PERIOD } from "./periods";
 import { type QueueId, queueDefinitions } from "./queues";
 import { queueSortParam } from "./sort";
 
+/**
+ * The row with the person and the choice of other people's queues. The reference CRM has no such
+ * row for its managers and the choice is not built, so it is off.
+ */
+export const OFFERS_USER_CHOICE: boolean = false;
+
 /** The activity queues stay on top, whichever queue view is open. */
 export const ACTIVITY_SECTION = "My Open Activity";
 export const activityQueueIds: readonly QueueId[] = queueDefinitions

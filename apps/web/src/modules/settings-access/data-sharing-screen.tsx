@@ -28,7 +28,7 @@ import {
 import { TextField } from "@/components/ui/text-field";
 import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useMadeModules } from "@/lib/made-modules-context";
+import { useMadeModules, useOpenModules } from "@/lib/made-modules-context";
 import { createAccessClient } from "./api";
 import {
   errorText,
@@ -249,6 +249,8 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
   const [draft, setDraft] = useState<Record<string, DefaultAccess>>({});
   const unsaved = useUnsavedChanges(Object.keys(draft).length > 0);
   const made = useMadeModules().map(({ apiName }) => apiName);
+  const shown = useOpenModules(DISPLAY_MODULES);
+  const ruled = useOpenModules(OWNED_MODULES);
   const [ruleModule, setRuleModule] = useState<string>(OWNED_MODULES[0]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -349,7 +351,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                         </TableRow>
                       </TableHeader>
                       <TableBody columnCount={2}>
-                        {[...DISPLAY_MODULES, ...made].map((module) => (
+                        {[...shown, ...made].map((module) => (
                           <TableRow key={module}>
                             <TableCell>{moduleName(module)}</TableCell>
                             <TableCell>
@@ -385,7 +387,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                 <div className="flex items-end gap-3">
                   <Select
                     label={t("access.dataSharing.module")}
-                    items={[...OWNED_MODULES, ...made].map((m) => ({ id: m }))}
+                    items={[...ruled, ...made].map((m) => ({ id: m }))}
                     selectedKey={ruleModule}
                     onSelectionChange={(key) => setRuleModule(String(key))}
                   >

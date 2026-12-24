@@ -1,4 +1,6 @@
+import { closedModules } from "@crm/core/access";
 import { OWNED_MODULES } from "@crm/core/access/catalogue";
+import { offeredFields } from "@crm/core/apps";
 import { readFixtureModuleProjection } from "@crm/core/records/fixture/metadata-projection";
 import { sharedMadeModules } from "@crm/core/records/made";
 import { PageTitle } from "@/components/shell/page-title";
@@ -26,17 +28,21 @@ export default async function FieldPermissionsPage({
   const org = await requireOrgContext(orgSlug);
   const fieldsByModule: Record<string, FieldInfo[]> = {};
   if (await canManageAccess(orgSlug)) {
+    const closed = await closedModules(org);
     for (const module of [...OWNED_MODULES, ...(await sharedMadeModules(org))]) {
+      if (closed.has(module)) continue;
       try {
         const projection = await readFixtureModuleProjection(
           org.orgId,
           settingsModuleOf(module) ?? module,
         );
-        fieldsByModule[module] = projection.fields.map((field) => ({
-          apiName: field.apiName,
-          label: field.label,
-          required: field.required,
-        }));
+        fieldsByModule[module] = (await offeredFields(org, module, projection.fields)).map(
+          (field) => ({
+            apiName: field.apiName,
+            label: field.label,
+            required: field.required,
+          }),
+        );
       } catch {
         fieldsByModule[module] = [];
       }

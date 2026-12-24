@@ -1,3 +1,4 @@
+import { offeredFields } from "@crm/core/apps";
 import { schemaRevision } from "@crm/core/customization";
 import { conversionFits } from "@crm/core/records/conversion-fit";
 import { leadConvertMapping } from "@crm/core/records/fixture/convert-mapping";
@@ -29,9 +30,11 @@ export default async function ConversionMappingPage({
   )
     notFound();
   const port = fixtureCustomizationPort();
+  const { conversionMapping } = await port.readEffective(ctx.orgId, "Leads");
   const read = async (name: string) => {
     const effective = await port.readEffective(ctx.orgId, name);
-    return { effective, fields: effective.fields.filter((f) => f.lifecycle === "active") };
+    const active = effective.fields.filter((f) => f.lifecycle === "active");
+    return { effective, fields: await offeredFields(ctx, name, active, conversionMapping) };
   };
   const leads = await read("Leads");
   const targets = await Promise.all(

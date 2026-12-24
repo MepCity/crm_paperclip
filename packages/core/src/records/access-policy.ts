@@ -10,6 +10,7 @@ import {
 import type { TeamChildAction } from "../access/team-model";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { configures } from "../access-gate";
+import { closesModule, closesRight } from "../apps/model";
 import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
 import { coveringMasks, withMasks } from "../masking/access";
 import type { FieldMask } from "../masking/model";
@@ -128,6 +129,7 @@ export interface RecordAccessChecker {
 
 /** Profile module-view gate of ADR 0017 §4.1 for a record-store module name (MEP-1516). */
 export function moduleViewAllowed(snapshot: AccessSnapshot, module: string): boolean {
+  if (closesModule(snapshot.closedApps, module)) return false;
   if (snapshot.profileKind === "administrator") return true;
   if (module === "Notes") return snapshot.permissions.features.notes.view === true;
   if (module === "Attachments") return snapshot.permissions.features.attachments.view === true;
@@ -230,6 +232,17 @@ export function createRecordAccessChecker(
     });
     return held;
   };
+  /** Whether the record, or the one that a note or file belongs to, is of an app that is closed. */
+  const isShut = (module: string, fields: Readonly<Record<string, FieldValue>>): boolean => {
+    if (!snapshot.closedApps?.size) return false;
+    if (closesModule(snapshot.closedApps, module)) return true;
+    let shut = false;
+    resolveChild?.(module, fields, (parent, values) => {
+      shut ||= isShut(parent, values);
+      return "read_write_delete";
+    });
+    return shut;
+  };
   const level: RecordAccessChecker["level"] = (module, fields) =>
     isHeld(module, fields) ? "none" : ownLevel(module, fields);
   const ownLevel: RecordAccessChecker["level"] = (module, fields) =>
@@ -239,6 +252,7 @@ export function createRecordAccessChecker(
     fields: Readonly<Record<string, FieldValue>>,
     dealPlace: AccessLevel | null,
   ): AccessLevel => {
+    if (isShut(module, fields)) return "none";
     if (snapshot.profileKind === "administrator") return "read_write_delete";
     const team = snapshot.teamModules?.get(module);
     // A request is followed by whoever made it, also after it got another owner.
@@ -299,7 +313,9 @@ export function createRecordAccessChecker(
     appointment: (action) =>
       snapshot.profileKind === "administrator" ||
       snapshot.permissions.features.appointments[action],
-    admin: (name) => snapshot.profileKind === "administrator" || snapshot.permissions.admin[name],
+    admin: (name) =>
+      !closesRight(snapshot.closedApps, name) &&
+      (snapshot.profileKind === "administrator" || snapshot.permissions.admin[name]),
     tool(name, module) {
       if (snapshot.profileKind === "administrator") return true;
       return (snapshot.permissions.tools[name] as readonly string[]).includes(

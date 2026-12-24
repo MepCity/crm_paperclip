@@ -120,7 +120,12 @@ export function CalendarMonthGrid({
     >
       <div role="row" className="grid grid-cols-7 border-b border-border">
         {(weeks[0] ?? []).map((day, index) => (
-          <span role="columnheader" key={day} className="p-1 text-center text-sm font-semibold">
+          <span
+            role="columnheader"
+            key={day}
+            data-weekend={[0, 6].includes((weekStartsOn + index) % 7) || undefined}
+            className="calendar-weekday p-1 text-center text-sm font-semibold uppercase"
+          >
             {weekdayNames[(weekStartsOn + index) % 7]}
           </span>
         ))}

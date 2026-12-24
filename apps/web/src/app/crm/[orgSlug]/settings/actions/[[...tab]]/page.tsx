@@ -2,6 +2,7 @@ import { isFunctionAdmin } from "@crm/core/functions";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getActionLibrary, getAutomationRules } from "@/lib/automation";
 import { getCircuits } from "@/lib/circuits";
@@ -26,8 +27,8 @@ export default async function ActionsPage({
   const library = getActionLibrary();
   const [actions, inline, failures, users, templates, functions, circuits, assignmentRules, t] =
     await Promise.all([
-      library.list(ctx),
-      tab === "rules" ? library.inline(ctx) : [],
+      ofOpenModules(ctx, library.list(ctx)),
+      tab === "rules" ? ofOpenModules(ctx, library.inline(ctx)) : [],
       tab === "failures" ? library.failures(ctx) : [],
       loadUsers(ctx),
       getTemplateStore(ctx).list(),
@@ -35,7 +36,7 @@ export default async function ActionsPage({
         admin ? getFunctions().choices(ctx, "automation") : [],
       ),
       getCircuits().choices(ctx),
-      getAutomationRules().listAssignments(ctx),
+      ofOpenModules(ctx, getAutomationRules().listAssignments(ctx)),
       getUiTranslations(),
     ]);
   const records = getRecordService(ctx);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Icons } from "@/components/ui/icon";
 import { getModuleScreens } from "@/modules/registry";
 import {
+  appNav,
   createRecordsNav,
   flatNavOrder,
   isNavLinkActive,
@@ -9,6 +10,7 @@ import {
   navLinkIconClassName,
   settingsNav,
   shellNav,
+  workspaceAt,
 } from "./nav";
 
 describe("navLinkIconClassName", () => {
@@ -63,9 +65,6 @@ describe("shellNav", () => {
       "reports",
       "analytics",
       "my-requests",
-      "motivator",
-      "incentives",
-      "partner-commissions",
     ]);
     const workqueueLink = shellNav.links[1];
     if (!workqueueLink) throw new Error("Missing Workqueue link");
@@ -158,18 +157,13 @@ describe("shellNav", () => {
       "sales-orders",
       "solutions",
       "social",
-      "feeds",
       "forecasts",
-      "abm",
       "purchase-orders",
       "vendors",
       "cases",
       "my-jobs",
       "services",
       "appointments",
-      "partner-companies",
-      "partner-contacts",
-      "deal-registrations",
       "projects",
     ]);
   });
@@ -184,9 +178,7 @@ describe("shellNav", () => {
       "sales-orders",
       "solutions",
       "social",
-      "feeds",
       "forecasts",
-      "abm",
       "purchase-orders",
       "vendors",
       "salesinbox",
@@ -194,9 +186,6 @@ describe("shellNav", () => {
       "my-jobs",
       "services",
       "appointments",
-      "partner-companies",
-      "partner-contacts",
-      "deal-registrations",
       "projects",
     ]);
   });
@@ -243,6 +232,33 @@ describe("shellNav", () => {
     expect(firstGroupLink.activePrefix?.("org-with-hyphens-123")).toContain(
       "/crm/org-with-hyphens-123/",
     );
+  });
+});
+
+describe("the workspaces of the installed apps", () => {
+  it("keeps their rows out of the menu of the CRM", () => {
+    const crm = shellNav.sections.flatMap(({ groups, links }) => [
+      ...groups.flatMap((group) => group.links),
+      ...(links ?? []),
+    ]);
+    const inCrm = new Set([...shellNav.links, ...crm].map(({ id }) => id));
+    const rows = Object.values(appNav).map(({ links }) => links.map(({ id }) => id));
+    expect(rows).toEqual([
+      ["abm"],
+      ["incentives"],
+      ["partner-companies", "partner-contacts", "deal-registrations", "partner-commissions"],
+    ]);
+    expect(rows.flat().filter((id) => inCrm.has(id))).toEqual([]);
+  });
+
+  it("knows the workspace of a page by its address", () => {
+    const at = (page: string) => workspaceAt("acme", `/crm/acme${page}`);
+    expect(at("/tab/PartnerCompanies/list")).toBe("prm");
+    expect(at("/partner-commissions/plans")).toBe("prm");
+    expect(at("/abm/setup")).toBe("abm");
+    expect(at("/incentives")).toBe("incentives");
+    for (const page of ["", "/tab/Leads/list", "/settings/partner-programs", "/abmx"])
+      expect(at(page)).toBe("crm");
   });
 });
 
@@ -449,30 +465,16 @@ describe("settingsNav", () => {
 });
 
 describe("createRecordsNav", () => {
-  it("maps registered module screens to create record entries with apiName and singularLabel", () => {
+  it("has one entry for each registered module, under its own name and address", () => {
+    const entries = new Map(createRecordsNav.map((entry) => [entry.id, entry]));
+    expect(entries.size).toBe(createRecordsNav.length);
     const screens = getModuleScreens();
-    expect(createRecordsNav).toHaveLength(screens.length);
-
-    expect(createRecordsNav.map((entry) => entry.id)).toEqual(
-      screens.map((screen) => screen.apiName),
-    );
-    expect(createRecordsNav.map((entry) => entry.label)).toEqual(
-      screens.map((screen) => screen.singularLabel),
-    );
-  });
-
-  it("edge case: verifies every module create path formats properly with arbitrary org slugs", () => {
-    const screens = getModuleScreens();
-    for (let i = 0; i < createRecordsNav.length; i++) {
-      const entry = createRecordsNav[i];
-      const screen = screens[i];
-      expect(entry).toBeDefined();
-      expect(screen).toBeDefined();
-      if (!entry || !screen) continue;
-
-      expect(entry.id).toBe(screen.apiName);
-      expect(entry.path("test-org")).toBe(`/crm/test-org/tab/${screen.tab}/create`);
-      expect(entry.path("another_slug-99")).toBe(`/crm/another_slug-99/tab/${screen.tab}/create`);
+    expect(entries.size).toBe(screens.length);
+    for (const { apiName, singularLabel, tab } of screens) {
+      expect(entries.get(apiName)?.label).toBe(singularLabel);
+      expect(entries.get(apiName)?.path("another_slug-99")).toBe(
+        `/crm/another_slug-99/tab/${tab}/create`,
+      );
     }
   });
 });

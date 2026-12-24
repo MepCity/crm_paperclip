@@ -1,3 +1,4 @@
+import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
@@ -8,6 +9,18 @@ test("a project is planned, moved by keyboard, saved as a template and made agai
 }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  // The entry introduces projects until an administrator starts using them.
+  await page.goto(`/crm/${org.slug}`);
+  const entry = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Projects", exact: true });
+  await entry.click();
+  await expect(
+    page.getByRole("heading", { name: "Unified Sales and Project Management" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.getByRole("button", { name: "Get Started" }).click();
+  await expect(page.getByRole("button", { name: "Don't show this tab again." })).toHaveCount(0);
   await page.goto(moduleListDefaultPath(org.slug, "Projects"));
   await page.getByRole("link", { name: "Create Project", exact: true }).click();
   await page.getByRole("textbox", { name: "Project Name" }).fill("Bridge");

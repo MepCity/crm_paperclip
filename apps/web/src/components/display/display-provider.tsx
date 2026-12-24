@@ -36,12 +36,15 @@ const TRUST_OWN_CHANGE_MS = 10_000;
 type Display = {
   settings: DisplaySettings;
   change(patch: DisplayPatch): void;
+  /** Shows choices without keeping them; null ends it. */
+  tryOut(patch: DisplayPatch | null): void;
   adopt(userId: string | null, settings: DisplaySettings): void;
 };
 
 const DisplayContext = createContext<Display>({
   settings: STANDARD,
   change: () => {},
+  tryOut: () => {},
   adopt: () => {},
 });
 
@@ -67,7 +70,9 @@ export function DisplayProvider({
   const t = useUiTranslations();
   const applies = isPersonalPage(usePathname() ?? "");
   const [owner, setOwner] = useState(userId);
-  const [settings, setSettings] = useState(initial ?? STANDARD);
+  const [kept, setSettings] = useState(initial ?? STANDARD);
+  const [trial, tryOut] = useState<DisplayPatch | null>(null);
+  const settings = useMemo(() => (trial ? withPatch(kept, trial) : kept), [kept, trial]);
   const waiting = useRef<DisplayPatch>({});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const changedAt = useRef(0);
@@ -182,12 +187,37 @@ export function DisplayProvider({
       root.style.setProperty(name, value);
   }, [applies, settings, words]);
 
-  const value = useMemo(() => ({ settings, change, adopt }), [settings, change, adopt]);
+  const value = useMemo(() => ({ settings, change, tryOut, adopt }), [settings, change, adopt]);
   return (
     <DisplayContext.Provider value={value}>
       {children}
       {applies && owner ? <DisplayEffects /> : null}
     </DisplayContext.Provider>
+  );
+}
+
+/** Choices made inside are only shown; `keep` makes them real, and leaving takes them back. */
+export function DisplayTrial({
+  start = {},
+  children,
+}: {
+  start?: DisplayPatch;
+  children: (keep: () => void) => ReactNode;
+}) {
+  const outer = useDisplay();
+  const { change, tryOut } = outer;
+  const [draft, setDraft] = useState(start);
+  useEffect(() => tryOut(draft), [draft, tryOut]);
+  useEffect(() => () => tryOut(null), [tryOut]);
+  const value = useMemo(
+    () => ({
+      ...outer,
+      change: (patch: DisplayPatch) => setDraft((now) => ({ ...now, ...patch })),
+    }),
+    [outer],
+  );
+  return (
+    <DisplayContext.Provider value={value}>{children(() => change(draft))}</DisplayContext.Provider>
   );
 }
 

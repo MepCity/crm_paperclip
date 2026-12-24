@@ -81,7 +81,7 @@ test("a theme colour works by day, with a light menu", async ({ page }) => {
   const before = await help.evaluate((one) => getComputedStyle(one).backgroundImage);
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("menuitemradio", { name: "Green" }).click();
-  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  await page.getByRole("menuitemradio", { name: "Lite" }).click();
   await page.keyboard.press("Escape");
   const after = await help.evaluate((one) => getComputedStyle(one).backgroundImage);
   expect(after).toContain("gradient");
@@ -95,7 +95,7 @@ test("automatic mode follows the device", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   const day = await ground(page);
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Automatic" }).click();
+  await page.getByRole("menuitemradio", { name: "Auto" }).click();
   expect(await ground(page)).toBe(day);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await ground(page)).not.toBe(day);
@@ -140,16 +140,16 @@ test("accessibility settings change forms, the keyboard and the screen", async (
   const last = page.waitForRequest(
     (request) => request.method() === "PUT" && Boolean(request.postData()?.includes("shortcuts")),
   );
-  await page
-    .locator('[data-accessibility-setting="textSize"]')
-    .getByText("Large", { exact: true })
-    .click();
-  await page.locator('[data-accessibility-setting="mandatoryMark"]').getByText("Asterisk").click();
-  for (const name of ["formModes", "landmarks", "shortcuts"])
+  await page.locator('[data-accessibility-setting="textSize"]').getByRole("slider").fill("2");
+  await page.locator('[data-accessibility-setting="mandatoryMark"]').getByRole("button").click();
+  await page.getByRole("option", { name: "Asterisk" }).click();
+  for (const name of ["formModes", "landmarks", "shortcuts"]) {
+    if (name === "shortcuts") await page.getByRole("tab", { name: "Motor" }).click();
     await page
       .locator(`[data-accessibility-setting="${name}"]`)
       .locator("[data-switch-track]")
       .click();
+  }
   await expect(page.locator("[data-landmark]").first()).toBeAttached();
   await expect(page.getByText("Main part", { exact: true }).first()).toBeAttached();
   await (await last).response();

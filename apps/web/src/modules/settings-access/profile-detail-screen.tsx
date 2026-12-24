@@ -2,6 +2,7 @@
 
 import type { ProfileDetail, ProfileSummary } from "@crm/core/access";
 import { OWNED_MODULES, type ProfilePermissions } from "@crm/core/access/catalogue";
+import { type AppId, closesFeature, closesModule, closesRight } from "@crm/core/apps/model";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
@@ -19,7 +20,8 @@ import { TextField } from "@/components/ui/text-field";
 import { accessName } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useMadeModules } from "@/lib/made-modules-context";
+import { usePermissions } from "@/lib/access";
+import { useMadeModules, useOpenModules } from "@/lib/made-modules-context";
 import { createAccessClient } from "./api";
 import { profileDescription } from "./profile-description";
 import { CloneProfileDialog } from "./profiles-screen";
@@ -354,10 +356,24 @@ function PermissionsEditor({
   };
   const basic = editable("modules");
   const other = editable("other");
-  const all: string[] = [...OWNED_MODULES, ...useMadeModules().map(({ apiName }) => apiName)];
+  const all: string[] = [
+    ...useOpenModules(OWNED_MODULES),
+    ...useMadeModules().map(({ apiName }) => apiName),
+  ];
+
+  // What an app brings is not shown while it is not installed; its rights stay as they are.
+  const closedApps = new Set<AppId>(usePermissions()?.closedApps);
 
   const listRow = (row: ListRowDef) => {
-    const selected = moduleList(perms, row.path);
+    const stored = moduleList(perms, row.path);
+    const selected = stored.filter((module) => !closesModule(closedApps, module));
+    const write = (modules: string[]) =>
+      onChange(
+        withModuleList(perms, row.path, [
+          ...modules,
+          ...stored.filter((module) => closesModule(closedApps, module)),
+        ]),
+      );
     return (
       <PermissionRow
         key={row.id}
@@ -365,41 +381,36 @@ function PermissionsEditor({
         label={t(row.labelKey)}
         on={selected.length > 0}
         disabled={!other}
-        onToggle={(next) =>
-          onChange(withModuleList(perms, row.path, next ? [...(row.on ?? all)] : []))
-        }
+        onToggle={(next) => write(next ? [...(row.on ?? all)] : [])}
         options={all.map((module) => ({
           key: module,
           label: moduleName(module),
           checked: selected.includes(module),
           onChange: (next: boolean) =>
-            onChange(
-              withModuleList(
-                perms,
-                row.path,
-                next
-                  ? all.filter((m) => m === module || selected.includes(m))
-                  : selected.filter((m) => m !== module),
-              ),
+            write(
+              next
+                ? all.filter((m) => m === module || selected.includes(m))
+                : selected.filter((m) => m !== module),
             ),
         }))}
       />
     );
   };
-  const flagRow = (row: FlagRowDef) => (
-    <PermissionRow
-      key={row.key}
-      id={row.key}
-      label={t(row.labelKey)}
-      on={(perms[row.group] as Record<string, unknown>)[row.key] as boolean}
-      disabled={!other}
-      onToggle={(next) =>
-        set((d) => {
-          (d[row.group] as Record<string, unknown>)[row.key] = next;
-        })
-      }
-    />
-  );
+  const flagRow = (row: FlagRowDef) =>
+    closesRight(closedApps, row.key) ? null : (
+      <PermissionRow
+        key={row.key}
+        id={row.key}
+        label={t(row.labelKey)}
+        on={(perms[row.group] as Record<string, unknown>)[row.key] as boolean}
+        disabled={!other}
+        onToggle={(next) =>
+          set((d) => {
+            (d[row.group] as Record<string, unknown>)[row.key] = next;
+          })
+        }
+      />
+    );
 
   return (
     <div className="flex flex-col" data-testid="profile-permissions">
@@ -437,35 +448,37 @@ function PermissionsEditor({
           })}
         </div>
         <div data-testid="perm-features" className="flex flex-col">
-          {(Object.keys(perms.features) as (keyof Perms["features"])[]).map((feature) => {
-            const actions = perms.features[feature] as Record<string, boolean>;
-            const featureKey = FEATURE_KEYS[feature];
-            const label = featureKey ? t(featureKey) : humanize(feature);
-            return (
-              <PermissionRow
-                key={feature}
-                id={feature}
-                label={label}
-                on={Object.values(actions).some(Boolean)}
-                disabled={!basic}
-                onToggle={(next) =>
-                  set((d) => {
-                    const target = d.features[feature] as Record<string, boolean>;
-                    for (const key of Object.keys(target)) target[key] = next;
-                  })
-                }
-                options={Object.keys(actions).map((key) => ({
-                  key,
-                  label: actionLabel(key, t),
-                  checked: actions[key] as boolean,
-                  onChange: (next: boolean) =>
+          {(Object.keys(perms.features) as (keyof Perms["features"])[])
+            .filter((feature) => !closesFeature(closedApps, feature))
+            .map((feature) => {
+              const actions = perms.features[feature] as Record<string, boolean>;
+              const featureKey = FEATURE_KEYS[feature];
+              const label = featureKey ? t(featureKey) : humanize(feature);
+              return (
+                <PermissionRow
+                  key={feature}
+                  id={feature}
+                  label={label}
+                  on={Object.values(actions).some(Boolean)}
+                  disabled={!basic}
+                  onToggle={(next) =>
                     set((d) => {
-                      (d.features[feature] as Record<string, boolean>)[key] = next;
-                    }),
-                }))}
-              />
-            );
-          })}
+                      const target = d.features[feature] as Record<string, boolean>;
+                      for (const key of Object.keys(target)) target[key] = next;
+                    })
+                  }
+                  options={Object.keys(actions).map((key) => ({
+                    key,
+                    label: actionLabel(key, t),
+                    checked: actions[key] as boolean,
+                    onChange: (next: boolean) =>
+                      set((d) => {
+                        (d.features[feature] as Record<string, boolean>)[key] = next;
+                      }),
+                  }))}
+                />
+              );
+            })}
         </div>
       </PermSection>
       <PermSection id="import-export" title={t("access.permissions.sections.importExport")}>

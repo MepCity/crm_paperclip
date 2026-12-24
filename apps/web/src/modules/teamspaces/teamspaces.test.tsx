@@ -40,9 +40,9 @@ describe("teamspaces in the menu", () => {
     vi.clearAllMocks();
   });
 
-  it("offers no choice while there is one teamspace", () => {
+  it("names the teamspace even while there is only one", () => {
     menu([ready]);
-    expect(screen.queryByRole("button", { name: /^Teamspace:/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Teamspace: CRM Teamspace" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sales" })).toBeTruthy();
   });
 
@@ -54,8 +54,8 @@ describe("teamspaces in the menu", () => {
     // The pinned pages belong to no teamspace.
     expect(screen.getByRole("link", { name: "Reports" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Teamspace: Field team" }));
-    expect(screen.queryByRole("menuitem", { name: "Manage teamspaces" })).toBeNull();
-    await userEvent.click(screen.getByRole("menuitem", { name: "CRM Teamspace" }));
+    const list = within(screen.getByRole("dialog", { name: "Choose a teamspace" }));
+    await userEvent.click(list.getByRole("button", { name: "CRM Teamspace" }));
     await waitFor(() => expect(chooseTeamspace).toHaveBeenCalledWith("acme", "default"));
     expect(router.refresh).toHaveBeenCalled();
   });

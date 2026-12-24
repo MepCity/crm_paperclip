@@ -19,6 +19,8 @@ import type { MultiSelectOption } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { usePermissions } from "@/lib/access";
+import { isShutModule } from "@/lib/access/module-allows";
 import { DEFAULT_TIME_ZONE } from "@/lib/locale";
 import { activityFilterToCriteria } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
@@ -139,6 +141,7 @@ export function FilterPanel({
 }: FilterPanelProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
+  const permissions = usePermissions();
   const [systemDrafts, setSystemDrafts] = useState<Record<string, SystemFilterDraft>>(() => ({
     ...initialSystemDrafts,
   }));
@@ -269,11 +272,18 @@ export function FilterPanel({
     tags.status === "ready";
   const [query, setQuery] = useState("");
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
+  // The modules of an app that is not installed are not offered (ADR 0059).
+  const isOffered = ({ id, relatedModule }: FilterItem) =>
+    !relatedModule ||
+    selectedIds.includes(id) ||
+    !isShutModule(permissions, relatedModule.fieldModule);
   const visibleGroups = resolvedGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) =>
-        foldCase(adapter.getNamedLabel(item.label, item.custom)).includes(foldCase(query)),
+      items: group.items.filter(
+        (item) =>
+          isOffered(item) &&
+          foldCase(adapter.getNamedLabel(item.label, item.custom)).includes(foldCase(query)),
       ),
     }))
     .filter((group) => group.items.length > 0);

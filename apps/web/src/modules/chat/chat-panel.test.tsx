@@ -465,21 +465,20 @@ describe("ChatPanel", () => {
 });
 
 describe("ChatBottomBar", () => {
-  test("renders all five footer entries and badges", () => {
-    render(<ChatBottomBar user={user} counts={{ chats: 3, channels: 0, threads: 5, pins: 1 }} />);
+  test("renders the three footer entries and badges", () => {
+    render(<ChatBottomBar user={user} counts={{ chats: 3, channels: 5, threads: 7, pins: 1 }} />);
 
     expect(screen.getByTestId("chat-footer-pins")).toBeTruthy();
     expect(screen.getByTestId("chat-footer-chats")).toBeTruthy();
-    expect(screen.getByTestId("chat-footer-channels")).toBeTruthy();
-    expect(screen.getByTestId("chat-footer-threads")).toBeTruthy();
+    // Channels stand among the chats; neither they nor the threads have an entry of their own.
+    expect(screen.queryByTestId("chat-footer-channels")).toBeNull();
+    expect(screen.queryByTestId("chat-footer-threads")).toBeNull();
     expect(screen.getByTestId("chat-footer-contacts")).toBeTruthy();
 
-    // Badge values
-    expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText("5")).toBeTruthy();
+    // Chats and channels together
+    expect(screen.getByText("8")).toBeTruthy();
     expect(screen.getByText("1")).toBeTruthy();
-    // 0 is hidden
-    expect(screen.queryByText("0")).toBeNull();
+    expect(screen.queryByText("7")).toBeNull();
   });
 
   test("clicking a footer entry opens and closes the ChatPanel", async () => {

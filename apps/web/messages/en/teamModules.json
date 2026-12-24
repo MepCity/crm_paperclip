@@ -281,7 +281,8 @@
     "newTeamspace": "New Teamspace",
     "createFolder": "Create Folder",
     "addModule": "Add Module",
-    "manageTeamspaces": "Manage CRM Teamspaces"
+    "manageTeamspace": "Manage {name}",
+    "viewTeamspaces": "View All Teamspaces"
   },
   "newConfigurations": "New Configurations",
   "list": {

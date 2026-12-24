@@ -156,6 +156,12 @@ describe("Postgres calendar preferences", () => {
       workEnd: "17:00",
       defaultView: "week",
     });
+    // A person who only switched the view keeps following the hours of the organization.
+    await repository.put(org, "user-c", { defaultView: "month", kinds: ["call", "task"] });
+    expect(await restarted.get(org, "user-c")).toEqual({
+      defaultView: "month",
+      kinds: ["call", "task"],
+    });
     expect((await restarted.get(org, "user-b"))?.weekStartsOn).toBe(6);
     expect(await restarted.get(other, "user-a")).toBeNull();
     await expect(

@@ -14,6 +14,7 @@ import {
   type MenuProps as AriaMenuProps,
   SubmenuTrigger as AriaSubmenuTrigger,
   composeRenderProps,
+  Header,
   type MenuItemProps,
   MenuSection,
   MenuTrigger,
@@ -48,6 +49,11 @@ export function SubmenuTrigger(props: SubmenuTriggerProps) {
     return <AriaSubmenuTrigger {...triggerProps} />;
   }
   return <AriaSubmenuTrigger {...props} />;
+}
+
+/** The heading of a `MenuSection`. */
+export function MenuHeading({ children }: { children: ReactNode }) {
+  return <Header className="px-3 pt-2 pb-1 text-sm text-text-muted">{children}</Header>;
 }
 
 export function MenuGroup({ children }: { children: ReactNode }) {

@@ -48,6 +48,9 @@ Addresses for people outside (sign-in, invitation, portal, web forms, booking) k
 | Flash | Two slow flashes, below the three a second of WCAG 2.3.1 |
 | Reading focus | Sizes of the small, medium and large window are a guess |
 | Theme colours | The reference shows thirteen without names; names and shades are a guess |
+| Contrast | Offered only to a person who has it on, so that they can leave it (`OFFERS_CONTRAST`) |
+| Live preview | Shows a choice on the page without keeping it; "Apply" keeps it |
+| Error colours | The reference shows 22 without names; names and shades are a guess |
 | Text size, contrast | Kept in the browser before; taken over once at the first visit |
 
 Left out: the voice assistant (needs an outside service).

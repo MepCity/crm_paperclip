@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getAutomationRules } from "@/lib/automation";
 import { getBlueprintSetup } from "@/lib/blueprints";
@@ -14,7 +15,7 @@ export default async function BlueprintsPage({ params }: { params: Promise<{ org
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const [blueprints, usage, runs, choices, t] = await Promise.all([
-    getBlueprintSetup().list(ctx),
+    ofOpenModules(ctx, getBlueprintSetup().list(ctx)),
     getBlueprintSetup().usage(ctx),
     getAutomationRules().blueprintRuns(ctx),
     loadChoices(ctx, "Leads"),

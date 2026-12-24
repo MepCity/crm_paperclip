@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getAutomationRules } from "@/lib/automation";
 import { titleMetadata } from "@/lib/page-language";
@@ -16,7 +17,7 @@ export default async function AssignmentRulesPage({
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const [rules, users, t] = await Promise.all([
-    getAutomationRules().listAssignments(ctx),
+    ofOpenModules(ctx, getAutomationRules().listAssignments(ctx)),
     loadUsers(ctx),
     getUiTranslations(),
   ]);

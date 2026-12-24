@@ -83,6 +83,10 @@ section.create-records-content {
   padding-top: calc(var(--size-create-menu-heading-top) - 1px);
 }
 
+.create-records-configurations section + section {
+  margin-top: var(--size-create-menu-heading-top);
+}
+
 .create-records-configurations h3 {
   margin: 0 0 var(--size-create-menu-heading-top);
   padding-left: calc(var(--size-create-menu-inset-inline) - 1px);
