@@ -126,6 +126,10 @@ The ready document templates are made in production before the first copy, so th
 by the same id. Images and the logo of documents are files and are not copied. A template that has
 images in production cannot be deployed: a save in the sandbox has already taken them out.
 
+Team modules (ADR 0046) stay in production, and so do their records and all that names them: a copy
+would open them to the administrators of the copy. The ready-made teamspace is copied without their
+entries; once it is deployed, they stand at the end of the menu. Copying a setup leaves them out too.
+
 ## Rights
 
 `admin.manageSandbox` (administrators; can be given to a profile) makes, rebuilds, deactivates, deletes

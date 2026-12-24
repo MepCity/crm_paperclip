@@ -1,3 +1,4 @@
+import { closedModules } from "../access/team-setup";
 import type { EffectiveModuleDefinition, ModuleBaseline } from "../customization/types";
 import {
   fixtureCustomizationPort,
@@ -104,8 +105,10 @@ export async function organizationNames(
   const names: StoredName[] = [];
   const retired = new Set<string>();
   baselines ??= fixtureMetadataBaselines();
+  const closed = await closedModules(ctx);
   for (const baseline of [...baselines, ...madeMetadataBaselines(ctx.orgId)]) {
     const module = baseline.apiName;
+    if (closed.has(module)) continue;
     names.push(...moduleNamesOf(port.readEffectiveSync(ctx.orgId, module), baseline));
     for (const { apiName } of port.retiredFields(ctx.orgId, module))
       retired.add(JSON.stringify([module, apiName]));

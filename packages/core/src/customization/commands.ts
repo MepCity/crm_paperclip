@@ -31,7 +31,7 @@ const propertyPatch = propertiesSchema
     (value) =>
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
-const field = fieldSchema.omit({ id: true, lifecycle: true }).extend({
+export const newFieldSchema = fieldSchema.omit({ id: true, lifecycle: true }).extend({
   ...typed,
   // Every stored record object already answers to `constructor` or `toString`; such a field would
   // seem filled on records that never had it, in search, filters and checks alike.
@@ -44,7 +44,7 @@ const layout = { layout: layoutSchema.optional() };
 export const customizationCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("field.create"),
-    field,
+    field: newFieldSchema,
     renumber: z.literal(true).optional(),
     /** Shows the field in the first section, for a caller that has not read the layout. */
     placed: z.literal(true).optional(),

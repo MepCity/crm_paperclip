@@ -152,7 +152,7 @@ test("administrator manages profiles, roles, groups and sharing", async ({
   await expect(page.getByTestId("field-permissions")).toBeVisible();
   await page
     .getByRole("navigation", { name: "Modules" })
-    .getByRole("button", { name: "Contacts" })
+    .getByRole("button", { name: "Contacts", exact: true })
     .click();
   await expect(page.getByRole("heading", { name: "Contacts", level: 2 })).toBeVisible();
   await expect(page.getByTestId("field-permissions")).toBeVisible();

@@ -62,6 +62,7 @@ describe("shellNav", () => {
       "workqueue",
       "reports",
       "analytics",
+      "my-requests",
       "motivator",
       "incentives",
     ]);

@@ -19,6 +19,8 @@ export const REFUSAL_TEXTS = {
   globalSetUnusedLimit: "A global set can keep at most {max} unused values.",
   globalSetFieldLimit: "At most {max} fields can use one global set.",
   globalSetInUse: "The global set is used by: {uses}. Give these fields other values first.",
+  globalSetTeam:
+    "A team module that you do not administer uses this. Ask an administrator of the organization.",
   globalSetReady: "A ready-made global set cannot be deleted.",
   globalSetReplacement: 'Choose another value of the set to take the place of "{option}".',
   valueInUse: 'The value "{option}" is used by: {uses}. Change it there first.',
@@ -32,6 +34,8 @@ export const REFUSAL_TEXTS = {
   usedByRollup: 'Used by the rollup summary "{field}" of {module}.',
   usedByFormula: 'Used by the formula of "{field}".',
   lookupTarget: "Choose the module the lookup points to.",
+  lookupTeamModule: "Modules of the organization cannot look up records of a team module.",
+  startingField: "Fields of this type can be added after the module is created.",
   multiLookupLimit: "A module can have at most {max} multi-select lookups.",
   multiLookupSelf: "Only one multi-select lookup can point to its own module.",
   subformModule: "This module cannot have subforms.",
@@ -123,5 +127,23 @@ export function refusal(
   return new ValidationError(
     { [field]: [errorText(key, reason, values)] },
     refusalText(key, values),
+  );
+}
+
+/** Something else names the field or its value. What is in a closed team module has no name. */
+export function usedRefusal(
+  field: string,
+  key: "fieldInUse" | "valueInUse",
+  uses: readonly { kind: string; name: string; module?: string }[],
+  values: Record<string, string> = {},
+): ValidationError {
+  const named = uses.filter(({ kind }) => kind !== "teamModule");
+  if (!named.length) return refusal(field, "Used by a team module.", "globalSetTeam");
+  const titles = new Set(named.map(({ name, module }) => name || (module ?? "")));
+  return refusal(
+    field,
+    `Used by ${named.map(({ kind, name, module }) => `${kind} "${name || module}"`).join(", ")}.`,
+    key,
+    { ...values, uses: [...titles].join(", ") },
   );
 }
