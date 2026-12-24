@@ -157,9 +157,7 @@ export function HierarchyTable({
       <table className={`${dealsHref ? "w-full" : ""} border-collapse text-md`}>
         <thead className="border-b border-border text-sm text-text-muted">
           <tr>
-            <th className="px-3 py-2 text-left font-normal">
-              {t(hierarchy === "territories" ? "forecasts.territoryRow" : "forecasts.row")}
-            </th>
+            <th className="px-3 py-2 text-left font-normal">{labels.rows(hierarchy, root)}</th>
             {heads.map((head) => (
               <th key={head} className="px-3 py-2 text-right font-normal">
                 {head}

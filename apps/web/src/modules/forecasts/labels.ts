@@ -1,10 +1,11 @@
 import type { Forecast } from "@crm/core/forecasts";
 import type {
   ForecastCategory,
+  ForecastHierarchy,
   ForecastMeasure,
   ForecastSettingsInput,
 } from "@crm/core/forecasts/model";
-import type { ForecastNode } from "@crm/core/forecasts/tree";
+import { type ForecastNode, forecastNodes } from "@crm/core/forecasts/tree";
 import {
   CALENDAR_FISCAL_YEAR,
   type FiscalYearSettings,
@@ -60,6 +61,15 @@ export function useForecastLabels() {
         : node.kind === "team"
           ? t("forecasts.team", { name: node.name })
           : t(`forecasts.${node.kind}`),
+    /** Names the rows of a forecast: territories, teams or roles, with their people. */
+    rows: (hierarchy: ForecastHierarchy | undefined, root: ForecastNode) =>
+      t(
+        hierarchy === "territories"
+          ? "forecasts.territoryRow"
+          : [...forecastNodes(root)].some(({ kind }) => kind === "team")
+            ? "forecasts.teamRow"
+            : "forecasts.row",
+      ),
     amount: (value: number, measure: ForecastMeasure, currency: string) =>
       measure === "revenue"
         ? formatCurrency(value, currency, format)
