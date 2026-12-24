@@ -32,6 +32,8 @@ export interface FixtureHookContext {
   /** Zone of the acting user; UTC when omitted. */
   timeZone?: string;
   moduleStore: (module: string) => FixtureModuleStore;
+  /** Rows of a module for reading only; `moduleStore` copies them for hooks that change rows. */
+  rows?: (module: string) => ReadonlyMap<string, RecordData>;
   /** The organisation's taxes; the default list when omitted. */
   taxes?: () => readonly TaxDefinition[];
   /** Decimals of the home currency, in which documents are kept; 2 when omitted. */

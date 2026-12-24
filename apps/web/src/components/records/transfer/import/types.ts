@@ -4,8 +4,11 @@ import type {
   ImportJob,
   ImportPreview,
   ImportSettings,
+  RefusedRows,
   TransferModule,
 } from "@crm/core";
+import type { ImportedFieldType } from "@crm/core/transfer/mapping";
+import { VCF_MODULES } from "@crm/core/transfer/types";
 import { english, type MessageKey, type MessageValues } from "@/i18n/catalogs";
 
 export type {
@@ -18,18 +21,38 @@ export type {
   ImportPreview,
   ImportRowResult,
   ImportSettings,
+  RefusedRows,
   RowOutcome,
   TransferModule,
 } from "@crm/core";
 
 export interface ImportWizardClient {
   /** Without a delimiter the server detects it and reports it in the preview. */
-  preview(file: File, charset: Charset, delimiter?: CsvDelimiter): Promise<ImportPreview>;
+  preview(
+    file: File,
+    charset: Charset,
+    delimiter?: CsvDelimiter,
+    sheet?: string,
+  ): Promise<ImportPreview>;
   run(uploadId: string, settings: ImportSettings): Promise<ImportJob>;
   sampleCsvUrl: string;
-  /** Creates single line fields with these labels; absent when the user may not customize. */
-  createFields?(labels: string[]): Promise<{ apiName: string; label: string }[]>;
+  sampleXlsxUrl?: string;
+  /** Creates fields with these labels and types; absent when the user may not customize. */
+  createFields?(fields: NewImportField[]): Promise<{ apiName: string; label: string }[]>;
+  /** The skipped and failed rows as they stood in the file. */
+  refusedRows?(job: ImportJob): Promise<RefusedRows>;
 }
+export interface NewImportField {
+  label: string;
+  type: ImportedFieldType;
+}
+
+/** The endings of the files a module can be filled from. */
+export const fileTypes = (module: TransferModule): string[] => [
+  ".csv",
+  ".xlsx",
+  ...(VCF_MODULES.includes(module) ? [".vcf"] : []),
+];
 
 export interface ImportWizardProps {
   module: TransferModule;
