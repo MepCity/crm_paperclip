@@ -86,7 +86,7 @@ export const leadsListPageConfig: ModuleListScreenConfig = {
       laterModule: "M12",
     },
     { id: "drafts", label: englishCrm("records.chrome.drafts") },
-    { id: "mass-email", label: englishCrm("records.chrome.massEmail"), laterModule: "M10" },
+    { id: "mass-email", label: englishCrm("records.chrome.massEmail") },
     { id: "approve", label: englishCrm("records.chrome.approveLeads") },
     { id: "deduplicate", label: englishCrm("records.chrome.deduplicateLeads") },
     { id: "campaigns", label: englishCrm("records.chrome.addCampaigns") },

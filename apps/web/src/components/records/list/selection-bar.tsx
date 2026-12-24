@@ -13,6 +13,8 @@ export interface SelectionBarProps {
   /** The Actions menu operations. */
   actions?: readonly MenuAction[];
   onSendEmail?: () => void;
+  /** The profile has no mass e-mail for the module. */
+  hideSendEmail?: boolean;
   onTags?: () => void;
   onMassUpdate?: () => void;
 }
@@ -38,12 +40,13 @@ export function SelectionBar({
   onClear,
   actions = [],
   onSendEmail,
+  hideSendEmail = false,
   onTags,
   onMassUpdate,
 }: SelectionBarProps) {
   const t = useUiTranslations();
   const buttons = [
-    {
+    !hideSendEmail && {
       id: "bar-send-email",
       label: t("records.list.sendEmail"),
       width: "min-w-(--size-list-selection-send-email-width)",

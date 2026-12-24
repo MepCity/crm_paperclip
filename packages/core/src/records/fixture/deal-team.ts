@@ -37,6 +37,8 @@ export interface DealTeamState {
   dealTeamSettings: ReadonlyMap<string, DealTeamSettings>;
   /** The team somebody adds to their deals at once, by the person. */
   preferredTeams: ReadonlyMap<string, readonly PreferredMember[]>;
+  /** When somebody left the organization, by the person. */
+  dealTeamsLeft: ReadonlyMap<string, string>;
   currencies: ReadonlyMap<string, StoredCurrency>;
 }
 
@@ -60,17 +62,26 @@ export const ownerOf = (fields: Fields): string | null => {
   return owner && typeof owner === "object" && "id" in owner ? String(owner.id) : null;
 };
 
+/** Who left the organization keeps their share, but coming back does not open the deal again. */
+export const hasLeft = (
+  state: Pick<DealTeamState, "dealTeamsLeft">,
+  { user, at }: Pick<TeamMember, "user" | "at">,
+): boolean => {
+  const left = state.dealTeamsLeft.get(user);
+  return left !== undefined && at <= left;
+};
+
 /**
  * The access a deal gives to somebody of its team. A stored deal has the team itself; one that was
  * read has the rows, which are there only while team selling is on.
  */
 export const teamAccess =
-  (state: Pick<DealTeamState, "dealTeamSettings">, userId: string) =>
+  (state: Pick<DealTeamState, "dealTeamSettings" | "dealTeamsLeft">, userId: string) =>
   (module: string, fields: Fields): TeamAccess | null => {
     if (module !== DEAL_TEAM_MODULE || !activeTeams(state)) return null;
-    return Object.hasOwn(fields, DEAL_TEAM_KEY)
-      ? (storedTeam(fields).find(({ user }) => user === userId)?.access ?? null)
-      : listedAccess(module, fields, userId);
+    if (!Object.hasOwn(fields, DEAL_TEAM_KEY)) return listedAccess(module, fields, userId);
+    const member = storedTeam(fields).find(({ user }) => user === userId);
+    return member && !hasLeft(state, member) ? member.access : null;
   };
 
 /** The currency a deal is in and its decimals. */
@@ -86,13 +97,15 @@ export function dealCurrency(state: Pick<DealTeamState, "currencies">, fields: F
 }
 
 export const linesOf = (
-  state: Pick<DealTeamState, "currencies">,
+  state: Pick<DealTeamState, "currencies" | "dealTeamsLeft">,
   settings: DealTeamSettings,
   fields: Fields,
 ): TeamLine[] =>
   teamLines({
     splits: settings.splits,
-    members: storedTeam(fields),
+    members: storedTeam(fields).map((item) =>
+      hasLeft(state, item) ? { ...item, access: "none" } : item,
+    ),
     owner: ownerOf(fields),
     amount: typeof fields.Amount === "number" ? fields.Amount : null,
     places: dealCurrency(state, fields).places,
@@ -104,14 +117,14 @@ const known = new WeakMap<Fields, { basis: readonly unknown[]; rows: FieldValue 
  * team is that of `stored`, for a deal that was read before without it.
  */
 export function rowsOfTeam(
-  state: Pick<DealTeamState, "currencies">,
+  state: Pick<DealTeamState, "currencies" | "dealTeamsLeft">,
   settings: DealTeamSettings,
   fields: Fields,
   stored: Fields = fields,
 ): FieldValue {
   const team = (fields[DEAL_TEAM_KEY] ?? stored[DEAL_TEAM_KEY] ?? null) as FieldValue;
   const basis = [
-    ...[settings, state.currencies, team, ownerOf(fields)],
+    ...[settings, state.currencies, state.dealTeamsLeft, team, ownerOf(fields)],
     ...[fields.Amount, recordCurrency(fields)],
   ];
   const found = known.get(fields);
@@ -138,7 +151,11 @@ export function dealTeamFields(settings: DealTeamSettings): readonly Customizati
       },
       {
         ...{ apiName: "Team_Access", label: "Team Access", dataType: "picklist" },
-        picklist: [choice("read", "Read Only"), choice("read_write", "Read/Write")],
+        picklist: [
+          choice("read", "Read Only"),
+          choice("read_write", "Read/Write"),
+          choice("none", "No Access"),
+        ],
       },
       {
         ...{ apiName: "Split_Type", label: "Split Type", dataType: "picklist" },
@@ -181,6 +198,8 @@ export function settleOwners(
   before: Modules,
   after: Modules,
   writable: () => Map<string, RecordData>,
+  /** Whether the organization has a field of its own called like the rows. */
+  named = false,
 ): void {
   const old = before.get(DEAL_TEAM_MODULE)?.records;
   const current = after.get(DEAL_TEAM_MODULE)?.records;
@@ -191,10 +210,10 @@ export function settleOwners(
     const members = storedTeam(record.fields);
     const owner = ownerOf(record.fields);
     // The rows are worked out and never stored: nothing written may pass for them.
-    const written = Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
+    const written = !named && Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
     if (!written && !members.some(({ user }) => user === owner)) continue;
     const fields: Record<string, FieldValue> = { ...record.fields };
-    delete fields[DEAL_TEAM_FIELD];
+    if (written) delete fields[DEAL_TEAM_FIELD];
     if (members.length)
       fields[DEAL_TEAM_KEY] = teamValue(members.filter(({ user }) => user !== owner));
     writable().set(id, { ...record, fields });

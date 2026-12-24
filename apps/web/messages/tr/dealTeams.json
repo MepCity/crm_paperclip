@@ -64,6 +64,7 @@
     "owner": "Fırsat Sahibi",
     "former": "Eski kullanıcı",
     "accessOptions": {
+      "none": "Erişim Yok",
       "read": "Salt Okunur",
       "read_write": "Okuma/Yazma"
     },

@@ -10,6 +10,8 @@ export type OrgContext = {
   role: OrgRole;
   /** `access_versions.version` read with the membership row (ADR 0017 §5); null if not visible. */
   accessVersion?: number | null;
+  /** The production organization a sandbox was copied from (ADR 0043). Absent elsewhere. */
+  sandboxOf?: string;
   /** Zone this user works in: their own, else the organization's. Absent in system contexts. */
   timeZone?: string;
   /** The organization's fiscal year. Absent while it is the calendar year, and in system contexts. */

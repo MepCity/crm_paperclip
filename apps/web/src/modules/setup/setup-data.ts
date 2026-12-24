@@ -251,8 +251,11 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/recycle-bin`,
       },
       { id: "admin-tools", href: (slug) => `/crm/${slug}/settings/admintools` },
-      { id: "sandbox", disabled: true },
-      { id: "copy-customization", disabled: true },
+      { id: "sandbox", href: (slug) => `/crm/${slug}/settings/sandbox` },
+      {
+        id: "copy-customization",
+        href: (slug) => `/crm/${slug}/settings/copy-customization-new`,
+      },
     ],
   },
   {

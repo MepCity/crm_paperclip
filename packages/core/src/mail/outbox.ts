@@ -11,7 +11,7 @@ import {
   type JobFence,
   type JobQueue,
 } from "../jobs";
-import { isRestricted, recordRestrictions } from "../records/restrictions";
+import { isOptedOut, isRestricted, recordRestrictions } from "../records/restrictions";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
@@ -28,6 +28,7 @@ import {
   type MailRecordRef,
   type MailRepository,
   mailParticipantSchema,
+  OPTED_OUT,
   type OutboxItem,
   type OutboxState,
   PROCESSING_STOPPED,
@@ -579,7 +580,8 @@ export function createMailSendHandler(options: OutboxOptions) {
         await assertMayReceive({ orgId: c.organizationId }, draft);
       } catch (error) {
         if (!isRestricted(error)) throw error;
-        await move(c, item.id, ["queued"], "failed", PROCESSING_STOPPED);
+        const reason = isOptedOut(error) ? OPTED_OUT : PROCESSING_STOPPED;
+        await move(c, item.id, ["queued"], "failed", reason);
         throw new JobExecutionError({ code: "permanent", retryable: false });
       }
       const attachments = (await repo.attachments(c.organizationId, [draft.id])).flatMap(

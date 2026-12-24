@@ -146,6 +146,8 @@ export type MailboxSyncState = z.infer<typeof mailboxSyncStateSchema>;
 export const DELIVERY_UNKNOWN = "delivery_unknown";
 /** `lastError` of a message that the compliance settings kept from leaving (ADR 0042). */
 export const PROCESSING_STOPPED = "processing_stopped";
+/** `lastError` of a message to somebody who unsubscribed (ADR 0051). */
+export const OPTED_OUT = "opted_out";
 /** The account was disconnected before the message was sent. */
 export const MAILBOX_DISCONNECTED = "mailbox_disconnected";
 /** The writer is no longer a member of the organization. */
@@ -164,6 +166,8 @@ export interface MailSnapshot {
 export interface MailBody {
   body: string;
   bodyHtml?: string;
+  /** The e-mail template the images of the text belong to, instead of a draft of the writer. */
+  templateId?: string;
 }
 /** What the owner of a mailbox has marked; it means nothing to others who may read a message. */
 export interface MailMarks {

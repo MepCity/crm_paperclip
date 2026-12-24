@@ -15,7 +15,7 @@ import {
   isMarkableAsHealth,
   NO_HEALTH,
 } from "./model";
-import { type MarkableModule, requireComplianceManager } from "./settings";
+import { governing, type MarkableModule, requireComplianceManager } from "./settings";
 
 export type { HealthInput, HealthSettings } from "./model";
 
@@ -34,8 +34,11 @@ async function read(tx: Transaction, orgId: string, lock = sql``): Promise<Healt
   };
 }
 
-export const healthSettings = (ctx: OrgContext): Promise<HealthSettings> =>
-  withOrg(ctx, (tx) => read(tx, ctx.orgId));
+/** In a sandbox those of production, as `complianceSettings`. */
+export async function healthSettings(ctx: OrgContext): Promise<HealthSettings> {
+  const home = await governing(ctx);
+  return withOrg(home, (tx) => read(tx, home.orgId));
+}
 
 /** Stores the switches; answers with what an audit entry needs to know. */
 export async function saveHealthSettings(
@@ -94,10 +97,18 @@ export async function withheldHealth(
       (settings.api && channels.has("api")) ||
       (settings.thirdParty && (channels.has("functions") || channels.has("external"))));
   if (!closed) return new Map();
-  return new Map(
-    (await markedHealthFields(ctx)).map(({ module, fields }) => [
-      catalogueNameOf(module),
-      new Set(fields.map(({ apiName }) => apiName)),
-    ]),
-  );
+  const home = await governing(ctx);
+  // Taking a mark away in a sandbox opens nothing that is marked in production.
+  const marked = [
+    ...(await markedHealthFields(ctx)),
+    ...(home.orgId === ctx.orgId ? [] : await markedHealthFields(home)),
+  ];
+  const withheld = new Map<string, Set<string>>();
+  for (const { module, fields } of marked) {
+    const name = catalogueNameOf(module);
+    const names = withheld.get(name) ?? new Set<string>();
+    withheld.set(name, names);
+    for (const { apiName } of fields) names.add(apiName);
+  }
+  return withheld;
 }

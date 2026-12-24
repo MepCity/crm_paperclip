@@ -177,9 +177,11 @@ import {
 } from "../tax";
 import {
   isTerritoryModule,
+  OWN_TERRITORY_FIELD,
   type RecordTerritoryService,
   TERRITORY_FIELD,
   TERRITORY_FIELD_ID,
+  territoryFieldOf,
 } from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
 import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
@@ -541,6 +543,8 @@ interface EffectiveBundle extends FixtureModuleBundle {
   constrained: readonly FieldDefinition[];
   /** Deleted fields, whose values stay stored until the field is restored. */
   retired: ReadonlySet<string>;
+  /** Names of all fields but those that the engine works out; absent for an untouched module. */
+  own?: ReadonlySet<string>;
   conversionMapping?: EffectiveModuleDefinition["conversionMapping"];
 }
 // By definition object: a publication replaces it, and nothing else does.
@@ -650,6 +654,7 @@ function effectiveBundle(
     ],
     // Every read gives the territories and the team their value anyway (`withScores`).
     added: fields.filter((field) => !baseline.has(field.apiName) && !isEngineField(field)),
+    own: new Set(fields.flatMap((field) => (isEngineField(field) ? [] : [field.apiName]))),
     constrained: fields.filter((field) => {
       const original = baseline.get(field.apiName);
       // The engine alone writes these, and a restored record may name a deleted territory.
@@ -901,7 +906,15 @@ const FIXTURE_SERVICE_SHAPE = {
   territories: ["of", "choices", "assign", "settle"],
   dealTeams: [
     ...["of", "add", "addPreferred", "change", "remove", "withTeam", "manages"],
-    ...["settings", "configure", "activate", "setup", "preferredTeam", "savePreferredTeam"],
+    ...[
+      "settings",
+      "configure",
+      "activate",
+      "setup",
+      "preferredTeam",
+      "savePreferredTeam",
+      "leave",
+    ],
   ],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
@@ -1349,6 +1362,23 @@ export function createFixtureRecordService(
       if (record) acc.assert(module, record.fields, operation);
     }
   };
+  /** Refuses another owner from somebody who may write the records only as a member of the team. */
+  const assertHandOver = async (module: string, ids: readonly string[], input?: RecordInput) => {
+    const acc = await accessFor();
+    if (!acc || (input && !Object.hasOwn(input, "Owner"))) return;
+    for (const id of ids) {
+      const record = moduleStore(module).records.get(id);
+      if (!record || acc.mayHandOver(module, record.fields)) continue;
+      if (input && ownerIdOf(input.Owner) === ownerIdOf(record.fields.Owner)) continue;
+      throw new ForbiddenError(
+        errorText(
+          "dealTeamHandOver",
+          "As a member of the team you cannot give this deal another owner, merge it or use it in a conversion.",
+        ),
+        "permission_denied",
+      );
+    }
+  };
   /**
    * Automated work decides over the rules, as in the reference: a workflow's field update, an
    * approval, a journey or a cadence stores its value even where a person would be refused.
@@ -1520,8 +1550,20 @@ export function createFixtureRecordService(
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
     const abm = hasAbm(bundle);
-    const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
-    const listed = module === DEAL_TEAM_MODULE && Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
+    // A field of the organization with that name is none of the server's.
+    const territoryField = territorial
+      ? territories.fieldOf(module)
+      : bundle.own?.has(TERRITORY_FIELD)
+        ? OWN_TERRITORY_FIELD
+        : territoryFieldOf(record.fields);
+    const placed =
+      isTerritoryModule(module) &&
+      Object.hasOwn(record.fields, territoryField) &&
+      !bundle.own?.has(territoryField);
+    const listed =
+      module === DEAL_TEAM_MODULE &&
+      Object.hasOwn(record.fields, DEAL_TEAM_FIELD) &&
+      !bundle.own?.has(DEAL_TEAM_FIELD);
     if (!marked && !scores && !segment && !abm && !placed && !territorial && !team && !listed)
       return record;
     const points = record.fields[SCORES_KEY];
@@ -1529,8 +1571,8 @@ export function createFixtureRecordService(
     for (const name in record.fields)
       if (!SERVER_KEYS.has(name)) fields[name] = record.fields[name] as FieldValue;
     // Without the feature the field is not there, whatever is stored.
-    if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
-    else if (placed) delete fields[TERRITORY_FIELD];
+    if (territorial) fields[territoryField] = ids?.length ? [...ids] : null;
+    else if (placed) delete fields[territoryField];
     if (team) fields[DEAL_TEAM_FIELD] = team;
     else if (listed) delete fields[DEAL_TEAM_FIELD];
     if (!scores && !segment && !abm) {
@@ -1902,6 +1944,7 @@ export function createFixtureRecordService(
       return moduleNamesOf(state.made);
     },
     timeZone,
+    now: clock,
     taxes: taxList,
     cpq: () => ({
       rules: state.cpqRules,
@@ -1935,6 +1978,7 @@ export function createFixtureRecordService(
     kind: "create" | "edit";
     record: RecordData;
     previous: RecordData | undefined;
+    merged?: readonly string[];
   };
   /** The state before an observed commit and the module map that commit produced. */
   type ObservedCommit = {
@@ -1966,6 +2010,7 @@ export function createFixtureRecordService(
     territoryRun: state.territoryRun,
     dealTeamSettings: state.dealTeamSettings,
     preferredTeams: state.preferredTeams,
+    dealTeamsLeft: state.dealTeamsLeft,
     thresholds: state.thresholds,
     cpqRules: state.cpqRules,
     tallies: state.tallies,
@@ -2060,12 +2105,19 @@ export function createFixtureRecordService(
         .map((moved) => ({ module: "Tasks", kind: "edit" as const, ...moved })),
     ];
   };
-  const writeEvent = ({ module, kind, record, previous }: ObservedWrite): RecordWriteEvent => ({
+  const writeEvent = ({
+    module,
+    kind,
+    record,
+    previous,
+    merged,
+  }: ObservedWrite): RecordWriteEvent => ({
     eventId: randomUUID(),
     module,
     kind,
     record: copy(withScores(module, record)),
     previous: previous && withScores(module, previous, true),
+    ...(merged ? { merged } : {}),
     ...(options?.transition && takesTransition(module, record.id)
       ? { transition: options.transition.event }
       : {}),
@@ -2726,6 +2778,7 @@ export function createFixtureRecordService(
     const previousMembers = state.blueprintRecords;
     const previousTeams = state.dealTeamSettings;
     const previousPreferred = state.preferredTeams;
+    const previousLeft = state.dealTeamsLeft;
     movedTasks = [];
     state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
@@ -2771,7 +2824,10 @@ export function createFixtureRecordService(
         writable: (module) => moduleStore(module).records,
         ...(operation.territories ? { again: operation.territories } : {}),
       });
-      settleOwners(previous, state.modules, () => moduleStore(DEAL_TEAM_MODULE).records);
+      settleOwners(
+        ...([previous, state.modules, () => moduleStore(DEAL_TEAM_MODULE).records] as const),
+        bundleFor(DEAL_TEAM_MODULE).own?.has(DEAL_TEAM_FIELD),
+      );
       const commit = {
         sequence: state.sequence + 1,
         occurredAt: clock().toISOString(),
@@ -2939,6 +2995,7 @@ export function createFixtureRecordService(
       state.blueprintRecords = previousMembers;
       state.dealTeamSettings = previousTeams;
       state.preferredTeams = previousPreferred;
+      state.dealTeamsLeft = previousLeft;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -3149,6 +3206,10 @@ export function createFixtureRecordService(
     memberIds: async () =>
       options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds],
     layoutIds: () => schema.read(ctx.orgId, DEAL_TEAM_MODULE).layouts.map(({ id }) => id),
+    nameTaken: () => {
+      const { own, retired } = bundleFor(DEAL_TEAM_MODULE);
+      return own?.has(DEAL_TEAM_FIELD) === true || retired.has(DEAL_TEAM_FIELD);
+    },
     record: (id) => recordFor(DEAL_TEAM_MODULE, id),
     assertPerson: () => {
       assertWebformCanMutate();
@@ -3410,6 +3471,7 @@ export function createFixtureRecordService(
     // (or know) a link it cannot see.
     const group = [input.masterId, ...ids];
     if (mergeAccess) await assertRecordLevel(module, group, "edit");
+    await assertHandOver(module, group);
     if (options?.access) await accessFor();
     const sourced: Record<string, FieldValue> = {};
     for (const [name, sourceId] of Object.entries(input.sources ?? {})) {
@@ -3570,7 +3632,7 @@ export function createFixtureRecordService(
         bundle.afterWrite?.(recordFor(module, master.id), copy(master), hookContext);
         return copy(resolveRead(module, recordFor(module, master.id), clock(), false));
       },
-      (merged) => [{ module, kind: "edit", record: merged, previous }],
+      (merged) => [{ module, kind: "edit", record: merged, previous, merged: ids }],
       undefined,
       () => ({ deleted: [duplicates], restored: [] }),
     );
@@ -3656,6 +3718,7 @@ export function createFixtureRecordService(
         if ("reuseId" in target) {
           // Reused targets are modified (links, explicit updates): they must be editable.
           await assertRecordLevel(targetModule, [target.reuseId], "edit");
+          await assertHandOver(targetModule, [target.reuseId]);
           const stored = moduleStore(targetModule).records.get(target.reuseId);
           if (
             target.update &&
@@ -5383,6 +5446,7 @@ export function createFixtureRecordService(
         recordFor(module, id).fields,
       );
       assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
+      await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
@@ -5508,6 +5572,7 @@ export function createFixtureRecordService(
       if (writer && !writer.tool("massUpdate", module))
         throw new ForbiddenError(undefined, "permission_denied");
       writer?.assertWrite(module, normalized);
+      await assertHandOver(module, targets, normalized);
       await batchWithObserver(module, targets, normalized, "mass_update");
     },
     async changeOwner(module, ids, ownerId, writeOptions) {
@@ -5531,6 +5596,7 @@ export function createFixtureRecordService(
       if (writer && !writer.tool("changeOwner", module))
         throw new ForbiddenError(undefined, "permission_denied");
       writer?.assertWrite(module, input);
+      await assertHandOver(module, targets, input);
       const endsTeams =
         module === DEAL_TEAM_MODULE &&
         writeOptions?.removeTeam === true &&

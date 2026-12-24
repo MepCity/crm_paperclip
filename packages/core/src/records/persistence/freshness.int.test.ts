@@ -222,6 +222,54 @@ it("keeps the changes both processes make to one record", async () => {
   expect((await other.call("get", "Leads", id)).fields).toMatchObject(expected);
 }, 60_000);
 
+it("keeps the members both processes add to one team, and the limit of the split", async () => {
+  const ids = ["member", ...Array.from({ length: 5 }, (_, index) => `guest-${index}`)];
+  const mine = () => here({ listMemberIds: async () => ids }).dealTeams;
+  const settings = await mine().configure(
+    {
+      layoutIds: ["Deals:layout:default"],
+      roles: [{ name: "Engineer", active: true, revenue: 0, overlay: 0 }],
+      ...{ preferred: false, splits: { revenue: true, overlay: false } },
+    },
+    0,
+  );
+  const role = settings.roles[0]?.id ?? "";
+  const account = await here().create("Accounts", { Account_Name: "Port" });
+  const { id } = await here().create("Deals", {
+    ...{ Deal_Name: "Harbour", Stage: "Qualification", Closing_Date: "2027-01-01" },
+    ...{ Account_Name: { module: "Accounts", id: account.id }, Amount: 100 },
+  } as never);
+  const share = (user: string | undefined, value: number) => ({
+    ...{ user: user ?? "", role, access: "read" as const },
+    revenue: { by: "percent" as const, value },
+  });
+  await mine().add(id, [share(ids[1], 1), share(ids[2], 1)]);
+  const other = await neighbour();
+  for (let round = 2; round < 7; round++)
+    await Promise.all([
+      other.call("dealTeams.change", id, share(ids[1], round)),
+      mine().change(id, share(ids[2], round)),
+    ]);
+  const percents = async () =>
+    (await mine().of(id))?.lines.map(({ user, percent }) => [user, percent]);
+  expect(await percents()).toEqual([
+    ["member", 88],
+    [ids[1], 6],
+    [ids[2], 6],
+  ]);
+  expect((await other.call("dealTeams.of", id)).lines).toEqual((await mine().of(id))?.lines);
+  // Each fits alone and both together do not: one of the two is refused.
+  const answers = await Promise.allSettled([
+    other.call("dealTeams.change", id, share(ids[1], 60)),
+    mine().change(id, share(ids[2], 60)),
+  ]);
+  expect(answers.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+  expect((await percents())?.[0]).toEqual(["member", 34]);
+  // Taken out there, closed here with the next request.
+  await other.call("dealTeams.remove", id, ids[1]);
+  expect((await mine().of(id))?.lines.map(({ user }) => user)).toEqual(["member", ids[2]]);
+}, 60_000);
+
 it("keeps one state for a unit, the pages of a list and a long read that are running", async () => {
   await here().atomically(async () => {
     for (let index = 0; index < 25; index++)

@@ -47,6 +47,7 @@ export { findTax, organisationTaxes, taxLabel } from "./records/tax";
 export {
   acceptInvitation,
   afterOrgTransaction,
+  assertNotSandbox,
   type BusinessHours,
   type CompanyDetailsInput,
   changeMemberRole,
@@ -66,6 +67,7 @@ export {
   type Holiday,
   type Invitation,
   type InvitationPreview,
+  isSandbox,
   listFormerMembers,
   listInvitations,
   listMailSignatures,
@@ -76,6 +78,7 @@ export {
   type MailSignature,
   type MailSignatureInput,
   type Member,
+  memberContext,
   type Organization,
   type OrganizationCompanyDetails,
   type OrgContext,

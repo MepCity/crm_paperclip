@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AuditAction } from "../audit-log/model";
 import { recordSettingChanges } from "../audit-log/record-settings";
 import { getDb } from "../database";
@@ -54,7 +54,8 @@ async function noteAccountChange(user: SessionUser, action: AuditAction): Promis
   const orgs = await getDb()
     .select({ id: schema.memberships.organizationId })
     .from(schema.memberships)
-    .where(eq(schema.memberships.userId, user.id));
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+    .where(and(eq(schema.memberships.userId, user.id), isNull(schema.organizations.sandboxOf)));
   for (const { id } of orgs)
     await recordSettingChanges(systemOrgContext(id, user.id), [
       { area: "users", action, targetId: user.id, targetName: user.name || user.email },

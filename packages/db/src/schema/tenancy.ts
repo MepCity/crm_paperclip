@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -49,6 +50,10 @@ export const organizations = pgTable(
     fiscalYearUpdatedAt: timestamp("fiscal_year_updated_at", { withTimezone: true }),
     /** Whether any security policy sets a rule (`packages/core/src/security`). */
     securityRules: boolean("security_rules").notNull().default(false),
+    /** The production organization a sandbox was copied from (ADR 0043). */
+    sandboxOf: uuid("sandbox_of").references((): AnyPgColumn => organizations.id, {
+      onDelete: "restrict",
+    }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
