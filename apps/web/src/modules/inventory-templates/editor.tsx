@@ -3,8 +3,9 @@
 import { ConflictError } from "@crm/core/errors";
 import { cleanTemplateHtml } from "@crm/core/inventory-templates/html";
 import {
-  type DocumentModule,
+  DOCUMENT_SOURCE,
   FIXED_FIELDS,
+  isDocumentModule,
   type LeafBlock,
   PRODUCT_COLUMNS,
   PRODUCT_SOURCE,
@@ -55,7 +56,7 @@ import { columnName, InventoryBlockSettings } from "./block-settings";
 import { InventoryBlockView } from "./block-view";
 import { fieldsFor, unknownFields, ZONES, type Zone } from "./fields";
 import { useHistory } from "./history";
-import { fixedLabel } from "./labels";
+import { fixedLabel, OWNER_SOURCE } from "./labels";
 import { type BlockType, newBlock } from "./new-block";
 import { PageDialog } from "./page-dialog";
 import type { InventoryTemplateContent, InventoryTemplatesPort, TemplateField } from "./port";
@@ -82,6 +83,8 @@ const PALETTE: readonly { type: BlockType; icon: LucideIcon }[] = [
   { type: "signature", icon: PenLine },
   { type: "pageBreak", icon: SeparatorHorizontal },
 ];
+/** Blocks of a quote, order or invoice; a letter has nothing to put into them. */
+const DOCUMENT_ONLY: readonly BlockType[] = ["products", "totals", "address"];
 /** Blocks that cannot repeat on every page. */
 const PAGE_ONLY: readonly BlockType[] = ["products", "columns", "pageBreak"];
 
@@ -98,7 +101,7 @@ export function InventoryTemplateEditor({
 }: {
   titleId: string;
   port: InventoryTemplatesPort;
-  module: DocumentModule;
+  module: string;
   template?: InventoryTemplateContent;
   folderId?: string | null;
   initial: TemplateDefinition;
@@ -154,40 +157,57 @@ export function InventoryTemplateEditor({
     };
   }, [port, module]);
 
+  const isDocument = isDocumentModule(module);
   const labelOf = (field: TemplateField) =>
-    field.module === PRODUCT_SOURCE && (PRODUCT_COLUMNS as readonly string[]).includes(field.name)
-      ? columnName(t, field.name as ProductColumn)
-      : field.module === VARIABLE_SOURCE
-        ? field.label
-        : Object.hasOwn(FIXED_FIELDS, field.module)
-          ? fixedLabel(t, field.module, field.name)
-          : display.getFieldLabel(module, {
-              apiName: field.name,
-              label: field.label,
-              ...(field.custom ? { custom: true } : {}),
-            });
-  const sourceName = (id: string) =>
-    id === PRODUCT_SOURCE || Object.hasOwn(FIXED_FIELDS, id)
+    field.link
+      ? field.link.module
+        ? display.getFieldLabel(field.link.module, {
+            apiName: field.name,
+            label: field.label,
+            ...(field.custom ? { custom: true } : {}),
+          })
+        : fixedLabel(t, OWNER_SOURCE, field.name)
+      : field.module === PRODUCT_SOURCE &&
+          isDocument &&
+          (PRODUCT_COLUMNS as readonly string[]).includes(field.name)
+        ? columnName(t, field.name as ProductColumn)
+        : field.module === VARIABLE_SOURCE
+          ? field.label
+          : Object.hasOwn(FIXED_FIELDS, field.module)
+            ? !isDocument && field.module === DOCUMENT_SOURCE && field.name === "Title"
+              ? t("inventoryTemplates.fields.recordName")
+              : fixedLabel(t, field.module, field.name)
+            : display.getFieldLabel(module, {
+                apiName: field.name,
+                label: field.label,
+                ...(field.custom ? { custom: true } : {}),
+              });
+  const sourceName = (id: string) => {
+    const link = fields?.find((field) => field.link && field.module === id)?.link;
+    if (link) return display.getFieldLabel(module, { apiName: link.field, label: link.label });
+    return (id === PRODUCT_SOURCE && isDocument) || Object.hasOwn(FIXED_FIELDS, id)
       ? t(`inventoryTemplates.sources.${id}` as MessageKey)
       : display.getModulePlural(id);
+  };
   const fieldName = (path: string) => {
     if (!fields) return "…";
     const known = fields?.find((field) => `${field.module}.${field.name}` === path);
-    return known ? labelOf(known) : path;
+    if (!known) return path;
+    return known.link ? `${sourceName(known.module)}: ${labelOf(known)}` : labelOf(known);
   };
   /** What is written now, also while it is still code. */
   const written: TemplateDefinition =
     source !== null && definition.kind === "html"
       ? { ...definition, html: cleanTemplateHtml(source) }
       : definition;
-  const unknown = fields ? unknownFields(written, fields) : [];
+  const unknown = fields ? unknownFields(written, fields, module) : [];
   const unknownPaths = [...new Set(unknown.map(({ path }) => path))];
   const marked = new Set(unknown.flatMap(({ blockId }) => blockId ?? []));
   useMarkedFields(() => work.current, unknownPaths);
   const pickerPort = useMemo(
     () => ({
       listMergeFields: async () =>
-        fieldsFor(fields ?? (await port.listFields(module)).fields, definition.kind, zone),
+        fieldsFor(fields ?? (await port.listFields(module)).fields, definition.kind, zone, module),
     }),
     [port, module, fields, definition.kind, zone],
   );
@@ -481,11 +501,11 @@ export function InventoryTemplateEditor({
               <BlockStage<TemplateBlock>
                 key={zone}
                 blocks={definition[zone]}
-                palette={
-                  zone === "body"
-                    ? PALETTE
-                    : PALETTE.filter(({ type }) => !PAGE_ONLY.includes(type))
-                }
+                palette={PALETTE.filter(
+                  ({ type }) =>
+                    (zone === "body" || !PAGE_ONLY.includes(type)) &&
+                    (isDocument || !DOCUMENT_ONLY.includes(type)),
+                )}
                 nameOf={nameOf}
                 create={(type) => newBlock(type, module, t, definition.page)}
                 canPlace={(type, place) => !(type === "pageBreak" && place)}
@@ -569,7 +589,7 @@ export function InventoryTemplateEditor({
       </div>
       <p className="mt-auto bg-accent-yellow/10 p-3 text-center text-text-muted">
         {t(
-          definition.kind === "design"
+          definition.kind === "design" || !isDocument
             ? "inventoryTemplates.typeHint"
             : `inventoryTemplates.${definition.kind}Hint`,
         )}

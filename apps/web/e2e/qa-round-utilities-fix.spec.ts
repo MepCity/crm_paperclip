@@ -174,7 +174,7 @@ test("captures corrected Turkish utility, support and customization screens", as
     await expect(page.locator("[data-timeline-history]").getByRole("alert")).toHaveCount(0);
     if (tab === "Accounts")
       await expect(
-        page.getByText("Göster Yaklaşan Otomatik Eylemler", { exact: true }),
+        page.getByRole("button", { name: "Yaklaşan Otomatik Eylemleri Göster", exact: true }),
       ).toBeVisible();
     await shot(`${tab}-timeline`);
     await page.goto(details);

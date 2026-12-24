@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  type DocumentModule,
   INVENTORY_TEMPLATE_MODULES,
   isDocumentModule,
+  MERGE_MODULES,
   type TemplateBlock,
   type TemplateDefinition,
+  type TemplateUse,
 } from "@crm/core/inventory-templates/model";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,19 +14,22 @@ import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { Choice } from "@/modules/email-templates/block-settings";
 import { InventoryTemplateEditor } from "./editor";
-import { DESIGNS, designOf, startOf } from "./gallery";
+import { DESIGNS, designOf, MERGE_DESIGNS, mergeDesignOf, mergeStartOf, startOf } from "./gallery";
 import type { InventoryTemplatesPort } from "./port";
 
 /** Module → gallery → editor, as for email templates. */
 export function InventoryTemplateCreate({
   port,
+  use = "document",
   folderId,
   onSaved,
   onClose,
 }: {
   port: InventoryTemplatesPort;
+  use?: TemplateUse;
   folderId: string | null;
   onSaved: () => void;
   onClose: () => void;
@@ -34,8 +38,15 @@ export function InventoryTemplateCreate({
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
   const [step, setStep] = useState<"module" | "gallery">("module");
-  const [module, setModule] = useState<DocumentModule>("Quotes");
+  const [module, setModule] = useState(use === "merge" ? "Leads" : "Quotes");
   const [initial, setInitial] = useState<TemplateDefinition | null>(null);
+  const mergeModules = useWithMadeModules(MERGE_MODULES);
+  const start = (kind: "html" | "text") =>
+    isDocumentModule(module) && use === "document" ? startOf(kind, module) : mergeStartOf(kind, t);
+  const designs =
+    use === "document" && isDocumentModule(module)
+      ? DESIGNS.map((id) => ({ id, design: designOf(id, module, t) }))
+      : MERGE_DESIGNS.map((id) => ({ id, design: mergeDesignOf(id, t) }));
   return (
     <TopAlignedModal
       isOpen
@@ -68,16 +79,16 @@ export function InventoryTemplateCreate({
       ) : step === "module" ? (
         <div className="space-y-6 p-8">
           <h2 id={titleId} className="text-xl font-semibold">
-            {t("inventoryTemplates.create")}
+            {t(use === "merge" ? "inventoryTemplates.merge.create" : "inventoryTemplates.create")}
           </h2>
           <Choice
             label={t("inventoryTemplates.gallery.module")}
-            options={INVENTORY_TEMPLATE_MODULES.map((id) => ({
+            options={(use === "merge" ? mergeModules : INVENTORY_TEMPLATE_MODULES).map((id) => ({
               id,
               name: display.getModulePlural(id),
             }))}
             value={module}
-            onChange={(id) => isDocumentModule(id) && setModule(id)}
+            onChange={setModule}
           />
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onPress={onClose}>
@@ -103,11 +114,11 @@ export function InventoryTemplateCreate({
             <Button
               variant="secondary"
               className="ml-auto"
-              onPress={() => setInitial(startOf("html", module))}
+              onPress={() => setInitial(start("html"))}
             >
               {t("inventoryTemplates.gallery.addHtml")}
             </Button>
-            <Button variant="secondary" onPress={() => setInitial(startOf("text", module))}>
+            <Button variant="secondary" onPress={() => setInitial(start("text"))}>
               {t("inventoryTemplates.gallery.addText")}
             </Button>
           </header>
@@ -115,9 +126,8 @@ export function InventoryTemplateCreate({
             aria-label={t("inventoryTemplates.gallery.designs")}
             className="grid grid-cols-2 gap-8 p-10 lg:grid-cols-5"
           >
-            {DESIGNS.map((id) => {
+            {designs.map(({ id, design }) => {
               const name = t(`inventoryTemplates.gallery.${id}`);
-              const design = designOf(id, module, t);
               return (
                 <li key={id} className="text-center">
                   <button

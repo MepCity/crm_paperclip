@@ -132,6 +132,8 @@ export const inventoryTemplateTableContracts: readonly TableContract[] = [
   "inventory_template_files",
   "inventory_template_defaults",
   "inventory_template_ready",
+  // Runs of a mail merge (ADR 0052).
+  "document_merges",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */

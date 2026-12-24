@@ -1,5 +1,5 @@
 import type { OrgContext } from "@crm/core";
-import { catalogueNameOf, getAccessSnapshot } from "@crm/core/access";
+import { catalogueNameOf, getAccessSnapshot, throughChannel } from "@crm/core/access";
 import { ATTACHMENT_DOWNLOAD_HEADERS, contentDispositionAttachment } from "@crm/core/attachments";
 import { ForbiddenError, NotFoundError, parseInput } from "@crm/core/errors";
 import { InventoryTemplateStore } from "@crm/core/inventory-templates";
@@ -8,15 +8,19 @@ import {
   FIXED_FIELDS,
   INVENTORY_TEMPLATE_MODULES,
   isDocumentModule,
+  isMergeModule,
+  linkSource,
   PRODUCT_COLUMNS,
   PRODUCT_SOURCE,
+  TEMPLATE_USES,
   type TemplateDefinition,
+  type TemplateUse,
   templateDefinitionSchema,
   VARIABLE_SOURCE,
 } from "@crm/core/inventory-templates/model";
 import { writePdf } from "@crm/core/inventory-templates/pdf";
 import { imageSources, type PrintDocument } from "@crm/core/inventory-templates/print";
-import type { RecordData } from "@crm/core/records";
+import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { templateVariables } from "@crm/core/variables";
 import { z } from "zod";
 import { getRecordService } from "@/lib/records";
@@ -37,20 +41,29 @@ export const layoutOf = async (ctx: OrgContext, module: DocumentModule): Promise
   (await getRecordService(ctx).getModuleProjection(module)).layoutId;
 
 /** Every field a template of the module can name; a name that is not here is shown as an error. */
-export async function listTemplateFields(ctx: OrgContext, module: string | undefined) {
-  if (!isDocumentModule(module)) throw new NotFoundError();
+export async function listTemplateFields(
+  ctx: OrgContext,
+  module: string | undefined,
+  use: TemplateUse = "document",
+) {
+  if (!module || !(use === "merge" ? isMergeModule(module) : isDocumentModule(module)))
+    throw new NotFoundError();
   const [metadata, variables] = await Promise.all([
     getRecordService(ctx).getModule(module),
     templateVariables(ctx),
   ]);
+  const named = (source: string, { apiName, label, custom }: FieldDefinition) => ({
+    module: source,
+    name: apiName,
+    label,
+    ...(custom ? { custom: true } : {}),
+  });
   return [
-    ...metadata.fields.filter(isMergeField).map(({ apiName, label, custom }) => ({
-      module: module as string,
-      name: apiName,
-      label,
-      ...(custom ? { custom: true } : {}),
-    })),
-    ...PRODUCT_COLUMNS.map((name) => ({ module: PRODUCT_SOURCE, name, label: name })),
+    ...metadata.fields.filter(isMergeField).map((field) => named(module, field)),
+    ...(use === "merge" ? await linkedFields(ctx, module, metadata.fields) : []),
+    ...(isDocumentModule(module)
+      ? PRODUCT_COLUMNS.map((name) => ({ module: PRODUCT_SOURCE, name, label: name }))
+      : []),
     ...Object.entries(FIXED_FIELDS).flatMap(([source, names]) =>
       names.map((name) => ({ module: source, name, label: name })),
     ),
@@ -62,17 +75,52 @@ export async function listTemplateFields(ctx: OrgContext, module: string | undef
   ];
 }
 
+/** Fields of the records a record is linked to, and its owner. */
+async function linkedFields(ctx: OrgContext, module: string, fields: readonly FieldDefinition[]) {
+  const service = getRecordService(ctx);
+  const parts = await Promise.all(
+    fields.map(async (field) => {
+      const link = { module: linkSource(module, field.apiName) };
+      if (field.apiName === "Owner")
+        return ["Name", "Email"].map((name) => ({
+          ...link,
+          name,
+          label: name,
+          link: { field: field.apiName, label: field.label, module: null },
+        }));
+      const target = field.dataType === "lookup" ? field.lookup?.module : undefined;
+      if (!target) return [];
+      try {
+        return (await service.getModule(target)).fields
+          .filter(isMergeField)
+          .map(({ apiName, label, custom }) => ({
+            ...link,
+            name: apiName,
+            label,
+            ...(custom ? { custom: true } : {}),
+            link: { field: field.apiName, label: field.label, module: target as string },
+          }));
+      } catch (error) {
+        // A module this person cannot open has no fields to offer.
+        if (error instanceof NotFoundError || error instanceof ForbiddenError) return [];
+        throw error;
+      }
+    }),
+  );
+  return parts.flat();
+}
+
 /** Printing needs what the menu entry needs: the profile's "Print View" of the module. */
-async function assertPrint(ctx: OrgContext, module: DocumentModule): Promise<void> {
+export async function assertPrint(ctx: OrgContext, module: string): Promise<void> {
   const { profileKind, permissions } = await getAccessSnapshot(ctx);
   if (profileKind === "administrator") return;
   if (!(permissions.tools.printView as readonly string[]).includes(catalogueNameOf(module)))
     throw new ForbiddenError(undefined, "permission_denied");
 }
 
-async function fill(
+export async function fill(
   ctx: OrgContext,
-  module: DocumentModule,
+  module: string,
   definition: TemplateDefinition,
   record: RecordData,
 ): Promise<PrintDocument> {
@@ -80,14 +128,24 @@ async function fill(
   return fillTemplate(ctx, { module, definition, record, hasLogo });
 }
 
-async function pdfResponse(ctx: OrgContext, document: PrintDocument): Promise<Response> {
+/** Reads each picture once, however many documents show it. */
+export function templateImages(ctx: OrgContext) {
   const store = getInventoryTemplateStore(ctx);
   const images = new Map<string, { bytes: Uint8Array; mediaType: string }>();
-  for (const source of imageSources(document)) {
-    const image = await store.readImage(source);
-    if (image) images.set(source, image);
-  }
-  const bytes = await writePdf(document, images);
+  const missing = new Set<string>();
+  return async (document: PrintDocument) => {
+    for (const source of imageSources(document)) {
+      if (images.has(source) || missing.has(source)) continue;
+      const image = await store.readImage(source);
+      if (image) images.set(source, image);
+      else missing.add(source);
+    }
+    return images;
+  };
+}
+
+export async function pdfResponse(ctx: OrgContext, document: PrintDocument): Promise<Response> {
+  const bytes = await writePdf(document, await templateImages(ctx)(document));
   return new Response(new Uint8Array(bytes), {
     headers: {
       ...ATTACHMENT_DOWNLOAD_HEADERS,
@@ -128,15 +186,37 @@ export async function printPdf(ctx: OrgContext, input: unknown): Promise<Respons
   return response;
 }
 
-const previewSchema = z.object({
-  module: documentModule,
-  definition: templateDefinitionSchema,
-  recordId: recordId.nullable().default(null),
-});
+const previewSchema = z
+  .object({
+    use: z.enum(TEMPLATE_USES).default("document"),
+    module: z.string().max(100),
+    definition: templateDefinitionSchema,
+    recordId: recordId.nullable().default(null),
+  })
+  .refine(
+    ({ use, module }) => (use === "merge" ? isMergeModule(module) : isDocumentModule(module)),
+    {
+      path: ["module"],
+    },
+  );
 
 /** An unsaved template with a real record: the given one, or the newest the reader can open. */
 export async function previewTemplate(ctx: OrgContext, input: unknown) {
-  const { module, definition, recordId } = parseInput(previewSchema, input);
+  const { use, ...preview } = parseInput(previewSchema, input);
+  // A merge hands out what an export does (ADR 0052), so its preview shows the same gaps.
+  return use === "merge"
+    ? throughChannel("export", () => filledPreview(ctx, preview))
+    : filledPreview(ctx, preview);
+}
+
+async function filledPreview(
+  ctx: OrgContext,
+  {
+    module,
+    definition,
+    recordId,
+  }: { module: string; definition: TemplateDefinition; recordId: string | null },
+) {
   const service = getRecordService(ctx);
   const view = (await service.listViews(module)).find((entry) => entry.isDefault);
   const newest = view

@@ -129,6 +129,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0289_registration_notice.sql",
       "0291_inventory_templates.sql",
       "0295_forecast_splits.sql",
+      "0306_mail_merge.sql",
       "0310_field_masking.sql",
     ]);
     expect(await runMigrations(url)).toEqual({ applied: [], skipped: first.applied });

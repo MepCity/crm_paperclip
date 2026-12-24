@@ -843,6 +843,9 @@
     "maskingLimit": "Bir modülde en fazla {max} alan maskelenebilir.",
     "maskingRule": "Şunların kurallarında kullanılıyor: {uses}.",
     "maskingCopy": "Dönüştürme bu değeri {module}.{field} alanına kopyalıyor. O alanı da aynı profiller için maskeleyin ya da dönüştürme eşlemesinden çıkarın.",
-    "maskingChanged": "Bu ayarları başka biri değiştirdi. Sayfayı yenileyin."
+    "maskingChanged": "Bu ayarları başka biri değiştirdi. Sayfayı yenileyin.",
+    "mergeGone": "Bu belge artık yok. Yeniden oluşturun.",
+    "mergesPending": "Diğer belgeleriniz hâlâ hazırlanıyor. Biri bitene kadar bekleyin.",
+    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir."
   }
 }

@@ -1,4 +1,4 @@
-import { getOrganizationCompanyDetails, type OrgContext } from "@crm/core";
+import { getOrganizationCompanyDetails, listMembers, type OrgContext } from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { type FormatOptions, formatCurrency, formatDate, formatNumber } from "@crm/core/format";
@@ -10,7 +10,10 @@ import {
   type DocumentModule,
   FIXED_FIELDS,
   fieldsOf,
+  isDocumentModule,
   type LeafBlock,
+  linkOf,
+  linkSource,
   ORGANIZATION_SOURCE,
   PAGE_SOURCE,
   PRODUCT_COLUMNS,
@@ -31,7 +34,7 @@ import {
   type PrintLeaf,
 } from "@crm/core/inventory-templates/print";
 import { escapeHtml, type MergeValues, mergeHtml, mergeToken } from "@crm/core/mail/merge";
-import type { RecordData } from "@crm/core/records";
+import type { ModuleMetadata, RecordData } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import type { LineItemTotals } from "@crm/core/records/line-items";
 import { DISCOUNT_FIRST_FIELDS } from "@/components/records/line-items/line-item-model";
@@ -46,6 +49,7 @@ import {
   COLUMN_TITLES,
   fixedLabel,
   LEFT_COLUMNS,
+  OWNER_SOURCE,
   TOTAL_LABELS,
 } from "@/modules/inventory-templates/labels";
 import { recordTexts, senderTexts, templateRecord, variableTexts } from "@/server/mail/templates";
@@ -119,6 +123,72 @@ const usesColumn = (definition: TemplateDefinition, column: ProductColumn): bool
       )
     : fieldsOf(definition).has(`${PRODUCT_SOURCE}.${column}`);
 
+interface LinkedRecord {
+  /** Null for a person. */
+  metadata: ModuleMetadata | null;
+  module: string;
+  texts: ReadonlyMap<string, string>;
+}
+
+/**
+ * The records behind `Module__Lookup` sources, as the reader sees them. One that the reader cannot
+ * open leaves its fields empty, although the lookup itself shows its name.
+ */
+async function linkedRecords(
+  ctx: OrgContext,
+  module: string,
+  metadata: ModuleMetadata,
+  record: RecordData,
+  used: ReadonlySet<string>,
+  format: FormatOptions,
+): Promise<ReadonlyMap<string, LinkedRecord>> {
+  const service = getRecordService(ctx);
+  const names = new Set(
+    [...used].flatMap((path) => linkOf(module, path.split(".")[0] ?? "") ?? []),
+  );
+  const found = new Map<string, LinkedRecord>();
+  for (const name of names) {
+    const field = metadata.fields.find(({ apiName }) => apiName === name);
+    const value = record.fields[name];
+    if (!field) continue;
+    if (field.dataType === "ownerlookup") {
+      const person = (await listMembers(ctx)).find(({ userId }) => userId === value);
+      found.set(name, {
+        metadata: null,
+        module: SENDER_SOURCE,
+        texts: new Map([
+          ["Name", person?.name ?? ""],
+          ["Email", person?.email ?? ""],
+        ]),
+      });
+      continue;
+    }
+    const target = field.lookup?.module;
+    if (field.dataType !== "lookup" || !target) continue;
+    try {
+      const linked = await service.getModule(target);
+      const id = typeof value === "object" && value && "id" in value ? value.id : null;
+      const source = `${linkSource(module, name)}.`;
+      const wanted = new Set(
+        [...used].flatMap((path) =>
+          path.startsWith(source) ? [`${target}.${path.slice(source.length)}`] : [],
+        ),
+      );
+      found.set(name, {
+        metadata: linked,
+        module: target,
+        texts:
+          typeof id === "string"
+            ? await recordTexts(ctx, target, await service.get(target, id), wanted, format)
+            : new Map(),
+      });
+    } catch (error) {
+      if (!(error instanceof NotFoundError || error instanceof ForbiddenError)) throw error;
+    }
+  }
+  return found;
+}
+
 /** Rooms of the columns in pixels, from the longest text in each; names and texts share the rest. */
 function columnWidths(
   columns: readonly { field: ProductColumn; title: string }[],
@@ -150,7 +220,7 @@ export async function fillTemplate(
     record,
     hasLogo,
   }: {
-    module: DocumentModule;
+    module: string;
     definition: TemplateDefinition;
     record: RecordData;
     hasLogo: boolean;
@@ -166,20 +236,24 @@ export async function fillTemplate(
     renamedModules(fixtureCustomizationPort().moduleNames(ctx.orgId)),
     translations,
   );
-  const { items, number: numberField } = DOCUMENT_MODULES[module];
+  /** What only a quote, order or invoice has. */
+  const parts = isDocumentModule(module) ? DOCUMENT_MODULES[module] : null;
   const { fields } = await templateRecord(ctx, module, record);
-  const stored = fields[items] as unknown;
+  const stored: unknown = parts ? fields[parts.items] : null;
   const lines: readonly Line[] = Array.isArray(stored) ? stored : [];
   const used = fieldsOf(definition);
   const uses = (source: string) => [...used].some((path) => path.startsWith(`${source}.`));
 
-  const [metadata, texts, company, sender, variables, codes] = await Promise.all([
-    getRecordService(ctx).getModule(module),
+  const metadata = await getRecordService(ctx).getModule(module);
+  const [links, texts, company, sender, variables, codes] = await Promise.all([
+    linkedRecords(ctx, module, metadata, record, used, format),
     recordTexts(ctx, module, record, used, format),
     uses(ORGANIZATION_SOURCE) ? getOrganizationCompanyDetails(ctx) : null,
     uses(SENDER_SOURCE) ? senderTexts(ctx) : null,
     variableTexts(ctx, used, format),
-    usesColumn(definition, "Product_Code") ? productCodes(ctx, lines) : new Map<string, string>(),
+    parts && usesColumn(definition, "Product_Code")
+      ? productCodes(ctx, lines)
+      : new Map<string, string>(),
   ]);
   const shown = new Map(metadata.fields.map((field) => [field.apiName, field]));
 
@@ -236,11 +310,18 @@ export async function fillTemplate(
     Email: company?.email,
     Website: company?.website,
   };
-  const heading = t(HEADINGS[module], { number: String(fields[numberField] ?? record.id) });
+  const singular = display.getModuleSingular(module, metadata.singularLabel);
+  const heading = isDocumentModule(module)
+    ? t(HEADINGS[module], {
+        number: String(fields[DOCUMENT_MODULES[module].number] ?? record.id),
+      })
+    : recordName(module, record, "") || singular;
   /** Only the header and the footer are written page by page. */
   let hasPages = false;
   const values: MergeValues = (source, field) => {
     if (source === module) return texts.get(field) ?? "";
+    const link = linkOf(module, source);
+    if (link) return links.get(link)?.texts.get(field) ?? "";
     if (source === ORGANIZATION_SOURCE) return organization[field] ?? "";
     if (source === DOCUMENT_SOURCE)
       return field === "Title"
@@ -264,7 +345,8 @@ export async function fillTemplate(
   const isRow = (text: string) => text.includes(`\${${PRODUCT_SOURCE}.`);
   /** The same row for every product, each naming its own line, so values are filled in one pass. */
   const perLine = (row: string, join = "") => {
-    if (!isRow(row)) return row;
+    // "Products" is a module of its own where there are no product lines.
+    if (!parts || !isRow(row)) return row;
     if (row.length * lines.length > TEXT_MAX) {
       const message = t("inventoryTemplates.tooLong");
       throw new ValidationError({ definition: [message] }, message, "limit");
@@ -278,7 +360,7 @@ export async function fillTemplate(
   const rows = (html: string) => merged(changeRows(html, (row) => perLine(row)));
 
   const labelOf = (field: string) => {
-    const key = LABELS[field];
+    const key = parts ? LABELS[field] : undefined;
     const known = shown.get(field);
     if (key) return display.getFieldText(module, field, key);
     return known ? display.getFieldLabel(module, known) : field;
@@ -289,9 +371,17 @@ export async function fillTemplate(
     const [source = "", field = ""] = block.field.split(".");
     // Hidden from the reader or deleted: nothing says that the field is there.
     if (source === module && !shown.has(field)) return [];
+    const link = links.get(linkOf(module, source) ?? "");
+    const target = link?.metadata?.fields.find(({ apiName }) => apiName === field);
+    if (linkOf(module, source) && !(target || (link && !link.metadata))) return [];
     const value = values(source, field) ?? "";
     if (!value && !block.keepEmpty) return [];
-    const own = source === module ? labelOf(field) : fixedLabel(t, source, field);
+    const own =
+      source === module
+        ? labelOf(field)
+        : link && target
+          ? display.getFieldLabel(link.module, target)
+          : fixedLabel(t, link ? OWNER_SOURCE : source, field);
     return [
       {
         type: "field",
@@ -340,7 +430,7 @@ export async function fillTemplate(
 
   function totals(block: BlockOf<"totals">): PrintLeaf[] {
     const { align, background, space, width } = block;
-    const order: readonly TotalRow[] = DISCOUNT_FIRST_FIELDS.includes(items)
+    const order: readonly TotalRow[] = DISCOUNT_FIRST_FIELDS.includes(parts?.items ?? "")
       ? ["Sub_Total", "Discount", "Tax", "Adjustment", "Grand_Total"]
       : ["Sub_Total", "Tax", "Discount", "Adjustment", "Grand_Total"];
     const rows = order.flatMap((row) => {
@@ -462,9 +552,7 @@ export async function fillTemplate(
   };
 
   const document = {
-    title: `${display.getModuleSingular(module, metadata.singularLabel)} - ${
-      recordName(module, record, "") || heading
-    }`,
+    title: `${singular} - ${recordName(module, record, "") || heading}`,
     language,
     page: definition.page,
     headerOn: "all",

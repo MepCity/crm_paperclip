@@ -1,6 +1,7 @@
 "use client";
 
 import { NotFoundError } from "@crm/core/errors";
+import { isMergeModule } from "@crm/core/inventory-templates/model";
 import type {
   FieldDefinition,
   ListQuery,
@@ -107,6 +108,7 @@ import {
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
 import { RecordLinks } from "@/modules/custom-actions/record-links";
+import { MergeDialog } from "@/modules/document-merges/merge-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
@@ -240,6 +242,7 @@ export function RecordDetailScreen({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
   const [headerDialog, setHeaderDialog] = useState<((close: () => void) => ReactNode) | null>(null);
   const [headerConfirmBusy, setHeaderConfirmBusy] = useState(false);
@@ -635,7 +638,7 @@ export function RecordDetailScreen({
     ...(canChangeOwner ? [] : ["change-owner"]),
     ...(canConvert ? [] : ["convert"]),
     ...(canMerge ? [] : ["find-merge-duplicates"]),
-    ...(canPrint ? [] : ["print-preview", "export-pdf", "share"]),
+    ...(canPrint ? [] : ["print-preview", "export-pdf", "share", "mail-merge"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
     ...(canSendEmail ? [] : ["send-email"]),
     ...(permissions?.modules.Projects?.create === false
@@ -1083,6 +1086,15 @@ export function RecordDetailScreen({
           onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
         />
       ) : null}
+      {mergeOpen ? (
+        <MergeDialog
+          orgSlug={orgSlug}
+          module={moduleApiName}
+          recordIds={[recordId]}
+          recipient={recordRecipient(displayRecord.fields)}
+          onClose={() => setMergeOpen(false)}
+        />
+      ) : null}
       <DesignedRecordFrame
         canvas={canvas}
         header={
@@ -1182,6 +1194,9 @@ export function RecordDetailScreen({
                   ...item,
                   label: recordLabel(item.label),
                   ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
+                  ...(item.id === "mail-merge" && isMergeModule(moduleApiName)
+                    ? { laterModule: undefined, onAction: () => setMergeOpen(true) }
+                    : {}),
                 })),
               }))
               .concat(

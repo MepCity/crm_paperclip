@@ -5,6 +5,7 @@ import { listAudit } from "@crm/core/audit-log";
 import { setClientCodeEnabled } from "@crm/core/client-code";
 import { outgoingFields } from "@crm/core/compliance";
 import type { ReportInput } from "@crm/core/definitions";
+import { DEFAULT_PAGE } from "@crm/core/inventory-templates/model";
 import { mergeToken } from "@crm/core/mail/merge";
 import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { type MaskingInput, NO_MASKING } from "@crm/core/masking/model";
@@ -22,6 +23,7 @@ import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { customLinks } from "./custom-actions/service";
 import { backups } from "./data-admin/backups";
 import { answerQuery } from "./developer/queries";
+import { fillTemplate } from "./inventory-templates/fill";
 import { recordTexts } from "./mail/templates";
 
 // Every way the application hands out the values of a record, asked by a person who may see the
@@ -281,6 +283,38 @@ const PATHS: [string, "page" | "open" | "closed", (who: Person) => Promise<strin
           DEFAULT_FORMAT,
         ).then((texts) => [...texts]),
       ),
+  ],
+  [
+    "a document or letter, with fields of a linked record",
+    "closed",
+    async ({ ctx }) => {
+      const records = getRecordService(owner.ctx);
+      const account = await records.create("Accounts", {
+        ...{ Account_Name: "Maskeli AŞ", Phone: PHONE, Annual_Revenue: REVENUE },
+        Owner: ctx.userId,
+      });
+      const { id: contact } = await records.create("Contacts", {
+        ...{ Last_Name: "Maskelioğlu", Phone: PHONE, Owner: ctx.userId },
+        // An address belongs to one contact only.
+        Email: `${ctx.userId}.${EMAIL}`,
+        Account_Name: { module: "Accounts", id: account.id },
+      });
+      const html = ["Last_Name", "Phone", "Email"]
+        .map((name) => mergeToken("Contacts", name))
+        .concat(mergeToken("Contacts__Account_Name", "Phone"))
+        .join("|");
+      const document = await throughChannel("export", async () =>
+        fillTemplate(ctx, {
+          module: "Contacts",
+          record: await getRecordService(ctx).get("Contacts", contact),
+          definition: { kind: "html", page: DEFAULT_PAGE, numbers: false, html },
+          hasLogo: false,
+        }),
+      );
+      await records.delete("Contacts", [contact]);
+      await records.delete("Accounts", [account.id]);
+      return JSON.stringify(document);
+    },
   ],
   [
     "a webhook",

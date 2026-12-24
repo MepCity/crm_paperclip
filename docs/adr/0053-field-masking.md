@@ -56,7 +56,7 @@ profiles.
 | API, bulk, queries, feeds for programs | exit "API" | exit "API" |
 | Client scripts, functions, custom links, webhooks | exit "other services" | same |
 | Exports and files | exit "Exports" | exit "Exports" |
-| E-mail and document templates | mask | mask, unless switched off |
+| E-mail and document templates, mail merge | mask | mask, unless switched off |
 | Texts of rules, notifications, tasks, circuits | mask or absent | mask |
 | Approval and review card | mask | mask |
 | Portals (customers and partners), whatever the visitor | mask | – |

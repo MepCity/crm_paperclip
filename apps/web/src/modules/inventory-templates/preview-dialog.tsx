@@ -1,6 +1,6 @@
 "use client";
 
-import type { DocumentModule, TemplateDefinition } from "@crm/core/inventory-templates/model";
+import type { TemplateDefinition } from "@crm/core/inventory-templates/model";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -23,7 +23,7 @@ export function InventoryPreviewDialog({
   onClose,
 }: {
   port: InventoryTemplatesPort;
-  module: DocumentModule;
+  module: string;
   definition: TemplateDefinition;
   onClose: () => void;
 }) {
