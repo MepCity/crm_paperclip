@@ -227,7 +227,11 @@ const settingsAfter = (settings: ListSettings = {}, change: SettingsChange<ListS
   ) as ListSettings;
 
 /** Sends one change at a time, so the last one stays; what gathers meanwhile goes as one. */
-function inTurn<T extends object>(send: (change: T) => Promise<unknown>, onFailed: () => void) {
+function inTurn<T extends object>(
+  send: (change: T) => Promise<unknown>,
+  onFailed: () => void,
+  onStored: () => void,
+) {
   let waiting: T | undefined;
   let last: Promise<void> = Promise.resolve();
   return (change: T) => {
@@ -237,7 +241,12 @@ function inTurn<T extends object>(send: (change: T) => Promise<unknown>, onFaile
     last = last.then(async () => {
       const next = waiting as T;
       waiting = undefined;
-      await send(next).catch(onFailed);
+      try {
+        await send(next);
+        if (!waiting) onStored();
+      } catch {
+        onFailed();
+      }
     });
   };
 }
@@ -251,7 +260,10 @@ export function useListSettings(module: ModuleApiName, viewId: string) {
   const { changeViewState, changeModuleViews } = useClientRecordService();
   const queryClient = useQueryClient();
   const views = useViews(module).data;
-  const settings = (views?.find(({ id }) => id === viewId) ?? views?.[0])?.settings ?? NO_SETTINGS;
+  const own = views?.find(({ id }) => id === viewId)?.settings;
+  const any = views?.[0]?.settings;
+  // Without a view, or for one that is not listed, only what holds for the module counts.
+  const settings = useMemo(() => own ?? ofModuleOnly(any), [own, any]);
   const change = useMemo(() => {
     const key = apiKeys.views(orgSlug, module);
     const withPatch =
@@ -263,20 +275,37 @@ export function useListSettings(module: ModuleApiName, viewId: string) {
             : view,
         );
     const reload = () => void queryClient.invalidateQueries({ queryKey: key });
+    // An answer on its way was read before the change: it is dropped, and asked for again after.
+    let dropped = false;
+    const dropAnswer = () => {
+      if (!queryClient.getQueryData(key) || !queryClient.isFetching({ queryKey: key, exact: true }))
+        return;
+      dropped = true;
+      void queryClient.cancelQueries({ queryKey: key, exact: true });
+    };
+    const stored = () => {
+      if (!dropped) return;
+      dropped = false;
+      reload();
+    };
     const sendView = inTurn<SettingsChange<ViewListSettings>>(
       async (patch) => changeViewState?.(module, viewId, { settings: patch }),
       reload,
+      stored,
     );
     const sendModule = inTurn<SettingsChange<ModuleListSettings>>(
       async (patch) => changeModuleViews?.(module, { settings: patch }),
       reload,
+      stored,
     );
     return {
       ofView(patch: SettingsChange<ViewListSettings>) {
+        dropAnswer();
         queryClient.setQueryData(key, withPatch(patch, viewId));
         sendView(patch);
       },
       ofModule(patch: SettingsChange<ModuleListSettings>) {
+        dropAnswer();
         queryClient.setQueryData(key, withPatch(patch));
         // The page size counts for the lists of the other modules too.
         if (patch.perPage !== undefined)
@@ -293,7 +322,11 @@ export function useListSettings(module: ModuleApiName, viewId: string) {
   }, [orgSlug, module, viewId, queryClient, changeViewState, changeModuleViews]);
   return { settings, change };
 }
-const NO_SETTINGS: ListSettings = {};
+const ofModuleOnly = ({ presentation, filterOpen, perPage }: ListSettings = {}): ListSettings => ({
+  ...(presentation === undefined ? {} : { presentation }),
+  ...(filterOpen === undefined ? {} : { filterOpen }),
+  ...(perPage === undefined ? {} : { perPage }),
+});
 
 export function useRecordList(
   module: ModuleApiName,
