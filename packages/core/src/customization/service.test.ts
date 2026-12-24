@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
+import { ConflictError, ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
@@ -422,5 +422,21 @@ describe("admin customization commands", () => {
       (results.find((result) => result.status === "rejected") as PromiseRejectedResult).reason,
     ).toBeInstanceOf(SchemaStaleError);
     expect(t.audit()).toHaveLength(1);
+  });
+
+  it("knows a conflict that the storage of another bundle reports", async () => {
+    const t = setup();
+    // The same class loaded twice: equal in name and code, not in identity.
+    const foreign = Object.assign(new ConflictError("Changed"), {
+      name: "CustomizationConflictError",
+    });
+    t.metadata.applyPatch = () => Promise.reject(foreign);
+    await expect(t.execute({ type: "field.create", field: scalarField })).rejects.toBeInstanceOf(
+      SchemaStaleError,
+    );
+    t.metadata.applyPatch = () => Promise.reject(new ConflictError("Another reason"));
+    await expect(t.execute({ type: "field.create", field: scalarField })).rejects.toThrow(
+      "Another reason",
+    );
   });
 });
