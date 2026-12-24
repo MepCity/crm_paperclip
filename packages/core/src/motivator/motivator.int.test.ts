@@ -8,7 +8,9 @@ import {
   createRole,
   listProfiles,
   listRoles,
+  previewHierarchy,
   putFieldPermissions,
+  saveHierarchy,
   setMemberAccess,
   updateProfile,
 } from "../access";
@@ -565,4 +567,29 @@ describe("channels for a big screen", () => {
     expect(await service.removeChannel(admin, id)).toBe("Hall");
     await expect(service.channel(admin, id)).rejects.toMatchObject({ code: "not_found" });
   });
+});
+
+it("counts for a role whoever is below its people in the chosen hierarchy", async () => {
+  const { admin, boss, one, two, rep, deal, service } = await setup();
+  await deal(one, 100);
+  await deal(two, 10);
+  await deal(boss, 1);
+  const manager = (await listRoles(admin)).find(({ name }) => name === "Manager")?.id;
+  const kpi = await service.saveKpi(admin, null, WON);
+  await service.saveTarget(
+    admin,
+    null,
+    target(kpi, [
+      { node: `role:${manager}`, amount: 1000 },
+      { node: `role:${rep.id}`, amount: 1000 },
+    ]),
+  );
+  const achieved = async (ctx: OrgContext) =>
+    (await service.home(ctx)).targets.flatMap(({ rows }) => rows.map((row) => row.achieved));
+  expect(await achieved(admin)).toEqual([111, 110]);
+  await setMemberAccess(admin, { userId: boss.userId, reportsTo: one.userId });
+  await setMemberAccess(admin, { userId: two.userId, reportsTo: boss.userId });
+  const reporting = { kind: "reporting", unmanaged: "administrators" } as const;
+  await saveHierarchy(admin, reporting, (await previewHierarchy(admin, reporting)).version);
+  expect(await achieved(admin)).toEqual([11, 111]);
 });

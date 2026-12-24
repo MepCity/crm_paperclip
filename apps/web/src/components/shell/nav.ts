@@ -447,6 +447,7 @@ export const settingsNav: readonly NavLink[] = [
       `/crm/${slug}/settings/fiscal-year`,
       `/crm/${slug}/settings/business-hours`,
       `/crm/${slug}/settings/holidays`,
+      `/crm/${slug}/settings/hierarchy`,
     ],
     match: "exact",
     group: "General",

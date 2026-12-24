@@ -42,6 +42,7 @@ const TAB_PATHS: Readonly<Record<string, string>> = {
   "Business hours": "business-hours",
   Holidays: "holidays",
   Currencies: "currencies",
+  "Hierarchy Preference": "hierarchy",
 };
 
 export function CompanyDetailsScreen({

@@ -249,3 +249,32 @@ test("a user manager is offered only what they may give, to whom they may give i
     await user.keyboard("{Escape}");
   }
 });
+
+test("offers the manager of today for the reports of a removed user", async () => {
+  const user = userEvent.setup();
+  const cem: UserRow = { ...bea, userId: "cem", name: "Cem Member" };
+  const managed = (reportsTo: string | null): UserAccessInfo => ({
+    ...access,
+    reporting: true,
+    byUser: {
+      ...access.byUser,
+      bea: { profileId: "p-std", roleId: "r-mgr", isOwner: false, reportsTo },
+      cem: { profileId: "p-std", roleId: "r-mgr", isOwner: false, reportsTo: "bea" },
+    },
+  });
+  const props = {
+    ...{ orgSlug: "acme", users: [ada, bea, cem], currentUserId: "ada", canManage: true },
+    ...{ groupsByUser: {}, localization, inviteAction: vi.fn(), onChangeRole: vi.fn() },
+    onRemove: vi.fn(),
+  };
+  const view = render(<UsersScreen {...props} access={managed(null)} />);
+  await user.click(screen.getByRole("button", { name: /Bea Member/ }));
+  await user.click(screen.getByRole("button", { name: "Edit user" }));
+  // The page is read again after another manager was chosen.
+  view.rerender(<UsersScreen {...props} access={managed("ada")} />);
+  await user.click(screen.getByRole("button", { name: "Remove Bea Member" }));
+  expect(screen.getByRole("combobox", { name: /1 person reports to this user/ })).toHaveProperty(
+    "value",
+    "ada",
+  );
+});

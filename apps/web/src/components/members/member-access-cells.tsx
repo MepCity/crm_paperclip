@@ -13,10 +13,19 @@ export type MemberAccessInfo = {
   orgSlug: string;
   profiles: readonly { id: string; name: string }[];
   roles: readonly { id: string; name: string }[];
-  byUser: Readonly<Record<string, { profileId: string; roleId: string; isOwner: boolean }>>;
+  byUser: Readonly<
+    Record<
+      string,
+      { profileId: string; roleId: string; isOwner: boolean; reportsTo?: string | null }
+    >
+  >;
+  /** Whether managers decide who is below whom; only then a manager is shown and chosen here. */
+  reporting?: boolean;
   /** What a viewer who is no administrator may hand out and whom they may change. */
   grantable?: GrantableAccess;
 };
+
+const NOBODY = "nobody";
 
 /** The choices of a picker: what may be handed out, and what the person has now. */
 function choices<T extends { id: string }>(
@@ -34,21 +43,25 @@ export function MemberAccessPickers({
   name,
   report,
   showLabels = false,
+  managers,
 }: {
   access: MemberAccessInfo;
   userId: string;
   name: string;
   report: (message: string | null) => void;
   showLabels?: boolean;
+  /** Everybody the member can report to; without it the manager is not offered. */
+  managers?: readonly { id: string; name: string }[];
 }) {
   const router = useRouter();
   const t = useUiTranslations();
   const current = access.byUser[userId];
   const [profileId, setProfileId] = useState(current?.profileId ?? "");
   const [roleId, setRoleId] = useState(current?.roleId ?? "");
+  const [reportsTo, setReportsTo] = useState(current?.reportsTo ?? NOBODY);
   const locked = current?.isOwner ?? false;
 
-  async function change(next: { profileId?: string; roleId?: string }) {
+  async function change(next: { profileId?: string; roleId?: string; reportsTo?: string | null }) {
     report(null);
     try {
       await createAccessClient(access.orgSlug).setMemberAccess(userId, next);
@@ -57,6 +70,7 @@ export function MemberAccessPickers({
       report(errorText(error, t));
       setProfileId(current?.profileId ?? "");
       setRoleId(current?.roleId ?? "");
+      setReportsTo(current?.reportsTo ?? NOBODY);
     }
   }
 
@@ -102,6 +116,27 @@ export function MemberAccessPickers({
           {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
         </Select>
       </div>
+      {access.reporting && managers ? (
+        <div className="flex flex-col gap-1">
+          {showLabels ? (
+            <span aria-hidden="true" className="text-sm text-text-muted">
+              {t("access.users.reportsTo")}
+            </span>
+          ) : null}
+          <Select
+            label={t("access.users.reportsToOf", { name })}
+            hideLabel
+            items={[{ id: NOBODY, name: t("access.users.nobody") }, ...managers]}
+            selectedKey={reportsTo}
+            onSelectionChange={(key) => {
+              setReportsTo(String(key));
+              void change({ reportsTo: key === NOBODY ? null : String(key) });
+            }}
+          >
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+        </div>
+      ) : null}
     </>
   );
 }
