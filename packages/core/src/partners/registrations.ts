@@ -11,6 +11,8 @@ import {
   ValidationError,
 } from "../errors";
 import { NotificationService } from "../notifications";
+import { createFixtureContactReader } from "../portals/contacts";
+import { portalGroupOf } from "../portals/group";
 import { buildPortalMail, type PortalMailer } from "../portals/mail";
 import type { FieldDefinition, RecordData, RecordInput } from "../records/contract";
 import { createFixtureRecordService, type FixtureRecordService } from "../records/fixture";
@@ -18,8 +20,10 @@ import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection
 import {
   DEAL_REGISTRATIONS,
   linkedId,
+  PARTNER_COMPANIES,
   PARTNER_CONTACT_FIELD,
   PARTNER_CONTACTS,
+  PARTNER_FIELD,
   REJECT_REASONS,
   type RejectReason,
 } from "../records/partners";
@@ -133,13 +137,13 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
   const mayDecide = async (ctx: OrgContext) =>
     (await adminPermitted(ctx, "managePartners", getAccessSnapshot)) ||
     (await settingsOf(ctx)).reviewers.includes(ctx.userId);
-  /** A registration the person can open; what they may not read is not there for them. */
-  const waiting = async (ctx: OrgContext, id: string): Promise<RecordData> => {
-    await deps.reader(ctx).get(DEAL_REGISTRATIONS, id);
+  /** A registration the person can open; `shown` is it without what they may not read. */
+  const waiting = async (ctx: OrgContext, id: string) => {
+    const shown = await deps.reader(ctx).get(DEAL_REGISTRATIONS, id);
     if (!(await mayDecide(ctx))) throw new ForbiddenError(undefined, "permission_denied");
     const record = await plain(ctx).get(DEAL_REGISTRATIONS, id);
     if (record.fields.Status !== "Under Review") throw decided();
-    return record;
+    return { record, shown };
   };
   const decided = () =>
     new ConflictError(
@@ -162,9 +166,10 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
   async function tellPartner(ctx: OrgContext, registration: RecordData) {
     const contact = linkedId(registration.fields[PARTNER_CONTACT_FIELD], PARTNER_CONTACTS);
     if (!contact) return;
-    const [login] = await withOrg(ctx, async (tx) =>
-      rowsOf(
-        await tx.execute(sql`SELECT identities.email, portals.name, portals.slug,
+    const company = linkedId(registration.fields[PARTNER_FIELD], PARTNER_COMPANIES);
+    const login = await withOrg(ctx, async (tx) => {
+      const [row] = rowsOf(
+        await tx.execute(sql`SELECT identities.email, portals.id, portals.name, portals.slug,
               portals.default_language
             FROM portal_identities identities
             JOIN portals ON portals.organization_id = identities.organization_id
@@ -173,8 +178,22 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
               AND identities.record_module = ${PARTNER_CONTACTS}
               AND identities.record_id = ${contact} AND identities.status = 'active'
               AND portals.status = 'active'`),
-      ),
-    );
+      );
+      if (!row) return null;
+      // Only who can still open the registration in the portal hears of it.
+      const group = await portalGroupOf(
+        tx,
+        {
+          organizationId: ctx.orgId,
+          portalId: String(row.id),
+          recordModule: PARTNER_CONTACTS,
+          recordId: contact,
+          userTypeId: null,
+        },
+        createFixtureContactReader(fixtureSchemaCoordinator()),
+      );
+      return group?.contact.companyId === company ? row : null;
+    });
     const from = login ? await deps.mailer.resolveSender(ctx.orgId) : null;
     if (!login || !from) return;
     await deps.mailer.deliver(ctx.orgId, {
@@ -245,13 +264,14 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
      * nothing is left to decide.
      */
     async review(ctx: OrgContext, id: string): Promise<RegistrationReview | null> {
-      let registration: RecordData;
+      let found: Awaited<ReturnType<typeof waiting>>;
       try {
-        registration = await waiting(ctx, id);
+        found = await waiting(ctx, id);
       } catch (error) {
         if (isAppError(error)) return null;
         throw error;
       }
+      const { record: registration, shown } = found;
       const settings = await settingsOf(ctx);
       const service = plain(ctx);
       const rows = Object.fromEntries(
@@ -286,7 +306,7 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
       const conflicts = seen.flat();
       return {
         seen: String(registration.fields.Modified_Time ?? ""),
-        customer: String(registration.fields.Customer_Company ?? ""),
+        customer: String(shown.fields.Customer_Company ?? ""),
         existing: registration.fields.Customer_Type === "Existing Customer",
         conflicts,
         concealed: all.length - conflicts.length,
@@ -312,7 +332,7 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
 
     /** Approves a registration into a deal of the partner, or rejects it with a reason. */
     async decide(ctx: OrgContext, id: string, decision: RegistrationDecision): Promise<void> {
-      const registration = await waiting(ctx, id);
+      const { record: registration } = await waiting(ctx, id);
       if (String(registration.fields.Modified_Time ?? "") !== decision.seen)
         throw new ConflictError(
           errorText(

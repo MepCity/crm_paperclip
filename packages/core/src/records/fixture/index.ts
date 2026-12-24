@@ -238,6 +238,7 @@ import {
   withLiveLinks,
 } from "./multi-lookups";
 import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
+import { inheritedPartner } from "./partners/rules";
 import { settleProjects, settleSchedule } from "./projects/settle";
 import {
   DEFAULT_LIST_SORT,
@@ -3560,8 +3561,13 @@ export function createFixtureRecordService(
         ...leadConvertMapping[module],
         ...bundleFor("Leads").conversionMapping?.[module],
       };
+      const partner = inheritedPartner(lead.fields, bundle.metadata, hookContext);
       for (const [to, from] of Object.entries(mapping)) {
         if (!from) continue;
+        if ((to === PARTNER_FIELD || to === PARTNER_CONTACT_FIELD) && from === to) {
+          if (partner[to] != null) defaults[to] = partner[to];
+          continue;
+        }
         const value = liveLinks("Leads", lead.fields)[from];
         if (value != null && bundle.metadata.fields.some((field) => field.apiName === to))
           defaults[to] = value;
@@ -3929,9 +3935,18 @@ export function createFixtureRecordService(
             ),
           );
         assertWritable(DEAL_REGISTRATIONS, before, "update", {});
-        const partner = {
-          [PARTNER_FIELD]: copy(before.fields[PARTNER_FIELD] ?? null),
-          [PARTNER_CONTACT_FIELD]: copy(before.fields[PARTNER_CONTACT_FIELD] ?? null),
+        // An amount means nothing without its currency.
+        const currency = recordCurrency(
+          resolveRead(DEAL_REGISTRATIONS, before, clock(), false).fields,
+        );
+        const inherited = (module: string): Record<string, FieldValue> => {
+          const bundle = bundleFor(module);
+          return copy({
+            ...inheritedPartner(before.fields, bundle.metadata, hookContext),
+            ...(currency && currencyBefore(bundle)[CURRENCY_FIELD]
+              ? { [CURRENCY_FIELD]: currency }
+              : {}),
+          });
         };
         const insert = (module: string, input: RecordInput) => {
           const { id: made } = insertRecord(module, input as Record<string, FieldValue>);
@@ -3944,7 +3959,7 @@ export function createFixtureRecordService(
         let dealRef: ReturnType<typeof insert> | null = null;
         if (approved && deal) {
           if ("create" in verdict.account)
-            accountRef = insert("Accounts", { ...account, ...copy(partner) });
+            accountRef = insert("Accounts", { ...account, ...inherited("Accounts") });
           else {
             const found = recordFor("Accounts", verdict.account.id);
             accountRef = {
@@ -3953,7 +3968,11 @@ export function createFixtureRecordService(
               name: String(found.fields.Account_Name ?? ""),
             };
           }
-          dealRef = insert("Deals", { ...deal, ...copy(partner), Account_Name: accountRef });
+          dealRef = insert("Deals", {
+            ...deal,
+            ...inherited("Deals"),
+            Account_Name: accountRef,
+          });
         }
         const stamp = clock().toISOString();
         const record: RecordData = {

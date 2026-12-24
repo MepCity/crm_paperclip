@@ -3,6 +3,7 @@ import { NotificationService } from "../notifications";
 import type { PortalMail } from "../portals/mail";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
+import { CurrencyService } from "../records/fixture/currency-service";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import { DEFAULT_REGISTRATION_SETTINGS } from "./registration-model";
@@ -219,5 +220,127 @@ describe("registered deals", () => {
         reason: "Other",
       }),
     ).rejects.toMatchObject({ code: "permission_denied" });
+  });
+
+  it("decides although the partner contact went to another company or is gone", async () => {
+    const { admin, records, registrations, register, get, company, contact, mails } = await setup();
+    const other = (
+      await records.create("Partner_Companies", {
+        Partner_Company_Name: "East",
+        Partner_Status: "Qualified",
+        Email: "east@example.test",
+      })
+    ).id;
+    const approve = async (id: string) => {
+      const seen = (await registrations.review(admin, id))?.seen ?? "";
+      await registrations.decide(admin, id, { approve: true, accountId: null, comment: "", seen });
+      const { Registered_Deal } = await get("Deal_Registrations", id);
+      return get("Deals", (Registered_Deal as { id: string }).id);
+    };
+    const [moved, gone] = [await register(), await register()];
+    await records.update("Partner_Contacts", contact, {
+      Partner_Company: { module: "Partner_Companies", id: other },
+    });
+    expect(await approve(moved.id)).toMatchObject({
+      Partner_Company: { id: company },
+      Partner_Contact: null,
+    });
+    await records.delete("Partner_Contacts", [contact]);
+    expect(await approve(gone.id)).toMatchObject({
+      Partner_Company: { id: company },
+      Partner_Contact: null,
+    });
+    expect(mails).toEqual([]);
+  });
+
+  it("lets records of a contact that moved be saved and converted", async () => {
+    const { records, get, company, contact } = await setup();
+    const partner = {
+      Partner_Company: { module: "Partner_Companies", id: company },
+      Partner_Contact: { module: "Partner_Contacts", id: contact },
+    };
+    const lead = (await records.create("Leads", { Last_Name: "L", Company: "C", ...partner })).id;
+    const other = (
+      await records.create("Partner_Companies", {
+        Partner_Company_Name: "East",
+        Partner_Status: "Qualified",
+        Email: "east@example.test",
+      })
+    ).id;
+    await records.update("Partner_Contacts", contact, {
+      Partner_Company: { module: "Partner_Companies", id: other },
+    });
+    // The edit form sends every field, changed or not.
+    await records.update("Leads", lead, { Company: "D", ...partner });
+    expect(await get("Leads", lead)).toMatchObject({
+      Company: "D",
+      Partner_Contact: { id: contact },
+    });
+    await expect(
+      records.update("Leads", lead, {
+        Partner_Company: { module: "Partner_Companies", id: company },
+        Partner_Contact: null,
+      }),
+    ).resolves.toBeTruthy();
+    await expect(records.update("Leads", lead, partner)).rejects.toMatchObject({
+      code: "validation",
+    });
+    const second = await records.create("Leads", {
+      Last_Name: "M",
+      Company: "C",
+      Partner_Company: { module: "Partner_Companies", id: other },
+      Partner_Contact: { module: "Partner_Contacts", id: contact },
+    });
+    await records.update("Partner_Contacts", contact, {
+      Partner_Company: { module: "Partner_Companies", id: company },
+    });
+    const { accountId } = await records.convertLead(second.id, {
+      account: { create: {} },
+      contact: { create: {} },
+    } as never);
+    expect(await get("Accounts", String(accountId))).toMatchObject({
+      Partner_Company: { id: other },
+      Partner_Contact: null,
+    });
+  });
+
+  it("tells a reviewer no field that is hidden from them", async () => {
+    const { admin, records, register } = await setup();
+    const { id } = await register({ Customer_Type: "Existing Customer" });
+    const registrations = createPartnerRegistrations({
+      reader: () => ({
+        list: records.list,
+        get: async (module, recordId) => {
+          const { Customer_Company: _, ...fields } = (await records.get(module, recordId)).fields;
+          return { id: recordId, fields };
+        },
+      }),
+      writer: () => records,
+      mailer: { resolveSender: async () => null, deliver: async () => {} },
+      appUrl: "https://crm.example.test",
+    });
+    expect(await registrations.review(admin, id)).toMatchObject({ customer: "", existing: true });
+  });
+
+  it("keeps the currency of a registered amount", async () => {
+    const { admin, registrations, register, get } = await setup();
+    const currencies = new CurrencyService(admin);
+    const look = { prefixSymbol: true, decimalPlaces: 2 };
+    await currencies.confirmHome({ isoCode: "TRY", symbol: "TL", ...look });
+    await currencies.add({
+      isoCode: "USD",
+      symbol: "$",
+      ...look,
+      exchangeRate: 40,
+      isActive: true,
+    });
+    const { id } = await register({ Currency: "USD" });
+    const seen = (await registrations.review(admin, id))?.seen ?? "";
+    await registrations.decide(admin, id, { approve: true, accountId: null, comment: "", seen });
+    const { Registered_Deal } = await get("Deal_Registrations", id);
+    expect(await get("Deals", (Registered_Deal as { id: string }).id)).toMatchObject({
+      Amount: 5000,
+      Currency: "USD",
+    });
   });
 });
