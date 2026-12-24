@@ -1,8 +1,9 @@
 import { type SQL, sql } from "drizzle-orm";
 import { profileChoices } from "../access/made-modules";
-import { assertSetupOpen, openSetups } from "../access/team-setup";
+import { assertSetupOpen, closedSetups } from "../access/team-setup";
 import { isUuid, pgCode, rowsOf } from "../approvals/shared";
 import { parse } from "../automation/validate";
+import { refusalText } from "../customization/refusals";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import type { RecordService } from "../records/contract";
 import { type OrgContext, withOrg } from "../tenancy";
@@ -30,7 +31,9 @@ export interface KioskSetupOptions {
   assertManager(ctx: OrgContext): Promise<void>;
   records(ctx: OrgContext): Pick<RecordService, "getModule">;
   /** Blueprint transitions that ask for a kiosk, by kiosk id. */
-  blueprintUses(ctx: OrgContext): Promise<ReadonlyMap<string, readonly KioskUse[]>>;
+  blueprintUses(
+    ctx: OrgContext,
+  ): Promise<ReadonlyMap<string, readonly (KioskUse & { module: string })[]>>;
 }
 
 export interface KioskRow extends Kiosk {
@@ -40,6 +43,10 @@ export interface KioskRow extends Kiosk {
 export const kioskMissing = () => new NotFoundError(errorText("kioskNotFound", "Kiosk not found."));
 const stale = () =>
   new ConflictError(errorText("kioskChanged", "Somebody else changed this kiosk. Open it again."));
+
+/** Its own module and those its draft or its published version works with. */
+const modulesOf = ({ module, draft, published }: Kiosk): string[] =>
+  [draft, published].flatMap((version) => (version ? kioskModules(version, module) : []));
 
 /** The modules a definition works with, each with the fields the caller sees. */
 export async function moduleFields(
@@ -74,7 +81,7 @@ export class KioskSetup {
       ? await withOrg(ctx, (tx) => this.rows(tx, ctx, sql`id = ${id}`))
       : [];
     if (!kiosk) throw kioskMissing();
-    await assertSetupOpen(ctx, [kiosk.module], kioskMissing);
+    await assertSetupOpen(ctx, modulesOf(kiosk), kioskMissing);
     return kiosk;
   }
 
@@ -88,20 +95,33 @@ export class KioskSetup {
     );
   }
 
-  /** Where a kiosk opens from: its places, custom buttons and blueprints. */
-  private async uses(ctx: OrgContext): Promise<(id: string) => KioskUse[]> {
-    const [places, blueprints] = await Promise.all([
+  /**
+   * Where a kiosk opens from: its places, custom buttons and blueprints. `unnamed` tells of a
+   * blueprint in a team module that the person does not set up.
+   */
+  private async uses(
+    ctx: OrgContext,
+  ): Promise<(id: string) => { uses: KioskUse[]; unnamed: boolean }> {
+    const [places, blueprints, closed] = await Promise.all([
       this.readPlaces(ctx),
       this.options.blueprintUses(ctx),
+      closedSetups(ctx),
     ]);
-    return (id) => [
-      ...places.filter(({ kioskId }) => kioskId === id).map(({ kind, title }) => ({ kind, title })),
-      ...(blueprints.get(id) ?? []),
-    ];
+    return (id) => {
+      const found = blueprints.get(id) ?? [];
+      const open = found.filter(({ module }) => !closed.has(module));
+      return {
+        uses: [...places.filter(({ kioskId }) => kioskId === id), ...open].map(
+          ({ kind, title }) => ({ kind, title }),
+        ),
+        unnamed: open.length < found.length,
+      };
+    };
   }
 
   private async assertUnused(ctx: OrgContext, id: string): Promise<void> {
-    const uses = (await this.uses(ctx))(id);
+    const { uses, unnamed } = (await this.uses(ctx))(id);
+    if (!uses.length && unnamed) throw new ConflictError(refusalText("globalSetTeam"));
     if (!uses.length) return;
     const names = [...new Set(uses.map(({ title }) => title))].slice(0, 5).join(", ");
     throw new ConflictError(
@@ -111,11 +131,14 @@ export class KioskSetup {
 
   async list(ctx: OrgContext): Promise<KioskRow[]> {
     await this.options.assertManager(ctx);
-    const [kiosks, uses] = await Promise.all([
+    const [kiosks, usesOf, closed] = await Promise.all([
       withOrg(ctx, (tx) => this.rows(tx, ctx)),
       this.uses(ctx),
+      closedSetups(ctx),
     ]);
-    return (await openSetups(ctx, kiosks)).map((kiosk) => ({ ...kiosk, uses: uses(kiosk.id) }));
+    return kiosks
+      .filter((kiosk) => !modulesOf(kiosk).some((module) => closed.has(module)))
+      .map((kiosk) => ({ ...kiosk, uses: usesOf(kiosk.id).uses }));
   }
 
   async get(ctx: OrgContext, id: string): Promise<Kiosk> {
