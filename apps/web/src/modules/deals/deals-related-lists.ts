@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { AdAttributionCardBody } from "@/components/records/ads/ad-attribution-card-body";
 import { CadencesCardBody } from "@/components/records/cadences/cadences-card-body";
+import { DealTeamCard } from "@/components/records/deal-team/deal-team-card";
 import { ContactRolesCardBody } from "@/components/records/detail/contact-roles-card-body";
 import { DealStageHistoryCardBody } from "@/components/records/detail/deal-stage-history-card-body";
 import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
@@ -48,6 +49,8 @@ export type CreateDealsRelatedListsOptions = {
   t?: CrmTranslate;
   handlers?: DealsRelatedListHandlers;
   badges?: DealsRelatedListBadges;
+  /** Whether the reader sees the team of the deal: team selling is on and not hidden from them. */
+  dealTeam?: boolean;
 };
 
 function stageHistoryColumns(t: CrmTranslate): readonly RelatedListTableColumnDefinition[] {
@@ -90,10 +93,23 @@ function activityCount(
   return supplied ?? columns.reduce((total, column) => total + column.count, 0);
 }
 
+/** Under the stage history; without an order of its own it stays there. */
+const dealTeamList = (t: CrmTranslate): RelatedListDefinition => ({
+  id: "deal-team",
+  title: t("metadata.relatedLists.dealTeam"),
+  moduleKey: "M4",
+  order: 4.5,
+  targetId: "related-list-deal-team",
+  renderCard: ({ record }) =>
+    record
+      ? createElement(DealTeamCard, { record, targetId: "related-list-deal-team" })
+      : undefined,
+});
+
 export function createDealsRelatedLists(
   options: CreateDealsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { badges = {}, handlers = {}, t = englishCrm } = options;
+  const { badges = {}, handlers = {}, dealTeam = false, t = englishCrm } = options;
   const stageHistoryBadge = badgeValue(badges.stageHistory);
   const openActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
@@ -194,6 +210,7 @@ export function createDealsRelatedLists(
       tableColumns: stageHistoryColumns(t),
       emptyStateText: t("records.chrome.noRecords"),
     },
+    ...(dealTeam ? [dealTeamList(t)] : []),
     {
       id: "competitors",
       title: t("metadata.relatedLists.competitors"),

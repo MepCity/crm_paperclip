@@ -90,6 +90,7 @@ export type WireSubform = {
   type: "standard" | "fixed";
   max_rows: number;
   allow_reorder: boolean;
+  system_defined?: true;
   bulk_add_field?: { api_name: string };
   title_field?: { api_name: string };
   fields: readonly {

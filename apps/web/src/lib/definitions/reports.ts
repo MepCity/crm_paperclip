@@ -22,6 +22,7 @@ import {
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
+import { DEAL_TEAM_FIELD, splitsIn } from "@crm/core/records/deal-team";
 import { madeModuleNames } from "@crm/core/records/made";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { loadUserFormat } from "@/lib/format-settings";
@@ -61,16 +62,26 @@ function unwrap<T>(result: DefinitionResult<T>): T {
   return result.value;
 }
 
+type Need = NonNullable<ReadyMadeReport["needs"]>;
+/** What this person can see of team selling, for the ready-made reports over it. */
+async function teamSelling(ctx: OrgContext): Promise<(need: Need) => boolean> {
+  const { fields } = await getRecordService(ctx).getModule("Deals");
+  const splits = splitsIn(fields);
+  const team = fields.some(({ apiName }) => apiName === DEAL_TEAM_FIELD);
+  return (need) => team && (need === "team" || splits.includes(need));
+}
+
 export async function listReportItems(ctx: OrgContext): Promise<ReportListItem[]> {
   const { reports } = await definitionPorts();
-  const [saved, deleted, states, names, access] = await Promise.all([
+  const access = await reportAccess(ctx);
+  const [saved, deleted, states, names, has] = await Promise.all([
     reports.list(ctx).then(unwrap),
     reports.listDeleted(ctx).then(unwrap),
     reports.states(ctx).then(unwrap),
     userNameMap(ctx),
-    reportAccess(ctx),
+    access.canViewModule("Deals") ? teamSelling(ctx) : () => false,
   ]);
-  const items = listItems(saved, deleted, states, names, access, access.canViewModule);
+  const items = listItems(saved, deleted, states, names, access, access.canViewModule, has);
   const scheduled = await reportSchedules.scheduledIds(ctx).catch(() => new Set<string>());
   return scheduled.size
     ? items.map((item) => (scheduled.has(item.id) ? { ...item, scheduled: true } : item))
@@ -147,6 +158,8 @@ async function storedInput(
   id: string,
 ): Promise<{ input: ReportInput; readyMade?: ReadyMadeReport } | null> {
   const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
+  if (readyMade?.needs && !(await teamSelling(ctx).catch(() => () => false))(readyMade.needs))
+    return null;
   if (readyMade) return { input: readyMade.input, readyMade };
   const definition = await (await definitionPorts()).reports.get(ctx, id);
   if (definition.ok) return { input: definition.value };

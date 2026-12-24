@@ -59,7 +59,7 @@ export type AdminKey =
   | "managePartners"
   | "manageIncentives"
   | "manageAbm";
-export type ToolKey = "manageViews" | "tags" | "recordTimeline";
+export type ToolKey = "manageViews" | "tags" | "recordTimeline" | "manageDealTeam";
 
 /** `"$module"` means: the module named by the request (route param or `module` query). */
 export const REQUEST_MODULE = "$module";

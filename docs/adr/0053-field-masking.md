@@ -91,6 +91,8 @@ The settings page lists these, so that none is a surprise:
 - Group names and figures of a dashboard show the value to people who may see it, without a note in
   the log. So do programs, exports and pages opened over plain HTTP, where a browser cannot be told
   from a program.
+- Figures worked out from a value (expected revenue, shares of a deal team, forecasts) are shown as
+  they are to people who may see the value; for everybody else they are absent.
 - Applying a change to later occurrences of an activity leaves out fields one cannot see.
 
 ## Consequences

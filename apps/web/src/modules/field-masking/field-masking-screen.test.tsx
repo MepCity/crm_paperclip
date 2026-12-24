@@ -8,6 +8,7 @@ import { render } from "@/test/render";
 import { FieldMaskingScreen } from "./field-masking-screen";
 
 const { save } = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./actions", () => ({ saveFieldMasking: save }));
 afterEach(() => {
   cleanup();

@@ -23,6 +23,7 @@ export const AUDIT_AREAS = [
   "canvas",
   "home_pages",
   "territories",
+  "deal_teams",
   "teamspaces",
   "segmentation",
   "abm",

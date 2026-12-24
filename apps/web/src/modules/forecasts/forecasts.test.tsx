@@ -67,6 +67,7 @@ const settings: ForecastSettings = {
 };
 const forecast: Forecast = {
   hierarchy: "roles",
+  split: "none",
   id: "f1",
   name: "Sales",
   model: "top_down",
@@ -97,6 +98,7 @@ const list = (props: Partial<ComponentProps<typeof ForecastsScreen>> = {}) => (
     settings={settings}
     stages={[{ value: "Qualification", label: "Qualification", category: "pipeline" }]}
     byTerritory={false}
+    splits={[]}
     fiscal={{ settings: { kind: "standard", startMonth: 1, yearName: "start" }, updatedBy: null }}
     lines={[line]}
     years={[2026]}
@@ -140,6 +142,7 @@ it("saves a new category for a stage", async () => {
       hierarchy: "roles",
       revenueField: "Expected_Revenue",
       quantity: false,
+      split: "none",
       categories: { custom_1: "Likely" },
       stages: { Qualification: "custom_1" },
     },

@@ -344,6 +344,8 @@ export function listItems(
   names: ReadonlyMap<string, string>,
   viewer: ReportViewer,
   canViewModule: (module: string) => boolean,
+  /** Whether what a ready-made report needs is there. */
+  has: (need: NonNullable<ReadyMadeReport["needs"]>) => boolean = () => false,
 ): ReportListItem[] {
   const open = (report: ReportInput) => reportModules(report).every(canViewModule);
   const stateOf = new Map(states.map((state) => [state.reportId, state]));
@@ -372,7 +374,9 @@ export function listItems(
   return [
     ...saved.filter(open).map((definition) => own(definition, false)),
     ...deleted.filter(open).map((definition) => own(definition, true)),
-    ...READY_MADE_REPORTS.filter((report) => open(report.input)).map(
+    ...READY_MADE_REPORTS.filter(
+      (report) => open(report.input) && (!report.needs || has(report.needs)),
+    ).map(
       (report): ReportListItem => ({
         id: report.id,
         name: report.input.name,
