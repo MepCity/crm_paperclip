@@ -200,32 +200,38 @@ describe("connected workflows", () => {
   });
 
   it("does not copy a masked value into a field more people can read", async () => {
-    const { ctx, connected, publish, deal, records } = await setup();
+    const { ctx, connected, publish, records } = await setup();
     const copy = (field: string) => ({
-      ...{ kind: "update_records" as const, module: "Deals", target: "current" as const },
-      ...{ criteria: null, values: [{ field, from: { kind: "field" as const, field: "Amount" } }] },
+      ...{ kind: "update_records" as const, module: "Accounts", target: "current" as const },
+      ...{
+        criteria: null,
+        values: [{ field, from: { kind: "field" as const, field: "Account_Site" } }],
+      },
     });
-    const { id } = await publish(flow(["Deals", [trigger({ actions: [copy("Next_Step")] })]]));
+    const { id } = await publish(
+      flow(["Accounts", [trigger({ actions: [copy("Ticker_Symbol")] })]]),
+      "Accounts",
+    );
     const { revision, ...none } = NO_MASKING;
     const rule = { style: "full" as const, count: null, profiles: [] };
     const save = async (fields: Record<string, typeof rule>) =>
       saveMaskingSettings(
         ctx,
-        { ...none, enabled: true, fields: { Deals: fields } },
+        { ...none, enabled: true, fields: { Accounts: fields } },
         (await maskingSettings(ctx)).revision,
       );
     expect(revision).toBe(0);
-    await save({ Amount: rule });
-    const kept = await deal({ Amount: 73519 });
-    expect((await records.get("Deals", kept.id)).fields.Next_Step ?? null).toBeNull();
+    await save({ Account_Site: rule });
+    const kept = await records.create("Accounts", { Account_Name: "A", Account_Site: "Gizli" });
+    expect((await records.get("Accounts", kept.id)).fields.Ticker_Symbol ?? null).toBeNull();
     expect((await connected.runs(ctx, id))[0]).toMatchObject({
       status: "failed",
       actions: [{ state: "failed", reason: "masked_copy" }],
     });
     // Masked for the same people, the copy tells nobody anything.
-    await save({ Amount: rule, Next_Step: rule });
-    const copied = await deal({ Amount: 73519 });
-    expect((await records.get("Deals", copied.id)).fields.Next_Step).toBe("73519");
+    await save({ Account_Site: rule, Ticker_Symbol: rule });
+    const copied = await records.create("Accounts", { Account_Name: "B", Account_Site: "Gizli" });
+    expect((await records.get("Accounts", copied.id)).fields.Ticker_Symbol).toBe("Gizli");
   });
 
   it("follows only primary records made after it was published, and nothing while it is off", async () => {

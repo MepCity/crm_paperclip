@@ -12,7 +12,7 @@ import {
   wallClockToInstant,
   zonedDay,
 } from "../format";
-import { enteredField, isClosed, looksMasked } from "../masking/model";
+import { enteredField, isClosed, looksMasked, type MaskedType } from "../masking/model";
 import type {
   FieldDefinition,
   FieldValue,
@@ -784,7 +784,7 @@ export async function importRows(
           throw new RowError("permission_denied", field.apiName);
         }
         // The mask of an own export: a column of dates could not even read it as one.
-        if (target && field.masked && looksMasked(field.masked.type, value)) continue;
+        if (target && field.masked && looksMasked(field.masked.type as MaskedType, value)) continue;
         try {
           const hint =
             field.apiName === parentField(upload.module) ? raw.$se_module || undefined : undefined;

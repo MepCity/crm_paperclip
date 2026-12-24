@@ -406,7 +406,7 @@ describe("lifting a mask", () => {
     const lift = "v2.2/[module]/actions/unmask";
     const answer = await request(trusted, lift, { module: "Leads" }, { body });
     expect(answer.text).toContain(PHONE);
-    await getRecordService(owner.ctx).delete("Leads", id);
+    await getRecordService(owner.ctx).delete("Leads", [id]);
     const log = await listAudit(owner.ctx, { entity: "setting:field_masking" });
     expect(JSON.stringify(log)).toContain("Silinecek");
   });
