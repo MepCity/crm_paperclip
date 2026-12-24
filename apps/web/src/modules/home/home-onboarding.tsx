@@ -63,7 +63,7 @@ export function HomeOnboarding({
             variant="icon"
             laterModule="P3"
             aria-label={t("modules.home.playVideo")}
-            className="flex size-10 items-center justify-center rounded-full bg-text text-white"
+            className="flex size-10 items-center justify-center rounded-full bg-text text-surface"
           >
             ▶
           </Button>
