@@ -406,6 +406,47 @@ describe("access through the team", () => {
     expect([read, edit, remove]).toEqual(rights);
   });
 
+  it.each([
+    ["only a member", undefined, "permission_denied"],
+    ["a member with rights of their own", "public_read_write", "done"],
+  ] as const)("leaves the owner to others: %s", async (_who, level, expected) => {
+    const { engineer } = await setUp();
+    const [id, other] = [await deal(), await deal({ Deal_Name: "Pier" })];
+    for (const each of [id, other])
+      await add(each, { user: CEM, role: engineer, access: "read_write" });
+    const lead = await system().create("Leads", {
+      ...{ Last_Name: "Mate", Company: "Port", Owner: CEM },
+    } as never);
+    const everything = (permissions: ProfilePermissions) => {
+      for (const tool of ["changeOwner", "findAndMerge", "convert", "massUpdate"] as const)
+        permissions.tools[tool] = ["Deals", "Leads"];
+    };
+    const defaults = ["Accounts", "Contacts", "Deals", "Leads"].map((module) => ({
+      ...{ module, level: module === "Deals" && level ? level : ("private" as const) },
+    }));
+    const service = as(CEM, everything, { defaults } as never);
+    const reuse = { contact: { create: { Last_Name: "Mate" } } };
+    const ways: Record<string, () => Promise<unknown>> = {
+      field: () => service.update("Deals", id, { Owner: CEM }),
+      "field beside another": () => service.update("Deals", id, { Next_Step: "x", Owner: CEM }),
+      "change owner": () => service.changeOwner("Deals", [id], CEM),
+      conversion: () => service.convertLead(lead.id, { ...reuse, deal: { reuseId: id } } as never),
+    };
+    for (const [name, work] of Object.entries(ways)) {
+      expect([name, await answer(work())]).toEqual([name, expected]);
+      await system().changeOwner("Deals", [id], OWNER);
+    }
+    // The owner sent back as it is changes nothing.
+    expect(await answer(service.update("Deals", id, { Next_Step: "y", Owner: OWNER }))).toBe(
+      "done",
+    );
+    const merge = { masterId: id, duplicateIds: [other], values: {} };
+    expect(await answer(service.merge("Deals", merge))).toBe("permission_denied");
+    // Somebody's own deal is no way in either: the other one would end in it.
+    const own = await deal({ Deal_Name: "Own", Owner: CEM });
+    expect(await answer(service.merge("Deals", { ...merge, duplicateIds: [own] }))).toBe(expected);
+  });
+
   it("ends with the membership, for a service made before as well", async () => {
     const { engineer } = await setUp();
     const id = await deal();
@@ -514,6 +555,23 @@ describe("who changes a team", () => {
     expect((view?.candidates.length ?? 0) > 0).toBe(expected === "done");
     const got = await answer(service.dealTeams.remove(id, BOB));
     expect(got).toBe(expected);
+  });
+
+  it("does not tell a hidden owner by whom it offers or refuses", async () => {
+    const { engineer } = await setUp();
+    const id = await deal();
+    await add(id, { user: BOB, role: engineer, access: "read_write" });
+    const rows = [{ module: "Deals", field: "Owner", access: "hidden" as const }];
+    const { dealTeams } = as(BOB, undefined, { fieldRows: rows } as never);
+    const view = await dealTeams.of(id);
+    expect(view?.manages).toBe(true);
+    expect(view?.candidates).toEqual([ADMIN, OWNER, CEM, EVE]);
+    expect(view?.lines.map(({ user }) => user)).toEqual([BOB]);
+    const member = { user: OWNER, role: engineer, access: "read" as const };
+    expect(await answer(dealTeams.add(id, [member]))).toBe("dealTeamNobody");
+    // Whoever sees the owner is told why.
+    expect((await as(BOB).dealTeams.of(id))?.candidates).toEqual([ADMIN, CEM, EVE]);
+    expect(await answer(as(BOB).dealTeams.add(id, [member]))).toBe("dealTeamOwner");
   });
 
   it("hides amounts from people who may not see the one of the deal", async () => {

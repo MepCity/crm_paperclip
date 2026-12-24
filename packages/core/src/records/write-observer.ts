@@ -21,6 +21,8 @@ export interface RecordWriteEvent {
     name: string;
     actions: readonly ActionItem[];
   };
+  /** The duplicates this write took into the record; they are deleted in the same commit. */
+  merged?: readonly string[];
   /** An import with source times or a quote's invoice: only `complete` observers hear of it. */
   quiet?: true;
 }

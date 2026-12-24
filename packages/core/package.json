@@ -94,6 +94,7 @@
     "./records/abm-service": "./src/records/fixture/abm-service.ts",
     "./records/segmentation-service": "./src/records/fixture/segmentation-service.ts",
     "./records/deal-team": "./src/records/deal-team.ts",
+    "./records/reserved-names": "./src/records/reserved-names.ts",
     "./records/territories": "./src/records/territories.ts",
     "./records/territory-service": "./src/records/fixture/territory-service.ts",
     "./records/scoring-service": "./src/records/fixture/scoring-service.ts",

@@ -4,6 +4,18 @@ import { criteriaSchema } from "../automation/model";
 /** Territory management (ADR 0040). Client-safe. */
 export const TERRITORY_FIELD = "Territories";
 export const TERRITORY_FIELD_ID = `system:${TERRITORY_FIELD}`;
+/** Its name in a module where the organization has a field of its own called like it. */
+export const OWN_TERRITORY_FIELD = `${TERRITORY_FIELD}__s`;
+/** What the field is called among these; undefined while the module has none. */
+export const territoryFieldIn = (
+  fields: readonly { apiName: string; custom?: boolean }[],
+): string | undefined =>
+  [OWN_TERRITORY_FIELD, TERRITORY_FIELD].find((name) =>
+    fields.some(({ apiName, custom }) => apiName === name && !custom),
+  );
+/** What it is called in a record that was read. */
+export const territoryFieldOf = (fields: Readonly<Record<string, unknown>>): string =>
+  Object.hasOwn(fields, OWN_TERRITORY_FIELD) ? OWN_TERRITORY_FIELD : TERRITORY_FIELD;
 export const TERRITORY_MODULES = ["Accounts", "Leads", "Contacts", "Deals"] as const;
 export type TerritoryModule = (typeof TERRITORY_MODULES)[number];
 export const isTerritoryModule = (module: string): module is TerritoryModule =>

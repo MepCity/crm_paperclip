@@ -1,33 +1,25 @@
-import type {
-  AnyPortalModule as PortalModule,
-  PortalModules,
-  PortalUserTypeSettings,
-} from "@crm/core/portals";
+import type { AnyPortalModule as PortalModule, PortalModuleConfig } from "@crm/core/portals";
 
-export type { PortalModule, PortalModules, PortalUserTypeSettings };
+export type { PortalModule };
+/** The modules the visitor may open; the others are not named. */
+export type PortalModules = Partial<
+  Record<PortalModule, Pick<PortalModuleConfig, "enabled" | "actions" | "fields">>
+>;
 
 export interface PortalUser {
   email: string;
   name: string;
-  userTypeId: string;
   recordId: string;
   /** `Partner_Contacts` for a partner; a customer otherwise. */
   recordModule?: string;
 }
 
 export interface PortalMeta {
-  id: string;
   name: string;
-  slug: string;
-  status?: string;
-  defaultLanguage?: string;
 }
 
 export interface PortalUserTypeConfig {
-  id: string;
-  name: string;
   modules: PortalModules;
-  settings?: PortalUserTypeSettings;
 }
 
 export interface PortalSessionInfo {

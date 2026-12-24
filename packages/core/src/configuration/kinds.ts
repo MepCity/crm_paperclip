@@ -507,6 +507,7 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "split_views",
   "translation_imports",
   "trusted_domains",
+  "unsubscribe_links",
   "webform_auto_response_rules",
   "webform_locations",
   "webform_versions",

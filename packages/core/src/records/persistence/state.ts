@@ -109,6 +109,7 @@ function changedCollections(
     territoryRun,
     dealTeamSettings,
     preferredTeams,
+    dealTeamsLeft,
     thresholds,
     cpqRules,
     tallies,
@@ -154,6 +155,7 @@ function changedCollections(
   add("territory_run", "", before?.territoryRun ?? NONE, territoryRun);
   add("deal_team_settings", "", before?.dealTeamSettings ?? NONE, dealTeamSettings);
   add("preferred_deal_team", "", before?.preferredTeams ?? NONE, preferredTeams);
+  add("deal_team_left", "", before?.dealTeamsLeft ?? NONE, dealTeamsLeft);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
   add("cpq_rule", "", before?.cpqRules ?? NONE, cpqRules);
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
@@ -284,6 +286,7 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   territory_run: "territoryRun",
   deal_team_settings: "dealTeamSettings",
   preferred_deal_team: "preferredTeams",
+  deal_team_left: "dealTeamsLeft",
   threshold: "thresholds",
   cpq_rule: "cpqRules",
   assignment_tally: "tallies",
@@ -330,6 +333,7 @@ const emptyState = (): RecordState => ({
   territoryRun: new Map(),
   dealTeamSettings: new Map(),
   preferredTeams: new Map(),
+  dealTeamsLeft: new Map(),
   thresholds: new Map(),
   cpqRules: new Map(),
   tallies: new Map(),

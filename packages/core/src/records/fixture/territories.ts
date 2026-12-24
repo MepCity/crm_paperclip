@@ -15,6 +15,7 @@ import {
   type TerritoryRun,
   type TerritorySettings,
   territoriesAbove,
+  territoryFieldIn,
   territoryLimit,
 } from "../territories";
 import type { FixtureModuleStore } from "./hooks";
@@ -95,8 +96,9 @@ export function withFormerNames<Bundle extends FixtureModuleBundle>(
 ): Bundle {
   const former = Object.entries(settings?.former ?? {});
   if (!former.length || !isTerritoryModule(bundle.metadata.apiName)) return bundle;
+  const name = territoryFieldIn(bundle.metadata.fields);
   const fields = bundle.metadata.fields.map((field) =>
-    field.apiName === TERRITORY_FIELD
+    field.apiName === name
       ? {
           ...field,
           picklist: [
@@ -134,6 +136,27 @@ export function territoryEngine(
   writing: () => boolean = () => false,
 ) {
   const settings = () => activeTerritories(state);
+  const names = new WeakMap<readonly FieldDefinition[], string>();
+  /** What the field is called in the module. */
+  const fieldOf = (module: string): string => {
+    const fields = fieldsOf(module);
+    let name = names.get(fields);
+    if (name === undefined) {
+      name = territoryFieldIn(fields) ?? TERRITORY_FIELD;
+      names.set(fields, name);
+    }
+    return name;
+  };
+  /** The territories a stored record was given. */
+  const givenIds = (module: string, fields: Fields | undefined): readonly string[] => {
+    const name = fieldOf(module);
+    if (!fields || name === TERRITORY_FIELD || Object.hasOwn(fields, name))
+      return idsIn(fields?.[name]);
+    // Given before the field had to step aside for one of the organization.
+    return Object.hasOwn(fields, TERRITORY_KEY)
+      ? idsIn(fields[TERRITORY_FIELD]).filter((id) => state.territories.has(id))
+      : NO_IDS;
+  };
   const plan = () => planOf(state.territories);
 
   const testsOf = (module: TerritoryRuleModule): ReadonlyMap<string, Test | null> => {
@@ -205,9 +228,13 @@ export function territoryEngine(
    * One of several: the one the record is in already, else the only one its owner works in, else
    * the only one of its creator, else none.
    */
-  const oneOf = (candidates: readonly string[], fields: Fields): readonly string[] => {
+  const oneOf = (
+    module: string,
+    candidates: readonly string[],
+    fields: Fields,
+  ): readonly string[] => {
     if (candidates.length < 2) return candidates;
-    const kept = idsIn(fields[TERRITORY_FIELD]).find((id) => candidates.includes(id));
+    const kept = givenIds(module, fields).find((id) => candidates.includes(id));
     if (kept) return [kept];
     for (const user of [fields.Owner, fields.Created_By]) {
       const own = candidates.filter((id) => {
@@ -230,13 +257,13 @@ export function territoryEngine(
     const own = ruled(module);
     if (own) {
       const found = fitting(own, record);
-      return module === "Deals" ? oneOf(found, fields) : found;
+      return module === "Deals" ? oneOf(module, found, fields) : found;
     }
     if (module === "Leads") return NO_IDS;
     const account = () => storedIds("Accounts", linked(fields.Account_Name, "Accounts"));
-    if (module === "Contacts") return oneOf(account(), fields);
+    if (module === "Contacts") return oneOf(module, account(), fields);
     const contact = storedIds("Contacts", linked(fields.Contact_Name, "Contacts"));
-    return oneOf(contact.length ? contact : account(), fields);
+    return oneOf(module, contact.length ? contact : account(), fields);
   };
   /** By hand first; the rules fill what is left. */
   const assigned = (module: TerritoryModule, record: RecordData): readonly string[] => {
@@ -284,7 +311,7 @@ export function territoryEngine(
   const territoriesOf = (module: string, fields: Fields): readonly string[] => {
     const now = settings();
     if (!now || !isTerritoryModule(module)) return NO_IDS;
-    const stored = idsIn(fields[TERRITORY_FIELD]);
+    const stored = givenIds(module, fields);
     // A record that was read already carries what was worked out for its reader.
     if (!stored.length || !Object.hasOwn(fields, TERRITORY_KEY)) return stored;
     const ids = stored.every((id) => state.territories.has(id))
@@ -361,13 +388,12 @@ export function territoryEngine(
             targets.add(id);
         }
         for (const id of changed ?? old?.keys() ?? [])
-          if (!current.has(id) && idsIn(old?.get(id)?.fields[TERRITORY_FIELD]).length)
-            moved(module, id);
+          if (!current.has(id) && givenIds(module, old?.get(id)?.fields).length) moved(module, id);
       }
       for (const id of targets) {
         const record = state.modules.get(module)?.records.get(id);
         if (!record) continue;
-        const stored = idsIn(record.fields[TERRITORY_FIELD]);
+        const stored = givenIds(module, record.fields);
         const next = assigned(module, record);
         const same = stored.length === next.length && next.every((one) => stored.includes(one));
         if (!same) {
@@ -381,7 +407,7 @@ export function territoryEngine(
             ...record,
             fields: {
               ...record.fields,
-              [TERRITORY_FIELD]: next.length ? (next as FieldValue) : null,
+              [fieldOf(module)]: next.length ? (next as FieldValue) : null,
               [TERRITORY_KEY]: marks as unknown as FieldValue,
             },
           });
@@ -411,5 +437,5 @@ export function territoryEngine(
     });
   };
 
-  return { settings, territoriesOf, settle, describe };
+  return { settings, fieldOf, territoriesOf, settle, describe };
 }
