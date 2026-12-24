@@ -11,6 +11,7 @@ import { requireOrgContext, requireUser } from "@/lib/session";
 import {
   activityQueueIds,
   isQueueHidden,
+  OFFERS_USER_CHOICE,
   openedQueue,
   queueRows,
 } from "@/modules/workqueue/layout";
@@ -94,7 +95,7 @@ export default async function WorkqueuePage({
             name: user.name,
             role: ctx.role === "admin" ? t("app.roles.administrator") : t("app.roles.member"),
           }}
-          managesUsers={access.managesRoles === true}
+          managesUsers={OFFERS_USER_CHOICE && access.managesRoles === true}
           accessDenied={ready.opened === null}
           queues={ready.opened ? [ready.opened] : []}
           counts={ready.counts}

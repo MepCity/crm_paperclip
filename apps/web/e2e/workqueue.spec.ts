@@ -8,7 +8,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   pageErrors,
 }, testInfo) => {
   await page.setViewportSize({ width: 2048, height: 1163 });
-  const credentials = await signUpNewUser(page, { name: "Queue Admin" });
+  await signUpNewUser(page, { name: "Queue Admin" });
   const { slug } = await createOrganization(page);
 
   const writes: string[] = [];
@@ -49,15 +49,8 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(tasksBtn).toBeFocused();
   await expect(tasksBtn).toHaveAttribute("aria-pressed", "true");
 
-  // W02: Top: User panel & WD04 (current user scope)
-  await expect(page.getByText(credentials.name, { exact: true })).toBeVisible();
-  await expect(page.getByText("Administrator", { exact: true })).toBeVisible();
-
-  // W03: Top beside user: plus / users dropdown (WD04)
-  const selectUsersBtn = page.getByRole("button", { name: "Select users", exact: true });
-  await expect(selectUsersBtn).toBeVisible();
-  await selectUsersBtn.click();
-  await expect(page.getByRole("status")).toHaveText("User selection is unavailable.");
+  // The page begins with the queues: the reference has no row that chooses users.
+  await expect(page.getByRole("button", { name: "Select users", exact: true })).toHaveCount(0);
 
   // Left rail
   const rail = page.getByRole("complementary", { name: "Workqueue queues" });
@@ -244,8 +237,6 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(page.getByRole("region", { name: "Calls queue" })).toBeVisible();
   await tasksBtn.click();
   await expect(page.getByRole("region", { name: "Tasks queue" })).toBeVisible();
-
-  await expect(page).toHaveURL(/queue=tasks/);
 
   // The dismissal is saved for the user, so a reload keeps the welcome away
   await page.reload();

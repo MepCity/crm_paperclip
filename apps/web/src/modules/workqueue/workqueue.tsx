@@ -189,6 +189,14 @@ export function Workqueue({
       router.replace(href(selected, { sort: { field, order } }), { scroll: false }),
     );
   }
+  /**
+   * The address changes at once and not when its rows arrive, so that a reload right after the
+   * choice opens what was chosen.
+   */
+  function go(address: string) {
+    window.history.replaceState(null, "", address);
+    startTransition(() => router.refresh());
+  }
   /** Opens a queue view, on the named queue or its first one. */
   function openView(id: string, queue?: string) {
     const target = layout.views.find((item) => item.id === id);
@@ -196,21 +204,16 @@ export function Workqueue({
     const next = queue ?? first ?? "tasks";
     rememberQueue(orgSlug, id, next);
     const address = workqueueHref(base, { view: id, queue: next, period: periodParam });
-    startTransition(() => {
-      router.replace(address, { scroll: false });
-      // The same address again: what it shows has changed.
-      if (address === `${window.location.pathname}${window.location.search}`) router.refresh();
-    });
+    go(address);
   }
   function select(id: string) {
     setSelected(id);
     rememberQueue(orgSlug, view.id, id);
     const address = href(id);
-    // A queue already loaded on page 1 only changes the address, at once, so that a reload right
-    // after the choice opens it; any other queue is read when chosen.
+    // A queue already loaded on page 1 only changes the address.
     if (page === 1 && queues.some((loaded) => loaded.id === id))
       window.history.replaceState(null, "", address);
-    else startTransition(() => router.replace(address, { scroll: false }));
+    else go(address);
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg text-text">
