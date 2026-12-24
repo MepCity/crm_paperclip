@@ -44,6 +44,6 @@ test("a macro is made on a record and run from the list with a result per record
   await expect(result.getByText("Records done: 2 of 2.")).toBeVisible({ timeout: 30_000 });
 
   await page.goto(`/crm/${slug}/tab/Tasks/list`);
-  await expect(page.getByText("Call Macro One")).toHaveCount(2);
-  await expect(page.getByText("Call Macro Two")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Call Macro One" })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Call Macro Two" })).toHaveCount(1);
 });
