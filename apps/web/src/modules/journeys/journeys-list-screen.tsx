@@ -1,9 +1,9 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { Check, ChevronDown, HelpCircle, Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -29,13 +29,6 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
-  const [search, setSearch] = useState("");
-  const [moduleFilter, setModuleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [moduleMenuOpen, setModuleMenuOpen] = useState(false);
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-
   // Create dialog state
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [journeyName, setJourneyName] = useState("");
@@ -44,46 +37,22 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
   const [creating, setCreating] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const moduleMenuRef = useRef<HTMLDivElement>(null);
-  const statusMenuRef = useRef<HTMLDivElement>(null);
-
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await fetchJourneys(orgSlug, {
-        search: search.trim() || undefined,
-        module: moduleFilter !== "all" ? moduleFilter : undefined,
-        status: statusFilter !== "all" ? statusFilter : undefined,
-      });
+      const data = await fetchJourneys(orgSlug);
       setJourneys(data);
     } catch (err) {
       setError(messageOr(err, t("loadErrors.journeys.loadList")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, search, moduleFilter, statusFilter, t]);
+  }, [orgSlug, t]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadData();
-    }, 250);
-    return () => clearTimeout(timer);
+    void loadData();
   }, [loadData]);
-
-  // Click outside menus to close
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (moduleMenuRef.current && !moduleMenuRef.current.contains(e.target as Node)) {
-        setModuleMenuOpen(false);
-      }
-      if (statusMenuRef.current && !statusMenuRef.current.contains(e.target as Node)) {
-        setStatusMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,7 +95,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
       </div>
 
       <div className="flex flex-col gap-5 p-6 max-w-7xl mx-auto w-full">
-        {/* Header Row: Title & Subtitle on Left, Help & Action on Right */}
+        {/* Header Row: title and subtitle on the left, the action on the right */}
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-xl font-bold tracking-tight text-foreground">
@@ -137,50 +106,21 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-2 shrink-0">
-            <a
-              href="https://help.crm.reference/commandcenter/journey-builder"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-primary-hover hover:underline inline-flex items-center gap-1 font-semibold"
-              title={t("modules.journeys.list.help")}
-              data-testid="journey-help-marker"
-            >
-              <HelpCircle className="size-3.5 text-muted-foreground" />
-              <span>{t("modules.journeys.list.help")}</span>
-            </a>
-
-            <Button
-              variant="primary"
-              onClick={() => {
-                setJourneyName("");
-                setJourneyModule("");
-                setJourneyDesc("");
-                setDialogError(null);
-                setCreateDialogOpen(true);
-              }}
-              data-testid="create-journey-button"
-              className="flex items-center gap-1.5"
-            >
-              <Plus className="size-4" />
-              <span>{t("modules.journeys.list.createJourney")}</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Control bar: Search + Summary Count */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <input
-              type="text"
-              className="w-full pl-9 pr-3 py-1.5 text-sm bg-background border border-border rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-foreground placeholder:text-muted-foreground"
-              placeholder={t("modules.journeys.list.searchPlaceholder")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              data-testid="journey-search-input"
-            />
-          </div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setJourneyName("");
+              setJourneyModule("");
+              setJourneyDesc("");
+              setDialogError(null);
+              setCreateDialogOpen(true);
+            }}
+            data-testid="create-journey-button"
+            className="flex shrink-0 items-center gap-1.5"
+          >
+            <Plus className="size-4" />
+            <span>{t("modules.journeys.list.createJourney")}</span>
+          </Button>
         </div>
 
         {error && (
@@ -198,119 +138,25 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
             <thead className="bg-muted/50 border-b border-border text-xs uppercase tracking-wider text-muted-foreground font-semibold">
               <tr>
                 <th className="px-4 py-3 min-w-[220px]">{t("modules.journeys.list.columnName")}</th>
-                <th className="px-4 py-3 min-w-[140px] relative">
-                  <div className="flex items-center gap-1" ref={moduleMenuRef}>
-                    <span>{t("modules.journeys.list.allModules")}</span>
-                    <button
-                      type="button"
-                      aria-label={t("modules.journeys.list.filterModules")}
-                      aria-expanded={moduleMenuOpen}
-                      onClick={() => setModuleMenuOpen((o) => !o)}
-                      className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground"
-                      data-testid="journey-module-filter-button"
-                    >
-                      <ChevronDown className="size-3.5" />
-                    </button>
-                    {moduleMenuOpen && (
-                      <div
-                        className="absolute top-full left-0 mt-1 w-44 bg-card border border-border rounded-md shadow-lg py-1 z-30 normal-case"
-                        data-testid="journey-module-filter-menu"
-                      >
-                        {(
-                          [
-                            { key: "all", label: t("modules.journeys.list.allModules") },
-                            { key: "Leads", label: t("shell.leads") },
-                            { key: "Contacts", label: t("shell.contacts") },
-                            { key: "Accounts", label: t("shell.accounts") },
-                            { key: "Deals", label: t("shell.deals") },
-                          ] as const
-                        ).map(({ key, label }) => (
-                          <button
-                            key={key}
-                            type="button"
-                            className={`w-full text-left px-3 py-1.5 text-xs hover:bg-muted/70 flex items-center justify-between ${
-                              moduleFilter === key
-                                ? "font-semibold text-primary"
-                                : "text-foreground"
-                            }`}
-                            onClick={() => {
-                              setModuleFilter(key);
-                              setModuleMenuOpen(false);
-                            }}
-                          >
-                            <span>{label}</span>
-                            {moduleFilter === key && <Check className="size-3.5" />}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </th>
                 <th className="px-4 py-3 text-right">
                   {t("modules.journeys.list.columnRecordCount")}
                 </th>
                 <th className="px-4 py-3">{t("modules.journeys.list.columnLastModified")}</th>
-                <th className="px-4 py-3 relative">
-                  <div className="flex items-center gap-1" ref={statusMenuRef}>
-                    <span>{t("modules.journeys.list.columnStatus")}</span>
-                    <button
-                      type="button"
-                      aria-label={t("modules.journeys.list.filterStatus")}
-                      aria-expanded={statusMenuOpen}
-                      onClick={() => setStatusMenuOpen((o) => !o)}
-                      className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground"
-                      data-testid="journey-status-filter-button"
-                    >
-                      <ChevronDown className="size-3.5" />
-                    </button>
-                    {statusMenuOpen && (
-                      <div
-                        className="absolute top-full left-0 mt-1 w-36 bg-card border border-border rounded-md shadow-lg py-1 z-30 normal-case"
-                        data-testid="journey-status-filter-menu"
-                      >
-                        {(
-                          [
-                            { key: "all", label: t("modules.journeys.list.status") },
-                            { key: "active", label: t("modules.journeys.list.statusActive") },
-                            { key: "inactive", label: t("modules.journeys.list.statusInactive") },
-                            { key: "draft", label: t("modules.journeys.list.statusDraft") },
-                          ] as const
-                        ).map(({ key, label }) => (
-                          <button
-                            key={key}
-                            type="button"
-                            className={`w-full text-left px-3 py-1.5 text-xs hover:bg-muted/70 flex items-center justify-between ${
-                              statusFilter === key
-                                ? "font-semibold text-primary"
-                                : "text-foreground"
-                            }`}
-                            onClick={() => {
-                              setStatusFilter(key);
-                              setStatusMenuOpen(false);
-                            }}
-                          >
-                            <span>{label}</span>
-                            {statusFilter === key && <Check className="size-3.5" />}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </th>
+                <th className="px-4 py-3">{t("modules.journeys.list.columnStatus")}</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-muted-foreground">
+                  <td colSpan={4} className="py-12 text-center text-muted-foreground">
                     <Spinner className="size-6 inline-block" />
                   </td>
                 </tr>
               ) : journeys.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={4}
                     className="py-12 text-center text-muted-foreground"
                     data-testid="journey-empty-state"
                   >
@@ -341,7 +187,6 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{j.module}</td>
                     <td className="px-4 py-3 text-right font-semibold text-foreground">
                       {j.currentRecordCount}
                     </td>
