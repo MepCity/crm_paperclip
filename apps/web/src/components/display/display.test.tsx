@@ -57,6 +57,36 @@ const sent = () =>
     .map(([, init]) => JSON.parse(init.body));
 
 describe("display settings of a person", () => {
+  it("follow other tabs, and a tab that was still loading asks for what it missed", async () => {
+    const open: { onmessage?: (event: { data: unknown }) => void }[] = [];
+    const said: unknown[] = [];
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        constructor() {
+          open.push(this);
+        }
+        postMessage(data: unknown) {
+          said.push(data);
+        }
+        close() {}
+      },
+    );
+    show({}, <Night />);
+    expect(said).toEqual([{ owner: "me", patch: null }]);
+    const hear = (data: unknown) => act(() => open.at(-1)?.onmessage?.({ data }));
+    hear({ owner: "me", patch: null });
+    hear({ owner: "somebody", patch: { mode: "night" } });
+    expect(root.dataset.mode).toBeUndefined();
+    expect(said).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "day" }));
+    expect(said.at(-1)).toEqual({ owner: "me", patch: { mode: "night" } });
+    hear({ owner: "me", patch: { mode: "auto", contrast: "high" } });
+    expect(root.dataset.mode).toBe("auto");
+    hear({ owner: "me", patch: null });
+    expect(said.at(-1)).toEqual({ owner: "me", patch: { mode: "auto", contrast: "high" } });
+  });
   it("stand on the page root and are saved when they change", async () => {
     show({ textSize: "large" }, <Night />);
     expect(root.dataset.textSize).toBe("large");

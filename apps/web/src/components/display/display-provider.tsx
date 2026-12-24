@@ -73,6 +73,7 @@ export function DisplayProvider({
   const changedAt = useRef(0);
   const shownFor = useRef(userId);
   const channel = useRef<BroadcastChannel | null>(null);
+  const recent = useRef<DisplayPatch>({});
 
   const adopt = useCallback((id: string, next: DisplaySettings) => {
     const same = shownFor.current === id;
@@ -111,6 +112,7 @@ export function DisplayProvider({
       changedAt.current = Date.now();
       setSettings((now) => withPatch(now, patch));
       waiting.current = { ...waiting.current, ...patch };
+      recent.current = { ...recent.current, ...patch };
       channel.current?.postMessage({ owner, patch });
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void send(), SAVE_AFTER_MS);
@@ -130,11 +132,21 @@ export function DisplayProvider({
     if (!owner || typeof BroadcastChannel === "undefined") return;
     const open = new BroadcastChannel(CHANNEL);
     channel.current = open;
-    open.onmessage = ({ data }: MessageEvent<{ owner: string; patch: DisplayPatch }>) => {
+    open.onmessage = ({ data }: MessageEvent<{ owner: string; patch: DisplayPatch | null }>) => {
       if (data.owner !== owner) return;
+      if (!data.patch) {
+        const fresh = Date.now() - changedAt.current < TRUST_OWN_CHANGE_MS;
+        if (fresh && Object.keys(recent.current).length)
+          open.postMessage({ owner, patch: recent.current });
+        return;
+      }
+      const { patch } = data;
       changedAt.current = Date.now();
-      setSettings((now) => withPatch(now, data.patch));
+      recent.current = { ...recent.current, ...patch };
+      setSettings((now) => withPatch(now, patch));
     };
+    // A tab that was still loading missed what the others have just changed.
+    open.postMessage({ owner, patch: null });
     return () => {
       open.close();
       channel.current = null;
