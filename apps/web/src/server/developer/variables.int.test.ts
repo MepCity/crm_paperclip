@@ -260,5 +260,5 @@ it("offers them in the REST API as the reference writes them", async () => {
     ["updated", null],
     ["created", "Rate"],
   ]);
-  expect(JSON.stringify(entries)).not.toContain('20"');
+  expect(JSON.stringify(entries)).not.toMatch(/"20\\?"/);
 });
