@@ -3,6 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { validateRecordForm } from "./form-validation";
 import { ReminderInput } from "./reminder-input";
 import { RepeatInput } from "./repeat-input";
@@ -13,6 +15,7 @@ function setup(
   Input: typeof ReminderInput | typeof RepeatInput,
   initial: FieldValue = null,
   dueDate?: string | null,
+  timeZone = DEFAULT_FORMAT.timeZone,
 ) {
   const change = vi.fn();
   function Harness() {
@@ -29,7 +32,11 @@ function setup(
       />
     );
   }
-  render(<Harness />);
+  render(
+    <FormatProvider format={{ ...DEFAULT_FORMAT, timeZone }}>
+      <Harness />
+    </FormatProvider>,
+  );
   const user = userEvent.setup();
   return {
     user,
@@ -119,6 +126,22 @@ describe("RepeatInput", () => {
     await user.clear(count);
     await user.type(count, "4");
     expect(last()).toEqual({ RRULE: "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=4" });
+  });
+
+  test.each([
+    ["Europe/Istanbul", "2026-11-10T21:30:00Z", "20261211"],
+    ["America/Los_Angeles", "2026-11-11T03:30:00Z", "20261210"],
+    ["Pacific/Kiritimati", "2026-11-10T12:00:00Z", "20261211"],
+  ])("ends a month after today by the clock of the person: %s at %s", async (zone, now, until) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    try {
+      const { user, last, choose } = setup(RepeatInput, null, undefined, zone);
+      await user.click(screen.getByRole("switch", { name: "Example" }));
+      await choose("^Ends", "On a date");
+      expect(last()).toEqual({ RRULE: `FREQ=DAILY;INTERVAL=1;UNTIL=${until}` });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("keeps the last full date while another one is typed", async () => {

@@ -1,6 +1,8 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
 import { ExportHistory } from "./export-history";
 import { ImportHistory } from "./import-history";
@@ -171,6 +173,37 @@ test("export module filter", async () => {
   expect(screen.getByText("No export matches the filter.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Clear" }));
   expect(lines()).toBe(2);
+});
+
+test.each([
+  ["Europe/Istanbul", "2026-11-10T21:30:00Z", "2026-11-10T21:00:00Z"],
+  ["America/Los_Angeles", "2026-11-11T03:30:00Z", "2026-11-10T08:00:00Z"],
+  ["Pacific/Kiritimati", "2026-11-10T12:00:00Z", "2026-11-10T10:00:00Z"],
+])("today begins at midnight of the person: %s at %s", async (timeZone, now, midnight) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+  try {
+    const user = userEvent.setup();
+    const before = new Date(Date.parse(midnight) - 60_000).toISOString();
+    render(
+      <FormatProvider format={{ ...DEFAULT_FORMAT, timeZone }}>
+        <ExportHistory
+          jobs={[
+            exp({ createdAt: midnight }),
+            exp({ id: "e4", createdAt: before, module: "Deals" }),
+          ]}
+          downloadHref={() => "/x"}
+          onRetry={() => {}}
+          moduleLabel={label}
+        />
+      </FormatProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Exported Time" }), "Today");
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "Leads" })).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("loading state displays skeleton", () => {

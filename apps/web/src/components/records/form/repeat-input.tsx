@@ -6,12 +6,14 @@ import {
   type Repeat,
   repeatValue,
 } from "@crm/core/activity-automation/values";
+import { zonedDay } from "@crm/core/format";
 import { useState } from "react";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { Switch } from "@/components/ui/switch";
 import { TextCalendarField } from "@/components/ui/text-calendar-field";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
 import { WEEKDAYS, weekdayName } from "@/lib/records/automation-text";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { useDateMask } from "@/lib/records/use-date-mask";
@@ -74,6 +76,7 @@ export function RepeatInput({
   const on = typeof value === "object" && value !== null;
   const repeat = parseRepeat(value) ?? DEFAULT_REPEAT;
   const { end, monthly } = repeat;
+  const { timeZone } = useFormat();
   const mask = useDateMask();
   const [untilDraft, setUntilDraft] = useState<string | null>(null);
   const write = (next: Partial<Repeat>) => onChange(repeatValue({ ...repeat, ...next }));
@@ -224,9 +227,9 @@ export function RepeatInput({
               setUntilDraft(null);
               if (next === "until") {
                 // Always a complete date, so that the rule never means something else than it shows.
-                const date = new Date();
-                date.setMonth(date.getMonth() + 1);
-                write({ end: { kind: "until", date: date.toLocaleDateString("sv-SE") } });
+                const date = new Date(`${zonedDay(new Date(), timeZone)}T00:00:00Z`);
+                date.setUTCMonth(date.getUTCMonth() + 1);
+                write({ end: { kind: "until", date: date.toISOString().slice(0, 10) } });
               }
               if (next === "count") write({ end: { kind: "count", count: 10 } });
               if (next === "never") write({ end: { kind: "never" } });
