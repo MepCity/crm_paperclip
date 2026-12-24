@@ -159,7 +159,7 @@ test.describe("CRM modules Turkish localization", () => {
     await page.goto(`/crm/${org.slug}/tab/Dashboards`);
     await expect(page.getByRole("combobox", { name: "Pano listesi" })).toHaveValue("all");
     await expect(page.getByRole("option", { name: "Tümü" })).toBeAttached();
-    await expect(page.getByText("BU AY KAZANILAN MÜŞTERİ ADAYLARI")).toBeVisible();
+    await expect(page.getByText("MÜŞTERİ ADAYLARI BU AY")).toBeVisible();
 
     // 6. Workqueue
     await page.goto(`/crm/${org.slug}/workqueue`);

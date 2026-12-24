@@ -103,6 +103,15 @@ test("the reports over orders, vendors, accounts and contacts open, and a copy k
   await page.setViewportSize({ width: 1470, height: 900 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  // Last by name, first by the number of its deals.
+  const busiest = await createRecord(page, org.slug, "Accounts", { Account_Name: "Zeta" });
+  for (let deal = 1; deal <= 20; deal++)
+    await createRecord(page, org.slug, "Deals", {
+      Deal_Name: `Zeta ${deal}`,
+      Account_Name: { id: busiest },
+      Stage: "Qualification",
+      Closing_Date: "2030-06-15",
+    });
   const report = page.getByRole("region", { name: "Report detail" });
   const groups = report.locator("th[scope=rowgroup]");
   for (const [number, name, grouped] of [
@@ -125,7 +134,8 @@ test("the reports over orders, vendors, accounts and contacts open, and a copy k
   }
   const counts = (await groups.allInnerTexts()).map((text) => Number(/\((\d+)\)$/.exec(text)?.[1]));
   expect(counts).toEqual([...counts].sort((a, b) => b - a));
-  const most = await groups.first().innerText();
+  const most = "Zeta (20)";
+  await expect(groups.first()).toHaveText(most);
 
   await page.goto(`/crm/${org.slug}/tab/Reports`);
   const actions = page.getByRole("button", { name: "Report actions: Key Accounts", exact: true });
