@@ -750,6 +750,18 @@
     "motivatorStarted": "Oyun başlamış veya bitmiş; bu artık yapılamaz.",
     "motivatorNotRunning": "Oyun şu anda sürmüyor.",
     "exportFileGone": "Bu dışa aktarmanın dosyası artık saklanmıyor.",
-    "importRowsGone": "Bu içe aktarmanın satırları artık saklanmıyor."
+    "importRowsGone": "Bu içe aktarmanın satırları artık saklanmıyor.",
+    "projectNegative": "Sıfır ya da daha büyük bir değer girin.",
+    "projectMilestone": "Bu projenin bir kilometre taşını seçin.",
+    "projectDependency": "Bir görev yalnızca aynı projedeki başka görevlere bağlı olabilir.",
+    "projectCycle": "Bu görevler birbirini bekler duruma gelirdi.",
+    "taskDueBeforeStart": "Başlangıç tarihi son tarihten sonra olamaz.",
+    "taskTooEarly": "Önce “{task}” bitmeli. En erken başlangıç: {date}.",
+    "projectFixed": "Bu satır projesinden ayrılamaz.",
+    "timeLogTask": "Bir projeye ait görev seçin.",
+    "timeLogMinutes": "1 dakika ile 24 saat arasında bir süre girin.",
+    "projectTemplateName": "Bu adda bir şablon var.",
+    "projectTemplatePlan": "Şablonun satırları birbiriyle uyuşmuyor.",
+    "projectTemplateSize": "Bir şablon en çok {tasks} görev ve {milestones} kilometre taşı tutar."
   }
 }

@@ -3,6 +3,7 @@
 import type { WorkCalendar } from "@crm/core";
 import { formatDate, zonedDateTime, zonedDateTimeToInstant, zonedDay } from "@crm/core/format";
 import type { FieldDefinition, ListQuery, ModuleApiName, RecordData } from "@crm/core/records";
+import { TASK_START } from "@crm/core/records/projects";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { formatFieldValue } from "@/components/records/field-format";
@@ -46,11 +47,14 @@ const SYSTEM_DATES = ["Created_Time", "Modified_Time", "Last_Activity_Time"];
 export const isTimelineDate = (field: FieldDefinition) =>
   field.views.view && (field.dataType === "date" || field.dataType === "datetime");
 
-/** The dates a module starts with: from the first planned start to the first planned end. */
+/**
+ * The dates a module starts with: from the first planned start to the first planned end. The start
+ * of a task is only known in a project, so a list of tasks does not begin with it.
+ */
 export function defaultTimelineDates(fields: readonly FieldDefinition[]) {
   const dates = fields.filter(isTimelineDate).map((field) => field.apiName);
   const own = dates.filter((name) => !SYSTEM_DATES.includes(name));
-  const start = own.find((name) => name.startsWith("Start_Date"));
+  const start = own.find((name) => name.startsWith("Start_Date") && name !== TASK_START);
   const end = own.find((name) => name !== start && /end|due|clos|valid|expir|until/i.test(name));
   return {
     start:

@@ -280,3 +280,25 @@ test("taskRelatedToSuffix generates unlinked module suffix for What_Id", () => {
     taskRelatedToSuffix(taskRecord({ What_Id: { id: "", name: "", module: "Deals" } })),
   ).toBeUndefined();
 });
+
+test("shows what a task has in its project only while it belongs to one", () => {
+  const module = taskMetadata([taskField("Milestone__s", { dataType: "lookup" })], {
+    layout: [
+      {
+        label: "Project Information",
+        columnCount: 1,
+        columns: [["Milestone__s"]],
+        fields: ["Milestone__s"],
+      },
+    ],
+  });
+  const milestone = { module: "Project_Milestones", id: "1", name: "Permit" };
+  const sections = (What_Id: RecordData["fields"][string]) =>
+    buildTasksDetailSections(module, taskRecord({ What_Id, Milestone__s: milestone }));
+  expect(sections({ module: "Deals", id: "2" })).toEqual([]);
+  // A milestone has no page, so its name is no link.
+  expect(sections({ module: "Projects", id: "2" })[0]?.fields[0]).toMatchObject({
+    field: { dataType: "text", readOnly: true },
+    value: "Permit",
+  });
+});

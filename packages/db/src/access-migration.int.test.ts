@@ -10,6 +10,7 @@ import { dropDatabase, withDatabase } from "./testing";
 const MIGRATION = "0008_access_control.sql";
 const INVENTORY = "0060_inventory_modules.sql";
 const BOOKING = "0090_services_appointments.sql";
+const PROJECTS = "0265_projects.sql";
 
 /** The migration appends modules; the order of a permission list means nothing. */
 const sortedLists = (value: unknown): unknown => {
@@ -142,6 +143,7 @@ it("backfills profiles, roles, defaults, members and owner on an existing organi
         "Price_Books",
         "Services__s",
         "Appointments__s",
+        "Projects",
       ])
         delete custom.modules[added];
       custom.modules.Invoices = readOnly;
@@ -218,6 +220,34 @@ it("backfills profiles, roles, defaults, members and owner on an existing organi
         { module: "Appointments__s", level: "private" },
         { module: "Services__s", level: "public_read" },
       ]);
+
+      // Projects follow Deals.
+      const deals = { ...nothing, view: true, create: true };
+      await db.query(
+        "update access_profiles set permissions = jsonb_set(permissions, '{modules,Deals}', $1) where name = 'Limited'",
+        [JSON.stringify(deals)],
+      );
+      await copyFile(join(defaultMigrationsDir, PROJECTS), join(dir, PROJECTS));
+      await runOwnerMigrations(owner.toString(), dir);
+      const projects = (
+        await db.query("select permissions from access_profiles where name = 'Limited'")
+      ).rows[0].permissions;
+      expect(projects).toEqual({
+        ...booking,
+        modules: { ...booking.modules, Deals: deals, Projects: deals },
+        exportModules: expect.arrayContaining(["Projects"]),
+        email: expect.anything(),
+        tools: expect.anything(),
+      });
+      expect(projects.importModules).toEqual(["Leads"]);
+      expect(
+        (
+          await db.query(
+            "select level from access_module_defaults where organization_id = $1 and module = 'Projects'",
+            [org],
+          )
+        ).rows,
+      ).toEqual([{ level: "private" }]);
 
       // The seeded JSON documents are exactly the catalogue defaults.
       const stored = (

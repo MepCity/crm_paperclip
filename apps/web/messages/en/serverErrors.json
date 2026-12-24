@@ -750,6 +750,18 @@
     "motivatorStarted": "The game has started or is over, so this is not possible any more.",
     "motivatorNotRunning": "The game is not running.",
     "exportFileGone": "The file of this export is not kept any more.",
-    "importRowsGone": "The rows of this import are not kept any more."
+    "importRowsGone": "The rows of this import are not kept any more.",
+    "projectNegative": "Enter zero or more.",
+    "projectMilestone": "Choose a milestone of this project.",
+    "projectDependency": "A task can only wait for other tasks of the same project.",
+    "projectCycle": "These tasks would wait for each other.",
+    "taskDueBeforeStart": "The start date cannot be after the due date.",
+    "taskTooEarly": "“{task}” has to be finished first. The earliest start is {date}.",
+    "projectFixed": "This row stays in its project.",
+    "timeLogTask": "Choose a task that belongs to a project.",
+    "timeLogMinutes": "Enter between 1 minute and 24 hours.",
+    "projectTemplateName": "A template with this name exists.",
+    "projectTemplatePlan": "The rows of the template do not fit together.",
+    "projectTemplateSize": "A template holds up to {tasks} tasks and {milestones} milestones."
   }
 }
