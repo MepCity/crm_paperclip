@@ -1,4 +1,4 @@
-import type { PortalListField } from "@crm/core/portals";
+import type { PortalInput, PortalListField } from "@crm/core/portals";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import type { PortalListPage, PortalRecordDetail, PortalSessionInfo } from "./types";
 
@@ -152,6 +152,21 @@ export async function fetchPortalLists(
     { cache: "no-store", headers: { "Accept-Language": language } },
   );
   return (await handleResponse<{ fields: readonly PortalListField[] }>(res)).fields;
+}
+
+/** The form of a partner: of the record with this id, or for a new one. */
+export async function fetchPortalForm(
+  slug: string,
+  module: string,
+  language: UiLanguage,
+  id: string | null,
+): Promise<{ fields: readonly PortalListField[]; inputs?: readonly PortalInput[] }> {
+  const query = id ? `?id=${encodeURIComponent(id)}` : "";
+  const res = await fetch(
+    `/api/portal/${encodeURIComponent(slug)}/forms/${encodeURIComponent(module)}${query}`,
+    { cache: "no-store", headers: { "Accept-Language": language } },
+  );
+  return handleResponse(res);
 }
 
 export async function createPortalRecord(

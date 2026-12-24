@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { iso, isoOrNull, type Row, rowsOf } from "../../approvals/shared";
 import type { FieldDefinition, RecordData } from "../../records/contract";
+import type { WorkflowConnection } from "../../records/record-links";
 import type { RecordWriteEvent } from "../../records/write-observer";
 import type { Transaction } from "../../tenancy/types";
 import { automationTx } from "../database";
@@ -126,6 +127,33 @@ export async function membersOf(
         WHERE organization_id = ${orgId} AND workflow_id = ${workflow} AND group_id = ${group}
           AND module = ${module} ORDER BY created_at, record_id LIMIT ${CONNECTED_LIMITS.records}`),
     ).map((row) => String(row.record_id)),
+  );
+}
+
+/** The records that take part in a connected workflow together with this one. */
+export async function sameGroup(
+  orgId: string,
+  module: string,
+  recordId: string,
+): Promise<WorkflowConnection[]> {
+  return automationTx(orgId, async (tx) =>
+    rowsOf(
+      await tx.execute(sql`SELECT other.module, other.record_id, w.name, other.created_at
+        FROM connected_records own
+        JOIN connected_records other ON other.organization_id = own.organization_id
+          AND other.workflow_id = own.workflow_id AND other.group_id = own.group_id
+          AND (other.module, other.record_id) <> (own.module, own.record_id)
+        JOIN connected_workflows w
+          ON w.organization_id = own.organization_id AND w.id = own.workflow_id
+        WHERE own.organization_id = ${orgId} AND own.module = ${module}
+          AND own.record_id = ${recordId}
+        ORDER BY other.created_at DESC, other.record_id LIMIT 1000`),
+    ).map((row) => ({
+      module: String(row.module),
+      id: String(row.record_id),
+      workflow: String(row.name),
+      connectedTime: iso(row.created_at),
+    })),
   );
 }
 

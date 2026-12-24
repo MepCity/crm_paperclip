@@ -33,6 +33,9 @@ type InventoryModule =
   | "Price_Books"
   | "Services__s"
   | "Appointments__s"
+  | "Partner_Companies"
+  | "Partner_Contacts"
+  | "Deal_Registrations"
   | "Projects"
   | MadeModuleName;
 type HeaderCommands = NonNullable<ModuleScreenDefinition["detail"]["buildHeaderCommands"]>;

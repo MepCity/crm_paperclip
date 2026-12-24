@@ -23,7 +23,7 @@ import {
 import { useValueText } from "@/lib/api/client/value-text";
 import { useFormat } from "@/lib/format-context";
 import {
-  type ActivityKind,
+  ACTIVITY_MODULE,
   type ActivityVariant,
   buildParentActivityCategories,
   type ParentActivityCategory,
@@ -32,13 +32,6 @@ import {
 } from "./parent-activities";
 
 const PAGE_SIZE = 100;
-
-const MODULE_BY_KIND: Record<ActivityKind, ModuleApiName> = {
-  task: "Tasks",
-  meeting: "Events",
-  call: "Calls",
-  appointment: APPOINTMENTS,
-};
 
 export interface ParentActivitiesResult {
   isLoading: boolean;
@@ -143,9 +136,9 @@ export function useParentActivities(
         variant,
         now,
         classify: (kind, record, now) =>
-          activityState(MODULE_BY_KIND[kind], record, now, orgFormat.timeZone),
+          activityState(ACTIVITY_MODULE[kind], record, now, orgFormat.timeZone),
         fieldLabel: (kind, apiName) =>
-          display.getFieldLabel(MODULE_BY_KIND[kind], {
+          display.getFieldLabel(ACTIVITY_MODULE[kind], {
             apiName,
             label: (english.metadata.fields as Record<string, string>)[apiName] ?? apiName,
           }),
@@ -154,7 +147,7 @@ export function useParentActivities(
             apiName,
             value,
           ) ?? value,
-        recordPath: (kind, id) => recordPath(MODULE_BY_KIND[kind], id),
+        recordPath: (kind, id) => recordPath(ACTIVITY_MODULE[kind], id),
         formatDate: (iso) => formatDate(iso, orgFormat),
         formatDateTime: (iso) => formatDateTime(iso, orgFormat),
         ownerName: (owner: FieldValue | undefined) => {

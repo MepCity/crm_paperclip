@@ -34,6 +34,8 @@ const PAGES = [
   "tab/Invoices/create",
   "tab/Documents",
   "tab/Reports",
+  "abm",
+  "abm/setup",
   "settings",
   "settings/users",
   "settings/roles",

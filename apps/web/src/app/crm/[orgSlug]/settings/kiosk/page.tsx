@@ -8,8 +8,14 @@ import { KioskList } from "@/modules/kiosks/kiosk-list";
 
 export const generateMetadata = titleMetadata("kiosks.title");
 
-export default async function KiosksPage({ params }: { params: Promise<{ orgSlug: string }> }) {
-  const { orgSlug } = await params;
+export default async function KiosksPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ orgSlug }, { create, module }] = await Promise.all([params, searchParams]);
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
   const [kiosks, members] = await Promise.all([getKioskSetup().list(ctx), listMembers(ctx)]);
   return (
@@ -22,6 +28,7 @@ export default async function KiosksPage({ params }: { params: Promise<{ orgSlug
           published: published !== null,
           uses,
         }))}
+        createFor={create && typeof module === "string" ? module : undefined}
         members={members.map(({ userId, name }) => ({ id: userId, name }))}
       />
     </>

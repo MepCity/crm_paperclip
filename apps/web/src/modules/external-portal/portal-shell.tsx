@@ -6,17 +6,7 @@ import type React from "react";
 import { useEffect, useRef } from "react";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { usePortal } from "./portal-context";
-import { portalModuleLabel } from "./portal-messages";
-import type { PortalModule } from "./types";
-
-const PORTAL_MODULES: readonly PortalModule[] = [
-  "Contacts",
-  "Accounts",
-  "Deals",
-  "Cases",
-  "Quotes",
-  "Invoices",
-];
+import { PORTAL_PAGES, portalModuleLabel } from "./portal-messages";
 
 /** Pages for a visitor without a session bring their own frame. */
 const SIGNED_OUT_PAGE = /^\/portal\/[^/]+\/(login|accept|reset)$/;
@@ -29,7 +19,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
   const portalName = session?.portal?.name || publicName || t("publicPages.portal.defaultName");
   const modulesConfig = session?.userType?.modules;
-  const enabledModules = PORTAL_MODULES.filter((mod) => modulesConfig?.[mod]?.enabled);
+  const enabledModules = PORTAL_PAGES.filter((mod) => modulesConfig?.[mod]?.enabled);
 
   const router = useRouter();
   const signedOutPage = SIGNED_OUT_PAGE.test(pathname);

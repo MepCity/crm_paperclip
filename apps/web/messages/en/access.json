@@ -258,8 +258,10 @@
       "dataManagement": "Data Management",
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
-      "manageIncentives": "Manage Incentives",
-      "manageTeamspace": "Manage Teamspaces"
+      "manageTeamspace": "Manage Teamspaces",
+      "managePartners": "Manage Partners",
+      "manageAbm": "Manage Account-Based Marketing",
+      "manageIncentives": "Manage Incentives"
     },
     "features": {
       "reports": "Reports",
@@ -273,7 +275,8 @@
       "appointments": "Appointments",
       "forecasts": "Forecasts",
       "priceRules": "Price Rules",
-      "productRules": "Product Configurator"
+      "productRules": "Product Configurator",
+      "abm": "Account-Based Marketing Segments"
     },
     "actions": {
       "view": "View",
@@ -433,6 +436,7 @@
       "record_locking": "Record Locking",
       "canvas": "Canvas",
       "segmentation": "Segmentation",
+      "abm": "Account-Based Marketing",
       "territories": "Territories",
       "deal_teams": "Deal Teams and Splits",
       "teamspaces": "Teamspaces",
@@ -482,6 +486,7 @@
       "connections": "Connections",
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
+      "partner_programs": "Partner Programs",
       "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals"

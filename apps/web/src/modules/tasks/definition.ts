@@ -80,7 +80,6 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
       modules: TASKS_TIMELINE_MODULE_OPTIONS,
       sources: TASKS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeTasksEventKind,
-      upcomingAutomatedActions: { label: english.work.labels.upcomingActions, laterModule: "M11" },
     },
   },
 };

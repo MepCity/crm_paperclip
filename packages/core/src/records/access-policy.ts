@@ -23,6 +23,7 @@ export type AdminKey =
   | "managePortals"
   | "manageCompliance"
   | "manageMotivator"
+  | "managePartners"
   | "manageIncentives";
 export type AppointmentAction = "complete" | "reschedule" | "cancel";
 export type ModuleTool =

@@ -92,6 +92,7 @@ export function OrganizeRelatedListsDialog({
   lists,
   layout,
   onSave,
+  onEditLayout,
   onClose,
 }: {
   isOpen: boolean;
@@ -99,6 +100,8 @@ export function OrganizeRelatedListsDialog({
   lists: readonly { id: string; label: string }[];
   layout: RelatedListLayout;
   onSave: (next: RelatedListLayout) => void;
+  /** Leads to the fields and sections of the page, for whoever may change them. */
+  onEditLayout?: () => void;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
@@ -173,6 +176,13 @@ export function OrganizeRelatedListsDialog({
               </li>
             ))}
           </ul>
+          {onEditLayout ? (
+            <div className="mt-4">
+              <Button variant="ghost" size="sm" onPress={onEditLayout}>
+                {t("recordTools.page.editLayout")}
+              </Button>
+            </div>
+          ) : null}
           <div className="mt-6 flex items-center justify-between gap-2">
             <Button
               variant="ghost"

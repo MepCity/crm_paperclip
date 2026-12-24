@@ -100,6 +100,18 @@
       "singular": "Appointment",
       "plural": "Appointments"
     },
+    "Partner_Companies": {
+      "singular": "Partner Company",
+      "plural": "Partner Companies"
+    },
+    "Partner_Contacts": {
+      "singular": "Partner Contact",
+      "plural": "Partner Contacts"
+    },
+    "Deal_Registrations": {
+      "singular": "Deal Registration",
+      "plural": "Deal Registrations"
+    },
     "Projects": {
       "singular": "Project",
       "plural": "Projects"
@@ -490,6 +502,11 @@
     "Recency_Score__s": "Recency Score",
     "Frequency_Score__s": "Frequency Score",
     "Monetary_Score__s": "Monetary Score",
+    "ABM_RFM__s": "ABM RFM Label",
+    "ABM_Firmographics__s": "ABM Firmographics Label",
+    "ABM_Engagement__s": "ABM Engagement Label",
+    "ABM_Engagement_Score__s": "ABM Engagement Score",
+    "ABM_Segments__s": "ABM Segments",
     "Quantity": "Quantity",
     "From_Range": "From Range",
     "To_Range": "To Range",
@@ -502,6 +519,24 @@
     "Split_Type": "Split Type",
     "Split_Percentage": "Split Percentage",
     "Split_Amount": "Split Amount",
+    "Partner_Company_Name": "Partner Company Name",
+    "Partner_Company_Owner": "Partner Company Owner",
+    "Partner_Status": "Partner Status",
+    "Exclusive_Partner": "Exclusive Partner",
+    "Primary_Contact": "Primary Partner Contact",
+    "Partner_Company": "Partner Company",
+    "Partner_Contact": "Partner Contact",
+    "Partner_Contact_Owner": "Partner Contact Owner",
+    "Deal_Registration_Owner": "Deal Registration Owner",
+    "Registration_Name": "Registration Name",
+    "Customer_Type": "Customer Type",
+    "Customer_Company": "Customer Company",
+    "Reject_Reason": "Reject Reason",
+    "Review_Comment": "Review Comment",
+    "Reviewed_By": "Reviewed By",
+    "Reviewed_Time": "Reviewed Time",
+    "Registered_Account": "Registered Account",
+    "Registered_Deal": "Registered Deal",
     "Project_Owner": "Project Owner",
     "Project_Name": "Project Name",
     "Progress": "Progress (%)",
@@ -571,6 +606,12 @@
     "Changes": "Changes",
     "Job Sheet": "Job Sheet",
     "Reschedule History": "Reschedule History",
+    "Partner Information": "Partner Information",
+    "Partner Company Information": "Partner Company Information",
+    "Partner Contact Information": "Partner Contact Information",
+    "Deal Registration Information": "Deal Registration Information",
+    "Customer Information": "Customer Information",
+    "Review": "Review",
     "Project Information": "Project Information",
     "Budget Information": "Budget Information"
   },
@@ -623,6 +664,10 @@
     "inviteesInvitedEvent": "Invitees (Invited Event)",
     "appointments": "Appointments",
     "services": "Services",
+    "partnerCompanies": "Partner Companies",
+    "partnerContacts": "Partner Contacts",
+    "dealRegistrations": "Deal Registrations",
+    "leads": "Leads",
     "projects": "Projects",
     "projectPlan": "Project Plan",
     "timeRecords": "Time Records"
@@ -1301,6 +1346,36 @@
         "Available": "Available",
         "Enriched": "Enriched",
         "Data not found": "Data not found"
+      }
+    },
+    "Partner_Companies": {
+      "Partner_Status": {
+        "Not Contacted": "Not Contacted",
+        "Contacted": "Contacted",
+        "Engaged": "Engaged",
+        "Under Evaluation": "Under Evaluation",
+        "Contract Negotiation": "Contract Negotiation",
+        "Qualified": "Qualified",
+        "Not Qualified": "Not Qualified"
+      }
+    },
+    "Deal_Registrations": {
+      "Customer_Type": {
+        "New Customer": "New Customer",
+        "Existing Customer": "Existing Customer"
+      },
+      "Status": {
+        "Under Review": "Under Review",
+        "Approved": "Approved",
+        "Rejected": "Rejected"
+      },
+      "Reject_Reason": {
+        "Already registered": "Already registered",
+        "Already our customer": "Already our customer",
+        "Not enough information": "Not enough information",
+        "Outside your area": "Outside your area",
+        "Not a fit": "Not a fit",
+        "Other": "Other"
       }
     },
     "Projects": {

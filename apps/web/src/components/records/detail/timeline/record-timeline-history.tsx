@@ -1,5 +1,6 @@
 "use client";
 
+import { isAutomationModule } from "@crm/core/automation/model";
 import type { FormatOptions } from "@crm/core/format";
 import {
   CURRENCY_FIELD,
@@ -27,6 +28,7 @@ import { changeText } from "@/lib/records/value-text";
 import { approvalComment } from "@/modules/approvals/comment";
 import { TimelineHistory, type TimelineHistoryProps } from "./timeline-history";
 import type { TimelineEvent, TimelineHistoryFilterValue } from "./types";
+import { UpcomingActions } from "./upcoming-actions";
 
 const MODULE_NAMES: Record<string, string> = {
   notes: "Notes",
@@ -65,6 +67,9 @@ const RECORD_LABEL_MODULES = new Set([
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Projects",
 ]);
 type Translate = (key: MessageKey, values?: MessageValues) => string;
@@ -241,6 +246,7 @@ export function RecordTimelineHistory({
   const http = useMemo(() => createHttpRecordService({ orgSlug }), [orgSlug]);
   const listHistory = service.listHistory ?? http.listHistory;
   const [emptySource, setEmptySource] = useState(false);
+  const [upcoming, setUpcoming] = useState(false);
   const [query, setQuery] = useState<RecordHistoryQuery>({ perPage: 25 });
   const history = useInfiniteQuery({
     queryKey: [...apiKeys.timelines(orgSlug), module, recordId, query],
@@ -275,6 +281,15 @@ export function RecordTimelineHistory({
   return (
     <TimelineHistory
       {...props}
+      upcoming={
+        isAutomationModule(module)
+          ? {
+              expanded: upcoming,
+              onToggle: () => setUpcoming((shown) => !shown),
+              panel: <UpcomingActions module={module} recordId={recordId} format={props.format} />,
+            }
+          : undefined
+      }
       events={
         emptySource
           ? []

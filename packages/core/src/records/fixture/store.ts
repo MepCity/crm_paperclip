@@ -5,6 +5,7 @@ import type { GlobalSet } from "../../customization/global-sets";
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
+import type { AbmSegment, AbmSettings } from "../abm";
 import type { BookingPreferences } from "../booking";
 import type { CpqRule } from "../cpq/model";
 import type { StoredCurrency } from "../currencies";
@@ -76,6 +77,9 @@ export interface RecordState extends LockState {
   booking: ReadonlyMap<string, BookingPreferences>;
   scoringRules: ReadonlyMap<string, ScoringRule>;
   segmentations: ReadonlyMap<string, Segmentation>;
+  /** Account-based marketing under the key `settings`; no entry means it was never set up. */
+  abm: ReadonlyMap<string, AbmSettings>;
+  abmSegments: ReadonlyMap<string, AbmSegment>;
   territories: ReadonlyMap<string, Territory>;
   /** Under the key `settings`; no entry means that territories were never used. */
   territorySettings: ReadonlyMap<string, TerritorySettings>;
@@ -475,6 +479,18 @@ export class FixtureStore {
   }
   set segmentations(value) {
     this.current.segmentations = value;
+  }
+  get abm() {
+    return this.current.abm;
+  }
+  set abm(value) {
+    this.current.abm = value;
+  }
+  get abmSegments() {
+    return this.current.abmSegments;
+  }
+  set abmSegments(value) {
+    this.current.abmSegments = value;
   }
   get territories() {
     return this.current.territories;

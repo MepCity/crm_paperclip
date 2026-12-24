@@ -6,6 +6,7 @@ import {
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -79,6 +80,7 @@ function viewControls(suffix: "open" | "closed") {
 export const casesRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "connected-records",
+    renderCard: connectedRecordsCard("Cases"),
     title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1,

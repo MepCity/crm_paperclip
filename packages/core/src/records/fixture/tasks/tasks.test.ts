@@ -57,6 +57,7 @@ describe("Tasks activity foundation", () => {
       "Sales_Orders",
       "Vendors",
       "Solutions",
+      "Partner_Companies",
       "Projects",
     ]);
     const metadata = await make().getModule("Tasks");

@@ -1,4 +1,5 @@
 import type { FieldDefinition } from "@crm/core/records";
+import { isAbmField } from "@crm/core/records/abm";
 import { isScoreField } from "@crm/core/records/scoring";
 import { isSegmentField } from "@crm/core/records/segmentation";
 
@@ -38,7 +39,10 @@ export function resolveSortFieldLabels(
   // scores and segments the server gives follow them.
   for (const field of fields)
     if (
-      (field.custom || isScoreField(field.apiName) || isSegmentField(field.apiName)) &&
+      (field.custom ||
+        isScoreField(field.apiName) ||
+        isSegmentField(field.apiName) ||
+        isAbmField(field.apiName)) &&
       field.views.view &&
       !field.acceptsJsonArray
     )

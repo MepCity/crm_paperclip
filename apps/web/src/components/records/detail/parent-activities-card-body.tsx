@@ -5,6 +5,12 @@ import { ActivityCategoriesCardBody } from "@/components/records/detail/activity
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { UiText } from "@/lib/records/ui-text";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
+import {
+  AddedActivityFields,
+  ChronologicalActivities,
+  TabbedActivities,
+} from "./activity-list-views";
+import { useActivityView } from "./activity-view";
 
 export interface ParentActivitiesCardBodyProps {
   parentModule: ModuleApiName;
@@ -20,6 +26,7 @@ export function ParentActivitiesCardBody({
   recordPath,
 }: ParentActivitiesCardBodyProps) {
   const activities = useParentActivities(parentModule, parentRecord.id, recordPath);
+  const [view] = useActivityView(variant);
   if (activities.isLoading) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
@@ -28,10 +35,15 @@ export function ParentActivitiesCardBody({
     );
   }
   if (activities.isError) return <RelatedRecordsListError />;
+  const categories = variant === "open" ? activities.open : activities.closed;
+  if (view === "chronological")
+    return <ChronologicalActivities variant={variant} categories={categories} />;
+  if (view === "tab") return <TabbedActivities variant={variant} categories={categories} />;
   return (
     <ActivityCategoriesCardBody
       variant={variant}
-      categories={variant === "open" ? activities.open : activities.closed}
+      categories={categories}
+      addedFields={(kind, row) => <AddedActivityFields variant={variant} kind={kind} row={row} />}
     />
   );
 }

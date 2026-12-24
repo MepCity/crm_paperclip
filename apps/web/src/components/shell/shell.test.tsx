@@ -142,7 +142,7 @@ test("Navigation groups collapse and expand with mouse and keyboard", async () =
 
 test("Default navigation renders Leads, Contacts, Accounts, Deals, Tasks, Meetings and Calls (under Activities) and omits empty groups", () => {
   render(<Navigation orgSlug="example" />);
-  expect(screen.getAllByRole("link")).toHaveLength(32);
+  expect(screen.getAllByRole("link")).toHaveLength(36);
   // Shown to people who manage, earn or approve.
   expect(screen.getByRole("link", { name: "Incentives" }).getAttribute("href")).toBe(
     "/crm/example/incentives",

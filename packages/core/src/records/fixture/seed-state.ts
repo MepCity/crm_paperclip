@@ -56,6 +56,8 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     booking: new Map(),
     scoringRules: new Map(),
     segmentations: new Map(),
+    abm: new Map(),
+    abmSegments: new Map(),
     territories: new Map(),
     territorySettings: new Map(),
     territoryRun: new Map(),
