@@ -250,6 +250,18 @@ describe("dashboards", () => {
     });
   });
 
+  it("offers no access settings for any ready-made dashboard: everybody has them", async () => {
+    for (const { id, input } of READY_DASHBOARDS) {
+      const user = (await open(id)) as User;
+      await user.click(screen.getByRole("button", { name: "Edit dashboard" }));
+      expect(screen.getByRole("textbox", { name: "Dashboard name" })).toHaveProperty(
+        "value",
+        input.name,
+      );
+      expect(screen.queryByRole("button", { name: "Edit dashboard access" })).toBeNull();
+    }
+  });
+
   it("keeps the components an editor cannot see, and offers no period or default", async () => {
     backend().signInAs("member");
     const { saveDashboard } = await import("@/lib/dashboards/actions");

@@ -16,7 +16,7 @@ import type {
   ReportSourceOption,
   ShareSubjects,
 } from "./port";
-import { ORG_OVERVIEW_ID } from "./ready-made";
+import { isReadyDashboard } from "./ready-made";
 import { SettingsDialog } from "./settings-dialog";
 import { toInput } from "./stored";
 import { ComponentPalette, useComponentForms } from "./use-component-forms";
@@ -195,8 +195,8 @@ export function DashboardEditor({
             <Icons.userRound className="size-4" aria-hidden />
             {t(`dashboards.access.${draft.access}`)}
           </span>
-          {/* Everybody has the ready-made dashboard. */}
-          {initial?.id !== ORG_OVERVIEW_ID && (
+          {/* Everybody has the ready-made dashboards. */}
+          {!(initial && isReadyDashboard(initial.id)) && (
             <Button
               variant="icon"
               aria-label={t("modules.observedFlows.editDashboardAccess")}
