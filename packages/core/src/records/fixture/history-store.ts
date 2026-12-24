@@ -2,7 +2,7 @@ import type { RecordHistoryEvent } from "../history";
 
 import type { RecordHistoryStore } from "../history-store";
 import { sameValue } from "../same-value";
-import { indexedRows, VersionedMap } from "./versioned-map";
+import { indexedRows } from "./versioned-map";
 
 type Streams = { size: number; events: Map<string, RecordHistoryEvent[]> };
 /**
@@ -39,10 +39,7 @@ export function noteHistory(events: ReadonlyMap<string, RecordHistoryEvent>) {
     entries ??= [...events.values()].filter((event) => event.kind === "note_added");
     return entries;
   };
-  const of = (id: string) =>
-    events instanceof VersionedMap
-      ? indexedRows(events, "note", noteIdOf, id)
-      : all().filter((event) => event.subject.recordId === id);
+  const of = (id: string) => indexedRows(events, "note", noteIdOf, id);
   return { of, all: (ids?: readonly string[]) => ids?.flatMap(of) ?? all() };
 }
 
@@ -51,12 +48,9 @@ export function fixtureHistoryStore(events: Map<string, RecordHistoryEvent>): Re
     appendBatch(batch) {
       const staged = new Map<string, RecordHistoryEvent>();
       const operations = new Set(batch.map((event) => event.operationId));
-      const known =
-        events instanceof VersionedMap
-          ? [...operations].flatMap((id) =>
-              indexedRows(events, "operation", (event) => [event.operationId], id),
-            )
-          : [...events.values()].filter((event) => operations.has(event.operationId));
+      const known = [...operations].flatMap((id) =>
+        indexedRows(events, "operation", (event) => [event.operationId], id),
+      );
       const keys = new Map<string, RecordHistoryEvent>(
         known.map((event) => [`${event.operationId}:${event.ordinal}`, event]),
       );

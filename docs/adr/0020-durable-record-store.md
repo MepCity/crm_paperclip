@@ -96,14 +96,20 @@ tags, history, the recycle bin and attachment metadata.
 
 - Reads need the database: when it cannot be reached they fail instead of answering from memory.
 - A commit of another process costs the next reader about 10 ms with 50,000 leads, because the
-  collections it touched are copied; a conflict costs the writer that and a second run.
+  collections it touched are copied, though their indexes go on; a conflict costs the writer that and a second run.
 - Records, definitions, views and settings of the record store are safe with several processes.
   Other things are still kept per process: uploaded files waiting for their import, sign-in attempt
   limits, and the limits on functions and queries that run at the same time. Runs over stored records (scores, segments, territories) can be done twice.
 - Every organization in use is held in memory completely, and loading time grows with it.
-- A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
+- A list or count compares every record of the module with its filters, but only as it is stored; a
+  record is read as a whole (links named, calculated fields, masks) when a filter or the order needs
+  that, and otherwise only for the page (`list-query.ts`). An equal value of a text, e-mail, phone,
+  website, number or lookup field is found by an index, which every write carries on, so the size of
+  the module hardly matters there. With 100,000 contacts (24 December 2026, one laptop, the engine
+  alone): first page 18 ms, one record by its e-mail address 0.2 ms, count 3 ms; a filter that needs
+  the record as it is read about 0.2 s. The first such question after a start makes the index. A
   service keeps its last scans until the next commit, so walking the pages of a list within one
-  request is one scan; separate requests scan again.
+  request is one scan; separate requests scan again. The search over all modules looks at every record.
 - One writer at a time per organization. An import and its undo make other saves of that
   organization wait until they are stored. Reads are answered meanwhile and show the state before:
   the work gives way to other requests every 10 ms, also while it writes its commit. Within such a
