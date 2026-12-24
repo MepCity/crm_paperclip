@@ -63,7 +63,28 @@ export function createDb(
   // The pool listens only while a connection is idle. One that is lost between two queries of a
   // transaction would end the whole process; here too the next query reports the error.
   pool.on("connect", (client) => client.on("error", () => {}));
-  return drizzle(pool, { schema });
+  const db = drizzle(pool, { schema });
+  // The driver never gives a connection back that is lost before its transaction began: the pool
+  // would be one smaller for good, and would never end. Here every connection goes back.
+  const { session } = db._;
+  const { transaction } = session;
+  session.transaction = async (work, config) => {
+    const client = await pool.connect();
+    const own: typeof session = Object.create(session, {
+      client: { value: client },
+      transaction: { value: transaction },
+    });
+    let begun = false;
+    try {
+      return await own.transaction((tx) => {
+        begun = true;
+        return work(tx);
+      }, config);
+    } finally {
+      client.release(!begun);
+    }
+  };
+  return db;
 }
 
 export async function closeDb(db: Database): Promise<void> {
