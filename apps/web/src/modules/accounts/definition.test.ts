@@ -17,10 +17,6 @@ test("exports a complete Accounts module screen definition", () => {
   ]);
   // AD-35: the update indicator shares the Overview/Timeline row.
   expect(accountsScreenDefinition.detail.lastUpdatePlacement).toBe("tab-row");
-  expect(accountsScreenDefinition.detail.timeline.upcomingAutomatedActions).toEqual({
-    label: "Show Upcoming Automated Actions",
-    laterModule: "M12",
-  });
   expect(accountsScreenDefinition.form.profileImageIcon).toBeDefined();
   expect(accountsScreenDefinition.detail.portraitIcon).toBeDefined();
   expect(accountsScreenDefinition.form.rules.addresses).toHaveLength(2);

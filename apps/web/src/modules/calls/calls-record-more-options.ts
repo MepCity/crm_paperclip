@@ -1,4 +1,5 @@
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
+import { withPrintPreviewAction } from "@/components/records/print/print-preview-menu";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { english } from "@/i18n/catalogs";
 
@@ -8,6 +9,7 @@ export const CALLS_DELETE_CONFIRM_MESSAGE = "Are you sure you want to delete thi
 type Handlers = {
   onEdit: () => void;
   onDelete: () => void;
+  onPrintPreview?: () => void;
 };
 type Row = { id: string; label: string; handler?: keyof Handlers; laterModule?: ModuleKey };
 
@@ -34,11 +36,12 @@ export const CALLS_RECORD_MORE_OPTIONS_GROUPS: readonly {
 ];
 
 export function buildCallsRecordMoreMenuGroups(handlers: Handlers): RecordMenuGroup[] {
-  return CALLS_RECORD_MORE_OPTIONS_GROUPS.map((group) => ({
+  const groups = CALLS_RECORD_MORE_OPTIONS_GROUPS.map((group) => ({
     id: group.id,
     items: group.items.map(({ handler, ...row }) => ({
       ...row,
       ...(handler ? { onAction: handlers[handler] } : {}),
     })),
   }));
+  return withPrintPreviewAction(groups, handlers.onPrintPreview);
 }

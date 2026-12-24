@@ -355,6 +355,7 @@
       "layout_rule": "Düzen kuralı",
       "field_dependency": "Alan bağımlılığı",
       "conversion_mapping": "Müşteri adayı dönüştürme eşlemesi",
+      "business_card": "Kartvizit",
       "pipelines": "İşlem hatları",
       "profile": "Profil",
       "role": "Rol",

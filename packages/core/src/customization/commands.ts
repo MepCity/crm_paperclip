@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ADDABLE_FIELD_TYPES } from "./field-types";
 import {
+  businessCardSchema,
   conversionMappingSchema,
   fieldDependencySchema,
   fieldSchema,
@@ -76,6 +77,7 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
       ),
   }),
   z.strictObject({ type: z.literal("layout.patch"), layout: layoutSchema }),
+  z.strictObject({ type: z.literal("businessCard.save"), card: businessCardSchema }),
   z.strictObject({ type: z.literal("conversion.patch"), mapping: conversionMappingSchema }),
   z.strictObject({
     type: z.literal("validationRule.save"),

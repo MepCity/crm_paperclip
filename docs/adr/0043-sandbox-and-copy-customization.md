@@ -97,11 +97,11 @@ Literal secrets that somebody wrote into the code of a function cannot be recogn
 
 | | |
 | --- | --- |
-| Deployed | modules, fields, global sets, layouts, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates of e-mails and documents without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
-| Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, territories, board settings, translations |
-| Not copied | connections, schedules of functions and reports, web forms, portals, cadences, journeys, signals, forecasts, motivator with its channels, incentives, mailboxes, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
+| Deployed | modules, fields, global sets, layouts, business cards, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates of e-mails and documents without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
+| Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, account-based marketing, territories, board settings, translations |
+| Not copied | connections, schedules of functions and reports, web forms, portals, partner programs with their settings, cadences, journeys, signals, forecasts, motivator with its channels, incentives, mailboxes, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
 
-Scoring rules, segmentations and territories start long runs over all records, and schedules would
+Scoring rules, segmentations, account-based marketing and territories start long runs over all records, and schedules would
 start by themselves: carrying them half would be worse than leaving them. The screens say so.
 
 Global sets (values shared by the pick lists of several modules) are items too. A set is written

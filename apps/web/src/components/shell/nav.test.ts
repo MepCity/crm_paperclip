@@ -158,12 +158,16 @@ describe("shellNav", () => {
       "social",
       "feeds",
       "forecasts",
+      "abm",
       "purchase-orders",
       "vendors",
       "cases",
       "my-jobs",
       "services",
       "appointments",
+      "partner-companies",
+      "partner-contacts",
+      "deal-registrations",
       "projects",
     ]);
   });
@@ -180,6 +184,7 @@ describe("shellNav", () => {
       "social",
       "feeds",
       "forecasts",
+      "abm",
       "purchase-orders",
       "vendors",
       "salesinbox",
@@ -187,6 +192,9 @@ describe("shellNav", () => {
       "my-jobs",
       "services",
       "appointments",
+      "partner-companies",
+      "partner-contacts",
+      "deal-registrations",
       "projects",
     ]);
   });
@@ -251,6 +259,7 @@ describe("settingsNav", () => {
       "email",
       "webforms",
       "portals",
+      "partner-programs",
       "import-history",
       "export-history",
       "data-backup",

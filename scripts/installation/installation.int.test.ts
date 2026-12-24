@@ -179,6 +179,25 @@ beforeAll(async () => {
         VALUES ($1, 'hash', $2, now() + interval '1 day')`,
       [org, first.ctx.userId],
     );
+    const program = await db.query(
+      `INSERT INTO partner_programs (organization_id, name, kind, cycle, tiers, updated_by)
+        VALUES ($1, 'Resellers', 'flat', 'month', '[]', 'x') RETURNING id`,
+      [org],
+    );
+    await db.query(
+      `INSERT INTO partner_memberships (organization_id, company_id, program_id, tier_id, tier_since)
+        VALUES ($1, '7', $2, uuidv7(), '2026-05-01')`,
+      [org, program.rows[0].id],
+    );
+    await db.query(
+      `INSERT INTO partner_membership_events (organization_id, program_id, company_id, kind, actor_id)
+        VALUES ($1, $2, '7', 'added', 'x')`,
+      [org, program.rows[0].id],
+    );
+    await db.query(
+      "INSERT INTO partner_settings (organization_id, registration, updated_by) VALUES ($1, '{}', 'x')",
+      [org],
+    );
     const plan = await db.query(
       `INSERT INTO incentive_plans (organization_id, name, code, config, from_day, to_day,
           activated_at, currency, places, created_by, updated_by)

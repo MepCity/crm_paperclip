@@ -355,6 +355,7 @@
       "layout_rule": "Layout rule",
       "field_dependency": "Field dependency",
       "conversion_mapping": "Lead conversion mapping",
+      "business_card": "Business card",
       "pipelines": "Pipelines",
       "profile": "Profile",
       "role": "Role",

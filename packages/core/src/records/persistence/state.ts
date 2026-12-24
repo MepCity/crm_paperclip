@@ -102,6 +102,8 @@ function changedCollections(
     booking,
     scoringRules,
     segmentations,
+    abm,
+    abmSegments,
     territories,
     territorySettings,
     territoryRun,
@@ -142,6 +144,8 @@ function changedCollections(
   add("booking", "", before?.booking ?? NONE, booking);
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
   add("segmentation", "", before?.segmentations ?? NONE, segmentations);
+  add("abm", "", before?.abm ?? NONE, abm);
+  add("abm_segment", "", before?.abmSegments ?? NONE, abmSegments);
   // The first two change what people may see: the database raises the access version with them.
   add("territory", "", before?.territories ?? NONE, territories);
   add("territory_settings", "", before?.territorySettings ?? NONE, territorySettings);
@@ -269,6 +273,8 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   booking: "booking",
   scoring_rule: "scoringRules",
   segmentation: "segmentations",
+  abm: "abm",
+  abm_segment: "abmSegments",
   territory: "territories",
   territory_settings: "territorySettings",
   territory_run: "territoryRun",
@@ -280,6 +286,13 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   unit_mark: "unitMarks",
   event: "events",
 };
+/** Every kind of entry the store has; `configuration/kinds.test.ts` compares them with its own. */
+export const ENTRY_KINDS: readonly string[] = [
+  ...Object.keys(STATE_MAPS),
+  ...Object.keys(MODULE_MAPS),
+  "counters",
+  "sequence",
+];
 const emptyState = (): RecordState => ({
   // Modules added to the application after the organization was stored start empty.
   modules: new Map(
@@ -304,6 +317,8 @@ const emptyState = (): RecordState => ({
   booking: new Map(),
   scoringRules: new Map(),
   segmentations: new Map(),
+  abm: new Map(),
+  abmSegments: new Map(),
   territories: new Map(),
   territorySettings: new Map(),
   territoryRun: new Map(),

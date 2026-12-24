@@ -144,6 +144,7 @@ describe("buildParentActivityCategories", () => {
       ownerName: "Ayşe",
       contactName: null,
       details: [{ label: "L:Status", value: "Not Started" }],
+      record: records.task[0],
     });
     const closed = buildParentActivityCategories({ ...base, records, variant: "closed" })[0];
     expect(closed?.rows[0]?.details).toEqual([

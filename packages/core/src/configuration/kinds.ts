@@ -386,6 +386,7 @@ export const MODULE_KINDS = [
   "layout_rule",
   "field_dependency",
   "conversion_mapping",
+  "business_card",
   "pipelines",
 ] as const;
 export type ModuleKind = (typeof MODULE_KINDS)[number];
@@ -426,6 +427,8 @@ export const ENVIRONMENT_TABLES: readonly string[] = [
   "client_code_settings",
 ];
 export const ENVIRONMENT_ENTRIES: readonly string[] = [
+  "abm",
+  "abm_segment",
   "currency",
   "kanban",
   "territory",
@@ -435,6 +438,7 @@ export const ENVIRONMENT_ENTRIES: readonly string[] = [
 ];
 /** Pages whose settings are copied but not deployed. */
 export const ENVIRONMENT_PAGES: readonly ItemPage[] = [
+  "abm",
   "company-details",
   "currencies",
   "scoring-rules",
@@ -448,6 +452,7 @@ export const LEFT_OUT_PAGES: readonly ItemPage[] = [
   "schedules",
   "webforms",
   "portals",
+  "partner-programs",
   "cadences",
   "commandcenter",
   "signals",
@@ -485,6 +490,9 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "motivator_targets",
   "motivator_teams",
   "organization_email_addresses",
+  // A program is the portal of its partners, and the partners in it are records.
+  "partner_programs",
+  "partner_settings",
   "portals",
   "portal_user_types",
   "report_schedules",

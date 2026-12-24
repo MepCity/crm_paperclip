@@ -121,7 +121,9 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
     else if (removed.length) {
       const users: string[] = [];
       for (const [otherId, other] of production) {
-        if (otherId === id || !removed.some((words) => mentions(other, words))) continue;
+        // A deleted field leaves the card by itself.
+        if (otherId === id || other.kind === "business_card") continue;
+        if (!removed.some((words) => mentions(other, words))) continue;
         const later = changed.get(otherId);
         if (later && !(later.copy && removed.some((words) => mentions(later.copy as Item, words))))
           needs.add(otherId);

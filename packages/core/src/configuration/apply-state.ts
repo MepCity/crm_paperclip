@@ -60,6 +60,8 @@ function put(draft: Draft, item: Item): void {
     draft.layouts = value.layouts as unknown as Draft["layouts"] & object;
   else if (kind === "conversion_mapping")
     draft.conversionMapping = value.mapping as Draft["conversionMapping"] & object;
+  else if (kind === "business_card")
+    draft.businessCard = value.card as unknown as Draft["businessCard"] & object;
   else if (kind === "pipelines")
     draft.pipelines = value.pipelines as unknown as Draft["pipelines"] & object;
   else if (kind === "field") {
@@ -92,6 +94,7 @@ function drop(draft: Draft, item: Item): void {
   if (kind === "module") delete draft.moduleProperties;
   else if (kind === "layout") delete draft.layouts;
   else if (kind === "conversion_mapping") delete draft.conversionMapping;
+  else if (kind === "business_card") delete draft.businessCard;
   else if (kind === "pipelines") draft.pipelines = [];
   else if (kind === "field") {
     const id = partKey(item);

@@ -257,8 +257,10 @@
       "dataManagement": "Veri Yönetimi",
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
-      "manageIncentives": "Primleri Yönet",
       "manageTeamspace": "Teamspace Yönetimi",
+      "managePartners": "İş Ortaklarını Yönet",
+      "manageAbm": "Hesap Bazlı Pazarlama Yönetimi",
+      "manageIncentives": "Primleri Yönet",
       "manageSandbox": "Korumalı Alanı Yönet"
     },
     "features": {
@@ -273,7 +275,8 @@
       "appointments": "Randevular",
       "forecasts": "Öngörüler",
       "priceRules": "Fiyat Kuralları",
-      "productRules": "Ürün Yapılandırıcısı"
+      "productRules": "Ürün Yapılandırıcısı",
+      "abm": "Hesap Bazlı Pazarlama Segmentleri"
     },
     "actions": {
       "view": "Görüntüle",
@@ -433,6 +436,7 @@
       "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
       "segmentation": "Segmentasyon",
+      "abm": "Hesap Bazlı Pazarlama",
       "territories": "Bölgeler",
       "teamspaces": "Teamspace'ler",
       "home_pages": "Ana Sayfalar",
@@ -481,6 +485,7 @@
       "connections": "Bağlantılar",
       "compliance": "Uyumluluk Ayarları",
       "motivator": "Motivator",
+      "partner_programs": "İş Ortağı Programları",
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller",

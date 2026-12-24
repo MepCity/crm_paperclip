@@ -183,8 +183,14 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
       const view = (await serviceA.listViews(module)).find((candidate) => candidate.isDefault);
       if (!view) throw new Error(`Missing default view for ${module}`);
       const group = metadata.fields.find((field) => field.dataType === "picklist");
-      if (!group) throw new Error(`Missing grouping field for ${module}`);
-      query = { cvid: view.id, group_by: group.apiName, fields: markerField };
+      // A person of a partner has no list to group by.
+      if (!group && module !== "Partner_Contacts")
+        throw new Error(`Missing grouping field for ${module}`);
+      query = {
+        cvid: view.id,
+        fields: markerField,
+        ...(group ? { group_by: group.apiName } : {}),
+      };
     });
 
     it("hides foreign single-record reads, updates and deletes without changing the target", async () => {
@@ -207,6 +213,7 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
 
     it("excludes foreign records from lists, counts, grouped counts and advanced criteria", async () => {
       for (const op of [operations.bulk, operations.count, operations.summarize]) {
+        if (op === operations.summarize && !query.group_by) continue;
         const visible = await call(op, actorB, module, { query, body: idFilter(foreign.id) });
         expect(visible.status).toBe(200);
         const own = await visible.json();

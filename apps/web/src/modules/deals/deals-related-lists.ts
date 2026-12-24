@@ -9,6 +9,7 @@ import { RelatedQuotesCardBody } from "@/components/records/detail/related-quote
 import { JourneysCardBody } from "@/components/records/journeys/journeys-card-body";
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { emailsCard } from "../emails/record-card";
 import { relatedRecordsBody } from "../inventory/related-lists";
 import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
@@ -148,6 +149,7 @@ export function createDealsRelatedLists(
     },
     {
       id: "connected-records",
+      renderCard: connectedRecordsCard("Deals"),
       title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3",
       order: 2,

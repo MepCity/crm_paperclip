@@ -7,6 +7,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 const OUTSIDE_SETUP: Readonly<Record<string, MessageKey>> = {
   reports: "shell.reports",
   dashboards: "shell.analytics",
+  abm: "shell.abm",
 };
 
 /** The name of a settings page as the settings menu shows it. */

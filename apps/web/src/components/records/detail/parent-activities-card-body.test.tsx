@@ -1,6 +1,7 @@
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import type { ParentActivityCategory } from "./activity-categories-card-body";
 import { ParentActivitiesCardBody } from "./parent-activities-card-body";
@@ -38,6 +39,7 @@ const openCategories: readonly ParentActivityCategory[] = [
         subject: "Open Task A",
         href: "/crm/demo/Tasks/task-open-1",
         dateText: "15.10.2026",
+        date: null,
         ownerName: "Alex Example",
         details: [],
       },
@@ -55,6 +57,7 @@ const closedCategories: readonly ParentActivityCategory[] = [
         subject: "Closed Call B",
         href: "/crm/demo/Calls/call-closed-1",
         dateText: null,
+        date: null,
         ownerName: null,
         details: [],
       },
@@ -83,12 +86,14 @@ afterEach(() => {
 
 function renderBody(variant: "open" | "closed" = "open") {
   return render(
-    <ParentActivitiesCardBody
-      parentModule={parentModule}
-      parentRecord={parentRecord}
-      variant={variant}
-      recordPath={recordPath}
-    />,
+    <ApiProvider orgSlug="demo" service={{} as ClientRecordService}>
+      <ParentActivitiesCardBody
+        parentModule={parentModule}
+        parentRecord={parentRecord}
+        variant={variant}
+        recordPath={recordPath}
+      />
+    </ApiProvider>,
   );
 }
 

@@ -30,6 +30,8 @@ export const portalUserTypes = pgTable(
     portalId: uuid("portal_id").notNull(),
     name: text("name").notNull(),
     primaryModule: text("primary_module").notNull().default("Contacts"),
+    programId: uuid("program_id"),
+    tierId: uuid("tier_id"),
     modules: jsonb("modules").notNull().default(sql`'{}'::jsonb`),
     settings: jsonb("settings").notNull().default(sql`'{}'::jsonb`),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -46,7 +48,8 @@ export const portalIdentities = pgTable(
     organizationId: uuid("organization_id").notNull(),
     id: id(),
     portalId: uuid("portal_id").notNull(),
-    userTypeId: uuid("user_type_id").notNull(),
+    /** Null for a partner: its group follows its company (ADR 0047). */
+    userTypeId: uuid("user_type_id"),
     email: text("email").notNull(),
     displayName: text("display_name").notNull().default(""),
     passwordHash: text("password_hash"),

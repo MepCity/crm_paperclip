@@ -30,7 +30,7 @@ describe("createLeadsRelatedLists", () => {
       "ad-attribution",
     ]);
     // Lists with nothing behind them stay locked in the rail.
-    for (const id of ["connected-records", "invited-meetings", "voice-of-the-customer"])
+    for (const id of ["invited-meetings", "voice-of-the-customer"])
       expect(["M5", "P3"]).toContain(lists.find((card) => card.id === id)?.moduleKey);
 
     const [notes, openActivities, closedActivities] = [
@@ -188,7 +188,7 @@ describe("createLeadsRelatedLists", () => {
 
   it("edge case: provides executable renderBody functions for each card", () => {
     const lists = createLeadsRelatedLists();
-    const placeholders = ["connected-records", "invited-meetings", "voice-of-the-customer"];
+    const placeholders = ["invited-meetings", "voice-of-the-customer"];
     for (const card of lists.filter((c) => !c.renderCard && !placeholders.includes(c.id))) {
       expect(typeof card.renderBody).toBe("function");
       if (!card.renderBody) continue;

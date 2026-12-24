@@ -11,6 +11,7 @@ const router = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/crm/acme/abm/setup",
   useRouter: () => router,
 }));
 
@@ -100,4 +101,16 @@ test("handles a single organization correctly", async () => {
   const orgRadios = screen.getAllByRole("menuitemradio");
   expect(orgRadios).toHaveLength(2);
   expect(screen.getByRole("menuitemradio", { name: "Create organization" })).toBeTruthy();
+});
+
+test("switches between the CRM and account-based marketing for who may open both", async () => {
+  const user = userEvent.setup();
+  render(<OrganizationSwitcher organizations={organizations} currentSlug="acme" hasAbm />);
+  await user.click(screen.getByRole("button", { name: "Organization switcher: Acme Corp" }));
+  const app = (name: string) => screen.getByRole("menuitemradio", { name });
+  expect(app("Account-Based Marketing").getAttribute("aria-checked")).toBe("true");
+  expect(app("CRM").getAttribute("aria-checked")).toBe("false");
+  expect(app("Acme Corp").getAttribute("aria-checked")).toBe("true");
+  await user.click(app("CRM"));
+  expect(router.push).toHaveBeenCalledWith("/crm/acme");
 });

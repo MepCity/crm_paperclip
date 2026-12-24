@@ -120,7 +120,7 @@ function sampleRecords(userId: string, now: Date): RecordSource {
 
 /** Runs over all records were production's; a copy starts without one. */
 const settled = (kind: string, value: unknown): unknown =>
-  ["scoring_rule", "segmentation"].includes(kind) ? { ...(value as object), run: null } : value;
+  ["scoring_rule", "segmentation", "abm"].includes(kind) ? { ...(value as object), run: null } : value;
 
 /** Numbers of modules made in this sandbox begin behind a gap, away from those of production. */
 function reservedModule(entries: readonly Entry[], plan: CopyPlan): Entry {

@@ -79,6 +79,8 @@ export type WireModule = {
   singular_label: string;
   plural_label: string;
   business_card_fields: readonly { api_name: string }[];
+  /** Only for a customized card. */
+  show_business_card?: boolean;
   /** Lists that multi-select lookups of other modules add to a record page. */
   linked_lists?: readonly { module: string; field: string; label: string }[];
 };

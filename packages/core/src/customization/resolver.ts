@@ -529,6 +529,34 @@ function offeredDefault({ defaultValue, globalSet, picklist }: CustomizationFiel
   return kept.length ? kept : undefined;
 }
 
+/** The baseline without the later fields whose names the organization took before they came. */
+export function yieldedBaseline(
+  baseline: ModuleBaseline,
+  own: readonly Pick<CustomizationField, "apiName">[],
+): ModuleBaseline {
+  const yielding = new Set(baseline.yieldingFields);
+  const names = new Set(own.map((field) => field.apiName));
+  if (!baseline.fields.some(({ id, apiName }) => yielding.has(id) && names.has(apiName)))
+    return baseline;
+  const kept = (ids: readonly string[]) => ids.filter((id) => !yielding.has(id));
+  return {
+    ...baseline,
+    fields: baseline.fields.filter(({ id }) => !yielding.has(id)),
+    layouts: baseline.layouts.map((layout) => ({
+      ...layout,
+      sections: layout.sections
+        .map((section) => ({
+          ...section,
+          fields: kept(section.fields),
+          columns: section.columns.map(kept),
+        }))
+        .filter(
+          (section, index) => section.fields.length || !layout.sections[index]?.fields.length,
+        ),
+    })),
+  };
+}
+
 /** Pure resolution; no cache, clock, tenant state or input mutation. */
 export function resolveEffectiveModule(
   baselineInput: ModuleBaseline,
@@ -826,6 +854,14 @@ export function resolveEffectiveModule(
       : views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
+    ...(overlay.businessCard
+      ? {
+          businessCard: {
+            ...overlay.businessCard,
+            fields: overlay.businessCard.fields.filter((field) => active.has(field)),
+          },
+        }
+      : {}),
     validationRules: overlay.validationRules ?? [],
     layoutRules: overlay.layoutRules ?? [],
     fieldDependencies,

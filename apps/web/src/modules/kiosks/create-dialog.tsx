@@ -15,7 +15,15 @@ import { Problem } from "./controls";
 import type { KioskModule, KioskResult } from "./types";
 
 /** Name, API name, description and module of a new kiosk; the builder opens next. */
-export function CreateDialog({ orgSlug, onClose }: { orgSlug: string; onClose: () => void }) {
+export function CreateDialog({
+  orgSlug,
+  initialModule,
+  onClose,
+}: {
+  orgSlug: string;
+  initialModule?: string;
+  onClose: () => void;
+}) {
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
@@ -24,7 +32,9 @@ export function CreateDialog({ orgSlug, onClose }: { orgSlug: string; onClose: (
   /** Null while it follows the name. */
   const [typedApiName, setTypedApiName] = useState<string | null>(null);
   const [description, setDescription] = useState("");
-  const [module, setModule] = useState<KioskModule | "">("");
+  const [module, setModule] = useState<KioskModule | "">(
+    () => modules.find((id) => id === initialModule) ?? "",
+  );
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<KioskResult<unknown> | null>(null);
   const apiName = typedApiName ?? apiNameOf(name);

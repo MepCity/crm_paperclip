@@ -4,7 +4,13 @@ import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
 import { subformColumns } from "../records/subform";
 import type { GlobalSet, GlobalSets } from "./global-sets";
-import { emptySnapshot, immutable, invalid, resolveEffectiveModule } from "./resolver";
+import {
+  emptySnapshot,
+  immutable,
+  invalid,
+  resolveEffectiveModule,
+  yieldedBaseline,
+} from "./resolver";
 import { baselineSchema, parse, patchSchema } from "./schema";
 import type {
   CustomizationAuditEntry,
@@ -326,7 +332,12 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     const sets = this.globalSets(orgId);
     if (cached?.sets.every(([id, set]) => sets?.get(id) === set))
       return this.withFeatures(orgId, cached.effective);
-    const effective = resolveEffectiveModule(baseline, this.snapshot(orgId, module), sets);
+    const snapshot = this.snapshot(orgId, module);
+    const effective = resolveEffectiveModule(
+      yieldedBaseline(baseline, snapshot.fields),
+      snapshot,
+      sets,
+    );
     const used = new Set(effective.fields.flatMap(({ globalSet }) => globalSet ?? []));
     const entry = { effective, sets: [...used].map((id) => [id, sets?.get(id)] as const) };
     if (stored) this.resolved.set(stored, entry);
@@ -433,6 +444,8 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
   ): () => EffectiveModuleDefinition {
     const previous = this.snapshot(orgId, module);
+    // By the fields there were: a new one never takes the name of a built-in field.
+    const baseline = yieldedBaseline(this.baseline(module), previous.fields);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
       invalid("Invalid expected revision.");
     if (previous.revision !== expectedRevision) {
@@ -485,6 +498,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       ...(patch.conversionMapping !== undefined
         ? { conversionMapping: patch.conversionMapping }
         : {}),
+      ...(patch.businessCard !== undefined ? { businessCard: patch.businessCard } : {}),
       ...(patch.validationRules !== undefined ? { validationRules: patch.validationRules } : {}),
       ...(patch.layoutRules !== undefined ? { layoutRules: patch.layoutRules } : {}),
       ...(patch.fieldDependencies !== undefined
@@ -497,7 +511,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       candidate.fieldDependencies = candidate.fieldDependencies.map((dependency) =>
         withReplacedChildren(dependency, replaced[dependency.child]),
       );
-    return this.checked(orgId, module, candidate, audit, before, patch);
+    return this.checked(orgId, module, candidate, audit, before, previous.fields, patch);
   }
 
   /**
@@ -513,9 +527,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     /** The definition so far, where a set it uses has been replaced already. */
     before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
   ): EffectiveModuleDefinition {
-    const { revision, baselineVersion } = this.snapshot(orgId, module);
+    const { revision, baselineVersion, fields } = this.snapshot(orgId, module);
     const candidate = { ...definition, baselineVersion, revision: revision + 1 };
-    return this.checked(orgId, module, candidate, audit, before)();
+    // The other side may have had a field of such a name before the built-in one came.
+    const own = [...fields, ...candidate.fields];
+    return this.checked(orgId, module, candidate, audit, before, own)();
   }
 
   /** What the organization has stored for a module; empty before its first change. */
@@ -529,11 +545,17 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     candidate: CustomizationSnapshot,
     audit: Omit<CustomizationAuditEntry, "revision"> | undefined,
     before: EffectiveModuleDefinition,
+    /** The fields a later built-in field of the same name gives way to. */
+    own: readonly CustomizationField[],
     patch: Pick<CustomizationPatch, "renumber" | "replaceValues"> = {},
   ): () => EffectiveModuleDefinition {
     const effective = this.withFeatures(
       orgId,
-      resolveEffectiveModule(this.baseline(module), candidate, this.globalSets(orgId)),
+      resolveEffectiveModule(
+        yieldedBaseline(this.baseline(module), own),
+        candidate,
+        this.globalSets(orgId),
+      ),
     );
     for (const id of patch.renumber?.fieldIds ?? [])
       if (!effective.fields.some((field) => field.id === id && field.autoNumber))
@@ -595,7 +617,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         baselineVersion: baseline.version,
         revision: snapshot.revision + 1,
       };
-      const effective = resolveEffectiveModule(baseline, candidate, this.globalSets(orgId));
+      const effective = resolveEffectiveModule(
+        yieldedBaseline(baseline, snapshot.fields),
+        candidate,
+        this.globalSets(orgId),
+      );
       this.publicationGuard?.(
         orgId,
         baseline.apiName,

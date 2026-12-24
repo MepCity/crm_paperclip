@@ -27,6 +27,7 @@ const KIND_KEYS = {
   activity_reminder: "feeds.bellReminder",
   approval_assigned: "feeds.bellApprovalAssigned",
   review_assigned: "feeds.bellReviewAssigned",
+  deal_registration: "feeds.bellRegistration",
   incentive_approval: "feeds.bellIncentiveApproval",
 } as const;
 

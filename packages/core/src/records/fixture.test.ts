@@ -80,7 +80,8 @@ describe("Lead creation across request services", () => {
 describe("Leads surface metadata", () => {
   it("publishes the exact surface counts and observed layout columns", async () => {
     const metadata = await make().getModule("Leads");
-    expect(metadata.fields).toHaveLength(56);
+    // Those of the reference and the two links to a partner (ADR 0047).
+    expect(metadata.fields).toHaveLength(58);
     expect(
       metadata.fields.filter((field) => field.massUpdate).map((field) => field.apiName),
     ).toEqual([
@@ -101,9 +102,9 @@ describe("Leads surface metadata", () => {
       "Salutation",
     ]);
     for (const [surface, count] of Object.entries({
-      view: 44,
-      create: 34,
-      edit: 33,
+      view: 46,
+      create: 36,
+      edit: 35,
       quickCreate: 5,
     }))
       expect(
@@ -116,7 +117,8 @@ describe("Leads surface metadata", () => {
       "Mobile",
       "Lead_Status",
     ]);
-    expect(metadata.layout.map((section) => section.columns)).toEqual([
+    expect(metadata.layout.at(-1)?.columns).toEqual([["Partner_Company"], ["Partner_Contact"]]);
+    expect(metadata.layout.slice(0, -1).map((section) => section.columns)).toEqual([
       [["Record_Image"]],
       [
         [
@@ -348,16 +350,19 @@ describe("interim fixture policies (not reference parity)", () => {
       );
     const module = await make().getModule("Leads");
     expect(rows).toHaveLength(56);
+    const ours = ["Partner_Company", "Partner_Contact"];
     expect(
-      module.fields.map((field) => ({
-        apiName: field.apiName,
-        label: field.label,
-        dataType: field.dataType,
-        maxLength: field.maxLength,
-        required: field.required,
-        readOnly: field.readOnly,
-        unique: field.unique,
-      })),
+      module.fields
+        .filter(({ apiName }) => !ours.includes(apiName))
+        .map((field) => ({
+          apiName: field.apiName,
+          label: field.label,
+          dataType: field.dataType,
+          maxLength: field.maxLength,
+          required: field.required,
+          readOnly: field.readOnly,
+          unique: field.unique,
+        })),
     ).toEqual(
       rows.map((cells) => ({
         apiName: cells[1]?.replaceAll("`", ""),
@@ -370,7 +375,9 @@ describe("interim fixture policies (not reference parity)", () => {
       })),
     );
     expect(
-      module.layout.map((section) => [section.label, section.columnCount, section.fields.length]),
+      module.layout
+        .filter(({ label }) => label !== "Partner Information")
+        .map((section) => [section.label, section.columnCount, section.fields.length]),
     ).toEqual([
       ["Lead Image", 1, 1],
       ["Lead Information", 2, 38],
@@ -399,6 +406,8 @@ describe("interim fixture policies (not reference parity)", () => {
       ["Converted_Account", "Accounts"],
       ["Converted_Contact", "Contacts"],
       ["Converted_Deal", "Deals"],
+      ["Partner_Company", "Partner_Companies"],
+      ["Partner_Contact", "Partner_Contacts"],
     ]);
   });
   it("publishes exact ordered picklists and the shared Country/State lists", async () => {

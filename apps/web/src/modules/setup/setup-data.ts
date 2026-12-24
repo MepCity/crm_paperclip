@@ -125,6 +125,10 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "portals",
         href: (slug) => `/crm/${slug}/settings/portals`,
       },
+      {
+        id: "partner-programs",
+        href: (slug) => `/crm/${slug}/settings/partner-programs`,
+      },
     ],
   },
   {

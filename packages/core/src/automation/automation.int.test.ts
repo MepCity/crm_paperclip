@@ -768,7 +768,7 @@ describe("workflow rules", () => {
   });
 
   it("does scheduled actions after a restart, unless the record no longer matches", async () => {
-    const { ctx, rules, records, lead, start, at, due } = await setup();
+    const { ctx, rules, records, lead, start, at, due, engine: first } = await setup();
     const saved = await rules.saveWorkflow(
       ctx,
       rule({
@@ -792,7 +792,16 @@ describe("workflow rules", () => {
     );
     const stays = await lead({ City: "Bursa" });
     const moves = await lead({ City: "Bursa" });
+    const upcoming = (id: string) => first.upcoming(ctx.orgId, "Leads", id);
+    const waiting = {
+      ruleName: saved.name,
+      dueAt: "2026-12-22T11:00:00.000Z",
+      actions: ["field_update"],
+    };
+    expect(await upcoming(moves.id)).toMatchObject([waiting]);
     await records().update("Leads", moves.id, { City: "Ankara" });
+    // It would find that the record no longer matches, so nothing is announced.
+    expect(await upcoming(moves.id)).toEqual([]);
     const { engine } = start();
     at("2026-12-22T10:59:00.000Z");
     await due(engine);
@@ -803,6 +812,7 @@ describe("workflow rules", () => {
     at("2026-12-22T11:00:00.000Z");
     await due(engine);
     await due(engine);
+    expect(await upcoming(stays.id)).toEqual([]);
     expect((await records().get("Leads", stays.id)).fields.Description).toBe("two hours later");
     expect((await records().get("Leads", moves.id)).fields.Description ?? null).toBeNull();
     const runs = await rules.runs(ctx, saved.id);
@@ -814,7 +824,7 @@ describe("workflow rules", () => {
   });
 
   it("follows a date field: moved dates move the run, and each date runs once", async () => {
-    const { ctx, rules, records, at, due } = await setup();
+    const { ctx, rules, records, at, due, engine } = await setup();
     const service = records();
     const deal = async (name: string, closing: string) => {
       const { fields } = await service.getModule("Deals");
@@ -851,6 +861,9 @@ describe("workflow rules", () => {
       (await rules.runs(ctx, saved.id, 200)).filter((run) =>
         [old.id, moved.id].includes(run.recordId),
       );
+    expect(await engine.upcoming(ctx.orgId, "Deals", moved.id)).toMatchObject([
+      { ruleName: saved.name, dueAt: "2026-12-29T06:00:00.000Z", actions: ["field_update"] },
+    ]);
     at("2026-12-24T05:59:00.000Z");
     await due();
     expect(await mine()).toHaveLength(0);

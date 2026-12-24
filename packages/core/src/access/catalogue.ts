@@ -30,6 +30,9 @@ export const OWNED_MODULES = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Projects",
 ] as const;
 /** Modules whose access follows their parent record (ADR 0017 §4.3 item 5). */
@@ -99,6 +102,9 @@ const ADDED_MODULES: readonly string[] = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Projects",
 ];
 
@@ -148,7 +154,7 @@ export const profilePermissionsSchema = z.object({
       Object.fromEntries(
         OWNED_MODULES.map((m) => [
           m,
-          // Without a stored setting nothing is allowed; a migration (0060, 0090) copies one per profile.
+          // Without a stored setting nothing is allowed; a migration (0060, 0090, 0286) copies one per profile.
           ADDED_MODULES.includes(m) ? moduleActions.default(NO_ACTIONS) : moduleActions,
         ]),
       ) as unknown as Record<(typeof OWNED_MODULES)[number], typeof moduleActions>,
@@ -184,6 +190,8 @@ export const profilePermissionsSchema = z.object({
     // Rules around the product lines of documents: only administrators until a profile says otherwise.
     priceRules: crudFeature.default(NO_ACTIONS),
     productRules: crudFeature.default(NO_ACTIONS),
+    // Account-based marketing: `view` opens the page, the others are about its segments.
+    abm: crudFeature.default(NO_ACTIONS),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -223,6 +231,8 @@ export const profilePermissionsSchema = z.object({
     manageIncentives: z.boolean().default(false),
     manageTeamspace: z.boolean().default(false),
     manageSandbox: z.boolean().default(false),
+    managePartners: z.boolean().default(false),
+    manageAbm: z.boolean().default(false),
     viewAllRecords: moduleList,
     modifyAllRecords: moduleList,
   }),
@@ -240,8 +250,8 @@ export const profilePermissionsWriteSchema = profilePermissionsSchema.strict();
 export function parseStoredPermissions(value: unknown, kind?: string): ProfilePermissions {
   const permissions = profilePermissionsSchema.parse(value);
   if (kind !== "administrator") return permissions;
-  const { priceRules, productRules } = administratorPermissions().features;
-  return { ...permissions, features: { ...permissions.features, priceRules, productRules } };
+  const { priceRules, productRules, abm } = administratorPermissions().features;
+  return { ...permissions, features: { ...permissions.features, priceRules, productRules, abm } };
 }
 
 const all = (): ModuleApiName[] => [...OWNED_MODULES];
@@ -286,6 +296,8 @@ export function administratorPermissions(opts?: {
           manageIncentives: true,
           manageTeamspace: true,
           manageSandbox: true,
+          managePartners: true,
+          manageAbm: true,
           viewAllRecords: all(),
           modifyAllRecords: all(),
         };
@@ -329,6 +341,7 @@ export function administratorPermissions(opts?: {
             forecasts: { view: true },
             priceRules: { ...full },
             productRules: { ...full },
+            abm: { ...full },
           },
     importModules: all(),
     exportModules: all(),
@@ -412,6 +425,8 @@ export function standardPermissions(opts?: {
           manageIncentives: false,
           manageTeamspace: false,
           manageSandbox: false,
+          managePartners: false,
+          manageAbm: false,
           viewAllRecords: [],
           modifyAllRecords: [],
         };
@@ -429,6 +444,7 @@ export function standardPermissions(opts?: {
       journeys: { view: false },
       priceRules: { ...NO_ACTIONS },
       productRules: { ...NO_ACTIONS },
+      abm: { ...NO_ACTIONS },
     },
     tools: {
       ...base.tools,

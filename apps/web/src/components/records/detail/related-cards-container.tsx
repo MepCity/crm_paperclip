@@ -1,20 +1,19 @@
 "use client";
 
 import type { RelatedListBodyContext, RelatedListDefinition } from "@/modules/types";
-import { RecordPageFooter } from "./record-page-footer";
+import { RecordPageFooter, type RecordPageFooterProps } from "./record-page-footer";
 import { RelatedListCard } from "./related-list-card";
 
 export interface RelatedCardsContainerProps {
   relatedLists: readonly RelatedListDefinition[];
   context?: RelatedListBodyContext;
-  /** Opens the record page's related list arrangement (Add Related List). */
-  onAddRelatedList?: () => void;
+  footer?: RecordPageFooterProps;
 }
 
 export function RelatedCardsContainer({
   relatedLists,
   context,
-  onAddRelatedList,
+  footer,
 }: RelatedCardsContainerProps) {
   if (!relatedLists) return null;
   return (
@@ -22,7 +21,7 @@ export function RelatedCardsContainer({
       {relatedLists.map((definition) => (
         <RelatedListCard key={definition.id} definition={definition} context={context} />
       ))}
-      <RecordPageFooter onAddRelatedList={onAddRelatedList} />
+      <RecordPageFooter {...footer} />
     </div>
   );
 }

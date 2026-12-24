@@ -188,37 +188,54 @@ function moduleItems(
   snapshot: Partial<CustomizationSnapshot>,
   made: MadeModule | undefined,
 ): Item[] {
+  // Naming every property here makes a newly added one a compile error instead of a lost change.
+  const {
+    moduleProperties,
+    fields,
+    fieldPatches,
+    layouts,
+    conversionMapping,
+    businessCard,
+    pipelines,
+    validationRules,
+    layoutRules,
+    fieldDependencies,
+    // The lists are items of their own; the rest counts the changes.
+    views: _views,
+    revision: _revision,
+    baselineVersion: _baselineVersion,
+    ...unknown
+  } = snapshot;
+  unknown satisfies Record<string, never>;
   const items: Item[] = [];
-  const shown = snapshot.moduleProperties?.pluralLabel ?? module;
+  const shown = moduleProperties?.pluralLabel ?? module;
   const add = (kind: string, key: string, name: string, value: object) =>
     items.push({ kind, key, module, name, value: value as JsonObject });
-  if (snapshot.moduleProperties || made)
+  if (moduleProperties || made)
     add("module", module, shown, {
-      names: snapshot.moduleProperties ?? null,
+      names: moduleProperties ?? null,
       ...(made ? { hidden: made.hidden } : {}),
     });
-  const patches = snapshot.fieldPatches ?? {};
-  const added = new Map((snapshot.fields ?? []).map((field) => [field.id, field]));
+  const patches = fieldPatches ?? {};
+  const added = new Map((fields ?? []).map((field) => [field.id, field]));
   for (const id of new Set([...added.keys(), ...Object.keys(patches)])) {
     const field = added.get(id);
     const patch = patches[id];
     const name = patch?.label ?? field?.label ?? id.slice(id.lastIndexOf(":") + 1);
     add("field", `${module}:${id}`, name, { field: field ?? null, patch: patch ?? null });
   }
-  if (snapshot.layouts) add("layout", module, shown, { layouts: snapshot.layouts });
-  if (snapshot.conversionMapping)
-    add("conversion_mapping", module, shown, { mapping: snapshot.conversionMapping });
-  if (snapshot.pipelines?.length)
-    add("pipelines", module, snapshot.pipelines.map(({ name }) => name).join(", "), {
-      pipelines: snapshot.pipelines,
-    });
+  if (layouts) add("layout", module, shown, { layouts });
+  if (conversionMapping) add("conversion_mapping", module, shown, { mapping: conversionMapping });
+  if (businessCard) add("business_card", module, shown, { card: businessCard });
+  if (pipelines?.length)
+    add("pipelines", module, pipelines.map(({ name }) => name).join(", "), { pipelines });
   const label = (id: string) =>
     patches[id]?.label ?? added.get(id)?.label ?? id.slice(id.lastIndexOf(":") + 1);
-  for (const rule of snapshot.validationRules ?? [])
+  for (const rule of validationRules ?? [])
     add("validation_rule", `${module}:${rule.id}`, label(rule.field), { rule });
-  for (const rule of snapshot.layoutRules ?? [])
+  for (const rule of layoutRules ?? [])
     add("layout_rule", `${module}:${rule.id}`, rule.name, { rule });
-  for (const rule of snapshot.fieldDependencies ?? [])
+  for (const rule of fieldDependencies ?? [])
     add(
       "field_dependency",
       `${module}:${rule.id}`,

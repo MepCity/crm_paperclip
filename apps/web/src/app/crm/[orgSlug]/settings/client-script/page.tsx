@@ -1,4 +1,5 @@
 import { clientCodeEnabled } from "@crm/core/client-code";
+import { SCRIPT_PAGES } from "@crm/core/client-code/model";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireFunctionOrg } from "@/lib/access/function-gate";
 import { getClientScripts } from "@/lib/client-code";
@@ -11,10 +12,13 @@ export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function ClientScriptsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { orgSlug } = await params;
+  const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
+  const page = SCRIPT_PAGES.find((id) => id === query.page) ?? "create";
   const ctx = await requireFunctionOrg(orgSlug);
   const [scripts, users, enabled] = await Promise.all([
     getClientScripts().list(ctx),
@@ -29,6 +33,11 @@ export default async function ClientScriptsPage({
         scripts={scripts.map(({ code: _code, ...script }) => script)}
         users={users}
         enabled={enabled}
+        createFor={
+          query.create && typeof query.module === "string"
+            ? { module: query.module, page }
+            : undefined
+        }
       />
     </>
   );

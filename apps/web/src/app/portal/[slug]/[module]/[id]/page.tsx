@@ -13,11 +13,14 @@ import {
 import { usePortal } from "@/modules/external-portal/portal-context";
 import {
   chosenValue,
+  PortalInputs,
   PortalListInput,
   type PortalValues,
+  portalInputValues,
   usePortalLists,
 } from "@/modules/external-portal/portal-lists";
 import {
+  portalCellText,
   portalErrorMessage,
   portalFieldLabel,
   portalModuleLabel,
@@ -56,9 +59,21 @@ export default function PortalRecordDetailPage() {
   const isOwnContact =
     moduleParam === "Contacts" && session?.user?.recordId && session.user.recordId === recordId;
 
-  const canEdit = Boolean(isOwnContact && moduleConfig?.actions?.edit);
+  // A partner changes the records of its company, and of the contacts only its own.
+  const partner = session?.user.recordModule === "Partner_Contacts";
+  const mayEdit = partner
+    ? moduleParam !== "Partner_Contacts" || session?.user.recordId === recordId
+    : isOwnContact;
+  // What was decided about stays as it was sent.
+  const decided = moduleParam === "Deal_Registrations" && record?.Reviewed_Time != null;
+  const canEdit = Boolean(mayEdit && !decided && moduleConfig?.actions?.edit);
 
-  const { lists, failed } = usePortalLists(slug, moduleParam, canEdit && editing);
+  const { lists, inputs, failed } = usePortalLists(
+    slug,
+    moduleParam,
+    canEdit && editing,
+    partner ? recordId : undefined,
+  );
 
   const loadRecord = useCallback(async () => {
     setLoading(true);
@@ -133,14 +148,16 @@ export default function PortalRecordDetailPage() {
     setError(null);
     try {
       // Pick only editable fields
-      const patch: Record<string, unknown> = {};
-      for (const key of editableFieldNames) {
+      const patch: Record<string, unknown> = inputs
+        ? portalInputValues(inputs, lists ?? [], editValues)
+        : {};
+      for (const key of inputs ? [] : editableFieldNames) {
         if (key in editValues) {
           const isList = lists?.some(({ apiName }) => apiName === key);
           patch[key] = isList ? chosenValue(editValues[key]) : editValues[key];
         }
       }
-      await updatePortalRecord(slug, "Contacts", recordId, patch, language);
+      await updatePortalRecord(slug, moduleParam, recordId, patch, language);
       await loadRecord();
       await refresh();
       setEditing(false);
@@ -178,6 +195,8 @@ export default function PortalRecordDetailPage() {
                   : "") ||
                 record.Subject ||
                 record.Case_Number ||
+                record.Registration_Name ||
+                record.Partner_Company_Name ||
                 record.Deal_Name ||
                 record.Account_Name ||
                 record.id,
@@ -197,7 +216,9 @@ export default function PortalRecordDetailPage() {
                 className="rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--color-primary-hover)]"
                 data-testid="portal-contact-edit-button"
               >
-                {t("publicPages.portal.detail.editProfile")}
+                {t(
+                  `publicPages.portal.detail.${isOwnContact || !partner ? "editProfile" : "edit"}`,
+                )}
               </button>
             ) : (
               <div className="flex items-center gap-2">
@@ -237,7 +258,16 @@ export default function PortalRecordDetailPage() {
         {editing ? (
           <form id="portal-edit-form" onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {fieldKeys.map((key) => {
+              {inputs && lists && (
+                <PortalInputs
+                  module={moduleParam}
+                  inputs={inputs}
+                  lists={lists}
+                  values={editValues}
+                  onChange={setEditValues}
+                />
+              )}
+              {(partner ? [] : fieldKeys).map((key) => {
                 const isFieldEditable = editableFieldNames.has(key);
                 const val = editValues[key] ?? "";
                 const list = lists?.find(({ apiName }) => apiName === key);
@@ -307,7 +337,9 @@ export default function PortalRecordDetailPage() {
                   <div className="text-xs font-semibold text-[var(--color-text)]">
                     {val === null || val === undefined ? (
                       <span className="text-[var(--color-text-muted)]">—</span>
-                    ) : isLinkObject ? (
+                    ) : isLinkObject &&
+                      session?.userType?.modules[(val as { module: PortalModule }).module]
+                        ?.enabled ? (
                       <Link
                         href={`/portal/${encodeURIComponent(slug)}/${encodeURIComponent(String((val as { module: string }).module))}/${encodeURIComponent(String((val as { id: string }).id))}`}
                         className="text-[var(--color-primary)] hover:underline"
@@ -317,7 +349,9 @@ export default function PortalRecordDetailPage() {
                         )}
                       </Link>
                     ) : (
-                      <span>{shownValue(key, val)}</span>
+                      <span>
+                        {portalCellText(session?.valueNames, language, moduleParam, key, val)}
+                      </span>
                     )}
                   </div>
                 </div>

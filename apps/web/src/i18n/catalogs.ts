@@ -1,4 +1,5 @@
 import { createTranslator } from "next-intl";
+import abmEn from "../../messages/en/abm.json" with { type: "json" };
 import accessEn from "../../messages/en/access.json" with { type: "json" };
 import appEn from "../../messages/en/app.json" with { type: "json" };
 import approvalsEn from "../../messages/en/approvals.json" with { type: "json" };
@@ -32,6 +33,7 @@ import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json"
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import motivatorEn from "../../messages/en/motivator.json" with { type: "json" };
+import partnersEn from "../../messages/en/partners.json" with { type: "json" };
 import projectsEn from "../../messages/en/projects.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
@@ -53,6 +55,7 @@ import uiBuilderEn from "../../messages/en/uiBuilder.json" with { type: "json" }
 import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
 import wizardsEn from "../../messages/en/wizards.json" with { type: "json" };
 import workEn from "../../messages/en/work.json" with { type: "json" };
+import abmTr from "../../messages/tr/abm.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
 import approvalsTr from "../../messages/tr/approvals.json" with { type: "json" };
@@ -86,6 +89,7 @@ import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json"
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import motivatorTr from "../../messages/tr/motivator.json" with { type: "json" };
+import partnersTr from "../../messages/tr/partners.json" with { type: "json" };
 import projectsTr from "../../messages/tr/projects.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
@@ -139,6 +143,7 @@ export const english = {
   setup: setupEn,
   loadErrors: loadErrorsEn,
   signals: signalsEn,
+  partners: partnersEn,
   publicPages: publicPagesEn,
   crm: crmEn,
   commerce: commerceEn,
@@ -158,6 +163,7 @@ export const english = {
   audience: audienceEn,
   homePages: homePagesEn,
   segmentation: segmentationEn,
+  abm: abmEn,
   territories: territoriesEn,
   teamspaces: teamspacesEn,
   uiBuilder: uiBuilderEn,
@@ -195,6 +201,7 @@ export const turkish = {
   setup: setupTr,
   loadErrors: loadErrorsTr,
   signals: signalsTr,
+  partners: partnersTr,
   publicPages: publicPagesTr,
   crm: crmTr,
   commerce: commerceTr,
@@ -214,6 +221,7 @@ export const turkish = {
   audience: audienceTr,
   homePages: homePagesTr,
   segmentation: segmentationTr,
+  abm: abmTr,
   territories: territoriesTr,
   teamspaces: teamspacesTr,
   uiBuilder: uiBuilderTr,
