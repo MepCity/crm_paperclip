@@ -92,6 +92,7 @@
   "emptyText": "No forecast matches these filters.",
   "emptyFirst": "Create a forecast to follow a period.",
   "company": "Company",
+  "closedDeal": "A deal you cannot open",
   "former": "Former members",
   "scope": "My hierarchy",
   "others": "People outside the territory",

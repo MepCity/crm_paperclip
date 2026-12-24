@@ -5,7 +5,7 @@ import { uploadedRecordFiles } from "@crm/core/attachments";
 import { audienceChoices } from "@crm/core/audience";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
-import { registrationObserver } from "@crm/core/partners";
+import { partnerMergeObserver, registrationObserver } from "@crm/core/partners";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -67,6 +67,7 @@ export function recordWriteObserver(
       portalContactDeleteObserver(ctx),
       activityWriteObserver(ctx, activityAutomation),
       signalWriteObserver(ctx, getSignals().raise),
+      partnerMergeObserver(ctx),
       incentives().observer(ctx),
     );
   }
@@ -84,6 +85,7 @@ export function recordWriteObserver(
     signalWriteObserver(ctx, getSignals().raise),
     optOutWriteObserver(ctx),
     registrationObserver(ctx),
+    partnerMergeObserver(ctx),
     incentives().observer(ctx),
   );
 }
@@ -130,6 +132,14 @@ export function getRecordService(
     listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),
     writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
+}
+
+/** Ends what the teams of deals gave to somebody who was removed from the organization. */
+export async function leaveDealTeams(ctx: OrgContext, userId: string): Promise<void> {
+  await createFixtureRecordService(ctx, {
+    system: true,
+    schema: getCustomizationCoordinator(),
+  }).dealTeams.leave(userId);
 }
 
 /** Many-to-many related lists, with the same access rules as the records they join. */

@@ -27,7 +27,7 @@ import { signalWriteObserver } from "@crm/core/signals";
 import { getClientIp } from "@crm/core/webforms";
 import { and, eq, schema } from "@crm/db";
 import { localizedFieldErrors } from "@/lib/api/error-language";
-import { getApprovals } from "@/lib/approvals";
+import { assertUnlockedForRules, getApprovals } from "@/lib/approvals";
 import { assignOwner, getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { getJourneys } from "@/lib/journeys";
@@ -128,7 +128,12 @@ export function getPortalData(): PortalDataService {
     schema: getCustomizationCoordinator(),
     writeObserver: (ctx) =>
       combineWriteObservers(
-        getApprovals().writeObserver(ctx),
+        {
+          ...getApprovals().writeObserver(ctx),
+          // The visitor is not the member the write is stamped with, who may be the approver.
+          assertEditable: ({ module, ids, operation }) =>
+            assertUnlockedForRules(ctx, module, ids, operation),
+        },
         getJourneys().writeObserver(ctx),
         portalContactDeleteObserver(ctx),
         getAutomation().observer(ctx),

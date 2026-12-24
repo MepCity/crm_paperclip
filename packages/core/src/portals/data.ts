@@ -1,13 +1,7 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
 import type { InMemorySchemaCoordinator } from "../customization/coordinator";
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  RecordLockedError,
-  ValidationError,
-} from "../errors";
+import { type AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
 import type {
   Criteria,
   FieldValue,
@@ -164,6 +158,18 @@ const relatedField = (audience: PortalContactModule, parent: string, child: stri
 
 const DEFAULT_PER_PAGE = 20;
 const NOT_FOUND = { ok: false, status: 404, body: PORTAL_NOT_FOUND_BODY } as const;
+
+const OWN_REFUSALS: ReadonlySet<AppError["code"]> = new Set([
+  "record_locked",
+  "record_locked_for_approval",
+  "conflict",
+]);
+const NOTHING_THERE: ReadonlySet<AppError["code"]> = new Set([
+  "not_found",
+  "forbidden",
+  "permission_denied",
+  "field_forbidden",
+]);
 
 function invalid(
   errors: Record<string, readonly string[]>,
@@ -487,12 +493,24 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       return { ok: true, status, data };
     } catch (error) {
       if (error instanceof PortalInvalid) return invalid(error.errors);
-      if (error instanceof ValidationError) return invalid(error.fieldErrors, error);
-      // Own-record write refusals (approval lock, unique value) stay inside the 422 family.
-      if (error instanceof RecordLockedError || error instanceof ConflictError)
-        return invalid({ record: [error.message] });
+      if (!isAppError(error)) throw error;
+      if (error.code === "validation") {
+        const refused = error as ValidationError;
+        return invalid(refused.fieldErrors, refused);
+      }
+      // Own-record write refusals (either lock, unique value) stay inside the 422 family.
+      if (OWN_REFUSALS.has(error.code)) {
+        const refused = new ValidationError({
+          record: [
+            error.messageKey
+              ? errorText(error.messageKey, error.message, { ...error.messageValues })
+              : error.message,
+          ],
+        });
+        return invalid(refused.fieldErrors, refused);
+      }
       // A refused operation never becomes a 403 (existence must not leak).
-      if (error instanceof NotFoundError || error instanceof ForbiddenError) return NOT_FOUND;
+      if (NOTHING_THERE.has(error.code)) return NOT_FOUND;
       throw error;
     }
   };

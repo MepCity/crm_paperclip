@@ -6,7 +6,7 @@ import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { listedAccess } from "./deal-team";
 import { PROCESSING_STOPPED } from "./restrictions";
 import { sameValue } from "./same-value";
-import { isTerritoryModule, TERRITORY_FIELD } from "./territories";
+import { isTerritoryModule, territoryFieldOf } from "./territories";
 
 export type AdminKey =
   | "userManagement"
@@ -59,6 +59,11 @@ export interface RecordAccessChecker {
   canView(module: string): boolean;
   /** What the profile may do with an appointment besides editing it. */
   appointment(action: AppointmentAction): boolean;
+  /**
+   * Whether the viewer may give the record another owner or merge it. A place in the team of a
+   * deal lets somebody work on it, never decide whose it is (ADR 0049).
+   */
+  mayHandOver(module: string, fields: Readonly<Record<string, FieldValue>>): boolean;
   /** Organisation-level administration key (`admin.dataManagement`, ...). */
   admin(name: AdminKey): boolean;
   /** Module-list tool permission (`tools.convert`, `tools.findAndMerge`, ...). */
@@ -123,7 +128,7 @@ export const recordTerritories = (
   module: string,
   fields: Readonly<Record<string, FieldValue>>,
 ): readonly string[] => {
-  const value = isTerritoryModule(module) ? fields[TERRITORY_FIELD] : undefined;
+  const value = isTerritoryModule(module) ? fields[territoryFieldOf(fields)] : undefined;
   return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 };
 
@@ -182,7 +187,13 @@ export function createRecordAccessChecker(
   };
   const level: RecordAccessChecker["level"] = (module, fields) =>
     isHeld(module, fields) ? "none" : ownLevel(module, fields);
-  const ownLevel: RecordAccessChecker["level"] = (module, fields) => {
+  const ownLevel: RecordAccessChecker["level"] = (module, fields) =>
+    levelOf(module, fields, teamAccess(module, fields));
+  const levelOf = (
+    module: string,
+    fields: Readonly<Record<string, FieldValue>>,
+    team: AccessLevel | null,
+  ): AccessLevel => {
     if (snapshot.profileKind === "administrator") return "read_write_delete";
     // Profile gate AND record level (ADR 0017 §1): a module the profile cannot view has no
     // readable record, on every path that reads through the record service (MEP-1516).
@@ -199,7 +210,7 @@ export function createRecordAccessChecker(
         catalogueNameOf(module),
         ownerOf(fields),
         snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
-        teamAccess(module, fields) ?? undefined,
+        team ?? undefined,
       ),
       granted?.(module, fields, level) ?? "none",
     );
@@ -217,6 +228,9 @@ export function createRecordAccessChecker(
       managesViews:
         snapshot.profileKind === "administrator" || snapshot.permissions.tools.manageViews,
     },
+    mayHandOver: (module, fields) =>
+      levelAllows(level(module, fields), "edit") &&
+      levelAllows(levelOf(module, fields, null), "edit"),
     visible: (module, fields) => level(module, fields) !== "none",
     assert(module, fields, operation) {
       const have = level(module, fields);

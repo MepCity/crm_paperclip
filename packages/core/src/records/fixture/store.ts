@@ -93,6 +93,8 @@ export interface RecordState extends LockState {
   dealTeamSettings: ReadonlyMap<string, DealTeamSettings>;
   /** The team somebody adds to their deals at once, by the person. */
   preferredTeams: ReadonlyMap<string, readonly PreferredMember[]>;
+  /** When somebody left the organization; places in teams from before give no access. */
+  dealTeamsLeft: ReadonlyMap<string, string>;
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
   /** Rules around the product lines of documents, by id. */
   cpqRules: ReadonlyMap<string, CpqRule>;
@@ -541,6 +543,12 @@ export class FixtureStore {
   }
   set preferredTeams(value) {
     this.current.preferredTeams = value;
+  }
+  get dealTeamsLeft() {
+    return this.current.dealTeamsLeft;
+  }
+  set dealTeamsLeft(value) {
+    this.current.dealTeamsLeft = value;
   }
   get thresholds() {
     return this.current.thresholds;

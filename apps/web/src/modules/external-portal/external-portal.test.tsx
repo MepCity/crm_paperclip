@@ -63,33 +63,25 @@ const sampleSession: PortalSessionInfo = {
   user: {
     email: "portal.user@example.com",
     name: "Alex Customer",
-    userTypeId: "ut-1",
     recordId: "cnt-1",
   },
   portal: {
-    id: "p-1",
     name: "Acme Customer Portal",
-    slug: "customer-portal",
   },
   userType: {
-    id: "ut-1",
-    name: "Standard Client",
     modules: {
       Contacts: {
         enabled: true,
-        scope: "contact",
         actions: { view: true, edit: true, create: false },
         fields: [{ apiName: "Email", mode: "read" }],
       },
       Cases: {
         enabled: true,
-        scope: "contact",
         actions: { view: true, edit: false, create: true },
         fields: [{ apiName: "Subject", mode: "edit" }],
       },
       Deals: {
         enabled: false,
-        scope: "contact",
         actions: { view: false, edit: false, create: false },
         fields: [],
       },
