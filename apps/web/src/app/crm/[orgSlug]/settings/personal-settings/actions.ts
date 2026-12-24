@@ -12,6 +12,7 @@ import {
   savePersonalNames,
   savePersonalProfile,
 } from "@crm/core";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "@crm/core/format";
 import type { MailFont } from "@crm/core/mail/mail-font";
 import { revalidatePath } from "next/cache";
 import { declareActionExempt } from "@/lib/access/action-guard";
@@ -21,11 +22,11 @@ import { requireOrgContext } from "@/lib/session";
 
 async function save(
   orgSlug: string,
-  write: (userId: string) => Promise<void>,
+  write: (userId: string, timeZone: string) => Promise<void>,
 ): Promise<ActionState> {
   const org = await requireOrgContext(orgSlug);
   try {
-    await write(org.userId);
+    await write(org.userId, org.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
   } catch (error) {
     return await actionErrorState(error);
   }
@@ -56,7 +57,7 @@ export async function savePersonalProfileAction(
   input: Partial<Record<ProfileField, string>>,
 ): Promise<ActionState> {
   declareActionExempt("memberOnly", "Changes only the signed-in user's own name and details.");
-  return save(orgSlug, (userId) => savePersonalProfile(userId, input));
+  return save(orgSlug, (userId, timeZone) => savePersonalProfile(userId, input, timeZone));
 }
 
 export async function saveSignatureAction(

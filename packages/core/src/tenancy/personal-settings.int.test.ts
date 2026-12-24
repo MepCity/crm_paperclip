@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addTestMember, createTestOrganization } from "../testing";
 import {
   getPersonalSettings,
@@ -18,6 +18,8 @@ const nothing = {
   numberFormat: null,
   distanceUnit: null,
 };
+
+const ZONE = "Europe/Istanbul";
 
 describe("personal settings", () => {
   it("keeps the formats of one user and leaves everyone else on the organization's", async () => {
@@ -75,13 +77,17 @@ describe("personal settings", () => {
 
   it("renames the user everywhere and keeps the details they typed", async () => {
     const { ctx } = await createTestOrganization();
-    await savePersonalProfile(ctx.userId, {
-      firstName: " Ayşe Nur ",
-      lastName: "Yılmaz",
-      phone: "+90 212 555 00 00",
-      birthDate: "1990-05-04",
-      city: "İzmir",
-    });
+    await savePersonalProfile(
+      ctx.userId,
+      {
+        firstName: " Ayşe Nur ",
+        lastName: "Yılmaz",
+        phone: "+90 212 555 00 00",
+        birthDate: "1990-05-04",
+        city: "İzmir",
+      },
+      ZONE,
+    );
     const saved = await getPersonalSettings(ctx);
     expect(saved.profile).toMatchObject({
       firstName: "Ayşe Nur",
@@ -96,7 +102,7 @@ describe("personal settings", () => {
   it("shows names in the order one person chose, and only to that person", async () => {
     const { ctx, org } = await createTestOrganization();
     const member = await addTestMember(ctx, "member");
-    await savePersonalProfile(ctx.userId, { firstName: "Ayşe Nur", lastName: "Yılmaz" });
+    await savePersonalProfile(ctx.userId, { firstName: "Ayşe Nur", lastName: "Yılmaz" }, ZONE);
     await savePersonalNames(member.user.id, {
       nameOrder: "last-salutation-first",
       nameSort: "last-first",
@@ -120,15 +126,36 @@ describe("personal settings", () => {
     ).rejects.toMatchObject({ code: "validation" });
   });
 
+  it("takes a birth date up to today, by the clock of the person", async () => {
+    const { ctx } = await createTestOrganization();
+    const save = (birthDate: string, timeZone: string) =>
+      savePersonalProfile(ctx.userId, { lastName: "Yılmaz", birthDate }, timeZone);
+    const refused = { fieldErrors: { birthDate: [expect.any(String)] } };
+    try {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-10T21:30:00Z") });
+      await save("2026-11-11", "Europe/Istanbul");
+      await expect(save("2026-11-12", "Europe/Istanbul")).rejects.toMatchObject(refused);
+      vi.setSystemTime(new Date("2026-11-11T03:30:00Z"));
+      await save("2026-11-10", "America/Los_Angeles");
+      await expect(save("2026-11-11", "America/Los_Angeles")).rejects.toMatchObject(refused);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks for a last name and a real past birth date", async () => {
     const { ctx } = await createTestOrganization();
     await expect(
-      savePersonalProfile(ctx.userId, {
-        firstName: "Ayşe",
-        birthDate: "2990-01-01",
-        website: "not a page",
-        phone: "1".repeat(60),
-      }),
+      savePersonalProfile(
+        ctx.userId,
+        {
+          firstName: "Ayşe",
+          birthDate: "2990-01-01",
+          website: "not a page",
+          phone: "1".repeat(60),
+        },
+        ZONE,
+      ),
     ).rejects.toMatchObject({
       fieldErrors: {
         lastName: [expect.any(String)],
