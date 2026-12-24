@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { type Row, rowsOf } from "../approvals/shared";
 import { getDb } from "../database";
+import { zonedDay } from "../format";
 import { hashToken, isTokenShape } from "../portals/auth/tokens";
 import { recordStoreOf } from "../records/fixture/people";
 import { systemOrgContext, withOrg } from "../tenancy";
@@ -52,7 +53,7 @@ async function organizationOf(token: unknown): Promise<{ ctx: OrgContext; link: 
 
 async function openLink(tx: Transaction, ctx: OrgContext, link: string): Promise<Row | null> {
   const [row] = rowsOf(
-    await tx.execute(sql`SELECT l.*, o.name AS organization FROM compliance_links l
+    await tx.execute(sql`SELECT l.*, o.name AS organization, o.time_zone FROM compliance_links l
       JOIN organizations o ON o.id = l.organization_id
       WHERE l.organization_id = ${ctx.orgId} AND l.id = ${link} AND l.used_at IS NULL
         AND l.expires_at > now() FOR UPDATE OF l`),
@@ -108,7 +109,7 @@ export async function answerPublicPage(
       await storeConsent(tx, ctx.orgId, settings, String(row.subject), {
         status: answer.agree ? "obtained" : "refused",
         method: "link",
-        givenOn: now.toISOString().slice(0, 10),
+        givenOn: zonedDay(now, String(row.time_zone)),
         note: "",
         channels: answer.agree
           ? CONTACT_CHANNELS.filter(
