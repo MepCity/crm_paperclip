@@ -4,9 +4,11 @@ import type {
   FieldValue,
   RollupFunction,
   SavedListFilter,
+  SortSpec,
   SubformFormat,
   ViewAccess,
   ViewCategory,
+  ViewTab,
 } from "@crm/core/records";
 
 /** Structural subset of listMembers: no core runtime or database dependency. */
@@ -177,11 +179,16 @@ export type WireView = {
   created_time?: string;
   modified_by?: { id: string };
   modified_time?: string;
+  locked?: boolean;
   /** The reader's own choices. */
   favorite?: boolean;
   user_default?: boolean;
   last_accessed_time?: string | null;
   saved_filters?: readonly SavedListFilter[];
+  tab?: ViewTab | null;
+  tab_time?: string | null;
+  user_sort?: SortSpec | null;
+  tabs_as_dropdown?: boolean;
 };
 export type WireInfo = {
   revision?: string;

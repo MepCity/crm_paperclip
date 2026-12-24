@@ -1,6 +1,6 @@
 "use client";
 
-import type { FieldDefinition } from "@crm/core/records";
+import type { FieldDefinition, ViewTab } from "@crm/core/records";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -23,20 +23,12 @@ import { useClientRecordService } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import type { ModuleListScreenConfig } from "./module-list-screen";
 import type { TabMenuActions } from "./view-tab-menu";
+import type { ViewTabs } from "./view-tabs";
 
 type Open =
   | { kind: "manage" }
   | { kind: "delete"; id: string }
   | { kind: "dialog"; mode: CustomViewMode; id: string };
-
-export interface ViewTabs {
-  pinned: readonly string[];
-  open: readonly string[];
-  /** Closed ones, the latest first. */
-  closed: readonly string[];
-}
-
-const MAX_CLOSED = 5;
 
 export interface ViewActions {
   onNew?: () => void;
@@ -53,7 +45,7 @@ export function useViewActions({
   fields,
   manage,
   tabs,
-  onTabsChange,
+  onTab,
   editable,
   onOpen,
   onColumns,
@@ -69,8 +61,7 @@ export function useViewActions({
   manage: boolean;
   /** Ids of the views with a tab: those that keep one, and those opened and not closed. */
   tabs: ViewTabs;
-  /** Gets the tabs as they are stored, which another browser tab may have changed. */
-  onTabsChange: (change: (tabs: ViewTabs) => ViewTabs) => void;
+  onTab: (id: string, tab: ViewTab) => void;
   /** False while a board, chart or other picture of the view is shown. */
   editable: boolean;
   onOpen: (id: string) => void;
@@ -121,7 +112,6 @@ export function useViewActions({
   const canSave = manage && service.createView !== undefined;
   const tabMenu = (id: string): TabMenuActions => {
     const { pinned, open: opened } = tabs;
-    const without = (ids: readonly string[]) => ids.filter((item) => item !== id);
     const view = views.find((item) => item.id === id);
     const isPinned = pinned.includes(id);
     const own = canSave && view !== undefined && !view.systemDefined;
@@ -136,12 +126,7 @@ export function useViewActions({
     return {
       pinned: isPinned,
       hideEdit: !editable,
-      onPin: () =>
-        onTabsChange((now) => ({
-          ...now,
-          pinned: isPinned ? without(now.pinned) : [...without(now.pinned), id],
-          open: isPinned ? [...without(now.open), id] : without(now.open),
-        })),
+      onPin: () => onTab(id, isPinned ? "open" : "pinned"),
       ...(view?.systemDefined ? { onEdit: () => onColumns(id) } : {}),
       ...(own ? { onClone: () => setOpen({ kind: "dialog", mode: "clone", id }) } : {}),
       ...(own && view.editable
@@ -153,11 +138,7 @@ export function useViewActions({
       ...(!isPinned && (id !== viewId || next)
         ? {
             onClose: () => {
-              onTabsChange((now) => ({
-                ...now,
-                open: without(now.open),
-                closed: [id, ...without(now.closed)].slice(0, MAX_CLOSED),
-              }));
+              onTab(id, "closed");
               if (id === viewId && next) onOpen(next);
             },
           }

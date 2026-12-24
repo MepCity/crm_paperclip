@@ -7,6 +7,7 @@ import type {
   ConvertTarget,
   ListQuery,
   ModuleMetadataReader,
+  ModuleViewsChange,
   RecordData,
   RecordInput,
   RecordService,
@@ -72,6 +73,7 @@ export type OperationDeps = {
   viewStates?: {
     list(module: string): Promise<readonly ViewUserState[]>;
     change(module: string, viewId: string, change: ViewUserStateChange): Promise<void>;
+    changeModule(module: string, change: ModuleViewsChange): Promise<void>;
   };
   /** Whom a view can be shared with. */
   shareSubjects?: () => Promise<{

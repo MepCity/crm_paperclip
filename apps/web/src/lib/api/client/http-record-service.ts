@@ -14,6 +14,7 @@ import type {
   ModuleApiName,
   ModuleMetadata,
   ModuleReadProjection,
+  ModuleViewsChange,
   OfferedFlow,
   ProductPriceBooks,
   RecordData,
@@ -105,6 +106,8 @@ export type ClientRecordService = RecordService & {
     viewId: string,
     change: ViewUserStateChange,
   ): Promise<void>;
+  /** Likewise what holds for the views of a module together. */
+  changeModuleViews?(module: ModuleApiName, change: ModuleViewsChange): Promise<void>;
   listViewShareSubjects?(): Promise<ShareSubjects>;
   /** A project with the milestones and tasks of a template (ADR 0044). */
   projectFromTemplate?(templateId: RecordId, input: RecordInput): Promise<{ id: RecordId }>;
@@ -613,6 +616,23 @@ export function createHttpRecordService({
             ...(change.used ? { used: true } : {}),
             ...(change.saveFilter ? { save_filter: change.saveFilter } : {}),
             ...(change.deleteFilter ? { delete_filter: change.deleteFilter } : {}),
+            ...(change.tab ? { tab: change.tab } : {}),
+            ...(change.sort === undefined ? {} : { sort: change.sort }),
+          },
+        }),
+      );
+    },
+
+    async changeModuleViews(module, { asDropdown, carried }) {
+      const path = operationPath(operations.viewStates);
+      await viewChange(
+        request(`${path}${queryString({ module })}`, {
+          method: operations.viewStates.method,
+          body: {
+            ...(asDropdown === undefined ? {} : { as_dropdown: asDropdown }),
+            ...(carried
+              ? { carried: carried.map(({ viewId, ...item }) => ({ id: viewId, ...item })) }
+              : {}),
           },
         }),
       );

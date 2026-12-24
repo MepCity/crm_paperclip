@@ -1,5 +1,11 @@
 import { buildAccessSnapshot, standardPermissions } from "@crm/core/access";
-import type { ModuleApiName, SavedListFilter, ViewUserStateChange } from "@crm/core/records";
+import type {
+  ListViewSummary,
+  ModuleApiName,
+  ModuleViewsChange,
+  SavedListFilter,
+  ViewUserStateChange,
+} from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -52,6 +58,9 @@ function wrapper(service: ReturnType<typeof createClientRecordService>) {
 }
 
 let orgId = "";
+/** What the server keeps of a person's tabs and orders, across the screens of one test. */
+let kept: Record<string, Partial<ListViewSummary>> = {};
+let clock = 0;
 function accessOf(userId: string, hidden: string[]) {
   return buildAccessSnapshot({
     orgId,
@@ -70,6 +79,7 @@ function accessOf(userId: string, hidden: string[]) {
 describe("ModuleListScreen Custom View Dialog Integration", () => {
   beforeEach(() => {
     orgId = crypto.randomUUID();
+    kept = {};
     resetPreferenceStoreForTests();
     localStorage.clear();
     navigation.params = new URLSearchParams();
@@ -276,9 +286,18 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
     // Keeps the saved filters as the server does.
     let filters: SavedListFilter[] = [];
+    const keep = (viewId: string, { tab, sort }: ViewUserStateChange) => {
+      clock += 1000;
+      kept[viewId] = {
+        ...kept[viewId],
+        ...(tab ? { tab, tabAt: new Date(clock).toISOString() } : {}),
+        ...(sort === undefined ? {} : { userSort: sort }),
+      };
+    };
     const changeViewState = vi.fn(
-      async (_module: string, _viewId: string, change: ViewUserStateChange) => {
+      async (_module: string, viewId: string, change: ViewUserStateChange) => {
         const { saveFilter, deleteFilter } = change;
+        keep(viewId, change);
         if (!saveFilter && !deleteFilter) return;
         const id = saveFilter?.id ?? deleteFilter;
         filters = [
@@ -287,9 +306,14 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
         ];
       },
     );
+    const changeModuleViews = vi.fn(async (_module: string, change: ModuleViewsChange) => {
+      for (const { viewId, ...choice } of change.carried ?? []) keep(viewId, choice);
+      if (change.asDropdown !== undefined) kept["*"] = { asDropdown: change.asDropdown };
+    });
     const base = createClientRecordService(records, {
       listUsers: async () => [{ userId: ctx.userId, name: "Ayşe", email: "a@example.test" }],
       changeViewState,
+      changeModuleViews,
       listViewShareSubjects: async () => ({
         users: [{ id: "rep", name: "Barış" }],
         roles: [{ id: "sales", name: "Satış" }],
@@ -298,15 +322,18 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const service: typeof base = {
       ...base,
       listViewSummaries: async (module) =>
-        (await base.listViewSummaries(module)).map((view) =>
-          view.id === options.viewId ? { ...view, savedFilters: filters } : view,
-        ),
+        (await base.listViewSummaries(module)).map((view) => ({
+          ...view,
+          ...kept["*"],
+          ...kept[view.id],
+          ...(view.id === options.viewId ? { savedFilters: filters } : {}),
+        })),
     };
     const screenProps = { orgSlug: ctx.orgSlug, config: leadsListPageConfig };
     const shown = render(<ModuleListScreen {...screenProps} viewId={options.viewId} />, {
       wrapper: wrapper(service),
     });
-    return { records, changeViewState, ...shown };
+    return { records, changeModuleViews, changeViewState, ...shown };
   }
   const openMenu = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
     await screen.findByRole("table", { name: "Records" });
@@ -513,12 +540,15 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     // The list on screen is still All Leads; sorting it replaces the pending move.
     await user.click(screen.getByRole("button", { name: "Lead Name column options" }));
     await user.click(await screen.findByRole("menuitem", { name: "Asc" }));
-    expect(changeViewState).not.toHaveBeenCalled();
+    expect(changeViewState).not.toHaveBeenCalledWith("Leads", expect.anything(), { used: true });
     rerender(
       <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
     );
     await waitFor(() =>
-      expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true }),
+      expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", {
+        used: true,
+        tab: "open",
+      }),
     );
     // Its tab stays when another view is on screen.
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />);
@@ -560,9 +590,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(navigation.push).toHaveBeenLastCalledWith(
       expect.stringContaining("custom-view/all-leads"),
     );
-    await waitFor(() =>
-      expect(localStorage.getItem("crm:pref:org-1:user-1:list.open-tabs.Leads")).toBe('""'),
-    );
+    await waitFor(() => expect(kept["my-leads"]?.tab).toBe("closed"));
     rerender(
       <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="all-leads" />,
     );
@@ -574,19 +602,39 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(screen.getAllByRole("menuitem")[0]?.textContent).toBe("Recently Closed");
   });
 
-  it("keeps the tab that another browser tab opened meanwhile", async () => {
-    const key = "crm:pref:org-1:user-1:list.open-tabs.Leads";
-    const { rerender } = screenOf({ viewId: "my-leads" });
+  it("hands the tabs and orders of an older version over to the account, once", async () => {
+    const stored = {
+      "list.pinned.Leads": "all-locked-leads",
+      "list.open-tabs.Leads": "todays-leads,gone",
+      "list.closed-tabs.Leads": "recently-created-leads",
+      "list.sort.my-leads": "Company:desc",
+    };
+    for (const [key, value] of Object.entries(stored))
+      localStorage.setItem(`crm:pref:org-1:user-1:${key}`, JSON.stringify(value));
+    const { changeModuleViews, changeViewState } = screenOf({ viewId: "my-leads" });
     await screen.findByRole("table", { name: "Records" });
-    localStorage.setItem(key, JSON.stringify("my-leads,all-locked-leads"));
-    rerender(
-      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="todays-leads" />,
-    );
+    await waitFor(() => expect(changeModuleViews).toHaveBeenCalledTimes(1));
+    const carried = changeModuleViews.mock.calls[0]?.[1].carried ?? [];
+    expect(carried.filter(({ viewId }) => viewId !== "all-leads")).toEqual([
+      { viewId: "recently-created-leads", tab: "closed" },
+      { viewId: "todays-leads", tab: "open" },
+      { viewId: "all-locked-leads", tab: "pinned" },
+      { viewId: "my-leads", tab: "open", sort: { field: "Company", order: "desc" } },
+    ]);
+    expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true });
+    expect(
+      screen.getAllByRole("button", { name: /^Options of/ }).map((tab) => tab.ariaLabel),
+    ).toEqual(["Options of All Locked Leads", "Options of Today's Leads", "Options of My Leads"]);
+    expect(await screen.findByRole("button", { name: "Remove sort" })).toBeTruthy();
     await waitFor(() =>
-      expect(JSON.parse(localStorage.getItem(key) ?? '""')).toBe(
-        "my-leads,all-locked-leads,todays-leads",
-      ),
+      expect(
+        Object.keys(stored).map((key) => localStorage.getItem(`crm:pref:org-1:user-1:${key}`)),
+      ).toEqual([null, null, null, null]),
     );
+    cleanup();
+    const again = screenOf({ viewId: "my-leads" });
+    await screen.findByRole("button", { name: "Options of Today's Leads" });
+    expect(again.changeModuleViews).not.toHaveBeenCalled();
   });
 
   it("saves the applied filter under a name, opens, changes, renames and deletes it", async () => {

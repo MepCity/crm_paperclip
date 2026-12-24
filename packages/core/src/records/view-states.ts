@@ -1,10 +1,13 @@
 import { sql } from "drizzle-orm";
 import { ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
+import type { SortSpec } from "./contract";
 import {
+  ALL_VIEWS,
   MAX_SAVED_FILTERS,
   MAX_SAVED_FILTERS_SIZE,
   type SavedListFilter,
+  type ViewTab,
   type ViewUserStateChange,
   type ViewUserStateRepository,
 } from "./custom-views";
@@ -26,19 +29,32 @@ function changedFilters(
   return next;
 }
 
+const storedSort = ({ field, order }: SortSpec) => `${field}:${order}`;
+function readSort(stored: unknown): SortSpec | null {
+  if (typeof stored !== "string") return null;
+  const at = stored.lastIndexOf(":");
+  return { field: stored.slice(0, at), order: stored.endsWith(":desc") ? "desc" : "asc" };
+}
+const time = (stored: unknown) => (stored ? new Date(String(stored)).toISOString() : null);
+
 /** What users chose for views; every statement carries the organization and the user. */
 export const viewUserStates: ViewUserStateRepository = {
   list: (ctx, module) =>
     withOrg(ctx, async (tx) => {
       const { rows } = await tx.execute(sql`
-        SELECT view_id, favorite, is_default, last_used_at, filters FROM custom_view_user_state
+        SELECT view_id, favorite, is_default, last_used_at, filters, tab, tab_at, sort, as_dropdown
+        FROM custom_view_user_state
         WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId} AND module = ${module}`);
       return rows.map((row) => ({
         viewId: String(row.view_id),
         favorite: row.favorite === true,
         isDefault: row.is_default === true,
-        lastUsedAt: row.last_used_at ? new Date(String(row.last_used_at)).toISOString() : null,
+        lastUsedAt: time(row.last_used_at),
         filters: row.filters as SavedListFilter[],
+        tab: (row.tab as ViewTab | null) ?? null,
+        tabAt: time(row.tab_at),
+        sort: readSort(row.sort),
+        asDropdown: row.as_dropdown === true,
       }));
     }),
   change: (ctx, module, viewId, change) =>
@@ -46,6 +62,8 @@ export const viewUserStates: ViewUserStateRepository = {
       const favorite = change.favorite ?? null;
       const isDefault = change.isDefault ?? null;
       const usedAt = change.used ? sql`now()` : sql`NULL::timestamptz`;
+      const tab = change.tab ?? null;
+      const sort = change.sort ? storedSort(change.sort) : null;
       if (change.isDefault)
         await tx.execute(sql`
           UPDATE custom_view_user_state SET is_default = false
@@ -53,13 +71,18 @@ export const viewUserStates: ViewUserStateRepository = {
             AND module = ${module} AND is_default`);
       await tx.execute(sql`
         INSERT INTO custom_view_user_state AS state
-          (organization_id, user_id, module, view_id, favorite, is_default, last_used_at)
+          (organization_id, user_id, module, view_id, favorite, is_default, last_used_at,
+          tab, tab_at, sort)
         VALUES (${ctx.orgId}, ${ctx.userId}, ${module}, ${viewId},
-          coalesce(${favorite}::boolean, false), coalesce(${isDefault}::boolean, false), ${usedAt})
+          coalesce(${favorite}::boolean, false), coalesce(${isDefault}::boolean, false), ${usedAt},
+          ${tab}::text, CASE WHEN ${tab}::text IS NOT NULL THEN now() END, ${sort}::text)
         ON CONFLICT (organization_id, user_id, module, view_id) DO UPDATE SET
           favorite = coalesce(${favorite}::boolean, state.favorite),
           is_default = coalesce(${isDefault}::boolean, state.is_default),
-          last_used_at = coalesce(excluded.last_used_at, state.last_used_at)`);
+          last_used_at = coalesce(excluded.last_used_at, state.last_used_at),
+          tab = coalesce(excluded.tab, state.tab),
+          tab_at = coalesce(excluded.tab_at, state.tab_at),
+          sort = ${change.sort === undefined ? sql`state.sort` : sql`excluded.sort`}`);
       if (!change.saveFilter && !change.deleteFilter) return;
       // The row is locked by the statement above until the end of the transaction.
       const own = sql`organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
@@ -70,5 +93,34 @@ export const viewUserStates: ViewUserStateRepository = {
       const next = changedFilters(rows[0]?.filters as SavedListFilter[], change);
       await tx.execute(sql`
         UPDATE custom_view_user_state SET filters = ${JSON.stringify(next)}::jsonb WHERE ${own}`);
+    }),
+  changeModule: (ctx, module, { asDropdown, carried = [] }) =>
+    withOrg(ctx, async (tx) => {
+      if (asDropdown !== undefined)
+        await tx.execute(sql`
+          INSERT INTO custom_view_user_state (organization_id, user_id, module, view_id, as_dropdown)
+          VALUES (${ctx.orgId}, ${ctx.userId}, ${module}, ${ALL_VIEWS}, ${asDropdown})
+          ON CONFLICT (organization_id, user_id, module, view_id)
+            DO UPDATE SET as_dropdown = excluded.as_dropdown`);
+      if (!carried.length) return;
+      const rows = carried.map(({ viewId, tab, sort }) => ({
+        id: viewId,
+        tab: tab ?? null,
+        sort: sort ? storedSort(sort) : null,
+      }));
+      // Older than any tab opened from now on, in the order they stood in.
+      await tx.execute(sql`
+        INSERT INTO custom_view_user_state AS state
+          (organization_id, user_id, module, view_id, tab, tab_at, sort)
+        SELECT ${ctx.orgId}, ${ctx.userId}, ${module}, item.value->>'id', item.value->>'tab',
+          CASE WHEN item.value->>'tab' IS NOT NULL
+            THEN now() - interval '1 day' + item.place * interval '1 second' END,
+          item.value->>'sort'
+        FROM jsonb_array_elements(${JSON.stringify(rows)}::jsonb)
+          WITH ORDINALITY AS item(value, place)
+        ON CONFLICT (organization_id, user_id, module, view_id) DO UPDATE SET
+          tab_at = CASE WHEN state.tab IS NULL THEN excluded.tab_at ELSE state.tab_at END,
+          tab = coalesce(state.tab, excluded.tab),
+          sort = coalesce(state.sort, excluded.sort)`);
     }),
 };

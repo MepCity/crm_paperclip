@@ -10,7 +10,9 @@ import type { ClientRecordService, ViewSummary } from "./http-record-service";
 export function createClientRecordService(
   records: RecordService,
   extensions: Pick<ClientRecordService, "listUsers"> &
-    Partial<Pick<ClientRecordService, "changeViewState" | "listViewShareSubjects">>,
+    Partial<
+      Pick<ClientRecordService, "changeModuleViews" | "changeViewState" | "listViewShareSubjects">
+    >,
 ): ClientRecordService {
   return {
     ...records,

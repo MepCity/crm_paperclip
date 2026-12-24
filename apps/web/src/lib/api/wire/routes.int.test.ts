@@ -27,6 +27,7 @@ const handlers = [
   [operations.deleteView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
 
   [operations.viewState, () => import("@/app/crm/v9/settings/custom_views/[viewId]/state/route")],
+  [operations.viewStates, () => import("@/app/crm/v9/settings/custom_views/state/route")],
   [
     operations.viewShareSubjects,
     () => import("@/app/crm/v9/settings/custom_views/share_subjects/route"),

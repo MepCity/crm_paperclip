@@ -131,6 +131,25 @@ function readSnapshot<T extends PreferenceValue>(
   return defaultValue;
 }
 
+/** A choice an older version stored in this browser, or null when it holds none. */
+export function readStoredPreference(scope: PreferenceScope, key: string): string | null {
+  const raw = safeGetItem(buildStorageKey(scope, key));
+  return raw === null ? null : parseStoredValue(raw, "");
+}
+
+/** Takes choices that live with the account now out of this browser. */
+export function forgetStoredPreferences(scope: PreferenceScope, keys: readonly string[]): void {
+  for (const key of keys) {
+    const storageKey = buildStorageKey(scope, key);
+    memoryValues.delete(storageKey);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // Storage that cannot be written holds nothing to forget either.
+    }
+  }
+}
+
 /** Clears in-memory preference state between tests. */
 export function resetPreferenceStoreForTests(): void {
   memoryValues.clear();

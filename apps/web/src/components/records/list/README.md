@@ -737,3 +737,6 @@ so the gap under the card stays 13 px whatever the shell height.
   and reuses an account that already has the lead's company name.
 - A mass action chosen from Actions without a selection shows a "Select records first" message.
 - Columns chosen in Manage Columns are kept per view in the user's browser storage.
+- The view opened last, the tabs, the closed views and the order given to a view live with the
+  account (`custom_view_user_state`) and arrive with the list of views. What an older version kept
+  in the browser is handed over once (`browser-list-choices.ts`).

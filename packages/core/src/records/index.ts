@@ -38,10 +38,13 @@ export {
 } from "./currencies";
 export type * from "./custom-views";
 export {
+  ALL_VIEWS,
+  MAX_CARRIED_VIEWS,
   MAX_SAVED_FILTER_NAME,
   MAX_SAVED_FILTERS,
   MAX_VIEW_CRITERIA,
   VIEW_ACCESS,
+  VIEW_TABS,
 } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
 export type { FieldDependency } from "./field-dependencies";

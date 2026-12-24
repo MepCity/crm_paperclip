@@ -100,7 +100,10 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "PATCH /crm/v9/settings/custom_views/{viewId}": manageViews,
   "DELETE /crm/v9/settings/custom_views/{viewId}": manageViews,
   "PUT /crm/v9/settings/custom_views/{viewId}/state": {
-    memberOnly: "Everyone keeps their own favourite, default and last used view.",
+    memberOnly: "Everyone keeps their own favourite, default, tabs and order of a view.",
+  },
+  "PUT /crm/v9/settings/custom_views/state": {
+    memberOnly: "Everyone chooses how the views of a module are offered to them.",
   },
   "GET /crm/v9/settings/custom_views/share_subjects": manageViews,
   "GET /crm/v9/settings/kanban_views": { memberOnly: "Kanban view list read." },

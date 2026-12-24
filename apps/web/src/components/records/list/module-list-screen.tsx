@@ -23,6 +23,7 @@ import type {
   SavedListFilter,
   SortSpec,
   SystemFiltersValue,
+  ViewUserStateChange,
 } from "@crm/core/records";
 import { MAX_SAVED_FILTERS } from "@crm/core/records";
 import { activityRules, isActivityParent } from "@crm/core/records/activities";
@@ -92,6 +93,7 @@ import { SplitToolbar } from "../split/split-toolbar";
 import { SplitView } from "../split/split-view";
 import { SPLIT_PARAM } from "../split/use-split-views";
 import { ExportLauncher } from "../transfer/export-launcher";
+import { browserListChoices } from "./browser-list-choices";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
 import { useColumnWidths } from "./column-widths";
 import { CreateTasksDialog } from "./create-tasks-dialog";
@@ -103,7 +105,7 @@ import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
-import { useViewActions, type ViewTabs } from "./module-list-custom-view";
+import { useViewActions } from "./module-list-custom-view";
 import { ModuleListEmptyState, type ModuleListEmptyStateProps } from "./module-list-empty-state";
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
 import { SavedFilterList, SaveFilterControl } from "./saved-filters";
@@ -113,6 +115,7 @@ import type { SystemFilterDraft } from "./system-filter-editor";
 import "./module-list-page.css";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import {
+  useChangeModuleViews,
   useChangeViewState,
   useDeleteRecords,
   useModule,
@@ -139,7 +142,7 @@ import {
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { usePreference } from "@/lib/preferences";
+import { forgetStoredPreferences, useCurrentUserId, usePreference } from "@/lib/preferences";
 import {
   type AppliedListFilter,
   hasPanelFilter,
@@ -166,6 +169,7 @@ import { rememberSettingsReturn } from "@/lib/settings-return";
 import { RecordTable } from "./record-table";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { ViewTabStrip } from "./view-tab-strip";
+import { viewTabs } from "./view-tabs";
 
 export interface ModuleListPaths {
   defaultList: (orgSlug: string, module: ModuleApiName) => string;
@@ -278,7 +282,6 @@ export interface ModuleListScreenConfig {
 }
 
 const MAX_EXPORT_SELECTION = 500;
-const idsOf = (stored: string) => (stored ? stored.split(",") : []);
 
 /** A ready-made view whose columns were asked for from its tab while another view was open. */
 let columnsAskedFor: string | null = null;
@@ -403,8 +406,18 @@ function ModuleListScreenLoaded({
   useEffect(() => {
     setLeftAddress((left) => (left?.params === searchParams.toString() ? left : null));
   }, [searchParams]);
+  const viewsQuery = useViews(config.module);
+  const changeViewState = useChangeViewState(config.module);
+  const changeModuleViews = useChangeModuleViews(config.module);
+  const viewSummary = viewsQuery.data?.find((item) => item.id === viewId);
+  // Whoever a locked view is shared with sees it as it is.
+  const viewFixed = Boolean(viewSummary?.details?.locked && !viewSummary.editable);
   // The order a person chose stays with the view until they take it off.
-  const [savedSort, setSavedSort] = usePreference(`list.sort.${viewId}`, "");
+  const userSort = viewFixed ? null : viewSummary?.userSort;
+  const savedSort = userSort ? `${userSort.field}:${userSort.order}` : "";
+  const keepSort = (sort: SortSpec | null) => {
+    if (!viewFixed) changeViewState?.(viewId, { sort });
+  };
   const searchState = useMemo(
     () => withSavedSort(parseListSearchParams(searchParams, shownPerPage), savedSort),
     [searchParams, shownPerPage, savedSort],
@@ -483,7 +496,6 @@ function ModuleListScreenLoaded({
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
   const deleteRecords = useDeleteRecords(config.module);
 
-  const viewsQuery = useViews(config.module);
   const moduleQuery = useModule(config.module);
   // The field exists only while territory management is on and for who may see it.
   const territoryField = territoryFieldIn(moduleQuery.data?.fields ?? []);
@@ -498,16 +510,41 @@ function ModuleListScreenLoaded({
   const viewQuery = useView(config.module, viewId);
   const users = useUsers();
   const view = viewQuery.data;
-  const changeViewState = useChangeViewState(config.module);
+  const tabs = viewTabs(viewsQuery.data ?? [], config.pinnedViews);
+  const browserUserId = useCurrentUserId();
   // The view a person last had open is the one the module opens with next time.
   // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the list opens
   useEffect(() => {
-    if (!routeViewId) return;
-    const last = lastUsedViews(viewsQuery.data ?? [])[0];
+    const views = viewsQuery.data ?? [];
+    const opened = tabs.pinned.includes(viewId) || tabs.open.includes(viewId);
+    const scope = browserUserId ? { orgSlug, userId: browserUserId } : null;
+    const old = scope && browserListChoices(scope, config.module, views, config.pinnedViews);
+    const carries = scope && old && changeModuleViews;
+    if (carries) {
+      const has = old.carried.some((item) => item.viewId === viewId && item.tab && item.tab !== "closed");
+      changeModuleViews({
+        carried:
+          opened || has
+            ? old.carried
+            : [
+                ...old.carried.filter((item) => item.viewId !== viewId),
+                { ...old.carried.find((item) => item.viewId === viewId), viewId, tab: "open" },
+              ],
+      }).then(
+        () => forgetStoredPreferences(scope, old.keys),
+        // They stay in the browser for the next time.
+        () => {},
+      );
+    }
+    const last = lastUsedViews(views)[0];
     const known =
-      last?.id === routeViewId && Date.now() - Date.parse(String(last.lastUsedAt)) < USED_AGAIN_MS;
-    if (!known) changeViewState?.(routeViewId, { used: true });
-  }, [routeViewId, config.module]);
+      last?.id === routeViewId && Date.now() - Date.parse(String(last?.lastUsedAt)) < USED_AGAIN_MS;
+    const change: ViewUserStateChange = {
+      ...(routeViewId && !known ? { used: true } : {}),
+      ...(opened || carries ? {} : { tab: "open" as const }),
+    };
+    if (Object.keys(change).length) changeViewState?.(viewId, change);
+  }, [viewId, config.module]);
   const openView = async (id: string) => {
     const name = shownViews.find((item) => item.id === id)?.name ?? "";
     if (!(await scripts.mayOpen({ id, name }))) return;
@@ -528,25 +565,6 @@ function ModuleListScreenLoaded({
   const shownViews = (viewsQuery.data ?? [])
     .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
     .sort((a, b) => a.name.localeCompare(b.name, adapter.language));
-  const [pinnedIds, setPinnedIds] = usePreference(
-    `list.pinned.${config.module}`,
-    (config.pinnedViews ?? [])
-      .flatMap((name) => viewsQuery.data?.find((view) => view.name === name)?.id ?? [])
-      .join(","),
-  );
-  const pinned = idsOf(pinnedIds);
-  const [openIds, setOpenIds] = usePreference(`list.open-tabs.${config.module}`, "");
-  const openTabs = idsOf(openIds);
-  const [closedIds, setClosedIds] = usePreference(`list.closed-tabs.${config.module}`, "");
-  const closedTabs = idsOf(closedIds);
-  // Stored choices are read one render after the page wakes up; adding a tab before would drop them.
-  const [awake, setAwake] = useState(false);
-  useEffect(() => setAwake(true), []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a closed tab must not come back
-  useEffect(() => {
-    if (awake && !pinned.includes(viewId) && !openTabs.includes(viewId))
-      setOpenIds((stored) => [...new Set([...idsOf(stored), viewId])].join(","));
-  }, [awake, config.module, viewId]);
   const viewActions = useViewActions({
     config,
     orgSlug,
@@ -554,22 +572,8 @@ function ModuleListScreenLoaded({
     views: shownViews,
     fields: moduleQuery.data?.fields,
     manage: permissions?.tools.manageViews ?? true,
-    tabs: { pinned, open: openTabs, closed: closedTabs },
-    onTabsChange: (change) => {
-      let next: ViewTabs = { pinned, open: openTabs, closed: closedTabs };
-      // Each choice is read again where it is stored, then all three are written.
-      const read = (key: keyof ViewTabs) => (stored: string) => {
-        next = { ...next, [key]: idsOf(stored) };
-        return stored;
-      };
-      setPinnedIds(read("pinned"));
-      setOpenIds(read("open"));
-      setClosedIds(read("closed"));
-      next = change(next);
-      setPinnedIds(next.pinned.join(","));
-      setOpenIds(next.open.join(","));
-      setClosedIds(next.closed.join(","));
-    },
+    tabs,
+    onTab: (id, tab) => changeViewState?.(id, { tab }),
     editable: presentation === "table",
     onOpen: openView,
     onColumns: (id) => {
@@ -583,8 +587,8 @@ function ModuleListScreenLoaded({
     },
   });
   const columnApiNames = useMemo(
-    () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
-    [savedColumns, view?.columns],
+    () => (savedColumns && !viewFixed ? savedColumns.split(",") : (view?.columns ?? [])),
+    [savedColumns, view?.columns, viewFixed],
   );
   const sortFields = useMemo(() => {
     const fields = moduleQuery.data?.fields ?? [];
@@ -912,7 +916,7 @@ function ModuleListScreenLoaded({
    * the new sort on page 1. The Sort popover keeps the open page (MEP-77 behaviour).
    */
   function applyColumnSort(next: SortSpec) {
-    setSavedSort(`${next.field}:${next.order}`);
+    keepSort(next);
     navigate({
       ...addressState(),
       page: LIST_PAGE_DEFAULT,
@@ -1365,7 +1369,7 @@ function ModuleListScreenLoaded({
     : config.createLabel;
   const viewSettings = (
     <ViewSettingsMenu
-      onManageColumns={() => setColumnsOpen(true)}
+      onManageColumns={viewFixed ? undefined : () => setColumnsOpen(true)}
       onResetColumnSize={columnWidths.reset}
       perPage={searchState.perPage}
       onPerPageChange={changePerPage}
@@ -1685,9 +1689,9 @@ function ModuleListScreenLoaded({
       <ViewTabStrip
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
         views={shownViews}
-        pinnedViews={pinned}
-        openViews={openTabs}
-        closedViews={closedTabs}
+        pinnedViews={tabs.pinned}
+        openViews={tabs.open}
+        closedViews={tabs.closed}
         onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
@@ -1759,7 +1763,7 @@ function ModuleListScreenLoaded({
           sortDisabled={presentation === "chart"}
           sort={appliedSort}
           onSortApply={(next: SortSpec | null) => {
-            setSavedSort(next ? `${next.field}:${next.order}` : "");
+            keepSort(next);
             navigate({
               ...addressState(),
               sortBy: next?.field ?? null,
@@ -2153,12 +2157,15 @@ function ModuleListScreenLoaded({
                   ).join(","),
                 )
               }
-              onHideColumn={(name) =>
-                setSavedColumns(
-                  columns
-                    .flatMap((field) => (field.apiName === name ? [] : field.apiName))
-                    .join(","),
-                )
+              onHideColumn={
+                viewFixed
+                  ? undefined
+                  : (name) =>
+                      setSavedColumns(
+                        columns
+                          .flatMap((field) => (field.apiName === name ? [] : field.apiName))
+                          .join(","),
+                      )
               }
               filterableFields={filterableFields}
               onFilterColumn={(name) => {
