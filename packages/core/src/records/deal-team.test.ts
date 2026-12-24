@@ -19,7 +19,7 @@ const member = (user: string, rest: Partial<TeamMember> = {}): TeamMember => ({
   ...rest,
 });
 const total = ({ shares, owner }: ReturnType<typeof divideAmount>) =>
-  Decimal.sum([...shares, owner]).round(6);
+  Decimal.sum([...shares, owner]).round(16);
 
 describe("dividing the amount of a deal", () => {
   it.each([
@@ -38,6 +38,11 @@ describe("dividing the amount of a deal", () => {
     [0, [40], 2, [0], 0],
     [500, [], 2, [], 500],
     [500, [0, 20], 2, [0, 100], 400],
+    // As fine or as large as a number can be: these once never came to an end.
+    [1000 / 3, [100], 2, [1000 / 3], 0],
+    [100 / 7, [50, 50], 2, [7.142857142857143, 7.142857142857143], 0],
+    [1_234_567_890_123_456, [50, 50], 2, [617_283_945_061_728, 617_283_945_061_728], 0],
+    [1_234_567_890_123_456, [100], 2, [1_234_567_890_123_456], 0],
   ])("divides %d by %j", (amount, percents, places, shares, owner) => {
     const divided = divideAmount(amount, percents, places);
     expect(divided).toEqual({ shares, owner });

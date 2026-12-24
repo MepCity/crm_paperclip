@@ -103,10 +103,10 @@ export const preferredTeamSchema = z
   .max(DEAL_TEAM_LIMITS.members);
 export type PreferredMember = z.infer<typeof preferredTeamSchema>[number];
 
+/** How many decimals a number is written with. */
 const decimals = (value: number): number => {
-  let places = 0;
-  while (places < EXACT_PLACES && Decimal.of(value).round(places) !== value) places++;
-  return places;
+  const [digits = "", exponent = "0"] = value.toString().split("e");
+  return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent));
 };
 
 /** The percent that gives `amount` out of `total`, never more than the exact one. */
@@ -130,13 +130,17 @@ export function divideAmount(
   percents: readonly number[],
   places: number,
 ): { shares: number[]; owner: number } {
-  const digits = Math.max(places, decimals(total));
+  const own = decimals(total);
+  let digits = Math.max(places, own);
+  // An amount so large that a number cannot hold its smallest units is divided more coarsely.
+  while (digits > own && Math.abs(total) * 10 ** digits > Number.MAX_SAFE_INTEGER) digits--;
   const exact = percents.map((value) => Decimal.of(total).percent(value));
-  const shares = exact.map((value) => value.round(digits));
-  const rest = () => Decimal.of(total).minus(Decimal.sum(shares));
+  const shares = exact.map((value) => Decimal.of(value.round(digits)));
+  const rest = () => shares.reduce((left, value) => left.minus(value), Decimal.of(total));
   const whole = Decimal.sum(percents).compare(100) >= 0;
   const sign = total < 0 ? -1 : 1;
-  const unit = Number(`1e-${digits}`);
+  const unit = Decimal.of(Number(`1e-${digits}`));
+  // Every step takes one unit off the rest, which is a whole number of them.
   for (let left = rest(); ; left = rest()) {
     const missing = left.compare(0);
     if (missing === 0 || (missing === sign && !whole)) break;
@@ -150,12 +154,11 @@ export function divideAmount(
         chosen = index;
       }
     });
-    if (chosen < 0) break;
-    shares[chosen] = Decimal.of(shares[chosen] ?? 0)
-      .plus(unit * missing)
-      .round(digits);
+    const share = shares[chosen];
+    if (!share) break;
+    shares[chosen] = share.plus(unit.times(missing));
   }
-  return { shares, owner: rest().round(digits) };
+  return { shares: shares.map((value) => value.round(digits)), owner: rest().round(digits) };
 }
 
 /** One line of the team: a person in one split, or the person alone while there is none. */
