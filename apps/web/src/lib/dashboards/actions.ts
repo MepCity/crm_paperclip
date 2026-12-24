@@ -23,6 +23,7 @@ import {
   checkWideFilter,
   dashboardPort,
   findDashboard,
+  readableFields,
   runComponents,
   wideFilterOffer,
 } from "./dashboards";
@@ -157,14 +158,14 @@ export async function dashboardFilterFields(orgSlug: string, id: string, compone
       const component = dashboard?.components.find((item) => item.id === componentId);
       if (!component?.filter) return failed("not_found");
       const { fields: chosen } = component.filter;
-      const [metadata, members] = await Promise.all([
-        getRecordService(ctx).getModule(component.module),
+      const [fields, members] = await Promise.all([
+        readableFields(ctx, component.module),
         listMembers(ctx),
       ]);
       return {
         ok: true as const,
         value: {
-          fields: metadata.fields.filter((field) => chosen.includes(field.apiName)),
+          fields: fields.filter((field) => chosen.includes(field.apiName)),
           users: members.map((member) => ({ id: member.userId, name: member.name })),
         },
       };

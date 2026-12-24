@@ -15,6 +15,7 @@ import {
   REPORT_DATE_UNITS,
   type ReportGroup,
 } from "../definitions/types";
+import { isAppError } from "../errors";
 import { isRecordDay } from "../format";
 import { type Criteria, criteriaRows } from "../records";
 import type { OrgContext } from "../tenancy/types";
@@ -451,7 +452,13 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
   }
   async function checkFilter(ctx: OrgContext, { module, fields }: DashboardWideFilter) {
     if (module === null) return;
-    const known = await deps.customization.readEffective(ctx.orgId, module);
+    const { customization } = deps;
+    // A module that is closed to this person answers like one that is not there.
+    if ((await customization.closedModules?.(ctx))?.has(module)) reject("validation");
+    const known = await customization.readEffective(ctx.orgId, module).catch((error: unknown) => {
+      if (isAppError(error) && error.code === "not_found") return reject("validation");
+      throw error;
+    });
     const offered = known.fields.filter(
       (field) => field.lifecycle === "active" && isWideFilterField(field),
     );

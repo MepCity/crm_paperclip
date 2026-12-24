@@ -246,6 +246,7 @@ describe("a team module that is closed to somebody who sets up the organization"
       as("founder"),
       {
         ...{ name: "Board", description: "", folder: "", period: null, ...everyone },
+        filter: { module, fields: ["Owner"] },
         components: [
           component("a", module),
           component("b", "Leads"),
@@ -258,6 +259,8 @@ describe("a team module that is closed to somebody who sets up the organization"
       (await findDashboard(as(who), board.value.id))?.components.map(({ id }) => id);
     expect(await components("founder")).toEqual(["a", "b"]);
     expect(await components("outsider")).toEqual(["b"]);
+    expect((await findDashboard(as("founder"), board.value.id))?.filter).toBeDefined();
+    expect((await findDashboard(as("outsider"), board.value.id))?.filter).toBeUndefined();
 
     const queue = (name: string) => ({
       ...{ id: crypto.randomUUID(), name: `Of ${name}`, module: name },
@@ -386,7 +389,17 @@ describe("a team module that is closed to somebody who sets up the organization"
         },
         { idempotencyKey: crypto.randomUUID() },
       );
-    for (const save of [report, dashboard]) {
+    const filter = async (who: keyof typeof people, name: string, field: string) =>
+      (await dashboardPort()).create(
+        as(who),
+        {
+          ...{ name: "Filter", description: "", folder: "", period: null, access: "private" },
+          ...{ sharedUsers: [], sharedRoles: [], components: [] },
+          filter: { module: name, fields: [field === "Zqpay" ? "Owner" : field] },
+        },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    for (const save of [report, dashboard, filter]) {
       expect((await save("founder", module, "Zqpay")).ok, save.name).toBe(true);
       const absent = await save("outsider", "CustomModule999", "Zqpay");
       expect(absent.ok).toBe(false);

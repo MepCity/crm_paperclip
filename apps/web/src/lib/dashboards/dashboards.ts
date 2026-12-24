@@ -14,6 +14,7 @@ import type {
 import type { DefinitionResult } from "@crm/core/definitions";
 import { reportModules } from "@crm/core/definitions/report-relations";
 import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
+import { isClosed } from "@crm/core/masking/model";
 import { type Criteria, criteriaRows } from "@crm/core/records";
 import { recordFieldChanges } from "@crm/core/records/field-changes";
 import { compareText } from "@crm/core/text";
@@ -107,8 +108,12 @@ export async function listDashboards(ctx: OrgContext): Promise<DashboardListItem
 async function openComponents(ctx: OrgContext, dashboard: Dashboard): Promise<Dashboard> {
   if (ctx.role === "admin" || dashboard.createdBy === ctx.userId) return dashboard;
   const snapshot = await getAccessSnapshot(ctx);
+  const { filter, ...shown } = dashboard;
   return {
-    ...dashboard,
+    ...shown,
+    ...(filter && !(filter.module && isClosedTeamModule(snapshot, filter.module))
+      ? { filter }
+      : {}),
     components: dashboard.components.filter(
       ({ module, rows, ratio }) =>
         ![module, ratio?.module, ...rows.map((row) => row.module)].some(
@@ -162,6 +167,12 @@ async function computeOptions(
       throw new Error("Reports unavailable");
     },
   };
+}
+
+/** The fields somebody can ask by: neither hidden from them nor behind a mask they cannot lift. */
+export async function readableFields(ctx: OrgContext, module: string) {
+  const { fields } = await getRecordService(ctx).getModule(module);
+  return fields.filter((field) => !isClosed(field));
 }
 
 /**
@@ -224,8 +235,7 @@ export async function checkWideFilter(
 }
 async function seesFields(ctx: OrgContext, module: string, criteria: Criteria): Promise<boolean> {
   if (!(await dashboardAccess(ctx)).canViewModule(module)) return false;
-  const { fields } = await getRecordService(ctx).getModule(module);
-  const visible = new Set(fields.map((field) => field.apiName));
+  const visible = new Set((await readableFields(ctx, module)).map((field) => field.apiName));
   return criteriaRows(criteria).every((row) => visible.has(row.field));
 }
 /** Components whose numbers all come from records the filter can be asked of. */
@@ -273,7 +283,7 @@ export async function wideFilterOffer(
     };
   if (!(await dashboardAccess(ctx)).canViewModule(filter.module))
     return { module: filter.module, fields: [] };
-  const { fields } = await getRecordService(ctx).getModule(filter.module);
+  const fields = await readableFields(ctx, filter.module);
   return {
     module: filter.module,
     fields: fields.filter((field) => filter.fields.includes(field.apiName)),
