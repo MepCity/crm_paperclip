@@ -13,6 +13,10 @@ it("groups the products below their reorder level by vendor", () => {
     product("at the level", { Reorder_Level: 5, Qty_in_Stock: 5, Vendor_Name: vendor }),
     product("no level", { Reorder_Level: 0, Qty_in_Stock: -1, Vendor_Name: vendor }),
     product("no vendor", { Reorder_Level: 5, Qty_in_Stock: 1 }),
+    product("hidden vendor", {
+      ...{ Reorder_Level: 5, Qty_in_Stock: 1 },
+      Vendor_Name: { module: "Vendors", id: "restricted:hidden", name: "No access" },
+    }),
     product("masked stock", { Reorder_Level: 5, Qty_in_Stock: "***", Vendor_Name: vendor }),
     null,
   ]);

@@ -7,7 +7,7 @@ import { titleMetadata } from "@/lib/page-language";
 import { getPageRecords } from "@/lib/records";
 import { type ModuleRouteParams, requireModulePage } from "@/modules/module-route";
 import { ReorderScreen } from "@/modules/reorder/reorder-screen";
-import { vendorsToReorderFrom } from "@/modules/reorder/vendors";
+import { REORDER_FIELDS, vendorsToReorderFrom } from "@/modules/reorder/vendors";
 
 export const generateMetadata = titleMetadata("records.chrome.reorderPurchase");
 
@@ -21,18 +21,21 @@ export default async function GeneratePurchaseOrderPage({
   const { definition, context } = await requireModulePage(route);
   if (!listMenuOf(definition.apiName).includes("reorder-purchase")) notFound();
   const access = await getAccessSnapshot(context);
+  const records = getPageRecords(context);
   const allowed =
     can(access, "Products", "view") &&
     can(access, "Vendors", "view") &&
     can(access, "Purchase_Orders", "create");
-  if (!allowed) return <AccessDenied />;
+  const shown = allowed ? (await records.getModule("Products")).fields : [];
+  if (!REORDER_FIELDS.every((name) => shown.some(({ apiName }) => apiName === name)))
+    return <AccessDenied />;
   return (
     <>
       <PageTitle title={definition.pageTitle} />
       <ReorderScreen
         orgSlug={route.orgSlug}
         module={definition.apiName}
-        vendors={vendorsToReorderFrom(await getPageRecords(context).scan("Products"))}
+        vendors={vendorsToReorderFrom(await records.scan("Products"))}
       />
     </>
   );
