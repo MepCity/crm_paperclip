@@ -330,6 +330,30 @@ describe("an import in several parts", () => {
     expect(await visible()).toBe(before + 40);
   });
 
+  it("looks for a linked record again that was merged between two parts", async () => {
+    const { ctx, start, records } = await organization("Deals");
+    const twin = await records.create("Accounts", { Account_Name: "Only  account" });
+    const run = await start(names("New", 40));
+    endTurnsAtOnce();
+    const job = run();
+    for (let i = 0; i < 5; i++) await turn();
+    const writer = createFixtureRecordService({ ...ctx, userId: "writer" });
+    const all = await writer.list("Accounts", { viewId: "all-accounts", page: 1, perPage: 100 });
+    const old = all.records.find(({ fields }) => fields.Account_Name === "Only account");
+    await writer.merge("Accounts", {
+      ...{ masterId: twin.id, duplicateIds: [String(old?.id)] },
+      values: { Account_Name: "Only account" },
+    });
+    expect((await job).counts).toEqual({ created: 40, updated: 0, skipped: 0, errors: 0 });
+    const { records: deals } = await records.list("Deals", {
+      ...{ viewId: "all-deals", page: 1, perPage: 100 },
+      filters: { field: "Deal_Name", comparator: "starts_with", value: "New " },
+    });
+    expect(deals.map(({ fields }) => (fields.Account_Name as { id: string }).id)).toEqual(
+      Array(40).fill(twin.id),
+    );
+  });
+
   it("ends with the same records and the same answer as in one part", async () => {
     const file = [...names("New", 6), "Old 3", ...names("New", 3), "", ...names("Late", 4)];
     const result = async (limits: typeof ONE_PART) => {

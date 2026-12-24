@@ -798,6 +798,11 @@ export async function startImport(
       }
       const values: Record<string, FieldValue> = Object.create(null);
       const warnings: { field: string; code: string }[] = [];
+      /** Links that an earlier row found, with the way to look for them again. */
+      const known = new Map<
+        string,
+        () => Promise<{ resolved: FieldValue } | { failure: RowError }>
+      >();
       const sourceTimes: { createdTime?: string; modifiedTime?: string } = {};
       // An all-day event is stored on its day, whatever zone the file was written in.
       const allDay =
@@ -882,17 +887,20 @@ export async function startImport(
           if ((isReference(field) && field.dataType !== "ownerlookup") || field.picklist) {
             // The same record or option is named on many rows: resolve each of them once per run.
             const cacheKey = `${field.apiName}\u0000${hint ?? ""}\u0000${parentId ?? ""}\u0000${value}`;
-            let outcome = referenceCache.get(cacheKey);
-            if (!outcome) {
-              outcome = await convertValue().then(
+            const lookUp = async () => {
+              const found = await convertValue().then(
                 (resolved) => ({ resolved }),
                 (error: unknown) => {
                   if (error instanceof RowError) return { failure: error };
                   throw error;
                 },
               );
-              referenceCache.set(cacheKey, outcome);
-            }
+              referenceCache.set(cacheKey, found);
+              return found;
+            };
+            let outcome = referenceCache.get(cacheKey);
+            if (outcome && isReference(field)) known.set(field.apiName, lookUp);
+            outcome ??= await lookUp();
             if ("failure" in outcome) throw outcome.failure;
             values[field.apiName] = outcome.resolved;
           } else values[field.apiName] = await convertValue();
@@ -955,6 +963,16 @@ export async function startImport(
         } catch (error) {
           // The record layer rejected some optional values: import without them.
           const bad = error instanceof ValidationError ? Object.keys(error.fieldErrors) : [];
+          // Between two parts somebody may have deleted or merged a record that was found before.
+          let again = false;
+          for (const name of bad) {
+            const outcome = await known.get(name)?.();
+            known.delete(name);
+            if (!outcome || !("resolved" in outcome)) continue;
+            values[name] = outcome.resolved;
+            again = true;
+          }
+          if (again) continue;
           if (
             !(error instanceof ValidationError) ||
             error.reason === "mandatory" ||
@@ -1060,9 +1078,6 @@ export async function startImport(
       taken = true;
       allowed.clear();
       definitions.delete(records);
-      // A record that an earlier part found may be deleted or merged by now.
-      for (const [key, outcome] of referenceCache)
-        if ("resolved" in outcome) referenceCache.delete(key);
       // Asked for each part: somebody may be erased between two of them.
       erased = addresses
         ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.slice(next).map(addressOf))])
