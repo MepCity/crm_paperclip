@@ -83,6 +83,7 @@ import type {
   MergeInput,
   ModuleMetadata,
   ModuleMetadataReader,
+  PortalActorRef,
   RecordData,
   RecordId,
   RecordInput,
@@ -118,13 +119,24 @@ import { missingFields, requirementFields } from "../layout-rules";
 import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
+import {
+  DEAL_REGISTRATIONS,
+  PARTNER_COMPANIES,
+  PARTNER_CONTACT_FIELD,
+  PARTNER_CONTACTS,
+  PARTNER_FIELD,
+  REGISTRATION_STATUSES,
+  type RegistrationVerdict,
+} from "../partners";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
+  ownedByPartner,
   PORTAL_CASE_START,
-  PORTAL_READ_MODULES,
   type PortalSelectQuery,
   type PortalSelectResult,
+  partnerCompanyOf,
+  portalReadable,
 } from "../portal-select";
 import type { ProductPriceBooks } from "../price-books";
 import {
@@ -233,6 +245,7 @@ import {
   withLiveLinks,
 } from "./multi-lookups";
 import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
+import { inheritedPartner } from "./partners/rules";
 import { settleProjects, settleSchedule } from "./projects/settle";
 import {
   DEFAULT_LIST_SORT,
@@ -742,6 +755,7 @@ export type FixtureRecordService = RecordService &
       RecordService,
       | "convertQuoteToInvoice"
       | "convertDocument"
+      | "decideRegistration"
       | "conversionTargets"
       | "previewDelete"
       | "priceBooksOf"
@@ -807,6 +821,7 @@ const FIXTURE_SERVICE_SHAPE = {
   convertLead: "call",
   convertQuoteToInvoice: "call",
   convertDocument: "call",
+  decideRegistration: "call",
   conversionTargets: "call",
   priceBooksOf: "call",
   previewLines: "call",
@@ -3630,8 +3645,14 @@ export function createFixtureRecordService(
         ...leadConvertMapping[module],
         ...bundleFor("Leads").conversionMapping?.[module],
       };
+      const partner = inheritedPartner(lead.fields, bundle.metadata, hookContext);
       for (const [to, from] of Object.entries(mapping)) {
         if (!from) continue;
+        if (from === to && (to === PARTNER_FIELD || to === PARTNER_CONTACT_FIELD)) {
+          if (partner[to] != null) defaults[to] = partner[to];
+          // Under these names an organization can have older fields of its own.
+          if (Object.hasOwn(partner, to) || isJsonObject(lead.fields[from])) continue;
+        }
         const value = liveLinks("Leads", lead.fields)[from];
         if (value != null && bundle.metadata.fields.some((field) => field.apiName === to))
           defaults[to] = value;
@@ -3943,6 +3964,133 @@ export function createFixtureRecordService(
     );
     return created.id;
   };
+  /**
+   * Decides about a registered deal in one write (ADR 0047): a rejection, or the deal of the
+   * partner with a new or existing account. Who may decide is checked by the caller, which acts
+   * for the organization; what it saw has to be what is decided about.
+   */
+  const decideRegistration = async (
+    id: string,
+    verdict: RegistrationVerdict,
+  ): Promise<{ dealId: string | null }> => {
+    if (!options?.system) throw new ForbiddenError(undefined, "permission_denied");
+    assertModuleWritable(DEAL_REGISTRATIONS);
+    const placeholder = { module: "Accounts", id: "0" };
+    const prepared = async (module: string, input: RecordInput, linked: RecordInput = {}) => {
+      assertModuleWritable(module);
+      const bundle = bundleFor(module);
+      const normalized = normalizeInput(input, stringFieldNames(bundle), bundle.metadata.fields);
+      const whole = { ...linked, ...normalized };
+      validateInput(whole, false, relaxRequired(bundle, whole), bundle.managedFields);
+      validateReferences(module, normalized);
+      await validateUsers(module, normalized);
+      return normalized;
+    };
+    const approved = "deal" in verdict;
+    const stage = bundleFor("Deals")
+      .metadata.fields.find((field) => field.apiName === "Stage")
+      ?.picklist?.find((option) => option.stage?.category === "Open")?.storedValue;
+    const deal = approved
+      ? await prepared(
+          "Deals",
+          { ...verdict.deal, ...(stage ? { Stage: stage } : {}) },
+          { Account_Name: placeholder },
+        )
+      : null;
+    const account =
+      approved && "create" in verdict.account
+        ? await prepared("Accounts", verdict.account.create)
+        : null;
+    await assertUnlocked(DEAL_REGISTRATIONS, [id], "update");
+    let observed: ObservedWrite[] = [];
+    return observedAtomic(
+      { module: DEAL_REGISTRATIONS, recordId: id, mechanism: "registration" },
+      () => {
+        observed = [];
+        const before = recordFor(DEAL_REGISTRATIONS, id);
+        if (before.fields.Status !== REGISTRATION_STATUSES[0])
+          throw new ConflictError(
+            errorText("registrationDecided", "A decided deal registration can no longer change."),
+          );
+        if (String(before.fields.Modified_Time ?? "") !== verdict.seen)
+          throw new ConflictError(
+            errorText(
+              "registrationChanged",
+              "This deal registration has changed. Look at it again before you decide.",
+            ),
+          );
+        assertWritable(DEAL_REGISTRATIONS, before, "update", {});
+        // An amount means nothing without its currency.
+        const currency = recordCurrency(
+          resolveRead(DEAL_REGISTRATIONS, before, clock(), false).fields,
+        );
+        const inherited = (module: string): Record<string, FieldValue> => {
+          const bundle = bundleFor(module);
+          return copy({
+            ...inheritedPartner(before.fields, bundle.metadata, hookContext),
+            ...(currency && currencyBefore(bundle)[CURRENCY_FIELD]
+              ? { [CURRENCY_FIELD]: currency }
+              : {}),
+          });
+        };
+        const insert = (module: string, input: RecordInput) => {
+          const { id: made } = insertRecord(module, input as Record<string, FieldValue>);
+          const record = recordFor(module, made);
+          observed.push({ module, kind: "create", record, previous: undefined });
+          const name = record.fields[bundleFor(module).displayNameField];
+          return { module, id: made, ...(typeof name === "string" ? { name } : {}) };
+        };
+        let accountRef: FieldValue = null;
+        let dealRef: ReturnType<typeof insert> | null = null;
+        if (approved && deal) {
+          if ("create" in verdict.account)
+            accountRef = insert("Accounts", { ...account, ...inherited("Accounts") });
+          else {
+            const found = recordFor("Accounts", verdict.account.id);
+            accountRef = {
+              module: "Accounts",
+              id: found.id,
+              name: String(found.fields.Account_Name ?? ""),
+            };
+          }
+          dealRef = insert("Deals", {
+            ...deal,
+            ...inherited("Deals"),
+            Account_Name: accountRef,
+          });
+        }
+        const stamp = clock().toISOString();
+        const record: RecordData = {
+          id,
+          fields: {
+            ...copy(before.fields),
+            Status: approved ? "Approved" : "Rejected",
+            Reject_Reason: approved ? null : verdict.reason,
+            Review_Comment: verdict.comment || null,
+            Reviewed_By: ctx.userId,
+            Reviewed_Time: stamp,
+            Registered_Account: accountRef,
+            Registered_Deal: dealRef,
+            Modified_By: ctx.userId,
+            Modified_Time: stamp,
+          },
+        };
+        moduleStore(DEAL_REGISTRATIONS).records.set(id, record);
+        observed.push({
+          module: DEAL_REGISTRATIONS,
+          kind: "edit",
+          record,
+          previous: copy(before),
+        });
+        return { dealId: dealRef?.id ?? null };
+      },
+      () =>
+        observed.map((write) => ({
+          ...write,
+          record: copy(resolveRead(write.module, write.record, clock(), false)),
+        })),
+    );
+  };
   const submissionPayload = (options?: RecordWriteOptions) =>
     options?.webformSubmission ? { payload: { webform: options.webformSubmission.formName } } : {};
   const portalDenied = () =>
@@ -3955,14 +4103,59 @@ export function createFixtureRecordService(
     return isJsonObject(account) && typeof account.id === "string" ? account.id : null;
   };
   /** Case create (ADR 0019a §4.3): projected `edit` keys plus server-set relationship. */
+  const assertPortalFields = (
+    module: string,
+    input: RecordInput,
+    server: readonly string[] = [],
+  ) => {
+    const allowed = new Set([...(portalActor?.editableFields[module] ?? []), ...server]);
+    for (const key of Object.keys(input))
+      if (!allowed.has(key))
+        throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
+  };
+  /** The company of the signed-in partner contact, read from the live rows (ADR 0047). */
+  const partnerCompany = (): string => {
+    const company =
+      portalActor?.contactModule === PARTNER_CONTACTS
+        ? partnerCompanyOf(
+            (name, id) => state.modules.get(name)?.records.get(id),
+            portalActor.contactId,
+          )
+        : null;
+    if (!company) throw new NotFoundError(errorText("recordNotFound", "Record not found."));
+    return company;
+  };
+  /** A partner registers a deal for its own company and in its own name, nothing else. */
+  const portalRegistrationInput = (module: string, input: RecordInput): RecordInput => {
+    if (!portalActor || module !== DEAL_REGISTRATIONS) throw portalDenied();
+    const company = partnerCompany();
+    assertPortalFields(module, input, ["Owner"]);
+    return {
+      ...input,
+      [PARTNER_FIELD]: { module: PARTNER_COMPANIES, id: company },
+      [PARTNER_CONTACT_FIELD]: { module: PARTNER_CONTACTS, id: portalActor.contactId },
+    };
+  };
+  const portalCreateInput = (module: string, input: RecordInput): RecordInput =>
+    portalActor?.contactModule === PARTNER_CONTACTS
+      ? portalRegistrationInput(module, input)
+      : portalCaseInput(module, input);
+  /** Of its company's records a partner edits all but the contacts, of which only its own. */
+  const assertPartnerEdit = (module: string, id: string, input: RecordInput) => {
+    const record = state.modules.get(module)?.records.get(id);
+    if (
+      !record ||
+      !ownedByPartner(module, record, partnerCompany()) ||
+      (module === PARTNER_CONTACTS && id !== portalActor?.contactId)
+    )
+      throw new NotFoundError(errorText("recordNotFound", "Record not found."));
+    assertPortalFields(module, input);
+  };
   const portalCaseInput = (module: string, input: RecordInput): RecordInput => {
     if (!portalActor || module !== "Cases") throw portalDenied();
     if (!state.modules.get("Contacts")?.records.has(portalActor.contactId))
       throw new NotFoundError(errorText("recordNotFound", "Record not found."));
-    const allowed = new Set([...(portalActor.editableFields.Cases ?? []), "Owner"]);
-    for (const key of Object.keys(input))
-      if (!allowed.has(key))
-        throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
+    assertPortalFields(module, input, ["Owner"]);
     const account = portalContactAccount();
     return {
       ...PORTAL_CASE_START,
@@ -3971,16 +4164,16 @@ export function createFixtureRecordService(
       Account_Name: account ? { module: "Accounts", id: account } : null,
     };
   };
-  const assertPortalSelfEdit = (module: string, id: string, input: RecordInput) => {
+  const assertPortalEdit = (module: string, id: string, input: RecordInput) => {
+    if (portalActor?.contactModule === PARTNER_CONTACTS)
+      return assertPartnerEdit(module, id, input);
     if (!portalActor || module !== "Contacts" || id !== portalActor.contactId) throw portalDenied();
-    const allowed = new Set(portalActor.editableFields.Contacts ?? []);
-    for (const key of Object.keys(input))
-      if (!allowed.has(key))
-        throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
+    assertPortalFields(module, input);
   };
   const portalSelect = (query: PortalSelectQuery): PortalSelectResult => {
     if (!portalActor) throw portalDenied();
-    if (!PORTAL_READ_MODULES.has(query.module)) throw new NotFoundError("Not found.");
+    if (!portalReadable(query.module, portalActor.contactModule))
+      throw new NotFoundError("Not found.");
     const fieldsOf = (module: string) =>
       new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field]));
     const projected = fieldsOf(query.module);
@@ -4006,6 +4199,7 @@ export function createFixtureRecordService(
         },
         portalActor.contactId,
         query,
+        portalActor.contactModule,
       ),
     );
   };
@@ -4028,6 +4222,7 @@ export function createFixtureRecordService(
     convertLead,
     convertQuoteToInvoice: (id) => convertDocument("Quotes", id, "Invoices"),
     convertDocument,
+    decideRegistration,
     async conversionTargets(source, id) {
       assertWebformCanRead();
       const acc = await accessFor();
@@ -4949,7 +5144,7 @@ export function createFixtureRecordService(
     },
     async create(module, rawInput, createOpts) {
       assertCadenceCanAccess(module);
-      const input = portalActor ? portalCaseInput(module, rawInput) : rawInput;
+      const input = portalActor ? portalCreateInput(module, rawInput) : rawInput;
       if (isWebformActor && options?.actor?.kind === "webform") {
         if (webformRecordsCreated > 0) {
           throw new ForbiddenError("Webform actor may only create one record", "permission_denied");
@@ -5107,7 +5302,7 @@ export function createFixtureRecordService(
     async update(module, id, input, options) {
       assertWebformCanMutate();
       assertCadenceCanAccess(module);
-      if (portalActor) assertPortalSelfEdit(module, id, input);
+      if (portalActor) assertPortalEdit(module, id, input);
       assertModuleWritable(module);
       await assertRecordLevel(module, [id], "edit");
       assertSourceTimes(options?.sourceTimes);
@@ -5163,6 +5358,7 @@ export function createFixtureRecordService(
         () => {
           // Membership resolution may yield; preserve intervening partial writes/deletes.
           const record = recordFor(module, id);
+          if (portalActor) assertPortalEdit(module, id, input);
           if (takesTransition(module, id)) assertWritable(module, record, "transition");
           else assertWritable(module, record, "update", normalized);
           previous = copy(record);
@@ -5394,16 +5590,21 @@ export function createFixtureRecordService(
     },
   };
   const bound = schemaRecordService(ctx, service, schema);
-  return portalActor ? portalGuard(bound, portalActor.contactId) : bound;
+  return portalActor ? portalGuard(bound, portalActor) : bound;
 }
 
 const PORTAL_OPERATIONS = new Set(["portalSelect", "create", "update"]);
 
 /**
  * The record service accepts the portal actor only for portal reads, the identity's own
- * Contact edit and Case create (ADR 0019a §4.3); every other member throws.
+ * Contact edit and Case create (ADR 0019a §4.3), and for a partner the records of its company and
+ * the registration of a deal (ADR 0047); every other member throws.
  */
-function portalGuard<T extends object>(service: T, contactId: string): T {
+function portalGuard<T extends object>(
+  service: T,
+  { contactId, contactModule }: Pick<PortalActorRef, "contactId" | "contactModule">,
+): T {
+  const partner = contactModule === PARTNER_CONTACTS;
   const denied = () =>
     new ForbiddenError("Portal actor cannot perform this operation", "permission_denied");
   const deniedObject = new Proxy(
@@ -5416,10 +5617,16 @@ function portalGuard<T extends object>(service: T, contactId: string): T {
       if (typeof prop === "string" && PORTAL_OPERATIONS.has(prop) && typeof value === "function") {
         if (prop === "create")
           return (module: string, ...rest: unknown[]) =>
-            module === "Cases" ? value.call(target, module, ...rest) : Promise.reject(denied());
+            module === (partner ? DEAL_REGISTRATIONS : "Cases")
+              ? value.call(target, module, ...rest)
+              : Promise.reject(denied());
         if (prop === "update")
           return (module: string, id: string, ...rest: unknown[]) =>
-            module === "Contacts" && id === contactId
+            (
+              partner
+                ? portalReadable(module, contactModule)
+                : module === "Contacts" && id === contactId
+            )
               ? value.call(target, module, id, ...rest)
               : Promise.reject(denied());
         return value.bind(target);

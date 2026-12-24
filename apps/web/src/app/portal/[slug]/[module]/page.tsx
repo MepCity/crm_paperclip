@@ -8,10 +8,10 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { fetchPortalRecords, PortalApiError } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
 import {
+  portalCellText,
   portalErrorMessage,
   portalFieldLabel,
   portalModuleLabel,
-  portalValueText,
 } from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 import type { PortalListPageInfo, PortalModule } from "@/modules/external-portal/types";
@@ -159,6 +159,14 @@ export default function PortalModuleListPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {moduleParam === "Deal_Registrations" && moduleConfig?.actions.create && (
+            <Link
+              href={`/portal/${encodeURIComponent(slug)}/Deal_Registrations/new`}
+              className="inline-flex items-center justify-center rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--color-primary-hover)]"
+            >
+              {t("publicPages.portal.registration.title")}
+            </Link>
+          )}
           {canCreateCase && (
             <Link
               href={`/portal/${encodeURIComponent(slug)}/Cases/new`}
@@ -263,20 +271,13 @@ export default function PortalModuleListPage() {
                     >
                       {displayColumns.map((col, cIdx) => {
                         const val = row[col];
-                        const textVal =
-                          val === null || val === undefined
-                            ? "—"
-                            : typeof val === "object"
-                              ? JSON.stringify(val)
-                              : typeof val === "string"
-                                ? portalValueText(
-                                    session?.valueNames,
-                                    language,
-                                    moduleParam,
-                                    col,
-                                    val,
-                                  )
-                                : String(val);
+                        const textVal = portalCellText(
+                          session?.valueNames,
+                          language,
+                          moduleParam,
+                          col,
+                          val,
+                        );
 
                         return (
                           <td key={col} className="px-4 py-3 text-[var(--color-text)]">

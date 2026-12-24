@@ -312,7 +312,7 @@ export function UserTypeModal({
                 fields: [],
               };
               const isExpanded = expandedModule === mod;
-              const exposable = moduleFields(mod).filter(isPortalExposable);
+              const exposable = moduleFields(mod).filter((field) => isPortalExposable(field));
               const allowsCreate = (rule.actions as readonly string[]).includes("create");
               const allowsEdit = (rule.actions as readonly string[]).includes("edit");
 

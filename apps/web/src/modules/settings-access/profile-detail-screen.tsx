@@ -156,6 +156,7 @@ const DATA_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
   { labelKey: "access.permissions.rows.manageCompliance", group: "admin", key: "manageCompliance" },
   { labelKey: "access.permissions.rows.manageMotivator", group: "admin", key: "manageMotivator" },
+  { labelKey: "access.permissions.rows.managePartners", group: "admin", key: "managePartners" },
   {
     labelKey: "access.permissions.rows.manageIncentives",
     group: "admin",

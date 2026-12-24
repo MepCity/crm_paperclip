@@ -4,6 +4,7 @@ import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
+import { registrationObserver } from "@crm/core/partners";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -77,6 +78,7 @@ export function recordWriteObserver(
     getCadences().writeObserver(ctx),
     activityWriteObserver(ctx, activityAutomation),
     signalWriteObserver(ctx, getSignals().raise),
+    registrationObserver(ctx),
     incentives().observer(ctx),
   );
 }

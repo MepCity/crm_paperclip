@@ -17,8 +17,9 @@ export type AdminPermissionKey =
   | "managePortals"
   | "manageCompliance"
   | "manageMotivator"
-  | "manageIncentives"
   | "manageTeamspace"
+  | "managePartners"
+  | "manageIncentives"
   | "manageAbm"
   | "createTeamModule";
 

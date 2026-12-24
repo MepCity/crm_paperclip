@@ -33,6 +33,9 @@ export const IMPORT_MODULES = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Projects",
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;

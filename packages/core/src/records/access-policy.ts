@@ -31,6 +31,7 @@ export type AdminKey =
   | "managePortals"
   | "manageCompliance"
   | "manageMotivator"
+  | "managePartners"
   | "manageIncentives"
   | "manageTeamspace"
   | "createTeamModule";

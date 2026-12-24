@@ -74,6 +74,12 @@ export const COMPLIANCE_LIMITS = {
 
 /** Modules that hold people when the area is switched on. */
 export const DEFAULT_MODULES = ["Leads", "Contacts", "Vendors"] as const;
+/** Modules of our own that can hold people; the partners' ones are added by choice. */
+export const PEOPLE_MODULES = [
+  ...DEFAULT_MODULES,
+  "Partner_Contacts",
+  "Deal_Registrations",
+] as const;
 
 const NOT_MARKABLE = new Set([
   "id",

@@ -63,7 +63,11 @@
         "Deals": "Track active deals, pipeline stages, and sales opportunities.",
         "Cases": "Submit and track customer support tickets and inquiries.",
         "Quotes": "Review sales quotes, pricing proposals, and terms.",
-        "Invoices": "Inspect invoices, payment statuses, and billing records."
+        "Invoices": "Inspect invoices, payment statuses, and billing records.",
+        "Partner_Companies": "See the details we keep about your company.",
+        "Partner_Contacts": "See the people of your company we work with.",
+        "Deal_Registrations": "Tell us about a deal you are working on and follow what we decide.",
+        "Leads": "Follow the leads you brought to us."
       }
     },
     "login": {
@@ -134,7 +138,8 @@
       "editProfile": "Edit Profile",
       "cancel": "Cancel",
       "saving": "Saving...",
-      "save": "Save Changes"
+      "save": "Save Changes",
+      "edit": "Edit"
     },
     "newCase": {
       "accessDeniedTitle": "Access Denied",
@@ -173,6 +178,14 @@
       "createCaseFailed": "Failed to create case",
       "unavailable": "The portal is not available right now.",
       "unexpected": "Something went wrong."
+    },
+    "registration": {
+      "title": "Register a deal",
+      "intro": "Tell us about the customer and the deal. We look at it and you see here what we decide.",
+      "denied": "You do not have permission to register deals.",
+      "failed": "The deal could not be registered",
+      "submit": "Send for review",
+      "submitting": "Sending..."
     }
   },
   "portalSettings": {

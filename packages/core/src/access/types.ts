@@ -170,6 +170,7 @@ export type ClientPermissions = {
     manageIncentives: boolean;
     manageTeamspace: boolean;
     createTeamModule: boolean;
+    managePartners: boolean;
     manageAbm: boolean;
   };
   onlyListSubordinates: boolean;

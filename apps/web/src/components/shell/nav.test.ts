@@ -166,6 +166,9 @@ describe("shellNav", () => {
       "my-jobs",
       "services",
       "appointments",
+      "partner-companies",
+      "partner-contacts",
+      "deal-registrations",
       "projects",
     ]);
   });
@@ -190,6 +193,9 @@ describe("shellNav", () => {
       "my-jobs",
       "services",
       "appointments",
+      "partner-companies",
+      "partner-contacts",
+      "deal-registrations",
       "projects",
     ]);
   });
@@ -254,6 +260,7 @@ describe("settingsNav", () => {
       "email",
       "webforms",
       "portals",
+      "partner-programs",
       "import-history",
       "export-history",
       "data-backup",

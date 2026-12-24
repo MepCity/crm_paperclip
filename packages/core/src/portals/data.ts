@@ -17,10 +17,20 @@ import type {
 } from "../records/contract";
 import { createFixtureRecordService, openRecordStore } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
+import {
+  DEAL_REGISTRATIONS,
+  linkedId,
+  PARTNER_COMPANIES,
+  PARTNER_CONTACT_FIELD,
+  PARTNER_CONTACTS,
+  PARTNER_FIELD,
+} from "../records/partners";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import {
+  PARTNER_OWNER_FIELDS,
   PORTAL_CASE_START,
   PORTAL_MAX_PER_PAGE,
+  type PortalContactModule,
   type PortalPredicate,
   type PortalSelectQuery,
   type PortalSelectResult,
@@ -33,17 +43,19 @@ import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import type { PortalPrincipal } from "./auth/service";
 import {
+  type AnyPortalModule,
   isPortalExposable,
+  isPortalWritable,
   moduleFields,
   PORTAL_MODULE_RULES,
-  PORTAL_MODULES,
   type PortalModule,
   type PortalModuleConfig,
   type PortalModules,
   type PortalUserTypeSettings,
-  portalModulesSchema,
+  portalModulesOf,
   portalServerSetFields,
   portalUserTypeSettingsSchema,
+  readPortalModules,
 } from "./matrix";
 
 /**
@@ -108,7 +120,7 @@ export interface PortalDataDeps {
 /** Principal fields the data layer reads; the session (Portals A) supplies them. */
 export type PortalDataPrincipal = Pick<
   PortalPrincipal,
-  "orgId" | "portalId" | "identityId" | "userTypeId" | "displayName" | "recordId"
+  "orgId" | "portalId" | "identityId" | "userTypeId" | "displayName" | "recordModule" | "recordId"
 >;
 
 /** Related lists: the child lookup that points at a portal parent record (§3 lookups only). */
@@ -127,6 +139,28 @@ const RELATED_FIELDS: Partial<Record<PortalModule, Partial<Record<PortalModule, 
     Invoices: "Contact_Name",
   },
 };
+
+/** The same for partners; each list keeps the proof of its own module. */
+const PARTNER_RELATED_FIELDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  [PARTNER_COMPANIES]: {
+    [PARTNER_CONTACTS]: PARTNER_FIELD,
+    [DEAL_REGISTRATIONS]: PARTNER_FIELD,
+    Deals: PARTNER_FIELD,
+    Leads: PARTNER_FIELD,
+    Accounts: PARTNER_FIELD,
+  },
+  [PARTNER_CONTACTS]: {
+    [DEAL_REGISTRATIONS]: PARTNER_CONTACT_FIELD,
+    Deals: PARTNER_CONTACT_FIELD,
+    Leads: PARTNER_CONTACT_FIELD,
+    Accounts: PARTNER_CONTACT_FIELD,
+  },
+  Accounts: { Deals: "Account_Name" },
+};
+const relatedField = (audience: PortalContactModule, parent: string, child: string) =>
+  audience === PARTNER_CONTACTS
+    ? PARTNER_RELATED_FIELDS[parent]?.[child]
+    : RELATED_FIELDS[parent as PortalModule]?.[child as PortalModule];
 
 const DEFAULT_PER_PAGE = 20;
 const NOT_FOUND = { ok: false, status: 404, body: PORTAL_NOT_FOUND_BODY } as const;
@@ -154,19 +188,37 @@ export interface PortalListField extends VisitorChoices {
   alphabetical?: true;
 }
 
+/** A field a partner fills in, as its form needs it. */
+export interface PortalInput {
+  apiName: string;
+  dataType: string;
+  required: boolean;
+  maxLength?: number;
+}
+
 class PortalInvalid extends Error {
   constructor(readonly errors: Record<string, readonly string[]>) {
     super("invalid portal request");
   }
 }
 
-function isPortalModule(module: string): module is PortalModule {
-  return (PORTAL_MODULES as readonly string[]).includes(module);
+function isPortalModule(module: string, audience: PortalContactModule): module is AnyPortalModule {
+  return (portalModulesOf(audience) as readonly string[]).includes(module);
 }
 
-/** The §3 relationship proof of one module in the user type's scope. */
-export function portalProof(module: PortalModule, config: PortalModuleConfig): PortalPredicate {
-  const rule = PORTAL_MODULE_RULES[module];
+/** The §3 relationship proof of one module in the user type's scope; a partner's is its company. */
+export function portalProof(
+  module: AnyPortalModule,
+  config: PortalModuleConfig,
+  audience: PortalContactModule = "Contacts",
+): PortalPredicate {
+  if (audience === PARTNER_CONTACTS)
+    return {
+      op: "eq",
+      field: PARTNER_OWNER_FIELDS[module as keyof typeof PARTNER_OWNER_FIELDS],
+      ref: "partnerCompany",
+    };
+  const rule = PORTAL_MODULE_RULES[module as PortalModule];
   const terms: PortalPredicate[] = [];
   if (rule.contactLookup) terms.push({ op: "eq", field: rule.contactLookup, ref: "contact" });
   if (module === "Accounts") terms.push({ op: "eq", field: "id", ref: "contactAccount" });
@@ -178,25 +230,39 @@ export function portalProof(module: PortalModule, config: PortalModuleConfig): P
 }
 
 /** Projected columns that still exist and may be exposed (re-checked at query time). */
-export function portalColumns(module: PortalModule, config: PortalModuleConfig): string[] {
+export function portalColumns(
+  module: AnyPortalModule,
+  config: PortalModuleConfig,
+  audience: PortalContactModule = "Contacts",
+): string[] {
   const defs = new Map(moduleFields(module).map((field) => [field.apiName, field]));
   return config.fields.flatMap((field) => {
     const def = defs.get(field.apiName);
-    return def && isPortalExposable(def) ? [field.apiName] : [];
+    return def && isPortalExposable(def, module, audience) ? [field.apiName] : [];
   });
 }
 
-function editableColumns(module: PortalModule, config: PortalModuleConfig): Set<string> {
-  const columns = new Set(portalColumns(module, config));
-  const serverSet = new Set(portalServerSetFields(module));
+function editableColumns(
+  module: AnyPortalModule,
+  config: PortalModuleConfig,
+  audience: PortalContactModule,
+): Set<string> {
+  const columns = new Set(portalColumns(module, config, audience));
+  const defs = new Map(moduleFields(module).map((field) => [field.apiName, field]));
   return new Set(
     config.fields
-      .filter((f) => f.mode === "edit" && columns.has(f.apiName) && !serverSet.has(f.apiName))
+      .filter((f) => {
+        const def = defs.get(f.apiName);
+        return f.mode === "edit" && columns.has(f.apiName) && def && isPortalWritable(def, module);
+      })
       .map((f) => f.apiName),
   );
 }
 
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 function criteriaFields(criteria: Criteria, out: string[] = []): string[] {
+  if (!criteria || typeof criteria !== "object" || ("group" in criteria && !isList(criteria.group)))
+    throw new PortalInvalid({ filters: ["Invalid filter."] });
   if ("group" in criteria) for (const item of criteria.group) criteriaFields(item, out);
   else out.push(criteria.field);
   return out;
@@ -211,6 +277,7 @@ function positiveInt(value: string | null | undefined, fallback: number, key: st
 }
 
 interface UserTypeView {
+  audience: PortalContactModule;
   modules: PortalModules;
   settings: PortalUserTypeSettings;
   portalCreator: string;
@@ -220,14 +287,15 @@ interface UserTypeView {
 
 /** Query builder: list parameters → a proof-carrying `PortalSelectQuery` (§4.2). */
 export function buildPortalListQuery(
-  module: PortalModule,
+  module: AnyPortalModule,
   modules: PortalModules,
   params: PortalListParams,
   parent?: PortalSelectQuery["parent"],
+  audience: PortalContactModule = "Contacts",
 ): PortalSelectQuery {
   const config = modules[module];
   if (!config) throw new NotFoundError("Not found.");
-  const columns = portalColumns(module, config);
+  const columns = portalColumns(module, config, audience);
   const projected = new Set(columns);
   const page = positiveInt(params.page, 1, "page");
   const perPage = positiveInt(params.perPage, DEFAULT_PER_PAGE, "per_page");
@@ -264,7 +332,7 @@ export function buildPortalListQuery(
   }
   return {
     module,
-    proof: portalProof(module, config),
+    proof: portalProof(module, config, audience),
     ...(parent ? { parent } : {}),
     columns,
     ...(filters ? { filters } : {}),
@@ -272,35 +340,41 @@ export function buildPortalListQuery(
     sort,
     page,
     perPage,
-    linkProofs: linkProofs(modules),
+    linkProofs: linkProofs(modules, audience),
   };
 }
 
-function linkProofs(modules: PortalModules): Partial<Record<string, PortalPredicate>> {
+function linkProofs(
+  modules: PortalModules,
+  audience: PortalContactModule,
+): Partial<Record<string, PortalPredicate>> {
   return Object.fromEntries(
-    PORTAL_MODULES.flatMap((module) => {
+    portalModulesOf(audience).flatMap((module) => {
       const config = modules[module];
-      return config?.enabled && config.actions.view ? [[module, portalProof(module, config)]] : [];
+      return config?.enabled && config.actions.view
+        ? [[module, portalProof(module, config, audience)]]
+        : [];
     }),
   );
 }
 
 export function buildPortalRecordQuery(
-  module: PortalModule,
+  module: AnyPortalModule,
   modules: PortalModules,
   id: string,
+  audience: PortalContactModule = "Contacts",
 ): PortalSelectQuery {
   const config = modules[module];
   if (!config) throw new NotFoundError("Not found.");
   return {
     module,
-    proof: portalProof(module, config),
+    proof: portalProof(module, config, audience),
     id,
-    columns: portalColumns(module, config),
+    columns: portalColumns(module, config, audience),
     sort: { field: "id", order: "desc" },
     page: 1,
     perPage: 1,
-    linkProofs: linkProofs(modules),
+    linkProofs: linkProofs(modules, audience),
   };
 }
 
@@ -331,13 +405,15 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
             eq(schema.portalUserTypes.organizationId, principal.orgId),
             eq(schema.portalUserTypes.portalId, principal.portalId),
             eq(schema.portalUserTypes.id, principal.userTypeId),
+            // A group of customers never opens anything to a partner, or the other way round.
+            eq(schema.portalUserTypes.primaryModule, principal.recordModule),
           ),
         );
       if (!row) return null;
-      const modules = portalModulesSchema.safeParse(row.modules);
       const settings = portalUserTypeSettingsSchema.safeParse(row.settings);
       return {
-        modules: modules.success ? (modules.data as PortalModules) : {},
+        audience: principal.recordModule,
+        modules: readPortalModules(row.modules, principal.recordModule),
         settings: settings.success ? settings.data : { caseOwner: null },
         portalCreator: row.creator,
         timeZone: row.timeZone,
@@ -360,14 +436,15 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       identityId: principal.identityId,
       userTypeId: principal.userTypeId,
       contactId: principal.recordId,
-      editableFields: {
-        ...(view.modules.Contacts?.enabled && view.modules.Contacts.actions.edit
-          ? { Contacts: [...editableColumns("Contacts", view.modules.Contacts)] }
-          : {}),
-        ...(view.modules.Cases?.enabled && view.modules.Cases.actions.create
-          ? { Cases: [...editableColumns("Cases", view.modules.Cases)] }
-          : {}),
-      },
+      contactModule: principal.recordModule,
+      editableFields: Object.fromEntries(
+        portalModulesOf(view.audience).flatMap((module) => {
+          const config = view.modules[module];
+          return config?.enabled && (config.actions.edit || config.actions.create)
+            ? [[module, [...editableColumns(module, config, view.audience)]]]
+            : [];
+        }),
+      ),
     };
     // Writes are stamped with the portal creator as the member of record; history and the
     // actor kind name the portal identity (§4.3).
@@ -396,10 +473,10 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     work: (
       view: UserTypeView,
       config: PortalModuleConfig,
-      module: PortalModule,
+      module: AnyPortalModule,
     ) => Promise<{ status: 200 | 201; data: T }>,
   ): Promise<PortalDataResult<T>> => {
-    if (!isPortalModule(module)) return NOT_FOUND;
+    if (!isPortalModule(module, principal.recordModule)) return NOT_FOUND;
     const view = await loadUserType(principal);
     const config = view?.modules[module];
     if (!view || !config?.enabled || !config.actions.view) return NOT_FOUND;
@@ -423,10 +500,12 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
   const one = (
     records: ReturnType<typeof recordsFor>,
     view: UserTypeView,
-    module: PortalModule,
+    module: AnyPortalModule,
     id: string,
   ): PortalSelectRow => {
-    const [row] = records.portalSelect(buildPortalRecordQuery(module, view.modules, id)).records;
+    const [row] = records.portalSelect(
+      buildPortalRecordQuery(module, view.modules, id, view.audience),
+    ).records;
     if (!row) throw new NotFoundError("Not found.");
     return row;
   };
@@ -482,6 +561,22 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     return { id: view.portalCreator };
   };
 
+  const creatable = (view: UserTypeView, module: string) =>
+    module === (view.audience === PARTNER_CONTACTS ? DEAL_REGISTRATIONS : "Cases");
+
+  /** Who looks after the partner company gets what it registers. */
+  const partnerManager = async (principal: PortalDataPrincipal, view: UserTypeView) => {
+    const system = createFixtureRecordService(systemOrgContext(principal.orgId), {
+      system: true,
+      ...(deps.schema ? { schema: deps.schema } : {}),
+    });
+    const contact = await system.get(PARTNER_CONTACTS, principal.recordId);
+    const company = linkedId(contact.fields[PARTNER_FIELD], PARTNER_COMPANIES);
+    const owner = company && (await system.get(PARTNER_COMPANIES, company)).fields.Owner;
+    const members = await listMemberIds(principal.orgId)();
+    return typeof owner === "string" && members.includes(owner) ? owner : view.portalCreator;
+  };
+
   return {
     async list(
       principal: PortalDataPrincipal,
@@ -489,7 +584,7 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       params: PortalListParams,
     ): Promise<PortalDataResult<PortalListPage>> {
       return run(principal, module, async (view, _config, m) => {
-        const query = buildPortalListQuery(m, view.modules, params);
+        const query = buildPortalListQuery(m, view.modules, params, undefined, view.audience);
         return {
           status: 200,
           data: page(recordsFor(principal, view).portalSelect(query), query.sort),
@@ -523,39 +618,52 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       return run(principal, module, async (view, _config, m) => {
         const records = recordsFor(principal, view);
         one(records, view, m, id);
-        const field = isPortalModule(childModule) ? RELATED_FIELDS[m]?.[childModule] : undefined;
-        const child = isPortalModule(childModule) ? view.modules[childModule] : undefined;
-        if (!field || !child?.enabled || !child.actions.view || !isPortalModule(childModule))
+        const field = relatedField(view.audience, m, childModule);
+        const child = isPortalModule(childModule, view.audience)
+          ? view.modules[childModule]
+          : undefined;
+        if (
+          !field ||
+          !child?.enabled ||
+          !child.actions.view ||
+          !isPortalModule(childModule, view.audience)
+        )
           throw new NotFoundError("Not found.");
-        const query = buildPortalListQuery(childModule, view.modules, params, {
-          field,
-          module: m,
-          id,
-        });
+        const parent = { field, module: m, id };
+        const query = buildPortalListQuery(
+          childModule,
+          view.modules,
+          params,
+          parent,
+          view.audience,
+        );
         return { status: 200, data: page(records.portalSelect(query), query.sort) };
       });
     },
 
     /**
      * The lists on the form for a new case, or for the visitor's own contact, with what they may
-     * choose. Nothing is told about a field that the user type does not let them edit.
+     * choose. Nothing is told about a field that the user type does not let them edit. A partner
+     * names the record it edits, or none to register a deal, and learns what each field takes.
      */
     async choices(
       principal: PortalDataPrincipal,
       module: string,
-    ): Promise<PortalDataResult<{ fields: PortalListField[] }>> {
+      id?: string | null,
+    ): Promise<PortalDataResult<{ fields: PortalListField[]; inputs?: PortalInput[] }>> {
       return run(principal, module, async (view, config, m) => {
-        const own = m === "Contacts" && config.actions.edit;
-        if (!own && !(m === "Cases" && config.actions.create))
+        const partner = view.audience === PARTNER_CONTACTS;
+        const edited = partner ? id : m === "Contacts" ? principal.recordId : null;
+        if (edited ? !config.actions.edit : !(creatable(view, m) && config.actions.create))
           throw new NotFoundError("Not found.");
-        // The contact is proved as for a read before anything of it narrows the lists.
-        if (own) one(recordsFor(principal, view), view, m, principal.recordId);
+        // The record is proved as for a read before anything of it narrows the lists.
+        if (edited) one(recordsFor(principal, view), view, m, edited);
         const system = createFixtureRecordService(systemOrgContext(principal.orgId), {
           system: true,
           ...(deps.schema ? { schema: deps.schema } : {}),
         });
         const { fields, fieldDependencies } = await system.getModule(m);
-        const editable = editableColumns(m, config);
+        const editable = editableColumns(m, config, view.audience);
         const lists = [...editable].flatMap((name) => {
           const field = fields.find(({ apiName }) => apiName === name);
           return field?.picklist?.length && !OPEN_PICKLIST_FIELDS.has(name) ? [field] : [];
@@ -563,13 +671,13 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
         const asked = new Set(lists.map(({ apiName }) => apiName));
         const start = {
           ...Object.fromEntries(fields.map((field) => [field.apiName, field.defaultValue])),
-          ...PORTAL_CASE_START,
+          ...(m === "Cases" ? PORTAL_CASE_START : {}),
         } as Record<string, FieldValue | undefined>;
-        const values = own ? (await system.get(m, principal.recordId)).fields : start;
+        const values = edited ? (await system.get(m, edited)).fields : start;
         const data = lists.map((field) => ({
           apiName: field.apiName,
           several: field.dataType === "multiselectpicklist",
-          defaultValue: own ? null : (start[field.apiName] ?? null),
+          defaultValue: edited ? null : (start[field.apiName] ?? null),
           ...(field.globalSet ? { globalSet: field.globalSet } : {}),
           ...(field.alphabetical ? { alphabetical: field.alphabetical } : {}),
           ...visitorChoices(
@@ -579,21 +687,34 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
             values,
           ),
         }));
-        return { status: 200, data: { fields: data } };
+        const inputs = [...editable].flatMap((name): PortalInput[] => {
+          const field = fields.find(({ apiName }) => apiName === name);
+          if (!field) return [];
+          const { apiName, dataType, required = false, maxLength } = field;
+          return [{ apiName, dataType, required, ...(maxLength ? { maxLength } : {}) }];
+        });
+        return { status: 200, data: { fields: data, ...(partner ? { inputs } : {}) } };
       });
     },
 
-    /** Case create (§4.3): projected `edit` keys only; relationship and owner server-side. */
+    /**
+     * Case create, and for a partner the registration of a deal (§4.3, ADR 0047): projected `edit`
+     * keys only; relationship and owner server-side. The answer to a partner is the same whatever
+     * the organization already knows about that customer.
+     */
     async create(
       principal: PortalDataPrincipal,
       module: string,
       input: Record<string, unknown>,
     ): Promise<PortalDataResult<PortalRecordBody>> {
       return run(principal, module, async (view, config, m) => {
-        if (m !== "Cases" || !config.actions.create) throw new NotFoundError("Not found.");
-        assertKeys(input, editableColumns(m, config), portalServerSetFields(m));
+        if (!creatable(view, m) || !config.actions.create) throw new NotFoundError("Not found.");
+        assertKeys(input, editableColumns(m, config, view.audience), portalServerSetFields(m));
         const records = recordsFor(principal, view);
-        const { id: Owner, assignment } = await caseOwner(principal, view, input as RecordInput);
+        const { id: Owner, assignment } =
+          view.audience === PARTNER_CONTACTS
+            ? { id: await partnerManager(principal, view), assignment: undefined }
+            : await caseOwner(principal, view, input as RecordInput);
         const created = await records.create(
           m,
           { ...(input as RecordInput), Owner },
@@ -603,7 +724,10 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
       });
     },
 
-    /** Contacts self-edit (§4.3): the identity's own Contact, projected `edit` keys only. */
+    /**
+     * Contacts self-edit (§4.3): the identity's own Contact, projected `edit` keys only. A partner
+     * edits the records of its company, and of the contacts only its own.
+     */
     async update(
       principal: PortalDataPrincipal,
       module: string,
@@ -614,9 +738,13 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
         const records = recordsFor(principal, view);
         // Proof first, from the same query path as reads: other ids are plain 404s.
         one(records, view, m, id);
-        if (m !== "Contacts" || !config.actions.edit || id !== principal.recordId)
+        const self = m === "Contacts" || m === PARTNER_CONTACTS;
+        if (
+          !config.actions.edit ||
+          (self ? id !== principal.recordId : view.audience !== PARTNER_CONTACTS)
+        )
           throw new NotFoundError("Not found.");
-        assertKeys(input, editableColumns(m, config), []);
+        assertKeys(input, editableColumns(m, config, view.audience), []);
         await records.update(m, id, input as RecordInput);
         return { status: 200, data: { data: one(records, view, m, id) } };
       });

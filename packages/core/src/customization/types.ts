@@ -79,6 +79,11 @@ export interface ModuleBaseline {
   /** API names allowed only in saved-view criteria, outside the field catalog. */
   externalCriteriaFields: readonly string[];
   reservedApiNames: readonly string[];
+  /**
+   * Fields that came after organizations could name fields of their own. All of them stay out of a
+   * module in which the organization uses one of their names already.
+   */
+  yieldingFields?: readonly string[];
   /** Explicit engine support, not permission to expose an editing UI. */
   customFieldTypes: readonly FieldDataType[];
   supportedColumnCounts: readonly number[];
