@@ -8,6 +8,7 @@ import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
 import type { ModuleNamePair } from "../records/made-modules";
 import { STAGE_FIELD_ID } from "../records/pipelines";
+import { isReservedFieldName } from "../records/reserved-names";
 import type { SubformFormat } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
@@ -386,6 +387,8 @@ export class CustomizationService {
     if ("layout" in command && command.layout) setLayout(command.layout);
     switch (command.type) {
       case "field.create": {
+        if (isReservedFieldName(command.field.apiName))
+          throw refusal("fields", "The server uses this API name.", "fieldNameReserved");
         const id = randomUUID();
         const shown = current.layouts[0];
         if (command.placed && !command.layout && shown)

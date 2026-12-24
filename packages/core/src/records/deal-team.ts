@@ -169,7 +169,8 @@ export interface TeamLine {
   user: string;
   /** `OWNER_ROLE` for the owner of the deal. */
   role: string;
-  access: TeamAccess;
+  /** `none` for somebody who has left the organization since. */
+  access: TeamAccess | "none";
   split: SplitKind | null;
   by: SplitShare["by"] | null;
   /** Null for a fixed amount. */
@@ -187,18 +188,19 @@ export function teamLines({
   places,
 }: {
   splits: DealTeamSettings["splits"];
-  members: readonly TeamMember[];
+  members: readonly (Omit<TeamMember, "access"> & Pick<TeamLine, "access">)[];
   owner: string | null;
   amount: number | null;
   /** Decimals of the currency of the deal. */
   places: number;
 }): TeamLine[] {
-  const of = ({ user, role, access }: TeamMember) => ({ user, role, access });
+  type Member = (typeof members)[number];
+  const of = ({ user, role, access }: Member) => ({ user, role, access });
   const none = { split: null, by: null, percent: null, amount: null };
   if (!splits.revenue && !splits.overlay) return members.map((item) => ({ ...of(item), ...none }));
   const target = defaultSplit(splits);
   /** A deal that comes back from the recycle bin can know less than the settings of today. */
-  const lost = (item: TeamMember) =>
+  const lost = (item: Member) =>
     !(splits.revenue && item.revenue !== null) && !(splits.overlay && item.overlay);
   const lines: TeamLine[] = [];
   if (splits.revenue) {
@@ -376,4 +378,9 @@ export interface DealTeamService {
   setup(): Promise<TeamSetup>;
   preferredTeam(): Promise<readonly PreferredMember[]>;
   savePreferredTeam(members: readonly PreferredMember[]): Promise<void>;
+  /**
+   * Ends the access of somebody who was removed from the organization, for good: invited again they
+   * start without it. Their shares stay. Only the server calls it.
+   */
+  leave(user: string): Promise<void>;
 }

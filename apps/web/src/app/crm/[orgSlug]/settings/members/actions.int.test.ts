@@ -1,7 +1,16 @@
-import { getDb, listInvitations, listMembers } from "@crm/core";
-import { addTestMember, createTestOrganization } from "@crm/core/testing";
+import {
+  acceptInvitation,
+  createInvitation,
+  getDb,
+  listInvitations,
+  listMembers,
+  requireOrgContext,
+} from "@crm/core";
+import { listRoles } from "@crm/core/access";
+import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { describe, expect, it, vi } from "vitest";
+import { getRecordService } from "@/lib/records";
 import {
   createInvitationAction,
   createPasswordResetLinkAction,
@@ -78,5 +87,56 @@ describe("members actions", () => {
       status: "error",
       message: "You do not have permission to do this.",
     });
+  });
+
+  it("does not give the deals of a team back to somebody who left and was invited again", async () => {
+    const { org, ctx, admin } = await createTestOrganization();
+    const { user, headers } = await addAccessTestMember(ctx, { role: "Manager" });
+    const records = getRecordService(ctx);
+    const teams = records.dealTeams;
+    if (!teams) throw new Error("No deal teams");
+    const settings = await teams.configure(
+      {
+        layoutIds: ["Deals:layout:default"],
+        roles: [{ name: "Engineer", active: true, revenue: 25, overlay: 0 }],
+        ...{ preferred: false, splits: { revenue: true, overlay: false } },
+      },
+      0,
+    );
+    const role = settings.roles[0]?.id ?? "";
+    const account = await records.create("Accounts", { Account_Name: "Port" });
+    const { id } = await records.create("Deals", {
+      ...{ Deal_Name: "Harbour", Stage: "Qualification", Closing_Date: "2027-01-01" },
+      ...{ Account_Name: { module: "Accounts", id: account.id }, Amount: 100 },
+    } as never);
+    const member = { user: user.id, role, access: "read_write" as const };
+    await teams.add(id, [member]);
+    const reads = async () => {
+      const who = await requireOrgContext(headers, org.slug);
+      return getRecordService(who)
+        .get("Deals", id)
+        .then(
+          () => true,
+          () => false,
+        );
+    };
+    expect(await reads()).toBe(true);
+
+    requestHeaders.current = new Headers(admin.headers);
+    await expect(
+      removeMemberAction(org.slug, user.id, { status: "idle" }, new FormData()),
+    ).resolves.toEqual({ status: "success" });
+    // Below everybody else, so that nothing but the team opens the deal.
+    const roleId = (await listRoles(ctx)).find(({ name }) => name === "Manager")?.id;
+    const { token } = await createInvitation(ctx, { email: user.email, role: "member", roleId });
+    await acceptInvitation(user, { token });
+    expect(await reads()).toBe(false);
+    // The share stays, and somebody can open the deal to them again.
+    const line = async () =>
+      (await getRecordService(ctx).dealTeams?.of(id))?.lines.find((item) => item.user === user.id);
+    expect(await line()).toMatchObject({ access: "none", percent: 25, amount: 25 });
+    await getRecordService(ctx).dealTeams?.change(id, member);
+    expect(await line()).toMatchObject({ access: "read_write", percent: 25 });
+    expect(await reads()).toBe(true);
   });
 });

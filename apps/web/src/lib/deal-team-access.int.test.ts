@@ -9,6 +9,8 @@ import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { requireRecordEdit, requireRecordRead } from "@/server/access/record-guard";
 import { answerQuery } from "@/server/developer/queries";
+import { forecastSource } from "@/server/forecasts/service";
+import { listMailConversations } from "@/server/mail/service";
 import { listRecentItems, rememberRecentItem } from "@/server/recent-items";
 import { getCustomizationCoordinator } from "./customization";
 import { listReportItems, runReportInput, runStoredReport } from "./definitions/reports";
@@ -89,6 +91,8 @@ describe("a deal that only its team opens", () => {
 
   const reading: Record<string, (who: Person) => Promise<boolean>> = {
     page: ({ ctx }) => allowed(requireRecordRead(ctx, "Deals", deal)),
+    "deals of a forecast": async ({ ctx }) =>
+      (await forecastSource.readable(ctx, [deal])).has(deal),
     "record over the API": async (who) => {
       const answer = await call(who, "GET", `/crm/v2.2/Deals/${deal}`, api.record(), {
         ...{ module: "Deals", recordId: deal },
@@ -150,6 +154,7 @@ describe("a deal that only its team opens", () => {
       const params = { module: "Deals", recordId: deal };
       return (await call(who, "GET", path, api.files(), params)).status < 300;
     },
+    mails: ({ ctx }) => allowed(listMailConversations(ctx, { module: "Deals", recordId: deal })),
     history: ({ ctx }) =>
       allowed(getRecordHistoryService(ctx).list("Deals", deal, { perPage: 20 })),
     "stage history": async ({ ctx }) =>
@@ -180,7 +185,25 @@ describe("a deal that only its team opens", () => {
     team: ({ ctx }) =>
       allowed(teams(ctx).change(deal, member(people.reads, { access: "read", role: engineer }))),
   };
+  /** What a place in the team never gives. */
   const owning: Record<string, (who: Person) => Promise<boolean>> = {
+    "owner in a field": ({ ctx }) =>
+      allowed(getRecordService(ctx).update("Deals", deal, { Owner: ctx.userId })),
+    "owner over the API": async (who) =>
+      (await put(who, { data: [{ Owner: { id: who.ctx.userId } }] })).status === 200,
+    "owner of many records": ({ ctx }) =>
+      allowed(getRecordService(ctx).changeOwner("Deals", [deal], ctx.userId)),
+    "merge with an own deal": async ({ ctx }) => {
+      const records = getRecordService(admin.ctx);
+      const { id } = await records.create("Deals", {
+        ...{ Deal_Name: "Pier", Stage: "Qualification", Closing_Date: "2027-01-01" },
+        ...{ Account_Name: { module: "Accounts", id: account }, Owner: ctx.userId },
+      } as never);
+      const merge = { masterId: deal, duplicateIds: [id], values: {} };
+      const merged = await allowed(getRecordService(ctx).merge("Deals", merge));
+      if (!merged) await records.delete("Deals", [id]);
+      return merged;
+    },
     delete: ({ ctx }) => allowed(getRecordService(ctx).delete("Deals", [deal])),
   };
 

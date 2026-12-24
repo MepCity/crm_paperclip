@@ -77,6 +77,8 @@ async function setup(
     return deal;
   };
   const clock = { now: new Date("2026-05-20T09:00:00Z") };
+  /** Deals that a user may not open. */
+  const closedTo = new Map<string, string[]>();
   let fields = [...dealsMetadata.fields, ...more];
   const source: ForecastSource = {
     fields: async () => fields,
@@ -101,12 +103,17 @@ async function setup(
         return day >= from && day <= to;
       }),
     currency: async () => "TRY",
+    readable: async (ctx, ids) =>
+      new Set(ids.filter((id) => !closedTo.get(ctx.userId)?.includes(id))),
   };
   const start = () => createForecastService({ source, now: () => clock.now });
   const service = start();
   if (settings) await service.saveSettings(admin, settings);
   const figures = async (ctx: OrgContext, id: string) => (await service.get(ctx, id)).forecast.tree;
-  return { admin, boss, one, two, rep, manager, deals, add, clock, service, start, figures };
+  return {
+    ...{ admin, boss, one, two, rep, manager, deals },
+    ...{ add, clock, closedTo, service, start, figures },
+  };
 }
 
 it("adds up won and open deals per person in the home currency", async () => {
@@ -675,6 +682,63 @@ it("counts the shares of a deal split, and every deal once in a total", async ()
   const later = start();
   expect((await later.get(admin, id)).forecast.state).toBe("completed");
   await check(admin, later);
+});
+
+it("counts a deal its reader may not open without telling what it is", async () => {
+  const { admin, boss, one, two, add, clock, closedTo, service, start } = await setup(
+    { ...SETTINGS, split: "revenue" },
+    TEAMS,
+  );
+  const secret = add(admin.userId, 100, {
+    Deal_Name: "Secret",
+    Deal_Team__s: [
+      { ...share(admin.userId, 60, 60), Team_Role: "owner" },
+      share(one.userId, 40, 40),
+    ],
+  });
+  add(two.userId, 7, { Deal_Name: "Known" });
+  closedTo.set(boss.userId, [secret.id]);
+  const id = await service.create(admin, MAY);
+  const row = { page: 1, pageSize: 50 };
+  const check = async (by = service) => {
+    const { forecast } = await by.get(boss, id);
+    const page = await by.deals(boss, id, { ...row, node: forecast.tree.id });
+    expect([page.count, page.value]).toEqual([2, 47]);
+    expect(page.deals[0]).toEqual({
+      ...{ id: "", name: "", owner: "", stage: "", stageValue: "", closingDate: "" },
+      ...{ category: "closed", value: 40, ownerName: null, closed: true },
+    });
+    expect(page.deals[1]).toMatchObject({ name: "Known", value: 7 });
+    for (const text of ["Secret", secret.id, admin.userId])
+      expect(JSON.stringify(page)).not.toContain(text);
+    const own = await by.deals(one, id, { ...row, node: userNode(one.userId) });
+    expect(own.deals).toMatchObject([{ id: secret.id, name: "Secret", value: 40 }]);
+  };
+  await check();
+  clock.now = new Date("2026-06-20T09:00:00Z");
+  await check(start());
+});
+
+it("weighs a fixed overlay amount like the deal when expected revenue counts", async () => {
+  const overlay = dealTeamFields({
+    ...{ layoutIds: [], preferred: false, active: true, revision: 1 },
+    roles: [{ id: "r", name: "Engineer", active: true, revenue: 0, overlay: 0 }],
+    ...{ splits: { revenue: true, overlay: true }, updatedBy: "u", updatedAt: "" },
+  });
+  const { admin, one, two, add, service, figures } = await setup(
+    { ...SETTINGS, split: "overlay", revenueField: "Expected_Revenue" },
+    overlay,
+  );
+  const fixed = { ...share(two.userId, 0, 75, "overlay"), Split_Percentage: null };
+  add(one.userId, 1000, {
+    ...{ Probability: 10, Expected_Revenue: 100, Currency: "USD", Exchange_Rate: 40 },
+    Deal_Team__s: [share(one.userId, 50, 500, "overlay"), fixed],
+  });
+  const id = await service.create(admin, MAY);
+  const closed = async (user: string) =>
+    findNode(await figures(admin, id), userNode(user))?.figures.closed?.value;
+  expect(await closed(one.userId)).toBe(2000);
+  expect(await closed(two.userId)).toBe(300);
 });
 
 it("ends the revenue forecasts when what they count changes, and takes only splits that are on", async () => {

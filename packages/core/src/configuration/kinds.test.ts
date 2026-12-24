@@ -6,7 +6,7 @@ import { ENVIRONMENT_ENTRIES, STATE_KINDS } from "./kinds";
 const DATA_ENTRIES = `
   record deleted_record tag tag_link deleted_tag_link idempotency counters sequence history deletion
   link lock territory_run assignment_tally blueprint_record unit_mark event
-  preferred_deal_team
+  preferred_deal_team deal_team_left
 `
   .trim()
   .split(/\s+/);

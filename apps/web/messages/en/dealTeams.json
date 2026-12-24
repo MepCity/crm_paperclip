@@ -64,6 +64,7 @@
     "owner": "Deal Owner",
     "former": "Former user",
     "accessOptions": {
+      "none": "No Access",
       "read": "Read Only",
       "read_write": "Read/Write"
     },

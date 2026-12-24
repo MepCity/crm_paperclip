@@ -5,6 +5,7 @@ import { FORMULA_ERRORS } from "../records/formula";
 export const REFUSAL_TEXTS = {
   invalidChange: "This change is not possible.",
   fieldNameTaken: "This module already has, or had, a field with this name.",
+  fieldNameReserved: "The product uses this API name itself. Choose another one.",
   moduleNameTaken: "Another module already has this name.",
   optionRepeated: "Each option needs its own value.",
   globalSetMissing: "This global set no longer exists.",

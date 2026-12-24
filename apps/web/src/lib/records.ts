@@ -125,6 +125,14 @@ export function getRecordService(
   });
 }
 
+/** Ends what the teams of deals gave to somebody who was removed from the organization. */
+export async function leaveDealTeams(ctx: OrgContext, userId: string): Promise<void> {
+  await createFixtureRecordService(ctx, {
+    system: true,
+    schema: getCustomizationCoordinator(),
+  }).dealTeams.leave(userId);
+}
+
 /** Many-to-many related lists, with the same access rules as the records they join. */
 export function getRecordLinks(ctx: OrgContext): RecordLinkService {
   return createFixtureRecordService(ctx, {
