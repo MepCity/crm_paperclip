@@ -20,6 +20,7 @@ import {
   visibleOwnerIds,
 } from "./evaluate";
 import { assertGroupGraph, groupDepth, resolveGroupUsers } from "./groups";
+import { peopleTree } from "./hierarchy";
 import type { AccessData, AccessGroupMemberRow, AccessRoleRow } from "./types";
 
 const ORG = "org";
@@ -310,9 +311,9 @@ describe("sharing rules and groups", () => {
     expect(recordLevel(s, "Leads", "u-manager")).toBe("none");
   });
   it("resolution survives a stored cycle and rejects new cycles and depth > 5", () => {
-    const usersByRole = new Map([["sales", ["u-sales"]]]);
+    const tree = peopleTree({ roles, members: [{ userId: "u-sales", roleId: "sales" }] });
     const cyc = [gm("a", "group", "b"), gm("b", "group", "a"), gm("b", "role", "sales")];
-    expect([...resolveGroupUsers("a", cyc, roles, usersByRole)]).toEqual(["u-sales"]);
+    expect([...resolveGroupUsers("a", cyc, tree)]).toEqual(["u-sales"]);
     expect(() => assertGroupGraph(cyc)).toThrow();
     expect(() => assertGroupGraph([gm("a", "group", "a")])).toThrow();
     const chain = (n: number) =>

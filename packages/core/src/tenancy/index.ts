@@ -8,6 +8,7 @@ import {
   assertNotOwnAccess,
   assertPersonWithin,
   assertRoleWithin,
+  handOverReports,
   loadAccessState,
   withinOwnRights,
 } from "../access/rank";
@@ -729,8 +730,12 @@ export async function countWaitingMail(ctx: OrgContext): Promise<Record<string, 
 }
 
 /** Answers what became of the member's mail; its files are for the caller to release. */
-export async function removeMember(ctx: OrgContext, input: { userId: string }): Promise<MailLeft> {
-  const values = parseInput(memberIdInput, input);
+export async function removeMember(
+  ctx: OrgContext,
+  /** `reportsTo`: the new manager of those who reported to the member; nobody without one. */
+  input: { userId: string; reportsTo?: string | null },
+): Promise<MailLeft> {
+  const values = parseInput(memberIdInput.extend({ reportsTo: uuidInput.nullish() }), input);
   await assertNotSandbox(ctx.orgId);
   return withOrg(ctx, async (tx) => {
     await lockOrganization(tx, ctx);
@@ -748,6 +753,7 @@ export async function removeMember(ctx: OrgContext, input: { userId: string }): 
     await assertNotOwner(tx, ctx, values.userId);
     await withinOwnRights(tx, ctx, async (actor, state) => {
       if (values.userId !== ctx.userId) assertPersonWithin(actor, state, values.userId);
+      await handOverReports(tx, ctx.orgId, state.people, values.userId, values.reportsTo ?? null);
     });
     await preserveAdmin(tx, ctx, target.role);
     await bumpAccessVersion(tx, ctx.orgId);

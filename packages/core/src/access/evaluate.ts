@@ -2,7 +2,8 @@ import { ForbiddenError } from "../errors";
 import { masksFor } from "../masking/access";
 import { actingManager, territoriesAbove } from "../records/territories";
 import { MANAGED_SYSTEM_FIELDS, type ModuleApiName } from "./catalogue";
-import { descendantRoleIds, resolveGroupUsers } from "./groups";
+import { resolveGroupUsers } from "./groups";
+import { type PeopleTree, peopleTree } from "./hierarchy";
 import {
   ACCESS_LEVELS,
   type AccessData,
@@ -185,32 +186,20 @@ function subjectUsers(
   kind: SubjectKind,
   id: string,
   data: AccessData,
-  usersByRole: ReadonlyMap<string, readonly string[]>,
-  memo: Map<string, Set<string>>,
-): Set<string> {
+  tree: PeopleTree,
+  memo: Map<string, ReadonlySet<string>>,
+): ReadonlySet<string> {
   const key = `${kind}:${id}`;
   const cached = memo.get(key);
   if (cached) return cached;
-  const resolved = resolveSubject(kind, id, data, usersByRole);
+  const resolved =
+    kind === "group"
+      ? resolveGroupUsers(id, data.groupMembers, tree, data.territories)
+      : kind === "role"
+        ? new Set(tree.inRole(id))
+        : tree.roleAndBelow(id);
   memo.set(key, resolved);
   return resolved;
-}
-
-function resolveSubject(
-  kind: SubjectKind,
-  id: string,
-  data: AccessData,
-  usersByRole: ReadonlyMap<string, readonly string[]>,
-): Set<string> {
-  if (kind === "group")
-    return resolveGroupUsers(id, data.groupMembers, data.roles, usersByRole, data.territories);
-  const users = new Set(usersByRole.get(id) ?? []);
-  if (kind === "role_and_subordinates") {
-    for (const r of descendantRoleIds(data.roles, id)) {
-      for (const u of usersByRole.get(r) ?? []) users.add(u);
-    }
-  }
-  return users;
 }
 
 /**
@@ -246,12 +235,7 @@ function territoryRights(
 export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
   const me = data.members.find((m) => m.userId === data.userId);
   const roleId = me?.roleId ?? "";
-  const usersByRole = new Map<string, string[]>();
-  for (const member of data.members) {
-    const list = usersByRole.get(member.roleId) ?? [];
-    list.push(member.userId);
-    usersByRole.set(member.roleId, list);
-  }
+  const tree = peopleTree(data);
 
   const fieldAccess = new Map<string, Map<string, FieldAccessMode>>();
   for (const row of data.fieldRows) {
@@ -263,22 +247,13 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
   const defaults = new Map<string, AccessLevel>();
   for (const row of data.defaults) defaults.set(row.module, defaultToLevel(row.level));
 
-  const subordinateRoles = descendantRoleIds(data.roles, roleId);
-  const subordinateUserIds = new Set<string>();
-  for (const r of subordinateRoles)
-    for (const u of usersByRole.get(r) ?? []) subordinateUserIds.add(u);
-
-  const myRole = data.roles.find((r) => r.id === roleId);
-  const peerIds = new Set<string>();
-  if (myRole?.shareWithPeers) {
-    for (const u of usersByRole.get(roleId) ?? []) if (u !== data.userId) peerIds.add(u);
-  }
+  const subordinateUserIds = tree.below(data.userId);
 
   const base = new Map<string, AccessLevel>();
   for (const u of subordinateUserIds) base.set(u, "read_write_delete");
-  for (const u of peerIds) base.set(u, "read_write_delete");
+  for (const u of tree.peers(data.userId)) base.set(u, "read_write_delete");
 
-  const memo = new Map<string, Set<string>>();
+  const memo = new Map<string, ReadonlySet<string>>();
   const ownerLevelsByModule = new Map<string, Map<string, AccessLevel>>();
   const rulesByModule = new Map<string, (typeof data.rules)[number][]>();
   for (const rule of data.rules) {
@@ -294,9 +269,9 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
   for (const module of modules) {
     const levels = new Map(base);
     for (const rule of rulesByModule.get(module) ?? []) {
-      const targets = subjectUsers(rule.targetKind, rule.targetId, data, usersByRole, memo);
+      const targets = subjectUsers(rule.targetKind, rule.targetId, data, tree, memo);
       if (!targets.has(data.userId)) continue;
-      for (const owner of subjectUsers(rule.sourceKind, rule.sourceId, data, usersByRole, memo)) {
+      for (const owner of subjectUsers(rule.sourceKind, rule.sourceId, data, tree, memo)) {
         levels.set(owner, maxLevel(levels.get(owner) ?? "none", rule.level));
       }
     }
@@ -320,10 +295,13 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     subordinateUserIds,
     groupIds: new Set(
       [...new Set(data.groupMembers.map(({ groupId }) => groupId))].filter((id) =>
-        subjectUsers("group", id, data, usersByRole, memo).has(data.userId),
+        subjectUsers("group", id, data, tree, memo).has(data.userId),
       ),
     ),
-    managesRoles: subordinateRoles.size > 0,
+    managesRoles:
+      tree.settings.kind === "reporting"
+        ? subordinateUserIds.size > 0
+        : data.roles.some(({ parentRoleId }) => parentRoleId === roleId),
     ...territories,
     ...(data.sandboxOf ? { sandboxOf: data.sandboxOf } : {}),
   };

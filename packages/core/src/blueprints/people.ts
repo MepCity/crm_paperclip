@@ -1,5 +1,6 @@
 import { buildAccessSnapshot } from "../access/evaluate";
 import { resolveGroupUsers } from "../access/groups";
+import { peopleTree } from "../access/hierarchy";
 import { loadAccessData } from "../access/store";
 import type { AccessData, AccessSnapshot } from "../access/types";
 import { moduleViewAllowed } from "../records/access-policy";
@@ -13,7 +14,7 @@ export interface Performer {
   administrator: boolean;
   /** Own ids: the user, the role, and the groups the user is in. */
   own: { roleId: string; groups: ReadonlySet<string> };
-  /** The same for everybody below the user in the role hierarchy. */
+  /** The same for everybody below the user in the hierarchy. */
   below: {
     users: ReadonlySet<string>;
     roles: ReadonlySet<string>;
@@ -27,13 +28,10 @@ export const loadPerformer = async (ctx: OrgContext): Promise<Performer> =>
 
 export function performerOf(data: AccessData): Performer {
   const snapshot = buildAccessSnapshot(data);
-  const usersByRole = new Map<string, string[]>();
-  for (const { roleId, userId } of data.members)
-    usersByRole.set(roleId, [...(usersByRole.get(roleId) ?? []), userId]);
   const below = snapshot.subordinateUserIds;
   const groups = [...new Set(data.groupMembers.map(({ groupId }) => groupId))].map((id) => ({
     id,
-    users: resolveGroupUsers(id, data.groupMembers, data.roles, usersByRole, data.territories),
+    users: resolveGroupUsers(id, data.groupMembers, peopleTree(data), data.territories),
   }));
   const groupsOf = (test: (userId: string) => boolean) =>
     new Set(groups.filter(({ users }) => [...users].some(test)).map(({ id }) => id));
@@ -65,7 +63,7 @@ export function ownsTransition(
   });
 }
 
-/** Owners, everybody above an owner in the role hierarchy, and administrators. */
+/** Owners, everybody above an owner in the hierarchy, and administrators. */
 export function mayTake(
   performer: Performer,
   owners: readonly TransitionOwner[],

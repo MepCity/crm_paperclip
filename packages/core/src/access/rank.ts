@@ -1,19 +1,26 @@
 import { schema } from "@crm/db";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { ConflictError, errorText, ForbiddenError, NotFoundError } from "../errors";
+import {
+  ConflictError,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
 import { TERRITORY_MODULES } from "../records/territories";
 import { comparableRules } from "../security/effective";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type ProfilePermissions, parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot, can, maxLevel, recordLevel } from "./evaluate";
-import { descendantRoleIds } from "./groups";
-import { loadTerritories } from "./store";
+import { descendantRoleIds, wouldCircle } from "./hierarchy";
+import { loadPeople, loadTerritories } from "./store";
 import {
   ACCESS_LEVELS,
   type AccessData,
   type AccessFieldRow,
   type AccessLevel,
+  type AccessMemberRow,
   type AccessRoleRow,
   type AccessSnapshot,
   type AccessTerritoryRow,
@@ -39,12 +46,12 @@ type Profile = {
   permissions: ProfilePermissions;
   fieldRows: AccessFieldRow[];
 };
-type Person = { userId: string; roleId: string; profileId: string };
+type Person = AccessMemberRow;
 
 /** Everything that decides about rights in one organization. */
 export type AccessState = Pick<
   AccessData,
-  "orgId" | "roles" | "groupMembers" | "defaults" | "rules" | "territories"
+  "orgId" | "hierarchy" | "roles" | "groupMembers" | "defaults" | "rules" | "territories"
 > & {
   profiles: ReadonlyMap<string, Profile>;
   /** Members, and the people of open invitations under an id of `INVITED`. */
@@ -65,9 +72,6 @@ const roleOutside = () =>
   refuse("roleOutsideOwn", "You can only use your own role and the roles below it.");
 
 export async function loadAccessState(tx: Transaction, orgId: string): Promise<AccessState> {
-  const inOrg = <T extends { organizationId: typeof schema.accessRoles.organizationId }>(
-    table: T,
-  ) => eq(table.organizationId, orgId);
   // One after the other: they share the connection of the transaction.
   const profiles = await tx
     .select()
@@ -77,11 +81,7 @@ export async function loadAccessState(tx: Transaction, orgId: string): Promise<A
     .select()
     .from(schema.accessFieldPermissions)
     .where(eq(schema.accessFieldPermissions.organizationId, orgId));
-  const roles = await tx.select().from(schema.accessRoles).where(inOrg(schema.accessRoles));
-  const members = await tx
-    .select()
-    .from(schema.memberAccess)
-    .where(eq(schema.memberAccess.organizationId, orgId));
+  const { hierarchy, roles, members } = await loadPeople(tx, orgId);
   const invitations = await tx
     .select()
     .from(schema.invitations)
@@ -129,14 +129,10 @@ export async function loadAccessState(tx: Transaction, orgId: string): Promise<A
         },
       ]),
     ),
-    roles: roles.map(({ id, name, parentRoleId, shareWithPeers }) => ({
-      id,
-      name,
-      parentRoleId,
-      shareWithPeers,
-    })),
+    hierarchy,
+    roles,
     people: [
-      ...members.map(({ userId, roleId, profileId }) => ({ userId, roleId, profileId })),
+      ...members,
       ...invitations.map((row) => ({
         userId: invitedPerson(row.id),
         roleId: row.roleId ?? rootRole,
@@ -172,6 +168,7 @@ function snapshotOf(state: AccessState, userId: string): AccessSnapshot | null {
     version: 0,
     profile,
     fieldRows: profile.fieldRows,
+    ...(state.hierarchy ? { hierarchy: state.hierarchy } : {}),
     roles: state.roles,
     members: state.people,
     groupMembers: state.groupMembers,
@@ -286,7 +283,8 @@ const profileRights = (profile: Profile): Rights => {
 const sharingOf = (state: AccessState) =>
   JSON.stringify([
     state.roles.map(({ id, parentRoleId, shareWithPeers }) => [id, parentRoleId, shareWithPeers]),
-    state.people.map(({ userId, roleId }) => [userId, roleId]),
+    state.people.map(({ userId, roleId, reportsTo }) => [userId, roleId, reportsTo ?? null]),
+    state.hierarchy,
     state.groupMembers,
     state.defaults,
     state.rules,
@@ -369,12 +367,14 @@ export function assertPersonWithin(actor: Actor, state: AccessState, userId: str
  */
 export function assertMayShare(
   actor: Actor,
-  roles: readonly AccessRoleRow[],
+  { hierarchy, roles }: Pick<AccessState, "hierarchy" | "roles">,
   rule: { module: string; sourceKind: SubjectKind; sourceId: string; level: SharingLevel },
 ): void {
   if (actor.administrator) return;
   if (levelRank(reach(actor.snapshot, rule.module, null)) >= levelRank(rule.level)) return;
+  // By managers a role says nothing about who is below: its people can report to anybody.
   if (
+    hierarchy?.kind !== "reporting" &&
     rule.sourceKind !== "group" &&
     descendantRoleIds(roles, actor.snapshot.roleId).has(rule.sourceId)
   )
@@ -488,4 +488,44 @@ export function grantableIn(state: AccessState, userId: string): GrantableAccess
       .map((person) => person.userId)
       .filter((id) => id !== userId && personWithin(actor, state, id)),
   };
+}
+
+// ------------------------------------------------------------- reporting lines
+
+/** The manager of a person: a member, not the person, and nobody who reports to the person. */
+export function assertManager(
+  people: AccessState["people"],
+  userId: string,
+  managerId: string,
+): void {
+  const refuse = (key: string, text: string) =>
+    new ValidationError({ reportsTo: [errorText(key, text)] });
+  if (managerId.startsWith(INVITED) || !people.some((row) => row.userId === managerId))
+    throw refuse("managerUnknown", "Choose a member of this organization.");
+  if (managerId === userId) throw refuse("managerSelf", "Nobody can report to themselves.");
+  if (wouldCircle(people, userId, managerId))
+    throw refuse(
+      "managerCircle",
+      "The person you chose already reports to this user, directly or through others. Choose somebody else.",
+    );
+}
+
+/**
+ * Before somebody leaves: their reports go to `reportsTo`, or stay without a manager. Runs inside
+ * the comparison of rights of the caller.
+ */
+export async function handOverReports(
+  tx: Transaction,
+  orgId: string,
+  people: AccessState["people"],
+  userId: string,
+  reportsTo: string | null,
+): Promise<void> {
+  if (reportsTo) assertManager(people, userId, reportsTo);
+  await tx
+    .update(schema.memberAccess)
+    .set({ reportsTo })
+    .where(
+      and(eq(schema.memberAccess.organizationId, orgId), eq(schema.memberAccess.reportsTo, userId)),
+    );
 }

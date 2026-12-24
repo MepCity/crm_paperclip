@@ -1,6 +1,7 @@
 import type { FieldMask, MaskingSettings } from "../masking/model";
 import type { ProfilePermissions } from "./catalogue";
 import type { WayOut } from "./channel";
+import type { HierarchySettings } from "./hierarchy";
 
 /** Record access level, totally ordered: none < read < read_write < read_write_delete. */
 export type AccessLevel = "none" | "read" | "read_write" | "read_write_delete";
@@ -47,7 +48,13 @@ export type AccessRoleRow = {
   parentRoleId: string | null;
   shareWithPeers: boolean;
 };
-export type AccessMemberRow = { userId: string; roleId: string; profileId: string };
+export type AccessMemberRow = {
+  userId: string;
+  roleId: string;
+  profileId: string;
+  /** The manager, kept while roles decide too (ADR 0056); absent or null without one. */
+  reportsTo?: string | null;
+};
 export type AccessGroupMemberRow = { groupId: string; kind: GroupMemberKind; memberId: string };
 export type AccessSharingRuleRow = {
   id: string;
@@ -77,6 +84,8 @@ export type AccessData = {
   fieldRows: readonly AccessFieldRow[];
   roles: readonly AccessRoleRow[];
   members: readonly AccessMemberRow[];
+  /** Whether roles or managers decide who is below whom; absent stands for roles. */
+  hierarchy?: HierarchySettings;
   groupMembers: readonly AccessGroupMemberRow[];
   defaults: readonly { module: string; level: DefaultAccess }[];
   rules: readonly AccessSharingRuleRow[];
@@ -115,11 +124,11 @@ export type AccessSnapshot = {
   ownerLevels: ReadonlyMap<string, ReadonlyMap<string, AccessLevel>>;
   /** module -> level granted to everybody by the module default. */
   defaults: ReadonlyMap<string, AccessLevel>;
-  /** Users whose role is a strict descendant of the viewer's role. */
+  /** Everybody below the viewer in the hierarchy the organisation chose (`hierarchy.ts`). */
   subordinateUserIds: ReadonlySet<string>;
   /** Groups the viewer belongs to, directly or through a role or another group. */
   groupIds?: ReadonlySet<string>;
-  /** Whether other roles report to the viewer's role, held by somebody or not. */
+  /** Whether other roles, held by somebody or not, or other people report to the viewer. */
   managesRoles?: boolean;
   /** Territory id -> level on the records in it (ADR 0040); without an entry it gives nothing. */
   territoryLevels?: ReadonlyMap<string, AccessLevel>;

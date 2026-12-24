@@ -48,6 +48,17 @@ export const organizations = pgTable(
     fiscalYear: jsonb("fiscal_year").$type<FiscalYearSettings>(),
     fiscalYearUpdatedBy: uuid("fiscal_year_updated_by"),
     fiscalYearUpdatedAt: timestamp("fiscal_year_updated_at", { withTimezone: true }),
+    /** Whether roles or managers decide who is below whom (ADR 0056). */
+    peopleHierarchy: text("people_hierarchy")
+      .$type<"roles" | "reporting">()
+      .notNull()
+      .default("roles"),
+    unmanagedPeople: text("unmanaged_people")
+      .$type<"administrators" | "superiors">()
+      .notNull()
+      .default("administrators"),
+    hierarchyUpdatedBy: uuid("hierarchy_updated_by"),
+    hierarchyUpdatedAt: timestamp("hierarchy_updated_at", { withTimezone: true }),
     /** Whether any security policy sets a rule (`packages/core/src/security`). */
     securityRules: boolean("security_rules").notNull().default(false),
     /** The production organization a sandbox was copied from (ADR 0043). */

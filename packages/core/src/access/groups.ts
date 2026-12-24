@@ -1,40 +1,15 @@
 import { ValidationError } from "../errors";
 import { territoryBranch } from "../records/territories";
-import type { AccessGroupMemberRow, AccessRoleRow, AccessTerritoryRow } from "./types";
+import type { PeopleTree } from "./hierarchy";
+import type { AccessGroupMemberRow, AccessTerritoryRow } from "./types";
 
 export const MAX_GROUP_DEPTH = 5;
 
-/** Strict descendants of a role (children, grandchildren, ...). */
-export function descendantRoleIds(roles: readonly AccessRoleRow[], roleId: string): Set<string> {
-  const children = new Map<string, string[]>();
-  for (const role of roles) {
-    if (role.parentRoleId === null) continue;
-    const list = children.get(role.parentRoleId) ?? [];
-    list.push(role.id);
-    children.set(role.parentRoleId, list);
-  }
-  const out = new Set<string>();
-  const queue = [roleId];
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
-    for (const child of children.get(current) ?? []) {
-      if (out.has(child)) continue;
-      out.add(child);
-      queue.push(child);
-    }
-  }
-  return out;
-}
-
-/**
- * Users in a group, breadth-first with a visited set (cycle-safe). `usersByRole` maps a role id
- * to the users holding it.
- */
+/** Users in a group, breadth-first with a visited set (cycle-safe). */
 export function resolveGroupUsers(
   groupId: string,
   groupMembers: readonly AccessGroupMemberRow[],
-  roles: readonly AccessRoleRow[],
-  usersByRole: ReadonlyMap<string, readonly string[]>,
+  tree: PeopleTree,
   territories: readonly AccessTerritoryRow[] = [],
 ): Set<string> {
   const users = new Set<string>();
@@ -46,12 +21,9 @@ export function resolveGroupUsers(
       if (member.groupId !== current) continue;
       if (member.kind === "user") users.add(member.memberId);
       else if (member.kind === "role") {
-        for (const u of usersByRole.get(member.memberId) ?? []) users.add(u);
+        for (const u of tree.inRole(member.memberId)) users.add(u);
       } else if (member.kind === "role_and_subordinates") {
-        for (const u of usersByRole.get(member.memberId) ?? []) users.add(u);
-        for (const r of descendantRoleIds(roles, member.memberId)) {
-          for (const u of usersByRole.get(r) ?? []) users.add(u);
-        }
+        for (const u of tree.roleAndBelow(member.memberId)) users.add(u);
       } else if (member.kind === "territory" || member.kind === "territory_and_subordinates") {
         const branch =
           member.kind === "territory"
