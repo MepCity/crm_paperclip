@@ -57,6 +57,20 @@ async function target(service: ReturnType<typeof createFixtureRecordService>, mo
       Lead: { module: "Leads", id: parent.id },
     });
   }
+  if (module === "Project_Templates") return service.create(module, { Template_Name: "Plan" });
+  if (module === "Project_Time_Logs") {
+    const project = await service.create("Projects", { Project_Name: "Hours" });
+    const task = await service.create("Tasks", {
+      Subject: "Timed",
+      What_Id: { module: "Projects", id: project.id },
+    });
+    return service.create(module, {
+      Task: { module: "Tasks", id: task.id },
+      Member: "admin",
+      Log_Date: "2027-01-05",
+      Minutes: 30,
+    });
+  }
   throw new Error(`Missing target for ${module}`);
 }
 
@@ -418,6 +432,7 @@ describe("recoverable fixture record deletion contract", () => {
           Closing_Date: "2027-01-31",
         },
         Notes: { Note_Content: "Child" },
+        Project_Milestones: { Milestone_Name: "Child" },
         Attachments: {
           $type: "link",
           File_Name: "link",
@@ -442,6 +457,8 @@ describe("recoverable fixture record deletion contract", () => {
       const grow = async (parentModule: string, id: string, depth: number, above = "") => {
         for (const relation of cascadeRelations(parentModule)) {
           if (relation.module === "Calls" || relation.module === "DealHistory") continue;
+          // Only a task of a project has time records; projects.test.ts covers them.
+          if (relation.module === "Project_Time_Logs") continue;
           // The note of a call takes no files.
           if (relation.module === "Attachments" && above === "Calls") continue;
           const field =

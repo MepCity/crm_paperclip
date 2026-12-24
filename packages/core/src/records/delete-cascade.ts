@@ -3,6 +3,7 @@ import { activityRules, isActivityParent } from "./activities";
 import { APPOINTMENTS } from "./booking";
 import { isMadeModule } from "./made-modules";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS, PARTNER_FIELD } from "./partners";
+import { MILESTONES, PROJECT_TEMPLATES, PROJECTS, TIME_LOGS } from "./projects";
 
 /** Modules whose reference metadata lists Notes as a related list. */
 export const notesParentModules = [
@@ -24,6 +25,7 @@ export const notesParentModules = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
   "Tasks",
   "Events",
   "Calls",
@@ -88,6 +90,9 @@ export const DEPENDENT_MODULES: ReadonlySet<string> = new Set([
   "Campaign_Members",
   "Contact_Roles",
   "DealHistory",
+  MILESTONES,
+  TIME_LOGS,
+  PROJECT_TEMPLATES,
 ]);
 
 /** The direct related records that go with a record of `module`, in the order they are named. */
@@ -105,6 +110,10 @@ export function cascadeRelations(module: string): CascadeRelation[] {
       ? [{ module: APPOINTMENTS, fields: ["Appointment_For"] }]
       : []),
     ...(OWNED_RECORDS[module] ?? []),
+    ...(module === PROJECTS
+      ? [MILESTONES, TIME_LOGS].map((name) => ({ module: name, fields: ["Project"] }))
+      : []),
+    ...(module === "Tasks" ? [{ module: TIME_LOGS, fields: ["Task"] }] : []),
     ...(isNoteParent(module) ? [{ module: "Notes", fields: ["Parent_Id"] }] : []),
     ...(isAttachmentParent(module) ? [{ module: "Attachments", fields: ["Parent_Id"] }] : []),
     ...(memberField ? [{ module: "Campaign_Members", fields: [memberField] }] : []),
@@ -113,9 +122,9 @@ export function cascadeRelations(module: string): CascadeRelation[] {
   ];
 }
 
-/** "Activities" stands for tasks, meetings, calls and appointments; the stage history of a deal goes unnamed. */
+/** "Activities" stands for tasks, meetings, calls and appointments; the stage history of a deal and the time of a task go unnamed. */
 export function cascadeName(module: string): string | null {
-  if (module === "DealHistory") return null;
+  if (module === "DealHistory" || module === TIME_LOGS) return null;
   return Object.hasOwn(activityRules, module) ? "Activities" : module;
 }
 

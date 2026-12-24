@@ -71,6 +71,14 @@ const handlers = [
     operations.retireService,
     () => import("@/app/crm/v2.2/[module]/[recordId]/actions/retire/route"),
   ],
+  [
+    operations.projectFromTemplate,
+    () => import("@/app/crm/v2.2/[module]/actions/from_template/route"),
+  ],
+  [
+    operations.saveProjectAsTemplate,
+    () => import("@/app/crm/v2.2/[module]/[recordId]/actions/save_as_template/route"),
+  ],
   [operations.taxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.saveTaxes, () => import("@/app/crm/v2.2/org/taxes/route")],
   [operations.deduplicate, () => import("@/app/crm/v2.2/[module]/actions/deduplicate/route")],
@@ -273,6 +281,44 @@ describe("operation routes", () => {
     });
     expect(retired.status).toBe(200);
     expect((await service.get("Services__s", offered.id)).fields.Status).toBe("Not in Use");
+  });
+
+  it("keeps a project as a template and makes the next one from it, in one organization", async () => {
+    const service = getRecordService(a.ctx);
+    const project = await service.create("Projects", {
+      Project_Name: "First",
+      Start_Date: "2027-01-04",
+    });
+    await service.create("Tasks", {
+      Subject: "Survey",
+      What_Id: { module: "Projects", id: project.id },
+      Start_Date__s: "2027-01-05",
+      Due_Date: "2027-01-06",
+    });
+    const at = { module: "Projects", recordId: project.id };
+    const saved = await call(operations.saveProjectAsTemplate, a, {
+      ...at,
+      body: { name: "Survey plan" },
+    });
+    expect(saved.status).toBe(200);
+    const body = {
+      template_id: (await saved.json()).id,
+      data: [{ Project_Name: "Second", Start_Date: "2027-02-01" }],
+    };
+    const made = await call(operations.projectFromTemplate, a, { module: "Projects", body });
+    expect(made.status).toBe(200);
+    const { id } = await made.json();
+    const tasks = await service.list("Tasks", {
+      viewId: "all-tasks",
+      page: 1,
+      perPage: 100,
+      filters: { field: "What_Id", comparator: "equal", value: id },
+    });
+    expect(tasks.records.map(({ fields }) => fields.Start_Date__s)).toEqual(["2027-02-02"]);
+    const foreign = await call(operations.projectFromTemplate, b, { module: "Projects", body });
+    expect(foreign.status).toBe(404);
+    const elsewhere = await call(operations.projectFromTemplate, a, { module: "Leads", body });
+    expect(elsewhere.status).toBe(404);
   });
 
   it("preserves requested activity summaries and validates filters on authenticated routes", async () => {
@@ -550,6 +596,8 @@ describe("operation routes", () => {
           operations.bookingTimes,
           operations.pendingAppointments,
           operations.retireService,
+          operations.projectFromTemplate,
+          operations.saveProjectAsTemplate,
           operations.deduplicate,
           // Only documents with lines have these; tested with the routes of their rules.
           operations.previewLines,
@@ -1112,7 +1160,10 @@ describe("operation routes", () => {
     const settings = await call(operations.fields, a, { module: "Tasks" });
     expect(settings.status).toBe(200);
     const fields = (await settings.json()).fields;
-    expect(fields).toHaveLength(20);
+    expect(fields).toHaveLength(24);
+    expect(fields.map((field: { api_name: string }) => field.api_name)).toEqual(
+      expect.arrayContaining(["Start_Date__s", "Milestone__s", "Depends_On__s", "Sequence__s"]),
+    );
     expect(
       fields.find((field: { api_name: string }) => field.api_name === "Who_Id").lookup,
     ).toEqual({
@@ -1168,9 +1219,9 @@ describe("operation routes", () => {
       const response = await call(op, a, { module: "Accounts", viewId: "all-accounts" });
       expect(response.status).toBe(200);
       const body = await response.json();
-      if (op === operations.fields) expect(body.fields).toHaveLength(51);
+      if (op === operations.fields) expect(body.fields).toHaveLength(53);
       if (op === operations.views) expect(body.custom_views).toHaveLength(8);
-      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(4);
+      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(5);
       if (op === operations.module) expect(body.modules[0].api_name).toBe("Accounts");
     }
   });
@@ -1186,7 +1237,7 @@ describe("operation routes", () => {
       expect(response.status).toBe(200);
       const body = await response.json();
       if (op === operations.fields) {
-        expect(body.fields).toHaveLength(29);
+        expect(body.fields).toHaveLength(31);
         for (const apiName of [
           "Last_Activity_Time",
           "Lead_Conversion_Time",
@@ -1220,7 +1271,7 @@ describe("operation routes", () => {
         });
       }
       if (op === operations.views) expect(body.custom_views).toHaveLength(11);
-      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(3);
+      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(4);
       if (op === operations.module) expect(body.modules[0].api_name).toBe("Deals");
     }
     const leads = await (await call(operations.fields, a)).json();

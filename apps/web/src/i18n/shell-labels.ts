@@ -38,6 +38,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   "partner-companies": "partner-companies",
   "partner-contacts": "partner-contacts",
   "deal-registrations": "deal-registrations",
+  projects: "projects",
   forecasts: "forecasts",
   documents: "documents",
   visits: "visits",
@@ -109,6 +110,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   Partner_Companies: "partnerCompany",
   Partner_Contacts: "partnerContact",
   Deal_Registrations: "dealRegistration",
+  Projects: "project",
   Sales_Orders: "salesOrder",
   Purchase_Orders: "purchaseOrder",
 };

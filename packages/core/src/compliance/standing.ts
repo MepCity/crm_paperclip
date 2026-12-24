@@ -1,18 +1,23 @@
 import { sql } from "drizzle-orm";
 import { isoOrNull, rowsOf } from "../approvals/shared";
-import { errorText, RecordLockedError } from "../errors";
+import { errorText, RecordLockedError, ValidationError } from "../errors";
+import type { RecordData } from "../records/contract";
 import { peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
-import type { RecordWriteObserver } from "../records/write-observer";
-import { withOrg } from "../tenancy";
+import { isJsonObject } from "../records/json";
+import { PROCESSING_STOPPED, type RecordRestrictions } from "../records/restrictions";
+import { sameValue } from "../records/same-value";
+import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   type Basis,
+  type ComplianceSettings,
   type ContactChannel,
   forbidden,
+  type Restriction,
   type Standing,
   type StoredConsent,
 } from "./model";
-import { complianceSettings, holdsPeople, peopleModules, readSettings } from "./settings";
+import { complianceSettings, holdsPeople, peopleModules } from "./settings";
 import { subjectOf } from "./subject";
 
 export const listOf = (values: readonly string[]) =>
@@ -76,59 +81,129 @@ export const standingOf = (
   consent: StoredConsent | undefined,
 ): Standing => ({ ...(base ?? NOTHING), consent: consent ?? null });
 
-/** Whether a write of these records has to be refused; reads nothing while the area is off. */
-async function lockedAmong(
+/**
+ * The records that `action` is forbidden with at this moment, by module. `only` asks for some
+ * records of one module. Reads no record while nothing can be forbidden.
+ */
+export async function heldRecords(
   ctx: OrgContext,
-  module: string,
-  ids: readonly string[],
-): Promise<boolean> {
-  if (!ids.length || !holdsPeople(module)) return false;
-  const found = await withOrg(ctx, async (tx) => {
-    const settings = await readSettings(tx, ctx.orgId);
-    if (!settings.enabled || !settings.modules.includes(module)) return null;
-    return { settings, bases: await readBases(tx, ctx.orgId, module, ids) };
+  settings: ComplianceSettings,
+  action: Restriction,
+  only?: { module: string; ids: readonly string[] },
+): Promise<Map<string, Set<string>>> {
+  const held = new Map<string, Set<string>>();
+  const modules = only
+    ? settings.modules.filter((module) => module === only.module)
+    : settings.modules;
+  if (!settings.enabled || !modules.length || only?.ids.length === 0) return held;
+  const { without, restricted } = settings.consent;
+  const needsConsent = without === "stop" || (without === "restrict" && restricted[action]);
+  const bases = await withOrg(ctx, async (tx) => {
+    const found: [string, Awaited<ReturnType<typeof readBases>>][] = [];
+    for (const module of modules)
+      found.push([module, await readBases(tx, ctx.orgId, module, only?.ids)]);
+    return found;
   });
-  if (!found?.bases.size) return false;
-  const { settings, bases } = found;
-  if ([...bases.values()].some((base) => base.stopped)) return true;
-  if (settings.consent.without === "process") return false;
-  const asked = [...bases].flatMap(([id, base]) => (base.basis === "consent" ? [id] : []));
-  if (!asked.length) return false;
-  const [people] = await peopleModules(ctx, [module]);
+  const asked = new Map<string, string[]>();
+  for (const [module, records] of bases) {
+    const stopped = [...records].flatMap(([id, base]) => (base.stopped ? [id] : []));
+    if (stopped.length) held.set(module, new Set(stopped));
+    const open = [...records].flatMap(([id, base]) =>
+      needsConsent && !base.stopped && base.basis === "consent" ? [id] : [],
+    );
+    if (open.length) asked.set(module, open);
+  }
+  if (!asked.size) return held;
   const store = await recordStoreOf(ctx);
-  const subjects = new Map(
-    asked.flatMap((id) => {
-      const person = people && personIn(store, people, id);
-      return person ? [[id, subjectOf(ctx.orgId, person)] as const] : [];
+  const people = (await peopleModules(ctx, [...asked.keys()])).flatMap((entry) =>
+    (asked.get(entry.module) ?? []).flatMap((id) => {
+      const person = personIn(store, entry, id);
+      return person ? [{ module: entry.module, id, subject: subjectOf(ctx.orgId, person) }] : [];
     }),
   );
   const consents = await withOrg(ctx, (tx) =>
-    readConsents(tx, ctx.orgId, [...new Set(subjects.values())]),
+    readConsents(tx, ctx.orgId, [...new Set(people.map(({ subject }) => subject))]),
   );
   const now = new Date();
-  return asked.some(
-    (id) =>
-      forbidden(settings, standingOf(bases.get(id), consents.get(subjects.get(id) ?? "")), now)
-        .edit,
+  for (const { module, id, subject } of people) {
+    const base = bases.find(([name]) => name === module)?.[1].get(id);
+    if (!forbidden(settings, standingOf(base, consents.get(subject)), now)[action]) continue;
+    const ids = held.get(module);
+    if (ids) ids.add(id);
+    else held.set(module, new Set([id]));
+  }
+  return held;
+}
+
+const idOf = (value: unknown): string | null =>
+  isJsonObject(value) && typeof value.id === "string"
+    ? value.id
+    : typeof value === "string"
+      ? value
+      : null;
+
+/** The person of a call: the contact, otherwise the record it belongs to. */
+const calledPeople = ({ fields }: RecordData): string[] =>
+  [idOf(fields.Who_Id), idOf(fields.What_Id)].filter((id) => id !== null);
+
+/** Changes that say nothing about the person: who looks after the call, and its labels. */
+const KEEPS_CALL = new Set(["Owner", "Tag", "Modified_By", "Modified_Time"]);
+
+/** Whether a write is one more step of a call with somebody in `held`. */
+function callsSomebody(
+  held: ReadonlySet<string>,
+  record: RecordData,
+  previous: RecordData | undefined,
+): boolean {
+  if (!calledPeople(record).some((id) => held.has(id))) return false;
+  if (!previous) return true;
+  const names = new Set([...Object.keys(record.fields), ...Object.keys(previous.fields)]);
+  return [...names].some(
+    (name) =>
+      !KEEPS_CALL.has(name) &&
+      !sameValue(record.fields[name] ?? null, previous.fields[name] ?? null),
   );
 }
 
 /**
- * The lock of the area on the ordinary way of every write (ADR 0042). It is one more observer
- * beside approvals and the locking rules of a module, so none of them has to know the others.
+ * The rules of the area on every way a record is written or a message is sent (ADR 0042). The
+ * record service and the outbox ask them by themselves, so no caller can leave them out.
  */
-export const processingGuard = (ctx: OrgContext): RecordWriteObserver => ({
-  async assertEditable({ module, ids }) {
-    if (await lockedAmong(ctx, module, ids))
-      throw new RecordLockedError(
-        errorText(
-          "processingStopped",
-          "This record is locked for processing under the compliance settings.",
-        ),
-      );
+export const processingRestrictions: RecordRestrictions = {
+  async assertEditable(ctx, { module, ids }) {
+    if (!ids.length || !holdsPeople(module)) return;
+    const held = await heldRecords(ctx, await complianceSettings(ctx), "edit", { module, ids });
+    if (held.size) throw new RecordLockedError(PROCESSING_STOPPED);
   },
-  afterWrite: async () => {},
-});
+  async callGuard(ctx) {
+    const held = await heldRecords(ctx, await complianceSettings(ctx), "call");
+    if (!held.size) return undefined;
+    // Record ids are unique in the organization, whatever the module.
+    const ids = new Set([...held.values()].flatMap((records) => [...records]));
+    return ({ record, previous }) => {
+      if (callsSomebody(ids, record, previous))
+        throw new RecordLockedError(
+          errorText("callStopped", "The compliance settings allow no call with this person."),
+        );
+    };
+  },
+  async assertMail({ orgId }, recipients) {
+    const all = Object.values(recipients).flat();
+    const closed = new Set(await addressesWithoutMail(systemOrgContext(orgId), all));
+    if (!closed.size) return;
+    const text = errorText("mailStopped", "The compliance settings allow no mail to this person.");
+    throw new ValidationError(
+      Object.fromEntries(
+        Object.entries(recipients).flatMap(([field, addresses]) =>
+          addresses.some((address) => closed.has(address.trim().toLowerCase()))
+            ? [[field, [text]]]
+            : [],
+        ),
+      ),
+      text,
+    );
+  },
+};
 
 /** The addresses among `emails` that must get no message now. */
 export async function addressesWithoutMail(

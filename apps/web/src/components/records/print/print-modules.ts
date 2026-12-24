@@ -21,6 +21,7 @@ export const PRINT_PREVIEW_MODULES: readonly ModuleApiName[] = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
 ];
 
 /** List "Print Default view": the reference Deals list shows no Print View entry. */
@@ -38,6 +39,7 @@ export const PRINT_LIST_MODULES: readonly ModuleApiName[] = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
 ];
 
 export function supportsRecordPrint(module: ModuleApiName): boolean {

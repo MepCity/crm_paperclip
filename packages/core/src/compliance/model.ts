@@ -46,6 +46,22 @@ export type ConsentState = (typeof CONSENT_STATES)[number];
 export const WITHOUT_CONSENT = ["process", "restrict", "stop"] as const;
 export type WithoutConsent = (typeof WITHOUT_CONSENT)[number];
 
+/**
+ * What `restrict` can forbid. `call`: calls with the person. `api`: reading and writing by other
+ * programs, on every way they come in. `export`: files of the screens and of the export.
+ */
+export const RESTRICTIONS = ["edit", "email", "call", "api", "export"] as const;
+export type Restriction = (typeof RESTRICTIONS)[number];
+export type Restricted = Record<Restriction, boolean>;
+const every = (value: boolean): Restricted => ({
+  edit: value,
+  email: value,
+  call: value,
+  api: value,
+  export: value,
+});
+export const NOT_RESTRICTED: Readonly<Restricted> = every(false);
+
 export const COMPLIANCE_LIMITS = {
   fieldsPerModule: 30,
   text: 2000,
@@ -102,6 +118,32 @@ export const isMarkable = (field: {
 }): boolean =>
   MARKABLE_TYPES.has(field.dataType) && !field.formula && !NOT_MARKABLE.has(field.apiName);
 
+/** Fields that can be marked as health data: the same ones, and a whole list of rows. */
+export const isMarkableAsHealth = (field: Parameters<typeof isMarkable>[0]): boolean =>
+  isMarkable(field) || field.dataType === "subform";
+
+export const healthInputSchema = z.strictObject({
+  enabled: z.boolean(),
+  /** Other applications of this product. There are none, so it keeps nothing back yet. */
+  ownApps: z.boolean(),
+  /** Webhooks, connections, queries, functions, widgets, scripts and custom addresses. */
+  thirdParty: z.boolean(),
+  api: z.boolean(),
+  export: z.boolean(),
+});
+export type HealthInput = z.infer<typeof healthInputSchema>;
+export interface HealthSettings extends HealthInput {
+  revision: number;
+}
+export const NO_HEALTH: HealthSettings = {
+  enabled: false,
+  ownApps: false,
+  thirdParty: false,
+  api: false,
+  export: false,
+  revision: 0,
+};
+
 const text = z.string().trim().max(COMPLIANCE_LIMITS.text);
 const formSchema = z.strictObject({
   purpose: text,
@@ -130,7 +172,13 @@ export const complianceInputSchema = z.strictObject({
     validMonths: z.number().int().min(1).max(COMPLIANCE_LIMITS.validMonths).nullable(),
     without: z.enum(WITHOUT_CONSENT),
     /** What `restrict` forbids. */
-    restricted: z.strictObject({ edit: z.boolean(), email: z.boolean() }),
+    restricted: z.strictObject({
+      edit: z.boolean(),
+      email: z.boolean(),
+      call: z.boolean(),
+      api: z.boolean(),
+      export: z.boolean(),
+    }),
   }),
   forms: z.strictObject({ tr: formSchema, en: formSchema }),
 });
@@ -165,7 +213,7 @@ export const NO_COMPLIANCE: ComplianceSettings = {
     waitingDays: 30,
     validMonths: null,
     without: "process",
-    restricted: { edit: true, email: true },
+    restricted: every(true),
   },
   forms: FORMS,
   revision: 0,
@@ -215,16 +263,13 @@ export function forbidden(
   settings: ComplianceSettings,
   standing: Standing,
   now: Date,
-): { edit: boolean; email: boolean } {
-  if (!settings.enabled) return { edit: false, email: false };
-  if (standing.stopped) return { edit: true, email: true };
+): Readonly<Restricted> {
+  if (!settings.enabled) return NOT_RESTRICTED;
+  if (standing.stopped) return every(true);
   if (standing.basis !== "consent" || consentState(standing.consent, now) === "obtained")
-    return { edit: false, email: false };
+    return NOT_RESTRICTED;
   const { without, restricted } = settings.consent;
-  return {
-    edit: without === "stop" || (without === "restrict" && restricted.edit),
-    email: without === "stop" || (without === "restrict" && restricted.email),
-  };
+  return without === "stop" ? every(true) : without === "restrict" ? restricted : NOT_RESTRICTED;
 }
 
 export interface PrivacyEvent {
@@ -266,7 +311,7 @@ export interface RecordPrivacy {
     shared: boolean;
   };
   /** What the settings forbid at this moment because there is no consent. */
-  restricted: { edit: boolean; email: boolean };
+  restricted: Readonly<Restricted>;
   requests: PersonRequest[];
   history: PrivacyEvent[];
 }

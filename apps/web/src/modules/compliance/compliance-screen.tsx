@@ -5,6 +5,7 @@ import {
   type ComplianceInput,
   type ComplianceSettings,
   DEFAULT_MODULES,
+  type HealthSettings,
 } from "@crm/core/compliance/model";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import { NO_ANSWER, panelClass } from "@/modules/functions/shared";
 import { saveSettings } from "./actions";
 import { FieldsTab } from "./fields-tab";
 import { FormTab } from "./form-tab";
+import { HealthArea } from "./health-area";
 import { OverviewTab } from "./overview-tab";
 import { PreferencesTab } from "./preferences-tab";
 import { Problem } from "./problem";
@@ -26,19 +28,42 @@ const TABS = ["overview", "fields", "form", "preferences"] as const;
 type TabId = (typeof TABS)[number];
 const CARDS = ["collection", "processing", "request"] as const;
 
-export function ComplianceScreen({
-  orgSlug,
-  initial,
-  modules,
-  overview,
-  users,
-}: {
+interface PersonalProps {
   orgSlug: string;
   initial: ComplianceSettings;
   modules: readonly MarkableModule[];
   overview: Overview;
   users: Readonly<Record<string, string>>;
-}) {
+}
+
+/** The two areas of the page, each with settings and a Save of its own. */
+export function ComplianceScreen({
+  health,
+  healthFields,
+  ...personal
+}: PersonalProps & { health: HealthSettings; healthFields: readonly MarkableModule[] }) {
+  const t = useUiTranslations();
+  return (
+    <section aria-label={t("compliance.title")} className={panelClass}>
+      <h2 className="text-xl font-semibold text-text">{t("compliance.title")}</h2>
+      <Tabs>
+        <TabList aria-label={t("compliance.areas.label")}>
+          <Tab id="personal">{t("compliance.areas.personal")}</Tab>
+          <Tab id="health">{t("compliance.areas.health")}</Tab>
+        </TabList>
+        {/* Both stay mounted: what was changed in one survives a look at the other. */}
+        <TabPanel id="personal" shouldForceMount className="space-y-6 data-inert:hidden">
+          <PersonalArea {...personal} />
+        </TabPanel>
+        <TabPanel id="health" shouldForceMount className="space-y-6 data-inert:hidden">
+          <HealthArea orgSlug={personal.orgSlug} initial={health} marked={healthFields} />
+        </TabPanel>
+      </Tabs>
+    </section>
+  );
+}
+
+function PersonalArea({ orgSlug, initial, modules, overview, users }: PersonalProps) {
   const t = useUiTranslations();
   const [stored, setStored] = useState(initial);
   const [draft, setDraft] = useState<ComplianceSettings>(initial);
@@ -73,8 +98,7 @@ export function ComplianceScreen({
 
   if (!stored.enabled)
     return (
-      <section aria-label={t("compliance.title")} className={panelClass}>
-        <h2 className="text-xl font-semibold text-text">{t("compliance.title")}</h2>
+      <>
         <p className="max-w-3xl text-md text-text">{t("compliance.intro")}</p>
         <ul className="grid gap-4 lg:grid-cols-3">
           {CARDS.map((card) => (
@@ -98,14 +122,13 @@ export function ComplianceScreen({
         >
           {t("compliance.enable")}
         </Button>
-      </section>
+      </>
     );
 
   return (
-    <section aria-label={t("compliance.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("compliance.title")}</h2>
+    <>
       <Tabs selectedKey={tab} onSelectionChange={(id) => setTab(id as TabId)}>
-        <TabList aria-label={t("compliance.title")}>
+        <TabList aria-label={t("compliance.areas.personal")}>
           {TABS.map((id) => (
             <Tab key={id} id={id}>
               {t(`compliance.tabs.${id}`)}
@@ -163,6 +186,6 @@ export function ComplianceScreen({
           setClosing(false);
         }}
       />
-    </section>
+    </>
   );
 }

@@ -5,6 +5,7 @@ import {
   partnerCompaniesRecordServiceContractModule,
   partnerContactsRecordServiceContractModule,
   priceBooksRecordServiceContractModule,
+  projectsRecordServiceContractModule,
   purchaseOrdersRecordServiceContractModule,
   salesOrdersRecordServiceContractModule,
   vendorsRecordServiceContractModule,
@@ -22,6 +23,7 @@ for (const definition of [
   partnerCompaniesRecordServiceContractModule,
   partnerContactsRecordServiceContractModule,
   dealRegistrationsRecordServiceContractModule,
+  projectsRecordServiceContractModule,
 ])
   describeRecordServiceContract(
     `${definition.apiName} fixture`,

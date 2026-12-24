@@ -33,6 +33,7 @@ export const LISTED_MODULES = [
   "Partner Companies",
   "Partner Contacts",
   "Deal Registrations",
+  "Projects",
   "Campaigns",
   "Cases",
   "Solutions",

@@ -4,6 +4,7 @@ import {
   errorText,
   ForbiddenError,
   NotFoundError,
+  RecordLockedError,
   RecordLockedForApprovalError,
   ValidationError,
 } from "@crm/core/errors";
@@ -28,6 +29,24 @@ describe("server errors in the user's language", () => {
       "Onay beklenirken bu kayıt kilitlidir.",
     );
     expect(encodeError(new ForbiddenError(), tr).body.message).toBe("Bu işlem için yetkiniz yok.");
+  });
+
+  it("names the reason of the compliance settings, not that of an approval", () => {
+    const tr = errorLocalizer("tr");
+    const stopped = (key: string) =>
+      encodeError(new RecordLockedError(errorText(key, "English")), tr).body.message;
+    expect(stopped("processingStopped")).toBe(
+      "Bu kayıt, uyumluluk ayarları gereği işlenmeye kapalı.",
+    );
+    expect(stopped("callStopped")).toBe(
+      "Uyumluluk ayarları bu kişiyle arama yapılmasına izin vermiyor.",
+    );
+    const mail = new ValidationError({ to: [errorText("mailStopped", "English")] });
+    expect(encodeError(mail, tr).body).toMatchObject({
+      details: {
+        fields: { to: ["Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor."] },
+      },
+    });
   });
 
   it("names a missing required field in Turkish, from record and line item checks alike", () => {
@@ -85,6 +104,16 @@ describe("server errors in the user's language", () => {
     expect(body.details.fields).toEqual({
       Owner: ["İşaretli alanları kontrol edin."],
       Probability: ["Bu değer geçerli değil."],
+    });
+  });
+
+  it("writes days the way Turkish does", () => {
+    const text = 'This task waits for "Survey" and can start on 2027-01-22 at the earliest.';
+    const error = new ValidationError({
+      Due_Date: [errorText("taskTooEarly", text, { task: "Survey", date: "2027-01-22" })],
+    });
+    expect(encodeError(error, errorLocalizer("tr")).body.details.fields).toEqual({
+      Due_Date: ["Önce “Survey” bitmeli. En erken başlangıç: 22.01.2027."],
     });
   });
 });

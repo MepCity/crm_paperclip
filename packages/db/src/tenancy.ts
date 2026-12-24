@@ -345,6 +345,7 @@ export const complianceTableContracts: readonly TableContract[] = [
   "compliance_requests",
   "compliance_links",
   "compliance_erasures",
+  "compliance_health",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 export const motivatorTableContracts: readonly TableContract[] = [
@@ -354,6 +355,7 @@ export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_teams",
   "motivator_games",
   "motivator_results",
+  "motivator_channels",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Partner programs, memberships and their history (ADR 0047). */

@@ -76,6 +76,8 @@ export const mappingFields = (
       field.views.edit &&
       COPIED.has(field.dataType) &&
       field.apiName !== "Tag" &&
+      // A registration knows no place on the map.
+      !/_(Latitude|Longitude)$/.test(field.apiName) &&
       !(target === "Deals" && FIXED.has(field.apiName)),
   );
 export const fits = (from: FieldDefinition, to: FieldDefinition): boolean =>

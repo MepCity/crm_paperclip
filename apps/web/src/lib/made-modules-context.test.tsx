@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const modules = [
-  { apiName: "CustomModule1", singular: "Project", plural: "Projects", hidden: false },
+  { apiName: "CustomModule1", singular: "Building", plural: "Buildings", hidden: false },
   { apiName: "CustomModule2", singular: "Yard", plural: "Yards", hidden: true },
 ];
 const lookups = [
@@ -29,7 +29,7 @@ const lookups = [
 ];
 const show = (node: React.ReactNode) =>
   render(
-    <ModuleNamesProvider names={{ CustomModule1: { singular: "Project", plural: "Projects" } }}>
+    <ModuleNamesProvider names={{ CustomModule1: { singular: "Building", plural: "Buildings" } }}>
       <MadeModulesProvider modules={modules} lookups={lookups}>
         {node}
       </MadeModulesProvider>
@@ -49,7 +49,7 @@ test("the create menu and pickers offer the modules that are not hidden", async 
   expect(screen.getByText("Leads CustomModule1")).toBeDefined();
   await userEvent.click(screen.getByRole("button", { name: "Create Records" }));
   const menu = within(await screen.findByRole("dialog", { name: "Create Records" }));
-  expect(menu.getByText("Project")).toBeDefined();
+  expect(menu.getByText("Building")).toBeDefined();
   expect(menu.queryByText(/Yard|CustomModule/)).toBeNull();
 });
 
@@ -75,7 +75,9 @@ test("every added lookup gives the module it points to a related list of its own
     return <p data-testid={module}>{lists.map(({ title }) => title).join(", ")}</p>;
   }
   show(["Accounts", "CustomModule1", "Deals"].map((name) => <Titles key={name} module={name} />));
-  expect(screen.getByTestId("Accounts").textContent).toBe("Projects (Customer), Projects (Payer)");
+  expect(screen.getByTestId("Accounts").textContent).toBe(
+    "Buildings (Customer), Buildings (Payer)",
+  );
   expect(screen.getByTestId("CustomModule1").textContent).toBe("Contacts");
   expect(screen.getByTestId("Deals").textContent).toBe("");
 });

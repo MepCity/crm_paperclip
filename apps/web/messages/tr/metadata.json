@@ -111,6 +111,22 @@
     "Deal_Registrations": {
       "singular": "Fırsat Kaydı",
       "plural": "Fırsat Kayıtları"
+    },
+    "Projects": {
+      "singular": "Proje",
+      "plural": "Projeler"
+    },
+    "Project_Milestones": {
+      "singular": "Kilometre Taşı",
+      "plural": "Kilometre Taşları"
+    },
+    "Project_Time_Logs": {
+      "singular": "Zaman Kaydı",
+      "plural": "Zaman Kayıtları"
+    },
+    "Project_Templates": {
+      "singular": "Proje Şablonu",
+      "plural": "Proje Şablonları"
     }
   },
   "fields": {
@@ -508,7 +524,26 @@
     "Reviewed_By": "İnceleyen",
     "Reviewed_Time": "İnceleme Zamanı",
     "Registered_Account": "Kaydedilen Firma",
-    "Registered_Deal": "Kaydedilen Fırsat"
+    "Registered_Deal": "Kaydedilen Fırsat",
+    "Project_Owner": "Proje Sahibi",
+    "Project_Name": "Proje Adı",
+    "Progress": "İlerleme (%)",
+    "Budget": "Bütçe",
+    "Budgeted_Hours": "Bütçelenen Saat",
+    "Logged_Hours": "Harcanan Saat",
+    "Billable_Hours": "Faturalanabilir Saat",
+    "Milestone_Name": "Kilometre Taşı Adı",
+    "Milestone__s": "Kilometre Taşı",
+    "Project": "Proje",
+    "Sequence__s": "Sıra",
+    "Depends_On__s": "Bağlı Olduğu Görevler",
+    "Task": "Görev",
+    "Person": "Kişi",
+    "Log_Date": "Tarih",
+    "Note": "Not",
+    "Template_Name": "Şablon Adı",
+    "Milestones": "Kilometre Taşları",
+    "Tasks": "Görevler"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -564,7 +599,9 @@
     "Partner Contact Information": "İş Ortağı Kişisi Bilgileri",
     "Deal Registration Information": "Fırsat Kaydı Bilgileri",
     "Customer Information": "Müşteri Bilgileri",
-    "Review": "İnceleme"
+    "Review": "İnceleme",
+    "Project Information": "Proje Bilgileri",
+    "Budget Information": "Bütçe Bilgileri"
   },
   "relatedLists": {
     "overview": "Genel Bakış",
@@ -617,7 +654,10 @@
     "partnerCompanies": "İş Ortağı Firmaları",
     "partnerContacts": "İş Ortağı Kişileri",
     "dealRegistrations": "Fırsat Kayıtları",
-    "leads": "Müşteri Adayları"
+    "leads": "Müşteri Adayları",
+    "projects": "Projeler",
+    "projectPlan": "Proje Planı",
+    "timeRecords": "Zaman Kayıtları"
   },
   "views": {
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
@@ -697,7 +737,9 @@
     "allLockedAppointments": "Kilitli Tüm Randevular",
     "junkLeads": "Geçersiz Müşteri Adayları",
     "notQualifiedLeads": "Nitelikli Olmayan Müşteri Adayları",
-    "openLeads": "Açık Müşteri Adayları"
+    "openLeads": "Açık Müşteri Adayları",
+    "activeProjects": "Devam Eden Projeler",
+    "completedProjects": "Tamamlanan Projeler"
   },
   "picklistValues": {
     "Tasks": {
@@ -1310,6 +1352,15 @@
         "Outside your area": "Bölgenizin dışında",
         "Not a fit": "Uygun değil",
         "Other": "Diğer"
+      }
+    },
+    "Projects": {
+      "Status": {
+        "Planned": "Planlandı",
+        "Active": "Devam Ediyor",
+        "On Hold": "Beklemede",
+        "Completed": "Tamamlandı",
+        "Cancelled": "İptal Edildi"
       }
     }
   },

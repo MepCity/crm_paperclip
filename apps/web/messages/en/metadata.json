@@ -111,6 +111,22 @@
     "Deal_Registrations": {
       "singular": "Deal Registration",
       "plural": "Deal Registrations"
+    },
+    "Projects": {
+      "singular": "Project",
+      "plural": "Projects"
+    },
+    "Project_Milestones": {
+      "singular": "Milestone",
+      "plural": "Milestones"
+    },
+    "Project_Time_Logs": {
+      "singular": "Time Record",
+      "plural": "Time Records"
+    },
+    "Project_Templates": {
+      "singular": "Project Template",
+      "plural": "Project Templates"
     }
   },
   "fields": {
@@ -508,7 +524,26 @@
     "Reviewed_By": "Reviewed By",
     "Reviewed_Time": "Reviewed Time",
     "Registered_Account": "Registered Account",
-    "Registered_Deal": "Registered Deal"
+    "Registered_Deal": "Registered Deal",
+    "Project_Owner": "Project Owner",
+    "Project_Name": "Project Name",
+    "Progress": "Progress (%)",
+    "Budget": "Budget",
+    "Budgeted_Hours": "Budgeted Hours",
+    "Logged_Hours": "Logged Hours",
+    "Billable_Hours": "Billable Hours",
+    "Milestone_Name": "Milestone Name",
+    "Milestone__s": "Milestone",
+    "Project": "Project",
+    "Sequence__s": "Order",
+    "Depends_On__s": "Depends On",
+    "Task": "Task",
+    "Person": "Person",
+    "Log_Date": "Date",
+    "Note": "Note",
+    "Template_Name": "Template Name",
+    "Milestones": "Milestones",
+    "Tasks": "Tasks"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -564,7 +599,9 @@
     "Partner Contact Information": "Partner Contact Information",
     "Deal Registration Information": "Deal Registration Information",
     "Customer Information": "Customer Information",
-    "Review": "Review"
+    "Review": "Review",
+    "Project Information": "Project Information",
+    "Budget Information": "Budget Information"
   },
   "relatedLists": {
     "overview": "Overview",
@@ -617,7 +654,10 @@
     "partnerCompanies": "Partner Companies",
     "partnerContacts": "Partner Contacts",
     "dealRegistrations": "Deal Registrations",
-    "leads": "Leads"
+    "leads": "Leads",
+    "projects": "Projects",
+    "projectPlan": "Project Plan",
+    "timeRecords": "Time Records"
   },
   "views": {
     "convertedLeads": "Converted Leads",
@@ -697,7 +737,9 @@
     "allLockedAppointments": "All Locked Appointments",
     "junkLeads": "Junk Leads",
     "notQualifiedLeads": "Not Qualified Leads",
-    "openLeads": "Open Leads"
+    "openLeads": "Open Leads",
+    "activeProjects": "Active Projects",
+    "completedProjects": "Completed Projects"
   },
   "picklistValues": {
     "Tasks": {
@@ -1310,6 +1352,15 @@
         "Outside your area": "Outside your area",
         "Not a fit": "Not a fit",
         "Other": "Other"
+      }
+    },
+    "Projects": {
+      "Status": {
+        "Planned": "Planned",
+        "Active": "Active",
+        "On Hold": "On Hold",
+        "Completed": "Completed",
+        "Cancelled": "Cancelled"
       }
     }
   },

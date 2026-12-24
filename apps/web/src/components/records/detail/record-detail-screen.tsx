@@ -372,7 +372,11 @@ export function RecordDetailScreen({
     return rawRelatedLists.flatMap((item) => {
       if (item.onlyWhenUsed && !used.includes(item.id)) return [];
       if (item.linkedModule && permissions?.modules[item.linkedModule]?.view === false) return [];
+      const projects = item.id === "projects" ? permissions?.modules.Projects : undefined;
+      if (projects?.view === false) return [];
       let upperControls = item.upperControls;
+      if (projects?.create === false)
+        upperControls = upperControls?.filter((control) => control.id !== "new-project");
       let railAction = item.railAction;
       if (item.id === "cadences") {
         upperControls = upperControls?.map((ctrl) =>
@@ -622,6 +626,9 @@ export function RecordDetailScreen({
     ...(canPrint ? [] : ["print-preview", "export-pdf", "share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
     ...(canSendEmail ? [] : ["send-email"]),
+    ...(permissions?.modules.Projects?.create === false
+      ? ["create-project", "save-as-template"]
+      : []),
   ]);
 
   const moreMenuGroups = rules.moreOptions({
@@ -1088,6 +1095,11 @@ export function RecordDetailScreen({
                     variant: "secondary" as const,
                     href: paths.edit(orgSlug, definition.tab, recordId),
                   },
+                  ...(moduleQuery.data
+                    ? (rules.recordCommands?.(displayRecord, moduleQuery.data, (content) =>
+                        setHeaderDialog(() => content),
+                      ) ?? [])
+                    : []),
                 ]
             )
               .filter((command) => !hiddenActionIds.has(command.id))

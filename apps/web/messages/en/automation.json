@@ -203,6 +203,7 @@
   "reason": {
     "no_mail_account": "no mail account is connected",
     "delivery_off": "webhook delivery is turned off",
+    "processing_stopped": "the compliance settings stopped the processing of the record",
     "blocked_address": "the address belongs to an internal network",
     "approval_lock": "the record is locked by an approval",
     "record_gone": "the record no longer exists",

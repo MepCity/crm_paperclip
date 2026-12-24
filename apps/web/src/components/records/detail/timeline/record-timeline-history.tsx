@@ -68,6 +68,7 @@ const RECORD_LABEL_MODULES = new Set([
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
 ]);
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");

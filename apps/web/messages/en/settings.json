@@ -207,7 +207,8 @@
     "lead": "Lead",
     "contact": "Contact",
     "deal": "Deal",
-    "campaign": "Campaign"
+    "campaign": "Campaign",
+    "projects": "Projects"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -274,6 +275,7 @@
     "required": "Required",
     "readOnly": "Read only",
     "unique": "Do not allow duplicate values",
+    "health": "Personal health data",
     "quickCreate": "Show in quick create",
     "maxLength": "Maximum number of characters",
     "decimals": "Decimal places",

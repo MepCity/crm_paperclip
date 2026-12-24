@@ -1,6 +1,7 @@
 import { Icons } from "@/components/ui/icon";
 import { englishCrm } from "../leads/crm-i18n";
 import type { ModuleScreenDefinition } from "../types";
+import { dealProjectCommands } from "./deal-project-command";
 import { DealRecordScreen } from "./deal-record-screen";
 import { buildDealsBusinessCardFields, buildDealsDetailSections } from "./deals-detail-sections";
 import { dealsDetailTexts } from "./deals-detail-texts";
@@ -47,6 +48,7 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
     headerCurrency: true,
     hasPortrait: false,
     recordNavigation: false,
+    recordCommands: dealProjectCommands,
     businessCard: buildDealsBusinessCardFields,
     sections: buildDealsDetailSections,
     inlineEditable: isDealInlineEditable,

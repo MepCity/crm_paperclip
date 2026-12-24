@@ -15,6 +15,7 @@ export const PROCESS_MODULES = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
   "Products",
   "Tasks",
   "Events",

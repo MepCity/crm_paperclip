@@ -16,6 +16,7 @@ import {
 } from "./partners/definition";
 import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsRelatedLists } from "./products/products-related-lists";
+import { projectsScreenDefinition } from "./projects/definition";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesRelatedLists } from "./quotes/quotes-related-lists";
 import { salesOrdersScreenDefinition } from "./sales-orders/definition";
@@ -50,6 +51,7 @@ describe("attachments card contract", () => {
       Partner_Companies: partnerCompaniesScreenDefinition().detail.relatedLists ?? [],
       Partner_Contacts: partnerContactsScreenDefinition().detail.relatedLists ?? [],
       Deal_Registrations: dealRegistrationsScreenDefinition().detail.relatedLists ?? [],
+      Projects: projectsScreenDefinition().detail.relatedLists ?? [],
       Tasks: activityRelatedLists("Tasks"),
       Events: activityRelatedLists("Events"),
     };

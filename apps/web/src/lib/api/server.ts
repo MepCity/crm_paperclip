@@ -1,5 +1,5 @@
 import { getSession, type OrgContext, parseEnv, requireOrgContext } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
+import { getAccessSnapshot, throughChannel } from "@crm/core/access";
 import { countApiCall } from "@crm/core/api-usage";
 import { defaultLanguage } from "@crm/core/default-language";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@crm/core/errors";
 import { schemaGate } from "@crm/core/schema-gate";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
-import { fromProgram, throughChannel } from "@/lib/access/channel";
+import { fromProgram } from "@/lib/access/channel";
 import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-permission";
 import { watchSettingRequest } from "@/server/audit-log/record";
 import { maintenanceResponse } from "@/server/maintenance";

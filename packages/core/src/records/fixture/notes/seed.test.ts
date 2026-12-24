@@ -50,6 +50,7 @@ describe("Notes metadata and seed", () => {
       "Partner_Companies",
       "Partner_Contacts",
       "Deal_Registrations",
+      "Projects",
       "Tasks",
       "Events",
       "Calls",

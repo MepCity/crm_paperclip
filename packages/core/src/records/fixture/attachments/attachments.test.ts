@@ -82,6 +82,7 @@ describe("Attachments record contract", () => {
       "Partner_Companies",
       "Partner_Contacts",
       "Deal_Registrations",
+      "Projects",
       "Products",
       "Tasks",
       "Events",

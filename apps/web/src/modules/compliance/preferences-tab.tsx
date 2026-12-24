@@ -3,6 +3,7 @@
 import {
   COMPLIANCE_LIMITS,
   type ComplianceSettings,
+  RESTRICTIONS,
   WITHOUT_CONSENT,
 } from "@crm/core/compliance/model";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ export function PreferencesTab({
         ))}
         {consent.without === "restrict" && (
           <div className="ms-6 space-y-2">
-            {(["edit", "email"] as const).map((what) => (
+            {RESTRICTIONS.map((what) => (
               <Checkbox
                 key={what}
                 label={t(`compliance.preferences.restricted.${what}`)}

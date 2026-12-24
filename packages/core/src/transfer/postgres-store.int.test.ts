@@ -10,10 +10,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
-import type { OrgContext } from "../tenancy";
+import { type OrgContext, withOrg } from "../tenancy";
 import { createTestOrganization } from "../testing";
 import { createDiskExportFiles } from "./disk-export-files";
-import { createPostgresTransferStore } from "./postgres-store";
+import { createPostgresTransferStore, forgetInTransfers } from "./postgres-store";
 import { createTransferService, TRANSFER_LEASE_MS } from "./service";
 import type { TransferStore } from "./store";
 import { describeTransferStoreContract } from "./store-contract-suite";
@@ -188,6 +188,18 @@ describe("what is stored", () => {
       );
       expect(rows).toEqual([{ n: 0 }]);
     }
+  });
+
+  it("loses the refused rows of every import when a person is erased", async () => {
+    const { ctx } = await createTestOrganization();
+    const service = start();
+    // The second row has no last name.
+    const job = await runImport(service, ctx, ["Ada", ""]);
+    expect(job).toMatchObject({ refusedKept: true, counts: { created: 1, errors: 1 } });
+    expect((await service.refusedRows(ctx, job.id)).rows).toEqual([{ row: 3, cells: ["", "C"] }]);
+    await withOrg(ctx, (tx) => forgetInTransfers(tx, ctx.orgId, [], []));
+    await expect(service.refusedRows(ctx, job.id)).rejects.toMatchObject({ code: "not_found" });
+    expect((await service.getImport(ctx, job.id)).refusedKept).toBeUndefined();
   });
 
   it("is closed to a session of another organization, by row level security", async () => {

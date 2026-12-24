@@ -14,6 +14,10 @@ vi.mock("@crm/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core")>()),
   listMembers: vi.fn(async () => []),
 }));
+vi.mock("@crm/core/compliance", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@crm/core/compliance")>()),
+  healthSettings: vi.fn(async () => ({ enabled: false })),
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => notFoundMock(),
   useRouter: () => ({ refresh: vi.fn() }),

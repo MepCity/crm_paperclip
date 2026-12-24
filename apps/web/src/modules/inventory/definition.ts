@@ -36,6 +36,7 @@ type InventoryModule =
   | "Partner_Companies"
   | "Partner_Contacts"
   | "Deal_Registrations"
+  | "Projects"
   | MadeModuleName;
 type HeaderCommands = NonNullable<ModuleScreenDefinition["detail"]["buildHeaderCommands"]>;
 
@@ -76,7 +77,7 @@ export interface InventoryScreen {
   sortFieldLabels: readonly string[];
   /** Orders offer no mass transfer, delete or update on the list, as observed. */
   massActions: boolean;
-  empty?: { heading: string; text: string };
+  empty?: ModuleScreenDefinition["list"]["emptyState"];
   form: Omit<FormRules, "owner">;
   businessCard: readonly string[];
   subforms?: Readonly<Record<string, (record: RecordData, title: string) => DetailSection>>;
@@ -86,6 +87,7 @@ export interface InventoryScreen {
   /** Sections after those of the layout. */
   extraSections?: (record: RecordData) => DetailSection[];
   quickCreate?: ModuleScreenDefinition["list"]["quickCreate"];
+  createDialog?: ModuleScreenDefinition["list"]["createDialog"];
   relatedLists: readonly RelatedListDefinition[];
 }
 
@@ -124,6 +126,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       ...(screen.empty ? { emptyState: screen.empty } : {}),
       badgeColumn: false,
       cellCurrencyCode: CURRENCY,
+      ...(screen.createDialog ? { createDialog: screen.createDialog } : {}),
       ...(screen.quickCreate ? { quickCreate: screen.quickCreate } : {}),
       inventory: {
         actions: [

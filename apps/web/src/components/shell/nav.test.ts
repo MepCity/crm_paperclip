@@ -166,6 +166,7 @@ describe("shellNav", () => {
       "partner-companies",
       "partner-contacts",
       "deal-registrations",
+      "projects",
     ]);
   });
 
@@ -191,6 +192,7 @@ describe("shellNav", () => {
       "partner-companies",
       "partner-contacts",
       "deal-registrations",
+      "projects",
     ]);
   });
 

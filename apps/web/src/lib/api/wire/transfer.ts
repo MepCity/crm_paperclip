@@ -8,7 +8,9 @@ import type {
   TransferService,
 } from "@crm/core";
 import { AppError } from "@crm/core/errors";
+import type { ColumnFormat } from "@crm/core/transfer/mapping";
 import { canImport } from "@crm/core/transfer/types";
+import { XLSX_MIME } from "@crm/core/transfer/xlsx";
 import { onlyKeys } from "../only-keys";
 import { invalid, object } from "./codec";
 
@@ -110,7 +112,7 @@ async function readUpload(input: TransferInput) {
   const files = entries.filter(([, value]) => typeof value !== "string");
   if (files.length !== 1 || files[0]?.[0] !== "file") invalid("file", "Send exactly one file.");
   for (const [key, value] of entries) {
-    if (typeof value === "string" && key !== "charset" && key !== "delimiter")
+    if (typeof value === "string" && !["charset", "delimiter", "sheet"].includes(key))
       invalid(key, "Unexpected field.");
   }
   const file = files[0]?.[1] as File;
@@ -120,11 +122,13 @@ async function readUpload(input: TransferInput) {
   const delimiterName = form.get("delimiter");
   const delimiter = typeof delimiterName === "string" ? DELIMITERS[delimiterName] : undefined;
   if (delimiterName !== null && !delimiter) invalid("delimiter", "Choose comma, semicolon or tab.");
+  const sheet = form.get("sheet");
   return {
     name: file.name,
     bytes: new Uint8Array(await file.arrayBuffer()),
     charset: (charset ?? "UTF-8") as Charset,
     ...(delimiter ? { delimiter } : {}),
+    ...(typeof sheet === "string" ? { sheet } : {}),
   };
 }
 
@@ -136,26 +140,37 @@ function strings(value: unknown, key: string): string[] {
 function decodeSettings(value: unknown): ImportSettings {
   const body = onlyKeys(object(value, "settings"), [
     ...["mode", "matchField", "ignoreEmptyOnUpdate", "assignmentRuleId", "mapping", "defaults"],
+    "triggerAutomation",
   ]);
   if (body.mode !== "add" && body.mode !== "update" && body.mode !== "both") invalid("mode");
-  if (body.matchField !== undefined && typeof body.matchField !== "string") invalid("matchField");
+  if (body.matchField != null && typeof body.matchField !== "string") invalid("matchField");
+  if (body.triggerAutomation !== undefined && typeof body.triggerAutomation !== "boolean")
+    invalid("triggerAutomation");
   if (typeof body.ignoreEmptyOnUpdate !== "boolean") invalid("ignoreEmptyOnUpdate");
   if (body.assignmentRuleId !== undefined && typeof body.assignmentRuleId !== "string")
     invalid("assignmentRuleId");
   if (!Array.isArray(body.mapping)) invalid("mapping");
   if (!Array.isArray(body.defaults)) invalid("defaults");
   const mapping = (body.mapping as unknown[]).map((item) => {
-    const entry = onlyKeys(object(item, "mapping"), ["column", "field", "replaceEmptyWith"]);
+    const entry = onlyKeys(object(item, "mapping"), [
+      "column",
+      "field",
+      "replaceEmptyWith",
+      "format",
+    ]);
     if (!Number.isSafeInteger(entry.column) || (entry.column as number) < 0) invalid("mapping");
     if (entry.field !== null && typeof entry.field !== "string") invalid("mapping");
     if (entry.replaceEmptyWith !== undefined && typeof entry.replaceEmptyWith !== "string")
       invalid("mapping");
+    // Whether it fits the field is checked with the mapping.
+    if (entry.format !== undefined && typeof entry.format !== "string") invalid("mapping");
     return {
       column: entry.column as number,
       field: entry.field as string | null,
       ...(entry.replaceEmptyWith === undefined
         ? {}
         : { replaceEmptyWith: entry.replaceEmptyWith as string }),
+      ...(entry.format === undefined ? {} : { format: entry.format as ColumnFormat }),
     };
   });
   const defaults = (body.defaults as unknown[]).map((item) => {
@@ -165,11 +180,14 @@ function decodeSettings(value: unknown): ImportSettings {
   });
   return {
     mode: body.mode as ImportSettings["mode"],
-    ...(body.matchField === undefined ? {} : { matchField: body.matchField as string }),
+    ...(body.matchField === undefined ? {} : { matchField: body.matchField as string | null }),
     ignoreEmptyOnUpdate: body.ignoreEmptyOnUpdate as boolean,
     mapping,
     defaults,
     ...(body.assignmentRuleId ? { assignmentRuleId: body.assignmentRuleId as string } : {}),
+    ...(body.triggerAutomation === undefined
+      ? {}
+      : { triggerAutomation: body.triggerAutomation as boolean }),
   };
 }
 
@@ -218,16 +236,20 @@ export function csvDownload(file: {
   fileName: string;
   body: string | ReadableStream<Uint8Array>;
 }): Response {
-  const name = safeFileName(file.fileName);
+  return attachment(file.fileName, "text/csv; charset=utf-8", withBom(file.body));
+}
+
+function attachment(fileName: string, type: string, body: BodyInit): Response {
+  const name = safeFileName(fileName);
   const ascii = name.replace(/[^\x20-\x7e]/g, "_");
   const encoded = encodeURIComponent(name).replace(
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return new Response(withBom(file.body), {
+  return new Response(body, {
     status: 200,
     headers: {
-      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Type": type,
       "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store",
@@ -274,7 +296,10 @@ export const transferOperations = {
     method: "GET",
     path: "/crm/v2.2/{module}/actions/import_sample",
     async run(service, input) {
-      return csvDownload(await service.sampleCsv(input.ctx, moduleOf(input)));
+      if (input.query.format !== "xlsx")
+        return csvDownload(await service.sampleCsv(input.ctx, moduleOf(input)));
+      const { fileName, body } = await service.sampleXlsx(input.ctx, moduleOf(input));
+      return attachment(fileName, XLSX_MIME, new Uint8Array(body));
     },
   },
   listImports: {
@@ -286,6 +311,11 @@ export const transferOperations = {
     method: "GET",
     path: "/crm/v9/settings/imports/{importId}",
     run: (service, input) => service.getImport(input.ctx, idOf(input, "importId")),
+  },
+  refusedRows: {
+    method: "GET",
+    path: "/crm/v9/settings/imports/{importId}/refused",
+    run: (service, input) => service.refusedRows(input.ctx, idOf(input, "importId")),
   },
   undoImport: {
     method: "POST",

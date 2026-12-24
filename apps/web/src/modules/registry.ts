@@ -18,6 +18,7 @@ import {
 } from "./partners/definition";
 import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsScreenDefinition } from "./products/definition";
+import { projectsScreenDefinition } from "./projects/definition";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesScreenDefinition } from "./quotes/definition";
 import { salesOrdersScreenDefinition } from "./sales-orders/definition";
@@ -48,6 +49,7 @@ export const MODULE_LATER_KEYS: Readonly<Record<string, ModuleKey>> = {
   Partner_Companies: "P2",
   Partner_Contacts: "P2",
   Deal_Registrations: "P2",
+  Projects: "P2",
   Quotes: "P2",
   Sales_Orders: "P2",
   Purchase_Orders: "P2",
@@ -86,6 +88,7 @@ export function getModuleScreens(): readonly ModuleScreenDefinition[] {
       partnerCompaniesScreenDefinition(),
       partnerContactsScreenDefinition(),
       dealRegistrationsScreenDefinition(),
+      projectsScreenDefinition(),
     ];
   }
   return cachedModuleScreens;

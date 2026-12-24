@@ -340,7 +340,7 @@ export const tasksRecordServiceContractModule: RecordServiceContractModuleDefini
   apiName: "Tasks",
   singularLabel: "Task",
   pluralLabel: "Tasks",
-  expectedFieldCount: 20,
+  expectedFieldCount: 24,
   buildMinimalValidInput: (extra = {}) => ({ Subject: "Contract Task", ...extra }),
   systemFields: leadsSystemFields,
   filterMarker: {
@@ -842,6 +842,30 @@ export const dealRegistrationsRecordServiceContractModule = partnerModule({
     ["Status", "Approved"],
   ],
 });
+
+export const projectsRecordServiceContractModule: RecordServiceContractModuleDefinition = {
+  apiName: "Projects",
+  singularLabel: "Project",
+  pluralLabel: "Projects",
+  expectedFieldCount: 22,
+  buildMinimalValidInput: (extra = {}) => ({ Project_Name: "Example project", ...extra }),
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: "Project_Name",
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Description",
+  optional: { massUpdateScenario: { field: "Description", value: "Mass Updated" } },
+  sortFields: ["Project_Name", "Status"],
+  expectedUniqueFields: [],
+  typeValidationCases: [
+    ["Project_Name", 1],
+    ["Locked__s", "true"],
+    ["Budget", "much"],
+  ],
+};
 
 let bookedDays = 0;
 /** Eleven in Istanbul on the next working day not used yet: one member is never booked twice. */

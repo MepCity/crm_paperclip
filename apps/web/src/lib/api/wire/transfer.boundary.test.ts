@@ -32,6 +32,7 @@ describe("transfer browser boundary", () => {
       "Partner_Companies",
       "Partner_Contacts",
       "Deal_Registrations",
+      "Projects",
     ]);
     expect(transferOperations.runImport.path).toBe("/crm/v2.2/{module}/actions/import");
   });

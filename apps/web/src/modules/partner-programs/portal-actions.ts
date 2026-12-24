@@ -11,11 +11,6 @@ import { getPartnerPortalAdmin, stagingPortalLink } from "@/server/portals";
 
 export type PartnerUserAction = "reinvite" | "reset" | "disable" | "enable";
 
-const managed = <T>(orgSlug: string, work: (ctx: OrgContext) => Promise<T>): Promise<Result<T>> =>
-  answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "managePartners" });
-    return work(ctx);
-  });
 const noted = (ctx: OrgContext, targetId: string, targetName: string) =>
   noteSettings(ctx, { area: "partner_programs", action: "updated", targetId, targetName });
 
@@ -24,7 +19,8 @@ export async function savePortalByTier(
   programId: string,
   byTier: boolean,
 ): Promise<Result<void>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "managePartners" });
     await noted(ctx, programId, await partnerPortal().setByTier(ctx, programId, byTier));
   });
 }
@@ -35,7 +31,8 @@ export async function savePortalGroup(
   tierId: string | null,
   modules: PortalModules,
 ): Promise<Result<void>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "managePartners" });
     await noted(ctx, programId, await partnerPortal().saveGroup(ctx, programId, tierId, modules));
   });
 }
@@ -45,7 +42,8 @@ export async function invitePartner(
   programId: string,
   contactId: string,
 ): Promise<Result<string>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "managePartners" });
     const { contacts } = await partnerPortal().view(ctx, programId);
     if (!contacts.some((one) => one.id === contactId)) throw new NotFoundError();
     return (await getPartnerPortalAdmin().invite(ctx, { contactId })).id;
@@ -57,7 +55,8 @@ export async function partnerUserAction(
   id: string,
   action: PartnerUserAction,
 ): Promise<Result<void>> {
-  return managed(orgSlug, async (ctx) => {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "managePartners" });
     const admin = getPartnerPortalAdmin();
     if (action === "reinvite") await admin.reinvite(ctx, id);
     else if (action === "reset") await admin.sendReset(ctx, id);
@@ -69,8 +68,8 @@ export async function partnerUserAction(
 
 /** The link in the last mail, while no mail leaves this server; null once mails are sent. */
 export async function partnerLink(orgSlug: string, id: string): Promise<Result<string | null>> {
-  return managed(
-    orgSlug,
-    async (ctx) => (await stagingPortalLink(ctx, id, "Partner_Contacts"))?.link ?? null,
-  );
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "managePartners" });
+    return (await stagingPortalLink(ctx, id, "Partner_Contacts"))?.link ?? null;
+  });
 }

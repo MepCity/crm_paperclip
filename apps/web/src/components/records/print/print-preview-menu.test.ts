@@ -44,5 +44,6 @@ test("module support matches the board decision", () => {
     "Partner_Companies",
     "Partner_Contacts",
     "Deal_Registrations",
+    "Projects",
   ]);
 });

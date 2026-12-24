@@ -1,5 +1,13 @@
-import type { ModuleMetadata } from "../../contract";
+import type { FieldDefinition, ModuleMetadata } from "../../contract";
 import { PARTNER_COMPANIES } from "../../partners";
+import {
+  MILESTONES,
+  PROJECTS,
+  TASK_DEPENDS,
+  TASK_MILESTONE,
+  TASK_ORDER,
+  TASK_START,
+} from "../../projects";
 import { tasksPicklists } from "./picklists";
 import relatedTargets from "./related-targets.json";
 /** Sanitized export definition.
@@ -401,10 +409,46 @@ export const tasksWhatTargets = relatedTargets
   .filter((row) => row.module === "Tasks" && row.href === `${row.sourceModule}/{ENTITYID}/Tasks`)
   .map((row) => row.sourceModule)
   .filter((module) => !tasksWhoTargets.some((target) => target === module))
-  .concat(PARTNER_COMPANIES);
+  .concat(PARTNER_COMPANIES, PROJECTS);
+/** Not in the export: the place of a task in one of our projects (ADR 0044). */
+const projectField = (
+  apiName: string,
+  label: string,
+  dataType: FieldDefinition["dataType"],
+  extra: Partial<FieldDefinition>,
+  shown = true,
+): FieldDefinition => ({
+  apiName,
+  label,
+  dataType,
+  required: false,
+  readOnly: false,
+  unique: false,
+  massUpdate: false,
+  views: { view: shown, create: shown, edit: shown, quickCreate: false },
+  ...extra,
+});
+const projectFields: readonly FieldDefinition[] = [
+  projectField(TASK_START, "Start Date", "date", { maxLength: 20 }),
+  projectField(TASK_MILESTONE, "Milestone", "lookup", {
+    maxLength: 120,
+    lookup: { module: MILESTONES },
+  }),
+  projectField(TASK_DEPENDS, "Depends On", "text", { acceptsJsonArray: true }, false),
+  projectField(TASK_ORDER, "Order", "integer", { maxLength: 9 }, false),
+];
 export const tasksMetadata: ModuleMetadata = {
   ...tasksMetadataSource,
-  fields: tasksMetadataSource.fields.map((field) => ({
+  layout: [
+    ...tasksMetadataSource.layout,
+    {
+      label: "Project Information",
+      columnCount: 1,
+      columns: [[TASK_START, TASK_MILESTONE]],
+      fields: [TASK_START, TASK_MILESTONE],
+    },
+  ],
+  fields: [...tasksMetadataSource.fields, ...projectFields].map((field) => ({
     ...field,
     ...(field.dataType === "picklist" ? { picklist: tasksPicklists[field.apiName] } : {}),
     ...(field.apiName === "Who_Id"

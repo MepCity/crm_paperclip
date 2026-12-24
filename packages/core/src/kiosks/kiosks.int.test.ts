@@ -13,6 +13,14 @@ import {
   testSetup,
   testTransition,
 } from "../blueprints/testing";
+import {
+  complianceSettings,
+  saveComplianceSettings,
+  saveHealthSettings,
+  setStopped,
+} from "../compliance";
+import { NO_HEALTH } from "../compliance/model";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService, createFixtureTagService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
@@ -562,6 +570,48 @@ describe("failures", () => {
       url: off.url,
       payload: expect.objectContaining({ "input.i1": "x" }),
     });
+  });
+
+  it("sends no health data and nothing of a locked record", async () => {
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`INSERT INTO automation_settings (organization_id, webhooks_enabled, updated_by)
+        VALUES (${ctx.orgId}, true, ${ctx.userId})`),
+    );
+    await addTestFields(ctx, "Leads", [
+      { ...fieldBase, apiName: "Pulse", label: "Pulse", dataType: "integer", health: true },
+    ]);
+    const { id: recordId } = await lead(ctx.userId, { Pulse: 61_006_100 });
+    const values = ["current.Company", "current.Pulse"];
+    const send = async (tail: KioskAction = { ...off, values }) =>
+      go(
+        (
+          await open(kiosk(screen("s1", "a1"), act("a1", tail)), {
+            module: "Leads",
+            recordId,
+          })
+        ).run,
+      );
+    const sent = () => (webhook.mock.lastCall as unknown as [{ payload: unknown }])[0].payload;
+    expect(await send()).toMatchObject({ status: "finished" });
+    expect(sent()).toMatchObject({ "current.Company": "Kaya Ltd", "current.Pulse": 61_006_100 });
+
+    const { revision: _, ...none } = NO_HEALTH;
+    await saveHealthSettings(ctx, { ...none, enabled: true, thirdParty: true }, 0);
+    await send();
+    const address = "https://site.example.test/?p=${current.Pulse}";
+    const linked = await send({ kind: "open_link", label: "x", url: address });
+    expect(JSON.stringify([webhook.mock.calls.slice(1), linked])).not.toContain("61006100");
+
+    const { revision, ...compliance } = await complianceSettings(ctx);
+    await saveComplianceSettings(
+      ctx,
+      { ...compliance, enabled: true, modules: ["Leads"] },
+      revision,
+    );
+    await setStopped(ctx, "Leads", recordId, true);
+    webhook.mockClear();
+    await send({ ...off, values: ["current.Company"] });
+    expect(JSON.stringify(webhook.mock.calls)).not.toContain("Kaya");
   });
 
   it("says which field is gone", async () => {

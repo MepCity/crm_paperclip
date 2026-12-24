@@ -33,8 +33,8 @@ const as =
     );
     return { status: response.status, body: await response.json().catch(() => null) };
   };
-const projects = (profiles: readonly { id: string }[] = []) => ({
-  modules: [{ singular_label: "Project", plural_label: "Projects", profiles }],
+const sites = (profiles: readonly { id: string }[] = []) => ({
+  modules: [{ singular_label: "Site", plural_label: "Sites", profiles }],
 });
 
 describe("settings/modules", () => {
@@ -47,14 +47,14 @@ describe("settings/modules", () => {
     const members = as(member.headers, ctx.orgSlug);
     const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
 
-    expect((await members(modules.POST, "POST", {}, projects())).status).toBe(403);
-    const made = await ours(modules.POST, "POST", {}, projects([{ id: standard?.id ?? "" }]));
+    expect((await members(modules.POST, "POST", {}, sites())).status).toBe(403);
+    const made = await ours(modules.POST, "POST", {}, sites([{ id: standard?.id ?? "" }]));
     expect(made).toMatchObject({
       status: 200,
       body: { modules: [{ api_name: "CustomModule1", visible: true }] },
     });
     const name = { module: "CustomModule1" };
-    expect((await ours(modules.POST, "POST", {}, projects())).status).toBeGreaterThanOrEqual(400);
+    expect((await ours(modules.POST, "POST", {}, sites())).status).toBeGreaterThanOrEqual(400);
     expect((await members(modules.GET, "GET")).body.modules).toHaveLength(1);
     expect((await theirs(modules.GET, "GET")).body.modules).toEqual([]);
 
@@ -92,7 +92,7 @@ describe("settings/modules", () => {
       body: { message: expect.stringContaining("plural_label") },
     });
     expect((await ours(modules.GET, "GET")).body.modules).toMatchObject([
-      { plural_label: "Projects", visible: false },
+      { plural_label: "Sites", visible: false },
     ]);
 
     expect((await members(module.DELETE, "DELETE", name)).status).toBe(403);

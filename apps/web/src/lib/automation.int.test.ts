@@ -111,6 +111,29 @@ describe("automation on every way in", () => {
     expect(await getAutomationRules().runs(ctx, rule.id)).toHaveLength(4);
   });
 
+  it("starts no rule for records an import brings in quietly", async () => {
+    const { ctx, workflow } = await setup();
+    const rule = await workflow();
+    const transfer = getTransferService();
+    const upload = await transfer.previewImport(ctx, "Leads", {
+      name: "leads.csv",
+      charset: "UTF-8",
+      bytes: new TextEncoder().encode("Last Name,Company\nQuiet1,Mep\nQuiet2,Mep\n"),
+    });
+    await transfer.runImport(ctx, "Leads", upload.uploadId, {
+      mode: "add",
+      ignoreEmptyOnUpdate: false,
+      mapping: upload.suggestedMapping,
+      defaults: [],
+      triggerAutomation: false,
+    });
+    await getAutomation().idle();
+    const leads = await leadsNamed(ctx, "Quiet");
+    expect(leads).toHaveLength(2);
+    expect(leads.some(({ fields }) => fields.Description === "by rule")).toBe(false);
+    expect(await getAutomationRules().runs(ctx, rule.id)).toEqual([]);
+  });
+
   it("imports past an assignment threshold but reports the rows", async () => {
     const { ctx, people, assignment } = await setup();
     await limitToOne(ctx, people);

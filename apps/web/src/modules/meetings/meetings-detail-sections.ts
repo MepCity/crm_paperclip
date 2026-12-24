@@ -49,6 +49,7 @@ const KNOWN_MODULE_SINGULAR_LABELS: Readonly<Record<string, string>> = {
   Partner_Companies: "Partner Company",
   Partner_Contacts: "Partner Contact",
   Deal_Registrations: "Deal Registration",
+  Projects: "Project",
   Quotes: "Quote",
   Sales_Orders: "Sales Order",
   Purchase_Orders: "Purchase Order",

@@ -24,6 +24,7 @@ export const ATTACHMENT_CARD_MODULES = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
   "Products",
   "Tasks",
   "Events",

@@ -24,6 +24,7 @@ export function notesCardBody(
     | "Partner_Companies"
     | "Partner_Contacts"
     | "Deal_Registrations"
+    | "Projects"
     | "Products"
     | "Tasks"
     | "Events"

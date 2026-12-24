@@ -25,6 +25,7 @@ export const AUTOMATION_MODULES = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
   "Campaigns",
   "Cases",
   "Solutions",
@@ -48,6 +49,7 @@ const TASK_PARENT_FIELD: Readonly<Record<string, "Who_Id" | "What_Id">> = {
   Invoices: "What_Id",
   Vendors: "What_Id",
   Partner_Companies: "What_Id",
+  Projects: "What_Id",
   Campaigns: "What_Id",
   Cases: "What_Id",
   Solutions: "What_Id",
@@ -338,6 +340,7 @@ export type RunStatus = "scheduled" | "pending" | "done" | "failed" | "not_sent"
 export type RunReason =
   | "no_mail_account"
   | "delivery_off"
+  | "processing_stopped"
   | "blocked_address"
   | "approval_lock"
   | "record_gone"

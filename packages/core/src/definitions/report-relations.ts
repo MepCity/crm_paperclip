@@ -23,6 +23,7 @@ export const REPORT_MODULES = [
   "Partner_Companies",
   "Partner_Contacts",
   "Deal_Registrations",
+  "Projects",
   "Campaigns",
   "Cases",
   "Solutions",
@@ -36,6 +37,8 @@ export const REPORT_MODULES = [
 export const REPORT_JOIN_LINKS: Readonly<Record<string, readonly string[]>> = {
   Campaign_Members: ["Campaign", "Lead", "Contact"],
   Contact_Roles: ["Deal", "Contact"],
+  Project_Milestones: ["Project"],
+  Project_Time_Logs: ["Project", "Task"],
 };
 const RELATED_MODULES: readonly string[] = [...REPORT_MODULES, ...Object.keys(REPORT_JOIN_LINKS)];
 export const isRelatedReportModule = (module: string) =>

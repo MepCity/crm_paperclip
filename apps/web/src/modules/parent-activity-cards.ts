@@ -19,6 +19,7 @@ export function parentActivitiesBody(
     | "Purchase_Orders"
     | "Vendors"
     | "Partner_Companies"
+    | "Projects"
     | MadeModuleName,
   variant: "open" | "closed",
 ): NonNullable<RelatedListDefinition["renderBody"]> {

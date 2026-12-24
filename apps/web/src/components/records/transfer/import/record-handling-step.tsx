@@ -6,15 +6,21 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import type { ImportMode, ImportPreview } from "./types";
 
 const NO_RULE = "none";
+const NO_CHECK = "$none";
 
 export interface RecordHandlingStepProps {
   moduleLabel: string;
   preview: ImportPreview;
   mode: ImportMode;
   matchField: string;
+  /** What makes a new row a repeated one; null when nothing is looked for. */
+  skipField: string | null;
+  automation: boolean;
   ignoreEmptyOnUpdate: boolean;
   onModeChange(mode: ImportMode): void;
   onMatchFieldChange(field: string): void;
+  onSkipFieldChange(field: string | null): void;
+  onAutomationChange(value: boolean): void;
   onIgnoreEmptyChange(value: boolean): void;
   assignmentRuleId?: string;
   onAssignmentRuleChange?(id: string | undefined): void;
@@ -54,7 +60,21 @@ export function RecordHandlingStep(props: RecordHandlingStepProps) {
             onChange={props.onIgnoreEmptyChange}
           />
         </>
-      ) : null}
+      ) : (
+        <Select
+          label={t("records.transfer.skipBy")}
+          items={[
+            ...preview.matchFields.map((f) => ({ id: f.field, name: f.label })),
+            { id: NO_CHECK, name: t("records.transfer.skipNone") },
+          ]}
+          selectedKey={props.skipField ?? NO_CHECK}
+          onSelectionChange={(key) =>
+            props.onSkipFieldChange(key === NO_CHECK ? null : String(key))
+          }
+        >
+          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+        </Select>
+      )}
       {mode !== "update" && preview.assignmentRules?.length ? (
         <Select
           label={t("automation.importLabel")}
@@ -67,6 +87,11 @@ export function RecordHandlingStep(props: RecordHandlingStepProps) {
           {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
         </Select>
       ) : null}
+      <Checkbox
+        label={t("records.transfer.automation")}
+        isSelected={props.automation}
+        onChange={props.onAutomationChange}
+      />
     </div>
   );
 }

@@ -207,7 +207,8 @@
     "lead": "Müşteri Adayı",
     "contact": "Kişi",
     "deal": "Satış Fırsatı",
-    "campaign": "Kampanya"
+    "campaign": "Kampanya",
+    "projects": "Projeler"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -274,6 +275,7 @@
     "required": "Zorunlu",
     "readOnly": "Salt okunur",
     "unique": "Yinelenen değerlere izin verme",
+    "health": "Kişisel sağlık verisi",
     "quickCreate": "Hızlı oluşturmada göster",
     "maxLength": "En fazla karakter sayısı",
     "decimals": "Ondalık basamak",

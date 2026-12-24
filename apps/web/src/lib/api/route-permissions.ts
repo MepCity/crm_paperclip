@@ -59,6 +59,11 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "GET /crm/v2.2/{module}/{recordId}/booking_times": record("view"),
   "GET /crm/v2.2/{module}/{recordId}/pending_appointments": record("edit"),
   "POST /crm/v2.2/{module}/{recordId}/actions/retire": record("edit"),
+  // The record service leaves the rights on modules to the routes, and a plan is made of tasks.
+  "POST /crm/v2.2/{module}/actions/from_template": {
+    allOf: [record("create"), { module: "Tasks", action: "create" }],
+  },
+  "POST /crm/v2.2/{module}/{recordId}/actions/save_as_template": record("create"),
   "GET /crm/v2.2/org/taxes": { memberOnly: "Tax rates are read by every form with lines." },
   "PUT /crm/v2.2/org/taxes": { admin: "manageCurrencies" },
   "GET /crm/v2.2/settings/modules/{module}": {
@@ -126,6 +131,9 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   },
   "GET /crm/v9/settings/imports/{importId}": {
     memberOnly: "Import detail; the service scopes it to the actor.",
+  },
+  "GET /crm/v9/settings/imports/{importId}/refused": {
+    memberOnly: "Rows an import did not take; the service scopes it to the actor.",
   },
   "POST /crm/v9/settings/imports/{importId}/actions/undo": {
     memberOnly: "Undo of the actor's own import; the service checks ownership.",

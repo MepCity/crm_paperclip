@@ -25,6 +25,7 @@ const RELATED_COLUMNS = {
   Leads: ["Full_Name", "Company", "Email", "Lead_Status", "Owner"],
   Partner_Contacts: ["Full_Name", "Email", "Phone", "Title", "Owner"],
   Deal_Registrations: ["Registration_Name", "Customer_Company", "Status", "Amount", "Owner"],
+  Projects: ["Project_Name", "Status", "Progress", "Start_Date", "End_Date", "Owner"],
   Products: ["Product_Name", "Product_Code", "Unit_Price", "Product_Active", "Owner"],
 } as const satisfies Partial<Record<string, readonly string[]>>;
 type ListedModule = keyof typeof RELATED_COLUMNS;
@@ -39,6 +40,7 @@ const TITLES: Record<ListedModule, string> = {
   Leads: lists.leads,
   Partner_Contacts: lists.partnerContacts,
   Deal_Registrations: lists.dealRegistrations,
+  Projects: lists.projects,
   Products: lists.products,
 };
 
@@ -102,6 +104,7 @@ type InventoryModule =
   | "Partner_Companies"
   | "Partner_Contacts"
   | "Deal_Registrations"
+  | "Projects"
   | MadeModuleName;
 
 export const notesList = (module: InventoryModule): RelatedListDefinition => ({
