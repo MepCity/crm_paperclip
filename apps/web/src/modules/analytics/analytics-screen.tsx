@@ -2,6 +2,7 @@
 
 import type { DashboardInput, DashboardPeriod } from "@crm/core/dashboards/types";
 import type { DefinitionResult } from "@crm/core/definitions";
+import type { Criteria } from "@crm/core/records";
 import { compareText } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,12 +14,13 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { download, type ExportFormat, exportFile } from "@/modules/reports/present";
 import { relativeUpdate } from "@/modules/reports/updated";
 import { ComponentGrid } from "./component-grid";
 import { DashboardEditor, type EditorContext, errorKey, toInput } from "./dashboard-editor";
 import { dashboardRows } from "./export";
-import { dashboardTitle } from "./labels";
+import { componentTitle, dashboardTitle } from "./labels";
 import { dashboardPath, recordsPath } from "./paths";
 import { PeriodSelect } from "./period-select";
 import type {
@@ -30,8 +32,10 @@ import type {
   DashboardView,
 } from "./port";
 import { ORG_OVERVIEW_ID } from "./ready-made";
+import { ReorderDialog } from "./reorder-dialog";
 import { SettingsDialog } from "./settings-dialog";
 import { useComponentForms } from "./use-component-forms";
+import { WideFilterBar, WideFilterDialog } from "./wide-filter";
 
 const CATEGORIES = ["all", "favorites", "mine", "shared", "public", "others"] as const;
 type Category = (typeof CATEGORIES)[number];
@@ -59,6 +63,7 @@ export function AnalyticsScreen({
   userId,
   items,
   view: initialView,
+  savedFilter = null,
   editor,
   canExport,
   actions,
@@ -67,6 +72,8 @@ export function AnalyticsScreen({
   userId: string;
   items: readonly DashboardListItem[];
   view: DashboardView;
+  /** What this person keeps the dashboard narrowed by. */
+  savedFilter?: Criteria | null;
   /** Null: this person may only look at dashboards. */
   editor: EditorContext | null;
   canExport: boolean;
@@ -83,7 +90,9 @@ export function AnalyticsScreen({
   const [now, setNow] = useState(0);
   const [category, setCategory] = useState<Category>("all");
   const [mode, setMode] = useState<"view" | "create" | "edit">("view");
-  const [dialog, setDialog] = useState<"settings" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<
+    "settings" | "delete" | "reorder" | "filter" | "deleteFilter" | null
+  >(null);
   const [busy, setBusy] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const stored = items.find((row) => row.id === view.id);
@@ -92,11 +101,18 @@ export function AnalyticsScreen({
   const readyMade = view.id === ORG_OVERVIEW_ID;
   const name = dashboardTitle(view, t);
   const canEdit = editor !== null && (stored?.canEdit ?? false);
+  const screen = useFullScreen();
 
   /** Newest request per component; an older answer never replaces a newer one. */
   const requests = useRef(new Map<string, number>());
   /** What this person narrowed components by; nobody else sees it. */
   const [filters, setFilters] = useState<ComponentFilters>({});
+  /** The same for the dashboard as a whole; the reference is what the next load asks. */
+  const [wide, setWide] = useState(savedFilter);
+  const askedWide = useRef(savedFilter);
+  const [unfiltered, setUnfiltered] = useState<readonly string[]>([]);
+  const [filterOpen, setFilterOpen] = useState(savedFilter !== null);
+  const [kept, setKept] = useState(false);
   const load = useCallback(
     async (
       ids: readonly string[],
@@ -111,7 +127,9 @@ export function AnalyticsScreen({
           return [id, next];
         }),
       );
-      const answer = await actions.run(initialView.id, chosen, only, narrowed).catch(() => null);
+      const answer = await actions
+        .run(initialView.id, chosen, only, narrowed, askedWide.current)
+        .catch(() => null);
       const found = new Map(
         answer?.ok ? answer.value.results.map((result) => [result.id, result]) : [],
       );
@@ -126,6 +144,11 @@ export function AnalyticsScreen({
         ),
       }));
       if (answer?.ok) {
+        const missed = answer.value.unfiltered ?? [];
+        setUnfiltered((before) => [
+          ...before.filter((id) => !current.includes(id)),
+          ...missed.filter((id) => current.includes(id)),
+        ]);
         setUpdatedAt(answer.value.updatedAt);
         setNow(Date.now());
       }
@@ -139,6 +162,12 @@ export function AnalyticsScreen({
       undefined,
       filters,
     );
+  const narrow = (criteria: Criteria | null) => {
+    setKept(false);
+    askedWide.current = criteria;
+    setWide(criteria);
+    if (view.components.length) void loadAll();
+  };
   const filter = (id: string, value: ComponentFilterValue | null) => {
     const { [id]: _, ...others } = filters;
     const next = value ? { ...others, [id]: value } : others;
@@ -190,6 +219,7 @@ export function AnalyticsScreen({
         return;
       }
       saved.current = outcome.value;
+      if ("filter" in patch && askedWide.current) narrow(null);
       if (reload.length)
         await load(reload, period, reload.length === 1 ? reload[0] : undefined, narrowed);
       if (patch.name !== undefined || patch.access !== undefined) router.refresh();
@@ -220,7 +250,7 @@ export function AnalyticsScreen({
 
   const save = (fileFormat: ExportFormat) =>
     perform(
-      () => actions.export(view.id, period, filters),
+      () => actions.export(view.id, period, filters, wide),
       (run) =>
         download(
           exportFile(
@@ -249,6 +279,9 @@ export function AnalyticsScreen({
           setPeriod(dashboard.period);
           setResults({});
           setFilters({});
+          setFilterOpen(false);
+          askedWide.current = null;
+          setWide(null);
           setMode("view");
           void load(
             dashboard.components.map(({ id }) => id),
@@ -267,7 +300,7 @@ export function AnalyticsScreen({
   return (
     <section
       aria-label={t("modules.analytics.analytics")}
-      className="min-h-full bg-bg p-4 text-md text-text"
+      className={`min-h-full bg-bg p-4 text-md text-text ${screen.on ? FULL_SCREEN_CLASS : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 print:hidden">
         <div className="flex flex-wrap items-center gap-3">
@@ -355,6 +388,16 @@ export function AnalyticsScreen({
               if (view.components.length) void loadAll(next);
             }}
           />
+          {view.filter && (
+            <Button
+              variant="icon"
+              aria-expanded={filterOpen}
+              aria-label={t(wide ? "dashboards.wide.active" : "dashboards.wide.open")}
+              onPress={() => setFilterOpen(!filterOpen)}
+            >
+              <Icons.filter className={`size-4 ${wide ? "text-primary" : ""}`} aria-hidden />
+            </Button>
+          )}
           {canEdit && !samePeriod && (
             <Button variant="secondary" size="compact" onPress={() => change({ period })}>
               {t("dashboards.savePeriod")}
@@ -370,7 +413,12 @@ export function AnalyticsScreen({
           >
             <Icons.refresh className="size-4" aria-hidden />
           </Button>
-          {canEdit && (
+          {screen.on && (
+            <Button variant="secondary" size="toolbar" onPress={screen.leave}>
+              {t("dashboards.leaveFullScreen")}
+            </Button>
+          )}
+          {canEdit && !screen.on && (
             <Button
               variant="recordSecondary"
               size="toolbar"
@@ -380,7 +428,7 @@ export function AnalyticsScreen({
               {t("modules.analytics.addComponent")}
             </Button>
           )}
-          {editor && (
+          {editor && !screen.on && (
             <Button variant="recordPrimary" size="toolbar" onPress={() => setMode("create")}>
               {t("modules.analytics.createDashboard")}
             </Button>
@@ -394,6 +442,24 @@ export function AnalyticsScreen({
               <Icons.ellipsis className="size-4" aria-hidden />
             </Button>
             <Menu>
+              {!screen.on && (
+                <MenuItem onAction={screen.enter}>{t("dashboards.fullScreen")}</MenuItem>
+              )}
+              {canEdit && view.components.length > 1 && (
+                <MenuItem onAction={() => setDialog("reorder")}>
+                  {t("dashboards.reorder.open")}
+                </MenuItem>
+              )}
+              {canEdit && (
+                <MenuItem onAction={() => setDialog("filter")}>
+                  {t(view.filter ? "dashboards.wide.edit" : "dashboards.wide.add")}
+                </MenuItem>
+              )}
+              {canEdit && view.filter && (
+                <MenuItem onAction={() => setDialog("deleteFilter")}>
+                  {t("dashboards.wide.delete")}
+                </MenuItem>
+              )}
               {canEdit && (
                 <MenuItem
                   onAction={() => {
@@ -455,6 +521,35 @@ export function AnalyticsScreen({
           {t(errorKey(errorCode))}
         </p>
       )}
+      {view.filter && filterOpen && (
+        <WideFilterBar
+          // Conditions on fields the filter no longer offers must not stay in the form.
+          key={JSON.stringify(view.filter)}
+          value={wide}
+          // A filter just made is offered once it is stored.
+          offerOf={() => queue.current.then(() => actions.wideFilterFields(view.id))}
+          onApply={(criteria) => {
+            narrow(criteria);
+            if (!criteria)
+              void perform(
+                () => actions.saveWideFilter(view.id, null),
+                () => {},
+              );
+          }}
+          onKeep={(criteria) => {
+            narrow(criteria);
+            void perform(
+              () => actions.saveWideFilter(view.id, criteria),
+              () => setKept(true),
+            );
+          }}
+        />
+      )}
+      {kept && (
+        <p role="status" className="pb-3 text-text-muted print:hidden">
+          {t("dashboards.wide.kept")}
+        </p>
+      )}
       {view.description && <p className="pb-3 text-text-muted">{view.description}</p>}
       {view.components.length ? (
         <>
@@ -491,6 +586,7 @@ export function AnalyticsScreen({
                   }
                 : {}),
             }}
+            wide={wide ? { criteria: wide, unfiltered } : undefined}
             recordsHref={(request) => recordsPath(orgSlug, view.id, request)}
             onRefresh={(id) => void load([id], period, id, filters)}
             editing={
@@ -529,6 +625,43 @@ export function AnalyticsScreen({
           }}
         />
       )}
+      {dialog === "reorder" && (
+        <ReorderDialog
+          items={view.components}
+          titleOf={({ title }) => componentTitle(title, readyMade, t)}
+          onCancel={() => setDialog(null)}
+          onSave={(components) => {
+            setDialog(null);
+            change({ components });
+          }}
+        />
+      )}
+      {dialog === "filter" && (
+        <WideFilterDialog
+          initial={view.filter}
+          modules={editor?.modules ?? []}
+          fieldsOf={actions.fields}
+          onCancel={() => setDialog(null)}
+          onSave={(definition) => {
+            setDialog(null);
+            setFilterOpen(true);
+            change({ filter: definition });
+          }}
+        />
+      )}
+      <ConfirmDialog
+        isOpen={dialog === "deleteFilter"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title={t("dashboards.wide.deleteTitle")}
+        message={t("dashboards.wide.deleteText")}
+        confirmLabel={t("dashboards.card.delete")}
+        cancelLabel={t("common.actions.cancel")}
+        tone="danger"
+        onConfirm={() => {
+          setDialog(null);
+          change({ filter: undefined });
+        }}
+      />
       <ConfirmDialog
         isOpen={dialog === "delete"}
         onOpenChange={(open) => !open && setDialog(null)}

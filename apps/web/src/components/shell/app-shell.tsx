@@ -267,6 +267,7 @@ export function AppShell({
         <footer
           role="contentinfo"
           aria-label={t("shell.utilities")}
+          data-page-chrome=""
           className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
           data-shell-utilities
         >

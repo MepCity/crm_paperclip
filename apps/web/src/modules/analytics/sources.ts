@@ -35,7 +35,9 @@ export function withCriteria(
 }
 
 /** Every set of records a component reads. */
-const queriesOf = (item: DashboardComponent): Pick<DashboardQuery, "module" | "measure">[] => [
+export const queriesOf = (
+  item: DashboardComponent,
+): Pick<DashboardQuery, "module" | "measure">[] => [
   item,
   ...item.rows,
   ...(item.ratio ? [item.ratio] : []),

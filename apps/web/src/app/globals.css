@@ -161,3 +161,8 @@ body:has([data-link-pending])::before {
     transform: scaleX(0.9);
   }
 }
+
+/* A page shown alone (`useFullScreen`): what floats above it goes too. */
+[data-full-screen] [data-page-chrome] {
+  display: none;
+}

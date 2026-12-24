@@ -9,6 +9,7 @@ import type {
 import type { DefinitionResult } from "@crm/core/definitions";
 import { reportModules } from "@crm/core/definitions/report-relations";
 import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
+import { type Criteria, criteriaRows } from "@crm/core/records";
 import { recordFieldChanges } from "@crm/core/records/field-changes";
 import { compareText } from "@crm/core/text";
 import { permissionAllows } from "@/lib/access/route-permission";
@@ -29,9 +30,10 @@ import type {
   DashboardView,
   RecordsRequest,
   ReportSourceOption,
+  WideFilterOffer,
 } from "@/modules/analytics/port";
 import { ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
-import { withCriteria } from "@/modules/analytics/sources";
+import { allOf, derivedDefinition, queriesOf, withCriteria } from "@/modules/analytics/sources";
 import type { ReportResult } from "@/modules/reports/port";
 
 export async function dashboardAccess(ctx: OrgContext) {
@@ -177,12 +179,113 @@ export async function checkFilters(
   return checked;
 }
 
+/** What narrows a whole dashboard, once it is checked for the person who looks. */
+interface WideFilter {
+  module: string | null;
+  criteria: Criteria;
+}
+/**
+ * What somebody narrows a dashboard by, checked against what its filter offers and what this
+ * person may see: a number narrowed by a hidden value would tell the value. Null when it does
+ * not fit, undefined when nothing was asked.
+ */
+export async function checkWideFilter(
+  ctx: OrgContext,
+  dashboard: DashboardView,
+  criteria: unknown,
+): Promise<WideFilter | null | undefined> {
+  if (criteria === undefined || criteria === null) return undefined;
+  const { filter } = dashboard;
+  if (!filter) return null;
+  const checked = await (await dashboardPort()).validateFilter(ctx, filter, criteria);
+  if (!checked.ok) return null;
+  if (filter.module !== null && !(await seesFields(ctx, filter.module, checked.value))) return null;
+  return { module: filter.module, criteria: checked.value };
+}
+async function seesFields(ctx: OrgContext, module: string, criteria: Criteria): Promise<boolean> {
+  if (!(await dashboardAccess(ctx)).canViewModule(module)) return false;
+  const { fields } = await getRecordService(ctx).getModule(module);
+  const visible = new Set(fields.map((field) => field.apiName));
+  return criteriaRows(criteria).every((row) => visible.has(row.field));
+}
+/** Components whose numbers all come from records the filter can be asked of. */
+async function narrowedBy(
+  ctx: OrgContext,
+  components: readonly DashboardComponent[],
+  wide: WideFilter,
+): Promise<ReadonlySet<string>> {
+  const modulesOf = (component: DashboardComponent) => [
+    // A monitor has no records besides those of its lines.
+    ...new Set(
+      (component.rows.length ? component.rows : queriesOf(component)).map(({ module }) => module),
+    ),
+  ];
+  const modules = [...new Set(components.flatMap(modulesOf))];
+  const fitting = new Set(
+    wide.module !== null
+      ? [wide.module]
+      : (
+          await Promise.all(
+            modules.map(async (module) =>
+              (await seesFields(ctx, module, wide.criteria)) ? [module] : [],
+            ),
+          )
+        ).flat(),
+  );
+  return new Set(
+    components
+      .filter((component) => modulesOf(component).every((module) => fitting.has(module)))
+      .map(({ id }) => id),
+  );
+}
+
+/** What the filter of a dashboard offers this person; null: the dashboard has none. */
+export async function wideFilterOffer(
+  ctx: OrgContext,
+  dashboard: DashboardView,
+): Promise<Omit<WideFilterOffer, "users"> | null> {
+  const { filter } = dashboard;
+  if (!filter) return null;
+  if (filter.module === null)
+    return {
+      module: "Leads",
+      fields: sharedFields.filter((f) => filter.fields.includes(f.apiName)),
+    };
+  if (!(await dashboardAccess(ctx)).canViewModule(filter.module))
+    return { module: filter.module, fields: [] };
+  const { fields } = await getRecordService(ctx).getModule(filter.module);
+  return {
+    module: filter.module,
+    fields: fields.filter((field) => filter.fields.includes(field.apiName)),
+  };
+}
+const sharedFields = [
+  derivedDefinition("Created_Time", "Created Time", "datetime"),
+  derivedDefinition("Modified_Time", "Modified Time", "datetime"),
+  derivedDefinition("Owner", "Owner", "ownerlookup"),
+];
+
+/** What this person keeps a dashboard narrowed by, as long as it still fits. */
+export async function savedWideFilter(
+  ctx: OrgContext,
+  dashboard: DashboardView,
+): Promise<Criteria | null> {
+  if (!dashboard.filter) return null;
+  const states = unwrap(await (await dashboardPort()).states(ctx));
+  const own = states.find(({ dashboardId }) => dashboardId === dashboard.id)?.filter;
+  return (await checkWideFilter(ctx, dashboard, own))?.criteria ?? null;
+}
+
 /** A component as one person looks at it: their own filter, or else the stored one. */
-function seen(component: DashboardComponent, chosen: ComponentFilterValue | undefined) {
+function seen(
+  component: DashboardComponent,
+  chosen: ComponentFilterValue | undefined,
+  wide: Criteria | null,
+) {
   return {
     component: withCriteria(
       component,
-      chosen ? chosen.criteria : (component.filter?.criteria ?? null),
+      allOf(chosen ? chosen.criteria : component.filter?.criteria, wide),
     ),
     period: chosen?.period,
   };
@@ -194,9 +297,17 @@ export async function runComponents(
   components: readonly DashboardComponent[],
   period: DashboardPeriod | null,
   filters: ComponentFilters = {},
+  wide?: WideFilter,
 ): Promise<DashboardRun> {
   const options = await computeOptions(ctx, period);
-  const shown = components.map((component) => seen(component, filters[component.id]));
+  const narrowed = wide && (await narrowedBy(ctx, components, wide));
+  const shown = components.map((component) =>
+    seen(
+      component,
+      filters[component.id],
+      wide && narrowed?.has(component.id) ? wide.criteria : null,
+    ),
+  );
   const source = sharedSource(
     getRecordService(ctx),
     shown.map(({ component }) => component),
@@ -207,6 +318,9 @@ export async function runComponents(
         computeComponent(source, component, own ? { ...options, period: own } : options),
       ),
     ),
+    ...(narrowed
+      ? { unfiltered: components.flatMap(({ id }) => (narrowed.has(id) ? [] : [id])) }
+      : {}),
     updatedAt: options.now.toISOString(),
   };
 }
@@ -223,8 +337,13 @@ export async function listComponentRecords(
     [stored],
     request.filter && { [stored.id]: request.filter },
   );
-  if (!filters) return null;
-  const { component, period } = seen(stored, filters[stored.id]);
+  const wide = await checkWideFilter(ctx, dashboard, request.wide);
+  if (!filters || wide === null) return null;
+  const { component, period } = seen(
+    stored,
+    filters[stored.id],
+    wide && (await narrowedBy(ctx, [stored], wide)).has(stored.id) ? wide.criteria : null,
+  );
   const options = await computeOptions(
     ctx,
     period ?? (request.period === undefined ? dashboard.period : request.period),

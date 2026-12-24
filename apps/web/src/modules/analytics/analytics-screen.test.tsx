@@ -513,6 +513,142 @@ describe("dashboards", () => {
     expect(labels).toEqual([...labels].sort(compareText));
   });
 
+  it("narrows the whole dashboard, says where it cannot, and remembers it for one person", async () => {
+    const row = await createDashboard("Sources");
+    const { saveDashboard, runDashboard } = await import("@/lib/dashboards/actions");
+    const { toInput } = await import("./dashboard-editor");
+    const view = await currentView(row.id);
+    const [chart] = view.components;
+    if (!chart) throw new Error("No component");
+    const kpi = { ...chart, id: "deals", type: "kpi" as const, title: "Deals", module: "Deals" };
+    await saveDashboard(
+      "org",
+      {
+        ...toInput(view),
+        access: "everyone",
+        components: [chart, { ...kpi, grouping: null, limit: null }],
+      },
+      { id: row.id, expectedRevision: view.revision as number },
+    );
+    const user = (await open(row.id)) as User;
+    const shown = (name: string) =>
+      within(screen.getByRole("region", { name }))
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label"));
+    const all = shown("Sources");
+    const deals = shown("Deals");
+    expect(all.length).toBeGreaterThan(1);
+
+    await choose(user, "More actions", "Add dashboard filter");
+    const form = within(await screen.findByRole("dialog", { name: "Dashboard filter" }));
+    expect(form.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    await user.selectOptions(form.getByLabelText("Module"), "Leads");
+    await waitFor(() =>
+      expect(form.getByRole("button", { name: "Fields" })).toHaveProperty("disabled", false),
+    );
+    await user.click(form.getByRole("button", { name: "Fields" }));
+    expect(screen.queryByRole("option", { name: "Company" })).toBeNull();
+    await user.click(await screen.findByRole("option", { name: "Lead Source" }));
+    await user.keyboard("{Escape}");
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    const bar = () => within(screen.getByRole("region", { name: "Dashboard filter" }));
+    await user.selectOptions(await bar().findByLabelText("Field 1"), "Lead_Source");
+    const value = bar().getByLabelText<HTMLSelectElement>("Value 1");
+    const label = all[0]?.split(":")[0] ?? "";
+    await user.selectOptions(value, label);
+    const criteria = { field: "Lead_Source", comparator: "equal" as const, value: value.value };
+    await user.click(bar().getByRole("button", { name: "Save for me" }));
+    await waitFor(() => expect(shown("Sources")).toHaveLength(1));
+    expect(shown("Sources")[0]).toContain(label);
+    // Deals have no lead source: their number stays, and says so.
+    expect(shown("Deals")).toEqual(deals);
+    const mark = "Deals: the dashboard filter does not apply to this component";
+    expect(screen.getByRole("img", { name: mark })).toBeTruthy();
+    await screen.findByText(/Saved for you/);
+
+    // The records behind the number are narrowed alike.
+    const href = screen
+      .getByRole("region", { name: "Sources" })
+      .querySelector("a")
+      ?.getAttribute("href");
+    const request = readRecordsRequest(
+      Object.fromEntries(new URL(href ?? "", "http://test").searchParams),
+    );
+    expect(request?.wide).toEqual(criteria);
+    const dashboard = await currentView(row.id);
+    const listed = await listComponentRecords(backend().context(), dashboard, {
+      component: chart.id,
+      ...(request?.wide ? { wide: request.wide } : {}),
+    });
+    expect(listed?.result.rowCount).toBe(Number(all[0]?.match(/\d+/)?.[0]));
+
+    // It is there again for this person and nobody else, who may use the filter too.
+    await open(row.id);
+    expect(shown("Sources")).toHaveLength(1);
+    backend().signInAs("member");
+    await open(row.id);
+    expect(shown("Sources")).toEqual(all);
+    expect(screen.queryByRole("button", { name: "Dashboard filter, applied" })).toBeNull();
+    expect(await runDashboard("org", row.id, null, undefined, {}, criteria)).toMatchObject({
+      ok: true,
+      value: { unfiltered: ["deals"] },
+    });
+    // Neither another field nor one this person may not see can be asked.
+    const failed = { ok: false, error: { code: "validation" } };
+    const company = { field: "Company", comparator: "equal" as const, value: "x" };
+    expect(await runDashboard("org", row.id, null, undefined, {}, company)).toEqual(failed);
+    backend().hiddenFields.add("Leads.Lead_Source");
+    expect(await runDashboard("org", row.id, null, undefined, {}, criteria)).toEqual(failed);
+    backend().hiddenFields.clear();
+
+    backend().signInAs("admin");
+    const again = (await open(row.id)) as User;
+    await again.click(bar().getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(shown("Sources")).toEqual(all));
+    await open(row.id);
+    expect(shown("Sources")).toEqual(all);
+  });
+
+  it("puts components in order and shows the dashboard alone on the screen", async () => {
+    const row = await createDashboard("Sources");
+    const { saveDashboard } = await import("@/lib/dashboards/actions");
+    const { toInput } = await import("./dashboard-editor");
+    const view = await currentView(row.id);
+    const [first] = view.components;
+    if (!first) throw new Error("No component");
+    await saveDashboard(
+      "org",
+      { ...toInput(view), components: [first, { ...first, id: "two", title: "Second" }] },
+      { id: row.id, expectedRevision: view.revision as number },
+    );
+    const user = (await open(row.id)) as User;
+    await choose(user, "More actions", "Reorder components");
+    const dialog = within(await screen.findByRole("dialog", { name: "Reorder components" }));
+    expect(dialog.getByRole("button", { name: "Move Second down" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await user.click(dialog.getByRole("button", { name: "Move Second up" }));
+    await user.click(dialog.getByRole("button", { name: "Save order" }));
+    await waitFor(async () =>
+      expect((await currentView(row.id)).components.map(({ title }) => title)).toEqual([
+        "Second",
+        "Sources",
+      ]),
+    );
+
+    const page = screen.getByRole("region", { name: "Analytics" });
+    await choose(user, "More actions", "Full screen");
+    expect(page.className).toContain("fixed");
+    await user.click(screen.getByRole("button", { name: "Leave full screen" }));
+    expect(page.className).not.toContain("fixed");
+    await choose(user, "More actions", "Full screen");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await user.keyboard("{Escape}");
+    expect(page.className).not.toContain("fixed");
+  });
+
   it("computes a shared dashboard for the person who looks", async () => {
     const row = await createDashboard("Sources");
     const { saveDashboard } = await import("@/lib/dashboards/actions");

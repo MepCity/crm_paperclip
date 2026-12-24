@@ -384,5 +384,35 @@
     "C": "Crore (10 milyon)"
   },
   "flagGood": "{text}, olumlu",
-  "flagBad": "{text}, olumsuz"
+  "flagBad": "{text}, olumsuz",
+  "wide": {
+    "add": "Pano filtresi ekle",
+    "edit": "Pano filtresini düzenle",
+    "delete": "Pano filtresini sil",
+    "deleteTitle": "Pano filtresini sil",
+    "deleteText": "Bu pano artık bütün olarak filtrelenemez. Kişilerin kendileri için kaydettiği filtreler de geçerliliğini yitirir.",
+    "title": "Pano filtresi",
+    "hint": "Panodaki tüm bileşenlerin hangi alanlara göre filtrelenebileceğini seçin.",
+    "module": "Modül",
+    "allModules": "Tüm modüller",
+    "fields": "Alanlar",
+    "chooseFields": "En fazla {count} alan seçin",
+    "open": "Pano filtresi",
+    "active": "Pano filtresi, uygulandı",
+    "apply": "Uygula",
+    "keep": "Benim için kaydet",
+    "clear": "Temizle",
+    "kept": "Sizin için kaydedildi. Pano bu filtreyle açılır.",
+    "none": "Bu filtrenin alanlarını göremezsiniz.",
+    "unfiltered": "{name}: pano filtresi bu bileşene uygulanmıyor"
+  },
+  "reorder": {
+    "open": "Bileşenleri sırala",
+    "title": "Bileşenleri sırala",
+    "up": "{name} bileşenini yukarı taşı",
+    "down": "{name} bileşenini aşağı taşı",
+    "save": "Sırayı kaydet"
+  },
+  "fullScreen": "Tam ekran",
+  "leaveFullScreen": "Tam ekrandan çık"
 }

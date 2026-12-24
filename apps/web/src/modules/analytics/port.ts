@@ -159,6 +159,8 @@ export type ReadyResult = Extract<ComponentResult, { state: "ready" }>;
 
 export interface DashboardRun {
   results: readonly ComponentResult[];
+  /** Components the filter of the dashboard cannot narrow; they show all their records. */
+  unfiltered?: readonly string[];
   updatedAt: string;
 }
 
@@ -177,6 +179,13 @@ export interface DashboardListItem {
 }
 /** The definition as the screen shows it; ready-made ones have no revision. */
 export type DashboardView = DashboardInput & { id: string; revision: number | null };
+/** What the filter of a dashboard offers to the person who looks. */
+export interface WideFilterOffer {
+  /** Names the fields; for a filter over every module, one that has them all. */
+  module: string;
+  fields: readonly FieldDefinition[];
+  users: readonly ValueUser[];
+}
 
 /** What a viewer narrows one component by for the moment. */
 export interface ComponentFilterValue {
@@ -199,6 +208,8 @@ export interface RecordsRequest {
   previous?: boolean;
   period?: DashboardPeriod | null;
   filter?: ComponentFilterValue;
+  /** What the whole dashboard is narrowed by. */
+  wide?: Criteria;
 }
 
 export type { ShareSubjects } from "@/lib/share-subjects";
@@ -215,6 +226,7 @@ export interface DashboardActions {
     period?: DashboardPeriod | null,
     componentId?: string,
     filters?: ComponentFilters,
+    wide?: Criteria | null,
   ): Promise<DefinitionResult<DashboardRun>>;
   preview(
     components: readonly DashboardComponent[],
@@ -224,6 +236,7 @@ export interface DashboardActions {
     id: string,
     period?: DashboardPeriod | null,
     filters?: ComponentFilters,
+    wide?: Criteria | null,
   ): Promise<DefinitionResult<DashboardRun>>;
   /** What the filter of one component offers to the person who looks. */
   filterFields(
@@ -239,6 +252,9 @@ export interface DashboardActions {
   ): Promise<DefinitionResult<Dashboard>>;
   remove(id: string): Promise<DefinitionResult<null>>;
   clone(id: string, name: string): Promise<DefinitionResult<Dashboard>>;
+  wideFilterFields(id: string): Promise<DefinitionResult<WideFilterOffer>>;
+  /** Keeps what this person narrows the dashboard by; null forgets it. */
+  saveWideFilter(id: string, criteria: Criteria | null): Promise<DefinitionResult<null>>;
   favorite(id: string, favorite: boolean): Promise<DefinitionResult<null>>;
   setDefault(id: string, isDefault: boolean): Promise<DefinitionResult<null>>;
 }

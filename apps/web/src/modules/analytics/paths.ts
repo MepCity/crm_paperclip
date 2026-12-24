@@ -31,17 +31,16 @@ export function recordsPath(orgSlug: string, id: string, request: RecordsRequest
   if (request.previous) params.set("previous", "1");
   if (request.period !== undefined) params.set("period", periodText(request.period));
   if (request.filter) params.set("filter", JSON.stringify(request.filter));
+  if (request.wide) params.set("dashboardFilter", JSON.stringify(request.wide));
   return `${dashboardPath(orgSlug, id)}/records?${params}`;
 }
 
 /** The server checks what it holds; here it only has to be an object. */
-function readFilter(text: string | undefined): RecordsRequest["filter"] {
+function readFilter<T extends object>(text: string | undefined): T | undefined {
   if (!text) return undefined;
   try {
     const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null
-      ? (value as RecordsRequest["filter"])
-      : undefined;
+    return typeof value === "object" && value !== null ? (value as T) : undefined;
   } catch {
     return undefined;
   }
@@ -60,7 +59,8 @@ export function readRecordsRequest(
   const breakdown = one("emptyColumn") ? null : one("column");
   const row = Number(one("row"));
   const period = readPeriod(one("period") ?? "");
-  const filter = readFilter(one("filter"));
+  const filter = readFilter<NonNullable<RecordsRequest["filter"]>>(one("filter"));
+  const wide = readFilter<NonNullable<RecordsRequest["wide"]>>(one("dashboardFilter"));
   return {
     component,
     ...(group === undefined ? {} : { group }),
@@ -69,5 +69,6 @@ export function readRecordsRequest(
     ...(one("previous") ? { previous: true } : {}),
     ...(period === undefined ? {} : { period }),
     ...(filter ? { filter } : {}),
+    ...(wide ? { wide } : {}),
   };
 }

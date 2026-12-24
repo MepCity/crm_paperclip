@@ -10,14 +10,22 @@ import type {
 } from "@crm/core/dashboards";
 import type { DefinitionResult } from "@crm/core/definitions";
 import { ForbiddenError } from "@crm/core/errors";
+import type { Criteria } from "@crm/core/records";
 import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { componentTitle } from "@/modules/analytics/labels";
-import type { ComponentFilters, DashboardRun } from "@/modules/analytics/port";
+import type { ComponentFilters, DashboardRun, WideFilterOffer } from "@/modules/analytics/port";
 import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
-import { checkFilters, dashboardPort, findDashboard, runComponents } from "./dashboards";
+import {
+  checkFilters,
+  checkWideFilter,
+  dashboardPort,
+  findDashboard,
+  runComponents,
+  wideFilterOffer,
+} from "./dashboards";
 
 const failed = (code: "forbidden" | "not_found" | "validation" | "unavailable") =>
   ({ ok: false, error: { code } }) as const;
@@ -43,6 +51,7 @@ async function runStored(
   period: DashboardPeriod | null | undefined,
   componentId?: string,
   filters?: ComponentFilters,
+  wide?: Criteria | null,
 ): Promise<DefinitionResult<DashboardRun>> {
   const dashboard = await findDashboard(ctx, id);
   if (!dashboard) return failed("not_found");
@@ -50,7 +59,8 @@ async function runStored(
     ? dashboard.components.filter((component) => component.id === componentId)
     : dashboard.components;
   const chosen = await checkFilters(ctx, dashboard.components, filters);
-  if (!chosen) return failed("validation");
+  const overall = await checkWideFilter(ctx, dashboard, wide);
+  if (!chosen || overall === null) return failed("validation");
   return {
     ok: true,
     value: await runComponents(
@@ -58,6 +68,7 @@ async function runStored(
       components,
       period === undefined ? dashboard.period : period,
       chosen,
+      overall,
     ),
   };
 }
@@ -68,11 +79,12 @@ export async function runDashboard(
   period?: DashboardPeriod | null,
   componentId?: string,
   filters?: ComponentFilters,
+  wide?: Criteria | null,
 ): Promise<DefinitionResult<DashboardRun>> {
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
-    (ctx) => runStored(ctx, id, period, componentId, filters),
+    (ctx) => runStored(ctx, id, period, componentId, filters, wide),
   );
 }
 
@@ -82,11 +94,12 @@ export async function exportDashboard(
   id: string,
   period?: DashboardPeriod | null,
   filters?: ComponentFilters,
+  wide?: Criteria | null,
 ): Promise<DefinitionResult<DashboardRun>> {
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "export" }),
-    (ctx) => throughChannel("export", () => runStored(ctx, id, period, undefined, filters)),
+    (ctx) => throughChannel("export", () => runStored(ctx, id, period, undefined, filters, wide)),
   );
 }
 
@@ -159,6 +172,38 @@ export async function dashboardFilterFields(orgSlug: string, id: string, compone
   );
 }
 
+export async function wideFilterFields(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<WideFilterOffer>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
+    async (ctx) => {
+      const dashboard = await findDashboard(ctx, id);
+      const offer = dashboard && (await wideFilterOffer(ctx, dashboard));
+      if (!offer) return failed("not_found");
+      const members = await listMembers(ctx);
+      return {
+        ok: true,
+        value: { ...offer, users: members.map(({ userId, name }) => ({ id: userId, name })) },
+      };
+    },
+  );
+}
+
+export async function saveWideFilter(
+  orgSlug: string,
+  id: string,
+  criteria: Criteria | null,
+): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
+    async (ctx) => (await dashboardPort()).setFilter(ctx, id, criteria),
+  );
+}
+
 export async function saveDashboard(
   orgSlug: string,
   input: DashboardInput,
@@ -217,7 +262,7 @@ export async function cloneDashboard(
           title: componentTitle(row.title, readyMade, t),
         })),
       }));
-      const { description, folder, period } = source;
+      const { description, folder, period, filter } = source;
       // "Name (copy)", then "Name (copy) 2", … until one is free.
       for (let count = 1; ; count++) {
         const result = await port.create(
@@ -228,6 +273,7 @@ export async function cloneDashboard(
             folder,
             period,
             components,
+            ...(filter ? { filter } : {}),
             access: "private",
             sharedUsers: [],
             sharedRoles: [],
