@@ -431,7 +431,8 @@ function ErrorMessage() {
             <span
               aria-hidden
               data-error-color-swatch={color}
-              className="size-4 shrink-0 rounded-sm bg-form-error"
+              className="size-4 shrink-0 rounded-sm"
+              style={{ background: "var(--color-form-error)" }}
             />
           )}
         />

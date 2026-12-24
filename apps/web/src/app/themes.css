@@ -630,6 +630,9 @@ html[data-mandatory-mark="label"]
 }
 
 /* Error messages. Every choice reaches 4.5:1 on the surface by day and by night. */
+html:not([data-mode]) [data-error-color-swatch] {
+  color-scheme: light;
+}
 [data-error-color-swatch="standard"] {
   --color-form-error: light-dark(#ff5d5a, #ff8f8f);
 }

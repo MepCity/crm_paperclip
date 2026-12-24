@@ -24,7 +24,7 @@ export function DateTitle({ day, options }: { day: string; options: Intl.DateTim
   }).formatToParts(new Date(`${day}T12:00:00Z`));
   return parts.map(({ type, value }) =>
     type === "day" || type === "month" ? (
-      <b key={type} className="font-semibold">
+      <b key={type} className="font-bold">
         {value}
       </b>
     ) : (
