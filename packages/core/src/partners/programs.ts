@@ -212,14 +212,18 @@ export function partnerMergeObserver(ctx: OrgContext): RecordWriteObserver {
 }
 
 export function createPartnerPrograms({ now = () => new Date() }: { now?: () => Date } = {}) {
-  /** Modules whose records can belong to a partner company. */
+  /**
+   * Modules whose records can belong to a partner company. Everybody who manages partners sees the
+   * numbers of a program, so the records of a team module cannot count in one (ADR 0046).
+   */
   async function requirementModules(ctx: OrgContext): Promise<RequirementModule[]> {
     await requirePartnerManager(ctx);
     const store = await recordStoreOf(ctx);
     const service = system(ctx);
     const found: RequirementModule[] = [];
     for (const module of store.modules.keys()) {
-      if (module === PARTNER_COMPANIES || store.made.get(module)?.deletedTime) continue;
+      const made = store.made.get(module);
+      if (module === PARTNER_COMPANIES || made?.deletedTime || made?.team) continue;
       const { fields } = await service.getModule(module);
       if (partnerFieldOf(fields)) found.push({ module, fields: [...fields] });
     }

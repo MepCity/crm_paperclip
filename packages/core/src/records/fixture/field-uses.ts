@@ -1,13 +1,15 @@
 import { sql } from "drizzle-orm";
+import { closedSetups } from "../../access/team-setup";
 import { type NamedFieldsOptions, namedFields, namesValue } from "../../customization/named-fields";
 import type { CustomizationField, EffectiveModuleDefinition } from "../../customization/types";
 import {
   type ReportRelation,
   relationKey,
   reportFieldNames,
+  reportModules,
 } from "../../definitions/report-relations";
 import { linkSource } from "../../inventory-templates/model";
-import { type KioskDefinition, recordSources } from "../../kiosks/model";
+import { type KioskDefinition, kioskModules, recordSources } from "../../kiosks/model";
 import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
 import { lookupTargetModules } from "../contract";
@@ -51,6 +53,8 @@ export const FIELD_USE_KINDS = [
   "locking",
   "segmentation",
   "cpqRule",
+  /** Something in a team module that this person does not set up; it is not named. */
+  "teamModule",
 ] as const;
 export type FieldUseKind = (typeof FIELD_USE_KINDS)[number];
 /** `module` is set where the name alone would not say enough; thresholds have no name at all. */
@@ -65,6 +69,8 @@ export interface FieldUsesOptions {
   /** Only what uses one of these stored values of the field, rather than the field itself. */
   values?: readonly string[];
 }
+/** A use with the modules it tells about. */
+type OwnedUse = FieldUse & { owners: readonly (string | null)[] };
 type Mentions = (
   definition: unknown,
   module: string | null,
@@ -99,13 +105,18 @@ function definitionUses(
   module: string,
   target: CustomizationField,
   mentions: Mentions,
-): FieldUse[] {
-  const uses: FieldUse[] = [];
+): OwnedUse[] {
+  const uses: OwnedUse[] = [];
   for (const { apiName, fields, ...rules } of modules) {
     const sources = lookupSources(fields);
     const check = (kind: FieldUseKind, name: string, definition: unknown) => {
       if (mentions(definition, apiName, sources))
-        uses.push({ kind, name, ...(apiName === module ? {} : { module: apiName }) });
+        uses.push({
+          kind,
+          name,
+          owners: [apiName],
+          ...(apiName === module ? {} : { module: apiName }),
+        });
     };
     const label = (id: string) => fields.find((field) => field.id === id)?.label ?? id;
     for (const field of fields) {
@@ -202,7 +213,7 @@ async function tableUses(
   target: string,
   mentions: Mentions,
   { readyReports, values }: FieldUsesOptions,
-): Promise<FieldUse[]> {
+): Promise<OwnedUse[]> {
   const { orgId } = ctx;
   const { definitions, reports, charts } = await withOrg(ctx, async (tx) => ({
     definitions: (await tx.execute(storedDefinitions(orgId))).rows as Row[],
@@ -217,7 +228,7 @@ async function tableUses(
       )
     ).rows as { report_id: string; chart: unknown }[],
   }));
-  const uses: FieldUse[] = [];
+  const uses: OwnedUse[] = [];
   for (const { kind, name, module, definition } of definitions) {
     const found =
       kind === "kiosk"
@@ -232,7 +243,10 @@ async function tableUses(
                 `${linkSource(...(target.split(".") as [string, string]))}.`,
               ))
           : mentions(definition, module);
-    if (found) uses.push({ kind, name });
+    if (!found) continue;
+    const versions = kind === "kiosk" ? (definition as (KioskDefinition | null)[]) : [];
+    const owners = versions.flatMap((version) => (version ? kioskModules(version, module) : []));
+    uses.push({ kind, name, owners: [module, ...owners] });
   }
   const chartOf = new Map(charts.map((row) => [row.report_id, row.chart]));
   for (const report of reports) {
@@ -240,7 +254,7 @@ async function tableUses(
       const relations = (report.related ?? []) as readonly ReportRelation[];
       const sources = new Map(relations.map((item) => [relationKey(item), item.module]));
       if (mentions([report.criteria, chartOf.get(report.id)], report.module, sources))
-        uses.push({ kind: "report", name: report.name });
+        uses.push({ kind: "report", name: report.name, owners: reportModules(report) });
       continue;
     }
     const found = new Set(
@@ -252,11 +266,12 @@ async function tableUses(
     );
     for (const { module, field } of reportFieldNames({ ...report, columns: inChart }))
       found.add(`${module}.${field}`);
-    if (found.has(target)) uses.push({ kind: "report", name: report.name });
+    if (found.has(target))
+      uses.push({ kind: "report", name: report.name, owners: reportModules(report) });
   }
   const ready = charts.length ? await readyReports?.() : undefined;
   for (const [id, { name, module }] of ready ?? [])
-    if (mentions(chartOf.get(id), module)) uses.push({ kind: "report", name });
+    if (mentions(chartOf.get(id), module)) uses.push({ kind: "report", name, owners: [module] });
   return uses;
 }
 
@@ -295,23 +310,24 @@ export async function fieldUses(
     .filter((name) => name !== module && port.organizationHas(ctx.orgId, name))
     .map((name) => port.readEffectiveSync(ctx.orgId, name));
   const mentions = mentionsOf(module, field, options.values);
-  const uses = definitionUses([own, ...others], module, field, mentions);
+  const uses: OwnedUse[] = definitionUses([own, ...others], module, field, mentions);
   const store = loadedStore(ctx.orgId);
   const add = (kind: FieldUseKind, name: string, owner: string, definition: unknown) => {
-    if (mentions(definition, owner)) uses.push({ kind, name });
+    if (mentions(definition, owner)) uses.push({ kind, name, owners: [owner] });
   };
   for (const view of store?.views.values() ?? [])
     if (
       view.module === module &&
       (options.values ? mentions(view.criteria, module) : viewUsesField(view, field.apiName))
     )
-      uses.push({ kind: "view", name: view.name });
+      uses.push({ kind: "view", name: view.name, owners: [module] });
   for (const { name, categorizeBy, aggregateBy } of store?.kanban.get(module)?.views ?? [])
     add("kanban", name, module, { fields: [categorizeBy, aggregateBy] });
   for (const { name, module: owner, fieldRules } of store?.scoringRules.values() ?? [])
     add("scoringRule", name, owner, fieldRules);
   for (const threshold of store?.thresholds.values() ?? [])
-    if (mentions(threshold, threshold.module)) uses.push({ kind: "threshold", name: "", module });
+    if (mentions(threshold, threshold.module))
+      uses.push({ kind: "threshold", name: "", module, owners: [threshold.module] });
   for (const {
     name,
     module: owner,
@@ -344,8 +360,13 @@ export async function fieldUses(
     }
   }
   uses.push(...(await tableUses(ctx, target, mentions, options)));
+  const closed = await closedSetups(ctx);
   const seen = new Set<string>();
   return uses
+    .map(
+      ({ owners, ...use }): FieldUse =>
+        owners.some((owner) => owner && closed.has(owner)) ? { kind: "teamModule", name: "" } : use,
+    )
     .filter(({ kind, name, module: other }) => {
       const key = JSON.stringify([kind, name, other]);
       return !seen.has(key) && seen.add(key);

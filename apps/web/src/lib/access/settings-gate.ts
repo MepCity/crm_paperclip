@@ -1,4 +1,4 @@
-import { getAccessSnapshot } from "@crm/core/access";
+import { configures, getAccessSnapshot } from "@crm/core/access";
 import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/session";
 import type { AdminKey, FeatureKey } from "./route-permission";
@@ -12,6 +12,13 @@ export async function requireSettingsOrg(orgSlug: string, key: AdminKey) {
   const ctx = await requireOrgContext(orgSlug);
   const snapshot = await getAccessSnapshot(ctx);
   if (snapshot.profileKind !== "administrator" && !snapshot.permissions.admin[key]) notFound();
+  return ctx;
+}
+
+/** Gate of the settings of one module, which in a team module its own administrators open, too. */
+export async function requireModuleConfiguration(orgSlug: string, module: string) {
+  const ctx = await requireOrgContext(orgSlug);
+  if (!configures(await getAccessSnapshot(ctx), module)) notFound();
   return ctx;
 }
 

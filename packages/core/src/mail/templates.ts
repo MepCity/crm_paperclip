@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+import { closedModules } from "../access";
 import type { BlobStore } from "../attachments/blob-store";
 import {
   openContentBlob,
@@ -155,6 +156,8 @@ export class EmailTemplateStore {
 
   private async rows(tx: Transaction, where: SQL): Promise<Row[]> {
     const { orgId, userId } = this.ctx;
+    // Templates of a team module are not there for others (ADR 0046).
+    const closed = JSON.stringify([...(await closedModules(this.ctx))]);
     const result = await tx.execute(sql`
       select t.*, exists (select 1 from email_template_favorites f
         where f.organization_id = ${orgId} and f.template_id = t.id and f.user_id = ${userId}
@@ -175,6 +178,7 @@ export class EmailTemplateStore {
       ) as associated
       from email_templates t
       where t.organization_id = ${orgId} and ${this.visible()} and ${where}
+        and t.module not in (select jsonb_array_elements_text(${closed}::jsonb))
       order by t.modified_at desc, t.id`);
     return result.rows as unknown as Row[];
   }

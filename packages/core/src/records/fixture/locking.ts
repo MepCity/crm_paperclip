@@ -12,7 +12,7 @@ import {
 } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
-import type { AdminKey, RecordAccessChecker } from "../access-policy";
+import type { RecordAccessChecker } from "../access-policy";
 import type { FieldDefinition, RecordData, RecordInput } from "../contract";
 import type { HistoryEventKind } from "../history";
 import {
@@ -126,9 +126,9 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
         errorText("moduleNotLockable", "Records of this module cannot be locked."),
       );
   };
-  const assertAdmin = async (key: AdminKey) => {
+  const assertCustomizer = async (module: string) => {
     const access = await deps.access();
-    if (access ? !access.admin(key) : !isAdministrator())
+    if (access ? !access.configures(module) : !isAdministrator())
       throw new ForbiddenError(undefined, "permission_denied");
   };
 
@@ -414,7 +414,7 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
       return changes;
     },
     async setup(module) {
-      await assertAdmin("moduleCustomization");
+      await assertCustomizer(module);
       assertLockable(module);
       const config = state.locking.get(module);
       const open = openable(module);
@@ -427,7 +427,7 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
       });
     },
     async configure(module, input) {
-      await assertAdmin("moduleCustomization");
+      await assertCustomizer(module);
       assertLockable(module);
       const config = await checkedInput(module, input, state.locking.get(module));
       return deps.atomic({ module, mechanism: CONFIGURING }, () => {
@@ -452,7 +452,7 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
       });
     },
     async remove(module) {
-      await assertAdmin("moduleCustomization");
+      await assertCustomizer(module);
       assertLockable(module);
       await deps.atomic({ module, mechanism: CONFIGURING }, () => {
         const next = new Map(state.locking);

@@ -53,7 +53,7 @@ test.describe("Campaigns links in Contacts", () => {
     await expect(table).toBeVisible({ timeout: 15_000 });
     await table.getByRole("checkbox").nth(1).check({ force: true });
     await table.getByRole("checkbox").nth(2).check({ force: true });
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Add to Campaigns" }).click();
     const dialog = page.getByRole("dialog", { name: "Add to Campaigns" });
     await expect(dialog).toBeVisible();

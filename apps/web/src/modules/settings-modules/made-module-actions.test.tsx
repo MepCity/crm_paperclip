@@ -31,6 +31,7 @@ const empty = {
   reports: 0,
   dashboardComponents: 0,
   pointers: [],
+  teamPointers: false,
 };
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const server = (reply: (path: string, init?: RequestInit) => Response) => {
@@ -108,5 +109,13 @@ describe("made module actions", () => {
       "disabled",
       true,
     );
+  });
+
+  it("stops at the field of a team module without naming it", async () => {
+    server(() => answer({ deletion: { ...empty, teamPointers: true } }));
+    render(actions);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Projects" }));
+    expect((await screen.findByRole("listitem")).textContent).toMatch(/^A team module/);
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

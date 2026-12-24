@@ -147,3 +147,56 @@ test("Report detail respects tenant scope: records from another organization do 
   await page.goto(`/crm/${org1.slug}/tab/Reports/sample-report-1`);
   await expect(page.getByText("Confidential Org1 Campaign")).toBeVisible();
 });
+
+test("the reports over orders, vendors, accounts and contacts open, and a copy keeps the ranking", async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 1470, height: 900 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const Account_Name = "Ranked first";
+  const account = await createRecord(page, org.slug, "Accounts", { Account_Name });
+  await createRecord(page, org.slug, "Deals", {
+    Deal_Name: "The largest deal",
+    Account_Name: { id: account },
+    Stage: "Closed Won",
+    Closing_Date: "2026-12-31",
+    Amount: 90_000_000,
+  });
+  const report = page.getByRole("region", { name: "Report detail" });
+  const groups = report.locator("th[scope=rowgroup]");
+  for (const [number, name, grouped] of [
+    [49, "Sales orders by owner", true],
+    [50, "Sales orders by status", true],
+    [51, "Sales orders by account", true],
+    [52, "Purchase orders by status", true],
+    [53, "Contacts and their purchases", true],
+    [54, "Vendors and their purchases", true],
+    [55, "Vendors by amount", true],
+    [56, "Accounts by industry", true],
+    [58, "Contact mailing list", false],
+    [57, "Key accounts", true],
+  ] as const) {
+    await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-${number}`);
+    await expect(report.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(report.getByText(/^Grand Total \([1-9]\d*\)$/)).toBeVisible();
+    if (grouped) await expect(groups.first()).toBeVisible();
+    else await expect(groups).toHaveCount(0);
+  }
+  await expect(groups.first()).toHaveText(`${Account_Name} (1)`);
+
+  await page.goto(`/crm/${org.slug}/tab/Reports`);
+  const actions = page.getByRole("button", { name: "Report actions: Key accounts", exact: true });
+  await actions.locator("xpath=ancestor::tr").hover();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Clone", exact: true }).click();
+  await page.getByRole("link", { name: "Key accounts (copy)", exact: true }).click();
+  await expect(groups.first()).toHaveText(`${Account_Name} (1)`);
+  await page.goto(`${page.url()}/edit`);
+  const order = page.getByRole("combobox", { name: "Group level 1 order" });
+  await expect(order).toHaveValue("summary desc");
+  await order.selectOption("Ascending");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(groups.first()).not.toHaveText(`${Account_Name} (1)`);
+});

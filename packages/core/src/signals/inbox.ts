@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { keptRecords } from "../access/context";
 import { iso, isUuid, type Row, rowsOf } from "../approvals/shared";
 import { isAppError, NotFoundError, ValidationError } from "../errors";
 import { recordLabel } from "../feeds/service";
@@ -155,6 +156,8 @@ export async function listNotifications(
   query: ListQuery = {},
 ): Promise<NotificationPage> {
   const items: NotificationPage["items"] = [];
+  // Some name their record in the text, so a program does not get those of a record kept back.
+  const kept = new Set((await keptRecords(ctx)).map(({ id }) => id));
   let cursor = query.cursor;
   for (let round = 0; ; round++) {
     const page = await getNotificationService().list(ctx, { ...query, cursor });
@@ -165,6 +168,8 @@ export async function listNotifications(
     for (const item of page.items) {
       const signal = item.signalId ? seen.get(item.signalId) : undefined;
       if (item.signalId && !signal) continue;
+      if (kept.size && Object.values(item.subject).some((value) => kept.has(String(value))))
+        continue;
       items.push(signal ? { ...item, signal } : item);
     }
     cursor = page.nextCursor ?? undefined;

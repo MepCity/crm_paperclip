@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { closedModules } from "../access/team-setup";
 import { openRecordStore } from "../records/fixture/open-store";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
@@ -222,9 +223,10 @@ export async function readStorage(ctx: OrgContext): Promise<StorageReport> {
     const known = measured.get(ctx.orgId);
     const data = known?.revision === revision ? known.data : await readData(tx, ctx.orgId);
     measured.set(ctx.orgId, { revision, data });
+    const closed = await closedModules(ctx);
     return {
       measuredAt: new Date().toISOString(),
-      data,
+      data: { ...data, modules: data.modules.filter(({ module }) => !closed.has(module)) },
       files: await readFiles(tx, ctx.orgId),
       mail: await readMail(tx, ctx.orgId),
     };

@@ -1,6 +1,7 @@
 import { schema as dbSchema } from "@crm/db";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { AccessSnapshot } from "../access";
+import { keptRecords } from "../access/context";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { zonedDay } from "../format";
 import type { JobQueue } from "../jobs/types";
@@ -214,6 +215,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
 
   const visibleRows = async (ctx: OrgContext, query: SubmissionQuery) => {
     const access = await checkerOf(ctx);
+    const kept = new Set((await keptRecords(ctx)).map(({ id }) => id));
     const { module, formId, state = "waiting" } = query;
     if (module !== undefined && !WEBFORM_MODULES.includes(module as WebformModule))
       throw new NotFoundError("Module does not support webforms.");
@@ -232,7 +234,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
       const result: { row: Row; canDecide: boolean }[] = [];
       for (const row of rows) {
         const { visible, canDecide, owner } = await rights(tx, access, row, owners);
-        if (!visible) continue;
+        if (!visible || kept.has(row.submission.recordId ?? "")) continue;
         if (query.ownerId !== undefined && owner !== query.ownerId) continue;
         const duplicate = row.submission.outcome === "duplicate_pending_approval";
         if (query.kind !== undefined && duplicate !== (query.kind === "duplicate")) continue;
@@ -310,11 +312,13 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
 
     async get(ctx: OrgContext, id: string): Promise<SubmissionReview> {
       const access = await checkerOf(ctx);
+      const kept = await keptRecords(ctx);
       const names = await userNameMap(ctx);
       const found = await withOrg(ctx, async (tx) => {
         const row = UUID.test(id) ? (await load(tx, ctx, eq(table.id, id)))[0] : undefined;
         if (!row || !WAITING_OUTCOMES.includes(row.submission.outcome as SubmissionReason))
           return undefined;
+        if (kept.some((record) => record.id === row.submission.recordId)) return undefined;
         return { row, ...(await rights(tx, access, row, new Map())) };
       });
       if (!found?.visible) throw new NotFoundError("Submission not found.");

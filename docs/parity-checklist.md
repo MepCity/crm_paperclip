@@ -1611,7 +1611,7 @@ reference CRM (MEP-1353).
 | # | Surface | Closing QA result | Verification |
 | --- | --- | --- | --- |
 | M11-MF-01 | Tab strip: Modules, Web Tabs, Global Sets, Deal Management; Modules selected | Done | `m11r1-modules-base` MF-36–39; MEP-1349 |
-| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert. Create New Module makes an organization module (ADR 0025); Team Modules are shown and disabled | MF-40–42; MEP-1352 item 4 |
+| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert. Create New Module makes an organization module (ADR 0025) or a team module (ADR 0046) | MF-40–42; MEP-1352 item 4 |
 | M11-MF-03 | Table columns: Displayed In Tabs As, Module Name, Teamspace, Shared To, Last Modified, Status | Done | MF-43–73 |
 | M11-MF-04 | Module rows, including Workqueue between Home and Leads, with `1 Teamspaces` and a green status switch | Done. Workqueue was missing at closing QA and was added in MEP-1352 | MEP-1352 item 1 |
 | M11-MF-05 | Green status switch; information icon only beside the Leads and Contacts switches | Done. The icon was absent at closing QA | MEP-1352 item 2 |
@@ -1734,7 +1734,11 @@ spreadsheet export "as shown" or "details only". An open report can be filtered 
 up to five date, checkbox, person or picklist conditions; the filter is never
 stored. One chart per report (`report_charts`) draws the same records as the
 table, filter included. Whoever may edit a report may change its chart;
-administrators may also give ready-made reports one. Known gaps:
+administrators may also give ready-made reports one. A level of groups follows its
+values or the first summary, highest or lowest first. Ready-made reports are part of the
+application: every organization has them, and a person changes a copy. The names of those
+over orders, vendors, accounts and contacts come from the reference list and its public
+help; their columns are our choice. Known gaps:
 
 - Reports are never mailed: "Send Email" and schedules say that no mail account
   is connected.

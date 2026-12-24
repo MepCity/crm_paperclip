@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access/context";
+import { closedSetups } from "../access/team-setup";
 import { adminPermitted } from "../access-gate";
 import { rowsOf } from "../approvals/shared";
 import type { CanvasDefinition } from "../canvas/model";
@@ -42,8 +43,15 @@ export async function requireMaskingManager(ctx: OrgContext): Promise<void> {
   if (!(await isMaskingManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
 }
 
-export const maskingSettings = (ctx: OrgContext): Promise<MaskingSettings> =>
-  withOrg(ctx, (tx) => readMasking(tx, ctx.orgId));
+/** The settings without the team modules somebody else sets up (ADR 0046). */
+function openPart(settings: MaskingSettings, closed: ReadonlySet<string>): MaskingSettings {
+  if (!closed.size) return settings;
+  const fields = Object.entries(settings.fields).filter(([module]) => !closed.has(module));
+  return { ...settings, fields: Object.fromEntries(fields) };
+}
+
+export const maskingSettings = async (ctx: OrgContext): Promise<MaskingSettings> =>
+  openPart(await withOrg(ctx, (tx) => readMasking(tx, ctx.orgId)), await closedSetups(ctx));
 
 export interface MaskableField {
   apiName: string;
@@ -73,6 +81,7 @@ const LEFT_OUT = new Set([
 /** Every field that can be masked, by module. */
 export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]> {
   const { made } = await recordStoreOf(ctx);
+  const closed = await closedSetups(ctx);
   const port = fixtureCustomizationPort();
   const nameOf = async (module: string, name: string) => {
     const field = port.hasModule(module)
@@ -86,7 +95,7 @@ export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]
     Object.entries(pairs).map(([to, from]) => ({ from, module, to })),
   );
   for (const module of moduleNamesOf(made)) {
-    if (LEFT_OUT.has(module) || !port.hasModule(module)) continue;
+    if (LEFT_OUT.has(module) || closed.has(module) || !port.hasModule(module)) continue;
     const effective = await port.readEffective(ctx.orgId, module);
     const nameField = bundleOf(module)?.displayNameField;
     const fields = effective.fields.flatMap((field) =>
@@ -286,13 +295,17 @@ export async function saveMaskingSettings(
   const { problems, kept } = await problemsOf(ctx, input.fields, await maskingSettings(ctx));
   // Settings that are switched off hide nothing, so they may be put right later.
   if (input.enabled && Object.keys(problems).length) throw new ValidationError(problems);
+  const closed = await closedSetups(ctx);
   const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
   return withOrg(ctx, async (tx) => {
     const before = await readMasking(tx, ctx.orgId, sql`FOR UPDATE`);
     if (before.revision !== revision) throw changed();
+    // The masks of team modules this person does not set up stay as they are.
+    const others = Object.entries(before.fields).filter(([module]) => closed.has(module));
+    const fields = { ...kept, ...Object.fromEntries(others) };
     const { rows } = await tx.execute(sql`
       INSERT INTO field_masking (organization_id, enabled, fields, exits, templates, updated_by)
-      VALUES (${ctx.orgId}, ${input.enabled}, ${json(kept)}, ${json(input.exits)}, ${input.templates},
+      VALUES (${ctx.orgId}, ${input.enabled}, ${json(fields)}, ${json(input.exits)}, ${input.templates},
         ${ctx.userId})
       ON CONFLICT (organization_id) DO UPDATE SET enabled = excluded.enabled,
         fields = excluded.fields, exits = excluded.exits, templates = excluded.templates,
@@ -301,7 +314,7 @@ export async function saveMaskingSettings(
       WHERE field_masking.revision = ${revision}
       RETURNING revision`);
     if (!rows.length) throw changed();
-    return { settings: await readMasking(tx, ctx.orgId), before };
+    return { settings: openPart(await readMasking(tx, ctx.orgId), closed), before };
   });
 }
 

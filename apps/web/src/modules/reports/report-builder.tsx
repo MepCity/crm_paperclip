@@ -6,8 +6,8 @@ import type {
   ReportDateUnit,
   ReportDefinition,
   ReportDirection,
-  ReportGroup,
   ReportInput,
+  ReportLevel,
   ReportRelation,
   ReportSort,
 } from "@crm/core/definitions";
@@ -71,7 +71,7 @@ type Draft = {
   columns: readonly string[];
   /** Null: stored conditions are nested and stay as they are. */
   criteria: CriteriaDraft | null;
-  grouping: readonly ReportGroup[];
+  grouping: readonly ReportLevel[];
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;
   related: readonly ReportRelation[];
@@ -81,7 +81,7 @@ const groupOn = (
   field: FieldDefinition,
   direction: ReportDirection,
   unit?: ReportDateUnit,
-): ReportGroup => ({
+): ReportLevel => ({
   field: field.apiName,
   direction,
   ...(isReportDate(field) ? { unit: unit ?? "month" } : {}),
@@ -569,7 +569,7 @@ export function ReportBuilder({
           <h2 className="font-semibold">{t("reports.builder.grouping")}</h2>
           {draft.grouping.map((group, index) => {
             const count = index + 1;
-            const replace = (next: ReportGroup) =>
+            const replace = (next: ReportLevel) =>
               update({ grouping: draft.grouping.map((item, at) => (at === index ? next : item)) });
             return (
               <div key={group.field} className="flex flex-wrap items-center gap-3">
@@ -579,7 +579,11 @@ export function ReportBuilder({
                   value={group.field}
                   onChange={(event) => {
                     const field = find(event.target.value);
-                    if (field) replace(groupOn(field, group.direction, group.unit));
+                    if (field)
+                      replace({
+                        ...groupOn(field, group.direction, group.unit),
+                        ...(group.by ? { by: group.by } : {}),
+                      });
                   }}
                 >
                   {fieldOptions(
@@ -606,11 +610,25 @@ export function ReportBuilder({
                     ))}
                   </select>
                 )}
-                {directionSelect(
-                  t("reports.builder.groupDirection", { count }),
-                  group.direction,
-                  (direction) => replace({ ...group, direction }),
-                )}
+                <select
+                  className={controlClass}
+                  aria-label={t("reports.builder.groupDirection", { count })}
+                  value={`${group.by ?? "value"} ${group.direction}`}
+                  onChange={(event) => {
+                    const [by, order] = event.target.value.split(" ");
+                    const { by: _, ...level } = group;
+                    replace({
+                      ...level,
+                      direction: order === "desc" ? "desc" : "asc",
+                      ...(by === "summary" ? { by } : {}),
+                    });
+                  }}
+                >
+                  <option value="value asc">{t("reports.builder.asc")}</option>
+                  <option value="value desc">{t("reports.builder.desc")}</option>
+                  <option value="summary desc">{t("reports.builder.highestFirst")}</option>
+                  <option value="summary asc">{t("reports.builder.lowestFirst")}</option>
+                </select>
                 <Button
                   variant="ghost"
                   aria-label={t("reports.builder.removeGroup", { count })}

@@ -4,7 +4,7 @@ import type { AutomationRun } from "@crm/core/automation/model";
 import { AUTOMATION_MODULES } from "@crm/core/automation/model";
 import type { BlueprintRow, BlueprintUsage } from "@crm/core/blueprints";
 import { formatDateTime } from "@crm/core/format";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -57,7 +57,8 @@ export function BlueprintList({
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
-  const [module, setModule] = useState("");
+  // The menu of a module opens the list with that module chosen.
+  const [module, setModule] = useState(useSearchParams().get("module") ?? "");
   const [status, setStatus] = useState<"" | "on" | "off">("");
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);

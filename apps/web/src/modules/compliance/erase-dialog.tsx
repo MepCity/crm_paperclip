@@ -73,7 +73,7 @@ export function EraseDialog({
                 <li key={`${one.module}-${one.id}`}>
                   {display.getModuleSingular(one.module)}:{" "}
                   <Link href={moduleRecordPath(orgSlug, one.module, one.id)} target="_blank">
-                    {one.name}
+                    {one.name || one.id}
                   </Link>
                 </li>
               ))}
@@ -96,7 +96,7 @@ export function EraseDialog({
           <ul className="list-disc ps-5 text-md text-text">
             {preview.value.people.map((person) => (
               <li key={`${person.module}-${person.id}`}>
-                {display.getModuleSingular(person.module)}: {person.name}
+                {display.getModuleSingular(person.module)}: {person.name || person.id}
                 {person.deleted && ` (${t("compliance.erase.inBin")})`}
               </li>
             ))}
