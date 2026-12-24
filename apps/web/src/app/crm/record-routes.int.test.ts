@@ -64,6 +64,12 @@ const transition = { blueprintId: "none", version: 1, transitionId: "none", from
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
   "v2.1/[module]/[recordId]/Segment__s": { GET: lead },
+  "v2.1/[module]/[recordId]/Deal_Team": {
+    GET: lead,
+    POST: { ...lead, body: () => ({ preferred: true }) },
+    PUT: { ...lead, body: () => ({ user: "none", role: "none", access: "read" }) },
+    DELETE: { ...lead, query: () => ({ user: "none" }) },
+  },
   "v2.1/[module]/[recordId]/Territories": { GET: lead },
   "v2.1/[module]/[recordId]/actions/permit_threshold": {
     GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },

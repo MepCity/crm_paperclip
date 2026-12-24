@@ -478,7 +478,14 @@
     "From_Range": "From Range",
     "To_Range": "To Range",
     "Net_Total": "Net Total",
-    "Territories": "Territories"
+    "Territories": "Territories",
+    "Deal_Team": "Deal Team",
+    "Team_Member": "Team Member",
+    "Team_Role": "Team Role",
+    "Team_Access": "Team Access",
+    "Split_Type": "Split Type",
+    "Split_Percentage": "Split Percentage",
+    "Split_Amount": "Split Amount"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -541,6 +548,7 @@
     "invitedMeetings": "Invited Meetings",
     "connectedRecords": "Connected Records",
     "stageHistory": "Stage History",
+    "dealTeam": "Deal Team",
     "contacts": "Contacts",
     "deals": "Deals",
     "accounts": "Accounts",
@@ -1159,6 +1167,17 @@
       }
     },
     "Deals": {
+      "Team_Role": {
+        "owner": "Deal Owner"
+      },
+      "Team_Access": {
+        "read": "Read Only",
+        "read_write": "Read/Write"
+      },
+      "Split_Type": {
+        "revenue": "Revenue Split",
+        "overlay": "Overlay Split"
+      },
       "Stage": {
         "Qualification": "Qualification",
         "Needs Analysis": "Needs Analysis",

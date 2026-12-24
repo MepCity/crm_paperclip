@@ -792,12 +792,20 @@ export const operations = {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/change_owner",
     async run({ records }, input) {
-      const body = await bodyWith(input, "ids", ["ids", "owner"]);
+      const body = await bodyWith(input, "ids", ["ids", "owner", "remove_team"]);
       const ids = idsOf(body);
       const owner = object(body.owner, "Owner");
       referenceKeys(owner, ["id", "name", "email"], "Owner");
       if (typeof owner.id !== "string") invalid("Owner");
-      await records.changeOwner(moduleOf(input), ids, owner.id, ...writeOptions(body));
+      const { remove_team: removeTeam = false } = body;
+      if (typeof removeTeam !== "boolean") invalid("remove_team");
+      const [options] = writeOptions(body);
+      await records.changeOwner(
+        moduleOf(input),
+        ids,
+        owner.id,
+        ...(removeTeam ? [{ ...options, removeTeam }] : options ? [options] : []),
+      );
       return ok(encodeWriteResult(ids, "owner is successfully updated"));
     },
   },

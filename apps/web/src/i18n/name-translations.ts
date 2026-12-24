@@ -132,7 +132,7 @@ export function namedOptions<Choice extends Option>(
 }
 
 /** The field with its options in the language. */
-export function withTranslatedOptions<Field extends FieldDefinition>(
+export function withTranslatedOptions<Field extends Pick<FieldDefinition, "apiName" | "picklist">>(
   names: NameTranslations | null,
   language: UiLanguage,
   module: string,

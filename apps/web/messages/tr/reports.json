@@ -159,7 +159,9 @@
     "sample-report-40": "Aşamaya göre teklifler",
     "sample-report-41": "Firmaya göre teklifler",
     "sample-report-42": "Duruma göre faturalar",
-    "sample-report-43": "Firmaya göre faturalar"
+    "sample-report-43": "Firmaya göre faturalar",
+    "sample-report-44": "Ekip üyesine göre fırsatlar",
+    "sample-report-45": "Ekip üyesine göre gelir bölüşümü"
   },
   "descriptions": {
     "outreach": "E-posta etkinliklerini inceleyin.",

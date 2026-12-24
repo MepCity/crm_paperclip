@@ -1,6 +1,7 @@
 import type { ReportInput } from "@crm/core/definitions";
 import type { Criteria, CriteriaValue, FieldValue, RecordData } from "@crm/core/records";
 import { storedInstant } from "@crm/core/records/activities";
+import { DEAL_TEAM_FIELD, type SplitKind } from "@crm/core/records/deal-team";
 
 export type SystemFolder =
   | "outreach"
@@ -20,6 +21,8 @@ export interface ReadyMadeReport {
   input: ReportInput;
   /** Metrics people expect here that this application does not record. */
   untracked: readonly string[];
+  /** What has to be switched on for it to be there: team selling, or one of its splits. */
+  needs?: "team" | SplitKind;
   /** A rule stored conditions cannot express, e.g. "from now on". */
   keep?: (record: RecordData, now: Date, timeZone: string) => boolean;
 }
@@ -159,6 +162,12 @@ const REVENUE = "Deals<Campaign_Source";
 const PRODUCT_CASES = "Cases<Product_Name";
 
 /** Ids follow the position, and favourites keep them: new reports go to the end. */
+const TEAM = `Deals<${DEAL_TEAM_FIELD}`;
+const TEAM_DEAL = ["Deal_Name", "Account_Name", "Stage", "Closing_Date"];
+const IN_TEAMS: ReportInput["related"] = [
+  { type: "subform", module: "Deals", link: DEAL_TEAM_FIELD, include: "matching" },
+];
+
 const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
   outreach("Weekly outreach overview", {
     grouping: [{ field: "Start_Date", direction: "desc", unit: "week" }],
@@ -307,6 +316,29 @@ const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
   quotes("Quotes by account", "Account_Name"),
   invoices("Invoices by status", "Status"),
   invoices("Invoices by account", "Account_Name"),
+  // The identifiers count: new ones go to the end.
+  {
+    ...plain("deal", "Deals", "Deals by team member", [...TEAM_DEAL, `${TEAM}.Team_Role`], {
+      ...by(`${TEAM}.Member`),
+      related: IN_TEAMS,
+    }),
+    needs: "team",
+  },
+  {
+    ...plain(
+      "deal",
+      "Deals",
+      "Revenue split by team member",
+      [...TEAM_DEAL, `${TEAM}.Team_Role`, `${TEAM}.Split_Percentage`, `${TEAM}.Split_Amount`],
+      {
+        ...by(`${TEAM}.Member`),
+        criteria: equal(`${TEAM}.Split_Type`, "revenue"),
+        aggregates: [sum(`${TEAM}.Split_Amount`)],
+        related: IN_TEAMS,
+      },
+    ),
+    needs: "revenue",
+  },
 ];
 
 export const READY_MADE_REPORTS: readonly ReadyMadeReport[] = REPORTS.map((report, index) => ({

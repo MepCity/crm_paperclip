@@ -74,9 +74,24 @@ const rowsText = (field: string, rows: readonly SubformRowChange[], t: Translate
   t("recordUi.history.rowsChanged", {
     field,
     changes: rows
-      .map(({ kind, number, title }) =>
-        t(`recordUi.history.rows.${kind}`, { row: title ? `${number} (${title})` : `${number}` }),
-      )
+      .map(({ kind, number, title, user, access }) => {
+        // People are told by their name; rows of a list by their place in it.
+        const row = `${user ?? number}${title ? ` (${title})` : ""}`;
+        const text =
+          user && kind !== "moved"
+            ? t(`recordUi.history.people.${kind}`, { row })
+            : t(`recordUi.history.rows.${kind}`, { row });
+        const level = (value: string) =>
+          t(
+            value === "read_write"
+              ? "recordUi.history.access.readWrite"
+              : "recordUi.history.access.read",
+          );
+        if (!access) return text;
+        return kind === "added"
+          ? `${text}: ${level(access.new)}`
+          : `${text}: ${level(access.old)} → ${level(access.new)}`;
+      })
       .join(", "),
   });
 

@@ -103,6 +103,7 @@ const TOOL_FLAG_ROWS: FlagRowDef[] = [
     key: "onlyListSubordinates",
   },
   { labelKey: "access.permissions.rows.recordTimeline", group: "tools", key: "recordTimeline" },
+  { labelKey: "access.permissions.rows.manageDealTeam", group: "tools", key: "manageDealTeam" },
 ];
 const ADMIN_FLAG_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.userManagement", group: "admin", key: "userManagement" },

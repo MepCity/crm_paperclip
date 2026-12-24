@@ -4,6 +4,7 @@ import type { ModuleMetadata, RecordData, RecordInput } from "@crm/core/records"
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useDealTeam } from "@/components/records/deal-team/use-deal-team";
 import { contactRolesOfDeal } from "@/components/records/detail/contact-roles-card-body";
 import {
   RecordDetailScreen,
@@ -77,6 +78,7 @@ export function DealRecordScreen({
   const resolvedOrgSlug = useOrgSlug();
   const historyCount = useDealStageHistoryCount(recordId);
   const contactRolesCount = useContactRolesCount(recordId);
+  const hasTeam = Boolean(useDealTeam(recordId).data);
   const updateRecord = useUpdateRecord("Deals");
 
   const moduleRef = useRef<ModuleMetadata | null>(null);
@@ -102,6 +104,7 @@ export function DealRecordScreen({
       createDealsRelatedLists({
         t,
         badges,
+        dealTeam: hasTeam,
         handlers: {
           onCasesNew: () => openCaseCreateWithDeal(orgSlug, record, (path) => router.push(path)),
           onQuotesNew: () => openQuoteCreateWithDeal(orgSlug, record, (path) => router.push(path)),
@@ -111,7 +114,7 @@ export function DealRecordScreen({
             openInvoiceCreateWithDeal(orgSlug, record, (path) => router.push(path)),
         },
       }),
-    [badges, orgSlug, router, t],
+    [badges, hasTeam, orgSlug, router, t],
   );
 
   const invalidateHistory = useCallback(() => {

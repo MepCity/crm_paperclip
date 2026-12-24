@@ -478,7 +478,14 @@
     "From_Range": "Başlangıç Miktarı",
     "To_Range": "Bitiş Miktarı",
     "Net_Total": "Net Toplam",
-    "Territories": "Bölgeler"
+    "Territories": "Bölgeler",
+    "Deal_Team": "Fırsat Ekibi",
+    "Team_Member": "Ekip Üyesi",
+    "Team_Role": "Ekip Rolü",
+    "Team_Access": "Ekip Erişimi",
+    "Split_Type": "Bölüşüm Türü",
+    "Split_Percentage": "Bölüşüm Yüzdesi",
+    "Split_Amount": "Bölüşüm Tutarı"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -541,6 +548,7 @@
     "invitedMeetings": "Davet Edilen Toplantılar",
     "connectedRecords": "Bağlı Kayıtlar",
     "stageHistory": "Aşama Tarihçesi",
+    "dealTeam": "Fırsat Ekibi",
     "contacts": "Kişiler",
     "deals": "Satış Fırsatları",
     "accounts": "Firmalar",
@@ -1159,6 +1167,17 @@
       }
     },
     "Deals": {
+      "Team_Role": {
+        "owner": "Fırsat Sahibi"
+      },
+      "Team_Access": {
+        "read": "Salt Okunur",
+        "read_write": "Okuma/Yazma"
+      },
+      "Split_Type": {
+        "revenue": "Gelir Bölüşümü",
+        "overlay": "Ek Bölüşüm"
+      },
       "Stage": {
         "Qualification": "Nitelendirme",
         "Needs Analysis": "İhtiyaç Analizi",

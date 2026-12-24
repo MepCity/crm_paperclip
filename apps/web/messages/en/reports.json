@@ -159,7 +159,9 @@
     "sample-report-40": "Quotes by stage",
     "sample-report-41": "Quotes by account",
     "sample-report-42": "Invoices by status",
-    "sample-report-43": "Invoices by account"
+    "sample-report-43": "Invoices by account",
+    "sample-report-44": "Deals by team member",
+    "sample-report-45": "Revenue split by team member"
   },
   "descriptions": {
     "outreach": "Review outreach activity.",
