@@ -119,7 +119,14 @@ export function createPostgresTransferStore(): TransferStore {
         job.id,
         sql`result = ${job.status}, counts = ${json(job.counts)}, results = ${json(job.rows)},
           created_ids = ${json(createdIds)}, undoable = ${job.undoable},
-          refused = ${refused ? JSON.stringify(refused) : null}`,
+          refused = ${
+            // Without its file somebody was erased meanwhile, who may be in these rows.
+            writer
+              ? sql`CASE WHEN source IS NULL THEN NULL ELSE ${refused ? JSON.stringify(refused) : null} END`
+              : refused
+                ? JSON.stringify(refused)
+                : null
+          }`,
         writer,
       );
     },

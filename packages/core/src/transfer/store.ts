@@ -250,8 +250,11 @@ export function createMemoryTransferStore(): TransferStore {
           entry.until = now.getTime();
       });
     },
-    async prepareImport(org, job, createdIds, refused, writer) {
-      current(of(org).imports.get(job.id), writer);
+    async prepareImport(org, job, createdIds, rows, writer) {
+      const entry = of(org).imports.get(job.id);
+      current(entry, writer);
+      // Without its file somebody was erased meanwhile, who may be in these rows.
+      const refused = writer && entry?.source === undefined ? undefined : rows;
       change(of(org).imports, job.id, (entry) => {
         entry.result = {
           job: { ...copy(job), ...(refused ? { refusedKept: true } : {}) },

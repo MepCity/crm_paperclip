@@ -123,10 +123,13 @@ export function describeTransferStoreContract(
       });
       await store.loseRefusedRows(org, ["Leads"]);
       expect((await store.claimImport(org, job.id, at(124), at(180)))?.source).toBeUndefined();
-      await store.prepareImport(org, { ...result, status: "failed" }, ["a"], undefined, {
+      // Nor are the rows kept that it did not take: whoever was erased may be in them.
+      const refused = { headers: ["Name"], rows: [{ row: 2, cells: ["Ayşe"] }] };
+      await store.prepareImport(org, { ...result, status: "failed" }, ["a"], refused, {
         attempt: 3,
       });
       await store.completeImport(org, job.id, "incomplete");
+      expect(await store.refusedRows(org, job.id, query(300))).toBeUndefined();
       expect(await store.import(org, job.id, query(300))).toEqual({
         job: { ...result, status: "failed", code: "incomplete" },
         silent: false,

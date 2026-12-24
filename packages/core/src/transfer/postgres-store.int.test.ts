@@ -385,7 +385,7 @@ describe("an import in several parts", () => {
 
   it("gives other writes their turn soon, and stores theirs and its own once", async () => {
     const { ctx } = await createTestOrganization();
-    const limits = { partMs: 60_000, sharedPartMs: 20 };
+    const limits = { partMs: 60_000, sharedPartMs: 5 };
     const service = start({}, undefined, { limits });
     const names = people(1_500);
     let done = false;

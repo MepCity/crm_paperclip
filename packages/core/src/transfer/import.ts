@@ -620,7 +620,21 @@ async function fuzzyByName(
     }
     perService.set(key, index);
   }
-  return index.get(wanted) ?? [];
+  const known = index.get(wanted) ?? [];
+  // The names were read once; in a later part of the import somebody may have deleted one.
+  const there: RecordData[] = [];
+  for (const record of known)
+    if (
+      await records.get(module, record.id).then(
+        () => true,
+        (error: unknown) => {
+          if (isAppError(error) && error.code === "not_found") return false;
+          throw error;
+        },
+      )
+    )
+      there.push(record);
+  return there;
 }
 /** How far an import got: everything about the rows before `next`. */
 export interface ImportProgress {
@@ -1046,6 +1060,9 @@ export async function startImport(
       taken = true;
       allowed.clear();
       definitions.delete(records);
+      // A record that an earlier part found may be deleted or merged by now.
+      for (const [key, outcome] of referenceCache)
+        if ("resolved" in outcome) referenceCache.delete(key);
       // Asked for each part: somebody may be erased between two of them.
       erased = addresses
         ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.slice(next).map(addressOf))])
