@@ -2023,13 +2023,12 @@
     "list": {
       "title": "Cadence’ler",
       "description": "Cadences ile bir dizi hedeflenen yanıta dayalı takip gönderebilirsiniz. İş hedeflerinize bağlı olarak bu takipler e-postalar, çağrılar ve görevler olabilir. Ayrıca hedeflenen yanıta ulaştığınızda bir Cadence’deki kayıtların kaydını otomatik olarak iptal edebilirsiniz.",
-      "help": "Yardım",
-      "searchPlaceholder": "Kayıtlar ara",
+      "searchPlaceholder": "Ara",
       "createCadence": "Cadence Oluştur",
       "allModules": "Tüm Modüller",
       "status": "Durum",
       "statusActive": "Aktif",
-      "statusInactive": "Etkin Değil",
+      "statusInactive": "Aktif Değil",
       "statusDraft": "Taslak",
       "empty": "Cadence bulunamadı.",
       "columnName": "Cadence Adı",
@@ -2190,7 +2189,6 @@
       "colReason": "Neden",
       "colAttempts": "Deneme",
       "colTime": "Başarısız olduğu zaman",
-      "link": "Zamanlanmış işler",
       "loadError": "Zamanlanmış işler yüklenemedi.",
       "kinds": {
         "cadence_step": "Cadence adımı",

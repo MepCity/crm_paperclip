@@ -1,22 +1,19 @@
 {
   "title": "Bağlı İş Akışı",
-  "intro": "Bir kayıtla başlayan bir işi, bağlı olduğu bütün modüllerde tek bir yerden yürütün.",
-  "create": "Bağlı İş Akışı Oluştur",
+  "intro": "Bağlı iş akışı, bir süreci ilgili olduğu tüm modüllerde tek bir yerden yürütmenizi sağlar.",
+  "create": "Yeni Bağlı İş Akışı Oluştur",
   "name": "Bağlı İş Akışı Adı",
   "description": "Açıklama",
   "primary": "Birincil Modül",
   "primaryHint": "İş bu modülün kayıtlarıyla başlar. Bir modül yalnızca bir bağlı iş akışının birincil modülü olabilir; sonradan değiştirilemez.",
-  "groups": "Başlayan iş",
   "filterStatus": "Duruma göre filtrele",
-  "allStatuses": "Tüm durumlar",
   "status": {
     "draft": "Taslak",
-    "active": "Etkin",
-    "inactive": "Etkin değil"
+    "active": "Aktif",
+    "inactive": "Aktif Değil"
   },
   "limit": "En fazla {count} bağlı iş akışı olabilir.",
   "empty": "Herhangi bir Bağlı İş Akışı yapılandırılmadı.",
-  "deleteOf": "{name} iş akışını sil",
   "deleteTitle": "Bu bağlı iş akışı silinsin mi?",
   "deleteText": "{name}, kayıtlar arasındaki bağlantıları ve çalışma kaydı silinir. Kayıtlar kalır.",
   "back": "Bağlı iş akışlarına dön",
@@ -96,5 +93,8 @@
     "too_many_creates": "bir tetikleyici en fazla 3 kayıt oluşturabilir",
     "too_many_updates": "bir tetikleyicide en fazla 5 güncelleme olabilir",
     "too_many_notifications": "bir tetikleyicide en fazla 3 bildirim olabilir"
-  }
+  },
+  "showSetup": "Yapılandırmayı Göster",
+  "setupTitle": "Bağlı Kayıtlar Yapılandırması",
+  "setupText": "Her modül için, kayıtları bağlı kayıt olarak ilişkilendirilebilen modüller aşağıdadır."
 }

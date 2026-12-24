@@ -61,7 +61,6 @@
     "reviewFields": "Gözden Geçirilecek Alan Sayısı",
     "layout": "Düzen",
     "trigger": "Yürütme Eşiği",
-    "schedule": "Cetvel",
     "action": "Eylem",
     "user": "Kullanıcı",
     "date": "Tarih",
@@ -69,7 +68,8 @@
     "blueprint": "Şema",
     "failureAction": "Hata Durumundaki Eylem",
     "pendingImages": "Bekleyen Resim Sayısı",
-    "owners": "Tüm Sahipler"
+    "owners": "Tüm Sahipler",
+    "rules": "Kurallar"
   },
   "jobs": {
     "tabs": {
@@ -170,7 +170,7 @@
   },
   "setup": {
     "active": "Aktif",
-    "inactive": "Etkin Değil",
+    "inactive": "Aktif Değil",
     "toggle": "{name} durumunu değiştir",
     "reorder": "Yeniden Düzenle",
     "reorderTitle": "İşlemleri Yeniden Düzenle",
@@ -180,16 +180,16 @@
     "approval": {
       "title": "Onay İşlemi",
       "subtitle": "Onay sürecini kullanarak bir veya daha fazla yöneticiden onay için kayıt gönderimini otomatikleştir.",
-      "add": "+ Onay İşlemi Ekle",
-      "empty": "Onay işlemi yapılandırmanız yok",
+      "add": "Onay Süreci Oluştur",
+      "empty": "Henüz hiçbir Onay Süreci yapılandırılmadı.",
       "emptyFilter": "Bu filtrelere uyan süreç yok",
       "deleteTitle": "Onay İşlemini Sil",
-      "new": "Yeni Onay İşlemi",
+      "new": "Yeni Onay Süreci",
       "edit": "Onay İşlemini Düzenle: {name}",
       "formSubtitle": "Hangi kayıtların onay gerektirdiğini, kimin onaylayacağını ve sonrasında ne olacağını seçin."
     },
     "review": {
-      "title": "Gözden Geçirme Süreci",
+      "title": "Gözden Geçirme Süreçleri",
       "subtitle": "Bir kaydın seçilen alanlarını kişilere kontrol ettirin.",
       "add": "Yeni Süreç Oluştur",
       "empty": "Gözden geçirme süreciniz yok",
@@ -197,7 +197,8 @@
       "deleteTitle": "Gözden Geçirme Sürecini Sil",
       "new": "Yeni Gözden Geçirme Süreci",
       "edit": "Gözden Geçirme Sürecini Düzenle: {name}",
-      "formSubtitle": "Hangi kayıtların, hangi alanlarının ve kim tarafından inceleneceğini seçin."
+      "formSubtitle": "Hangi kayıtların, hangi alanlarının ve kim tarafından inceleneceğini seçin.",
+      "tab": "Gözden Geçirme Süreçleri"
     },
     "reviewManualTitle": "Bilgilerin El ile Gözden Geçirilmesi",
     "reviewManualText": "Kuruluş, gönderilen bilgilerin el ile alana göre doğrulanmasını gerektirir.",
@@ -207,7 +208,7 @@
   },
   "form": {
     "basics": "Temel Bilgiler",
-    "name": "Süreç adı",
+    "name": "İşlem Adı",
     "module": "Modül",
     "trigger": "Yürütme eşiği",
     "onCreateOrEdit": "Kayıt oluşturulduğunda veya düzenlendiğinde",
@@ -325,5 +326,6 @@
     "saved": "Nedenler kaydedildi.",
     "full": "{max} neden açık. Yenisini eklemek için birini kapatın.",
     "twice": "İki neden aynı adı taşıyor."
-  }
+  },
+  "allStatus": "Tüm Durum"
 }

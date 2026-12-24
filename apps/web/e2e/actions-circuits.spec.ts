@@ -106,7 +106,7 @@ test("a saved action starts a circuit, and a connected workflow follows an accou
 
   // A connected workflow makes a contact for each new account.
   await page.goto(`${settings}/connected-workflow`);
-  await page.getByRole("button", { name: "Create Connected Workflow" }).click();
+  await page.getByRole("button", { name: "Create New Connected Workflow" }).click();
   await dialog.getByLabel("Connected Workflow Name").fill("New customer");
   await dialog.getByRole("combobox").selectOption("Accounts");
   await dialog.getByRole("button", { name: "Next" }).click();

@@ -62,8 +62,8 @@ test("My Jobs screen, review logs and approval/review process settings screens",
   // 6. Navigate to Settings > Approval Processes
   await page.goto(`/crm/${org.slug}/settings/approval-processes`);
   await expect(page.getByRole("heading", { name: "Approval Processes" })).toBeVisible();
-  await expect(page.getByText("You have no approval processes")).toBeVisible();
-  await expect(page.getByRole("link", { name: "+ New Approval Process" }).first()).toBeVisible();
+  await expect(page.getByText("No approval process has been set up yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create Approval Process" }).first()).toBeVisible();
 
   // 7. Navigate to Settings > Review Processes
   await page.goto(`/crm/${org.slug}/settings/review-processes`);
@@ -74,7 +74,7 @@ test("My Jobs screen, review logs and approval/review process settings screens",
   await expect(page.getByRole("heading", { name: "Improve Data Collection" })).toBeVisible();
 
   // Create new review process
-  await page.getByRole("link", { name: "New Review Process" }).click();
+  await page.getByRole("link", { name: "Create New Process" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings/review-processes/new`);
   await expect(page.getByRole("heading", { name: "New Review Process" })).toBeVisible();
 
@@ -97,7 +97,7 @@ test("an administrator sets up an approval process and decides a request", async
   const process = page.getByRole("link", { name: "Large deals", exact: true });
 
   await page.goto(list);
-  await page.getByRole("link", { name: "+ New Approval Process" }).click();
+  await page.getByRole("link", { name: "Create Approval Process" }).click();
   await page.getByLabel("Process name").fill("Large deals");
   await page.getByLabel("Records that meet these conditions").check();
   await page.getByLabel("Field 1", { exact: true }).selectOption("Amount");
@@ -159,5 +159,5 @@ test("an administrator sets up an approval process and decides a request", async
   await page.goto(list);
   await page.getByRole("button", { name: "Delete: Large deals" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.getByText("You have no approval processes")).toBeVisible();
+  await expect(page.getByText("No approval process has been set up yet.")).toBeVisible();
 });

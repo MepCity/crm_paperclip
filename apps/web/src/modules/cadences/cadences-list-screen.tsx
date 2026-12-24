@@ -9,7 +9,6 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { usePermissions } from "@/lib/access";
 import { messageOr } from "@/lib/api/client/message-or";
 import { createCadence, fetchCadences } from "./api";
 import type { CadenceAudience, CadenceModule, CadenceSummary } from "./types";
@@ -20,7 +19,6 @@ interface CadencesListScreenProps {
 
 export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
   const t = useUiTranslations();
-  const permissions = usePermissions();
   const router = useRouter();
 
   const [cadences, setCadences] = useState<CadenceSummary[]>([]);
@@ -121,18 +119,6 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
             <h1 className="text-2xl font-bold text-foreground">
               {t("modules.cadences.list.title")}
             </h1>
-            {/* Contextual help marker */}
-            <a
-              href="https://help.crm.reference/cadences"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center size-6 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
-              title={t("modules.cadences.list.help")}
-              aria-label={t("modules.cadences.list.help")}
-              data-testid="cadence-help-marker"
-            >
-              <Icons.info className="size-4" />
-            </a>
           </div>
           <p className="text-sm text-muted-foreground mt-2 max-w-3xl leading-relaxed">
             {t("modules.cadences.list.description")}
@@ -155,14 +141,6 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
           />
         </div>
 
-        {(permissions?.admin.manageAutomation ?? true) ? (
-          <Link
-            href={`/crm/${orgSlug}/settings/automation-jobs`}
-            className="text-sm text-primary hover:underline sm:ml-auto"
-          >
-            {t("modules.cadences.jobs.link")}
-          </Link>
-        ) : null}
         <Button
           variant="primary"
           onClick={handleOpenCreateDialog}

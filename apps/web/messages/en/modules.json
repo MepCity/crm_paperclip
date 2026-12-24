@@ -2023,8 +2023,7 @@
     "list": {
       "title": "Cadences",
       "description": "With Cadences, you can send a series of targeted follow-ups based on customer response. Depending on your business goals, these follow-ups can be emails, calls, and tasks. You can also automatically unenroll records from a Cadence when the target response is reached.",
-      "help": "Help",
-      "searchPlaceholder": "Search records",
+      "searchPlaceholder": "Search",
       "createCadence": "Create Cadence",
       "allModules": "All Modules",
       "status": "Status",
@@ -2190,7 +2189,6 @@
       "colReason": "Reason",
       "colAttempts": "Attempts",
       "colTime": "Failed at",
-      "link": "Scheduled work",
       "loadError": "The scheduled work could not be loaded.",
       "kinds": {
         "cadence_step": "Cadence step",
