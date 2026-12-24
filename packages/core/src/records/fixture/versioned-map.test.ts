@@ -187,6 +187,69 @@ describe("the indexes of plain maps", () => {
     expect(indexedRows(trackedCopy(map), "group", groupOf, "two")).toHaveLength(1);
   });
 
+  it("go on from unit to unit without reading every row again", () => {
+    let asked = 0;
+    const counted = (one: Row) => {
+      asked++;
+      return groupOf(one);
+    };
+    let map = new Map(
+      Array.from({ length: 1_000 }, (_, index) => [`r${index}`, row(`r${index}`, `g${index}`)]),
+    );
+    indexedRows(map, "counted", counted, "g1");
+    asked = 0;
+    for (let unit = 0; unit < 20; unit++) {
+      let version = VersionedMap.from(map).fork();
+      version.set(`r${unit}`, row(`r${unit}`, "new"));
+      version.set(`n${unit}`, row(`n${unit}`, "new"));
+      version = version.fork();
+      version.delete(`n${unit}`);
+      expect(indexedRows(version, "counted", counted, "new")).toHaveLength(unit + 1);
+      expect(indexedRows(version, "counted", counted, `g${unit}`)).toHaveLength(0);
+      map = version.release();
+      expect(indexedRows(map, "counted", counted, "new")).toHaveLength(unit + 1);
+      // Written to in between by an ordinary write.
+      map = trackedCopy(map);
+      map.set(`r${500 + unit}`, row(`r${500 + unit}`, "other"));
+      expect(indexedRows(map, "counted", counted, "other")).toHaveLength(unit + 1);
+    }
+    expect(asked).toBeLessThan(2_000);
+  });
+
+  it("find after units and writes in any order what looking through finds", () => {
+    for (let run = 0; run < 60; run++) {
+      const next = numbers(run + 7);
+      let map: Map<string, Row> = new Map(seed());
+      for (let round = 0; round < 12; round++) {
+        const unit = next(3) > 0;
+        let copy: Map<string, Row> = unit ? VersionedMap.from(map).fork() : trackedCopy(map);
+        for (let step = next(8); step >= 0; step--) {
+          const id = `r${next(9)}`;
+          if (next(3)) copy.set(id, row(id, ["one", "two", ""][next(3)] as string));
+          else copy.delete(id);
+          if (copy instanceof VersionedMap && !next(3)) copy = copy.fork();
+          for (const group of ["one", "two"])
+            expect(
+              indexedRows(copy, "group", groupOf, group)
+                .map(({ id }) => id)
+                .sort(),
+            ).toEqual(
+              [...copy.values()].flatMap((one) => (one.group === group ? [one.id] : [])).sort(),
+            );
+        }
+        map = copy instanceof VersionedMap ? copy.release() : copy;
+        for (const group of ["one", "two"])
+          expect(
+            indexedRows(map, "group", groupOf, group)
+              .map(({ id }) => id)
+              .sort(),
+          ).toEqual(
+            [...map.values()].flatMap((one) => (one.group === group ? [one.id] : [])).sort(),
+          );
+      }
+    }
+  });
+
   it("go on after a unit", () => {
     const first = VersionedMap.from(seed());
     expect(indexedRows(first, "group", groupOf, "two")).toHaveLength(0);
