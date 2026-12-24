@@ -619,11 +619,13 @@ function Drawing({
   result,
   link,
   title,
+  home,
 }: {
   component: DashboardComponent;
   result: ReadyResult;
   link: RecordsLink | null;
   title: string;
+  home: boolean;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -634,10 +636,12 @@ function Drawing({
   const percent = (share: number) => formatNumber(Math.round(share * 10000) / 100, format);
 
   if (component.type === "kpi") {
+    if (home && result.amount === null) return <EmptyComponent />;
     const change = changePercent(result);
     const previous = result.previous;
     const span = PREVIOUS[String(component.period)] ?? "period";
-    const relative = (value: string) => t(`dashboards.relative.${span}`, { value });
+    const relative = (value: string) =>
+      t(`dashboards.${home ? "relativeHome" : "relative"}.${span}`, { value });
     return (
       <div className="flex h-full flex-col items-center justify-center">
         <Element
@@ -855,6 +859,7 @@ export function ComponentView({
   result,
   link = null,
   own,
+  home = false,
 }: {
   component: DashboardComponent;
   result: ComponentResult | undefined;
@@ -862,6 +867,8 @@ export function ComponentView({
   link?: RecordsLink | null;
   /** What this person narrowed the component by. */
   own?: ComponentFilterValue | undefined;
+  /** The home page names the time before shorter and draws a missing number as empty. */
+  home?: boolean;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -959,7 +966,7 @@ export function ComponentView({
         ) : result.state === "stage" ? (
           <StageView component={component} result={result} link={link} />
         ) : (
-          <Drawing component={component} result={result} link={link} title={title} />
+          <Drawing component={component} result={result} link={link} title={title} home={home} />
         )}
       </div>
       {notes.length > 0 && (

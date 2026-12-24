@@ -489,6 +489,14 @@
     "year": "Last Year Relative: {value}",
     "period": "Previous Period Relative: {value}"
   },
+  "relativeHome": {
+    "day": "Yesterday: {value}",
+    "week": "Last Week: {value}",
+    "month": "Last Month: {value}",
+    "quarter": "Last Quarter: {value}",
+    "year": "Last Year: {value}",
+    "period": "Previous Period: {value}"
+  },
   "move": {
     "target": "Dashboard",
     "choose": "Choose a dashboard",

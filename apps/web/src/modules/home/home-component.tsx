@@ -356,6 +356,7 @@ export function HomeComponentBody({
       return (
         <>
           <ComponentView
+            home
             component={result.component}
             result={result.result}
             link={

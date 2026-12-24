@@ -489,6 +489,14 @@
     "year": "Geçen Yıl İlgili: {value}",
     "period": "Önceki Dönem İlgili: {value}"
   },
+  "relativeHome": {
+    "day": "Dün: {value}",
+    "week": "Geçen Hafta: {value}",
+    "month": "Geçen Ay: {value}",
+    "quarter": "Geçen Çeyrek: {value}",
+    "year": "Geçen Yıl: {value}",
+    "period": "Önceki Dönem: {value}"
+  },
   "move": {
     "target": "Pano",
     "choose": "Pano seçin",
