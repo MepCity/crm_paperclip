@@ -1967,6 +1967,17 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
 | P2-MO-03 | TV channels: KPIs, leaderboards, targets and games in turn on a full screen, refreshed by itself | Done; needs a signed-in user. Forms and limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/channel.test.tsx` |
 
+## Phase 2 — Incentives
+
+The screens were not observed; guesses are listed in [ADR 0045](adr/0045-incentives.md).
+
+| ID | Behaviour | State | Evidence |
+|---|---|---|---|
+| P2-IN-01 | Plans in seven steps: per transaction or quota, total or products, four structures, calendar | Done. Shared commissions and foreign currencies are left out | `incentives/model.test.ts`, `modules/incentives/incentives.test.tsx` |
+| P2-IN-02 | Exact calculation, once per sale, difference entries, clawback | Done | `incentives/calculate.test.ts`, `incentives/incentives.int.test.ts` |
+| P2-IN-03 | Approval by users, roles and groups, payments, history | Done; payments are notes, no money moves | `incentives/incentives.int.test.ts` |
+| P2-IN-04 | Own and team overview, trend, CSV | Done | `modules/incentives/incentives.test.tsx` |
+
 ## Phase 2 — Home pages, teamspaces, segmentation
 
 Observed: the settings pages. The rest follows the public help; guesses are listed in
@@ -1997,3 +2008,19 @@ The screens were not seen. The rows follow the public help; ADR 0047 names the g
 | P2-PR-05 | A partner sees records of its own company only | Done, decided in `portal-select.ts` | `partner-portal.int.test.ts` |
 | P2-PR-06 | Deal registration: conflicts, reviewers, field mapping, approval into a deal, rejection with a reason | Done. Maps to Accounts and Deals only | `registrations.int.test.ts`, `registration-model.test.ts` |
 | P2-PR-07 | Commissions | Not started | — |
+
+## Phase 2 — Account-based marketing
+
+Not observed; it follows the public help. Guesses and what is left out are listed in
+[ADR 0050](adr/0050-account-based-marketing.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-AB-01 | Setup: modules and fields, who takes part, switch off | Done. Conditions of entry on accounts only | `abm.test.ts`, `e2e/abm.spec.ts` |
+| P2-AB-02 | Techniques: RFM, firmographics, engagement | Done. Website visits, surveys and social media have no source here | `abm.test.ts` |
+| P2-AB-03 | Segments from labels, results, distribution, trend | Done. No static or nested segments, no suggestions | `abm.test.ts`, `modules/abm/abm.test.tsx` |
+| P2-AB-04 | Members: filter, tags, tasks, contacts to a campaign, export | Done; 500 accounts at a time | `e2e/abm.spec.ts` |
+| P2-AB-05 | Calculation in the background, daily, after a restart | Done | `abm.test.ts` (20,000 accounts), `persistence.int.test.ts` |
+| P2-AB-06 | Labels on the account, in filters, sorting, reports and workflow conditions | Done | `modules/abm/reports.test.ts`, `e2e/abm.spec.ts` |
+| P2-AB-07 | Menu at the top left switches between CRM and this page | Done | `organization-switcher.test.tsx` |
+| P2-AB-08 | Enriched firmographics, suggested segments, journeys, voice of the customer | Planned | needs outside data or AI |

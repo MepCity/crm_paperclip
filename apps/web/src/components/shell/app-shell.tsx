@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access";
 import { PreferenceProvider } from "@/lib/preferences";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
@@ -31,6 +32,7 @@ export function AppShell({
   canInvite = false,
   feedsAccess = { view: true, post: true },
   motivator = false,
+  incentives = false,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -44,10 +46,14 @@ export function AppShell({
   feedsAccess?: { view: boolean; post: boolean };
   /** Whether the organization has Motivator switched on. */
   motivator?: boolean;
+  /** Whether incentives have anything for the viewer. */
+  incentives?: boolean;
 }) {
   const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
-  const navConfig = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
+  const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
+  const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
   const t = useUiTranslations();
+  const permissions = usePermissions();
   const pathname = usePathname();
   const isCalendar = pathname === `/crm/${orgSlug}/calendar`;
   const isSettings =
@@ -106,7 +112,11 @@ export function AppShell({
             className={`${isCalendar ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
           >
             <div className="min-w-0 flex-1">
-              <OrganizationSwitcher organizations={organizations} currentSlug={orgSlug} />
+              <OrganizationSwitcher
+                organizations={organizations}
+                currentSlug={orgSlug}
+                hasAbm={permissions?.features.abm?.view || permissions?.admin.manageAbm}
+              />
             </div>
             <Button
               ref={hideControl}
@@ -144,7 +154,9 @@ export function AppShell({
                             ? "shell.reports"
                             : link.id === "motivator"
                               ? "shell.motivator"
-                              : "shell.analytics",
+                              : link.id === "incentives"
+                                ? "shell.incentives"
+                                : "shell.analytics",
                     )}
                   </span>
                 </Link>

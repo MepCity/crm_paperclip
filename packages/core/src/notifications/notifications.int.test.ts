@@ -1,8 +1,10 @@
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import { addTestMember, createTestOrganization } from "../testing";
 import { getNotificationService } from "./index";
+import { NOTIFICATION_KINDS } from "./types";
 
 describe("notification list filters", () => {
   it("lists the unread reminders of the reminders window, one dismissed at a time", async () => {
@@ -36,5 +38,23 @@ describe("notification list filters", () => {
       [],
     );
     await expect(notes.list(member, { kind: "nonsense" })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("can store every kind there is", async () => {
+    const { ctx: admin } = await createTestOrganization();
+    const member = (await addTestMember(admin, "member")).ctx;
+    for (const kind of NOTIFICATION_KINDS)
+      await withOrg(admin, (tx) =>
+        getNotificationService().notify(tx, admin.orgId, {
+          recipients: [member.userId],
+          kind,
+          subject: {},
+          actorUserId: null,
+        }),
+      );
+    const { rows } = await withOrg(admin, (tx) =>
+      tx.execute(sql`SELECT kind FROM notifications WHERE organization_id = ${admin.orgId}`),
+    );
+    expect(rows.map((row) => row.kind).sort()).toEqual([...NOTIFICATION_KINDS].sort());
   });
 });

@@ -27,6 +27,7 @@
   "somethingWentWrong": "Bir şeyler ters gitti",
   "feeds": "Akışlar",
   "forecasts": "Öngörüler",
+  "abm": "Hesap Bazlı Pazarlama",
   "skip": "İçeriğe geç",
   "rail": "Gezinme menüsü",
   "hideMenu": "Menüyü Gizle",
@@ -131,6 +132,8 @@
   "createOrganization": "Organizasyon oluştur",
   "organizationSwitcher": "Organizasyon değiştirici",
   "organizationSwitcherFor": "Organizasyon değiştirici: {name}",
+  "apps": "Uygulamalar",
+  "appCrm": "CRM",
   "profiles": "Profiller",
   "roles": "Roller ve Paylaşım",
   "field-permissions": "Alan İzinleri",
@@ -193,6 +196,7 @@
   "partnerCompany": "İş Ortağı Firması",
   "partnerContact": "İş Ortağı Kişisi",
   "dealRegistration": "Fırsat Kaydı",
+  "incentives": "Primler",
   "projects": "Projeler",
   "project": "Proje"
 }

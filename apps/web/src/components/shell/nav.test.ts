@@ -63,6 +63,7 @@ describe("shellNav", () => {
       "reports",
       "analytics",
       "motivator",
+      "incentives",
     ]);
     const workqueueLink = shellNav.links[1];
     if (!workqueueLink) throw new Error("Missing Workqueue link");
@@ -157,6 +158,7 @@ describe("shellNav", () => {
       "social",
       "feeds",
       "forecasts",
+      "abm",
       "purchase-orders",
       "vendors",
       "cases",
@@ -182,6 +184,7 @@ describe("shellNav", () => {
       "social",
       "feeds",
       "forecasts",
+      "abm",
       "purchase-orders",
       "vendors",
       "salesinbox",

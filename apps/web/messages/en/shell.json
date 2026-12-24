@@ -27,6 +27,7 @@
   "somethingWentWrong": "Something went wrong",
   "feeds": "Feeds",
   "forecasts": "Forecasts",
+  "abm": "Account-Based Marketing",
   "skip": "Skip to content",
   "rail": "Navigation rail",
   "hideMenu": "Hide Menu",
@@ -131,6 +132,8 @@
   "createOrganization": "Create organization",
   "organizationSwitcher": "Organization switcher",
   "organizationSwitcherFor": "Organization switcher: {name}",
+  "apps": "Applications",
+  "appCrm": "CRM",
   "profiles": "Profiles",
   "roles": "Roles and Sharing",
   "field-permissions": "Field Permissions",
@@ -193,6 +196,7 @@
   "partnerCompany": "Partner Company",
   "partnerContact": "Partner Contact",
   "dealRegistration": "Deal Registration",
+  "incentives": "Incentives",
   "projects": "Projects",
   "project": "Project"
 }

@@ -18,6 +18,8 @@ export const NOTIFICATION_KINDS = [
   "signal",
   /** A deal registration waits for a reviewer. */
   "deal_registration",
+  /** Incentives that wait for a decision; its row names the plan and how many (ADR 0045). */
+  "incentive_approval",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

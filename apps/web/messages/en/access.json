@@ -258,7 +258,9 @@
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
       "manageTeamspace": "Manage Teamspaces",
-      "managePartners": "Manage Partners"
+      "managePartners": "Manage Partners",
+      "manageAbm": "Manage Account-Based Marketing",
+      "manageIncentives": "Manage Incentives"
     },
     "features": {
       "reports": "Reports",
@@ -272,7 +274,8 @@
       "appointments": "Appointments",
       "forecasts": "Forecasts",
       "priceRules": "Price Rules",
-      "productRules": "Product Configurator"
+      "productRules": "Product Configurator",
+      "abm": "Account-Based Marketing Segments"
     },
     "actions": {
       "view": "View",
@@ -432,6 +435,7 @@
       "record_locking": "Record Locking",
       "canvas": "Canvas",
       "segmentation": "Segmentation",
+      "abm": "Account-Based Marketing",
       "territories": "Territories",
       "teamspaces": "Teamspaces",
       "home_pages": "Home Pages",
@@ -481,6 +485,7 @@
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
       "partner_programs": "Partner Programs",
+      "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals"
     }

@@ -1,4 +1,5 @@
 import { createTranslator } from "next-intl";
+import abmEn from "../../messages/en/abm.json" with { type: "json" };
 import accessEn from "../../messages/en/access.json" with { type: "json" };
 import appEn from "../../messages/en/app.json" with { type: "json" };
 import approvalsEn from "../../messages/en/approvals.json" with { type: "json" };
@@ -25,6 +26,7 @@ import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
 import homePagesEn from "../../messages/en/homePages.json" with { type: "json" };
+import incentivesEn from "../../messages/en/incentives.json" with { type: "json" };
 import inventoryTemplatesEn from "../../messages/en/inventoryTemplates.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json" };
@@ -53,6 +55,7 @@ import uiBuilderEn from "../../messages/en/uiBuilder.json" with { type: "json" }
 import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
 import wizardsEn from "../../messages/en/wizards.json" with { type: "json" };
 import workEn from "../../messages/en/work.json" with { type: "json" };
+import abmTr from "../../messages/tr/abm.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
 import approvalsTr from "../../messages/tr/approvals.json" with { type: "json" };
@@ -79,6 +82,7 @@ import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
 import homePagesTr from "../../messages/tr/homePages.json" with { type: "json" };
+import incentivesTr from "../../messages/tr/incentives.json" with { type: "json" };
 import inventoryTemplatesTr from "../../messages/tr/inventoryTemplates.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json" };
@@ -118,6 +122,7 @@ export const english = {
   dataModel: dataModelEn,
   developer: developerEn,
   compliance: complianceEn,
+  incentives: incentivesEn,
   motivator: motivatorEn,
   metadata: metadataEn,
   records: recordsEn,
@@ -158,6 +163,7 @@ export const english = {
   audience: audienceEn,
   homePages: homePagesEn,
   segmentation: segmentationEn,
+  abm: abmEn,
   territories: territoriesEn,
   teamspaces: teamspacesEn,
   uiBuilder: uiBuilderEn,
@@ -174,6 +180,7 @@ export const turkish = {
   dataModel: dataModelTr,
   developer: developerTr,
   compliance: complianceTr,
+  incentives: incentivesTr,
   motivator: motivatorTr,
   metadata: metadataTr,
   records: recordsTr,
@@ -214,6 +221,7 @@ export const turkish = {
   audience: audienceTr,
   homePages: homePagesTr,
   segmentation: segmentationTr,
+  abm: abmTr,
   territories: territoriesTr,
   teamspaces: teamspacesTr,
   uiBuilder: uiBuilderTr,
