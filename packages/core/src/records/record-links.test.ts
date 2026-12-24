@@ -207,6 +207,99 @@ describe("record links", () => {
   });
 });
 
+describe("connected records", () => {
+  const connected = async (
+    service: ReturnType<typeof organization>["owner"],
+    module: string,
+    id: string,
+  ) => (await service.links.connections(module, id)).records.map((row) => row.id);
+
+  it("shows a connection once, on both records, and apart from the product relations", async () => {
+    const { owner } = organization();
+    const c = await contact(owner, "Both");
+    const p = await product(owner, "Pump");
+    expect(await owner.links.connect("Contacts", c, [{ module: "Products", id: p }])).toBe(1);
+    expect(await owner.links.connect("Products", p, [{ module: "Contacts", id: c }])).toBe(0);
+    expect(await owner.links.connections("Products", p)).toMatchObject({
+      records: [{ module: "Contacts", id: c, name: "Both", workflow: null }],
+      total: 1,
+    });
+    expect(await connected(owner, "Contacts", c)).toEqual([p]);
+    expect(await ids(owner, "Contacts", c, "Products")).toEqual([]);
+    const history = await owner.history.list("Products", p, { perPage: 10 });
+    expect(history.events[0]).toMatchObject({
+      kind: "related_record_added",
+      subject: { module: "Contacts", name: "Both" },
+    });
+    await owner.links.disconnect("Products", p, { module: "Contacts", id: c });
+    expect(await connected(owner, "Contacts", c)).toEqual([]);
+    await expect(
+      owner.links.connect("Contacts", c, [{ module: "Contacts", id: c }]),
+    ).rejects.toMatchObject({ fieldErrors: { ids: expect.anything() } });
+    await expect(
+      owner.links.connect("Contacts", c, [{ module: "Tasks", id: "1" }]),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("adds the members of a workflow without repeating a record", async () => {
+    const { owner } = organization();
+    const c = await contact(owner, "Member");
+    const [p, q] = [await product(owner, "One"), await product(owner, "Two")];
+    await owner.links.connect("Contacts", c, [{ module: "Products", id: p }]);
+    const from = { workflow: "Orders", connectedTime: "2020-01-01T00:00:00.000Z" };
+    const page = await owner.links.connections("Contacts", c, {}, [
+      { module: "Products", id: p, ...from },
+      { module: "Products", id: q, ...from },
+      { module: "Products", id: "gone", ...from },
+    ]);
+    expect(page.records).toMatchObject([
+      { id: p, workflow: null },
+      { id: q, workflow: "Orders" },
+    ]);
+    expect(page.total).toBe(2);
+  });
+
+  it("follows a merge and a conversion, and never connects a record to itself", async () => {
+    const { owner } = organization();
+    const [master, copy] = [await contact(owner, "Master"), await contact(owner, "Copy")];
+    const p = await product(owner, "Kept");
+    await owner.links.connect("Contacts", copy, [
+      { module: "Contacts", id: master },
+      { module: "Products", id: p },
+    ]);
+    await owner.merge("Contacts", { masterId: master, duplicateIds: [copy], values: {} });
+    expect(await connected(owner, "Contacts", master)).toEqual([p]);
+
+    const lead = await owner.create("Leads", { Last_Name: "Lead", Company: "Lead Co" });
+    await owner.links.connect("Products", p, [{ module: "Leads", id: lead.id }]);
+    const { contactId } = await owner.convertLead(lead.id, {
+      account: { create: {} },
+      contact: { create: {} },
+    });
+    expect(await connected(owner, "Contacts", contactId ?? "")).toEqual([p]);
+    expect(await connected(owner, "Products", p)).toContain(contactId);
+    expect(await connected(owner, "Products", p)).not.toContain(lead.id);
+  });
+
+  it("neither lists nor counts a hidden record and needs edit on the record itself", async () => {
+    const { owner, viewer } = organization();
+    const c = await contact(owner, "Private");
+    const p = await product(owner, "Public");
+    await owner.links.connect("Contacts", c, [{ module: "Products", id: p }]);
+    const blind = viewer({ Contacts: "private", Products: "public_read_write_delete" });
+    expect(await blind.links.connections("Products", p)).toMatchObject({ records: [], total: 0 });
+    await expect(
+      blind.links.connect("Products", p, [{ module: "Contacts", id: c }]),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    const reader = viewer({ Contacts: "public_read_write", Products: "public_read" });
+    await expect(
+      reader.links.disconnect("Products", p, { module: "Contacts", id: c }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await reader.links.disconnect("Contacts", c, { module: "Products", id: p });
+    expect(await connected(owner, "Products", p)).toEqual([]);
+  });
+});
+
 /** What the database hands back for a stored value. */
 function encoded(value: unknown): unknown {
   const json: unknown = encodeValue(value);

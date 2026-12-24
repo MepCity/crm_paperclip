@@ -66,6 +66,7 @@ const transition = { blueprintId: "none", version: 1, transitionId: "none", from
 
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
+  "v2.1/[module]/[recordId]/ABM__s": { GET: lead },
   "v2.1/[module]/[recordId]/Segment__s": { GET: lead },
   "v2.1/[module]/[recordId]/Territories": { GET: lead },
   "v2.1/[module]/[recordId]/actions/permit_threshold": {
@@ -79,6 +80,13 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/attributions": { GET: lead },
   "v2.1/[module]/[recordId]/cadences": { GET: lead },
   "v2.1/[module]/[recordId]/journeys": { GET: lead },
+  "v2.1/[module]/[recordId]/connected_records": {
+    GET: lead,
+    POST: { ...lead, body: () => ({ records: [{ module: "Contacts", id: "none" }] }) },
+    DELETE: { ...lead, body: () => ({ record: { module: "Contacts", id: "none" } }) },
+  },
+  "v2.1/[module]/[recordId]/review_history": { GET: lead },
+  "v2.1/[module]/[recordId]/upcoming_actions": { GET: lead },
   "v2.1/[module]/[recordId]/webform_usage": { GET: lead },
   "v2.1/webform_submissions/[id]/actions/[action]": {
     POST: {

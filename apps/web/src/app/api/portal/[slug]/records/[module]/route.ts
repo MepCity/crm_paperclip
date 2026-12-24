@@ -32,7 +32,7 @@ export const GET = exemptRoute(
 
 export const POST = exemptRoute(
   "portal",
-  "Portal Case create as the portal actor (ADR 0019a §4.3).",
+  "A case of a customer or a deal of a partner, as the portal actor (ADR 0019a §4.3, ADR 0047).",
   async (request: Request, context: { params: Promise<Params> }) => {
     const { module } = await context.params;
     return portalHandler((ctx) =>

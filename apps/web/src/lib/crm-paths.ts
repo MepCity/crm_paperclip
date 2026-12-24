@@ -11,6 +11,9 @@ const MODULE_TABS: Readonly<Record<string, string>> = {
   Price_Books: "PriceBooks",
   Services__s: "Services",
   Appointments__s: "Appointments",
+  Partner_Companies: "PartnerCompanies",
+  Partner_Contacts: "PartnerContacts",
+  Deal_Registrations: "DealRegistrations",
   Sales_Orders: "SalesOrders",
   Purchase_Orders: "PurchaseOrders",
 };

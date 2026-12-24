@@ -101,3 +101,18 @@ describe("the Forecasts entry", () => {
     expect(allowed(true, false)).toBe(false);
   });
 });
+
+it("account-based marketing is for who may see its segments or set it up", () => {
+  const link = shellNav.sections[0]?.links?.find((entry) => entry.id === "abm");
+  const allowed = (view: boolean, manageAbm: boolean) =>
+    link &&
+    isNavLinkAllowed(link, {
+      ...{ profile: { kind: "standard" }, modules: {} },
+      ...{ features: { abm: { view } }, admin: { manageAbm } },
+    } as never);
+  expect([allowed(false, false), allowed(true, false), allowed(false, true)]).toEqual([
+    false,
+    true,
+    true,
+  ]);
+});

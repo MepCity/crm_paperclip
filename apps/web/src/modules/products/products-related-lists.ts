@@ -5,6 +5,7 @@ import { RelatedQuotesCardBody } from "@/components/records/detail/related-quote
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { relatedRecordsList } from "../inventory/related-lists";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody, openNotesComposer } from "../notes-card";
@@ -73,6 +74,7 @@ function viewControls(suffix: "open" | "closed") {
 export const productsRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "connected-records",
+    renderCard: connectedRecordsCard("Products"),
     title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1,

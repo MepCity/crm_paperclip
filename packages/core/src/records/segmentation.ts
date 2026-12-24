@@ -36,23 +36,9 @@ const range = z.tuple([score, score]).refine(([from, to]) => from <= to);
 export type ScoreRange = readonly [number, number];
 const bounds = z.array(z.number().finite()).max(SEGMENTATION_LIMITS.maxScore - 1);
 
-export const segmentationSchema = z.strictObject({
-  name: z.string().trim().min(1).max(SEGMENTATION_LIMITS.name),
-  description: z.string().trim().max(SEGMENTATION_LIMITS.description),
-  /** The records that get a segment; null stands for all of them. */
-  module: fieldName,
-  criteria: criteriaSchema.nullable(),
-  /** The records that are counted, and their lookup to the first ones. */
-  source: fieldName,
-  sourceCriteria: criteriaSchema.nullable(),
-  link: fieldName,
-  /** A date of the counted record. */
-  recencyField: fieldName,
-  /** A number of the record itself; null counts the records. */
-  frequencyField: fieldName.nullable(),
-  /** An amount of the counted record. */
-  monetaryField: fieldName,
-  maxScore: z.number().int().min(SEGMENTATION_LIMITS.minScore).max(SEGMENTATION_LIMITS.maxScore),
+/** How three measures become scores and names; shared by everything that scores this way. */
+export const scoringShape = (minScore: number) => ({
+  maxScore: z.number().int().min(minScore).max(SEGMENTATION_LIMITS.maxScore),
   method: z.enum(["automatic", "manual"]),
   /**
    * Of the manual method: what the scores from the best down to 2 ask for, "at most so many days
@@ -70,6 +56,27 @@ export const segmentationSchema = z.strictObject({
       }),
     )
     .max(SEGMENTATION_LIMITS.labels),
+});
+/** Whatever is scored by recency, frequency and monetary value. */
+export type ScoringInput = Pick<SegmentationInput, "maxScore" | "method" | "bounds" | "labels">;
+
+export const segmentationSchema = z.strictObject({
+  name: z.string().trim().min(1).max(SEGMENTATION_LIMITS.name),
+  description: z.string().trim().max(SEGMENTATION_LIMITS.description),
+  /** The records that get a segment; null stands for all of them. */
+  module: fieldName,
+  criteria: criteriaSchema.nullable(),
+  /** The records that are counted, and their lookup to the first ones. */
+  source: fieldName,
+  sourceCriteria: criteriaSchema.nullable(),
+  link: fieldName,
+  /** A date of the counted record. */
+  recencyField: fieldName,
+  /** A number of the record itself; null counts the records. */
+  frequencyField: fieldName.nullable(),
+  /** An amount of the counted record. */
+  monetaryField: fieldName,
+  ...scoringShape(SEGMENTATION_LIMITS.minScore),
 });
 export type SegmentationInput = z.infer<typeof segmentationSchema>;
 export type SegmentLabel = SegmentationInput["labels"][number];

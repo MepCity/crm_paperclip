@@ -26,10 +26,6 @@ export function accountsDetailTexts(
       modules: buildLeadsTimelineModuleOptions(t),
       sources: buildLeadsTimelineSourceOptions(t),
       normalizeEventKind: normalizeAccountsEventKind,
-      upcomingAutomatedActions: {
-        label: t("records.chrome.upcomingActions"),
-        laterModule: "M12",
-      },
     },
   };
 }

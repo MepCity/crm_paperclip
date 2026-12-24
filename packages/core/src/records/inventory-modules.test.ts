@@ -1,6 +1,9 @@
 import { describeRecordServiceContract } from "./contract-suite";
 import {
   appointmentsRecordServiceContractModule,
+  dealRegistrationsRecordServiceContractModule,
+  partnerCompaniesRecordServiceContractModule,
+  partnerContactsRecordServiceContractModule,
   priceBooksRecordServiceContractModule,
   projectsRecordServiceContractModule,
   purchaseOrdersRecordServiceContractModule,
@@ -17,6 +20,9 @@ for (const definition of [
   priceBooksRecordServiceContractModule,
   servicesRecordServiceContractModule("contract-user"),
   appointmentsRecordServiceContractModule,
+  partnerCompaniesRecordServiceContractModule,
+  partnerContactsRecordServiceContractModule,
+  dealRegistrationsRecordServiceContractModule,
   projectsRecordServiceContractModule,
 ])
   describeRecordServiceContract(

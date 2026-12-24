@@ -63,7 +63,11 @@
         "Deals": "Etkin fırsatları, satış hattı aşamalarını ve satış olanaklarını izleyin.",
         "Cases": "Müşteri destek taleplerini ve sorularını gönderin ve izleyin.",
         "Quotes": "Satış tekliflerini, fiyat önerilerini ve koşulları inceleyin.",
-        "Invoices": "Faturaları, ödeme durumlarını ve fatura kayıtlarını inceleyin."
+        "Invoices": "Faturaları, ödeme durumlarını ve fatura kayıtlarını inceleyin.",
+        "Partner_Companies": "Şirketiniz hakkında tuttuğumuz bilgileri görün.",
+        "Partner_Contacts": "Şirketinizden birlikte çalıştığımız kişileri görün.",
+        "Deal_Registrations": "Üzerinde çalıştığınız bir fırsatı bize bildirin ve kararımızı izleyin.",
+        "Leads": "Bize getirdiğiniz müşteri adaylarını izleyin."
       }
     },
     "login": {
@@ -134,7 +138,8 @@
       "editProfile": "Profili Düzenle",
       "cancel": "İptal",
       "saving": "Kaydediliyor...",
-      "save": "Değişiklikleri Kaydet"
+      "save": "Değişiklikleri Kaydet",
+      "edit": "Düzenle"
     },
     "newCase": {
       "accessDeniedTitle": "Erişim Reddedildi",
@@ -173,6 +178,14 @@
       "createCaseFailed": "Servis dosyası oluşturulamadı",
       "unavailable": "Portal şu anda kullanılamıyor.",
       "unexpected": "Bir şeyler ters gitti."
+    },
+    "registration": {
+      "title": "Fırsat kaydet",
+      "intro": "Müşteriyi ve fırsatı bize anlatın. İnceleriz, kararımızı burada görürsünüz.",
+      "denied": "Fırsat kaydetme izniniz yok.",
+      "failed": "Fırsat kaydedilemedi",
+      "submit": "İncelemeye gönder",
+      "submitting": "Gönderiliyor..."
     }
   },
   "portalSettings": {

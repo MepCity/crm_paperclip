@@ -14,12 +14,22 @@
   border-top-left-radius: var(--radius-sm, 2px);
   border-bottom-left-radius: var(--radius-sm, 2px);
   background-color: #ddf8ec;
-  color: #12aa67;
+  color: #0b7a49;
   text-decoration: none;
   white-space: nowrap;
   box-sizing: border-box;
   clip-path: polygon(0% 0%, 100% 0%, calc(100% - 10px) 50%, 100% 100%, 0% 100%);
   transition: opacity 120ms ease;
+}
+
+.activity-ribbon[data-due="overdue"] {
+  background-color: #fde4e4;
+  color: #b91c1c;
+}
+
+.activity-ribbon[data-due="today"] {
+  background-color: #fdeccf;
+  color: #92400e;
 }
 
 a.activity-ribbon:hover,

@@ -64,6 +64,11 @@ export function schemaRecordService<
         if (!service.convertDocument) throw new Error("Document conversion is not supported.");
         return service.convertDocument(source, id, target);
       }),
+    decideRegistration: (id, verdict) =>
+      run(["Deal_Registrations", "Accounts", "Deals"], undefined, () => {
+        if (!service.decideRegistration) throw new Error("Registrations are not supported.");
+        return service.decideRegistration(id, verdict);
+      }),
     convertLead: (id, original, options) => {
       const input = structuredClone(original);
       return run(

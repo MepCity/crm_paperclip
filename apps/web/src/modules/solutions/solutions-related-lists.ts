@@ -1,5 +1,6 @@
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import type { RelatedListDefinition, RelatedListRailChromeDefinition } from "../types";
 
@@ -19,6 +20,7 @@ export const solutionsRelatedListRail: RelatedListRailChromeDefinition = {
 export const solutionsRelatedLists: readonly RelatedListDefinition[] = [
   {
     id: "connected-records",
+    renderCard: connectedRecordsCard("Solutions"),
     title: english.metadata.relatedLists.connectedRecords,
     moduleKey: "P3",
     order: 1,

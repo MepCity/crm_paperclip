@@ -253,7 +253,7 @@ describe("RelatedCardsContainer with Contacts card set", () => {
     expect(onNew).toHaveBeenCalledTimes(1);
   });
 
-  it("renders record page footer with D-93, D-94, D-95 carrying laterModule M11", () => {
+  it("offers the page views in the footer and locks what the page passes no action for", () => {
     render(<RelatedCardsContainer relatedLists={contactsRelatedLists} />);
 
     const footer = screen.getByRole("contentinfo", { name: "Record Management Section" });
@@ -266,7 +266,8 @@ describe("RelatedCardsContainer with Contacts card set", () => {
     expect(customPageBtn.getAttribute("data-later-module")).toBe("M11");
 
     const standardViewBtn = screen.getByRole("button", { name: "Standard View" });
-    expect(standardViewBtn.getAttribute("data-later-module")).toBe("M11");
+    expect(standardViewBtn.getAttribute("data-later-module")).toBeNull();
+    expect(standardViewBtn.getAttribute("aria-haspopup")).toBe("true");
   });
 });
 

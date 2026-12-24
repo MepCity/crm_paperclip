@@ -56,12 +56,12 @@ describe("wire operations", () => {
       default: true,
     });
     const fields = json(await operations.fields.run(deps, input())).body.fields;
-    expect(fields).toHaveLength(56);
+    expect(fields).toHaveLength(58);
     expect(
       fields.find((field: { api_name: string }) => field.api_name === "Company"),
     ).toMatchObject({ field_label: "Company", data_type: "text", system_mandatory: true });
     expect(json(await operations.layouts.run(deps, input())).body.layouts[0].sections).toHaveLength(
-      4,
+      5,
     );
     expect(json(await operations.views.run(deps, input({ per_page: "11" }))).body).toMatchObject({
       custom_views: expect.any(Array),

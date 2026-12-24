@@ -1,5 +1,6 @@
 import type { ErrorText } from "../errors";
 import type { OrgContext } from "../tenancy/types";
+import type { RecordAbm } from "./abm";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type {
   BookingPreferences,
@@ -22,6 +23,7 @@ import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { LineItemTotals } from "./line-items";
 import type { LinkedList } from "./multi-lookup";
+import type { RegistrationVerdict } from "./partners";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { RecordRuleScore } from "./scoring";
@@ -241,6 +243,8 @@ export interface ModuleMetadata {
   singularLabel: string;
   pluralLabel: string;
   businessCardFields: readonly string[];
+  /** Present once somebody customized the card: exactly those fields, or no card at all. */
+  businessCard?: { shown: boolean };
   fields: readonly FieldDefinition[];
   layout: readonly LayoutSection[];
   /** Active rules only; absent without any. */
@@ -460,12 +464,16 @@ export type RelatedFilterModule =
   | "Contact_Roles"
   | "Contacts"
   | "Converted_Leads"
+  | "Deal_Registrations"
   | "Deals"
   | "Invited_Meetings"
   | "Invoices"
   | "Meetings"
   | "Member_Accounts"
   | "Notes"
+  | "Partner_Accounts"
+  | "Partner_Contacts"
+  | "Partner_Leads"
   | "Products"
   | "Projects"
   | "Purchase_Orders"
@@ -673,6 +681,11 @@ export interface RecordService {
     target: ConversionTarget,
     options?: RecordWriteOptions,
   ): Promise<RecordId>;
+  /** Rejects a registered deal, or makes the deal of the partner; for the organization only. */
+  decideRegistration?(
+    id: RecordId,
+    verdict: RegistrationVerdict,
+  ): Promise<{ dealId: RecordId | null }>;
   /** What the document may still be converted to; empty once it has been. */
   conversionTargets?(source: ConvertibleModule, id: RecordId): Promise<readonly ConversionTarget[]>;
   /** The active price books a line of this product may use, with its list price. */
@@ -719,6 +732,8 @@ export interface RecordService {
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
   /** The segment of the record, for a reader who may see its fields. */
   recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
+  /** Labels and segments of account-based marketing; null for a record outside of it. */
+  recordAbm?(module: ModuleApiName, id: RecordId): Promise<RecordAbm | null>;
   /** The territories of records while the organization uses them (ADR 0040). */
   readonly territories?: RecordTerritoryService;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
@@ -821,10 +836,11 @@ export interface PortalActorRef {
   readonly kind: "portal";
   readonly identityId: string;
   readonly userTypeId: string;
-  /** The identity's linked Contact `C`. */
+  /** The identity's linked record: a Contact `C`, or the contact of a partner company. */
   readonly contactId: string;
+  readonly contactModule: "Contacts" | "Partner_Contacts";
   /** Field keys the user type projects in `edit` mode, per writable module. */
-  readonly editableFields: Readonly<Partial<Record<"Contacts" | "Cases", readonly string[]>>>;
+  readonly editableFields: Readonly<Partial<Record<string, readonly string[]>>>;
 }
 
 export type ActorRef = WebformActorRef | ExecutionActorRef | PortalActorRef;

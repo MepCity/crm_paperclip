@@ -224,7 +224,6 @@
     "history": "History",
     "interactions": "Interactions",
     "timelineHistory": "Timeline History",
-    "upcomingActions": "Show Upcoming Automated Actions",
     "noLogs": "No logs found",
     "closeTask": "Close Task",
     "massTransfer": "Mass Transfer",
@@ -749,6 +748,9 @@
       "Price_Books": "Export Price Books",
       "Services__s": "Export Services",
       "Appointments__s": "Export Appointments",
+      "Partner_Companies": "Export Partner Companies",
+      "Partner_Contacts": "Export Partner Contacts",
+      "Deal_Registrations": "Export Deal Registrations",
       "Projects": "Export Projects"
     },
     "importItem": {
@@ -771,6 +773,9 @@
       "Notes": "Import Notes",
       "Services__s": "Import Services",
       "Appointments__s": "Import Appointments",
+      "Partner_Companies": "Import Partner Companies",
+      "Partner_Contacts": "Import Partner Contacts",
+      "Deal_Registrations": "Import Deal Registrations",
       "Projects": "Import Projects"
     },
     "undoTitle": "Undo Import",

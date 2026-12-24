@@ -66,12 +66,15 @@ export function ButtonForm({
   module,
   data,
   button,
+  start,
   save,
 }: {
   orgSlug: string;
   module: string;
   data: ButtonSettingsData;
   button: CustomButton | null;
+  /** Where a new button goes, when the page that asked for it knows. */
+  start?: ButtonPlace;
   save: SaveButton;
 }) {
   const t = useUiTranslations();
@@ -197,6 +200,10 @@ export function ButtonForm({
           value={action}
           onChange={(next) => {
             setAction(next as CustomButtonInput["action"]);
+            if (start && !page) {
+              setPage(pageOf(start));
+              setPlace(start);
+            }
             if (next === "component" && place === "mass") setPlace(null);
           }}
           options={ACTIONS.map((name) => ({

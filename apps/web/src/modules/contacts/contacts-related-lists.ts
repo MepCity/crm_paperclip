@@ -11,6 +11,7 @@ import { JourneysCardBody } from "@/components/records/journeys/journeys-card-bo
 import { WebformUsageCardBody } from "@/components/records/webforms/webform-usage-card-body";
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { emailsCard } from "../emails/record-card";
 import { relatedRecordsBody } from "../inventory/related-lists";
 import { type CrmTranslate, englishCrm } from "../leads/crm-i18n";
@@ -104,6 +105,7 @@ export function createContactsRelatedLists(
     },
     {
       id: "connected-records",
+      renderCard: connectedRecordsCard("Contacts"),
       title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3", // Spec Module: '?', drawn with laterModule="P3"
       order: 2,

@@ -9,6 +9,7 @@
 - Review: Gemini Reviewer 2, then Platform Lead (the security review ADR 0019
   §5 requires). No reference writes; portal behaviour beyond P1 is
   documentation-derived (spec §9 item 6).
+- Extended by: [ADR 0047](0047-partners.md) (partners as a second audience).
 
 ## Context
 
