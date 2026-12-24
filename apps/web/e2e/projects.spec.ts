@@ -9,10 +9,7 @@ test("a project is planned, moved by keyboard, saved as a template and made agai
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleListDefaultPath(org.slug, "Projects"));
-  await expect(
-    page.getByRole("heading", { name: "Sales and project work in one place" }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Get Started" }).click();
+  await page.getByRole("link", { name: "Create Project", exact: true }).click();
   await page.getByRole("textbox", { name: "Project Name" }).fill("Bridge");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Bridge" })).toBeVisible();
