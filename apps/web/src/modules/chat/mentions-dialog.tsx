@@ -110,7 +110,7 @@ export function MentionsDialog({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="text-xs text-accent-blue hover:underline font-semibold"
+              className="text-xs text-primary hover:underline font-semibold"
               onClick={() => void onMarkAllRead()}
               data-testid="chat-mentions-mark-all-read"
             >
@@ -158,7 +158,7 @@ export function MentionsDialog({
                   <div className="flex justify-end">
                     <button
                       type="button"
-                      className="text-xs font-semibold text-accent-blue hover:underline"
+                      className="text-xs font-semibold text-primary hover:underline"
                       onClick={() => {
                         if (m.conversationId) {
                           onGoToMessage(m.conversationId, m.id);

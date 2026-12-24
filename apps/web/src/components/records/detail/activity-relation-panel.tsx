@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
-import { Tab, TabList, Tabs } from "@/components/ui/tabs";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -171,179 +171,180 @@ export function ActivityRelationPanel({
             {t("records.chrome.conversations")}
           </Tab>
         </TabList>
-      </Tabs>
-
-      {person ? (
-        <>
-          <section
-            aria-label={t("recordUi.detail.personSummary")}
-            className="flex flex-col gap-2 text-md"
-          >
-            <div className="flex gap-3">
-              <div
-                data-contact-portrait
-                aria-hidden
-                className="flex size-12 shrink-0 items-center justify-center rounded-md bg-bg text-avatar"
+        <TabPanel id="info" className="flex flex-col gap-4">
+          {person ? (
+            <>
+              <section
+                aria-label={t("recordUi.detail.personSummary")}
+                className="flex flex-col gap-2 text-md"
               >
-                <Icons.recordPortrait className="size-full" />
-              </div>
-              <div className="flex min-w-0 flex-col items-start gap-1">
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={contactRecordPath(person.id)}
-                    variant="text"
-                    className="font-semibold hover:underline"
+                <div className="flex gap-3">
+                  <div
+                    data-contact-portrait
+                    aria-hidden
+                    className="flex size-12 shrink-0 items-center justify-center rounded-md bg-bg text-avatar"
                   >
-                    {person.name}
-                  </Link>
-                  <span className="rounded bg-bg px-1.5 text-xs text-text-muted">
-                    {recordLabel(person.moduleLabel)}
-                  </span>
+                    <Icons.recordPortrait className="size-full" />
+                  </div>
+                  <div className="flex min-w-0 flex-col items-start gap-1">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={contactRecordPath(person.id)}
+                        variant="text"
+                        className="font-semibold hover:underline"
+                      >
+                        {person.name}
+                      </Link>
+                      <span className="rounded bg-bg px-1.5 text-xs text-text-muted">
+                        {recordLabel(person.moduleLabel)}
+                      </span>
+                    </div>
+                    {onSendEmail ? (
+                      <Button variant="primary" size="sm" onPress={() => onSendEmail(person)}>
+                        {t("records.actions.sendEmail")}
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
-                {onSendEmail ? (
-                  <Button variant="primary" size="sm" onPress={() => onSendEmail(person)}>
-                    {t("records.actions.sendEmail")}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-            {person.accountId && person.accountName ? (
-              <div className="flex items-center gap-2">
-                <Icons.building className="size-3.5 text-text-muted" aria-hidden />
-                <Link
-                  href={accountRecordPath(person.accountId)}
-                  variant="body"
-                  className="text-primary hover:underline"
-                >
-                  {person.accountName}
-                </Link>
-              </div>
-            ) : null}
-            {person.email ? (
-              <div className="flex items-center gap-2">
-                <Icons.envelope className="size-3.5 text-text-muted" aria-hidden />
-                <MailAddress address={person.email} className="text-primary hover:underline" />
-              </div>
-            ) : null}
-            {person.phone ? (
-              <p className="flex items-center gap-2 text-text">
-                <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
-                <span>{person.phone}</span>
-                <CallButton
-                  phone={person.phone}
-                  label={t("recordUi.detail.callPhone")}
-                  onCall={onCall}
-                />
-              </p>
-            ) : null}
-            {person.mobile ? (
-              <p className="flex items-center gap-2 text-text">
-                <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
-                <span>{person.mobile}</span>
-                <CallButton
-                  phone={person.mobile}
-                  label={t("recordUi.detail.callMobile")}
-                  onCall={onCall}
-                />
-              </p>
-            ) : null}
-            <div className="flex justify-end">
-              <Link
-                href={contactRecordPath(person.id)}
-                variant="body"
-                className="text-primary hover:underline"
-              >
-                {t("records.chrome.moreInfo")}
-              </Link>
-            </div>
-          </section>
-
-          <section aria-label={t("records.chrome.dealSummary")} className="flex flex-col gap-2">
-            <SectionHeader
-              title={t("records.chrome.dealSummary")}
-              actionLabel={t("records.chrome.new")}
-              onAction={onNewDeal}
-            />
-            {deals.length === 0 ? (
-              <p className="text-md text-text">{t("records.chrome.noDeals")}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {deals.map((deal) => (
-                  <li key={deal.id} className="flex flex-col text-md">
+                {person.accountId && person.accountName ? (
+                  <div className="flex items-center gap-2">
+                    <Icons.building className="size-3.5 text-text-muted" aria-hidden />
                     <Link
-                      href={dealRecordPath(deal.id)}
+                      href={accountRecordPath(person.accountId)}
                       variant="body"
                       className="text-primary hover:underline"
                     >
-                      {deal.name}
+                      {person.accountName}
                     </Link>
-                    <span className="text-text-muted">{deal.summaryText}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      ) : null}
-
-      <section
-        aria-label={t("metadata.relatedLists.openActivities")}
-        className="flex flex-col gap-2"
-      >
-        <SectionHeader
-          title={t("metadata.relatedLists.openActivities")}
-          actionLabel={t("records.chrome.new")}
-          onAction={onNewActivity}
-        />
-        <ul className="flex flex-col gap-2">
-          {ACTIVITY_ROWS.map(({ kind, label }) => {
-            const group = openActivities[kind];
-            const isOpen = expanded.has(kind);
-            const items = group.items ?? [];
-            return (
-              <li key={kind} className="flex flex-col">
-                <AriaButton
-                  aria-expanded={isOpen}
-                  onPress={() => toggle(kind)}
-                  className="flex items-center gap-2 rounded-md border border-panel-border px-3 py-1.5 text-md text-text outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                >
-                  <span>
-                    {adapter.getModulePlural(
-                      kind === "meetings" ? "Events" : kind === "tasks" ? "Tasks" : "Calls",
-                      label,
-                    )}
-                  </span>
-                  <span
-                    data-count-badge
-                    className="rounded-full bg-bg px-2 text-xs text-text-muted"
+                  </div>
+                ) : null}
+                {person.email ? (
+                  <div className="flex items-center gap-2">
+                    <Icons.envelope className="size-3.5 text-text-muted" aria-hidden />
+                    <MailAddress address={person.email} className="text-primary hover:underline" />
+                  </div>
+                ) : null}
+                {person.phone ? (
+                  <p className="flex items-center gap-2 text-text">
+                    <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
+                    <span>{person.phone}</span>
+                    <CallButton
+                      phone={person.phone}
+                      label={t("recordUi.detail.callPhone")}
+                      onCall={onCall}
+                    />
+                  </p>
+                ) : null}
+                {person.mobile ? (
+                  <p className="flex items-center gap-2 text-text">
+                    <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
+                    <span>{person.mobile}</span>
+                    <CallButton
+                      phone={person.mobile}
+                      label={t("recordUi.detail.callMobile")}
+                      onCall={onCall}
+                    />
+                  </p>
+                ) : null}
+                <div className="flex justify-end">
+                  <Link
+                    href={contactRecordPath(person.id)}
+                    variant="body"
+                    className="text-primary hover:underline"
                   >
-                    {group.count}
-                  </span>
-                  <Icons.chevronDown
-                    className={`ml-auto size-4 ${isOpen ? "rotate-180" : ""}`}
-                    aria-hidden
-                  />
-                </AriaButton>
-                {isOpen && items.length > 0 ? (
-                  <ul className="flex flex-col gap-1 pb-2 pl-3">
-                    {items.map((item) => (
-                      <li key={item.id}>
+                    {t("records.chrome.moreInfo")}
+                  </Link>
+                </div>
+              </section>
+
+              <section aria-label={t("records.chrome.dealSummary")} className="flex flex-col gap-2">
+                <SectionHeader
+                  title={t("records.chrome.dealSummary")}
+                  actionLabel={t("records.chrome.new")}
+                  onAction={onNewDeal}
+                />
+                {deals.length === 0 ? (
+                  <p className="text-md text-text">{t("records.chrome.noDeals")}</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {deals.map((deal) => (
+                      <li key={deal.id} className="flex flex-col text-md">
                         <Link
-                          href={item.path}
+                          href={dealRecordPath(deal.id)}
                           variant="body"
-                          className="text-md text-primary hover:underline"
+                          className="text-primary hover:underline"
                         >
-                          {item.label}
+                          {deal.name}
                         </Link>
+                        <span className="text-text-muted">{deal.summaryText}</span>
                       </li>
                     ))}
                   </ul>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                )}
+              </section>
+            </>
+          ) : null}
+
+          <section
+            aria-label={t("metadata.relatedLists.openActivities")}
+            className="flex flex-col gap-2"
+          >
+            <SectionHeader
+              title={t("metadata.relatedLists.openActivities")}
+              actionLabel={t("records.chrome.new")}
+              onAction={onNewActivity}
+            />
+            <ul className="flex flex-col gap-2">
+              {ACTIVITY_ROWS.map(({ kind, label }) => {
+                const group = openActivities[kind];
+                const isOpen = expanded.has(kind);
+                const items = group.items ?? [];
+                return (
+                  <li key={kind} className="flex flex-col">
+                    <AriaButton
+                      aria-expanded={isOpen}
+                      onPress={() => toggle(kind)}
+                      className="flex items-center gap-2 rounded-md border border-panel-border px-3 py-1.5 text-md text-text outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    >
+                      <span>
+                        {adapter.getModulePlural(
+                          kind === "meetings" ? "Events" : kind === "tasks" ? "Tasks" : "Calls",
+                          label,
+                        )}
+                      </span>
+                      <span
+                        data-count-badge
+                        className="rounded-full bg-bg px-2 text-xs text-text-muted"
+                      >
+                        {group.count}
+                      </span>
+                      <Icons.chevronDown
+                        className={`ml-auto size-4 ${isOpen ? "rotate-180" : ""}`}
+                        aria-hidden
+                      />
+                    </AriaButton>
+                    {isOpen && items.length > 0 ? (
+                      <ul className="flex flex-col gap-1 pb-2 pl-3">
+                        {items.map((item) => (
+                          <li key={item.id}>
+                            <Link
+                              href={item.path}
+                              variant="body"
+                              className="text-md text-primary hover:underline"
+                            >
+                              {item.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </TabPanel>
+      </Tabs>
     </aside>
   );
 }

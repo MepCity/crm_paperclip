@@ -80,7 +80,7 @@ function EmptyIllustration() {
         stroke="currentColor"
         strokeWidth="2"
         strokeLinejoin="round"
-        className="text-accent-blue"
+        className="text-primary"
       >
         <path d="M20 39h22l39-20v58L42 58H20z" fill="var(--color-surface)" />
         <path d="M42 39v19l39 19V19z" fill="var(--color-picture-pink)" />
@@ -480,7 +480,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             onSelect={() => go(folder.id)}
           />
         ))}
-        <div className="mt-3 flex items-center justify-between px-1 text-xs font-semibold uppercase text-accent-blue">
+        <div className="mt-3 flex items-center justify-between px-1 text-xs font-semibold uppercase text-primary">
           <span>{t("modules.documents.teamFolders")}</span>
           {canCreateTeamFolder ? (
             <Button
@@ -829,7 +829,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                     ) : (
                       <button
                         type="button"
-                        className="max-w-full text-left font-semibold text-accent-blue [overflow-wrap:anywhere]"
+                        className="max-w-full text-left font-semibold text-primary [overflow-wrap:anywhere]"
                         onClick={() => open(row)}
                       >
                         {nameOf(row)}
@@ -916,7 +916,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             type="button"
             aria-pressed={showDetails}
             disabled={inTrash}
-            className={`flex flex-col items-center gap-1 rounded p-1 disabled:opacity-50 ${showDetails ? "text-accent-blue" : "text-text-muted"}`}
+            className={`flex flex-col items-center gap-1 rounded p-1 disabled:opacity-50 ${showDetails ? "text-primary" : "text-text-muted"}`}
             onClick={() => {
               setDetailsId(chosen.length === 1 ? (chosen[0]?.id ?? null) : null);
               setShowDetails((on) => !on);

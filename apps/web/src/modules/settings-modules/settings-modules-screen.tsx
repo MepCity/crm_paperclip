@@ -190,7 +190,7 @@ export function SettingsModulesScreen({
                           <>
                             <Link
                               href={`/crm/${orgSlug}/settings/modules/${r.editor.module}/fields`}
-                              className="text-accent-blue"
+                              className="text-primary"
                             >
                               {r.name}
                             </Link>
@@ -223,7 +223,7 @@ export function SettingsModulesScreen({
                       </span>
                     </td>
                     <td className="px-4 py-4">{r.original}</td>
-                    <td className="px-4 py-4 text-accent-blue">
+                    <td className="px-4 py-4 text-primary">
                       {r.made?.team
                         ? r.made.team.teamspace || t("teamspaces.defaultName")
                         : `1 ${copy("Teamspace")}`}
@@ -235,7 +235,7 @@ export function SettingsModulesScreen({
                             <Link
                               key={page}
                               href={`/crm/${orgSlug}/settings/modules/${r.apiName}/${page}`}
-                              className="text-accent-blue"
+                              className="text-primary"
                             >
                               {t(`teamModules.${page}.title`)}
                             </Link>

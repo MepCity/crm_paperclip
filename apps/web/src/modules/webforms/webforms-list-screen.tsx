@@ -312,7 +312,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
   return (
     <div className="relative flex flex-col rounded-xl border border-border bg-surface shadow-xs overflow-hidden min-h-[580px]">
       {/* Tabs */}
-      <div className="flex border-b border-border px-6 pt-3 bg-surface">
+      <div role="tablist" className="flex border-b border-border px-6 pt-3 bg-surface">
         <button
           type="button"
           role="tab"
@@ -401,7 +401,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
               <Link
                 href={`/crm/${orgSlug}/settings/webforms/help#what-is-webform`}
                 aria-label={t("modules.webforms.list.contextHelp")}
-                className="absolute top-[51px] right-0 flex items-center justify-center w-[25px] h-[44px] rounded-l-full bg-(--color-help-tab) hover:bg-(--color-help-tab)/90 text-white shadow-sm transition-colors cursor-pointer"
+                className="absolute top-[51px] right-0 flex items-center justify-center w-[25px] h-[44px] rounded-l-full bg-(--color-help-tab) hover:bg-(--color-help-tab)/90 [color:light-dark(black,white)] shadow-sm transition-colors cursor-pointer"
                 data-testid="contextual-help-marker"
               >
                 <span className="text-sm font-bold pl-0.5">?</span>
@@ -838,7 +838,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                             }}
                             className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors flex items-center justify-between ${
                               formModule === mod
-                                ? "bg-primary/10 text-primary font-semibold"
+                                ? "bg-primary/10 text-primary-hover font-semibold"
                                 : "hover:bg-muted/50 text-foreground"
                             }`}
                             data-testid={`module-option-${mod}`}

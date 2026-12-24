@@ -87,7 +87,7 @@ export function ImportHistory({
             {modules.map((module) => (
               <li key={module}>
                 {importHref ? (
-                  <a href={importHref(module)} className="text-accent-blue">
+                  <a href={importHref(module)} className="text-primary">
                     {moduleLabel(module)}
                   </a>
                 ) : (

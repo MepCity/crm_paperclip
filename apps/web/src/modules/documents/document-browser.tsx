@@ -86,7 +86,7 @@ export function DocumentBrowser({
             ) : (
               <button
                 type="button"
-                className="px-1 text-accent-blue"
+                className="px-1 text-primary"
                 onClick={() => open(path.slice(0, index))}
               >
                 {nameOf(step)}

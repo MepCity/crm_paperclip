@@ -1,5 +1,4 @@
 import { Icons } from "@/components/ui/icon";
-import { english } from "@/i18n/catalogs";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";

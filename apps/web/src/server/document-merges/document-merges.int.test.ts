@@ -24,11 +24,12 @@ import type { PrintDocument } from "@crm/core/inventory-templates/print";
 import { type HandlerContext, type Job, JobExecutionError, PostgresJobQueue } from "@crm/core/jobs";
 import { mergeToken } from "@crm/core/mail/merge";
 import { getNotificationService } from "@crm/core/notifications";
-import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getMadeModules } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 import { jobCatalog } from "@/server/automation/queue";
+import { runAppJobs } from "@/server/automation/testing";
 import { documentMerges } from "./service";
 
 const folder = vi.hoisted(() => {
@@ -142,13 +143,7 @@ async function person(change: (permissions: Permissions) => void, hiddenField?: 
     });
   return addAccessTestMember(org.ctx, { profile: id });
 }
-const runJobs = (service = documentMerges) =>
-  runDueJobs({
-    queue: new PostgresJobQueue(jobCatalog),
-    catalog: jobCatalog,
-    handlers: [service.handler()],
-    organizationId: org.ctx.orgId,
-  });
+const runJobs = (service = documentMerges) => runAppJobs(org.ctx, { replace: [service.handler()] });
 
 beforeAll(async () => {
   org = await createTestOrganization();
@@ -472,15 +467,7 @@ describe("the runs of the service", () => {
       expect(await merges.handler().isCurrent(about)).toBe(true);
       expect(await merges.get(org.ctx, id)).toMatchObject({ status: "running", done: 8 });
     };
-    let later = Date.now() + 600_000;
-    const queue = new PostgresJobQueue(jobCatalog, () => later);
-    await runDueJobs({
-      queue,
-      catalog: jobCatalog,
-      handlers: [merges.handler()],
-      organizationId: org.ctx.orgId,
-    });
-    later += 1;
+    await runAppJobs(org.ctx, { ahead: 600_000, replace: [merges.handler()] });
     failure.mockRestore();
     expect(await merges.get(org.ctx, id)).toMatchObject({
       ...{ status: "ready", attached: 12, fileName: "a b.pdf" },

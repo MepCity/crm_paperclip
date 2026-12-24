@@ -59,7 +59,7 @@
       "views": {
         "view": true,
         "edit": true,
-        "quickCreate": false,
+        "quickCreate": true,
         "create": true
       },
       "maxLength": 120,

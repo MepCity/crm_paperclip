@@ -130,7 +130,7 @@ it("asks for everything before the next step, one choice after the other", async
   await user.selectOptions(dialog.getByRole("combobox", { name: /^Düzen/ }), "Standart");
   await user.selectOptions(
     dialog.getByRole("combobox", { name: /^Alt Form/ }),
-    "Teklif Edilen Ürünler",
+    "Fiyat Teklifi Verilen Öğeler",
   );
   expect(next.disabled).toBe(true);
   await user.click(dialog.getByRole("radio", { name: /^Direkt/ }));
@@ -157,7 +157,7 @@ it("reads Turkish numbers, and does not save ranges that overlap", async () => {
   await user.clear(from);
   await user.type(from, "9");
   await user.type(screen.getByRole("textbox", { name: /Bitiş.*2\. aralık/ }), "99");
-  const value = screen.getByRole("textbox", { name: /Liste fiyatı.*2\. aralık/ });
+  const value = screen.getByRole("textbox", { name: /Teklif fiyatı.*2\. aralık/ });
   await user.type(value, "87,25");
   await user.tab();
   expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);

@@ -297,6 +297,10 @@ describe("the section on a record", () => {
     await userEvent.click(button);
     expect(actions.erase).toHaveBeenCalledWith("acme", "Leads", "9", { block: true, expected: 2 });
     expect(await screen.findByRole("link", { name: "Zeynep’i ara" })).toBeDefined();
+    // The button that had the focus is gone; the dialog takes the focus back a moment later.
+    await waitFor(() =>
+      expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true),
+    );
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/list"));
   });
