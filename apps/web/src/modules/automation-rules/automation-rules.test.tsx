@@ -175,10 +175,7 @@ it("takes a Turkish number and offers only writable fields to a field update", a
       </FormatProvider>
     </LanguageProvider>,
   );
-  await user.selectOptions(
-    screen.getByLabelText("Anlık Eylemler: + Eylem ekle"),
-    "field_update",
-  );
+  await user.selectOptions(screen.getByLabelText("Anlık Eylemler: + Eylem ekle"), "field_update");
   const target = screen.getByLabelText("Alan");
   expect(within(target).queryByRole("option", { name: /Created|Oluştur/ })).toBeNull();
   await user.selectOptions(target, "Annual_Revenue");

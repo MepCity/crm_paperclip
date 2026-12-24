@@ -178,6 +178,7 @@
     "flood": "Pencere öğesi izin verilmeyen bir şey gönderdi; bu yüzden CRM bağlantısı kapatıldı.",
     "outside": "Bu pencere öğesi {host} sitesinden gelir. Kayıtları yalnızca sizin yetkilerinizle okur.",
     "frame": "{name} (pencere öğesi)",
-    "versions": "Sürümler"
+    "versions": "Sürümler",
+    "lastEdited": "Son Düzenleme"
   }
 }

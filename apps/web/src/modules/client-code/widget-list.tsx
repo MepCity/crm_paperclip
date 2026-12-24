@@ -135,7 +135,7 @@ export function WidgetList({
             <TableHead>{t("clientCode.widgets.name")}</TableHead>
             <TableHead>{t("clientCode.widgets.hosting")}</TableHead>
             <TableHead>{t("clientCode.widgets.type")}</TableHead>
-            <TableHead>{t("functions.modifiedBy")}</TableHead>
+            <TableHead>{t("clientCode.widgets.lastEdited")}</TableHead>
             <TableHead>{t("clientCode.widgets.status")}</TableHead>
             <TableHead>
               <span className="sr-only">{t("functions.actions")}</span>

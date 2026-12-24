@@ -178,6 +178,7 @@
     "flood": "The widget sent something that is not allowed, so its connection to the CRM was closed.",
     "outside": "This widget comes from {host}. It reads records only with your rights.",
     "frame": "{name} (widget)",
-    "versions": "Versions"
+    "versions": "Versions",
+    "lastEdited": "Last Modified"
   }
 }
