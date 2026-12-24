@@ -40,6 +40,10 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   // 300 to the left; the handle begins a little inside the note.
   expect(Math.abs((box?.x ?? 0) - (from.x - 300))).toBeLessThan(10);
   await expectNoA11yViolations(page, { include: ["[data-testid=sticky-notes]"] });
+  // A private note does not go on paper with the page.
+  await page.emulateMedia({ media: "print" });
+  await expect(note).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
 
   // Another page and another browser of the same person show the same note.
   const other = await browser.newContext({
@@ -110,4 +114,16 @@ test("the command window is used with the keyboard alone and runs an administrat
   ]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Commands" })).toBeFocused();
+});
+
+test("every button of the bottom bar can be reached on a phone", async ({ page }) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/crm/${org.slug}/settings`);
+  const bar = page.getByRole("contentinfo");
+  for (const name of ["My Pins", "Commands", "Sticky Notes", "Help"])
+    await expect(bar.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  await bar.getByRole("button", { name: "Commands" }).click();
+  await expect(page.getByRole("combobox", { name: "Command" })).toBeFocused();
 });

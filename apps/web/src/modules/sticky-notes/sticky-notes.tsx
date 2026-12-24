@@ -261,7 +261,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
             <section
               aria-label={t("stickyNotes.title")}
               data-testid="sticky-notes"
-              className="pointer-events-none fixed inset-0 z-[33]"
+              className="pointer-events-none fixed inset-0 z-[33] print:hidden"
             >
               {visible.map((note) => (
                 <StickyNoteCard
