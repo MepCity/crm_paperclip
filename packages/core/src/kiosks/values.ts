@@ -2,7 +2,7 @@ import { criteriaTree, taskParentField } from "../automation/model";
 import type { RuleCriteria } from "../automation/pattern";
 import { mergeFields } from "../automation/records";
 import { ConflictError, errorText, isAppError } from "../errors";
-import { zonedDay } from "../format";
+import { startOfZonedDay, zonedDay } from "../format";
 import { coverValue, isClosed } from "../masking/model";
 import type {
   Criteria,
@@ -277,7 +277,7 @@ export class KioskValues {
     if (to.dataType === "date" && field.dataType === "datetime" && typeof value === "string")
       return zonedDay(new Date(value), this.timeZone);
     if (to.dataType === "datetime" && field.dataType === "date" && typeof value === "string")
-      return `${value}T00:00:00Z`;
+      return new Date(startOfZonedDay(value, this.timeZone)).toISOString().replace(".000Z", "Z");
     if (["text", "textarea", "email", "phone", "website", "picklist"].includes(to.dataType))
       return this.text(`\${${source.ref}}`, undefined, true);
     if (to.dataType === "integer" && typeof value === "number") return Math.round(value);

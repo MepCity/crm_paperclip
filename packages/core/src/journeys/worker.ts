@@ -252,6 +252,8 @@ export function createJourneyJobCatalog(): JobCatalog {
 export function evaluateJourneyCriteria(
   fields: Record<string, unknown>,
   criteria?: unknown | null,
+  /** The organization's zone, in which a condition on a day is read. */
+  timeZone?: string,
 ): boolean {
   if (!criteria) return true;
   if (typeof criteria === "object" && criteria !== null) {
@@ -261,11 +263,13 @@ export function evaluateJourneyCriteria(
       return matchesCriteria(
         fields as Parameters<typeof matchesCriteria>[0],
         obj.criteria as Parameters<typeof matchesCriteria>[1],
+        timeZone,
       );
     }
     return matchesCriteria(
       fields as Parameters<typeof matchesCriteria>[0],
       criteria as Parameters<typeof matchesCriteria>[1],
+      timeZone,
     );
   }
   return true;
@@ -642,7 +646,7 @@ export async function executeJourneyTransition(
 
     // 6. Evaluate criteria (criteria pass/fail)
     if (transition.criteria && record) {
-      const criteriaMatches = evaluateJourneyCriteria(record.fields, transition.criteria);
+      const criteriaMatches = evaluateJourneyCriteria(record.fields, transition.criteria, timeZone);
       if (!criteriaMatches) {
         // Record failed criteria: write run record with criteria_failed and abort transition
         await tx.insert(schema.journeyTransitionRuns).values({

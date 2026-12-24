@@ -14,7 +14,7 @@ import { recordStoreOf } from "../records/fixture/people";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { installRecordRestrictions } from "../records/restrictions";
 import { createSandbox } from "../sandbox";
-import { withOrg } from "../tenancy";
+import { setOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import { createPostgresTransferStore } from "../transfer/postgres-store";
@@ -186,6 +186,22 @@ describe("consent", () => {
     expect(await publicPage("short", "visitor")).toBeNull();
     const kinds = (await recordPrivacy(ctx, "Leads", one.id))?.history.map((event) => event.kind);
     expect(kinds).toEqual(["consent_given", "consent_asked", "basis"]);
+  });
+
+  it("is given on the day it has in the zone of the organization", async () => {
+    const ctx = await setup();
+    for (const [timeZone, now, day] of [
+      ["Europe/Istanbul", "2026-11-10T21:30:00Z", "2026-11-11"],
+      ["America/Los_Angeles", "2026-11-11T03:30:00Z", "2026-11-10"],
+    ] as const) {
+      await setOrganizationTimeZone(ctx, { timeZone });
+      const { id } = await lead(ctx, timeZone, { Email: `${randomUUID()}@example.test` });
+      await setBasis(ctx, "Leads", [id], "consent");
+      const { token } = await makeLink(ctx, "Leads", id, { purpose: "consent", language: "en" });
+      const answer = { agree: true, channels: ["phone"] };
+      expect(await answerPublicPage(token, answer, new Date(now))).toBe(true);
+      expect((await recordPrivacy(ctx, "Leads", id))?.consent.givenOn).toBe(day);
+    }
   });
 
   it("stops working after its time, and a newer link replaces an older one", async () => {

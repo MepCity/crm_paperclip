@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTime } from "@crm/core/format";
+import { addDays, formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,11 +35,9 @@ const STATUS_KEYS = {
 
 const PERIODS = ["today", "week", "month"] as const;
 type Period = (typeof PERIODS)[number];
-const DAY = 24 * 60 * 60 * 1000;
-const startOf = (period: Period) => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today.getTime() - { today: 0, week: 6, month: 29 }[period] * DAY;
+const startOf = (period: Period, timeZone: string) => {
+  const today = zonedDay(new Date(), timeZone);
+  return startOfZonedDay(addDays(today, -{ today: 0, week: 6, month: 29 }[period]), timeZone);
 };
 
 export function ExportHistory({
@@ -60,7 +58,7 @@ export function ExportHistory({
   if (loading) return <Skeleton variant="block" />;
 
   const users = [...new Map(jobs.map(({ createdBy }) => [createdBy.id, createdBy.name]))];
-  const from = period && startOf(period);
+  const from = period && startOf(period, orgFormat.timeZone);
   const shown = jobs.filter(
     (job) =>
       (!user || job.createdBy.id === user) &&

@@ -11,6 +11,7 @@ import {
   putFieldPermissions,
   setMemberAccess,
 } from "../access";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { EnqueueJob } from "../jobs";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
@@ -45,7 +46,8 @@ afterAll(async () => {
 });
 
 const DAY = 86_400_000;
-const dayAt = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** The day of the organization, which the plans go by. */
+const dayAt = (time: number) => zonedDay(time, DEFAULT_ORGANIZATION_TIME_ZONE);
 const WON = { field: "Stage", comparator: "equal", value: "Closed Won" } as never;
 /** 5 % to 10,000, 7 % to 50,000 and 10 % above, of the whole amount. */
 const TIERS: Structure = {

@@ -9,6 +9,8 @@ export interface ExitRuleContext {
   recordId: string;
   enrollmentCreatedAt: Date;
   orgId: string;
+  /** The organization's zone, in which a condition on a day is read. */
+  timeZone?: string;
   recordService?: Pick<RecordService, "list">;
   mailRepository?: Pick<MailRepository, "hasReply">;
 }
@@ -23,7 +25,7 @@ export async function evaluateExitRules(
 ): Promise<CadenceExitRule | null> {
   for (const rule of exitRules) {
     if (rule.kind === "field_condition") {
-      if (matchesCondition(context.record.fields, rule.condition)) {
+      if (matchesCondition(context.record.fields, rule.condition, context.timeZone)) {
         return rule;
       }
     } else if (rule.kind === "reply" || rule.kind === "on_reply") {

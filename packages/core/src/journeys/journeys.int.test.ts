@@ -1,6 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AccessSnapshot } from "../access/types";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
@@ -8,6 +8,7 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { RecordService } from "../records";
 import type { ActorRef } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
+import { setOrganizationTimeZone } from "../tenancy";
 import { createTestOrganization } from "../testing";
 import { createJourneysService } from "./service";
 import type { JourneyState, JourneyTransition } from "./types";
@@ -604,6 +605,41 @@ describe("journeys backend integration", () => {
       const [listed] = await service.listJourneys(ctx);
       expect(listed?.lastModifiedBy.id).toBe(ctx.userId);
       expect(listed?.lastModifiedBy.name).toBe("Test User");
+    });
+
+    it("reads a condition on a day in the zone of the organization", async () => {
+      const { ctx } = await createTestOrganization();
+      await setOrganizationTimeZone(ctx, { timeZone: "America/Los_Angeles" });
+      const records = createFixtureRecordService(ctx);
+      const service = createJourneysService(makeJourneyDeps(records));
+      const journey = await service.createJourney(ctx, { name: "Of a day", module: "Leads" });
+      const state = (id: string) => ({
+        ...{ id, name: id, isStart: id === "start", actions: [], deadline: null },
+      });
+      const on = (to: string, value: string): JourneyTransition => ({
+        ...{ id: `to_${to}`, from: "start", to, trigger: "record_created", actions: [] },
+        criteria: {
+          kind: "criteria",
+          criteria: { field: "Created_Time", comparator: "equal", value },
+        },
+      });
+      await service.updateJourneyDraft(ctx, journey.id, {
+        states: [state("start"), state("next"), state("same")],
+        transitions: [on("next", "2026-11-11"), on("same", "2026-11-10")],
+      });
+      await service.publishJourney(ctx, journey.id);
+      // Already the 11th in UTC and in Istanbul, still the evening of the 10th there.
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-11T03:30:00Z") });
+      try {
+        const lead = await records.create("Leads", { Last_Name: "Evening", Company: "Acme" });
+        await service.handleRecordEvent(ctx, {
+          ...{ kind: "create", module: "Leads", record: lead, previous: undefined, label: "" },
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      const { instances } = await service.listJourneyInstances(ctx, journey.id);
+      expect(instances.map(({ currentStateId }) => currentStateId)).toEqual(["same"]);
     });
   });
 

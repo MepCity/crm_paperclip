@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { markOrganizationAddressVerified } from "@crm/core/testing";
 import { installApp } from "./support/apps";
 import { signUpNewUser } from "./support/auth";
@@ -84,7 +85,7 @@ test("partners earn by a plan, are paid, and see only their own commissions", as
   await page.getByRole("button", { name: "Start Plan" }).click();
   await expect(page.getByRole("row", { name: /Reseller commission.*Active/ })).toBeVisible();
 
-  const day = new Date().toISOString().slice(0, 10);
+  const day = zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE);
   for (const [index, { deal, amount }] of partners.entries())
     await createRecord(page, slug, "Deals", {
       Deal_Name: deal,
