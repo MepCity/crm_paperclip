@@ -30,6 +30,11 @@ export interface ReportGroup {
   /** Set exactly for date and date-time fields. */
   unit?: ReportDateUnit;
 }
+/** A level of a report. */
+export interface ReportLevel extends ReportGroup {
+  /** Orders the groups by the first summary of the report (or their record count), not by value. */
+  by?: "summary";
+}
 export const REPORT_AGGREGATES = ["sum", "average", "min", "max"] as const;
 export type ReportAggregateFunction = (typeof REPORT_AGGREGATES)[number];
 export interface ReportAggregate {
@@ -73,7 +78,7 @@ export interface ReportInput {
   columns: readonly string[];
   criteria: Criteria | null;
   /** Outermost level first; empty for a plain list. */
-  grouping: readonly ReportGroup[];
+  grouping: readonly ReportLevel[];
   /** Summaries of number columns, per group and for the whole report. */
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;

@@ -11,6 +11,10 @@
     "invoice": "Fatura Raporları",
     "salesMetrics": "Satış Ölçümü Raporları",
     "project": "Proje Raporları",
+    "accountContact": "Firma ve Kişi Raporları",
+    "vendor": "Tedarikçi Raporları",
+    "salesOrder": "Satış Siparişi Raporları",
+    "purchaseOrder": "Satın Alma Siparişi Raporları",
     "other": "Klasör yok"
   },
   "noMatches": "Bu seçime uyan rapor yok.",
@@ -94,6 +98,8 @@
     "addGroup": "+ Grup düzeyi ekle",
     "asc": "Artan",
     "desc": "Azalan",
+    "highestFirst": "En yüksek özet önce",
+    "lowestFirst": "En düşük özet önce",
     "none": "Yok",
     "summaries": "Özetler",
     "summariesHint": "Kayıt sayısı her zaman gösterilir.",
@@ -165,7 +171,17 @@
     "sample-report-45": "Sahibine göre bütçelenen ve harcanan saatler",
     "sample-report-46": "Kişiye göre proje zamanı",
     "sample-report-47": "Ekip üyesine göre fırsatlar",
-    "sample-report-48": "Ekip üyesine göre gelir bölüşümü"
+    "sample-report-48": "Ekip üyesine göre gelir bölüşümü",
+    "sample-report-49": "Sahibine göre satış siparişleri",
+    "sample-report-50": "Duruma göre satış siparişleri",
+    "sample-report-51": "Firmaya göre satış siparişleri",
+    "sample-report-52": "Duruma göre satın alma siparişleri",
+    "sample-report-53": "Kişiler ve satın alımlar",
+    "sample-report-54": "Tedarikçiler ve satın alımlar",
+    "sample-report-55": "Tutara göre tedarikçiler",
+    "sample-report-56": "Sektöre göre firmalar",
+    "sample-report-57": "Anahtar firmalar",
+    "sample-report-58": "Kişi adres listesi"
   },
   "descriptions": {
     "outreach": "E-posta etkinliklerini inceleyin.",
@@ -178,7 +194,11 @@
     "quote": "Teklif tutarlarını inceleyin.",
     "invoice": "Fatura tutarlarını inceleyin.",
     "salesMetrics": "Satış ve dönüşümlerin kaç gün sürdüğünü inceleyin.",
-    "project": "Projeleri, bütçelerini ve harcanan zamanı inceleyin."
+    "project": "Projeleri, bütçelerini ve harcanan zamanı inceleyin.",
+    "accountContact": "Firmaları sektöre ve kazanılan satışa göre, kişileri adresleriyle inceleyin.",
+    "vendor": "Hangi tedarikçiden ne alındığını inceleyin.",
+    "salesOrder": "Satış siparişi tutarlarını inceleyin.",
+    "purchaseOrder": "Satın alma siparişi tutarlarını inceleyin."
   },
   "metrics": {
     "Bounced": "Geri Dönen",

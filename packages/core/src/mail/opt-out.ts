@@ -74,19 +74,24 @@ export async function storedOptOuts(
 
 /**
  * The addresses that must get no message: those that unsubscribed, and those of a record with the
- * mark. A member of the organization still gets its notices, such as those about an import.
+ * mark. A member of the organization still gets its notices, such as those about an import, but no
+ * mass e-mail: a mailing asks with `members`.
  */
 export async function optedOutAddresses(
   ctx: OrgContext,
   addresses: readonly string[],
+  { members: withMembers = false } = {},
 ): Promise<string[]> {
   if (!addresses.length) return [];
   // A sandbox has no list of its own to go by: what people asked production for holds in it.
   const production = await productionOf(ctx.orgId);
-  const there = production ? await optedOutAddresses({ ...ctx, orgId: production }, addresses) : [];
+  const there = production
+    ? await optedOutAddresses({ ...ctx, orgId: production }, addresses, { members: withMembers })
+    : [];
   const out = new Set((await storedOptOuts(ctx, addresses)).keys());
   for (const record of await recordsWithAddress(ctx, addresses))
     if (record.out) for (const address of record.addresses) out.add(address);
+  if (withMembers) return [...new Set([...out, ...there])];
   if (!out.size) return there;
   const members = await withOrg(ctx, async (tx) =>
     rowsOf(

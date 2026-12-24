@@ -62,8 +62,34 @@ async function everyRecordOf(ctx: OrgContext, modules: readonly string[], first:
     ];
     for (const person of also) found.set(`${person.module}/${person.id}`, person);
   }
-  return { store, people: [...found.values()] };
+  return { store, people: keepingShared(store, known, [...found.values()]) };
 }
+
+/**
+ * The people without the further addresses that are the first address of somebody who stays, such
+ * as one partner in the record of the other.
+ */
+function keepingShared(
+  store: Pick<FixtureStore, "modules">,
+  modules: Parameters<typeof peopleIn>[1],
+  people: readonly Person[],
+): Person[] {
+  if (!people.some(({ others }) => others.length)) return [...people];
+  const going = new Set(people.map(({ module, id }) => `${module}/${id}`));
+  const staying = new Set(
+    peopleIn(store, modules, ({ module, id }) => !going.has(`${module}/${id}`)).map(
+      ({ email }) => email,
+    ),
+  );
+  return people.map((person) => ({
+    ...person,
+    others: person.others.filter((address) => !staying.has(address)),
+  }));
+}
+
+const addressesOf = (people: readonly Person[]): string[] => [
+  ...new Set(people.flatMap(({ email, others }) => [email, ...others]).filter(Boolean)),
+];
 
 export interface ErasePreview {
   people: { module: string; id: string; name: string; deleted: boolean }[];
@@ -88,10 +114,10 @@ export async function previewErase(
   return {
     people: await namedFor(
       ctx,
-      people.map(({ email: _email, ...person }) => person),
+      people.map(({ email: _email, others: _others, ...person }) => person),
     ),
     activities: activitiesOf(store, people),
-    canBlock: people.some((person) => person.email !== ""),
+    canBlock: addressesOf(people).length > 0,
   };
 }
 
@@ -107,8 +133,50 @@ async function namedFor<T extends { module: string; name: string }>(
   return records.map((one) => (closed.has(one.module) ? { ...one, name: "" } : one));
 }
 
+/** A repeating activity goes on, but its later occurrences no longer name the person. */
+async function forgetInSeries(
+  tx: Transaction,
+  orgId: string,
+  refs: readonly RecordRef[],
+  email: string,
+) {
+  const ids = new Set(refs.map(({ id }) => id));
+  const names = (value: unknown): boolean =>
+    typeof value === "string"
+      ? ids.has(value) || (email !== "" && value.toLowerCase().includes(email))
+      : value !== null && typeof value === "object" && Object.values(value).some(names);
+  const words = [...ids, ...(email ? [email] : [])];
+  const rows = rowsOf(
+    await tx.execute(sql`SELECT id, template FROM activity_series s
+      WHERE s.organization_id = ${orgId} AND EXISTS (SELECT 1
+        FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
+        WHERE strpos(lower(s.template::text), lower(w.word)) > 0)
+      ORDER BY s.id FOR UPDATE`),
+  );
+  for (const { id, template } of rows) {
+    const left = Object.fromEntries(
+      Object.entries(template as Record<string, unknown>).flatMap(([name, value]) => {
+        if (!names(value)) return [[name, value]];
+        // A subject must not end up empty, or no further occurrence could be made.
+        if (typeof value === "string" && !ids.has(value))
+          return [[name, value.toLowerCase().split(email).join("…")]];
+        return Array.isArray(value) ? [[name, value.filter((item) => !names(item))]] : [];
+      }),
+    );
+    await tx.execute(sql`UPDATE activity_series SET template = ${JSON.stringify(left)}::jsonb
+      WHERE organization_id = ${orgId} AND id = ${id}`);
+  }
+}
+
 async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[], email: string) {
-  const list = JSON.stringify(refs);
+  const list = JSON.stringify(refs.map(({ module, id }) => ({ module, id })));
+  // Before the function below empties the payload by which a submission is found. What it noted
+  // of the visitor, such as the id of a click on an advertisement, belongs to the person too.
+  await tx.execute(sql`UPDATE webform_submissions w SET attribution = NULL
+    WHERE w.organization_id = ${orgId} AND w.attribution IS NOT NULL
+      AND ((${email} <> '' AND strpos(lower(w.payload::text), ${email}) > 0)
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements(${list}::jsonb) AS x
+          WHERE (w.record_module, w.record_id) = (x->>'module', x->>'id')))`);
   await tx.execute(sql`SELECT compliance_forget(
     ARRAY(SELECT x->>'module' FROM jsonb_array_elements(${list}::jsonb) AS x),
     ARRAY(SELECT x->>'id' FROM jsonb_array_elements(${list}::jsonb) AS x),
@@ -124,6 +192,13 @@ async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[]
       OR EXISTS (SELECT 1 FROM jsonb_array_elements(${list}::jsonb) AS x
         WHERE (s.record_module, s.record_id) = (x->>'module', x->>'id')
           OR (s.cause_module, s.cause_id) = (x->>'module', x->>'id')))`);
+  // As with a message its author deletes: the conversation keeps its order.
+  if (email)
+    await tx.execute(sql`UPDATE chat_messages SET body = '', deleted_at = now(),
+        changed_seq = nextval('chat_change_seq')
+      WHERE organization_id = ${orgId} AND deleted_at IS NULL
+        AND strpos(lower(body), ${email}) > 0`);
+  await forgetInSeries(tx, orgId, refs, email);
   const words = JSON.stringify([...refs.map(({ id }) => `"${id}"`), ...(email ? [email] : [])]);
   const names = (text: SQL) => sql`EXISTS (SELECT 1
     FROM jsonb_array_elements_text(${words}::jsonb) AS w(word) WHERE strpos(lower(${text}), w.word) > 0)`;
@@ -165,10 +240,14 @@ async function eraseInSandboxes(ctx: OrgContext, blobs: BlobStore, wanted: reado
     const modules = await peopleModules(inside, [
       ...new Set([...wanted.map(({ module }) => module), "Leads", "Contacts"]),
     ]);
-    const people = peopleIn(
+    const people = keepingShared(
       store,
       modules,
-      ({ module, id, email }) => ids.has(`${module}/${id}`) || emails.has(email),
+      peopleIn(
+        store,
+        modules,
+        ({ module, id, email }) => ids.has(`${module}/${id}`) || emails.has(email),
+      ),
     );
     // Texts may name the person even where the record itself was not copied.
     await eraseEverywhere(inside, blobs, store, people, wanted);
@@ -224,7 +303,7 @@ async function eraseEverywhere(
   block?: boolean,
 ): Promise<EraseResult> {
   if (people.some((person) => store.awaitsApproval(person.id))) throw busy();
-  const emails = [...new Set([...people, ...named].map((person) => person.email))].filter(Boolean);
+  const emails = addressesOf([...people, ...named]);
   const texts = emails.length ? emails : [""];
   // Shorter names are words of their own too often, as in the audit log.
   const words = [
