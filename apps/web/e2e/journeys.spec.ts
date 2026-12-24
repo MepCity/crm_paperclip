@@ -72,8 +72,12 @@ test("journeys: empty list → create dialog → canvas editor with states & tra
 
   // 5. Return to list
   await page.getByTestId("journey-editor-back").click();
-  await expect(page.getByText("Inbound Lead Journey")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("journey-status-badge").getByText("Active")).toBeVisible();
+  await expect(page).toHaveURL(/journey-builder$/, { timeout: 15_000 });
+  await expect(
+    page
+      .locator("[data-testid^=journey-row-]", { hasText: "Inbound Lead Journey" })
+      .getByText("Active", { exact: true }),
+  ).toBeVisible();
 
   // Screenshot 4: list with active row
   await page.screenshot({ path: join(evidenceDir, "journeys-list-active.png") });
