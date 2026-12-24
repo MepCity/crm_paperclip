@@ -135,76 +135,78 @@ export function ModuleFrame({
         <div className="border-b border-border px-6 pt-5 pb-3">
           <h1 className="text-xl font-semibold text-text">{copy(current)}</h1>
         </div>
-        <div
-          role="tablist"
-          aria-label={copy("Module configuration")}
-          className="flex items-center gap-6 border-b border-border px-6"
-        >
-          {team &&
-            TEAM_MODULE_TABS.map((target) =>
-              target === page ? (
-                <button
-                  key={target}
-                  type="button"
-                  role="tab"
-                  aria-selected="true"
-                  className="border-b-2 border-primary py-3 text-sm font-semibold text-text"
-                >
-                  {t(`teamModules.${target}.title`)}
-                </button>
-              ) : (
-                <Link
-                  key={target}
-                  role="tab"
-                  aria-selected="false"
-                  href={href(module, target)}
-                  className="py-3 text-sm text-text-muted hover:text-text"
-                >
-                  {t(`teamModules.${target}.title`)}
-                </Link>
-              ),
-            )}
-          {tabs.map(({ name: label, page: target }) => {
-            if (target === page) {
+        <div className="flex items-center gap-6 border-b border-border px-6">
+          <div
+            role="tablist"
+            aria-label={copy("Module configuration")}
+            className="flex items-center gap-6"
+          >
+            {team &&
+              TEAM_MODULE_TABS.map((target) =>
+                target === page ? (
+                  <button
+                    key={target}
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    className="border-b-2 border-primary py-3 text-sm font-semibold text-text"
+                  >
+                    {t(`teamModules.${target}.title`)}
+                  </button>
+                ) : (
+                  <Link
+                    key={target}
+                    role="tab"
+                    aria-selected="false"
+                    href={href(module, target)}
+                    className="py-3 text-sm text-text-muted hover:text-text"
+                  >
+                    {t(`teamModules.${target}.title`)}
+                  </Link>
+                ),
+              )}
+            {tabs.map(({ name: label, page: target }) => {
+              if (target === page) {
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    className="border-b-2 border-primary py-4 text-sm font-semibold text-text"
+                  >
+                    {copy(label)}
+                  </button>
+                );
+              }
+              if (target && hasModulePage(module, target)) {
+                return (
+                  <Link
+                    key={label}
+                    href={href(module, target)}
+                    role="tab"
+                    aria-selected="false"
+                    className="py-4 text-sm text-text-muted hover:text-text"
+                  >
+                    {copy(label)}
+                  </Link>
+                );
+              }
               return (
                 <button
                   key={label}
                   type="button"
                   role="tab"
-                  aria-selected="true"
-                  className="border-b-2 border-primary py-4 text-sm font-semibold text-text"
+                  aria-selected="false"
+                  disabled
+                  title={t("settings.notAvailable")}
+                  className="py-4 text-sm text-text-muted opacity-60 cursor-not-allowed"
                 >
                   {copy(label)}
                 </button>
               );
-            }
-            if (target && hasModulePage(module, target)) {
-              return (
-                <Link
-                  key={label}
-                  href={href(module, target)}
-                  role="tab"
-                  aria-selected="false"
-                  className="py-4 text-sm text-text-muted hover:text-text"
-                >
-                  {copy(label)}
-                </Link>
-              );
-            }
-            return (
-              <button
-                key={label}
-                type="button"
-                role="tab"
-                aria-selected="false"
-                disabled
-                title={t("settings.notAvailable")}
-                className="py-4 text-sm text-text-muted opacity-60 cursor-not-allowed"
-              >
-                {copy(label)}
-              </button>
-            );
-          })}
+            })}
+          </div>
           {help ? (
             <button
               type="button"

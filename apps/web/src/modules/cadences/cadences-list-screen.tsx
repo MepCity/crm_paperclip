@@ -158,7 +158,7 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
         {(permissions?.admin.manageAutomation ?? true) ? (
           <Link
             href={`/crm/${orgSlug}/settings/automation-jobs`}
-            className="text-sm text-primary hover:underline sm:ml-auto"
+            className="text-sm text-primary-hover! hover:underline sm:ml-auto"
           >
             {t("modules.cadences.jobs.link")}
           </Link>

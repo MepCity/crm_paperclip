@@ -192,7 +192,7 @@ function MessageRow({
       {Boolean(message.replyCount && message.replyCount > 0) && (
         <button
           type="button"
-          className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-accent-blue hover:underline cursor-pointer"
+          className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
           onClick={() => onOpenThread?.(message.id)}
           data-testid="chat-thread-trigger"
         >

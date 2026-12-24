@@ -112,7 +112,11 @@ export function ReportTable({
           {result.currency && <li>{t("reports.currency", { code: result.currency })}</li>}
         </ul>
       )}
-      <div className="max-h-[calc(100dvh-14rem)] overflow-auto border border-border bg-surface">
+      <div
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide report scrolls with the keyboard
+        tabIndex={0}
+        className="max-h-[calc(100dvh-14rem)] overflow-auto border border-border bg-surface"
+      >
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-border bg-bg">

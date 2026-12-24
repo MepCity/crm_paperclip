@@ -894,7 +894,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-ribbon-overdue-text` | `#b91c1c` | Activity ribbon, overdue | moved here from a single screen, same value |
 | `--color-ribbon-today` | `#fdeccf` | Activity ribbon, today | moved here from a single screen, same value |
 | `--color-ribbon-today-text` | `#92400e` | Activity ribbon, today | moved here from a single screen, same value |
-| `--color-approval-quiet` | `#7c8b9e` | Approval lists, empty text | moved here from a single screen, same value |
+| `--color-approval-quiet` | `#66758a` | Approval lists, empty text | our own value, 4.5:1 on a panel |
 | `--color-form-error` | `#ff5d5a` | Forms, error text and the border of a refused field | moved here from a single screen, same value |
 | `--color-chat-border` | `#e6e6e6` | Chat, lines and fields | moved here from a single screen, same value |
 | `--color-chat-border-hover` | `#d9d9d9` | Chat, button under the pointer | moved here from a single screen, same value |
@@ -1080,7 +1080,10 @@ measured below AA in a later module is added to this table without a new decisio
 | `--color-panel-border` `#dcdbee` on `--color-surface` | 1.36:1 | list-views.md › Surface and line colors › "panel and table outline 1 px `#DCDBEE`" |
 | `--color-row-separator` `#edf0f4` on `--color-surface` | 1.14:1 | list-views.md › Surface and line colors › "horizontal row separators 1 px `#EDF0F4`" |
 
-`text-primary` is only rendered on a panel. The three placeholder rows fall under the ADR 0003 §8
+`text-primary` is only rendered on a panel. On the page surface, on `--color-primary-subtle` and on
+a tint of itself, primary-coloured text is `--color-primary-hover` (5.26:1 or more), and the label of
+a success badge is `--color-success-hover`. A link inside a sentence is underlined at all times.
+`--color-accent-blue` (3.77:1) is for icons; text is `text-primary`. The three placeholder rows fall under the ADR 0003 §8
 exception: the tokens are used only for the placeholder of a real input and for the empty-value
 text of a selection control where the spec measures that ink (record-detail.md › Composite inputs:
 the empty Salutation prefix, 3.11:1 on a panel). The scan leaves out only the element that holds
