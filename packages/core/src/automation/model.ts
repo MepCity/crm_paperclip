@@ -358,6 +358,8 @@ export type RunReason =
   /** The circuit was deleted or switched off, or too many runs are under way. */
   | "circuit_gone"
   | "too_many_runs"
+  /** A masked value would be copied to a field that more people can read. */
+  | "masked_copy"
   /** The saved action was deleted while something still named it. */
   | "action_gone"
   | "error";
