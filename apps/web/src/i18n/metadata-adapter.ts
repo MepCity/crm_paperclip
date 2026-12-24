@@ -21,6 +21,18 @@ import {
 } from "./name-translations";
 import type { UiLanguage } from "./resolve-language";
 
+/** The first key of each English text: a table asks for the same few labels in every cell. */
+const keysOf = <T>(entries: Record<string, T>, text: (value: T) => string) => {
+  const keys = new Map<string, string>();
+  for (const [key, value] of Object.entries(entries))
+    if (!keys.has(text(value))) keys.set(text(value), key);
+  return keys;
+};
+const itself = (text: string) => text;
+const fieldKeys = keysOf<string>(english.metadata.fields, itself);
+const relatedListKeys = keysOf<string>(english.metadata.relatedLists, itself);
+const pluralKeys = keysOf<{ plural: string }>(english.metadata.modules, ({ plural }) => plural);
+
 export interface MetadataDisplayAdapter {
   language: UiLanguage;
   getModuleSingular(moduleApiName: string, fallback?: string): string;
@@ -92,9 +104,7 @@ export function createMetadataDisplayAdapter(
 
   function getNamedLabel(label: string, custom?: boolean): string {
     if (custom) return label;
-    const labelKey = Object.entries(english.metadata.fields).find(
-      ([, value]) => value === label,
-    )?.[0];
+    const labelKey = fieldKeys.get(label);
     const builtIn = labelKey
       ? (english.metadata.fields as Record<string, string>)[labelKey]
       : undefined;
@@ -106,13 +116,9 @@ export function createMetadataDisplayAdapter(
 
   /** Related-list titles, module plurals and their `Child (Relation)` pairs. */
   function relationText(label: string): string | undefined {
-    const listKey = Object.entries(english.metadata.relatedLists).find(
-      ([, value]) => value === label,
-    )?.[0];
+    const listKey = relatedListKeys.get(label);
     if (listKey) return t(`metadata.relatedLists.${listKey}` as MessageKey);
-    const moduleKey = Object.entries(english.metadata.modules).find(
-      ([, names]) => names.plural === label,
-    )?.[0];
+    const moduleKey = pluralKeys.get(label);
     if (moduleKey) return t(`metadata.modules.${moduleKey}.plural` as MessageKey);
     const pair = /^(.+) \((.+)\)$/.exec(label);
     if (!pair?.[1] || !pair[2]) return undefined;
@@ -140,9 +146,7 @@ export function createMetadataDisplayAdapter(
     // Activities word the person they are with differently from the other modules.
     if (isTr && isActivityContact(_moduleApiName, field))
       return t("metadata.fields.Activity_Contact_Name");
-    const labelKey =
-      Object.entries(english.metadata.fields).find(([, value]) => value === field.label)?.[0] ??
-      field.label.replace(/\s+/g, "_");
+    const labelKey = fieldKeys.get(field.label) ?? field.label.replace(/\s+/g, "_");
     const builtInByLabel = (english.metadata.fields as Record<string, string>)[labelKey];
     if (builtInByLabel === field.label && isTr) {
       return t(`metadata.fields.${labelKey}` as MessageKey);
@@ -170,9 +174,7 @@ export function createMetadataDisplayAdapter(
       ? id
       : (english.metadata.relatedLists as Record<string, string>)[camelId]
         ? camelId
-        : Object.entries(english.metadata.relatedLists).find(
-            ([_, title]) => title === fallbackTitle,
-          )?.[0];
+        : relatedListKeys.get(fallbackTitle);
     if (!key) {
       return relationText(fallbackTitle) || fallbackTitle;
     }
