@@ -143,6 +143,11 @@ test.describe("Calls record detail", () => {
       "Delete",
       "Print Preview",
       "Send Email",
+      "Customize Business Card",
+      "Organize Call Details",
+      "Add Related List",
+      "Create Button",
+      "Create Client Script",
     ]);
     ignoreFailedResponses(pageErrors, [400]);
   });

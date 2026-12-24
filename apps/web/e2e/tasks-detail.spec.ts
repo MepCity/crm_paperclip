@@ -77,7 +77,7 @@ test.describe("Tasks record detail", () => {
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("More Options lists seven rows", async ({ page, pageErrors }) => {
+  test("More Options lists every row", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openTaskFromList(page, org.slug);
@@ -92,7 +92,9 @@ test.describe("Tasks record detail", () => {
       "Print Preview",
       "Customize Business Card",
       "Organize Task Details",
+      "Add Related List",
       "Create Button",
+      "Create Client Script",
     ]);
     ignoreFailedResponses(pageErrors, [400]);
   });

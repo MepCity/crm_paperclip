@@ -50,7 +50,8 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
   });
 
   // Print preview for Quote
-  await page.getByRole("link", { name: "Print Preview" }).first().click();
+  await page.getByRole("button", { name: "More Options" }).click();
+  await page.getByRole("menuitem", { name: "Print Preview" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Quotes/\\d+/print$`));
   await expect(page.locator(".print-page")).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
@@ -76,7 +77,8 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
   const invoiceUrl = page.url();
 
   // Print preview for Invoice
-  await page.getByRole("link", { name: "Print Preview" }).first().click();
+  await page.getByRole("button", { name: "More Options" }).click();
+  await page.getByRole("menuitem", { name: "Print Preview" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Invoices/\\d+/print$`));
   await expect(page.locator(".print-page")).toBeVisible();
   await expect(page.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
