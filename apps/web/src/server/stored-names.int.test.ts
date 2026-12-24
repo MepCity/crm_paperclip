@@ -40,7 +40,7 @@ async function read(
 beforeAll(async () => {
   org = await createTestOrganization();
   await installTestApps(org.ctx, "incentives");
-  await savePersonalProfile(org.ctx.userId, { firstName: "Ayşe", lastName: "Yılmaz" });
+  await savePersonalProfile(org.ctx.userId, { firstName: "Ayşe", lastName: "Yılmaz" }, "UTC");
   const contact = await getRecordService(org.ctx).create("Contacts", {
     First_Name: "Işık",
     Last_Name: "Çelik",
