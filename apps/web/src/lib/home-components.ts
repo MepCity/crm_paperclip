@@ -4,7 +4,7 @@ import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards";
 import { ForbiddenError, NotFoundError } from "@crm/core/errors";
 import type { HomeComponent } from "@crm/core/home-pages/model";
 import { CURRENCY_FIELD, type FieldDefinition, type RecordData } from "@crm/core/records";
-import { ORG_OVERVIEW_ID, PIPELINE } from "@/modules/analytics/ready-made";
+import { PIPELINE } from "@/modules/analytics/ready-made";
 import { HOME_ROWS, type HomeResult, type HomeResults } from "@/modules/home/port";
 import type { ReportResult } from "@/modules/reports/port";
 import { DEFAULT_WORKQUEUE_PERIOD, type WorkqueuePeriod } from "@/modules/workqueue/periods";

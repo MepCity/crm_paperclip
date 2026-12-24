@@ -7,7 +7,6 @@ import { canViewFeature } from "@/lib/access/settings-gate";
 import { findDashboard, listComponentRecords } from "@/lib/dashboards/dashboards";
 import { requireOrgContext } from "@/lib/session";
 import { readRecordsRequest } from "@/modules/analytics/paths";
-import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
 import { RecordsScreen } from "@/modules/analytics/records-screen";
 
 export { generateMetadata } from "../../page";
