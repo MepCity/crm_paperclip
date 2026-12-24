@@ -1,7 +1,9 @@
 -- E-mails that an earlier merge left on a merged lead, contact, account or other record go to the
 -- record that stayed. The recycle bin and the history of the record that stayed name the same merge;
 -- a record that was restored is in neither pair any more and keeps its e-mails. A record that stayed
--- may have been merged itself later, so the way is followed to its end.
+-- may have been merged itself later, so the way is followed to its end. Nothing is known about the
+-- values inside of `data`, and a loop for each entry would take minutes in a large history.
+SET LOCAL enable_nestloop = off;
 WITH RECURSIVE merged AS (
   SELECT DISTINCT ON (gone.organization_id, gone.data -> 'entry' ->> 'module',
       gone.data -> 'entry' ->> 'recordId')
@@ -41,6 +43,7 @@ WITH RECURSIVE merged AS (
 )
 DELETE FROM mail_links l USING target t
 WHERE l.organization_id = t.organization_id AND l.module = t.module AND l.record_id = t.record_id;
+SET LOCAL enable_nestloop = on;
 
 -- An import stores its rows in parts, so that other people get their turn in between. While it is
 -- under way, what is left to do and how far it got are kept: whoever finds it interrupted goes on
