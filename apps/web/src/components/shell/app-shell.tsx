@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { KeyboardShortcuts } from "@/components/display/keyboard-shortcuts";
 import type { CreateInvitationAction } from "@/components/members/invite-member-dialog";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -12,7 +13,7 @@ import { PreferenceProvider } from "@/lib/preferences";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
-import { AccessibilityApplier, AccessibilityButton, HelpButton } from "./footer-tools";
+import { AccessibilityButton, HelpButton } from "./footer-tools";
 import { GlobalSearch } from "./global-search";
 import { navLinkIconClassName, navWithoutLink, shellNav } from "./nav";
 import { Navigation } from "./navigation";
@@ -241,7 +242,7 @@ export function AppShell({
               >
                 <Icons.settings className="size-(--size-topbar-icon)" aria-hidden />
               </Link>
-              <UserMenu user={user} />
+              <UserMenu user={user} orgSlug={orgSlug} />
               <Button
                 variant="icon"
                 size="compact"
@@ -297,13 +298,11 @@ export function AppShell({
               <Icons.clock aria-hidden className="size-4" />
             </Button>
             <RecentItemsButton orgSlug={orgSlug} />
-            <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-              <AccessibilityApplier />
-              <AccessibilityButton />
-              <HelpButton />
-            </PreferenceProvider>
+            <AccessibilityButton orgSlug={orgSlug} />
+            <HelpButton />
           </div>
         </footer>
+        <KeyboardShortcuts orgSlug={orgSlug} />
         <RemindersWindow orgSlug={orgSlug} openRequest={remindersRequest} />
       </div>
     </PageTitleContext.Provider>

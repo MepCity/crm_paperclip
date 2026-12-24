@@ -1,7 +1,10 @@
 "use client";
 
-import type { FormEventHandler, ReactNode } from "react";
+import { type FormEventHandler, type ReactNode, useState } from "react";
+import { useDisplay } from "@/components/display/display-provider";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useUiTranslations } from "@/i18n/client-provider";
 import "./form.css";
 
 export interface RecordFormShellActionLabels {
@@ -47,12 +50,16 @@ export function RecordFormShell({
   disabled = false,
   onSubmit,
 }: RecordFormShellProps) {
+  const t = useUiTranslations();
+  const { formModes } = useDisplay().settings;
+  const [mandatoryOnly, setMandatoryOnly] = useState(false);
   return (
     <div
       className="record-form-shell"
       data-record-form-shell
       data-form-variant={variant}
       data-form-layout={layout}
+      data-mandatory-only={(formModes && mandatoryOnly) || undefined}
     >
       <header className="record-form-strip" data-record-form-strip>
         <div className="record-form-strip__title-row">
@@ -79,6 +86,7 @@ export function RecordFormShell({
                 type="button"
                 variant="secondary"
                 size="formAction"
+                data-shortcut="saveAndNew"
                 className="record-form-strip__action record-form-strip__action--save-new"
                 isDisabled={disabled}
                 onPress={onSaveAndNew}
@@ -89,6 +97,7 @@ export function RecordFormShell({
                 type="button"
                 variant="primary"
                 size="formAction"
+                data-shortcut="save"
                 className="record-form-strip__action record-form-strip__action--save"
                 isDisabled={disabled}
                 onPress={onSave}
@@ -99,6 +108,15 @@ export function RecordFormShell({
           )}
         </div>
       </header>
+      {formModes ? (
+        <div className="px-6 pt-3">
+          <Checkbox
+            label={t("display.mandatoryOnly")}
+            isSelected={mandatoryOnly}
+            onChange={setMandatoryOnly}
+          />
+        </div>
+      ) : null}
       {errorBanner}
       <div
         className={variant === "activity" ? "record-form-activity-body" : "record-form-card"}

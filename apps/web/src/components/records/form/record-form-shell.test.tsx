@@ -1,8 +1,12 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DisplayProvider } from "@/components/display/display-provider";
+import { STANDARD } from "@/lib/display/model";
 import { render } from "@/test/render";
 import { RecordFormShell } from "./record-form-shell";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/crm/acme" }));
 
 afterEach(cleanup);
 
@@ -162,5 +166,29 @@ describe("RecordFormShell", () => {
 
     const body = container.querySelector(".record-form-activity-body");
     expect(body).toBeTruthy();
+  });
+
+  it("offers mandatory fields only to who asked for it, and names the save buttons for the shortcuts", async () => {
+    const form = (
+      <RecordFormShell title="Yeni Kayıt" formAriaLabel="Kayıt formu" actionLabels={actionLabels}>
+        <p>Alan</p>
+      </RecordFormShell>
+    );
+    const { container, unmount } = render(form);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(container.querySelector('[data-shortcut="save"]')?.textContent).toBe("Kaydet");
+    unmount();
+
+    render(
+      <DisplayProvider
+        userId="u1"
+        initial={{ ...STANDARD, formModes: true }}
+        words={{ on: "On", off: "Off", required: "Required" }}
+      >
+        {form}
+      </DisplayProvider>,
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show mandatory fields only" }));
+    expect(document.querySelector("[data-mandatory-only]")).toBeTruthy();
   });
 });

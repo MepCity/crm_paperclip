@@ -242,7 +242,8 @@ test("User menu shows identity and initials and signs out", async () => {
   await keyboard.keyboard("{Enter}");
   expect(screen.getByText(user.name)).toBeTruthy();
   expect(screen.getByText(user.email)).toBeTruthy();
-  await keyboard.keyboard("{ArrowDown}{Enter}");
+  // The last row, one step back from the first.
+  await keyboard.keyboard("{ArrowUp}{Enter}");
   await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
   expect(navigation.replace).toHaveBeenCalledWith("/sign-in");
   expect(navigation.refresh).toHaveBeenCalledOnce();

@@ -9,7 +9,10 @@ import { FormatProvider } from "@/lib/format-context";
 import { SettingsPersonalScreen } from "./settings-personal-screen";
 import { personalSettingsProps } from "./test-props";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/crm/acme/settings/personal-settings",
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
@@ -50,7 +53,7 @@ describe("SettingsPersonalScreen", () => {
     expect(localeRow("numberFormat")).toBe("123.456,789");
     expect(localeRow("timeZone")).toBe("(GMT +3:00) Europe/Istanbul");
     expect(document.querySelectorAll("[data-locale-row]")).toHaveLength(7);
-    expect(screen.getByRole("tab", { name: "Accessibility" }).title).toContain("not available");
+    expect(screen.getByRole("link", { name: "Accessibility" })).toBeTruthy();
     expect(screen.getByText(/These two choices are not available yet/)).toBeTruthy();
   });
 

@@ -12,6 +12,7 @@ import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
+import { announceNotification } from "@/lib/display/events";
 import { useFormat } from "@/lib/format-context";
 import { createDocumentMergePort, saveFrom } from "@/modules/document-merges/port";
 import { SignalChoices } from "@/modules/signals/signal-choices";
@@ -101,11 +102,16 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   /** Which question is the newest one; an answer to an older one is dropped. */
   const asked = useRef(0);
 
+  /** The count of the last answer; null until the first one, which announces nothing. */
+  const known = useRef<number | null>(null);
+
   const refreshCount = useCallback(async () => {
     try {
       const r = (await apiFetch(orgSlug, `${BASE}/unseen_count`, { background: true })) as {
         count: number;
       };
+      if (known.current !== null && r.count > known.current) announceNotification();
+      known.current = r.count;
       setUnseen(r.count);
     } catch {}
   }, [orgSlug]);
@@ -188,7 +194,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
         {unseen > 0 ? (
           <span
             data-testid="notification-badge"
-            className="absolute right-0 top-0 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs text-white"
+            className="absolute right-0 top-0 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs text-danger-text"
           >
             {unseen > 99 ? "99+" : unseen}
           </span>

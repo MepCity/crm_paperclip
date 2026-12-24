@@ -133,7 +133,7 @@ export function RepeatInput({
                     key={day}
                     type="button"
                     aria-pressed={selected}
-                    className={`rounded-md border px-2 py-1 text-sm ${selected ? "border-primary bg-primary text-white" : "border-border"}`}
+                    className={`rounded-md border px-2 py-1 text-sm ${selected ? "border-primary bg-primary text-primary-text" : "border-border"}`}
                     onClick={() =>
                       write({
                         weekdays: WEEKDAYS.filter((item) =>

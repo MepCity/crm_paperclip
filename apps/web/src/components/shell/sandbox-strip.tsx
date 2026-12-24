@@ -17,7 +17,7 @@ export function SandboxStrip({ name, production, changeSet }: SandboxStripProps)
   return (
     <section
       aria-label={t("dataAdmin.sandbox.stripLabel")}
-      className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-accent-orange px-4 py-1.5 text-center text-sm font-semibold text-text"
+      className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-accent-orange px-4 py-1.5 text-center text-sm font-semibold text-(--color-on-accent)"
     >
       <span>{t("dataAdmin.sandbox.strip", { name })}</span>
       {changeSet && (

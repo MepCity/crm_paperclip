@@ -13,6 +13,7 @@ import { isMadeModule } from "@crm/core/records/made-modules";
 import { enterableSandboxes, sandboxWayOut } from "@crm/core/sandbox";
 import { idleLimit } from "@crm/core/security";
 import type { ReactNode } from "react";
+import { DisplaySeed } from "@/components/display/display-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { IdleSignOut } from "@/components/shell/idle-sign-out";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
@@ -36,6 +37,7 @@ import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { ComponentWindow } from "@/modules/ui-builder/open-component";
 import { WebTabsProvider } from "@/modules/web-tabs/links-context";
 import { incentives } from "@/server/incentives";
+import { pageDisplaySettings } from "@/server/personal-settings/display";
 import { readableTranslations, shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
 
@@ -111,6 +113,7 @@ export default async function OrganizationLayout({
   return (
     <PermissionsProvider permissions={permissions}>
       <PermissionRefresh />
+      <DisplaySeed userId={user.id} settings={await pageDisplaySettings(user.id)} />
       {idleMinutes ? <IdleSignOut minutes={idleMinutes} /> : null}
       <FormatProvider format={format}>
         <ModuleNamesProvider names={names} translations={translations}>

@@ -66,6 +66,7 @@ export function CreateRecordsMenu({
         variant="icon"
         size="compact"
         aria-label={t("shell.createRecords")}
+        data-shortcut="createRecord"
         className="create-records-trigger size-(--size-topbar-quick-create) shrink-0"
       >
         <Icons.plus className="size-(--size-topbar-icon)" aria-hidden />

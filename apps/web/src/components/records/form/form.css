@@ -80,7 +80,7 @@
   font-size: var(--text-sm);
   font-weight: var(--font-weight-normal);
   line-height: 1.2;
-  color: var(--color-form-required);
+  color: var(--color-form-error);
   background-color: var(--color-surface);
 }
 
@@ -715,7 +715,7 @@
     :focus-visible
   ) {
   border-color: var(--color-call-form-focus);
-  box-shadow: 0 0 0 2px rgb(84 100 242 / 20%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus-ring) 20%, transparent);
 }
 [data-form-layout="call"] .record-form-row__label {
   position: absolute;
@@ -804,7 +804,7 @@
   min-height: 30px;
   margin: 0;
   margin-left: auto;
-  background: #f0f4ff;
+  background: var(--color-field-soft);
   border-left: 1px solid var(--color-call-form-border);
   border-top-right-radius: 3px;
   border-bottom-right-radius: 3px;
@@ -914,7 +914,7 @@
   transform: translateY(-50%);
   width: 1px;
   height: 30px;
-  background-color: #c8cdd6;
+  background-color: var(--color-switch-quiet);
 }
 .record-form-row__hint {
   height: auto;
