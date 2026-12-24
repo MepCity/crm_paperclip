@@ -25,7 +25,7 @@ function builtInLabel(language: UiLanguage, field: FieldDefinition): string {
   return (key && turkishFields[key]) || field.label;
 }
 
-/** The reference CRM writes "Faturalama Adresi" where our catalogue says "Fatura Adresi". */
+/** Address parts by their short names keep "Fatura Adresi"; the reference writes "Faturalama Adresi". */
 function referenceWording(label: string): string[] {
   return label.startsWith("Fatura Adresi")
     ? [label.replace("Fatura Adresi", "Faturalama Adresi")]
@@ -33,10 +33,9 @@ function referenceWording(label: string): string[] {
 }
 
 /**
- * Header wording of the reference CRM's Turkish exports that differs from our catalogue, by
- * module. Contact/related-record names read "İrtibat Adı" / "İlgilisi"; the meeting host is
- * "Sahibi" (our own export writes "Düzenleyen", which the reference uses for the last editor, so
- * a file carrying both maps the host once, to the first column).
+ * Header wording that differs from our catalogue, by module: other names the reference's files
+ * use. The meeting host is "Sahibi"; files exported here earlier say "Düzenleyen", which is also
+ * the last editor, so a file carrying both maps the host once, to the first column.
  */
 const moduleAliases: Record<string, Record<string, string[]>> = {
   Deals: { Deal_Name: ["Fırsat Adı"] },
@@ -46,7 +45,7 @@ const moduleAliases: Record<string, Record<string, string[]>> = {
     What_Id: ["İlgilisi", "İlgili"],
   },
   Events: {
-    Owner: ["Sahibi", "Toplantı Sahibi"],
+    Owner: ["Sahibi", "Toplantı Sahibi", "Düzenleyen"],
     Event_Title: ["Başlık", "Toplantı Başlığı"],
     Venue: ["Konum"],
     Who_Id: ["İrtibat Adı", "İrtibat"],
@@ -94,6 +93,48 @@ const moduleAliases: Record<string, Record<string, string[]>> = {
     Solution: ["Çözüm"],
     Description: ["Açıklama"],
   },
+};
+
+/** Turkish names these fields had in files exported here earlier, by English label. */
+const formerLabels: Readonly<Record<string, string>> = {
+  "Account Type": "Firma Türü",
+  Adjustment: "Düzeltme",
+  "Assistant Phone": "Asistanın Telefonu",
+  "Asst Phone": "Asistanın Telefonu",
+  "Call Agenda": "Arama Gündemi",
+  Carrier: "Taşıyıcı",
+  "Closed Time": "Kapanma Zamanı",
+  "Connected To": "Bağlı Olduğu",
+  "Contact Name": "Kişi Adı",
+  "Created Time": "Oluşturulma Zamanı",
+  Employees: "Çalışanlar",
+  "Excise Duty": "Tüketim Vergisi",
+  "Invoice Date": "Fatura Tarihi",
+  "Invoice Owner": "Fatura Sahibi",
+  "Last Activity Time": "Son Aktivite Zamanı",
+  "Modified By": "Değiştiren",
+  "Modified Time": "Değiştirilme Zamanı",
+  "Parent Campaign": "Üst Kampanya",
+  "Product Category": "Ürün Kategorisi",
+  "Product Owner": "Ürün Sahibi",
+  "Purchase Order": "Satın Alma Siparişi",
+  "Qty Ordered": "Sipariş Edilen Miktar",
+  "Quantity in Demand": "Talep Edilen Miktar",
+  "Quote Owner": "Teklif Sahibi",
+  "Reorder Level": "Yeniden Sipariş Düzeyi",
+  "Sales End Date": "Satış Bitiş Tarihi",
+  "Sales Order": "Satış Siparişi",
+  "Sales Start Date": "Satış Başlangıç Tarihi",
+  "Send Notification Email": "Bildirim E-postası Gönder",
+  "Solution Owner": "Çözüm Sahibi",
+  "Support Start Date": "Destek Başlangıç Tarihi",
+  Taxable: "Vergilendirilebilir",
+  Team: "Ekip",
+  "Ticker Symbol": "Borsa Sembolü",
+  "Unit Price": "Birim Fiyat",
+  "Unsubscribed Mode": "Abonelikten Çıkma Biçimi",
+  "Unsubscribed Time": "Abonelikten Çıkma Zamanı",
+  "Valid Until": "Geçerlilik Tarihi",
 };
 
 const person = {
@@ -170,6 +211,8 @@ export function createTransferLocale(
         Modified_Time: ["Düzenleme Tarihi", "Değiştirme Zamanı"],
       };
       aliases.push(...(scalar[field.apiName] ?? []));
+      const former = formerLabels[field.label];
+      if (former) aliases.push(former);
       aliases.push(...(moduleAliases[module]?.[field.apiName] ?? []));
       const address = /^(Billing|Shipping|Mailing|Other)_(.+)$/.exec(field.apiName);
       const part = address?.[2] ?? field.apiName;

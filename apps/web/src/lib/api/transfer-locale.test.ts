@@ -25,6 +25,14 @@ describe("transfer locale", () => {
     expect(en.fieldAliases("Accounts", city)).toContain("Fatura Adresi Şehir");
     expect(en.recordIdLabel).toBe("Record Id");
   });
+  it("still understands the Turkish names of files exported before", () => {
+    const tr = createTransferLocale("tr");
+    const price = field("Unit_Price", "Unit Price");
+    expect(tr.fieldLabel("Products", price)).toBe("Liste Fiyatı");
+    expect(tr.fieldAliases("Products", price)).toContain("Birim Fiyat");
+    const starts = field("Sales_Start_Date", "Sales Start Date");
+    expect(tr.fieldAliases("Products", starts)).toContain("Satış Başlangıç Tarihi");
+  });
   it("keeps the label of a custom field", () => {
     const custom = field("Custom_1", "Örnek Alan");
     expect(createTransferLocale("tr").fieldLabel("Accounts", custom)).toBe("Örnek Alan");

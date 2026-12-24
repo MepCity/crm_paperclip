@@ -136,6 +136,14 @@ export function createMetadataDisplayAdapter(
       field.label === "Title"
     )
       return t("metadata.fields.Meeting_Title");
+    // Activities word the person they are with differently from the other modules.
+    if (
+      ["Tasks", "Meetings", "Events", "Calls"].includes(_moduleApiName) &&
+      field.apiName === "Who_Id" &&
+      isTr &&
+      field.label === "Contact Name"
+    )
+      return t("metadata.fields.Activity_Contact_Name");
     const labelKey =
       Object.entries(english.metadata.fields).find(([, value]) => value === field.label)?.[0] ??
       field.label.replace(/\s+/g, "_");

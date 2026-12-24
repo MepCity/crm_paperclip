@@ -74,7 +74,27 @@ test("names the ready views of shared records in every module", () => {
     "Müşteri Adayları Benim Paylaştıklarım",
   );
   expect(name("shared-to-me-leads", "tr", "Müşteri Adayları")).toBe(
-    "Müşteri Adayları Benimle Paylaşılanlar",
+    "Müşteri Adayları Benimle Paylaşılan",
   );
   expect(name("shared-to-me-leads", "en", "Leads")).toBe("Leads Shared to Me");
+});
+
+test.each([
+  ["Tasks", "Görevler", "My Tasks", "Benim Görevler"],
+  ["Tasks", "Görevler", "Today's Tasks", "Bugünün Görevler"],
+  ["Tasks", "Görevler", "My Overdue Tasks", "Süresi Geçmiş Görevlerim"],
+  ["Calls", "Aramalar", "My Calls", "Benim Aramalar"],
+  ["Leads", "Müşteri Adayları", "Unread Leads", "Açılmamış Müşteri Adayları"],
+  ["Contacts", "Kişiler", "Unread Contacts", "Görüntülenmemiş Kişiler"],
+])("uses the wording of the reference for %s / %s / %s", (module, plural, name, expected) => {
+  const view = { name, systemDefined: true, isDefault: false };
+  expect(builtInViewLabel(view, module, plural, translator("tr"))).toBe(expected);
+  expect(builtInViewLabel(view, module, module, translator("en"))).toBe(name);
+});
+
+test("words the views a person shared by module", () => {
+  const view = { id: "shared-by-me-contacts", name: "x", systemDefined: true, isDefault: false };
+  expect(builtInViewLabel(view, "Contacts", "Kişiler", translator("tr"))).toBe(
+    "Kişiler Tarafımdan Paylaşılan",
+  );
 });
