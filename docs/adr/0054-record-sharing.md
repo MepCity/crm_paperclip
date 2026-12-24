@@ -52,6 +52,7 @@ never got it before and offered Edit on records that can only be read, also thro
   deletion. A clone gets none, a merge keeps those of the master, a conversion carries none over.
 - When the module becomes public read and write, the shares are kept but have no use; they count again
   when it is closed again.
-- A lock does not stop sharing. A person who left keeps the direct shares they gave alive.
+- A lock does not stop sharing. A person who left keeps the direct shares they gave alive. What was
+  shared with them by name ends, so coming back opens nothing again; the timeline tells it.
 - "Shared to Me" includes records that somebody else made public.
 - Appointments of a shared record are not opened with it.
