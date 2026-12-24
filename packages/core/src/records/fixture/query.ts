@@ -929,24 +929,25 @@ export function firstRecords(
   if (count > MAX_PICKED || records.length <= count * 4) return all();
   const direction = sort.order === "asc" ? 1 : -1;
   type Row = { record: RecordData; key: SortKey };
-  const compare = (a: Row, b: Row) =>
+  const compare = (a: RecordData, aKey: SortKey, b: RecordData, bKey: SortKey) =>
     keyOf
-      ? compareKeys(a.key, b.key, direction) || compareDecimal(b.record.id, a.record.id)
-      : compareDecimal(a.record.id, b.record.id) * direction;
+      ? compareKeys(aKey, bKey, direction) || compareDecimal(b.id, a.id)
+      : compareDecimal(a.id, b.id) * direction;
+  const inOrder = (a: Row, b: Row) => compare(a.record, a.key, b.record, b.key);
   let kept: Row[] = [];
   let last: Row | undefined;
   for (const record of records) {
     const key = keyOf ? keyOf(record) : null;
     // A date that is none has no place in an order that only looks at some of the records.
     if (Number.isNaN(key)) return all();
-    const row = { record, key };
-    if (last && compare(row, last) >= 0) continue;
-    if (kept.push(row) < count * 2) continue;
-    kept = kept.sort(compare).slice(0, count);
+    // Most records end here, before anything is made for them.
+    if (last && compare(record, key, last.record, last.key) >= 0) continue;
+    if (kept.push({ record, key }) < count * 2) continue;
+    kept = kept.sort(inOrder).slice(0, count);
     last = kept[count - 1];
   }
   return kept
-    .sort(compare)
+    .sort(inOrder)
     .slice(0, count)
     .map(({ record }) => record);
 }
