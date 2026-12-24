@@ -133,6 +133,12 @@ it("offers somebody without rights only the settings whose pages open for everyb
         } as never),
       )
       .map(({ id }) => id);
-  expect(offered("standard")).toEqual([]);
+  expect(offered("standard").sort()).toEqual([
+    "export",
+    "import",
+    "personal-settings",
+    "recycle-bin",
+    "users",
+  ]);
   expect(offered("administrator")).toContain("client-script");
 });
