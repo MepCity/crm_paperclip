@@ -21,6 +21,7 @@ export const callsHooks: FixtureModuleHooks = {
       });
     fields.Call_Duration_in_seconds = total;
   },
+  readFields: ["Outgoing_Call_Status"],
   readRecord(record, now) {
     return record.fields.Outgoing_Call_Status === "Scheduled" &&
       Date.parse(String(record.fields.Call_Start_Time)) < now.getTime()
