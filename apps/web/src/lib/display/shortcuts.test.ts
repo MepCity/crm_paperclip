@@ -69,6 +69,9 @@ describe("keyboard shortcuts", () => {
   it("refuses keys of the browser and prints the others", () => {
     for (const keys of ["ctrl+w", "ctrl+t", "tab", "z f5", "alt+f4"])
       expect(isReserved(keys), keys).toBe(true);
+    // Zooming, pressing a button and scrolling stay as they are.
+    for (const keys of ["ctrl+shift+plus", "ctrl+-", "ctrl+0", "space", "z arrowdown", "end"])
+      expect(isReserved(keys), keys).toBe(true);
     expect(keyNames("ctrl+s")).toEqual([["Ctrl", "S"]]);
     expect(keyNames("z /")).toEqual([["Z"], ["/"]]);
     expect(keyNames("")).toEqual([]);

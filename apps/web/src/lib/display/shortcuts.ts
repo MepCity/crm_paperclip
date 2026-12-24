@@ -100,13 +100,15 @@ export function conflictOf(
 
 /** Keys the browser or the computer takes for itself. */
 export const isReserved = (keys: string): boolean =>
-  keys
-    .split(" ")
-    .some(
-      (one) =>
-        /^(ctrl\+)(w|t|n|q|r|l|c|v|x|a|z|p|f|tab|space|shift\+(t|n|w))$/.test(one) ||
-        /^(alt\+)?(tab|escape|enter|f\d+)$/.test(one),
-    );
+  keys.split(" ").some(
+    (one) =>
+      /^(ctrl\+)(w|t|n|q|r|l|c|v|x|a|z|p|f|tab|space|shift\+(t|n|w))$/.test(one) ||
+      // The page says to zoom with these; without them a person may not be able to read it.
+      /^ctrl\+(shift\+)?(plus|[-=_]|\d)$/.test(one) ||
+      /^(alt\+)?(tab|escape|enter|f\d+)$/.test(one) ||
+      // They press the button that has the keyboard and scroll the page.
+      /^(shift\+)?(space|arrow\w+|page(up|down)|end|home)$/.test(one),
+  );
 
 /** Keys as they are printed, such as `Ctrl + S`. */
 export const keyNames = (keys: string): string[][] =>
@@ -126,11 +128,14 @@ export const keyNames = (keys: string): string[][] =>
         )
     : [];
 
+/** Places where letters are typed or find an entry of a list. */
+const TAKES_LETTERS =
+  "[contenteditable='true'],[role='textbox'],[role='combobox'],[role='menu'],[role='listbox'],[aria-haspopup='listbox'],[role='grid'],[role='tree']";
+
 /** Whether typing goes into this element, so plain keys belong to it. */
 export function isTypingIn(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.closest("[contenteditable='true'],[role='textbox']"))
-    return true;
+  if (target.isContentEditable || target.closest(TAKES_LETTERS)) return true;
   if (target instanceof HTMLInputElement)
     return !["checkbox", "radio", "button", "submit", "range", "color", "file"].includes(
       target.type,

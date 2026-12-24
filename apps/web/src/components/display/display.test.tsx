@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Dialog, Modal } from "react-aria-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import { announceNotification } from "@/lib/display/events";
@@ -123,6 +124,44 @@ describe("display settings of a person", () => {
     expect(root.dataset.mode).toBe("night");
   });
 
+  it("end with a sign-out that keeps the document, for the next person too", async () => {
+    const open: { onmessage?: (event: { data: unknown }) => void }[] = [];
+    const said: unknown[] = [];
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        onmessage?: (event: { data: unknown }) => void;
+        constructor() {
+          open.push(this);
+        }
+        postMessage(data: unknown) {
+          said.push(data);
+        }
+        close() {}
+      },
+    );
+    const page = (userId: string | null, seed?: boolean) => (
+      <DisplayProvider userId={userId} initial={userId ? STANDARD : null} words={words}>
+        <Night />
+        {seed ? <DisplaySeed userId="next" settings={STANDARD} /> : null}
+      </DisplayProvider>
+    );
+    const { rerender } = render(page("me"));
+    await userEvent.click(screen.getByRole("button", { name: "day" }));
+    path.now = "/sign-in";
+    rerender(page(null));
+    // The list of organizations comes before the root layout knows who signed in.
+    path.now = "/orgs";
+    rerender(page(null));
+    expect(root.dataset.mode).toBeUndefined();
+    path.now = "/crm/acme";
+    rerender(page(null, true));
+    expect(root.dataset.mode).toBeUndefined();
+    said.length = 0;
+    act(() => open.at(-1)?.onmessage?.({ data: { owner: "next", patch: null } }));
+    expect(said).toEqual([]);
+  });
+
   it("take over what the first version kept in the browser, once and for this person only", async () => {
     localStorage.setItem("crm:pref:acme:me:accessibility:text-size", '"larger"');
     localStorage.setItem("crm:pref:acme:me:accessibility:contrast", '"high"');
@@ -173,6 +212,61 @@ describe("keyboard shortcuts", () => {
     await userEvent.type(field, "a/zt");
     expect(field.value).toBe("a/zt");
     expect(root.hasAttribute("data-hit")).toBe(false);
+  });
+
+  it("leave letters to a list that finds its entries by them", async () => {
+    show(
+      { shortcuts: true },
+      <>
+        {page}
+        <button type="button" aria-haspopup="listbox">
+          Stage
+        </button>
+        <div role="listbox" aria-label="Stages" tabIndex={0} />
+      </>,
+    );
+    for (const place of [
+      screen.getByRole("button", { name: "Stage" }),
+      screen.getByRole("listbox", { name: "Stages" }),
+    ]) {
+      place.focus();
+      await userEvent.keyboard("/zt");
+    }
+    expect(root.hasAttribute("data-hit")).toBe(false);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("do not reach behind an open window, but work beside an open calendar", async () => {
+    const save = vi.fn();
+    const form = (extra: React.ReactNode) => (
+      <>
+        <KeyboardShortcuts orgSlug="acme" />
+        <button type="button" data-shortcut="save" onClick={save}>
+          Save
+        </button>
+        {extra}
+      </>
+    );
+    const keys = { shortcuts: true, shortcutKeys: { home: "ctrl+h" } };
+    const { unmount } = show(
+      keys,
+      form(
+        <Modal isOpen>
+          <Dialog aria-label="Pick an account">Accounts</Dialog>
+        </Modal>,
+      ),
+    );
+    await userEvent.keyboard("{Control>}sh{/Control}");
+    expect(save).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+    unmount();
+    const other = show(keys, form(<div role="dialog" aria-modal="true" aria-label="Channel" />));
+    await userEvent.keyboard("{Control>}s{/Control}");
+    expect(save).not.toHaveBeenCalled();
+    other.unmount();
+    show(keys, form(<section role="dialog" aria-label="Calendar" />));
+    await userEvent.keyboard("{Control>}s{/Control}");
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("follow the person's own keys and show them", async () => {

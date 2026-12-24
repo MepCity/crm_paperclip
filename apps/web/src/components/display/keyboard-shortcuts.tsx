@@ -28,10 +28,18 @@ export function KeyboardShortcuts({ orgSlug }: { orgSlug: string }) {
   );
 }
 
+const isShown = (one: Element) => one.getClientRects().length > 0;
+/** Whether a window lies over this element and keeps everybody away from it. */
+const isBehindWindow = (one: Element) =>
+  Boolean(one.closest("[inert],[aria-hidden='true']")) ||
+  [...document.querySelectorAll("[aria-modal='true']")].some(
+    (window) => isShown(window) && !window.contains(one),
+  );
+
 /** Presses the control of the page that carries `data-shortcut`; false when there is none. */
 function press(action: string): boolean {
   const control = [...document.querySelectorAll<HTMLElement>(`[data-shortcut="${action}"]`)].find(
-    (one) => !one.matches(":disabled,[aria-disabled=true]") && one.getClientRects().length,
+    (one) => !one.matches(":disabled,[aria-disabled=true]") && isShown(one) && !isBehindWindow(one),
   );
   if (!control) return false;
   control.focus();
@@ -56,8 +64,10 @@ function useShortcuts(orgSlug: string, show: (open: "shortcuts" | "landmarks") =
     for (const [action, wanted] of Object.entries(keys))
       if (clashesWithCommands(wanted, commandKeys)) keys[action] = "";
     const matcher = createMatcher(() => keys);
-    const run = (action: string): boolean => {
+    const run = (action: string, covered: boolean): boolean => {
       const { router, show } = latest.current;
+      // An open window keeps its page; a control inside of it may still be pressed.
+      if (covered) return press(action);
       if (action === "showShortcuts") show("shortcuts");
       else if (action === "landmarks") show("landmarks");
       else if (action === "home") router.push(orgBasePath(orgSlug));
@@ -95,7 +105,10 @@ function useShortcuts(orgSlug: string, show: (open: "shortcuts" | "landmarks") =
       }
       const { action, waiting } = matcher.press(pressed, event.timeStamp);
       // A letter that may begin a sequence can also begin one of the command window.
-      if ((action && run(action)) || (waiting && !/^(shift\+)?[\p{L}\p{N}]$/u.test(pressed)))
+      if (
+        (action && run(action, covered)) ||
+        (waiting && !/^(shift\+)?[\p{L}\p{N}]$/u.test(pressed))
+      )
         event.preventDefault();
     };
     document.addEventListener("keydown", onKey);
