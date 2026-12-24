@@ -69,6 +69,13 @@ test.describe("Tasks record detail", () => {
           .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
       )
       .toEqual(["notes", "attachments"]);
+    // A narrow window gives the room of the side column to the record.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(page.locator("[data-record-rail]")).toBeHidden();
+    await expect(page.locator("[data-record-side-panel]")).toBeVisible();
+    if (size) await page.setViewportSize(size);
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
     ignoreFailedResponses(pageErrors, [400]);
   });
 
