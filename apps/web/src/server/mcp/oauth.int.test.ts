@@ -6,7 +6,7 @@ import {
   createTestOrganization,
   resetAuthThrottleForTests,
 } from "@crm/core/testing";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resource/mcp/[orgSlug]/[server]/route";
 import { answerAuthorization, readAuthorization } from "./authorize";
 import { answerMcp, appOrigin } from "./endpoint";
@@ -90,13 +90,24 @@ describe("a client without end", () => {
     ["token", token, () => form({ grant_type: "x", client_id: "y" })],
     ["token", revoke, () => form({ token: "x", client_id: "y" })],
   ] as const)("is told to wait: %s", async (kind, handler, request) => {
+    vi.stubEnv("TRUST_PROXY", "1");
     resetAuthThrottleForTests();
-    for (let made = 0; made < MCP_LIMITS[kind].everybody; made++) visitLimit(kind, new Headers());
-    const refused = await handler(request());
-    resetAuthThrottleForTests();
+    const from = (address: string) => {
+      const sent = request();
+      sent.headers.set("x-forwarded-for", address);
+      return sent;
+    };
+    for (let made = 0; made < MCP_LIMITS[kind]; made++)
+      visitLimit(kind, new Headers({ "x-forwarded-for": "192.0.2.1" }));
+    const refused = await handler(from("192.0.2.1"));
+    const other = await handler(from("192.0.2.2"));
+    vi.unstubAllEnvs();
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect((await refused.json()).error).toBe("temporarily_unavailable");
+    expect(other.status).not.toBe(429);
+    // An unknown address is nobody's: a stranger cannot use up what others need.
+    for (let made = 0; made < MCP_LIMITS[kind] + 1; made++) visitLimit(kind, from("x").headers);
     expect((await handler(request())).status).not.toBe(429);
   });
 });

@@ -12,6 +12,7 @@ import type { Transaction } from "../tenancy/types";
 import { uuidInput } from "../tenancy/validation";
 import { MCP_SCOPES, type McpScope, mcpServerPath } from "./catalogue";
 import type { McpClient } from "./clients";
+import { connectionLimit } from "./limits";
 import { answersChallenge, newToken, organizationOf, sha256 } from "./secrets";
 
 /** Seconds. The code goes straight to the client; a refresh token counts from its last use. */
@@ -26,7 +27,10 @@ const USE_SECONDS = 30;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** An error of the token address in the words of OAuth. */
-export type TokenFault = { error: "invalid_grant" | "invalid_target" };
+export type TokenFault =
+  | { error: "invalid_grant" | "invalid_target" }
+  /** Seconds to wait before the next one. */
+  | { error: "temporarily_unavailable"; wait: number };
 export interface IssuedTokens {
   access: string;
   refresh: string;
@@ -179,6 +183,8 @@ async function trade(
   const system = systemOrgContext(orgId);
   const found = await withOrg(system, (tx) => readToken(tx, orgId, kind, token));
   if (!found) return { error: "invalid_grant" };
+  const wait = found.grant.clientId === input.clientId ? connectionLimit(found.grant.id) : 0;
+  if (wait) return { error: "temporarily_unavailable", wait };
   // Read before the lock is taken: the rules of an account look into other organizations.
   const over = await isOver(orgId, found.grant);
   const ctx = systemOrgContext(orgId, found.grant.userId);

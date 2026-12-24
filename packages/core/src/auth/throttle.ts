@@ -22,9 +22,9 @@ export function hitWithin(
   windowMs = WINDOW_MS,
   now = Date.now(),
 ): number {
-  sweep(now);
   const entry = hits.get(key);
   if (!entry || entry.resetAt <= now) {
+    if (!entry) sweep(now);
     hits.set(key, { count: 1, resetAt: now + windowMs });
     return 0;
   }
@@ -34,9 +34,18 @@ export function hitWithin(
 const hit = (key: string, limit: number, now: number): boolean =>
   hitWithin(key, limit, WINDOW_MS, now) === 0;
 
+/** The most counters kept; so many that nobody pushes out the counter of an account cheaply. */
+const MOST = 100_000;
+const FEW = 5_000;
+let sweepAt = FEW;
+
+/** Makes room for a new counter: addresses and accounts are free to invent, memory is not. */
 function sweep(now: number): void {
-  if (hits.size < 5000) return;
+  if (hits.size < sweepAt) return;
   for (const [key, entry] of hits) if (entry.resetAt <= now) hits.delete(key);
+  if (hits.size >= MOST) for (const key of [...hits.keys()].slice(0, MOST / 4)) hits.delete(key); // the oldest
+  // Not at every new counter while a flood lasts.
+  sweepAt = Math.min(MOST, Math.max(FEW, hits.size * 2));
 }
 
 export type AuthThrottleKind =
@@ -62,4 +71,5 @@ export function checkAuthThrottle(
 
 export function resetAuthThrottleForTests(): void {
   hits.clear();
+  sweepAt = FEW;
 }

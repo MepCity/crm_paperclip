@@ -74,9 +74,9 @@ those of the API, and the person is the author. A rule may send an e-mail, as af
 | --- | --- |
 | Rows | One result per record in the order of the input. Creating, updating, upserting, notes and tags keep the good rows, as the API does; deleting and restoring do all or nothing, as the API does, and a refused delete says which record stood in the way |
 | All rows refused | The call is an error, so that a model does not take it for a success |
-| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden. One that a rule asks for is not named: the record service takes its name out of the refusal for pages, REST API and tools alike and says that a field stands in the way that the person may not see |
+| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden. One that a rule asks for is not named: the record service takes its name out of the refusal for pages, REST API and tools alike, as portals, web forms and the approval of their submissions do, and says that a field stands in the way that the person may not see |
 | Values | Ids may stand alone for lookups and users. A text that an earlier answer cut off is refused, because writing it back would lose its end |
-| Repeating a call | `request_key` is required where something new is made. Person, key and content of a record lead to a row in `mcp_request_keys`, which is written in the transaction that stores the record, so a repeated call finds what it stored; a key used again for other content hides nothing. A key holds for 24 hours (guess: clients repeat within minutes) and the automation removes older ones every ten minutes. One indexed read per call finds the rows, however many there are. A record that was deleted in between is not made again: its row is refused and names the record, the recycle bin and the way to make a new one. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
+| Repeating a call | `request_key` is required where something new is made. Hashes of person, key and content of a record, each with the key in it, lead to a row in `mcp_request_keys`, which is written in the transaction that stores the record, so a repeated call finds what it stored; a key used again for other content hides nothing. A key holds for 24 hours (guess: clients repeat within minutes) and the automation removes older ones every ten minutes. One indexed read per call finds the rows, however many there are. A record that was deleted in between is not made again: its row is refused and names the record, the recycle bin and the way to make a new one. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
 | Tags | A name that the module does not know is refused with the names there are, because models misspell; with `create_missing` (guess) the tag is made, by the right that lets a person do it on a record's page |
 | Restoring | Takes the ids of the deleted records as well as those of the entries: a client that has just deleted something knows only the former |
 | Annotations | `effect` of a tool gives `destructiveHint` and `idempotentHint`; `readOnlyHint` follows from `access` |
@@ -127,10 +127,12 @@ The throttle of the sign-in counts in the memory of each server process, here by
 | Registration | 30 per address |
 | Consent page | 60 per address |
 | Tokens and their withdrawal | 300 per address: an office may have one address for all of its people |
+| New tokens of a connection | 60, wherever its client asks from |
 | Requests with a token, tool calls among them | 600 per person and organization, all clients together |
 
 Who asks more often gets 429 with `Retry-After`. Without a trusted proxy (`TRUST_PROXY`) nobody knows
-the address, so everybody shares one limit of ten times as much (registration twenty times). It never counts by
+the address, and the first three do not count, as at the sign-in: in a limit shared by everybody one
+stranger could keep all clients out. At most 100,000 counters are kept; then the oldest go. It never counts by
 client id: anybody could use up the limit of a client they know. A call that the input schema refuses
 never reaches the tool, but counts for this limit and among the calls of the API.
 

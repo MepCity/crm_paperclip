@@ -50,9 +50,8 @@ export function authorizationServer() {
   };
 }
 
-/** The answer to one request too many; null while there is no reason for it. */
-function tooMany(kind: "register" | "token", request: Request): Response | null {
-  const wait = visitLimit(kind, request.headers);
+/** The answer to one request too many; null while there is nothing to wait for. */
+function tooMany(wait: number): Response | null {
   if (!wait) return null;
   const response = oauthError(
     "temporarily_unavailable",
@@ -65,7 +64,7 @@ function tooMany(kind: "register" | "token", request: Request): Response | null 
 
 /** RFC 7591. Nothing is stored: the id itself holds what the client said. */
 export async function register(request: Request): Promise<Response> {
-  const busy = tooMany("register", request);
+  const busy = tooMany(visitLimit("register", request.headers));
   if (busy) return busy;
   const body = await readBoundedBody(request, BODY_LIMIT);
   let metadata: unknown = null;
@@ -105,13 +104,13 @@ async function form(request: Request): Promise<URLSearchParams | null> {
   return new Set(given.keys()).size === [...given.keys()].length ? given : null;
 }
 
-const FAULTS: Record<TokenFault["error"], string> = {
+const FAULTS: Record<Exclude<TokenFault["error"], "temporarily_unavailable">, string> = {
   invalid_grant: "The code or refresh token is not valid, or it has ended. Sign in again.",
   invalid_target: "The token belongs to another MCP server.",
 };
 
 export async function token(request: Request): Promise<Response> {
-  const busy = tooMany("token", request);
+  const busy = tooMany(visitLimit("token", request.headers));
   if (busy) return busy;
   const given = await form(request);
   if (!given) return oauthError("invalid_request", "Send each parameter once, as a form.");
@@ -140,6 +139,7 @@ export async function token(request: Request): Promise<Response> {
     default:
       return oauthError("unsupported_grant_type", "Use authorization_code or refresh_token.");
   }
+  if ("wait" in result) return tooMany(result.wait) as Response;
   if ("error" in result) return oauthError(result.error, FAULTS[result.error]);
   return Response.json(
     {
@@ -155,7 +155,7 @@ export async function token(request: Request): Promise<Response> {
 
 /** RFC 7009: the answer is the same whether there was anything to end. */
 export async function revoke(request: Request): Promise<Response> {
-  const busy = tooMany("token", request);
+  const busy = tooMany(visitLimit("token", request.headers));
   if (busy) return busy;
   const given = await form(request);
   const [value, clientId] = [given?.get("token"), given?.get("client_id")];

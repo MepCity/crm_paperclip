@@ -1,7 +1,9 @@
 import { MCP_LIMITS } from "@crm/core/mcp/limits";
 import { NextRequest } from "next/server";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { config, proxy } from "./proxy";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const seen = async (path: string, headers: Record<string, string> = {}) =>
   (await proxy(new NextRequest(`http://127.0.0.1:3000${path}`, { headers }))).headers.get(
@@ -28,13 +30,18 @@ it("runs for pages and leaves the data routes and the health address alone", () 
   expect(matcher.test("/_next/static/a.js")).toBe(false);
 });
 
-it("answers a consent page that is asked for too often with 429", async () => {
-  const ask = (path: string) => proxy(new NextRequest(`http://127.0.0.1:3000${path}`));
-  for (let visit = 0; visit < MCP_LIMITS.authorize.everybody; visit++)
+it("answers a consent page that one address asks for too often with 429", async () => {
+  vi.stubEnv("TRUST_PROXY", "1");
+  const ask = (path: string, address = "192.0.2.1") =>
+    proxy(
+      new NextRequest(`http://127.0.0.1:3000${path}`, { headers: { "x-forwarded-for": address } }),
+    );
+  for (let visit = 0; visit < MCP_LIMITS.authorize; visit++)
     expect((await ask("/oauth/authorize?client_id=x")).status).toBe(200);
   const refused = await ask("/oauth/authorize?client_id=x");
   expect(refused.status).toBe(429);
   expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
   expect(await refused.text()).toContain("Çok fazla istek");
   expect((await ask("/sign-in")).status).toBe(200);
+  expect((await ask("/oauth/authorize?client_id=x", "192.0.2.2")).status).toBe(200);
 });
