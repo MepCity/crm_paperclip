@@ -254,7 +254,8 @@
       "dataManagement": "Veri Yönetimi",
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
-      "manageTeamspace": "Teamspace Yönetimi"
+      "manageTeamspace": "Teamspace Yönetimi",
+      "manageAbm": "Hesap Bazlı Pazarlama Yönetimi"
     },
     "features": {
       "reports": "Raporlar",
@@ -268,7 +269,8 @@
       "appointments": "Randevular",
       "forecasts": "Öngörüler",
       "priceRules": "Fiyat Kuralları",
-      "productRules": "Ürün Yapılandırıcısı"
+      "productRules": "Ürün Yapılandırıcısı",
+      "abm": "Hesap Bazlı Pazarlama Segmentleri"
     },
     "actions": {
       "view": "Görüntüle",
@@ -428,6 +430,7 @@
       "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
       "segmentation": "Segmentasyon",
+      "abm": "Hesap Bazlı Pazarlama",
       "territories": "Bölgeler",
       "teamspaces": "Teamspace'ler",
       "home_pages": "Ana Sayfalar",

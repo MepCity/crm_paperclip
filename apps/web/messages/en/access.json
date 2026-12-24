@@ -254,7 +254,8 @@
       "dataManagement": "Data Management",
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
-      "manageTeamspace": "Manage Teamspaces"
+      "manageTeamspace": "Manage Teamspaces",
+      "manageAbm": "Manage Account-Based Marketing"
     },
     "features": {
       "reports": "Reports",
@@ -268,7 +269,8 @@
       "appointments": "Appointments",
       "forecasts": "Forecasts",
       "priceRules": "Price Rules",
-      "productRules": "Product Configurator"
+      "productRules": "Product Configurator",
+      "abm": "Account-Based Marketing Segments"
     },
     "actions": {
       "view": "View",
@@ -428,6 +430,7 @@
       "record_locking": "Record Locking",
       "canvas": "Canvas",
       "segmentation": "Segmentation",
+      "abm": "Account-Based Marketing",
       "territories": "Territories",
       "teamspaces": "Teamspaces",
       "home_pages": "Home Pages",

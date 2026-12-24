@@ -145,6 +145,7 @@ const AUTOMATION_ROWS: FlagRowDef[] = [
     group: "admin",
     key: "manageTeamspace",
   },
+  { labelKey: "access.permissions.rows.manageAbm", group: "admin", key: "manageAbm" },
 ];
 const DATA_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
@@ -165,6 +166,7 @@ const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
   forecasts: "access.permissions.features.forecasts",
   priceRules: "access.permissions.features.priceRules",
   productRules: "access.permissions.features.productRules",
+  abm: "access.permissions.features.abm",
 };
 
 const ACTION_KEYS: Record<string, MessageKey> = {

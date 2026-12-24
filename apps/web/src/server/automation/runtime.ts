@@ -19,6 +19,7 @@ import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/j
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
+import { abm } from "@/lib/abm";
 import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
 import { getAutomation } from "@/lib/automation";
 import { getCircuits } from "@/lib/circuits";
@@ -114,6 +115,9 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   void segmentations(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: segmentation stopped", error));
+  void abm(ctx)
+    .resume()
+    .catch((error: unknown) => console.error("automation: account-based marketing stopped", error));
   void territories(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: territory rules stopped", error));

@@ -15,6 +15,7 @@ import { LOCK_ACTIONS } from "@crm/core/records/locking";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
+import { AbmCard } from "@/components/records/detail/abm-card";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { useCustomRelatedLists } from "@/components/records/detail/custom-related-lists";
@@ -688,6 +689,7 @@ export function RecordDetailScreen({
     <>
       <TerritoryCard module={moduleApiName} record={record} />
       <SegmentCard module={moduleApiName} record={record} />
+      <AbmCard module={moduleApiName} record={record} />
       <RuleScores module={moduleApiName} record={record} />
     </>
   );
