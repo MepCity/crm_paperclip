@@ -160,6 +160,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0341_mail_of_more_records.sql",
       "0342_ready_dashboard.sql",
       "0343_remembered_choices.sql",
+      "0344_merges_and_imports.sql",
       "0345_list_views_with_the_person.sql",
       "0346_dashboard_trash_home_lists_logo.sql",
       "0347_path_finder_for_all.sql",

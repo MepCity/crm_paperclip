@@ -503,8 +503,8 @@ export class KioskRunner {
     try {
       await this.apply(ctx, run, input);
     } catch (error) {
-      if (isAppError(error) && error.code === "validation") {
-        // The page stays open with what is wrong in it.
+      if (isAppError(error) && ["validation", "busy"].includes(error.code)) {
+        // The page stays open with what is wrong in it, or for another try.
         await this.write(ctx, run, "running", sql`status = 'waiting', claimed_at = NULL`);
         throw error;
       }

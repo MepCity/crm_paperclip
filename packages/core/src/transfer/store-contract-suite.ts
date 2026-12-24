@@ -83,6 +83,60 @@ export function describeTransferStoreContract(
       expect(await store.imports(org, query(1))).toEqual([{ job: result, silent: false }]);
     });
 
+    it("lets one caller at a time go on with an import that stored parts", async () => {
+      const { store, org, userId } = await open();
+      const job = importJob(userId);
+      const part = (number: number) => ({
+        ...{ part: number, next: number * 10, createdIds: [`id ${number}`] },
+        counts: { created: number, updated: 0, skipped: 0, errors: 0 },
+        rows: [],
+      });
+      const source = JSON.stringify({ cells: ["Ayşe \u0000"] });
+      await store.addImport(org, job, at(60));
+      // Without a part there is nothing to go on with.
+      expect(await store.claimImport(org, job.id, at(60), at(120))).toBeNull();
+      await store.storePart(org, job.id, part(1), { attempt: 0 }, source);
+      // The same part again, because another process wrote first.
+      await store.storePart(org, job.id, part(1), { attempt: 0 });
+      expect(await store.import(org, job.id, query(60))).toEqual({
+        ...{ job, silent: true, partial: true },
+      });
+      expect(await store.claimImport(org, job.id, at(59), at(120))).toBeNull();
+      expect(await store.claimImport(org, job.id, at(60), at(120))).toEqual({
+        ...{ attempt: 1, source, progress: part(1) },
+      });
+      expect(await store.claimImport(org, job.id, at(61), at(121))).toBeNull();
+      // The first one lives, but may not store anything more.
+      const late = { attempt: 0 };
+      const over = { name: "ImportTakenOverError" };
+      await expect(store.storePart(org, job.id, part(2), late)).rejects.toMatchObject(over);
+      const result: ImportJob = { ...job, status: "completed", undoable: true };
+      const prepared = store.prepareImport(org, result, ["a"], undefined, late);
+      await expect(prepared).rejects.toMatchObject(over);
+      await store.releaseImport(org, job.id, 0, at(62));
+      expect(await store.claimImport(org, job.id, at(63), at(123))).toBeNull();
+
+      await store.storePart(org, job.id, part(2), { attempt: 1 });
+      await store.releaseImport(org, job.id, 1, at(64));
+      expect(await store.claimImport(org, job.id, at(64), at(124))).toEqual({
+        ...{ attempt: 2, source, progress: part(2), previous: part(1) },
+      });
+      await store.loseRefusedRows(org, ["Leads"]);
+      expect((await store.claimImport(org, job.id, at(124), at(180)))?.source).toBeUndefined();
+      // Nor are the rows kept that it did not take: whoever was erased may be in them.
+      const refused = { headers: ["Name"], rows: [{ row: 2, cells: ["Ayşe"] }] };
+      await store.prepareImport(org, { ...result, status: "failed" }, ["a"], refused, {
+        attempt: 3,
+      });
+      await store.completeImport(org, job.id, "incomplete");
+      expect(await store.refusedRows(org, job.id, query(300))).toBeUndefined();
+      expect(await store.import(org, job.id, query(300))).toEqual({
+        job: { ...result, status: "failed", code: "incomplete" },
+        silent: false,
+      });
+      expect(await store.claimImport(org, job.id, at(300), at(360))).toBeNull();
+    });
+
     it("tells a job whose process went silent from one that is running", async () => {
       const { store, org, userId } = await open();
       const job = importJob(userId);

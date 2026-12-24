@@ -18,7 +18,7 @@ import { maintenanceResponse } from "@/server/maintenance";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./error-language";
 import { routeOf } from "./route-of";
-import { encodeError } from "./wire/errors";
+import { encodeError, retryHeaders } from "./wire/errors";
 
 export type ApiHandlerInput<Params extends Record<string, string>> = {
   ctx: OrgContext;
@@ -108,7 +108,10 @@ export function apiRoute<Params extends Record<string, string>>(
       if (!isAppError(error)) console.error("Unexpected API error", error);
       count?.(false, !(isAppError(error) && error.code === "not_found"));
       const encoded = encodeError(error, errorLocalizer(await errorLanguage(userId)));
-      return Response.json(encoded.body, { status: encoded.status, headers: NO_STORE });
+      return Response.json(encoded.body, {
+        status: encoded.status,
+        headers: { ...NO_STORE, ...retryHeaders(encoded.body) },
+      });
     }
   };
 }

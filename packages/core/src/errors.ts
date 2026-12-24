@@ -28,6 +28,7 @@ export type ErrorCode =
   | "bad_encoding"
   | "upload_expired"
   | "database_unavailable"
+  | "busy"
   | "import_unconfirmed"
   | "mapping_duplicate_field"
   | "mapping_missing_required"

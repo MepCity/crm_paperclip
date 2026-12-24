@@ -47,6 +47,7 @@ import { generateFixtureInvoices, fullName as invoicesFullName } from "./invoice
 import { invoicesViews } from "./invoices/views";
 import { lineItemIgnoredFields, lineItemRules } from "./line-item-rules";
 import { madeMetadata, madeViews } from "./made/template";
+import { transferCampaignPlacesToMaster } from "./merge-transfer";
 import { leadsMetadata } from "./metadata";
 import { notesHooks, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
@@ -166,6 +167,8 @@ function parentMergeHook(module: string): NonNullable<FixtureModuleHooks["transf
     transferNotesToMaster(module, ids, masterId, ctx);
     if (module === "Contacts") transferContactRolesToMaster("Contact", ids, masterId, ctx);
     if (module === "Deals") transferContactRolesToMaster("Deal", ids, masterId, ctx);
+    if (module === "Leads" || module === "Contacts" || module === "Campaigns")
+      transferCampaignPlacesToMaster(module, ids, masterId, ctx);
   };
 }
 
@@ -429,6 +432,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
 
   Campaigns: {
     ...campaignsHooks,
+    transferMergedRecords: parentMergeHook("Campaigns"),
     metadata: campaignsMetadata,
     views: campaignsViews,
     displayNameField: "Campaign_Name",

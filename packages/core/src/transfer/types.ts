@@ -137,6 +137,8 @@ export interface Actor {
  * Neither leaves a record or a file behind.
  */
 export type TransferFailure = "interrupted" | "stopped";
+/** `incomplete`: it ended before its last row, and what it stored until then stays. */
+export type ImportFailure = TransferFailure | "incomplete";
 export interface ImportJob {
   id: string;
   module: TransferModule;
@@ -145,7 +147,7 @@ export interface ImportJob {
   createdAt: string;
   status: "running" | "completed" | "completed_with_errors" | "failed" | "undone";
   /** Why the whole import failed; the reasons of single rows are in `rows`. */
-  code?: TransferFailure;
+  code?: ImportFailure;
   counts: {
     created: number;
     updated: number;
@@ -248,6 +250,9 @@ export interface TransferLimits {
   exportRows: number;
   exportBytes: number;
   selectedIds: number;
+  /** An import stores what it has after this time, and sooner when other writes wait for it. */
+  partMs: number;
+  sharedPartMs: number;
 }
 /** Interface-language labels. The default is English with no aliases. */
 export interface TransferLocale {

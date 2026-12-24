@@ -16,6 +16,8 @@ const limits: TransferLimits = {
   selectedIds: 500,
   unpackedBytes: 1_000_000,
   characters: 1_000_000,
+  partMs: 1_000,
+  sharedPartMs: 250,
 };
 const request: ExportRequest = { module: "Accounts", fields: "all" };
 const bytes = (body: string) => new TextEncoder().encode(body).byteLength;

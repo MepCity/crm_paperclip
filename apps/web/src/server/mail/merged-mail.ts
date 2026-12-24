@@ -1,16 +1,14 @@
 import type { OrgContext } from "@crm/core";
-import type { MailRecordModule } from "@crm/core/mail/types";
+import { mailRecordModuleSchema } from "@crm/core/mail/types";
 import type { RecordWriteObserver } from "@crm/core/records/write-observer";
 import { mailStates } from "./state";
 
-const MODULES: Readonly<Record<string, MailRecordModule>> = { Deals: "deals", Vendors: "vendors" };
-
-/** The e-mails of merged deals and vendors go to the record that stays. Told twice, they move once. */
+/** The e-mails of merged records go to the record that stays. Told twice, they move once. */
 export function mergedMailObserver(ctx: OrgContext): RecordWriteObserver {
   return {
     async assertEditable() {},
     async afterWrite({ module, record, merged }) {
-      const kind = MODULES[module];
+      const kind = mailRecordModuleSchema.safeParse(module.toLowerCase()).data;
       if (!kind || !merged?.length) return;
       const { repository } = await mailStates.open(ctx);
       for (const recordId of merged)

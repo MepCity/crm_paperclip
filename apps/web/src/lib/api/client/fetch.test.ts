@@ -5,10 +5,17 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
+import { BUSY_RETRY_SECONDS, busyError } from "@crm/core/records/heavy-reads";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
+import { decodeError, encodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
 import { operationPath, operations } from "@/lib/api/wire/operations";
-import { apiFetch, CRM_ORG_HEADER, KEEPALIVE_BODY_LIMIT, shouldRetryQuery } from "./fetch";
+import {
+  apiFetch,
+  CRM_ORG_HEADER,
+  KEEPALIVE_BODY_LIMIT,
+  queryRetryDelay,
+  shouldRetryQuery,
+} from "./fetch";
 
 const orgSlug = "test-org";
 
@@ -305,5 +312,23 @@ describe("bodyless success", () => {
       vi.fn(async () => new Response(null, { status })),
     );
     await expect(apiFetch("test", "/crm/v2.2/Leads")).rejects.toBeInstanceOf(UnexpectedApiError);
+  });
+});
+
+describe("asking again", () => {
+  const busy = decodeError(503, encodeError(busyError()).body);
+
+  it("asks a busy server once more, after the time it named and not all at once", () => {
+    expect([0, 1].map((count) => shouldRetryQuery(count, busy))).toEqual([true, false]);
+    const random = vi.spyOn(Math, "random");
+    random.mockReturnValueOnce(0).mockReturnValueOnce(1);
+    expect(queryRetryDelay(0, busy)).toBe(BUSY_RETRY_SECONDS * 1000);
+    expect(queryRetryDelay(0, busy)).toBe(BUSY_RETRY_SECONDS * 1500);
+  });
+
+  it("treats other failures as before", () => {
+    const broken = new UnexpectedApiError(500);
+    expect([0, 2, 3].map((count) => shouldRetryQuery(count, broken))).toEqual([true, true, false]);
+    expect([0, 1, 9].map((count) => queryRetryDelay(count, broken))).toEqual([1000, 2000, 30_000]);
   });
 });

@@ -17,7 +17,7 @@ tags, history, the recycle bin and attachment metadata.
    follow ADR 0012.
 2. **Write-through.** Changes of one organization run one after another on a private copy. The
    difference is committed in one transaction, and only then published to readers and
-   acknowledged. A failed commit drops the copy. Convert, merge, mass delete and import are one
+   acknowledged. A failed commit drops the copy. Convert, merge and mass delete are one
    transaction each.
 3. **Loading.** The first use of an organization loads it once; concurrent callers share the load.
    A failed load is retried by the next request. There is no fallback to memory. Decision 10 says
@@ -92,6 +92,17 @@ tags, history, the recycle bin and attachment metadata.
     is acknowledged and is lost while the connection is down, so it cannot promise what the check
     does. As an extra it would only save a query that takes less than a millisecond.
 
+   - What a merge does with everything that names a merged record is decided in
+     `records/merged-references.ts`, for every table and every kind of entry; a test fails when a new
+     one has no decision. Tags, campaign places, guests and links move in the commit of the merge;
+     e-mails, feeds, signals, form submissions, cadences, journeys, portal logins and compliance data
+     follow through observers. Shares and territories given by hand stay with the merged record: they
+     open one record, and nobody chose to open the other. The stricter answer wins: a refusal of
+     mail, a withdrawn consent or an address that was unsubscribed on one of the records holds for
+     the master too. When the master was merged itself before the observers ran, they follow it to
+     the record that is left. Migration 0344 moves e-mails that earlier
+     merges had left behind.
+
 ## Limits
 
 - Reads need the database: when it cannot be reached they fail instead of answering from memory.
@@ -103,15 +114,21 @@ tags, history, the recycle bin and attachment metadata.
 - Every organization in use is held in memory completely, and loading time grows with it.
 - A list or count compares every record of the module with its filters, but only as it is stored; a
   record is read as a whole (links named, calculated fields, masks) when a filter or the order needs
-  that, and otherwise only for the page (`list-query.ts`). An equal value of a text, e-mail, phone,
+  that, and otherwise only for the page (`list-query.ts`). Of a filter or an order by a linked name,
+  a formula of plain values or a tag only that field is worked out, and for a filter once for all
+  records that hold the same; totals of related records, scores and territories need the whole
+  record. An equal value of a text, e-mail, phone,
   website, number or lookup field is found by an index, which every write carries on, so the size of
   the module hardly matters there. With 100,000 contacts (24 December 2026, one laptop, the engine
   alone): first page 18 ms, one record by its e-mail address 0.2 ms, count 3 ms; a filter that needs
-  the record as it is read about 0.2 s. The first such question after a start makes the index. A
+  the whole record about 0.2 s. The first such question after a start makes the index. A
   service keeps its last scans until the next commit, so walking the pages of a list within one
   request is one scan; separate requests scan again. The search over all modules looks at every record.
-- One writer at a time per organization. An import and its undo make other saves of that
-  organization wait until they are stored. Reads are answered meanwhile and show the state before:
+- One writer at a time per organization. An import takes its rows in parts, each a commit of its
+  own that ends after a second. When another save waits it ends sooner: after as long as the import
+  itself waited for its turn, but not before a quarter of a second, so that many people who save do
+  not hold it up without end. A short import in a quiet organization stays one commit. The saves that waited come before the next part. Undo
+  is still one commit, and other saves wait for it. Reads are answered meanwhile and show the state before:
   the work gives way to other requests every 10 ms, also while it writes its commit. Within such a
   unit the maps of the store are versions of one map (`versioned-map.ts`), so a row costs what it
   changes and not a copy of its module. Measured on PostgreSQL with 10,000 contacts in the module
@@ -132,6 +149,11 @@ tags, history, the recycle bin and attachment metadata.
   through the whole module for duplicates when the import starts: 0.15 s with 46,000 records. The
   rules' own changes start after the answer and need about 30 ms each with 34,000 leads, because
   each is a save of its own that still copies the list of the module's records.
+  Each part of an import goes on with the indexes of the module instead of making them again.
+  With 100,000 contacts in the module, over HTTP, the longest wait of a save during an import (24
+  December 2026, one laptop, load 6 to 16): 1,000 updated rows with 20 people 5.5 s before and
+  1.0 s after, 5,000 with 50 people 12.8 s and 1.6 s. In exchange the import itself takes longer
+  while others save: 5,000 rows 31 s instead of 25 s.
   The kind of file makes no difference to that: over HTTP with a production build (24 December
   2026, a machine that was busy with other work) 5,000 leads with eight columns took 5.3 and
   5.8 s from XLSX and 4.8 and 5.8 s from CSV. Reading the file took 0.2 s for XLSX and 0.1 s for
@@ -141,7 +163,19 @@ tags, history, the recycle bin and attachment metadata.
   ends, and then the mark stored with the records decides.
 - The application's bundles hold the engine more than once and share one store. What the store
   hands out is therefore recognized by a registered symbol, never by the class of one bundle.
-- A list, count or search does not give way: a list of 20,000 leads with scores takes 0.3 s.
+- A list, count, sum or search gives way to other requests and keeps the state it began on. Those
+  that have to work something out of more than 500 records take turns (`heavy-reads.ts`): two at
+  once in a process; of the others each organization has its turn, within one in the order they came. Before, such reads ran one after another
+  without a pause; every transaction needs several turns of the one thread, so transactions held
+  their connections for seconds and other requests found none within 5 s and ended with a 500.
+  Who waits for a turn holds no connection. After 15 s a person's request is answered with 503 `busy`
+  and `Retry-After`; so is one that still finds no connection. The browser asks once more after 10 to 15 s before it
+  shows that. Work of the system waits on.
+  Over HTTP with a production build, 100,000 contacts and 50 people who ask again at once (24
+  December 2026, one busy laptop, load 9 to 20), a filter by the name of the account: before, 59
+  of 100 requests failed and the others took 12.8 s in the middle; after, none of 600 failed and
+  they took 1.7 s. One person alone: 0.6 s before, 0.05 s after. A list by the name of the account
+  still puts all records in order, 0.15 s each, and 50 people wait 9 s for it.
 - Undoing 5,000 created contacts takes about 4 s (in memory), because each is a delete of its own.
 - The right to import is checked again after each time an import gave way, not for every row.
 - Mass update, delete and change of owner are single writes and do not give way: about 30 ms for
@@ -155,6 +189,12 @@ tags, history, the recycle bin and attachment metadata.
   gone. A job is stored as running before it starts and renews its
   `busy_until`; when that runs out it is shown as interrupted. An import stores its result just before
   its records and a mark (`unit_mark`) in the same commit as the records, so after a crash the mark
-  tells whether they were stored. This needs an import to be **one** commit.
+  tells whether they were stored. Each part has a mark of its own, and with it, in the same
+  database transaction, how far the import is (`progress`) and what it still needs (`source`). An
+  import whose process died goes on from there when somebody opens the history, or when the store
+  is cleaned: in the background, by one process (`attempt`), at most three times. After that, or
+  when its rows were erased with a person, it ends as failed with what it has, and can be undone.
+- The rules of a part start before the next part is stored, so a rule can see a file half
+  imported. Rows still find the records of earlier rows of their file.
 - Files uploaded for an import that was not started yet (30 minutes) are still in memory: after a
   restart, or on another process, the wizard asks for the file again.

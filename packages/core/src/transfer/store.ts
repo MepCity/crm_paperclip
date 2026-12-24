@@ -1,5 +1,14 @@
+import type { OrgTransaction } from "@crm/db/tenancy";
 import type { OrgContext } from "../tenancy/types";
-import type { ExportFileState, ExportJob, ImportJob, RefusedRows, TransferFailure } from "./types";
+import type { ImportProgress } from "./import";
+import type {
+  ExportFileState,
+  ExportJob,
+  ImportFailure,
+  ImportJob,
+  RefusedRows,
+  TransferFailure,
+} from "./types";
 
 type Org = Pick<OrgContext, "orgId">;
 /** Entries created before `since` are over; `userId` limits the list to one person's jobs. */
@@ -15,6 +24,32 @@ export interface TransferEntry<Job> {
    * was ended for that reason stays silent if it has a result: its records may come after all.
    */
   silent: boolean;
+  /** An import that stored some of its rows and is to go on, or to end with those. */
+  partial?: boolean;
+}
+
+/** The rows stored by the parts up to `part`. */
+export interface ImportPart extends ImportProgress {
+  part: number;
+}
+/** An import in several parts, as whoever goes on with it finds it. */
+export interface ImportClaim {
+  /** Counts the claims. Only the last one may store anything more. */
+  attempt: number;
+  /** What the import was asked to do (`ImportSource`); absent once somebody was erased. */
+  source?: string;
+  /** The last part and the one before: the last counts if its mark was stored with its records. */
+  progress: ImportPart;
+  previous?: ImportPart;
+}
+/** For a write of one part: who writes, and the transaction that stores the records of the part. */
+export interface ImportWriter {
+  attempt: number;
+  tx?: OrgTransaction;
+}
+/** Another process went on with the import; this one must not store anything more. */
+export class ImportTakenOverError extends Error {
+  override name = "ImportTakenOverError";
 }
 
 /**
@@ -33,12 +68,26 @@ export interface TransferStore {
     job: ImportJob,
     createdIds: readonly string[],
     refused?: RefusedRows,
+    writer?: ImportWriter,
   ): Promise<void>;
+  /** Stores how far an import got, and with its first part what is left to do. */
+  storePart(
+    org: Org,
+    id: string,
+    part: ImportPart,
+    writer: ImportWriter,
+    source?: string,
+  ): Promise<void>;
+  /** The import for the one caller who may go on with it now; null for others. */
+  claimImport(org: Org, id: string, now: Date, until: Date): Promise<ImportClaim | null>;
+  /** Lets the next caller go on at once. */
+  releaseImport(org: Org, id: string, attempt: number, now: Date): Promise<void>;
   /** Undefined when the import is not there or its refused rows are not kept. */
   refusedRows(org: Org, id: string, query: TransferQuery): Promise<RefusedRows | undefined>;
   /** Forgets the refused rows of imports into these modules. */
   loseRefusedRows(org: Org, modules: readonly string[]): Promise<void>;
-  completeImport(org: Org, id: string): Promise<void>;
+  /** `code`: why it ended before its last row. */
+  completeImport(org: Org, id: string, code?: ImportFailure): Promise<void>;
   failImport(org: Org, id: string, code: TransferFailure): Promise<void>;
   /** Newest first. */
   imports(org: Org, query: TransferQuery): Promise<TransferEntry<ImportJob>[]>;
@@ -108,6 +157,10 @@ interface MemoryImport {
   refused?: RefusedRows;
   createdIds: string[];
   until: number;
+  attempt: number;
+  source?: string;
+  progress?: ImportPart;
+  previous?: ImportPart;
 }
 interface MemoryExport {
   job: ExportJob;
@@ -136,7 +189,7 @@ export function createMemoryTransferStore(): TransferStore {
     Date.parse(job.createdAt) > since.getTime() &&
     (userId === undefined || job.createdBy.id === userId);
   const shown = <Job extends ImportJob | ExportJob>(
-    entry: { job: Job; until: number; result?: unknown },
+    entry: { job: Job; until: number; result?: unknown; progress?: ImportPart },
     { now }: TransferQuery,
   ): TransferEntry<Job> => {
     const busy = entry.until > now.getTime();
@@ -148,6 +201,7 @@ export function createMemoryTransferStore(): TransferStore {
       silent:
         (entry.job.status === "running" && !busy) ||
         (entry.job.code === "interrupted" && entry.result !== undefined),
+      ...(entry.progress ? { partial: true } : {}),
     };
   };
   const newest = <Entry extends { job: { createdAt: string } }>(entries: Map<string, Entry>) =>
@@ -156,11 +210,51 @@ export function createMemoryTransferStore(): TransferStore {
     const entry = entries.get(id);
     if (entry) edit(entry);
   };
+  const current = (entry: MemoryImport | undefined, writer: ImportWriter | undefined) => {
+    if (writer && (entry?.attempt !== writer.attempt || entry.job.status !== "running"))
+      throw new ImportTakenOverError();
+  };
   return {
     async addImport(org, job, until) {
-      of(org).imports.set(job.id, { job: copy(job), createdIds: [], until: until.getTime() });
+      of(org).imports.set(job.id, {
+        job: copy(job),
+        createdIds: [],
+        until: until.getTime(),
+        attempt: 0,
+      });
     },
-    async prepareImport(org, job, createdIds, refused) {
+    async storePart(org, id, part, writer, source) {
+      const entry = of(org).imports.get(id);
+      current(entry, writer);
+      if (!entry) return;
+      if (source !== undefined) entry.source = source;
+      if (entry.progress && entry.progress.part < part.part) entry.previous = entry.progress;
+      entry.progress = copy(part);
+    },
+    async claimImport(org, id, now, until) {
+      const entry = of(org).imports.get(id);
+      const progress = entry?.progress;
+      if (entry?.job.status !== "running" || !progress || entry.until > now.getTime()) return null;
+      entry.until = until.getTime();
+      entry.attempt++;
+      const { attempt, source, previous } = entry;
+      return copy({
+        ...{ attempt, progress },
+        ...(source === undefined ? {} : { source }),
+        ...(previous ? { previous } : {}),
+      });
+    },
+    async releaseImport(org, id, attempt, now) {
+      change(of(org).imports, id, (entry) => {
+        if (entry.attempt === attempt && entry.job.status === "running")
+          entry.until = now.getTime();
+      });
+    },
+    async prepareImport(org, job, createdIds, rows, writer) {
+      const entry = of(org).imports.get(job.id);
+      current(entry, writer);
+      // Without its file somebody was erased meanwhile, who may be in these rows.
+      const refused = writer && entry?.source === undefined ? undefined : rows;
       change(of(org).imports, job.id, (entry) => {
         entry.result = {
           job: { ...copy(job), ...(refused ? { refusedKept: true } : {}) },
@@ -178,14 +272,17 @@ export function createMemoryTransferStore(): TransferStore {
       for (const entry of of(org).imports.values())
         if (modules.includes(entry.job.module)) {
           delete entry.refused;
+          delete entry.source;
           delete entry.job.refusedKept;
           delete entry.result?.job.refusedKept;
         }
     },
-    async completeImport(org, id) {
+    async completeImport(org, id, code) {
       change(of(org).imports, id, (entry) => {
         if (entry.result) Object.assign(entry, entry.result);
-        delete entry.result;
+        if (code) entry.job.code = code;
+        for (const name of ["result", "source", "progress", "previous"] as const)
+          delete entry[name];
         entry.until = 0;
       });
     },
@@ -193,6 +290,7 @@ export function createMemoryTransferStore(): TransferStore {
       change(of(org).imports, id, (entry) => {
         entry.job = { ...entry.job, status: "failed", code };
         entry.until = 0;
+        for (const name of ["source", "progress", "previous"] as const) delete entry[name];
       });
     },
     async imports(org, query) {

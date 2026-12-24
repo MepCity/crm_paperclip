@@ -1,3 +1,4 @@
+import type { OrgTransaction } from "@crm/db/tenancy";
 import { isDatabaseFailure } from "../database-failure";
 import {
   AppError,
@@ -8,7 +9,7 @@ import {
   ValidationError,
 } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, type FormatOptions, zonedDay } from "../format";
-import type { FieldDefinition } from "../records/contract";
+import type { FieldDefinition, ModuleMetadata } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { turnTaker } from "../turns";
 import { columnHint } from "./column-format";
@@ -21,28 +22,36 @@ import {
   EXPORT_LIST_TTL,
   HISTORY_DAYS,
   HISTORY_TTL,
+  type Upload,
 } from "./history";
 import {
   defaultMatch,
+  type ImportProgress,
   importable,
   importMetadata,
-  importRows,
   isTimestampColumn,
   matchFields,
   PLAIN_NUMBERS,
   parseSourceTime,
   shownCell,
+  startImport,
   validateMapping,
   writable,
 } from "./import";
 import { type ColumnHint, suggestedFormat, suggestMapping } from "./mapping";
 import { readSourceFile } from "./source-file";
 import { TEXT_CELL } from "./source-table";
-import { createMemoryTransferStore, type TransferEntry, type TransferQuery } from "./store";
+import {
+  createMemoryTransferStore,
+  ImportTakenOverError,
+  type TransferEntry,
+  type TransferQuery,
+} from "./store";
 import type {
   Actor,
   ExportJob,
   ImportJob,
+  ImportSettings,
   TransferDependencies,
   TransferLimits,
   TransferLocale,
@@ -64,6 +73,8 @@ export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
   /** A guard only: rows of 5,000 characters on average still fit. */
   exportBytes: 1_000_000_000,
   selectedIds: 500,
+  partMs: 1_000,
+  sharedPartMs: 250,
 };
 const copy = <T>(value: T): T => structuredClone(value);
 /** How long a job counts as running after its process was last heard of. */
@@ -87,7 +98,24 @@ const answered = async <T>(work: () => Promise<T>): Promise<T> => {
     throw databaseUnavailable();
   }
 };
-const importMark = (id: string) => `import:${id}`;
+/** The name of a commit: that of one part, or of the end of the import. */
+const importMark = (id: string, part?: number) =>
+  part === undefined ? `import:${id}` : `import:${id}:${part}`;
+/** How often an import that broke off is gone on with before it ends with what it has. */
+const IMPORT_ATTEMPTS = 3;
+const NO_ROWS = { created: 0, updated: 0, skipped: 0, errors: 0 };
+const unconfirmed = () =>
+  new AppError(
+    "import_unconfirmed",
+    "The connection was lost while the records were being stored. Look at the import history in a minute before you import the file again.",
+  );
+/** What is kept of an import in several parts, so that another process can go on with it. */
+interface ImportSource {
+  ctx: OrgContext;
+  way: "import" | "quiet_import";
+  upload: Upload;
+  settings: ImportSettings;
+}
 /**
  * Runs imports and exports within the request that asks for them. Their history, results and
  * files are kept by `deps.store` and `deps.files` and outlive the process.
@@ -158,11 +186,138 @@ export function createTransferService(deps: TransferDependencies): TransferServi
   };
   /**
    * Ends an import whose process is gone or whose run failed. Its result was stored before its
-   * records, so it counts exactly if the mark that was stored with the records is there.
+   * records, so it counts exactly if the mark that was stored with the records is there. One that
+   * stored some of its parts goes on in the background instead, whoever noticed it.
    */
-  const settleImport = async (ctx: OrgContext, id: string, code: "interrupted" | "stopped") => {
+  const settleImport = async (
+    ctx: OrgContext,
+    id: string,
+    code: "interrupted" | "stopped",
+    partial = false,
+  ) => {
     if (await deps.records(ctx).unitStored?.(importMark(id))) await store.completeImport(ctx, id);
-    else await store.failImport(ctx, id, code);
+    else if (!partial) await store.failImport(ctx, id, code);
+    else
+      void goOn(ctx, id).catch((error) => {
+        if (!(error instanceof ImportTakenOverError))
+          console.error("An interrupted import did not go on", error);
+      });
+  };
+  /**
+   * Takes the rows of an import into the records. Other writes of the organization wait while a
+   * part is stored, so a long import has several: each is stored whole or not at all, together
+   * with how far the import is, and those who waited have their turn before the next. `stored`
+   * counts the parts, also for a caller who hears of a failure.
+   */
+  const takeRows = async (
+    { ctx, way, upload, settings }: ImportSource,
+    job: ImportJob,
+    metadata: ModuleMetadata,
+    matchField: string | null,
+    stored: { parts: number },
+    before?: { attempt: number; progress?: ImportProgress },
+  ): Promise<void> => {
+    const records = deps.records(ctx, way);
+    const run = await startImport(
+      ctx,
+      records,
+      deps,
+      upload,
+      copy(settings),
+      metadata,
+      matchField,
+      job,
+      await localeOf(ctx),
+      before?.progress,
+    );
+    const attempt = before?.attempt ?? 0;
+    // Whoever goes on reads the rights of the person again.
+    const { accessVersion: _version, ...who } = ctx;
+    let done = false;
+    let asked = 0;
+    // Starts where the last part ended each time: it runs again when another process wrote meanwhile.
+    const work = async () => {
+      run.reset();
+      let began: number | undefined;
+      // As long as the others took before it was its turn: with many of them it would never end.
+      const waited = performance.now() - asked;
+      const shared = Math.min(limits.partMs, Math.max(limits.sharedPartMs, waited));
+      done = await run.take(() => {
+        // What the first row had to look up for all of them is not the time of the rows.
+        began ??= performance.now();
+        const took = performance.now() - began;
+        return took >= limits.partMs || (took >= shared && records.othersWait?.() === true);
+      });
+      const { createdIds, refused } = done ? run.finish() : { createdIds: [] };
+      if (refused) job.refusedKept = true;
+      await records.markUnit?.(
+        importMark(job.id, done ? undefined : stored.parts + 1),
+        HISTORY_DAYS + 1,
+      );
+      // The last step before the records are stored, all of them or none.
+      if (done && stored.parts === 0) return store.prepareImport(ctx, job, createdIds, refused);
+      const progress = { part: stored.parts + 1, ...run.progress() };
+      const source =
+        stored.parts === 0
+          ? JSON.stringify({ ctx: who, way, upload, settings } satisfies ImportSource)
+          : undefined;
+      const keep = (tx?: OrgTransaction) => {
+        const writer = { attempt, ...(tx ? { tx } : {}) };
+        return done
+          ? store.prepareImport(ctx, job, createdIds, refused, writer)
+          : store.storePart(ctx, job.id, progress, writer, source);
+      };
+      if (!records.storeWithUnit?.(keep)) await keep();
+    };
+    while (!done) {
+      asked = performance.now();
+      await (records.atomically ? records.atomically(work) : work());
+      run.keep();
+      stored.parts++;
+    }
+  };
+  /** Goes on with an import that broke off after some of its parts, or ends it with those. */
+  const goOn = async (ctx: OrgContext, id: string): Promise<void> => {
+    const claim = await store.claimImport(ctx, id, clock(), lease());
+    const entry = await store.import(ctx, id, { now: clock(), since: new Date(0) });
+    if (!claim || !entry) return;
+    const { attempt, source } = claim;
+    const { part } = claim.progress;
+    const records = deps.records(ctx);
+    const progress =
+      (await records.unitStored?.(importMark(id, part))) === false
+        ? claim.previous
+        : claim.progress;
+    const job: ImportJob = { ...entry.job, counts: { ...NO_ROWS }, rows: [] };
+    const end = async () => {
+      if (!progress) return store.failImport(ctx, id, "interrupted");
+      const { counts, rows, createdIds } = progress;
+      const undoable = createdIds.length > 0;
+      await store.prepareImport(
+        ctx,
+        { ...job, counts, rows, undoable, status: "failed" },
+        createdIds,
+      );
+      await store.completeImport(ctx, id, "incomplete");
+    };
+    if (source === undefined || attempt > IMPORT_ATTEMPTS) return end();
+    const left = JSON.parse(source) as ImportSource;
+    try {
+      await working(ctx, "import", id, async () => {
+        const definition = await deps.records(left.ctx, left.way).getModule(job.module);
+        const metadata = importMetadata(definition, job.module);
+        const matchField = validateMapping(metadata, job.module, left.upload, left.settings);
+        const rest = { attempt, ...(progress ? { progress } : {}) };
+        await takeRows(left, job, metadata, matchField, { parts: part }, rest);
+      });
+    } catch (error) {
+      if (error instanceof ImportTakenOverError) throw error;
+      if ((await records.unitStored?.(importMark(id))) !== true) {
+        await store.releaseImport(ctx, id, attempt, clock());
+        throw error;
+      }
+    }
+    await store.completeImport(ctx, id);
   };
   const importOf = async (
     ctx: OrgContext,
@@ -171,7 +326,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
   ): Promise<ImportJob> => {
     let entry = await store.import(ctx, id, query);
     if (entry?.silent) {
-      await settleImport(ctx, id, "interrupted");
+      await settleImport(ctx, id, "interrupted", entry.partial);
       entry = await store.import(ctx, id, query);
     }
     if (!entry || !(await seenBy(ctx))(entry.job)) throw new NotFoundError();
@@ -196,7 +351,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     const present = await files.list(ctx.orgId);
     const now = clock();
     const since = new Date(now.getTime() - EXPORT_LIST_TTL);
-    await store.expire(ctx, new Date(now.getTime() - HISTORY_TTL), since);
+    const importsSince = new Date(now.getTime() - HISTORY_TTL);
+    await store.expire(ctx, importsSince, since);
+    // An import that broke off goes on even if nobody looks at the history.
+    for (const { job, silent, partial } of await store.imports(ctx, { now, since: importsSince }))
+      if (silent && partial) await settleImport(ctx, job.id, "interrupted", true);
     let entries = await store.exports(ctx, { now, since });
     if (await failSilentExports(ctx, entries)) entries = await store.exports(ctx, { now, since });
     const kept = new Set(
@@ -380,37 +539,27 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         undoable: false,
         rows: [],
       };
-      const clean = copy(job);
-      const locale = await localeOf(ctx);
-      // Starts from nothing each time: it runs again when another process wrote meanwhile.
-      const run = async () => {
-        const { createdIds, refused } = await importRows(
-          ctx,
-          deps.records(ctx, way),
-          deps,
-          upload,
-          copy(settings),
-          metadata,
-          matchField,
-          Object.assign(job, copy(clean)),
-          locale,
-        );
-        // The last step before the records are stored, all of them or none.
-        if (refused) job.refusedKept = true;
-        await store.prepareImport(ctx, job, createdIds, refused);
-        await records.markUnit?.(importMark(job.id), HISTORY_DAYS + 1);
-      };
       await store.addImport(ctx, job, lease());
+      const parts = { parts: 0 };
       try {
-        // Refused rows are reported; a failure that stops the run keeps none of its rows.
+        // Refused rows are reported; a failure keeps none of the rows of its part.
         await working(ctx, "import", job.id, () =>
-          records.atomically ? records.atomically(run) : run(),
+          takeRows(
+            { ctx, way, upload, settings: copy(settings) },
+            job,
+            metadata,
+            matchField,
+            parts,
+          ),
         );
       } catch (error) {
-        if (isAppError(error)) {
-          await settleImport(ctx, job.id, "stopped").catch((failure) =>
-            console.error("The end of an import was not stored", failure),
-          );
+        // Somebody took this process for dead and does the rest.
+        if (error instanceof ImportTakenOverError) throw unconfirmed();
+        const notStored = (failure: unknown) =>
+          console.error("The end of an import was not stored", failure);
+        const partial = parts.parts > 0;
+        if (isAppError(error) && !partial) {
+          await settleImport(ctx, job.id, "stopped").catch(notStored);
           throw error;
         }
         const unknown = isOutcomeUnknown(error);
@@ -418,18 +567,20 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         try {
           stored = (await deps.records(ctx).unitStored?.(importMark(job.id))) ?? false;
           if (stored) await store.completeImport(ctx, job.id);
+          else if (partial) {
+            // What it stored stays, and the rest follows in the background.
+            await store.releaseImport(ctx, job.id, 0, clock());
+            await settleImport(ctx, job.id, "stopped", true);
+          }
           // A lost commit may still arrive: only the end of the lease tells that it did not.
           else if (!unknown) await store.failImport(ctx, job.id, "stopped");
         } catch (failure) {
-          console.error("The end of an import was not stored", failure);
+          notStored(failure);
         }
         if (stored) return copy(job);
-        if (unknown) {
+        if (unknown || partial) {
           console.error("The outcome of an import is unknown", error);
-          throw new AppError(
-            "import_unconfirmed",
-            "The connection was lost while the records were being stored. Look at the import history in a minute before you import the file again.",
-          );
+          throw unconfirmed();
         }
         // Nothing was stored, so the same file can be tried again.
         if (isDatabaseFailure(error)) uploadsIn(ctx).set(uploadId, upload);
@@ -446,7 +597,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const query = await queryOf(ctx);
       let entries = await store.imports(ctx, query);
       const silent = entries.filter((entry) => entry.silent);
-      for (const { job } of silent) await settleImport(ctx, job.id, "interrupted");
+      for (const { job, partial } of silent)
+        await settleImport(ctx, job.id, "interrupted", partial);
       if (silent.length) entries = await store.imports(ctx, query);
       return named(ctx, entries.map(({ job }) => job).filter(await seenBy(ctx)));
     },

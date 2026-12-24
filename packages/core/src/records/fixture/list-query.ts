@@ -1,8 +1,10 @@
 import { foldCase, sameText } from "../../text";
+import { type Calculation, formulasOf } from "../calculated";
 import {
   type Criteria,
   type CriteriaValue,
   type FieldDefinition,
+  type FieldValue,
   isCalculated,
   type ListQuery,
   lookupTargetModules,
@@ -12,7 +14,7 @@ import {
 import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD, isSystemFieldId } from "../currencies";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { isRestrictedId } from "../restricted";
-import { firstRecords, type NameKey, sortRecords } from "./query";
+import { firstRecords, isCriteriaToken, type NameKey, sortRecords } from "./query";
 import type { FixtureReferenceModule } from "./references";
 import { indexedRows } from "./versioned-map";
 
@@ -95,6 +97,143 @@ export function splitCriteria(
     ...(first.length ? { stored: { groupOperator: "and", group: first } } : {}),
     ...(rest.length ? { shown: { groupOperator: "and", group: rest } } : {}),
   };
+}
+
+/** What has to be worked out of a record to know some of its fields. */
+export interface RecordPart {
+  /** The stored fields it starts from. */
+  names: ReadonlySet<string>;
+  links: readonly FieldDefinition[];
+  /** Whether the tags are asked for, which are kept beside the record. */
+  tags: boolean;
+  formulas: readonly Calculation[];
+}
+/**
+ * The part of a record that tells the fields `names`: stored values, names of linked records and
+ * formulas of those, and tags. Undefined when one of them needs the whole record (totals, scores).
+ */
+export function partFor(
+  module: ListedModule,
+  moduleName: string,
+  names: Iterable<string>,
+): RecordPart | undefined {
+  const { metadata, retired, readRecord, readFields } = module;
+  if (readRecord && !readFields) return undefined;
+  const stored = storedAsShown(module);
+  const byName = new Map(metadata.fields.map((field) => [field.apiName, field]));
+  const formulas = formulasOf(metadata.fields, moduleName);
+  const calculated = new Map(formulas.map((entry) => [entry.field.apiName, entry.formula]));
+  const wanted = new Set(names);
+  const links: FieldDefinition[] = [];
+  // A set goes on with what is added while it is gone through.
+  for (const name of wanted) {
+    if (stored.has(name)) continue;
+    const field = byName.get(name);
+    const formula = calculated.get(name);
+    if (!field || retired.has(name)) return undefined;
+    if (name === "Tag") continue;
+    if (formula) for (const used of formula.uses) wanted.add(used);
+    else if (
+      (field.dataType === "lookup" || isMultiLookup(field)) &&
+      !isCalculated(field) &&
+      !("id" in field && typeof field.id === "string" && isSystemFieldId(field.id)) &&
+      !readFields?.includes(name)
+    )
+      links.push(field);
+    else return undefined;
+  }
+  return {
+    names: wanted,
+    links,
+    tags: wanted.has("Tag"),
+    formulas: formulas.filter(({ field }) => wanted.has(field.apiName)),
+  };
+}
+/** So many different answers are kept; a field that has more of them is worked out each time. */
+const ANSWERS_KEPT = 10_000;
+/**
+ * `answer` asked once for all records that hold the same in the fields of `part`: thousands of
+ * contacts name the same few accounts. Only while what the links lead to stays as it is.
+ */
+export function onceForSame(
+  { names, tags }: RecordPart,
+  answer: (stored: RecordData) => boolean,
+): (stored: RecordData) => boolean {
+  if (tags) return answer;
+  let kept = 0;
+  const ask = (answers: Map<string, boolean>, key: string, stored: RecordData) => {
+    const known = answers.get(key);
+    if (known !== undefined) return known;
+    const own = answer(stored);
+    if (kept++ < ANSWERS_KEPT) answers.set(key, own);
+    return own;
+  };
+  const answers = new Map<string, boolean>();
+  /** By module; a key that has to be put together for each record costs more than the rest. */
+  const linked = new Map<string, Map<string, boolean>>();
+  const [only] = names.size === 1 ? names : [];
+  const keyOf = (value: FieldValue | undefined): string | undefined => {
+    if (value === undefined) return "";
+    if (typeof value !== "object" || value === null) return `${typeof value} ${value}`;
+    if (!("id" in value) || !("module" in value)) return undefined;
+    return typeof value.id === "string" ? `link ${value.module} ${value.id}` : undefined;
+  };
+  return (stored) => {
+    const value = only === undefined ? undefined : stored.fields[only];
+    if (typeof value === "object" && value !== null && "id" in value && "module" in value) {
+      const { id, module } = value;
+      if (typeof id === "string" && typeof module === "string") {
+        let own = linked.get(module);
+        if (!own) {
+          own = new Map();
+          linked.set(module, own);
+        }
+        return ask(own, id, stored);
+      }
+    }
+    let key = "";
+    for (const name of names) {
+      const part = keyOf(stored.fields[name]);
+      if (part === undefined) return answer(stored);
+      key += names.size > 1 ? `${part.length} ${part}` : part;
+    }
+    return ask(answers, key, stored);
+  };
+}
+/** The fields that criteria compare; undefined when a condition looks at more than its field. */
+export function comparedFields(
+  criteria: readonly Criteria[],
+  fields: Fields,
+): Set<string> | undefined {
+  const names = new Set<string>();
+  const collect = (one: Criteria): boolean => {
+    if ("group" in one) return one.group.every(collect);
+    // The current time is compared with the end of a day where the record says so.
+    if (isCriteriaToken(one.value) && one.value.token === "CURRENTTIME") return false;
+    if (fields.has(one.field)) names.add(one.field);
+    return true;
+  };
+  return criteria.every(collect) ? names : undefined;
+}
+
+/** Lets others work once in a while; see `turnTaker`. */
+export type Pause = () => Promise<void> | undefined;
+/** How many rows are looked at before the clock is. */
+const ROWS_PER_LOOK = 32;
+export async function eachRow<T, R>(
+  rows: readonly T[],
+  pause: Pause,
+  take: (row: T) => R | undefined,
+): Promise<R[]> {
+  const taken: R[] = [];
+  for (let index = 0; index < rows.length; index++) {
+    const result = take(rows[index] as T);
+    if (result !== undefined) taken.push(result);
+    if (index % ROWS_PER_LOOK) continue;
+    const wait = pause();
+    if (wait) await wait;
+  }
+  return taken;
 }
 
 export interface CandidateSource {
@@ -190,11 +329,16 @@ export function candidatesFor(
   return fewest;
 }
 
+/** What an order needs of a record, with the record that it comes from. */
+type SortedPart = RecordData & { stored: RecordData };
+
 /** The records that a query found. Those that nobody asks for are not read. */
 export class FoundRecords {
   /** By sort: that it was asked for, then all records in this order. */
   private readonly orders = new Map<string, readonly RecordData[] | "once">();
   private shown: RecordData[] | undefined;
+  /** By field: what the order of that field needs of each record. */
+  private readonly parts = new Map<string, readonly SortedPart[]>();
 
   private constructor(
     private readonly rows: readonly RecordData[],
@@ -218,6 +362,25 @@ export class FoundRecords {
     return this.shown;
   }
 
+  /** Reads all records, or only what the order of `field` needs when `part` tells that. */
+  async prepare(
+    field: string,
+    part: ((stored: RecordData) => RecordData) | undefined,
+    pause: Pause,
+  ): Promise<void> {
+    if (this.shown || this.parts.has(field)) return;
+    if (part)
+      this.parts.set(
+        field,
+        await eachRow(this.rows, pause, (stored) => ({ ...part(stored), stored })),
+      );
+    else this.shown = await eachRow(this.rows, pause, (record) => this.read?.(record) ?? record);
+  }
+  /** Whether `page` still has to read every record for an order by this field. */
+  unread(field: string): boolean {
+    return !this.shown && !this.parts.has(field);
+  }
+
   /**
    * One page in the order of `sort`; `plain` tells that the order needs only stored values. The
    * first page asked for picks its records; whoever asks again walks through the list, so then
@@ -232,8 +395,9 @@ export class FoundRecords {
   ): RecordData[] {
     const key = `${sort.field} ${sort.order}`;
     const [start, end] = [(page - 1) * perPage, page * perPage];
+    const parts = this.shown ? undefined : this.parts.get(sort.field);
     const stored = plain && !this.shown;
-    const rows = stored ? this.rows : this.all();
+    const rows = stored ? this.rows : (parts ?? this.all());
     const known = this.orders.get(key);
     let records: readonly RecordData[];
     if (known === undefined) {
@@ -244,7 +408,11 @@ export class FoundRecords {
       this.orders.set(key, ordered);
       records = ordered.slice(start, end);
     }
-    return records.map((record) => (stored ? (this.read?.(record) ?? record) : record));
+    if (!stored && !parts) return [...records];
+    return records.map((record) => {
+      const own = parts ? (record as SortedPart).stored : record;
+      return this.read?.(own) ?? own;
+    });
   }
 }
 
@@ -260,15 +428,15 @@ export const SCAN_AGE_MS = 5_000;
 export class RecentScans {
   private readonly scans = new Map<
     string,
-    { basis: readonly unknown[]; at: number; found: FoundRecords }
+    { basis: readonly unknown[]; at: number; found: Promise<FoundRecords> }
   >();
 
   once(
     key: string | undefined,
     basis: () => readonly unknown[],
     now: Date,
-    scan: () => FoundRecords,
-  ): FoundRecords {
+    scan: () => Promise<FoundRecords>,
+  ): Promise<FoundRecords> {
     if (key === undefined) return scan();
     const current = basis();
     const known = this.scans.get(key);
@@ -281,6 +449,9 @@ export class RecentScans {
     )
       return known.found;
     const found = scan();
+    found.catch(() => {
+      if (this.scans.get(key)?.found === found) this.scans.delete(key);
+    });
     this.scans.delete(key);
     this.scans.set(key, { basis: current, at: now.getTime(), found });
     for (const oldest of this.scans.keys()) {

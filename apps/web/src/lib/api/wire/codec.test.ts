@@ -13,6 +13,7 @@ import type {
   RecordData,
 } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { busyError } from "@crm/core/records/heavy-reads";
 import { describe, expect, it } from "vitest";
 import {
   decodeCriteria,
@@ -35,7 +36,7 @@ import {
   MAX_CRITERIA_GROUP_SIZE,
   MAX_CRITERIA_NODES,
 } from "./codec";
-import { encodeError } from "./errors";
+import { decodeError, encodeError, retryHeaders } from "./errors";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const field = (apiName: string, dataType: FieldDataType): FieldDefinition => ({
@@ -462,6 +463,17 @@ describe("wire codec", () => {
         body: { details: { fields: { filters: expect.any(Array) } } },
       });
     }
+  });
+  it("asks to try again later when there is too much to do", () => {
+    const timeout = new Error("timeout exceeded when trying to connect");
+    for (const error of [busyError(), new Error("Failed query", { cause: timeout })]) {
+      const { status, body } = encodeError(error);
+      expect([status, body.code]).toEqual([503, "busy"]);
+      expect(retryHeaders(body)).toEqual({ "Retry-After": "10" });
+      expect(decodeError(status, body)).toMatchObject({ code: "busy" });
+    }
+    const { status, body } = encodeError(new Error("broken"));
+    expect([status, retryHeaders(body)]).toEqual([500, {}]);
   });
   it("rejects unknown comparators with the filters key in both directions", () => {
     const leaf = { field: "Example", comparator: "unknown", value: "literal" };

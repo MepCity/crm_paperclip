@@ -7,16 +7,18 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createFixtureRecordService } from "../records/fixture";
-import { forgetRecordStoresForTests } from "../records/fixture/open-store";
+import { createFixtureRecordService, openRecordStore } from "../records/fixture";
+import { forgetRecordStoresForTests, loadedStore } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import { type RecordWriteObserver, WriteObserverFailure } from "../records/write-observer";
 import { type OrgContext, withOrg } from "../tenancy";
 import { createTestOrganization } from "../testing";
 import { createDiskExportFiles } from "./disk-export-files";
 import { createPostgresTransferStore, forgetInTransfers } from "./postgres-store";
 import { createTransferService, TRANSFER_LEASE_MS } from "./service";
-import type { TransferStore } from "./store";
+import { ImportTakenOverError, type TransferStore } from "./store";
 import { describeTransferStoreContract } from "./store-contract-suite";
+import type { TransferDependencies } from "./types";
 
 let db: Database;
 let admin: pg.Client;
@@ -52,15 +54,21 @@ describeTransferStoreContract("postgres", async () => {
 });
 
 /** The service of a server that has just started: nothing is left of the memory of the last one. */
-function start(change: Partial<TransferStore> = {}, now?: () => Date) {
+function start(
+  change: Partial<TransferStore> = {},
+  now?: () => Date,
+  { observer, ...more }: Partial<TransferDependencies> & { observer?: RecordWriteObserver } = {},
+) {
   forgetRecordStoresForTests();
   return createTransferService({
-    records: (ctx) => createFixtureRecordService(ctx),
+    records: (ctx) =>
+      createFixtureRecordService(ctx, observer ? { writeObserver: observer } : undefined),
     authorize: async () => {},
     listActors: async (ctx) => [{ id: ctx.userId, name: "Example User" }],
     store: { ...createPostgresTransferStore(), ...change },
     files: createDiskExportFiles(root),
     ...(now ? { now } : {}),
+    ...more,
   });
 }
 type Service = ReturnType<typeof start>;
@@ -172,6 +180,237 @@ it("finds an import that stored its records after it was taken for dead, and the
   expect(await service.listImports(ctx)).toMatchObject([
     { status: "completed", undoable: true, counts: { created: 2 } },
   ]);
+});
+
+describe("an import in several parts", () => {
+  const PARTS = { limits: { partMs: 1, sharedPartMs: 1 } };
+  const later = () => new Date(Date.now() + TRANSFER_LEASE_MS + 1000);
+  const people = (count: number) => Array.from({ length: count }, (_, index) => `Person ${index}`);
+  const stored = async (ctx: OrgContext) => {
+    await openRecordStore(ctx);
+    const records = loadedStore(ctx.orgId)?.modules.get("Leads")?.records.values() ?? [];
+    return [...records].map(({ fields }) => String(fields.Last_Name));
+  };
+  const row = async (ctx: OrgContext) =>
+    (await admin.query("select * from transfer_imports where organization_id = $1", [ctx.orgId]))
+      .rows[0];
+  /** A part takes this long at least, however fast the machine is. */
+  const slowly = () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+      now += 0.1;
+      return now;
+    });
+    return () => clock.mockRestore();
+  };
+  /** A server that dies while it stores the given part, before or after its commit. */
+  async function dies(ctx: OrgContext, at: number, when: "before" | "after", names: string[]) {
+    const store = createPostgresTransferStore();
+    let reached = () => {};
+    const died = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const never = new Promise<void>(() => {});
+    const service = start(
+      {
+        async storePart(...args) {
+          const { part } = args[2];
+          if (when === "before" && part === at) {
+            // The connection goes with the process, and with it what was not committed.
+            reached();
+            throw new Error("the server died");
+          }
+          if (when === "after" && part === at + 1) {
+            reached();
+            throw new Error("the server died");
+          }
+          await store.storePart(...args);
+        },
+        releaseImport: () => never,
+      },
+      undefined,
+      PARTS,
+    );
+    void runImport(service, ctx, names);
+    await died;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  const settled = (service: Service, ctx: OrgContext, id: string) =>
+    vi.waitFor(
+      async () => {
+        const job = await service.getImport(ctx, id);
+        expect(job.status).not.toBe("running");
+        return job;
+      },
+      { timeout: 10_000 },
+    );
+
+  it.each(["before", "after"] as const)(
+    "goes on after a crash %s a part was stored, without losing or doubling a row",
+    async (when) => {
+      const { ctx } = await createTestOrganization();
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const restore = slowly();
+      const names = people(60);
+      // One row that cannot be taken in the first part, and one near the end.
+      names[1] = "";
+      names[55] = "";
+      await dies(ctx, 3, when, names);
+      const { id, progress } = await row(ctx);
+      expect(progress.part).toBe(when === "before" ? 2 : 3);
+      expect(progress.next).toBeLessThan(55);
+      const service = start({}, later, PARTS);
+      expect((await service.listImports(ctx))[0]).toMatchObject({ id, status: "running" });
+      const job = await settled(service, ctx, id);
+      restore();
+      log.mockRestore();
+      expect(job).toMatchObject({
+        ...{ status: "completed_with_errors", undoable: true, refusedKept: true },
+        counts: { created: 58, updated: 0, skipped: 0, errors: 2 },
+        rows: [
+          { row: 3, outcome: "error", code: "required_missing" },
+          { row: 57, outcome: "error", code: "required_missing" },
+        ],
+      });
+      expect(await stored(ctx)).toEqual(names.filter(Boolean));
+      expect((await service.refusedRows(ctx, id)).rows.map((refused) => refused.row)).toEqual([
+        3, 57,
+      ]);
+      expect(await row(ctx)).toMatchObject({ source: null, progress: null, previous: null });
+      expect((await service.undoImport(ctx, id)).status).toBe("undone");
+      expect(await stored(ctx)).toEqual([]);
+    },
+  );
+
+  it("lets a process that was taken for dead store nothing more", async () => {
+    const { ctx } = await createTestOrganization();
+    const restore = slowly();
+    const store = createPostgresTransferStore();
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    let reached = () => {};
+    const waits = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let refusal: unknown;
+    let asked = 0;
+    const slow = start(
+      {
+        async storePart(...args) {
+          await store.storePart(...args).catch((error) => {
+            refusal = error;
+            throw error;
+          });
+        },
+      },
+      undefined,
+      {
+        ...PARTS,
+        // Asked at the beginning of each part.
+        async erasedAddresses() {
+          if (++asked === 3) {
+            reached();
+            await held;
+          }
+          return new Set();
+        },
+      },
+    );
+    const names = people(40);
+    const first = runImport(slow, ctx, names);
+    const refused = expect(first).rejects.toMatchObject({ code: "import_unconfirmed" });
+    await waits;
+    // The third part is under way when somebody else goes on after the second.
+    const service = start({}, later, PARTS);
+    const [{ id } = { id: "" }] = await service.listImports(ctx);
+    await vi.waitFor(async () => expect((await row(ctx)).attempt).toBe(1));
+    go();
+    await refused;
+    expect(refusal).toBeInstanceOf(ImportTakenOverError);
+    const job = await settled(service, ctx, id);
+    restore();
+    expect(job.counts).toEqual({ created: 40, updated: 0, skipped: 0, errors: 0 });
+    expect(await stored(ctx)).toEqual(names);
+  });
+
+  it("goes back to the part before when an observer refuses the last one", async () => {
+    const { ctx } = await createTestOrganization();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const restore = slowly();
+    let refusals = 0;
+    const observer: RecordWriteObserver = {
+      assertEditable: async () => {},
+      async submit(events) {
+        if (!events.some(({ record }) => record.fields.Last_Name === "Person 20")) return;
+        if (refusals++ === 0) throw new WriteObserverFailure("no request");
+      },
+      afterWrite: async () => {},
+    };
+    const service = start({}, undefined, { ...PARTS, observer });
+    const names = people(40);
+    await expect(runImport(service, ctx, names)).rejects.toMatchObject({
+      code: "import_unconfirmed",
+    });
+    const job = await settled(service, ctx, (await row(ctx)).id);
+    restore();
+    log.mockRestore();
+    expect(refusals).toBe(2);
+    expect(job.counts.created).toBe(40);
+    expect(await stored(ctx)).toEqual(names);
+  });
+
+  it("ends with what it has when it cannot go on, and can be undone", async () => {
+    const { ctx } = await createTestOrganization();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const restore = slowly();
+    await dies(ctx, 3, "after", people(40));
+    // Somebody is erased: the file is not kept any longer.
+    await withOrg(ctx, (tx) => forgetInTransfers(tx, ctx.orgId, [], []));
+    const { id, source, progress } = await row(ctx);
+    expect(source).toBeNull();
+    const service = start({}, later, PARTS);
+    const job = await settled(service, ctx, id);
+    restore();
+    log.mockRestore();
+    expect(job).toMatchObject({
+      ...{ status: "failed", code: "incomplete", undoable: true },
+      counts: { created: progress.next, errors: 0 },
+    });
+    expect(await stored(ctx)).toEqual(people(progress.next));
+    await service.undoImport(ctx, id);
+    expect(await stored(ctx)).toEqual([]);
+  });
+
+  it("gives other writes their turn soon, and stores theirs and its own once", async () => {
+    const { ctx } = await createTestOrganization();
+    const limits = { partMs: 60_000, sharedPartMs: 5 };
+    const service = start({}, undefined, { limits });
+    const names = people(1_500);
+    let done = false;
+    const running = runImport(service, ctx, names).finally(() => {
+      done = true;
+    });
+    await vi.waitFor(async () => expect((await row(ctx))?.status).toBe("running"));
+    const other = createFixtureRecordService({ ...ctx });
+    const { id } = await other.create("Accounts", { Account_Name: "Neighbour" });
+    let saves = 0;
+    while (!done) {
+      await other.update("Accounts", id, { Employees: ++saves });
+      // Its turn came before the import was over.
+      if (saves === 1) expect(done).toBe(false);
+    }
+    const job = await running;
+    expect(saves).toBeGreaterThan(3);
+    expect(job.counts).toEqual({ created: 1_500, updated: 0, skipped: 0, errors: 0 });
+    expect(await stored(ctx)).toEqual(names);
+    forgetRecordStoresForTests();
+    expect(await stored(ctx)).toEqual(names);
+    expect((await other.get("Accounts", id)).fields.Employees).toBe(saves);
+    expect((await service.undoImport(ctx, job.id)).status).toBe("undone");
+    expect(await stored(ctx)).toEqual([]);
+  });
 });
 
 describe("what is stored", () => {

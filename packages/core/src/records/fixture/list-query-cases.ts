@@ -129,6 +129,14 @@ export async function listOrganization(orgId: string, make: Make, { size = 120, 
     // Links to records that are gone.
     await admin.delete("Accounts", (ids.Accounts as string[]).slice(0, 4));
   });
+  for (const module of ["Leads", "Contacts"])
+    for (const [index, name] of ["hot", "Işık"].entries()) {
+      const tag = await admin.tags.createTag(module, { name });
+      // Some contacts went with their accounts.
+      const { records } = loadedStore(orgId)?.modules.get(module) ?? {};
+      const left = (ids[module] as string[]).filter((id) => records?.has(id));
+      for (const id of left.slice(index * 9, 18)) await admin.tags.addTags(module, id, [tag.id]);
+    }
   // After the records, which therefore lack the values that a read adds.
   const look = { prefixSymbol: true, decimalPlaces: 2 };
   const currencies = new CurrencyService(ctx("admin"));
@@ -282,6 +290,11 @@ export async function listOrganization(orgId: string, make: Make, { size = 120, 
       kinds.push(
         () => equal("Email"),
         () => equal("Phone"),
+      );
+    if (["Leads", "Contacts"].includes(module))
+      kinds.push(
+        () => ({ field: "Tag", comparator: "equal", value: one(["hot", "Işık", "none"]) }),
+        () => ({ field: "Tag", comparator: one(["is_empty", "is_not_empty"]), value: null }),
       );
     if (custom)
       kinds.push(

@@ -14,7 +14,11 @@ interface Rows<K, V> {
   data: Map<K, V | typeof ABSENT>;
   /** How many places are empty. */
   empty: number;
+  /** Of every row, or only of the `written` ones when the others are in the indexes of `base`. */
   indexes: Map<string, Index<K, V>>;
+  /** The map that these rows were copied from, whose indexes go on, and the keys that differ. */
+  base?: ReadonlyMap<K, V>;
+  written: Set<K>;
 }
 
 function reindex<K, V>(index: Index<K, V>, key: K, value: V | undefined): void {
@@ -35,11 +39,15 @@ function reindex<K, V>(index: Index<K, V>, key: K, value: V | undefined): void {
   else index.keysByRow.delete(key);
 }
 
-function indexOf<K, V>({ data, indexes }: Rows<K, V>, name: string, keysOf: Keys<V>): Index<K, V> {
+function indexOf<K, V>(rows: Rows<K, V>, name: string, keysOf: Keys<V>): Index<K, V> {
+  const { data, indexes, base, written } = rows;
   const known = indexes.get(name);
   if (known) return known;
   const index: Index<K, V> = { keysOf, byKey: new Map(), keysByRow: new Map() };
-  for (const [key, value] of data) if (value !== ABSENT) reindex(index, key, value as V);
+  for (const key of base ? written : data.keys()) {
+    const value = data.get(key);
+    if (value !== undefined && value !== ABSENT) reindex(index, key, value as V);
+  }
   indexes.set(name, index);
   return index;
 }
@@ -76,11 +84,16 @@ export class VersionedMap<K, V> implements Map<K, V> {
     this.rows = rows;
   }
   private static rowsOf<K, V>(entries: Iterable<[K, V]>): Rows<K, V> {
-    return { data: new Map(entries), empty: 0, indexes: new Map() };
+    return { data: new Map(entries), empty: 0, indexes: new Map(), written: new Set() };
   }
 
   static from<K, V>(map: ReadonlyMap<K, V>): VersionedMap<K, V> {
-    return new VersionedMap(VersionedMap.rowsOf(map));
+    const rows = VersionedMap.rowsOf(map);
+    if (!plainIndexes.get(map)?.open) {
+      indexesToInherit(map);
+      rows.base = map;
+    }
+    return new VersionedMap(rows);
   }
 
   /** A version to write to; this one stays as it is. */
@@ -117,12 +130,16 @@ export class VersionedMap<K, V> implements Map<K, V> {
   find(name: string, keysOf: Keys<V>, key: string): V[] {
     const newest = this.newest();
     newest.settleIndexes();
-    const candidates = new Set(indexOf(newest.rows, name, keysOf).byKey.get(key));
+    const { rows } = newest;
+    const candidates = new Set(
+      rows.base ? (plainKeys(rows.base, name, keysOf, key) as Iterable<K>) : [],
+    );
+    for (const id of indexOf(rows, name, keysOf).byKey.get(key) ?? []) candidates.add(id);
     for (let version: VersionedMap<K, V> = this; version.next; version = version.next)
       for (const changed of version.changes.keys()) candidates.add(changed);
     return [...candidates].flatMap((id) => {
       const value = newest === this ? this.stored(id) : this.get(id);
-      return value !== undefined && (newest === this || keysOf(value).includes(key)) ? [value] : [];
+      return value !== undefined && keysOf(value).includes(key) ? [value] : [];
     });
   }
 
@@ -130,18 +147,22 @@ export class VersionedMap<K, V> implements Map<K, V> {
   release(): Map<K, V> {
     this.restore();
     this.settleIndexes();
-    const { data, empty, indexes } = this.rows;
+    const { data, empty, indexes, base, written } = this.rows;
     if (empty) for (const [key, value] of data) if (value === ABSENT) data.delete(key);
     // What the unit has indexed serves the readers after it.
     plainIndexes.set(data, {
       names: new Map<string, PlainIndex>(
-        [...indexes].map(([name, { keysOf, byKey }]) => [
-          name,
-          { keysOf: keysOf as Keys<unknown>, byKey, added: 0 },
-        ]),
+        base
+          ? []
+          : [...indexes].map(([name, { keysOf, byKey }]) => [
+              name,
+              { keysOf: keysOf as Keys<unknown>, byKey, added: 0 },
+            ]),
       ),
       size: data.size,
+      ...(base ? { prior: { indexes: indexesToInherit(base), touched: written } } : {}),
     });
+    if (base) indexesToInherit(data);
     this.rows = VersionedMap.rowsOf<K, V>([]);
     this.fixed = true;
     return data as Map<K, V>;
@@ -184,6 +205,7 @@ export class VersionedMap<K, V> implements Map<K, V> {
     this.remember(key);
     data.set(key, value);
     this.touched.add(key);
+    this.rows.written.add(key);
     for (const index of indexes.values()) reindex(index, key, value);
     return this;
   }
@@ -193,6 +215,7 @@ export class VersionedMap<K, V> implements Map<K, V> {
     this.remember(key);
     this.rows.data.set(key, ABSENT);
     this.rows.empty++;
+    this.rows.written.add(key);
     this.touched.delete(key);
     for (const index of this.rows.indexes.values()) reindex(index, key, undefined);
     return true;
@@ -432,11 +455,27 @@ export function indexedRows<K, V>(
   key: string,
 ): V[] {
   if (map instanceof VersionedMap) return map.find(name, keysOf, key);
+  if (plainIndexes.get(map)?.open)
+    return [...map.values()].filter((value) => keysOf(value).includes(key));
+  const rows: V[] = [];
+  for (const id of plainKeys(map, name, keysOf, key)) {
+    const value = map.get(id as K);
+    if (value !== undefined && keysOf(value).includes(key)) rows.push(value);
+  }
+  return rows;
+}
+/** The ids that an index of a plain map names for `key`; their rows may have another by now. */
+function plainKeys<K, V>(
+  map: ReadonlyMap<K, V>,
+  name: string,
+  keysOf: Keys<V>,
+  key: string,
+): ReadonlySet<unknown> {
   const own: PlainIndexes = plainIndexes.get(map) ?? { names: new Map(), size: map.size };
   plainIndexes.set(map, own);
-  if (own.open) return [...map.values()].filter((value) => keysOf(value).includes(key));
   if (own.size !== undefined && own.size !== map.size) {
     own.names.clear();
+    delete own.prior;
     own.size = map.size;
   }
   const usable = (index: PlainIndex | undefined) =>
@@ -454,14 +493,9 @@ export function indexedRows<K, V>(
     own.names.set(name, index);
     changed = NO_KEYS;
   }
-  const rows: V[] = [];
   const ids = index.byKey.get(key);
   const known = ids instanceof Set ? ids : ids === undefined ? NO_KEYS : [ids];
-  for (const id of new Set([...known, ...changed])) {
-    const value = map.get(id as K);
-    if (value !== undefined && keysOf(value).includes(key)) rows.push(value);
-  }
-  return rows;
+  return new Set([...known, ...changed]);
 }
 /** The same for several keys; the rows of an open map are gone through once for all of them. */
 export function indexedRowsOf<K, V>(

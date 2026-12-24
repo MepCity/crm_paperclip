@@ -759,6 +759,7 @@
       "unknown": "Satır işlenemedi.",
       "interrupted": "Bu işlem sürerken sunucu durdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",
       "stopped": "Beklenmeyen bir hata işlemi durdurdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",
+      "incomplete": "Bu işlem son satıra gelmeden sona erdi. Burada sayılan satırlar kaydedildi: dosyanın kalanını içe aktarın ya da bu içe aktarmayı geri alın.",
       "erased": "Bu işlem sürerken kayıtlar kalıcı olarak silindi. Yeniden deneyin."
     },
     "importItem": {
