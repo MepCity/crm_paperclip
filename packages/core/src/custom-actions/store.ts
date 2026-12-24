@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { type AccessSnapshot, can, catalogueNameOf, getAccessSnapshot } from "../access";
+import { configures } from "../access-gate";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -41,10 +42,8 @@ export type ActionTarget =
 export const denied = () => new ForbiddenError(undefined, "permission_denied");
 
 /** Settings of links and buttons need the same permission as the fields of the module. */
-export async function assertCustomizer(ctx: OrgContext): Promise<void> {
-  const access = await getAccessSnapshot(ctx);
-  if (access.profileKind !== "administrator" && !access.permissions.admin.moduleCustomization)
-    throw denied();
+export async function assertCustomizer(ctx: OrgContext, module: string): Promise<void> {
+  if (!configures(await getAccessSnapshot(ctx), module)) throw denied();
 }
 
 /** The reader, who must be allowed to see the module at all. */
@@ -121,8 +120,11 @@ export async function resolveAddress(
 }
 
 /** The profiles a link or button can be given to, for people who may set them up. */
-export async function actionProfiles(ctx: OrgContext): Promise<{ id: string; name: string }[]> {
-  await assertCustomizer(ctx);
+export async function actionProfiles(
+  ctx: OrgContext,
+  module: string,
+): Promise<{ id: string; name: string }[]> {
+  await assertCustomizer(ctx, module);
   return withOrg(ctx, async (tx) => {
     const { rows } = await tx.execute(sql`
       SELECT id, name FROM access_profiles WHERE organization_id = ${ctx.orgId}

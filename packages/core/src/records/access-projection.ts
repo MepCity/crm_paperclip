@@ -65,6 +65,19 @@ export function projectViewForViewer<T extends ListView>(
   };
 }
 
+/** Fields that link to several modules name only those the viewer knows. */
+export function withKnownTargets(
+  fields: readonly FieldDefinition[],
+  knows: (module: string) => boolean,
+): readonly FieldDefinition[] {
+  if (fields.every(({ lookup }) => lookup?.modules?.every(knows) ?? true)) return fields;
+  return fields.map((field) =>
+    field.lookup?.modules
+      ? { ...field, lookup: { ...field.lookup, modules: field.lookup.modules.filter(knows) } }
+      : field,
+  );
+}
+
 /** Viewer-aware metadata: hidden fields are omitted, read-only fields are marked `readOnly`. */
 export function projectMetadataForViewer<
   T extends ModuleMetadata & { fields: readonly FieldDefinition[] },

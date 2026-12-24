@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { assertSetupOpen, openSetups } from "../access/team-setup";
 import { isAdmin, pgCode, type Row, requireProcessAdmin, rowsOf } from "../approvals/shared";
 import {
   ConflictError,
@@ -122,6 +123,7 @@ export class ActionLibrary {
         )
       : [];
     if (!row) throw missing();
+    await assertSetupOpen(ctx, [String(row.module)], missing);
     return actionRow(row);
   }
 
@@ -185,11 +187,11 @@ export class ActionLibrary {
           },
         ]),
       );
-      return rowsOf(
+      const rows = rowsOf(
         await tx.execute(sql`SELECT * FROM automation_actions
           WHERE organization_id = ${ctx.orgId} ORDER BY updated_at DESC, id`),
-      ).map((row) => {
-        const action = actionRow(row);
+      ).map(actionRow);
+      return (await openSetups(ctx, rows)).map((action) => {
         return {
           ...action,
           uses: [...(uses.get(action.id) ?? []), ...(others.get(action.id) ?? [])],
@@ -200,10 +202,11 @@ export class ActionLibrary {
   }
 
   /** Saved actions of a module by id, name and kind, for whoever builds something that uses them. */
-  choices(
+  async choices(
     ctx: OrgContext,
     module: string,
   ): Promise<{ id: string; name: string; kind: RuleAction["kind"] }[]> {
+    await assertSetupOpen(ctx, [module]);
     return this.managed(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT id, name, kind FROM automation_actions
@@ -231,6 +234,7 @@ export class ActionLibrary {
     existing?: { id: string; revision: number },
   ): Promise<StoredAction> {
     const input = parse(savedActionInputSchema, raw);
+    await assertSetupOpen(ctx, [input.module], () => new ValidationError({ module: ["invalid"] }));
     const fields = await this.options.fields(ctx, input.module).catch((error) => {
       if (error instanceof NotFoundError) throw new ValidationError({ module: ["invalid"] });
       throw error;
@@ -301,8 +305,8 @@ export class ActionLibrary {
   }
 
   /** Actions written inside workflow rules, which nothing else can use. */
-  inline(ctx: OrgContext): Promise<InlineAction[]> {
-    return this.managed(ctx, async (tx) =>
+  async inline(ctx: OrgContext): Promise<InlineAction[]> {
+    const actions = await this.managed(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM workflow_rules
           WHERE organization_id = ${ctx.orgId} ORDER BY module, position, id`),
@@ -316,6 +320,7 @@ export class ActionLibrary {
           ),
         ),
     );
+    return openSetups(ctx, actions);
   }
 
   /** Keeps an action of a rule by itself; the rule names it from then on and does the same. */
@@ -330,6 +335,7 @@ export class ActionLibrary {
           WHERE organization_id = ${ctx.orgId} AND id::text = ${rule} FOR UPDATE`),
       );
       const current = row && workflowRow(row);
+      await assertSetupOpen(ctx, [current?.module], stale);
       if (!current || current.revision !== revision) throw stale();
       const action = placeOf(current.branches, place);
       if (!action || action.kind === "saved") throw stale();
@@ -393,8 +399,8 @@ export class ActionLibrary {
   }
 
   /** The newest actions that failed or were not sent, whoever started them. */
-  failures(ctx: OrgContext): Promise<ActionFailure[]> {
-    return this.managed(ctx, async (tx) =>
+  async failures(ctx: OrgContext): Promise<ActionFailure[]> {
+    const failed = await this.managed(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM automation_runs
           WHERE organization_id = ${ctx.orgId} AND status IN ('failed', 'not_sent')
@@ -415,6 +421,7 @@ export class ActionLibrary {
             })),
         ),
     );
+    return openSetups(ctx, failed);
   }
 }
 

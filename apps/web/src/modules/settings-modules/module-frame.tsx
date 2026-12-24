@@ -7,6 +7,7 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { configuresModule, usePermissions } from "@/lib/access";
 import { useMadeModules } from "@/lib/made-modules-context";
 import {
   hasModulePage,
@@ -16,6 +17,7 @@ import {
   SIDEBAR_MODULES,
   settingsModuleLabel,
   settingsModuleOf,
+  TEAM_MODULE_TABS,
 } from "./fields-model";
 
 /** The module list and the tabs around every page that configures one module. */
@@ -38,17 +40,25 @@ export function ModuleFrame({
   const [moduleQuery, setModuleQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const current = settingsModuleLabel(module);
-  const made = useMadeModules().map(({ apiName }) => apiName);
-  const modules = [...SIDEBAR_MODULES, ...made].filter((m) =>
-    foldCase(copy(m)).includes(foldCase(moduleQuery.trim())),
-  );
+  const permissions = usePermissions();
+  const all = useMadeModules();
+  const team = all.some((one) => one.team && one.apiName === module);
+  const made = all.filter(({ apiName }) => configuresModule(permissions, apiName));
+  const modules = [
+    ...(permissions && !permissions.admin.moduleCustomization ? [] : SIDEBAR_MODULES),
+    ...made.map(({ apiName }) => apiName),
+  ].filter((m) => foldCase(copy(m)).includes(foldCase(moduleQuery.trim())));
+  const teamPage = (TEAM_MODULE_TABS as readonly string[]).includes(page);
   const tabs = PREFERENCE_MODULES.includes(module)
     ? MODULE_TABS.flatMap((tab) =>
         tab.name === "Summary" ? [{ name: "Preferences", page: "preferences" as const }, tab] : tab,
       )
     : MODULE_TABS;
-  const href = (name: string, target: ModulePage) =>
-    `/crm/${orgSlug}/settings/modules/${encodeURIComponent(name)}/${hasModulePage(name, target) ? target : "layouts"}`;
+  const href = (name: string, target: ModulePage) => {
+    const has =
+      teamPage && target === page ? all.some((one) => one.team && one.apiName === name) : true;
+    return `/crm/${orgSlug}/settings/modules/${encodeURIComponent(name)}/${has && hasModulePage(name, target) ? target : "layouts"}`;
+  };
 
   return (
     <div
@@ -130,6 +140,30 @@ export function ModuleFrame({
           aria-label={copy("Module configuration")}
           className="flex items-center gap-6 border-b border-border px-6"
         >
+          {team &&
+            TEAM_MODULE_TABS.map((target) =>
+              target === page ? (
+                <button
+                  key={target}
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  className="border-b-2 border-primary py-3 text-sm font-semibold text-text"
+                >
+                  {t(`teamModules.${target}.title`)}
+                </button>
+              ) : (
+                <Link
+                  key={target}
+                  role="tab"
+                  aria-selected="false"
+                  href={href(module, target)}
+                  className="py-3 text-sm text-text-muted hover:text-text"
+                >
+                  {t(`teamModules.${target}.title`)}
+                </Link>
+              ),
+            )}
           {tabs.map(({ name: label, page: target }) => {
             if (target === page) {
               return (

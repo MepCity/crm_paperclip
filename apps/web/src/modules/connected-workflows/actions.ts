@@ -1,7 +1,9 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import { loggedModule } from "@crm/core/access";
 import type { AuditAction } from "@crm/core/audit-log";
+import { connectedModulesOf } from "@crm/core/automation";
 import type {
   ConnectedDefinition,
   ConnectedHead,
@@ -13,18 +15,16 @@ import { getConnectedWorkflows } from "@/lib/automation";
 import { answered, type Result } from "@/modules/functions/result";
 import { noteSettings } from "@/server/audit-log/record";
 
-const note = (
-  ctx: OrgContext,
-  action: AuditAction,
-  { id, name, module }: Pick<ConnectedWorkflow, "id" | "name" | "module">,
-) =>
-  noteSettings(ctx, {
+const note = async (ctx: OrgContext, action: AuditAction, workflow: ConnectedWorkflow) => {
+  const module = await loggedModule(ctx, connectedModulesOf(workflow));
+  await noteSettings(ctx, {
     area: "connected_workflows",
     action,
-    module,
-    targetId: id,
-    targetName: name,
+    ...(module ? { module } : {}),
+    targetId: workflow.id,
+    targetName: workflow.name,
   });
+};
 
 interface Input {
   head: ConnectedHead;

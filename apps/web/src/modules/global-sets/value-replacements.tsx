@@ -37,9 +37,13 @@ export function ValueReplacements({
                 <dt className="font-semibold">{label}</dt>
                 {uses.map(({ kind, name, module }) => (
                   <dd key={`${kind} ${name} ${module}`} className="ml-4 break-words">
-                    {t(`settings.fieldEditor.uses.${kind}` as MessageKey)}
-                    {": "}
-                    {[module && display.getModulePlural(module), name].filter(Boolean).join(": ")}
+                    {[
+                      t(`settings.fieldEditor.uses.${kind}` as MessageKey),
+                      module && display.getModulePlural(module),
+                      name,
+                    ]
+                      .filter(Boolean)
+                      .join(": ")}
                   </dd>
                 ))}
               </div>

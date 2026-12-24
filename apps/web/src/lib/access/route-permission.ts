@@ -2,6 +2,8 @@ import {
   type AccessSnapshot,
   CHILD_MODULES,
   can,
+  configures,
+  configuresAny,
   isCatalogueModule,
   type ModuleAction,
   OWNED_MODULES,
@@ -61,6 +63,7 @@ export type AdminKey =
   | "managePartners"
   | "manageIncentives"
   | "manageAbm"
+  | "createTeamModule"
   | "manageSandbox";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline" | "manageDealTeam";
 
@@ -72,6 +75,8 @@ export type RoutePermission =
   | { readonly moduleList: ModuleListKey; readonly module: string }
   | { readonly feature: FeatureKey; readonly action: string }
   | { readonly admin: AdminKey }
+  /** Changing how the module of the request works; without one, any module at all (ADR 0046). */
+  | { readonly configure: typeof REQUEST_MODULE }
   | { readonly tool: ToolKey }
   | { readonly anyOf: readonly RoutePermission[] }
   | { readonly allOf: readonly RoutePermission[] }
@@ -154,6 +159,10 @@ export function permissionAllows(
   if (admin) return true;
   const perms: ProfilePermissions = snapshot.permissions;
   if ("admin" in permission) return perms.admin[permission.admin] === true;
+  if ("configure" in permission) {
+    const name = requestModule(permission.configure, request);
+    return name ? configures(snapshot, canonicalModule(name)) : configuresAny(snapshot);
+  }
   if ("tool" in permission) return perms.tools[permission.tool] === true;
   if ("feature" in permission) {
     const group = perms.features[permission.feature] as Record<string, boolean>;

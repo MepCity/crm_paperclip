@@ -14,6 +14,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
 import type { ReportListItem } from "./port";
@@ -177,7 +178,7 @@ export function ReportsScreen({
             label={t("modules.observedFlows.selectPrimaryModule")}
             placeholder={t("modules.observedFlows.selectModule")}
             items={modules
-              .filter((id) => permissions?.modules[id]?.view !== false)
+              .filter((id) => moduleAllows(permissions, id, "view"))
               .map((id) => ({ id }))}
             value={primaryModule || null}
             onChange={(key) => setPrimaryModule(String(key))}

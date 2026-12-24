@@ -1,6 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import { currentChannels } from "../access/channel";
-import { keptRecords } from "../access/context";
+import { getAccessSnapshot, keptRecords } from "../access/context";
+import { closedTeamModules } from "../access/evaluate";
+import { mayHearOf } from "../access/team-people";
 import { outgoingFields } from "../compliance/limits";
 import {
   ConflictError,
@@ -536,7 +538,7 @@ export class ApprovalService {
     tx: Transaction,
     orgId: string,
     step: ProcessStep | undefined,
-    event: Pick<RecordWriteEvent, "record">,
+    event: Pick<RecordWriteEvent, "record" | "module">,
   ): Promise<string[]> {
     if (!step) return [];
     const { kind, refs } = step.approvers;
@@ -565,7 +567,8 @@ export class ApprovalService {
     } else {
       ids = await this.directory.ownerManagers(tx, orgId, ownerOf(event.record.fields));
     }
-    return [...new Set(ids)];
+    // Nobody outside a team module decides about its records (ADR 0046).
+    return mayHearOf(tx, orgId, event.module, [...new Set(ids)]);
   }
 
   /**
@@ -705,7 +708,7 @@ export class ApprovalService {
               JOIN approval_requests r ON r.organization_id = a.organization_id AND r.id = a.request_id
               WHERE a.organization_id = ${ctx.orgId} AND a.user_id = ${ctx.userId}
                 AND a.state = 'pending' AND a.step = r.current_step AND r.status IN ${OPEN_SQL}
-                AND r.status <> 'waiting_rereview'
+                AND r.status <> 'waiting_rereview' AND ${openModule(await this.closedFor(ctx))}
               GROUP BY r.kind`,
         ),
       );
@@ -794,6 +797,7 @@ export class ApprovalService {
               WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type} ${mayLeave}
                 AND ${exact ? sql`r.status = ${status}` : status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
                 AND ${scope === "mine" ? mine : sql`true`}
+                AND ${openModule(await this.closedFor(ctx))}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
                 ${recordLike ? sql`AND r.record_label ILIKE ${recordLike}` : sql``}
                 ${processLike ? sql`AND p.name ILIKE ${processLike}` : sql``}
@@ -832,12 +836,18 @@ export class ApprovalService {
     });
   }
 
+  /** Team modules the person does not open: what was asked about their records is gone, too. */
+  private async closedFor(ctx: OrgContext): Promise<string[]> {
+    return closedTeamModules(await getAccessSnapshot(ctx));
+  }
+
   /** The viewer's relation to a request, or null when they must not know it exists. */
   private async relation(
     tx: Transaction,
     ctx: OrgContext,
     request: RequestRow,
   ): Promise<{ pending: boolean; involved: boolean; admin: boolean } | null> {
+    if ((await this.closedFor(ctx)).includes(request.module)) return null;
     const admin = await isAdmin(tx, ctx);
     const rows = rowsOf(
       await tx.execute(
@@ -871,6 +881,7 @@ export class ApprovalService {
 
   /** Being a current approver grants read of the record for the life of the request (§4.3). */
   async hasApproverGrant(ctx: OrgContext, module: string, recordId: string): Promise<boolean> {
+    if ((await this.closedFor(ctx)).includes(module)) return false;
     return withOrg(ctx, async (tx) => {
       const rows = await tx.execute(
         sql`SELECT 1 FROM approval_requests r
@@ -1045,7 +1056,8 @@ export class ApprovalService {
         const member = await tx.execute(
           sql`SELECT 1 FROM memberships WHERE organization_id = ${ctx.orgId} AND user_id = ${target}`,
         );
-        if (member.rows.length === 0)
+        const hears = await mayHearOf(tx, ctx.orgId, request.module, [target]);
+        if (member.rows.length === 0 || !hears.length)
           throw new ValidationError({
             targetUserId: [errorText("chooseMember", "Choose a member of this organization.")],
           });
@@ -1128,6 +1140,7 @@ export class ApprovalService {
       } else {
         const record = await this.currentRecord(ctx, request);
         const following = await this.resolveApprovers(tx, ctx.orgId, process.steps[request.step], {
+          module: request.module,
           record,
         });
         await this.openStep(tx, ctx, request, process, request.step + 1, following, ctx.userId);
@@ -1222,7 +1235,8 @@ export class ApprovalService {
     const after = params.cursor ? decodeCursor(params.cursor) : null;
     const mayLeave = await withoutKept(ctx);
     return withOrg(ctx, async (tx) => {
-      const where = this.historyFilters(ctx, await isAdmin(tx, ctx), params);
+      const where = sql`${this.historyFilters(ctx, await isAdmin(tx, ctx), params)}
+        AND ${openModule(await this.closedFor(ctx))}`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT x.id, x.request_id, x.step, x.action, x.comment, x.acted_at, r.kind, r.record_module,
@@ -1269,7 +1283,8 @@ export class ApprovalService {
     users: UserRef[];
   }> {
     return withOrg(ctx, async (tx) => {
-      const where = this.historyFilters(ctx, await isAdmin(tx, ctx), {});
+      const where = sql`${this.historyFilters(ctx, await isAdmin(tx, ctx), {})}
+        AND ${openModule(await this.closedFor(ctx))}`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT DISTINCT r.record_module, x.actor_user_id, au.name AS actor_name
@@ -1332,6 +1347,10 @@ function assignedKind(kind: ProcessKind): NotificationKind {
 function subjectOf(request: Pick<RequestRow, "id" | "module" | "recordId">) {
   return { requestId: request.id, recordModule: request.module, recordId: request.recordId };
 }
+
+/** Leaves out the requests of these modules. */
+const openModule = (closed: readonly string[]) =>
+  closed.length ? sql`r.record_module <> ALL(${pgTextArray(closed)}::text[])` : sql`true`;
 
 /** A Postgres array literal built from validated scalars, safe to cast with a type suffix. */
 function pgTextArray(values: readonly string[]) {

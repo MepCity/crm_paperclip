@@ -99,6 +99,7 @@ describe("settings/modules", () => {
     expect((await ours(deletion.GET, "GET", name)).body.deletion).toMatchObject({
       records: 1,
       pointers: [],
+      teamPointers: false,
     });
     expect((await ours(module.DELETE, "DELETE", { module: "Leads" })).status).toBe(404);
     expect((await ours(module.DELETE, "DELETE", name)).status).toBe(200);
