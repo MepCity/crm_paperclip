@@ -14,6 +14,7 @@ import { brief } from "./brief";
 import { moduleName } from "./module-setup";
 import { readModule } from "./modules";
 import { requireRight } from "./rights";
+import { ruleCheck } from "./rule-check";
 import {
   checkPeople,
   emailShape,
@@ -96,9 +97,10 @@ async function save(
   tools: ToolContext,
   { module: asked, name, description }: Head,
   action: RuleAction,
-  existing?: { id: string; revision: number },
+  existing?: { id: string; revision: number; action: RuleAction },
 ): Promise<StoredAction> {
   const choices = await ruleModule(tools, asked);
+  ruleCheck(choices).action(action, existing?.action);
   checkPeople([action], choices);
   const input = { module: choices.module, name, description, action };
   const saved = await explained(() => getActionLibrary().save(tools.ctx, input, existing));
@@ -169,7 +171,11 @@ export const createFieldUpdates = defineTool({
   description: `Saves an action that sets one field of a record, for several rules to use. ${HOW} Example: {"module":"Leads","name":"Mark as contacted","field":"Lead_Status","value":"Contacted"}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
-  input: z.strictObject({ ...headInput, ...fieldUpdateShape }),
+  input: z.strictObject({
+    ...headInput,
+    field: fieldUpdateShape.field,
+    value: brief(fieldUpdateShape.value, z.unknown(), fieldUpdateShape.value.description ?? ""),
+  }),
   module: ({ module }) => module,
   async run(tools, { field, value, ...head }) {
     return {
@@ -207,7 +213,10 @@ export const updateFieldUpdateById = defineTool({
       field: input.field ?? action.field,
       value: input.value === undefined ? action.value : input.value,
     };
-    return { changed: true, ...shown(await save(tools, headOf(stored, input), next, input)) };
+    return {
+      changed: true,
+      ...shown(await save(tools, headOf(stored, input), next, { ...input, action })),
+    };
   },
 });
 
@@ -259,7 +268,7 @@ export const updateEmailNotification = defineTool({
       body: input.body ?? action.body,
       template_id: input.template_id ?? (own ? undefined : action.templateId),
     });
-    const saved = await save(tools, headOf(stored, input), next, input);
+    const saved = await save(tools, headOf(stored, input), next, { ...input, action });
     return { changed: true, ...shown(saved), notes: [EMAIL_NOTE] };
   },
 });

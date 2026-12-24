@@ -6,7 +6,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getAutomation, getAutomationRules } from "@/lib/automation";
 import { getRecordService } from "@/lib/records";
-import { toolsOf } from "./servers";
+import { instructionsOf, toolsOf } from "./servers";
 import { askServer, connectClient } from "./test-client";
 
 const SERVER = "crm-automation";
@@ -78,6 +78,11 @@ describe("the automation server", () => {
     expect(tools.find(({ name }) => name === "deleteWorkflowRuleById").annotations).toMatchObject({
       ...{ destructiveHint: true, idempotentHint: true },
     });
+  });
+
+  it("points a model only to tools the server has", () => {
+    expect(instructionsOf(SERVER)).not.toContain("executeCOQLQuery");
+    expect(instructionsOf("crm-data-insights")).toContain("prefer executeCOQLQuery");
   });
 
   it("asks a new client for everything it can do, or it would never see what changes", async () => {
@@ -198,10 +203,21 @@ describe("the automation server", () => {
     const refused = async (changes: object) =>
       (await call("postWorkflowRule", rule({ name: "Wrong", ...changes }))).refused as string;
     const act = (...actions: object[]) => ({ branches: [{ actions }] });
-    expect(await refused(act({ ...update, field: "Nope" }))).toMatch(/branches\.0\.actions\.0/);
-    expect(await refused(act({ ...update, field: "Rating", value: "Nope" }))).toContain(
-      "a value that fits the field",
+    expect(await refused(act({ ...update, field: "Nope" }))).toMatch(
+      /branches\.0\.actions\.0: Leads has no field "Nope"/,
     );
+    expect(await refused(act({ ...update, field: "Rating", value: "Nope" }))).toMatch(
+      /branches\.0\.actions\.0: "Nope" is no stored value of Rating: .*Active/,
+    );
+    expect(await refused(act({ ...update, field: "Annual_Revenue", value: "5" }))).toContain(
+      "takes a number",
+    );
+    expect(await refused(act({ ...update, field: "Created_Time", value: "x" }))).toContain(
+      "fields_to_set",
+    );
+    expect(
+      await refused(act({ kind: "create_task", subject: `Call \${Surname}`, due_in_days: 1 })),
+    ).toContain('no field "Surname"');
     expect(await refused(act({ kind: "create_task", subject: "x", priority: "Nope" }))).toContain(
       "is no priority",
     );
@@ -211,6 +227,84 @@ describe("the automation server", () => {
     expect(await refused(act({ kind: "webhook", url: "https://a.example" }))).toBeTruthy();
     expect(await refused({ module: "Nothing" })).toContain("getModules");
     expect(JSON.stringify(await call("getWorkflowRules"))).not.toContain("Wrong");
+  });
+
+  it("names the condition that cannot be met instead of storing a rule that never fires", async () => {
+    const refused = async (...conditions: object[]) =>
+      (
+        await call("postWorkflowRule", {
+          ...rule({ name: "Never" }),
+          branches: [{ when: { conditions }, actions: [update] }],
+        })
+      ).refused as string;
+    const fine = { field: "City", operator: "equal", value: "Bursa" };
+    const second = "branches.0.when.conditions.1: ";
+    expect(await refused(fine, { ...fine, field: "Town" })).toContain(
+      `${second}Leads has no field "Town"`,
+    );
+    expect(await refused(fine, { field: "Rating", operator: "equal", value: "Hot" })).toContain(
+      `${second}"Hot" is no stored value of Rating`,
+    );
+    expect(await refused(fine, { field: "Owner", operator: "equal", value: "Ada" })).toContain(
+      `${second}There is no user "Ada"`,
+    );
+    expect(
+      await refused(fine, { field: "Annual_Revenue", operator: "greater_than", value: "9" }),
+    ).toContain("It takes equal, not_equal, less_than");
+    expect(
+      await refused(fine, { field: "Created_Time", operator: "less_equal", value: "2026-01-01" }),
+    ).toContain("less_than or greater_than with a day");
+    const watching = await call("postWorkflowRule", {
+      ...rule({ name: "Never" }),
+      trigger: { kind: "field", fields: [{ field: "Rating", to: "Hot" }] },
+    });
+    expect(watching.refused).toContain("trigger.fields.0: ");
+  });
+
+  it("leaves what a rule holds already, even when it is no longer offered", async () => {
+    const criteria = (value: string) => ({
+      rows: [{ field: "Rating", comparator: "equal" as const, value }],
+      pattern: "1",
+    });
+    const page = await getAutomationRules().saveWorkflow(ctx, {
+      ...{ module: "Leads", name: "Old choice", description: "", active: false },
+      trigger: { kind: "record", on: "edit", repeat: true },
+      branches: [{ criteria: criteria("Gone"), actions: [update as never], scheduled: [] }],
+    });
+    const { id, revision, branches } = await call("getWorkflowRuleById", { id: page.id });
+    branches[0].actions.push({ kind: "add_tags", tags: ["kept"] });
+    const saved = await call("updateWorkflowRuleById", { id, revision, branches });
+    expect(saved.branches).toEqual(branches);
+    branches[0].when.conditions[0].value = "Never there";
+    expect(
+      (await call("updateWorkflowRuleById", { id, revision: saved.revision, branches })).refused,
+    ).toContain("is no stored value of Rating");
+  });
+
+  it("sets a lookup, and takes one back that the settings page made", async () => {
+    const { id: account } = await getRecordService(ctx).create("Accounts", { Account_Name: "A" });
+    const customize = await connectClient(ctx, "crm-module-customization", BOTH);
+    const added = await askServer(
+      { orgSlug: ctx.orgSlug, server: "crm-module-customization", token: customize },
+      "tools/call",
+      {
+        name: "createFields",
+        arguments: { module: "Leads", label: "Firm", type: "lookup", lookup_module: "Accounts" },
+      },
+    );
+    expect(added.message.result.isError).toBeUndefined();
+    const { fields_to_set } = await call("getWorkflowConfigurations", { module: "Leads" });
+    expect(fields_to_set).toContain("Firm");
+    const link = (value: unknown) =>
+      call("postWorkflowRule", {
+        ...rule({ name: "Linked", active: false }),
+        branches: [{ actions: [{ kind: "field_update", field: "Firm", value }] }],
+      });
+    expect((await link(account)).refused).toContain('{"id":"…","module":"Accounts"}');
+    const made = await link({ id: account, module: "Accounts" });
+    const { id, revision, branches } = await call("getWorkflowRuleById", { id: made.id });
+    const again = await call("updateWorkflowRuleById", { id, revision, branches });
+    expect(again.branches[0].actions[0].value).toEqual({ id: account, module: "Accounts" });
   });
 
   it("gives examples that work", async () => {
@@ -349,5 +443,10 @@ describe("the automation server", () => {
     expect(modules).toContainEqual({ module: "Leads", default_access: expect.any(String) });
     expect((await call("getDataSharing", { module: "Leads" })).modules).toHaveLength(1);
     expect(await call("getSharingRules")).toEqual({ rules: [] });
+    // Meetings have the name that getModules gives them.
+    expect(modules.map(({ module }: Answer) => module)).not.toContain("Meetings");
+    expect((await call("getDataSharing", { module: "Events" })).modules).toHaveLength(1);
+    expect(await call("getSharingRules", { module: "Events" })).toEqual({ rules: [] });
+    expect((await call("getDataSharing", { module: "Nope" })).refused).toContain("getModules");
   });
 });

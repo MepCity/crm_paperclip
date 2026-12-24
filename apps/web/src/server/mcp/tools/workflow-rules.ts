@@ -1,9 +1,7 @@
 import type { AuditAction } from "@crm/core/audit-log";
 import {
-  type ActionItem,
   isAutomationModule,
   isRuleWritable,
-  type RuleBranch,
   type StoredWorkflowRule,
   type WorkflowRuleInput,
 } from "@crm/core/automation";
@@ -18,6 +16,7 @@ import { brief } from "./brief";
 import { moduleName } from "./module-setup";
 import { readModule } from "./modules";
 import { requireRight } from "./rights";
+import { everyAction, ruleCheck } from "./rule-check";
 import {
   branchesBrief,
   branchesInput,
@@ -69,12 +68,6 @@ const full = (rule: StoredWorkflowRule) => ({
   trigger: rule.trigger,
   branches: shownBranches(rule.branches),
 });
-
-const everyAction = (branches: readonly RuleBranch[]): ActionItem[] =>
-  branches.flatMap(({ actions, scheduled }) => [
-    ...actions,
-    ...scheduled.flatMap((block) => block.actions),
-  ]);
 
 export const EMAIL_NOTE =
   "The CRM has no outgoing mail account for rules yet: e-mails are written to the log of the rule and not sent. Tell the person.";
@@ -196,6 +189,7 @@ export const postWorkflowRule = defineTool({
       trigger: toTrigger(trigger),
       branches: toBranches(branches),
     };
+    ruleCheck(choices).rule(input);
     checkPeople(everyAction(input.branches), choices);
     const saved = await explained(() => getAutomationRules().saveWorkflow(tools.ctx, input));
     await note(tools, "created", saved);
@@ -246,6 +240,7 @@ export const updateWorkflowRuleById = defineTool({
         trigger: trigger ? toTrigger(trigger) : current.trigger,
         branches: branches ? toBranches(branches, current.branches) : current.branches,
       };
+      ruleCheck(choices).rule(input, current);
       if (branches) checkPeople(everyAction(input.branches), choices);
       saved = await explained(() => rules.saveWorkflow(tools.ctx, input, { id, revision }));
       await note(tools, "updated", saved);

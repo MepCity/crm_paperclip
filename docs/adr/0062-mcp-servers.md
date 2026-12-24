@@ -54,7 +54,10 @@ of the same form and is marked "guess" here; so far there is none.
 - They ask for the right of the settings page they stand for: module customization, manage automation or,
   for sharing, user management. The refusal names it. The services ask again, and the audit log gets the
   entries of the settings page.
-- What a person does not see is not in a layout or a field they read either.
+- What a person does not see is not in a layout or a field they read either. A rule cannot name such a
+  field, and a section that also holds one cannot be removed.
+- The page offers choices where a tool takes a text. A name that is not there, or a value no record can hold,
+  is refused with what fits; it would make a rule that never does anything. What a rule holds already may stay.
 - No tool deletes a field or a module.
 - Addresses of webhooks and the values sent with them often hold a key. An answer has the server and
   "set", also in the log of a rule. A webhook, function or circuit written into a rule is shown as `kept`

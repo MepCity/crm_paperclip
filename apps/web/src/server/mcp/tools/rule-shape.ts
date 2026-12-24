@@ -121,9 +121,14 @@ export const recipientsBrief = brief(
 export const fieldUpdateShape = {
   field: fieldName,
   value: z
-    .union([scalar, z.null(), z.array(z.string().max(255)).max(200)])
+    .union([
+      scalar,
+      z.null(),
+      z.array(z.string().max(255)).max(200),
+      z.strictObject({ id: idText, module: idText, name: z.string().max(1000).optional() }),
+    ])
     .describe(
-      "The new value: stored value of a pick list, a list of them where several can be chosen, user id for the owner, YYYY-MM-DD for a date. null empties the field.",
+      'The new value: stored value of a pick list, a list of them where several can be chosen, user id for the owner, YYYY-MM-DD for a date, {"id":"…","module":"Accounts"} for a lookup. null empties the field.',
     ),
 };
 export const emailShape = {
