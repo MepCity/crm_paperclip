@@ -20,6 +20,7 @@ import {
   changeMemberRoleAction,
   createInvitationAction,
   createPasswordResetLinkAction,
+  loadUserDetailsAction,
   removeMemberAction,
   removeSecondFactorAction,
 } from "../members/actions";
@@ -103,13 +104,7 @@ export default async function UsersSettingsPage({
             : undefined
         }
         groupsByUser={groupsByUser}
-        localization={{
-          language: orgFormat.language,
-          locale: orgFormat.locale,
-          datePattern: orgFormat.datePattern,
-          clock: orgFormat.clock,
-          timeZone: orgFormat.timeZone,
-        }}
+        loadDetails={loadUserDetailsAction.bind(null, orgSlug)}
         inviteAction={canManage ? createInvitationAction.bind(null, orgSlug) : undefined}
         inviteOptions={
           choices && {

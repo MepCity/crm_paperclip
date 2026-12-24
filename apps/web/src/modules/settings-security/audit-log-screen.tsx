@@ -7,24 +7,36 @@ import {
   type AuditEntry,
   type HistoryPage,
 } from "@crm/core/audit-log/model";
-import { formatDateTime } from "@crm/core/format";
+import { formatDateTime, formatTime, zonedDay } from "@crm/core/format";
+import { serializeCsv } from "@crm/core/transfer/csv";
 import { useCallback, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { actorName } from "@/i18n/access-names";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { saveBlob } from "@/lib/save-blob";
 import { FilterSelect, HistoryFrame, PeriodFilter, useHistory } from "./history-parts";
 import type { AuditFilters, LoadPage, SecurityUser } from "./types";
+
+/** Most entries one export holds, the newest first. */
+const EXPORT_LIMIT = 10_000;
+const SPOKEN: ReadonlySet<AuditAction> = new Set([
+  "created",
+  "updated",
+  "deleted",
+  "restored",
+  "purged",
+  "converted",
+  "merged",
+  "cloned",
+  "locked",
+  "shared",
+]);
 
 export function AuditLogScreen({
   orgSlug,
@@ -44,7 +56,10 @@ export function AuditLogScreen({
   load: LoadPage<AuditFilters, AuditEntry>;
 }) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
   const format = useFormat();
+  const [filtering, setFiltering] = useState(false);
+  const [exporting, setExporting] = useState<"busy" | "failed" | null>(null);
   const display = useMetadataDisplayAdapter();
   const [filters, setFilters] = useState<AuditFilters>({});
   const history = useHistory(load, filters, first);
@@ -74,83 +89,178 @@ export function AuditLogScreen({
     );
     return `${targetName.slice(0, at)} · ${labels.join(", ")}`;
   };
+  const sentence = (entry: AuditEntry) => {
+    const action = t(`access.auditLog.actions.${entry.action}`);
+    const entity = entityOf(entry);
+    // Only plain verbs fit in front of "a Task named"; the others already are whole phrases.
+    return !entry.area && SPOKEN.has(entry.action)
+      ? t("access.auditLog.sentence", { action, entity })
+      : `${action}: ${entity} - `;
+  };
+  const who = (entry: AuditEntry) =>
+    entry.actorName
+      ? actorName({ id: entry.actorId, name: entry.actorName }, t)
+      : t("access.auditLog.formerUser");
+  async function exportAll() {
+    setExporting("busy");
+    try {
+      const entries = [...history.entries];
+      for (let next = history.next; next && entries.length < EXPORT_LIMIT; ) {
+        const page = await load(filters, next);
+        entries.push(...page.entries);
+        next = page.next;
+      }
+      const head = (["time", "user", "action", "entity", "name"] as const).map((column) =>
+        t(`access.auditLog.${column}`),
+      );
+      const rows = entries.map((entry) => [
+        formatDateTime(entry.occurredAt, format),
+        who(entry),
+        t(`access.auditLog.actions.${entry.action}`),
+        entityOf(entry),
+        settingName(entry),
+      ]);
+      saveBlob(
+        new Blob(["\ufeff", serializeCsv(head, rows)], { type: "text/csv;charset=utf-8" }),
+        `${t("access.auditLog.title")}.csv`,
+      );
+      setExporting(null);
+    } catch {
+      setExporting("failed");
+    }
+  }
+  const days = new Map<string, AuditEntry[]>();
+  for (const entry of history.entries) {
+    const day = zonedDay(new Date(entry.occurredAt), format.timeZone);
+    days.set(day, [...(days.get(day) ?? []), entry]);
+  }
+  const today = zonedDay(new Date(), format.timeZone);
+  const dayName = new Intl.DateTimeFormat(language, {
+    timeZone: format.timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
   return (
     <HistoryFrame
       title={t("access.auditLog.title")}
       help={
-        <>
-          <p>{t("access.auditLog.help")}</p>
-          {modules.length === 0 && <p>{t("access.auditLog.settingsOnly")}</p>}
-        </>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p>{t("access.auditLog.help")}</p>
+            {modules.length === 0 && <p>{t("access.auditLog.settingsOnly")}</p>}
+          </div>
+          <span className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              isPending={exporting === "busy"}
+              onPress={() => void exportAll()}
+            >
+              {t("access.auditLog.export")}
+            </Button>
+            <TooltipTrigger>
+              <Button variant="icon" aria-label={t("access.auditLog.exportInfo")}>
+                <Icons.info className="size-4" aria-hidden />
+              </Button>
+              <Tooltip>{t("access.auditLog.exportHelp", { count: EXPORT_LIMIT })}</Tooltip>
+            </TooltipTrigger>
+          </span>
+          {exporting === "failed" && (
+            <p role="alert" className="w-full text-danger">
+              {t("access.auditLog.error")}
+            </p>
+          )}
+        </div>
       }
       history={history}
       filters={
         <>
-          <FilterSelect
-            label={t("access.auditLog.entity")}
-            all={t("access.auditLog.allEntities")}
-            value={filters.entity}
-            onChange={(entity) => change({ entity })}
-            options={[
-              ...modules.map((id) => ({ id: `record:${id}`, name: moduleName(id, "plural") })),
-              ...AUDIT_AREAS.map((area) => ({
-                id: `setting:${area}`,
-                name: `${t("access.auditLog.settings")}: ${t(`access.auditLog.areas.${area}`)}`,
-              })),
-            ]}
-          />
-          <FilterSelect
-            label={t("access.auditLog.action")}
-            all={t("access.auditLog.allActions")}
-            value={filters.action}
-            onChange={(action) => change({ action: action as AuditAction | undefined })}
-            options={AUDIT_ACTIONS.map((id) => ({ id, name: t(`access.auditLog.actions.${id}`) }))}
-          />
-          <FilterSelect
-            label={t("access.auditLog.user")}
-            all={t("access.auditLog.allUsers")}
-            value={filters.userId}
-            onChange={(userId) => change({ userId })}
-            options={users}
-          />
-          <PeriodFilter onChange={change} />
+          <div className="flex w-full items-center justify-between rounded bg-surface-muted px-4 py-2">
+            <h3 className="text-sm font-semibold">{t("access.auditLog.latest")}</h3>
+            <Button
+              variant="icon"
+              aria-label={t("access.auditLog.filter")}
+              aria-expanded={filtering}
+              onPress={() => setFiltering(!filtering)}
+            >
+              <Icons.filter className="size-4" aria-hidden />
+            </Button>
+          </div>
+          {filtering && (
+            <>
+              <FilterSelect
+                label={t("access.auditLog.entity")}
+                all={t("access.auditLog.allEntities")}
+                value={filters.entity}
+                onChange={(entity) => change({ entity })}
+                options={[
+                  ...modules.map((id) => ({ id: `record:${id}`, name: moduleName(id, "plural") })),
+                  ...AUDIT_AREAS.map((area) => ({
+                    id: `setting:${area}`,
+                    name: `${t("access.auditLog.settings")}: ${t(`access.auditLog.areas.${area}`)}`,
+                  })),
+                ]}
+              />
+              <FilterSelect
+                label={t("access.auditLog.action")}
+                all={t("access.auditLog.allActions")}
+                value={filters.action}
+                onChange={(action) => change({ action: action as AuditAction | undefined })}
+                options={AUDIT_ACTIONS.map((id) => ({
+                  id,
+                  name: t(`access.auditLog.actions.${id}`),
+                }))}
+              />
+              <FilterSelect
+                label={t("access.auditLog.user")}
+                all={t("access.auditLog.allUsers")}
+                value={filters.userId}
+                onChange={(userId) => change({ userId })}
+                options={users}
+              />
+              <PeriodFilter onChange={change} />
+            </>
+          )}
         </>
       }
     >
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("access.auditLog.time")}</TableHead>
-            <TableHead>{t("access.auditLog.user")}</TableHead>
-            <TableHead>{t("access.auditLog.action")}</TableHead>
-            <TableHead>{t("access.auditLog.entity")}</TableHead>
-            <TableHead>{t("access.auditLog.name")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody columnCount={5} emptyMessage={t("access.auditLog.empty")}>
-          {history.entries.map((entry) => (
-            <TableRow key={entry.id}>
-              <TableCell>{formatDateTime(entry.occurredAt, format)}</TableCell>
-              <TableCell>
-                {entry.actorName
-                  ? actorName({ id: entry.actorId, name: entry.actorName }, t)
-                  : t("access.auditLog.formerUser")}
-              </TableCell>
-              <TableCell>{t(`access.auditLog.actions.${entry.action}`)}</TableCell>
-              <TableCell>{entityOf(entry)}</TableCell>
-              <TableCell>
-                {entry.open && entry.module && entry.targetId ? (
-                  <Link href={moduleRecordPath(orgSlug, entry.module, entry.targetId)}>
-                    {entry.targetName ?? entry.targetId}
-                  </Link>
-                ) : (
-                  settingName(entry)
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {days.size ? (
+        [...days].map(([day, entries]) => (
+          <section key={day} aria-labelledby={`audit-${day}`} className="mb-6">
+            <h4 id={`audit-${day}`} className="mb-2 text-sm font-semibold">
+              {day === today && `${t("access.auditLog.today")} - `}
+              {dayName.format(new Date(entries[0]?.occurredAt ?? 0))}
+            </h4>
+            <ul>
+              {entries.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="grid grid-cols-[6rem_12rem_1fr] gap-4 border-b border-border py-2 text-sm"
+                >
+                  <time dateTime={entry.occurredAt} className="text-text-muted">
+                    {formatTime(entry.occurredAt, format)}
+                  </time>
+                  <span className="font-semibold">{who(entry)}</span>
+                  <span className="min-w-0 break-words">
+                    {sentence(entry)}
+                    {entry.open && entry.module && entry.targetId ? (
+                      <Link href={moduleRecordPath(orgSlug, entry.module, entry.targetId)}>
+                        {entry.targetName ?? entry.targetId}
+                      </Link>
+                    ) : (
+                      settingName(entry)
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <p className="text-sm text-text-muted">{t("access.auditLog.empty")}</p>
+      )}
     </HistoryFrame>
   );
 }

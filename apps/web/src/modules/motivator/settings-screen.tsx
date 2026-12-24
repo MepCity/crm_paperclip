@@ -28,6 +28,7 @@ import { KpiViewDialog } from "./kpi-view";
 import { Problem, StateBadge, useMotivatorText } from "./shared";
 import { TargetTable } from "./target-table";
 
+const CARDS = ["kpi", "target", "game", "channel", "dashboard"] as const;
 const TABS = ["kpis", "targets", "games", "teams", "channels"] as const;
 type TabId = (typeof TABS)[number];
 type Kind = "kpi" | "target" | "team" | "game" | "channel";
@@ -99,6 +100,14 @@ export function SettingsScreen({
       <section aria-label={t("motivator.title")} className={panelClass}>
         <h2 className="text-xl font-semibold text-text">{t("motivator.title")}</h2>
         <p className="max-w-3xl text-md text-text">{t("motivator.intro")}</p>
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          {CARDS.map((card) => (
+            <li key={card} className="rounded-md border border-border p-5">
+              <h3 className="font-semibold text-text">{t(`motivator.cards.${card}.title`)}</h3>
+              <p className="mt-2 text-sm text-text-muted">{t(`motivator.cards.${card}.text`)}</p>
+            </li>
+          ))}
+        </ul>
         <p className="max-w-3xl text-sm text-text-muted">{t("motivator.visibility")}</p>
         <Problem result={result} />
         <Button isPending={pending} onPress={() => void switchTo(true)}>
@@ -149,7 +158,7 @@ export function SettingsScreen({
   return (
     <section aria-label={t("motivator.title")} className={panelClass}>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-xl font-semibold text-text">{t("motivator.title")}</h2>
+        <h2 className="text-xl font-semibold text-text">{t("motivator.enabled")}</h2>
         <div className="flex items-center gap-4">
           <Link href={`/crm/${orgSlug}/motivator`}>{t("motivator.openPage")}</Link>
           <Button

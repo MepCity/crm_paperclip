@@ -78,18 +78,18 @@ describe("settings", () => {
   it("explains itself while off and turns on for the usual modules", async () => {
     show(NO_COMPLIANCE);
     expect(screen.getByRole("heading", { name: "Veri Toplama" })).toBeDefined();
-    await userEvent.click(screen.getByRole("button", { name: "Uyumluluğu Etkinleştir" }));
+    await userEvent.click(screen.getByRole("button", { name: "GDPR Uyumluluğunu Etkinleştir" }));
     expect(actions.saveSettings).toHaveBeenCalledWith(
       "acme",
       expect.objectContaining({ enabled: true, modules: ["Leads", "Contacts", "Vendors"] }),
       0,
     );
-    expect(await screen.findByRole("tab", { name: "Kişisel Alanlar" })).toBeDefined();
+    expect(await screen.findByRole("tab", { name: "İzin Formu" })).toBeDefined();
   });
 
   it("marks fields and limits a way out", async () => {
     show(on, nobody, "en");
-    await userEvent.click(screen.getByRole("tab", { name: "Personal Fields" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Preferences" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Kind of Phone" }), [
       "sensitive",
     ]);
@@ -97,7 +97,7 @@ describe("settings", () => {
       "sensitive",
     ]);
     expect(screen.getByText("1 of 30 fields marked")).toBeDefined();
-    await userEvent.click(saveButton("Personal Data", "Save"));
+    await userEvent.click(saveButton("GDPR Compliance", "Save"));
     expect(actions.saveSettings.mock.calls[0]?.[1]).toMatchObject({
       fields: { Leads: { Phone: "sensitive" } },
       limits: { export: "sensitive", api: "none" },
@@ -112,9 +112,9 @@ describe("settings", () => {
       fields: { "forms.tr.purpose": ["required"] },
     });
     show();
-    await userEvent.click(screen.getByRole("tab", { name: "Onay Formu" }));
+    await userEvent.click(screen.getByRole("tab", { name: "İzin Formu" }));
     await userEvent.clear(screen.getByRole("textbox", { name: /işlenme amacı/ }));
-    await userEvent.click(saveButton("Kişisel Veriler", "Kaydet"));
+    await userEvent.click(saveButton("GDPR Uyumluluğu", "Kaydet"));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Türkçe, Verilerin işlenme amacı: Boş bırakılamaz.",
     );
@@ -170,8 +170,8 @@ describe("settings", () => {
 
 describe("health data", () => {
   it.each([
-    ["tr", "Sağlık Verileri", "Sağlık verisi ayarlarını etkinleştir", "Dışa aktarmayı kısıtla"],
-    ["en", "Health Data", "Enable health data settings", "Restrict export"],
+    ["tr", "HIPAA Uyumluluğu", "Sağlık verisi ayarlarını etkinleştir", "Dışa aktarmayı kısıtla"],
+    ["en", "HIPAA Compliance", "Enable health data settings", "Restrict export"],
   ] as const)("has its limits ready only once it is on (%s)", async (language, tab, main, one) => {
     actions.saveHealth.mockImplementation(async (_org, input, revision) => ({
       ok: true,

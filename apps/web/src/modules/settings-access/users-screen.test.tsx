@@ -4,7 +4,13 @@ import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { render } from "@/test/render";
-import { splitName, type UserAccessInfo, type UserRow, UsersScreen } from "./users-screen";
+import {
+  splitName,
+  type UserAccessInfo,
+  type UserDetails,
+  type UserRow,
+  UsersScreen,
+} from "./users-screen";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -42,7 +48,31 @@ const access: UserAccessInfo = {
   },
 };
 
-const localization = { locale: "en-US", timeZone: "UTC" };
+const details: UserDetails = {
+  settings: {
+    language: "tr",
+    profile: Object.fromEntries(
+      ["firstName", "lastName", "alias", "phone", "mobile", "website", "fax", "birthDate"]
+        .concat(["street", "city", "state", "zipCode", "country"])
+        .map((field) => [field, ""]),
+    ) as UserDetails["settings"]["profile"],
+    format: {
+      ...{ countryLocale: "TR", timeZone: null, dateFormat: "dd.MM.yyyy", timeFormat: 24 },
+      ...{ numberFormat: "dot-comma", distanceUnit: "km" },
+    },
+    names: { nameOrder: "last-salutation-first", nameSort: null },
+    audit: { invitedBy: null, addedAt: null, joinedAt: null, updatedAt: "2026-12-01T09:00:00Z" },
+    groups: [],
+  },
+  teamspaces: [{ id: "t1", name: "Export" }],
+  language: "tr",
+  nameOrder: "last-salutation-first",
+  format: {
+    ...{ locale: "en-US", timeZone: "Europe/Istanbul", datePattern: "dd.MM.yyyy", clock: 24 },
+    ...{ groupSeparator: ".", decimalSeparator: "," },
+  },
+};
+const loadDetails = async () => details;
 
 afterEach(() => {
   cleanup();
@@ -58,7 +88,7 @@ function renderScreen(props: Partial<Parameters<typeof UsersScreen>[0]> = {}) {
       canManage
       access={access}
       groupsByUser={{ bea: ["Sales Team"] }}
-      localization={localization}
+      loadDetails={loadDetails}
       inviteAction={vi.fn()}
       onChangeRole={vi.fn()}
       onRemove={vi.fn()}
@@ -104,7 +134,7 @@ test("selecting a user shows the detail sections; search filters the list", asyn
     "User Information",
     "Address Information",
     "Audit Information",
-    "Localization",
+    "Locale Information",
     "Groups",
   ]) {
     expect(within(detail).getByRole("heading", { name: title })).toBeTruthy();
@@ -170,7 +200,7 @@ test("a failed role change shows one warning above the split view", async () => 
   expect(alert.textContent).toContain("An organization must have an admin.");
 });
 
-test("renders the users page in Turkish", () => {
+test("renders the users page in Turkish", async () => {
   render(
     <LanguageProvider language="tr">
       <UsersScreen
@@ -180,7 +210,7 @@ test("renders the users page in Turkish", () => {
         canManage
         access={access}
         groupsByUser={{}}
-        localization={{ ...localization, clock: 12 }}
+        loadDetails={loadDetails}
         inviteAction={vi.fn()}
         onChangeRole={vi.fn()}
         onRemove={vi.fn()}
@@ -191,7 +221,9 @@ test("renders the users page in Turkish", () => {
   expect(within(tabs).getByRole("link", { name: "Kullanıcıları Etkinleştir" })).toBeTruthy();
   expect(screen.getByText("Yeni Kullanıcı")).toBeTruthy();
   expect(screen.getByText("Kullanıcı Bilgisi")).toBeTruthy();
-  expect(screen.getByText("12 saat")).toBeTruthy();
+  expect(await screen.findByText("Türkçe")).toBeTruthy();
+  for (const text of ["Türkiye", "DD.MM.YYYY", "123.456,789", "Export", "Soyadı, Hitap, Adı"])
+    expect(screen.getByText(text)).toBeTruthy();
 });
 
 test("a password reset is offered for others, never for oneself, the owner or by a plain member", async () => {
@@ -264,7 +296,7 @@ test("offers the manager of today for the reports of a removed user", async () =
   });
   const props = {
     ...{ orgSlug: "acme", users: [ada, bea, cem], currentUserId: "ada", canManage: true },
-    ...{ groupsByUser: {}, localization, inviteAction: vi.fn(), onChangeRole: vi.fn() },
+    ...{ groupsByUser: {}, loadDetails, inviteAction: vi.fn(), onChangeRole: vi.fn() },
     onRemove: vi.fn(),
   };
   const view = render(<UsersScreen {...props} access={managed(null)} />);

@@ -4,26 +4,34 @@ import {
   changeMemberRole,
   createAdminResetToken,
   createInvitation,
+  getOrganizationTimeZone,
+  getPersonalSettings,
   listMembers,
   type OrgContext,
   type OrgRole,
   parseEnv,
   passwordResetLink,
+  personalFormatOf,
   removeMember,
   revokeInvitation,
 } from "@crm/core";
 import { releaseContentBlobs } from "@crm/core/attachments";
 import { isAppError } from "@crm/core/errors";
+import { withPersonalFormat } from "@crm/core/format";
 import { removeSecondFactor } from "@crm/core/security";
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
 import type { ResetLinkState } from "@/components/members/reset-password-button";
 import { getUiTranslations } from "@/i18n/request";
+import { resolveLanguage } from "@/i18n/resolve-language";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
+import { loadOrganizationFormat } from "@/lib/format-settings";
 import { leaveRecords } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
+import { getTeamspaces } from "@/lib/teamspaces";
+import type { UserDetails } from "@/modules/settings-access/users-screen";
 import { noteSettings } from "@/server/audit-log/record";
 import { blobs } from "@/server/documents/service";
 
@@ -189,4 +197,32 @@ export async function removeSecondFactorAction(
   }
   revalidateMembers(orgSlug);
   return { status: "success" };
+}
+
+/** What the page shows of one member beyond the list; null for whoever may not see it. */
+export async function loadUserDetailsAction(
+  orgSlug: string,
+  userId: string,
+): Promise<UserDetails | null> {
+  const org = await requireOrgContext(orgSlug);
+  try {
+    if (userId !== org.userId) await requireActionPermission(org, { admin: "userManagement" });
+    const settings = await getPersonalSettings(org, userId);
+    const { spaces } = await getTeamspaces().mine({ ...org, userId });
+    const personal = personalFormatOf({ ...settings.format, ...settings.names });
+    const organization = await loadOrganizationFormat(await getOrganizationTimeZone(org.orgId));
+    return {
+      settings,
+      teamspaces: spaces.map(({ id, name }) => ({ id, name })),
+      language: resolveLanguage(settings.language),
+      nameOrder: personal.nameOrder ?? "salutation-first-last",
+      format: {
+        ...withPersonalFormat(organization, personal),
+        ...(settings.format.timeZone ? { timeZone: settings.format.timeZone } : {}),
+      },
+    };
+  } catch (error) {
+    if (isAppError(error)) return null;
+    throw error;
+  }
 }

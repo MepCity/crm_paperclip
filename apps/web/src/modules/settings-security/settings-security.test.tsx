@@ -54,12 +54,16 @@ describe("AuditLogScreen", () => {
     expect(screen.getByRole("link", { name: "First Lead" }).getAttribute("href")).toBe(
       "/crm/acme/tab/Leads/7",
     );
-    expect(screen.getByRole("cell", { name: "Tags (Leads)" })).toBeTruthy();
+    const said = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(said[0]).toContain("Updated a Lead named First Lead");
+    expect(said[1]).toContain("Added: Tags (Leads) - VIP");
+    expect(screen.getByRole("heading", { name: "Tuesday, Dec 1, 2026" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "VIP" })).toBeNull();
   });
 
   it("asks again with the chosen filters and shows the answer", async () => {
     const load = show(vi.fn(async () => ({ entries: [setting], next: null })));
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
     await choose("Entity", "Settings: Tags");
     await waitFor(() =>
       expect(load).toHaveBeenLastCalledWith(

@@ -30,19 +30,25 @@ test("an administrator sets a manager, switches the hierarchy and switches back"
       (await boss.request.get(`/crm/v2.2/Leads/${id}`, { headers })).status() === 200;
     expect(await seen()).toBe(false);
 
-    await page.goto(`/crm/${slug}/settings/company-details`);
-    await page.getByRole("link", { name: "Hierarchy Preference" }).click();
-    await expect(page.getByRole("radio", { name: "Role Hierarchy" })).toBeChecked();
+    // Administrators set managers on the user's page before the switch too.
     const people = (
       await (await page.request.get("/crm/v9/settings/member_access", { headers })).json()
     ).members as { userId: string; name: string }[];
     const nameOf = (userId: string) => people.find((one) => one.userId === userId)?.name ?? "";
-    const rowOf = (userId: string) => page.getByTestId(`reporting-${userId}`);
     expect(nameOf(report.userId)).not.toBe("");
-    await rowOf(report.userId).getByRole("button").click();
-    await rowOf(report.userId).getByRole("combobox").selectOption(lead.userId);
-    await expect(rowOf(report.userId).getByRole("button")).toHaveText(nameOf(lead.userId));
+    await page.goto(`/crm/${slug}/settings/users`);
+    await page.locator(`[data-user-row="${report.userId}"] button`).click();
+    await page.getByRole("button", { name: "Edit user" }).click();
+    await page
+      .getByRole("button", { name: `The person ${nameOf(report.userId)} reports to` })
+      .click();
+    await page.getByRole("option", { name: nameOf(lead.userId) }).click();
+    await expect(page.getByTestId("user-detail-sections")).toContainText(nameOf(lead.userId));
     expect(await seen()).toBe(false);
+
+    await page.goto(`/crm/${slug}/settings/company-details`);
+    await page.getByRole("link", { name: "Hierarchy Preference" }).click();
+    await expect(page.getByRole("radio", { name: "Role Hierarchy" })).toBeChecked();
 
     const change = async (name: string) => {
       await page.getByText(name, { exact: true }).first().click();

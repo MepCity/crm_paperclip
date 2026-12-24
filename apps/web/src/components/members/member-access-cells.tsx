@@ -19,7 +19,7 @@ export type MemberAccessInfo = {
       { profileId: string; roleId: string; isOwner: boolean; reportsTo?: string | null }
     >
   >;
-  /** Whether managers decide who is below whom; only then a manager is shown and chosen here. */
+  /** Whether managers decide who is below whom; until then only administrators set them. */
   reporting?: boolean;
   /** What a viewer who is no administrator may hand out and whom they may change. */
   grantable?: GrantableAccess;
@@ -116,7 +116,7 @@ export function MemberAccessPickers({
           {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
         </Select>
       </div>
-      {access.reporting && managers ? (
+      {(access.reporting || !access.grantable) && managers ? (
         <div className="flex flex-col gap-1">
           {showLabels ? (
             <span aria-hidden="true" className="text-sm text-text-muted">
