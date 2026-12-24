@@ -111,7 +111,10 @@ export function createDocumentMergeService(deps: MergeDeps) {
   const folderOf = (orgId: string) =>
     path.join(path.resolve(/* turbopackIgnore: true */ deps.root ?? defaultExportsRoot()), orgId);
   const placeOf = (orgId: string, merge: Pick<DocumentMerge, "id" | "output">) =>
-    path.join(folderOf(orgId), `${MERGE_PREFIX}${merge.id}.${merge.output}`);
+    path.join(
+      /* turbopackIgnore: true */ folderOf(orgId),
+      `${MERGE_PREFIX}${merge.id}.${merge.output}`,
+    );
 
   const read = (ctx: OrgContext, id: string) =>
     withOrg(ctx, async (tx) => {
@@ -180,7 +183,7 @@ export function createDocumentMergeService(deps: MergeDeps) {
     const final = placeOf(ctx.orgId, merge);
     // The dot keeps unfinished files out of a backup of the installation.
     const part = path.join(
-      folderOf(ctx.orgId),
+      /* turbopackIgnore: true */ folderOf(ctx.orgId),
       `.${MERGE_PREFIX}${merge.id}.${crypto.randomUUID()}${PART}`,
     );
     await mkdir(folderOf(ctx.orgId), { recursive: true, mode: 0o700 });
@@ -298,7 +301,10 @@ export function createDocumentMergeService(deps: MergeDeps) {
     ): Promise<{ merge: DocumentMerge; size: number; body: ReadableStream<Uint8Array> }> {
       const merge = await mine(ctx, id);
       const place = placeOf(ctx.orgId, merge);
-      const info = merge.status === "ready" ? await stat(place).catch(() => null) : null;
+      const info =
+        merge.status === "ready"
+          ? await stat(/* turbopackIgnore: true */ place).catch(() => null)
+          : null;
       if (!info)
         throw new NotFoundError(
           errorText("mergeGone", "This document is not available any more. Create it again."),
@@ -306,7 +312,9 @@ export function createDocumentMergeService(deps: MergeDeps) {
       return {
         merge,
         size: info.size,
-        body: Readable.toWeb(createReadStream(place)) as unknown as ReadableStream<Uint8Array>,
+        body: Readable.toWeb(
+          createReadStream(/* turbopackIgnore: true */ place),
+        ) as unknown as ReadableStream<Uint8Array>,
       };
     },
 

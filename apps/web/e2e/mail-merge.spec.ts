@@ -27,7 +27,7 @@ test("a letter is designed, merged with selected contacts and attached to one of
   await page.getByRole("button", { name: "Letter", exact: true }).click();
   await page.getByRole("textbox", { name: "Template name" }).fill("ZZ e2e Letter");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "ZZ e2e Letter" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ZZ e2e Letter", exact: true })).toBeVisible();
 
   await page.goto(`/crm/${org.slug}/tab/Contacts/list`);
   const rows = page.getByRole("table", { name: "Records" }).locator("tbody tr");
