@@ -45,7 +45,7 @@ const stale = () =>
   new ConflictError(errorText("kioskChanged", "Somebody else changed this kiosk. Open it again."));
 
 /** Its own module and those its draft or its published version works with. */
-const modulesOf = ({ module, draft, published }: Kiosk): string[] =>
+export const modulesOf = ({ module, draft, published }: Kiosk): string[] =>
   [draft, published].flatMap((version) => (version ? kioskModules(version, module) : []));
 
 /** The modules a definition works with, each with the fields the caller sees. */

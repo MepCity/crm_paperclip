@@ -18,6 +18,7 @@ export {
   closedModules,
   closedSetups,
   isTeamModule,
+  loggedModule,
   openSetups,
 } from "./team-setup";
 export * from "./types";

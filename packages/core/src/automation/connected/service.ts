@@ -53,7 +53,7 @@ const itemsOf = (definition: ConnectedDefinition | null) =>
   );
 
 /** Every module a workflow connects, as it runs and as it is being edited. */
-const modulesOf = ({ module, published, draft }: ConnectedWorkflow): string[] => [
+export const modulesOf = ({ module, published, draft }: ConnectedWorkflow): string[] => [
   module,
   ...[published, draft].flatMap((version) => version?.modules.map((part) => part.module) ?? []),
 ];

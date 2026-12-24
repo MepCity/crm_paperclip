@@ -26,14 +26,20 @@ async function settingEntries(
   const closed = [...(await closedModules(ctx))];
   return withOrg(ctx, async (tx) => {
     const { rows } = await tx.execute(sql`
+      WITH closed AS (SELECT jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb) AS module)
       SELECT id, occurred_at, actor_id, area, action, module, target_id, target_name
       FROM audit_log
       WHERE organization_id = ${ctx.orgId}
         ${area ? sql`AND area = ${area}` : sql``}
         ${
           closed.length
-            ? sql`AND (module IS NULL OR module NOT IN (
-                SELECT jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb)))`
+            ? sql`AND (module IS NULL OR module NOT IN (SELECT module FROM closed))
+                -- What ever worked with a closed module is not named, also not from before.
+                AND (area NOT IN ('kiosks', 'custom_buttons', 'connected_workflows', 'incentives')
+                  OR NOT EXISTS (SELECT 1 FROM audit_log other
+                    WHERE other.organization_id = audit_log.organization_id
+                      AND other.area = audit_log.area AND other.target_id = audit_log.target_id
+                      AND other.module IN (SELECT module FROM closed)))`
             : sql``
         }
         ${query.action ? sql`AND action = ${query.action}` : sql``}

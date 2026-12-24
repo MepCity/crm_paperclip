@@ -8,6 +8,18 @@ import { closedTeamModules } from "./evaluate";
 export const isTeamModule = async (ctx: OrgContext, module: string): Promise<boolean> =>
   (await getAccessSnapshot(ctx)).teamModules?.has(module) ?? false;
 
+/**
+ * The module that a log names for something working with several: a team module among them comes
+ * first, because whoever does not open it is told nothing about the entry.
+ */
+export async function loggedModule(
+  ctx: OrgContext,
+  modules: readonly (string | null)[],
+): Promise<string | undefined> {
+  const { teamModules } = await getAccessSnapshot(ctx);
+  return (modules.find((module) => module && teamModules?.has(module)) ?? modules[0]) || undefined;
+}
+
 /** The team modules somebody does not open, for lists that name modules without their records. */
 export async function closedModules(ctx: OrgContext): Promise<ReadonlySet<string>> {
   return ctx.role === "admin"

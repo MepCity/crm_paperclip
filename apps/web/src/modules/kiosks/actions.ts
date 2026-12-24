@@ -1,10 +1,17 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import { loggedModule } from "@crm/core/access";
 import type { AuditAction } from "@crm/core/audit-log";
 import { isAutomationModule } from "@crm/core/automation/model";
 import { isAppError, NotFoundError, type ValidationError } from "@crm/core/errors";
-import type { CreateKioskInput, Kiosk, KioskPlace, KioskPlaceInput } from "@crm/core/kiosks";
+import {
+  type CreateKioskInput,
+  type Kiosk,
+  type KioskPlace,
+  type KioskPlaceInput,
+  kioskModulesOf,
+} from "@crm/core/kiosks";
 import type { FieldDefinition } from "@crm/core/records";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { errorLocalizer } from "@/lib/api/error-language";
@@ -48,24 +55,25 @@ async function managed<T>(
   }
 }
 
-const note = (
-  ctx: OrgContext,
-  action: AuditAction,
-  { id, name, module }: Pick<Kiosk, "id" | "name" | "module">,
-) =>
+const placeOfLog = async (ctx: OrgContext, kiosk: Kiosk) => {
+  const module = await loggedModule(ctx, [kiosk.module, ...kioskModulesOf(kiosk)]);
+  return module ? { module } : {};
+};
+
+const note = async (ctx: OrgContext, action: AuditAction, kiosk: Kiosk) =>
   noteSettings(ctx, {
     area: "kiosks",
     action,
-    targetId: id,
-    targetName: name,
-    ...(module ? { module } : {}),
+    targetId: kiosk.id,
+    targetName: kiosk.name,
+    ...(await placeOfLog(ctx, kiosk)),
   });
 
 /** On a record page a kiosk is a custom button, which the log lists like any other. */
-const noteButton = (
+const noteButton = async (
   ctx: OrgContext,
   action: AuditAction,
-  { module }: Pick<Kiosk, "module">,
+  kiosk: Kiosk,
   targetId: string,
   name: string,
 ) =>
@@ -74,7 +82,7 @@ const noteButton = (
     action,
     targetId,
     targetName: name.trim(),
-    ...(module ? { module } : {}),
+    ...(await placeOfLog(ctx, kiosk)),
   });
 
 /** The fields of a module the builder works with. */

@@ -1,6 +1,7 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import { loggedModule } from "@crm/core/access";
 import type { AuditAction } from "@crm/core/audit-log";
 import type { CommissionFilter, CommissionLine, CommissionView } from "@crm/core/incentives";
 import type { PlanInput } from "@crm/core/incentives/model";
@@ -80,8 +81,17 @@ export async function setPaid(
   });
 }
 
-const noted = (ctx: OrgContext, action: AuditAction, targetId: string, targetName: string) =>
-  noteSettings(ctx, { area: "incentives", action, targetId, targetName });
+const noted = (
+  ctx: OrgContext,
+  action: AuditAction,
+  targetId: string,
+  targetName: string,
+  module?: string,
+) =>
+  noteSettings(ctx, {
+    ...{ area: "incentives", action, targetId, targetName },
+    ...(module ? { module } : {}),
+  });
 
 /** Stores a plan; answers with its id and version. */
 export async function savePlan(
@@ -93,7 +103,9 @@ export async function savePlan(
   return answered(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, MANAGES);
     const saved = await incentives().savePlan(ctx, id, input, version);
-    await noted(ctx, id ? "updated" : "created", saved, input.name);
+    // Named only for a team module: the log then keeps the plan from those outside it.
+    const team = await loggedModule(ctx, [null, input.event.module]);
+    await noted(ctx, id ? "updated" : "created", saved, input.name, team);
     return { id: saved, version: (await incentives().plan(ctx, saved)).version };
   });
 }
