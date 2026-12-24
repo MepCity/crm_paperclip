@@ -1,18 +1,33 @@
 import type { OrgContext } from "@crm/core";
-import { cloneProfile, getProfile, listProfiles, updateProfile } from "@crm/core/access";
+import {
+  cloneProfile,
+  getAccessSnapshot,
+  getProfile,
+  listProfiles,
+  toClientPermissions,
+  updateProfile,
+} from "@crm/core/access";
+import { listAudit } from "@crm/core/audit-log";
 import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { DashboardComponent } from "@crm/core/dashboards";
 import { listDeletions, noteDeletions } from "@crm/core/data-admin";
 import { Incentives } from "@crm/core/incentives";
+import { createPartnerPrograms } from "@crm/core/partners";
+import { linkIds, type TeamspaceInput } from "@crm/core/teamspaces";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mutateTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
+import { abm } from "@/lib/abm";
 import { getCustomizationService } from "@/lib/customization";
 import { dashboardPort, findDashboard } from "@/lib/dashboards/dashboards";
+import { saveReport } from "@/lib/definitions/actions";
 import { definitionPorts } from "@/lib/definitions/ports";
+import { getFeedService } from "@/lib/feeds";
 import { getKioskSetup } from "@/lib/kiosks";
 import { getMadeModules } from "@/lib/made-modules";
-import { getRecordService, getTagService } from "@/lib/records";
+import { getRecordLinks, getRecordService, getTagService } from "@/lib/records";
+import { getTeamspaces } from "@/lib/teamspaces";
+import { createKiosk, publishKiosk } from "@/modules/kiosks/actions";
 import { loadPlaceFields } from "@/modules/ui-builder/actions";
 import { createQueueView, loadQueueLayout } from "@/server/work-queues";
 
@@ -80,6 +95,16 @@ describe("a team module that is closed to somebody who sets up the organization"
       { ...lookup, label: "Zqlead", apiName: "Zqlead", lookup: { module: "Leads" } } as NewField,
       { ...lookup, label: "Zqsite", apiName: "Zqsite", lookup: { module: target } } as NewField,
       { ...fieldBase, label: "Zqpay", apiName: "Zqpay", dataType: "currency" } as NewField,
+      { ...fieldBase, label: "Zqday", apiName: "Zqday", dataType: "date" } as NewField,
+      ...["Accounts", "Partner_Companies"].map(
+        (name) =>
+          ({
+            ...lookup,
+            label: `Zq ${name}`,
+            apiName: `Zq${name}`,
+            lookup: { module: name },
+          }) as NewField,
+      ),
     ]);
   }, 120_000);
   afterAll(() => vi.unstubAllEnvs());
@@ -103,6 +128,14 @@ describe("a team module that is closed to somebody who sets up the organization"
     expect(
       JSON.stringify((await getRecordService(as("outsider")).getModule("Notes")).fields),
     ).not.toContain(module);
+  });
+
+  it("is not in what the browser learns about the rights of a person", async () => {
+    const listed = async (ctx: OrgContext) =>
+      Object.keys(toClientPermissions(await getAccessSnapshot(ctx), ["Leads", module]).modules);
+    expect(await listed(as("founder"))).toEqual(["Leads", module]);
+    expect(await listed(org.ctx)).toEqual(["Leads", module]);
+    expect(await listed(as("outsider"))).toEqual(["Leads"]);
   });
 
   it("leaves its tags to its administrators", async () => {
@@ -279,5 +312,195 @@ describe("a team module that is closed to somebody who sets up the organization"
         .sort();
     expect(await names("founder")).toEqual(["Lead rule", "No module", "Zqrule"]);
     expect(await names("outsider")).toEqual(["Lead rule", "No module"]);
+  });
+
+  it("is not in a teamspace for those outside it, and stays there when they change it", async () => {
+    const spaces = getTeamspaces();
+    const change = async (who: keyof typeof people, items: TeamspaceInput["items"]) => {
+      const { revision, name, description, icon, adminUserId } = await spaces.get(
+        as(who),
+        "default",
+      );
+      return spaces.update(as(who), "default", revision, {
+        ...{ name, description, icon, items, known: ["leads"], everyone: true, subjects: [] },
+        adminUserId: adminUserId ?? people.founder.userId,
+      });
+    };
+    const folder = (links: string[]) => ({ kind: "folder" as const, id: "f", name: "Mine", links });
+    const seen = async (who: keyof typeof people) => {
+      const { items } = await spaces.get(as(who), "default");
+      return linkIds(items ?? []);
+    };
+    await change("founder", [folder(["leads", module])]);
+    expect(await seen("founder")).toEqual(["leads", module]);
+    for (const told of [
+      await spaces.get(as("outsider"), "default"),
+      await spaces.list(as("outsider")),
+      await spaces.mine(as("outsider")),
+      await change("outsider", [{ kind: "link", id: "deals" }, folder(["leads"])]),
+    ])
+      expect(JSON.stringify(told)).not.toContain(module);
+    expect((await spaces.get(as("founder"), "default")).items).toEqual([
+      { kind: "link", id: "deals" },
+      folder(["leads", module]),
+    ]);
+    // Without its folder it stands below everything; naming it does not move it either.
+    await change("outsider", [{ kind: "link", id: module }]);
+    expect((await spaces.get(as("founder"), "default")).items).toEqual([
+      { kind: "link", id: module },
+    ]);
+  });
+
+  it("answers a report and a dashboard like a module that is not there", async () => {
+    const report = async (who: keyof typeof people, name: string, column: string) => {
+      as(who);
+      return saveReport(
+        org.org.slug,
+        {
+          ...{ name: "Probe", description: "", module: name, folder: "", criteria: null },
+          ...{ columns: [column], aggregates: [], sort: null, grouping: [] },
+        },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    };
+    const dashboard = async (who: keyof typeof people, name: string, field: string) =>
+      (await dashboardPort()).create(
+        as(who),
+        {
+          ...{ name: "Probe", description: "", folder: "", period: null, access: "private" },
+          ...{ sharedUsers: [], sharedRoles: [] },
+          components: [
+            {
+              ...{ id: "a", type: "kpi", title: "Probe", module: name, criteria: null },
+              ...{ measure: { function: "sum", field }, dateField: "Created_Time", rows: [] },
+              ...{ reportId: null, grouping: null, order: "group", limit: null, period: null },
+              ...{ compare: false, target: null, width: 6, height: 3 },
+            },
+          ] as unknown as DashboardComponent[],
+        },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    for (const save of [report, dashboard]) {
+      expect((await save("founder", module, "Zqpay")).ok, save.name).toBe(true);
+      const absent = await save("outsider", "CustomModule999", "Zqpay");
+      expect(absent.ok).toBe(false);
+      for (const field of ["Zqpay", "Nothing"])
+        expect(await save("outsider", module, field), save.name).toEqual(absent);
+    }
+  });
+
+  it("does not let the log name a kiosk that ever worked with it", async () => {
+    as("founder");
+    const made = await createKiosk(org.org.slug, {
+      ...{ name: "Zqlogged", apiName: "Zqlogged", description: "", module: null },
+    });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    const { revision } = await getKioskSetup().get(as("founder"), made.value);
+    const published = await publishKiosk(org.org.slug, made.value, revision, {
+      head: { name: "Zqlogged", description: "" },
+      definition: {
+        start: "a",
+        elements: [
+          {
+            ...{ kind: "action", id: "a", name: "Make", x: 0, y: 0, next: null, failure: null },
+            action: {
+              ...{ kind: "create", module, parent: null },
+              fields: [{ field: "Name", value: { kind: "fixed", value: "Zqvalue" } }],
+            },
+          },
+        ],
+      },
+    } as never);
+    expect(published.ok, JSON.stringify(published)).toBe(true);
+    const logged = async (who: keyof typeof people) =>
+      (await listAudit(as(who), { entity: "setting:kiosks" })).entries.map(({ action }) => action);
+    expect(await logged("founder")).toEqual(["published", "created"]);
+    expect(await logged("outsider")).toEqual([]);
+  });
+
+  it("takes no part in account-based marketing and partner programs, which others read", async () => {
+    // Not even for an administrator of the organization, who opens every module.
+    const accounts = (await abm(org.ctx).choices()).accounts;
+    expect(accounts.map((one) => one.module)).toContain("Accounts");
+    expect(JSON.stringify(accounts)).toContain("Deals");
+    expect(JSON.stringify(accounts)).not.toContain(module);
+    const counted = (await createPartnerPrograms().requirementModules(org.ctx)).map(
+      (one) => one.module,
+    );
+    expect(counted).toContain("Deals");
+    expect(counted).not.toContain(module);
+  });
+
+  it("names its records to nobody outside through a connection or a mention", async () => {
+    const record = await getRecordService(as("founder")).create(module, { Name: "Zqsecret" });
+    const lead = await getRecordService(org.ctx).create("Leads", {
+      ...{ Last_Name: "Shared", Company: "C", Owner: people.outsider.userId },
+    });
+    const connected = async (who: OrgContext) =>
+      (
+        await getRecordLinks(who).connections("Leads", lead.id, {}, [
+          { module, id: record.id, workflow: "Zqflow", connectedTime: new Date().toISOString() },
+        ])
+      ).records.map(({ name }) => name);
+    expect(await connected(org.ctx)).toEqual(["Zqsecret"]);
+    expect(await connected(as("outsider"))).toEqual([]);
+    const connect = (to: string) =>
+      failure(
+        getRecordLinks(as("outsider")).connect("Leads", lead.id, [{ module: to, id: record.id }]),
+      );
+    const [known, absent] = [await connect(module), await connect("CustomModule999")];
+    expect([known.code, known.message]).toEqual([absent.code, absent.message]);
+
+    // Feeds, and so mentions, know no made module at all.
+    const post = { body: "<p>Zqtalk</p>", recordModule: module, recordId: record.id };
+    await expect(
+      getFeedService(as("founder")).createPost({
+        ...post,
+        mentionUserIds: [people.outsider.userId],
+      }),
+    ).rejects.toMatchObject({ fieldErrors: { recordModule: expect.anything() } });
+  });
+
+  it("opens to its founder alone when its teamspace goes while it is made", async () => {
+    const spaces = getTeamspaces();
+    for (const wait of [0, 5, 20, 60]) {
+      const space = await spaces.create(as("founder"), {
+        ...{ name: `Short ${wait}`, description: "", icon: "", items: [], known: [] },
+        ...{ adminUserId: people.founder.userId, everyone: false },
+        subjects: [{ kind: "user", id: people.founder.userId }],
+      });
+      const [made, gone] = await Promise.allSettled([
+        getMadeModules(as("founder")).createTeam({
+          ...{
+            singular: `Zqs${wait}`,
+            plural: `Zqp${wait}`,
+            teamspaceId: space.id,
+            folderId: null,
+          },
+        }),
+        new Promise((resolve) => setTimeout(resolve, wait)).then(() =>
+          spaces.remove(as("founder"), space.id),
+        ),
+      ]);
+      // Either there was no teamspace any more, or it stays, or the module is in the common one.
+      if (made.status === "rejected") {
+        expect(made.reason, String(wait)).toMatchObject({ code: "validation" });
+        continue;
+      }
+      const { apiName } = made.value;
+      expect(gone.status === "fulfilled" || gone.reason.code === "conflict").toBe(true);
+      const { id } = await getRecordService(as("founder")).create(apiName, { Name: "Alone" });
+      const sees = async (ctx: OrgContext) => {
+        const query = { viewId: `all-${apiName.toLowerCase()}`, page: 1, perPage: 50 as const };
+        return (await getRecordService(ctx).list(apiName, query)).records.map((row) => row.id);
+      };
+      expect(await sees(as("founder"))).toEqual([id]);
+      expect(await sees(as("outsider"))).toEqual([]);
+      await failure(getRecordService(as("outsider")).get(apiName, id));
+      await failure(getRecordService(as("outsider")).create(apiName, { Name: "Other" }));
+      expect(
+        (await getAccessSnapshot(as("outsider"))).teamModules?.get(apiName)?.profile,
+      ).toBeNull();
+    }
   });
 });
