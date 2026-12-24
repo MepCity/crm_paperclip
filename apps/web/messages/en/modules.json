@@ -2223,6 +2223,8 @@
       "statusInactive": "Inactive",
       "statusDraft": "Draft",
       "empty": "No journeys found.",
+      "filterModules": "Filter by module",
+      "filterStatus": "Filter by status",
       "columnName": "Journey Builder Name",
       "columnRecordCount": "Current Record Count",
       "columnLastModified": "Last Modified",

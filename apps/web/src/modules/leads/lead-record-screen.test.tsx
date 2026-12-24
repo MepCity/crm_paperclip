@@ -714,6 +714,6 @@ it("keeps raw layout decisions when rendering translated detail sections", async
   if (!record) throw new Error("Missing lead");
   const { container } = renderScreen(service, record.id, "tr");
   await screen.findByRole("button", { name: "Detayları sakla" });
-  expect(container.querySelector('[data-detail-section="Müşteri Adayı Resim"]')).toBeNull();
-  expect(container.querySelector('[data-detail-section="Adres Bilgisi"]')).toBeTruthy();
+  expect(container.querySelector('[data-detail-section="Müşteri Adayı Resmi"]')).toBeNull();
+  expect(container.querySelector('[data-detail-section="Adres Bilgileri"]')).toBeTruthy();
 });

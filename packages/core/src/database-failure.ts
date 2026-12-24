@@ -35,12 +35,15 @@ export function databaseFailureCode(
     if (/^(57P0\d|42P01|42703|42883|42704|3D000)$/.test(code)) return code;
     // A refused webhook address is not the database: ask for its port or its query.
     if (NETWORK.has(code) && (query || (port !== undefined && link.port === port))) return code;
-    if (/Connection terminated|timeout exceeded when trying to connect/.test(link.message ?? ""))
-      return "connection";
+    if (LOST.test(link.message ?? "")) return "connection";
     next = link.cause ?? link.errors?.[0];
   }
   return undefined;
 }
+
+/** The driver gives these no code; the last one is a query after the connection was lost. */
+const LOST =
+  /Connection terminated|timeout exceeded when trying to connect|connection error and is not queryable/;
 
 const NETWORK = new Set([
   "ECONNREFUSED",

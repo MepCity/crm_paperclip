@@ -142,7 +142,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
               href="https://help.crm.reference/commandcenter/journey-builder"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-primary hover:underline inline-flex items-center gap-1 font-semibold"
+              className="text-xs text-primary-hover hover:underline inline-flex items-center gap-1 font-semibold"
               title={t("modules.journeys.list.help")}
               data-testid="journey-help-marker"
             >
@@ -203,6 +203,8 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
                     <span>{t("modules.journeys.list.allModules")}</span>
                     <button
                       type="button"
+                      aria-label={t("modules.journeys.list.filterModules")}
+                      aria-expanded={moduleMenuOpen}
                       onClick={() => setModuleMenuOpen((o) => !o)}
                       className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground"
                       data-testid="journey-module-filter-button"
@@ -253,6 +255,8 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
                     <span>{t("modules.journeys.list.columnStatus")}</span>
                     <button
                       type="button"
+                      aria-label={t("modules.journeys.list.filterStatus")}
+                      aria-expanded={statusMenuOpen}
                       onClick={() => setStatusMenuOpen((o) => !o)}
                       className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground"
                       data-testid="journey-status-filter-button"
@@ -343,7 +347,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
                     </td>
                     <td className="px-4 py-3 text-muted-foreground text-xs">
                       <div className="flex items-center gap-2">
-                        <div className="size-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px]">
+                        <div className="size-5 rounded-full bg-primary/10 text-primary-hover font-bold flex items-center justify-center text-[10px]">
                           {j.lastModifiedBy.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="flex flex-col">

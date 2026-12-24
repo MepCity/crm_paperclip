@@ -113,7 +113,7 @@ export function PinPickerDialog({ conversations, isOpen, onClose, onPin }: PinPi
                 </span>
                 <span className="font-semibold text-text truncate">{c.title}</span>
               </div>
-              <span className="text-[11px] font-semibold text-accent-blue">{t("chat.pin")}</span>
+              <span className="text-[11px] font-semibold text-primary">{t("chat.pin")}</span>
             </button>
           ))}
           {available.length === 0 && (

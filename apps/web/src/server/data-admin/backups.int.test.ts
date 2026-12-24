@@ -11,7 +11,7 @@ import { type JobHandler, PostgresJobQueue } from "@crm/core/jobs";
 import { getNotificationService } from "@crm/core/notifications";
 import type { RecordFile } from "@crm/core/records";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
-import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
@@ -21,6 +21,7 @@ import { POST as upload } from "@/app/crm/v2.2/[module]/actions/upload_file/rout
 import { GET } from "@/app/crm/v9/settings/data-backup/[backupId]/[part]/route";
 import { getRecordService } from "@/lib/records";
 import { jobCatalog } from "@/server/automation/queue";
+import { runAppJobs } from "@/server/automation/testing";
 import { backupSource, backups } from "./backups";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
@@ -65,12 +66,7 @@ afterAll(async () => {
 });
 
 const run = (ctx: OrgContext, handler: JobHandler = backups.handler()) =>
-  runDueJobs({
-    queue: new PostgresJobQueue(jobCatalog),
-    catalog: jobCatalog,
-    handlers: [handler],
-    organizationId: ctx.orgId,
-  });
+  runAppJobs(ctx, { replace: [handler] });
 const headersOf = (as: { headers: Headers }, slug: string) => {
   const headers = new Headers(as.headers);
   headers.set("X-CRM-ORG", slug);
@@ -207,17 +203,10 @@ it("starts again from nothing after a restart in the middle", async () => {
   await writeFile(path.join(own, `${id}.leftover`), "half an archive");
   expect((await backups.overview(ctx)).backups[0]?.status).toBe("running");
 
-  let clock = Date.now() + 600_000;
-  const after = new PostgresJobQueue(jobCatalog, () => clock);
+  const after = new PostgresJobQueue(jobCatalog, () => Date.now() + 600_000);
   await after.recoverExpired(100);
   // The queue waits a little before the second try.
-  clock += 600_000;
-  await runDueJobs({
-    queue: after,
-    catalog: jobCatalog,
-    handlers: [handler],
-    organizationId: ctx.orgId,
-  });
+  await runAppJobs(ctx, { ahead: 1_200_000, replace: [handler] });
   expect((await backups.overview(ctx)).backups[0]?.status).toBe("ready");
   expect(await readdir(own)).toEqual([id]);
 });

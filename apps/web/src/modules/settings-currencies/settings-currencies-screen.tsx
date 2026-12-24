@@ -84,7 +84,7 @@ export function SettingsCurrenciesScreen({
             aria-label={copy("Currencies Help")}
             title={t("settings.notAvailable")}
             disabled
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-blue opacity-80"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary opacity-80"
           >
             <HelpCircle className="size-4" aria-hidden="true" />
             <span>{copy("Help")}</span>

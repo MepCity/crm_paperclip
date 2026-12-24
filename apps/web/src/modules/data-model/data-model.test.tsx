@@ -236,7 +236,7 @@ describe("the page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Liste" }));
     expect(screen.getByRole("columnheader", { name: "Bağlantılar" })).toBeTruthy();
     expect(
-      screen.getAllByRole("button", { name: "Teklifler: Teklif Edilen Ürünler" }).length,
+      screen.getAllByRole("button", { name: "Teklifler: Fiyat Teklifi Verilen Öğeler" }).length,
     ).toBeGreaterThan(0);
   });
 

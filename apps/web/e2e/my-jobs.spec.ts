@@ -157,7 +157,8 @@ test("an administrator sets up an approval process and decides a request", async
   expect((await stored.json()).data[0].Next_Step).toBe("Send contract");
 
   await page.goto(list);
-  await page.getByRole("button", { name: "Delete: Large deals" }).click();
+  await page.getByRole("button", { name: "More actions for Large deals" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No approval process has been set up yet.")).toBeVisible();
 });

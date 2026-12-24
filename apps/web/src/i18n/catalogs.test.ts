@@ -121,6 +121,12 @@ describe("interface language and catalogs", () => {
     expect(t("common.selected", { count: 2 })).toBe("2 records selected");
     expect(t("absent", { privateValue: "sensitive" })).toBe(SAFE_ERROR);
   });
+  it("merges and prepares a language once, however many components ask", () => {
+    expect(translator("tr")).toBe(translator("tr"));
+    expect(catalog("tr")).toBe(catalog("tr"));
+    expect(translator("en")("common.actions.save")).toBe(english.common.actions.save);
+    expect(translator("tr")("common.actions.save")).toBe(turkish.common.actions.save);
+  });
   it("assembles the same complete namespaces for every language", () => {
     expect(Object.keys(catalog("tr").messages)).toEqual(Object.keys(catalog("en").messages));
   });

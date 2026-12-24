@@ -31,7 +31,7 @@ const HTTP = "http://127.0.0.1:3000";
 describe("portal password policy (ADR 0019a §2.1)", () => {
   const email = "person@example.test";
   it("enforces the 10–128 length edges", () => {
-    expect(checkPasswordPolicy("a".repeat(4) + "bcdef", email)).toBe("too_short"); // 9
+    expect(checkPasswordPolicy(`${"a".repeat(4)}bcdef`, email)).toBe("too_short"); // 9
     expect(checkPasswordPolicy("Zq8!mT3#vL", email)).toBeNull(); // 10
     expect(checkPasswordPolicy(`Zq8!${"x".repeat(124)}`, email)).toBeNull(); // 128
     expect(checkPasswordPolicy(`Zq8!${"x".repeat(125)}`, email)).toBe("too_long"); // 129

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 const badgeStyles = {
   neutral: "bg-surface-hover text-text",
-  success: "bg-success/10 text-success",
+  // The success token itself reaches 4.25:1 on its tint above the page surface.
+  success: "bg-success/10 text-success-hover",
   warning: "bg-warning/10 text-warning",
   danger: "bg-danger/10 text-danger",
 } as const;
