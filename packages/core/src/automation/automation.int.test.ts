@@ -833,15 +833,26 @@ describe("workflow rules", () => {
   it("does nothing planned for a module whose app was removed meanwhile", async () => {
     const { ctx, rules, records, at, due } = await setup();
     await installTestApps(ctx, "prm");
-    const later = {
-      ...{ id: "later", amount: 2, unit: "hours", from: "trigger", direction: "after" },
-      actions: [set("Description", "two hours later")],
-    } as const;
     const saved = await rules.saveWorkflow(
       ctx,
       rule({
         module: PARTNER_COMPANIES,
-        branches: [{ criteria: null, actions: [], scheduled: [later] }],
+        branches: [
+          {
+            criteria: null,
+            actions: [],
+            scheduled: [
+              {
+                id: "later",
+                amount: 2,
+                unit: "hours",
+                from: "trigger",
+                direction: "after",
+                actions: [set("Description", "two hours later")],
+              },
+            ],
+          },
+        ],
       }),
     );
     const company = await records().create(PARTNER_COMPANIES, {
