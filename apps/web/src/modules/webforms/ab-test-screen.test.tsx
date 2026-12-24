@@ -1,6 +1,6 @@
 import type { AbTestView, AbVariantView } from "@crm/core/webforms/ab-model";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { AbTestScreen } from "./ab-test-screen";
 
@@ -86,6 +86,7 @@ const show = async (test: AbTestView) => {
   await screen.findByRole("heading", { name: "Button colour" });
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+afterEach(cleanup);
 beforeEach(() => {
   for (const mock of Object.values(api)) mock.mockReset();
 });
@@ -95,7 +96,7 @@ describe("a draft", () => {
     await show(view());
     expect(screen.getByText(/Nothing yet/)).toBeTruthy();
     press("Remove Company");
-    fireEvent.change(screen.getByLabelText("Button Label"), { target: { value: "Call me" } });
+    fireEvent.change(screen.getByLabelText("Button Label:"), { target: { value: "Call me" } });
     expect(screen.getByText("Company removed")).toBeTruthy();
     expect(screen.getByText("Button: “Call me”")).toBeTruthy();
     press("Undo: Company removed");
@@ -133,7 +134,7 @@ describe("a draft", () => {
 
   it("saves changes before the start and shows why it was refused", async () => {
     await show(view());
-    fireEvent.change(screen.getByLabelText("Button Label"), { target: { value: "Call me" } });
+    fireEvent.change(screen.getByLabelText("Button Label:"), { target: { value: "Call me" } });
     api.saveAbTest.mockResolvedValue(view());
     api.runAbAction.mockRejectedValue(new Error("The form has to be published and active."));
     press("Start test");

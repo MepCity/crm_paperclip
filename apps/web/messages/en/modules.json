@@ -1929,7 +1929,7 @@
       "addVariant": "Add variant",
       "clone": "Clone",
       "cloneOf": "Clone {name}",
-      "total": "Together {total}; it has to be 100%.",
+      "total": "Together {total}; it has to be {all}.",
       "variantLabel": "Name of the variant",
       "fields": "Fields",
       "moveUp": "Move {name} up",

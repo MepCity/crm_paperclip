@@ -1929,7 +1929,7 @@
       "addVariant": "Varyant ekle",
       "clone": "Kopyala",
       "cloneOf": "{name} kopyasını oluştur",
-      "total": "Toplam {total}; %100 olmalı.",
+      "total": "Toplam {total}; {all} olmalı.",
       "variantLabel": "Varyant adı",
       "fields": "Alanlar",
       "moveUp": "{name} alanını yukarı taşı",

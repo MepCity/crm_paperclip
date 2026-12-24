@@ -20,9 +20,15 @@ export const runAbAction = (
 ) => one(apiFetch(orgSlug, `${BASE}/${id}/actions/${action}`, { method: "POST" }));
 export const publishAbVariant = (orgSlug: string, id: string, variantId: string) =>
   one(apiFetch(orgSlug, `${BASE}/${id}/actions/publish`, { method: "POST", body: { variantId } }));
-export const previewAbDesign = async (orgSlug: string, id: string, body: AbDesign) =>
+export const previewAbDesign = async (
+  orgSlug: string,
+  id: string,
+  { fields, buttonLabel, style }: AbDesign,
+) =>
   (
-    (await apiFetch(orgSlug, `${BASE}/${id}/preview`, { method: "POST", body, read: true })) as {
-      html: string;
-    }
+    (await apiFetch(orgSlug, `${BASE}/${id}/preview`, {
+      method: "POST",
+      body: { fields, buttonLabel, style },
+      read: true,
+    })) as { html: string }
   ).html;

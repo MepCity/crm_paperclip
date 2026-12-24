@@ -370,7 +370,10 @@ export function AbTestEditor({
           ))}
         </ul>
         <p className={`text-sm ${total === 100 ? "text-text-muted" : "text-danger"}`}>
-          {t("modules.webforms.abTests.total", { total: formatPercent(total / 100, format) })}
+          {t("modules.webforms.abTests.total", {
+            total: formatPercent(total / 100, format),
+            all: formatPercent(1, format),
+          })}
         </p>
         {variant && original ? (
           <VariantEditor
@@ -461,16 +464,16 @@ function Share({
 }) {
   const t = useUiTranslations();
   return (
-    <div className="w-24">
+    <div className="flex w-28 items-center gap-1 text-sm text-text-muted">
       <NumberField
         label={t("modules.webforms.abTests.shareOf", { name })}
         hideLabel
-        suffix="%"
         value={value}
         onChange={(next) => onChange(whole(next, 0))}
         minValue={0}
         maxValue={100}
       />
+      %
     </div>
   );
 }
