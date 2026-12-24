@@ -125,6 +125,26 @@ function namedChange(
     : named;
 }
 
+/** "Shared with Ayşe Kaya: Read Only, with related records" and "Taken back from Sales". */
+function shareLines(payload: RecordHistoryEvent["payload"], t: Translate): string[] {
+  type Line = { kind: string; name?: string | null; level: string; related?: boolean };
+  const lines = (side: "given" | "taken") =>
+    Array.isArray(payload?.[side]) ? (payload[side] as unknown as Line[]) : [];
+  const nameOf = ({ kind, name }: Line) =>
+    kind === "everyone"
+      ? t("recordUi.history.shareEveryone")
+      : (name ?? t("recordUi.history.shareGone"));
+  return [
+    ...lines("given").map((line) =>
+      t(line.related ? "recordUi.history.shareGivenRelated" : "recordUi.history.shareGiven", {
+        name: nameOf(line),
+        level: t(`recordTools.sharing.level.${line.level}` as MessageKey),
+      }),
+    ),
+    ...lines("taken").map((line) => t("recordUi.history.shareTaken", { name: nameOf(line) })),
+  ];
+}
+
 export function historyEventToTimeline(
   event: RecordHistoryEvent,
   format: FormatOptions,
@@ -191,6 +211,8 @@ export function historyEventToTimeline(
       ? t("recordUi.history.lockedByRule", { label, rule: detail("rule") })
       : t("recordUi.history.locked", { label }),
     record_unlocked: t("recordUi.history.unlocked", { label }),
+    record_shared: t("recordUi.history.shared", { label }),
+    record_share_revoked: t("recordUi.history.shareRevoked", { label }),
     record_converted: t("recordUi.history.converted", { label }),
     records_merged: webform
       ? t("recordUi.history.webformMerged", { webform })
@@ -222,6 +244,8 @@ export function historyEventToTimeline(
         <p>{approvalComment(detail("comment") ?? "", t)}</p>
       ) : event.kind === "record_locked" && detail("reason") ? (
         <p>{detail("reason")}</p>
+      ) : event.kind === "record_shared" || event.kind === "record_share_revoked" ? (
+        shareLines(event.payload, t).map((line) => <p key={line}>{line}</p>)
       ) : event.kind === "blueprint_action" && Array.isArray(event.payload?.checklist) ? (
         event.payload.checklist.map((entry) => <p key={String(entry)}>✓ {String(entry)}</p>)
       ) : event.kind === "note_added" ? (

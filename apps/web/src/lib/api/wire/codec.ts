@@ -39,6 +39,7 @@ import {
   validateRelatedModules,
 } from "@crm/core/records/related-module-filters";
 import { validateSystemFilters } from "@crm/core/records/system-filters";
+import type { RecordAccess } from "@/lib/access/permissions";
 import { onlyKeys } from "../only-keys";
 import type {
   WireCriteria,
@@ -147,12 +148,20 @@ function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   return readFieldValue(value, field.apiName);
 }
 
+const RECORD_ACCESS: readonly unknown[] = [
+  "read",
+  "read_write",
+  "read_write_delete",
+] satisfies RecordAccess[];
+
 export function encodeRecord(
   record: RecordData,
   metadata: ModuleMetadata,
   members: readonly WireMember[] = [],
 ): WireRecord {
-  const result: WireRecord = { id: record.id };
+  const { $access } = record;
+  // What the reader may do with this one record; absent when nothing but the profile limits it.
+  const result: WireRecord = { id: record.id, ...($access ? { $access } : {}) };
   for (const [name, value] of Object.entries(record.fields)) {
     if (name === "id") continue;
     const field = metadata.fields.find((candidate) => candidate.apiName === name);
@@ -206,7 +215,11 @@ export function decodeInput(row: unknown, metadata: ModuleMetadata): RecordInput
 }
 export function decodeRecord(row: WireRecord, metadata: ModuleMetadata): RecordData {
   if (typeof row.id !== "string") invalid("id");
-  return { id: row.id, fields: decodeInput(row, metadata) };
+  const { $access, ...fields } = row;
+  const record = { id: row.id, fields: decodeInput(fields, metadata) };
+  return RECORD_ACCESS.includes($access)
+    ? Object.assign(record, { $access: $access as RecordAccess })
+    : record;
 }
 
 const encodeSubform = (subform: SubformFormat): WireSubform => ({

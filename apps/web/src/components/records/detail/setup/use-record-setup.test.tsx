@@ -55,7 +55,7 @@ function Menu({ lists = true }: { lists?: boolean }) {
             {item.label}
           </button>
         ))}
-      {setup.dialog(["Email", "Phone"])}
+      {setup.dialog(["Email", "Phone"], PAGE.module)}
     </>
   );
 }
@@ -110,8 +110,18 @@ it("leads to the setup pages with the module, and remembers the way back", async
   await user.click(entry("Add Related List"));
   expect(organize).toHaveBeenCalledTimes(2);
   // Others build these.
-  for (const name of ["Share", "Mail Merge", "Run Macro"])
-    expect(entry(name).dataset.later).toBeTruthy();
+  for (const name of ["Mail Merge", "Run Macro"]) expect(entry(name).dataset.later).toBeTruthy();
+});
+
+it("opens the sharing of the record", async () => {
+  const user = userEvent.setup();
+  answer = () =>
+    Response.json({ type: null, ownerFixed: false, refusal: "level", share: null, people: null });
+  show();
+  expect(entry("Share").dataset.later).toBeUndefined();
+  await user.click(entry("Share"));
+  expect(await screen.findByText(/Only those with full access of their own/)).toBeTruthy();
+  expect(requests.at(-1)?.path).toBe("/crm/v2.2/Leads/1/sharing");
 });
 
 it("keeps an entry closed for whoever may not use its page, and says so", () => {

@@ -755,6 +755,17 @@ describe("wire codec", () => {
   });
 });
 
+it("carries what the reader may do with one record, and nothing unknown", () => {
+  const metadata = { apiName: "Leads", fields: [{ apiName: "id", dataType: "text" }] } as never;
+  const row = { id: "1", fields: { id: "1" }, $access: "read" as const };
+  expect(encodeRecord(row, metadata)).toEqual({ id: "1", $access: "read" });
+  expect(decodeRecord({ id: "1", $access: "read" }, metadata)).toEqual(row);
+  expect(decodeRecord({ id: "1", $access: "all" }, metadata)).toEqual({
+    id: "1",
+    fields: { id: "1" },
+  });
+});
+
 describe("currency codec", () => {
   const currency = { isoCode: "TRY", symbol: "TL", name: "Turkish Lira - TRY", prefixSymbol: true };
   const wire = { iso_code: "TRY", symbol: "TL", name: "Turkish Lira - TRY", prefix_symbol: true };

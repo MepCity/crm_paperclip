@@ -1220,7 +1220,7 @@ describe("operation routes", () => {
       expect(response.status).toBe(200);
       const body = await response.json();
       if (op === operations.fields) expect(body.fields).toHaveLength(53);
-      if (op === operations.views) expect(body.custom_views).toHaveLength(8);
+      if (op === operations.views) expect(body.custom_views).toHaveLength(10);
       if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(5);
       if (op === operations.module) expect(body.modules[0].api_name).toBe("Accounts");
     }
@@ -1270,7 +1270,7 @@ describe("operation routes", () => {
           deal_category: "Open",
         });
       }
-      if (op === operations.views) expect(body.custom_views).toHaveLength(11);
+      if (op === operations.views) expect(body.custom_views).toHaveLength(13);
       if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(4);
       if (op === operations.module) expect(body.modules[0].api_name).toBe("Deals");
     }
