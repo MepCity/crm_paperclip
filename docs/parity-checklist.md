@@ -1958,6 +1958,7 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Without consent editing, mail, calls, the API and exports can be stopped | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
 | P2-CO-03 | Requests of a person: see, correct, hand over, delete, stop processing; lock; section on the record | Done. ADR 0042 lists what stays after an erasure | `compliance/compliance.int.test.ts`, `modules/compliance/compliance.test.tsx` |
 | P2-CO-04 | Health data: main switch, four restrictions, marks in the layout editor | Done. The restriction for other applications of the product has no effect: there is none | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts` |
+| P2-CO-05 | Field masking: fields, characters, profiles, exits, templates, eye with a note in the audit log | Done except columns of subforms. ADR 0053 lists every path and where a value can still be read | `server/masked-paths.int.test.ts`, `core/records/masked-fields.test.ts`, `field-masking-screen.test.tsx` |
 
 ## Phase 2 — Motivator
 
