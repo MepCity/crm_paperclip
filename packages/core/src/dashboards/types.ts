@@ -144,6 +144,20 @@ export interface DashboardComponentFilter {
 export const isFilterField = (field: FieldDefinition | undefined): boolean =>
   field !== undefined &&
   ["date", "datetime", "ownerlookup", "picklist", "boolean"].includes(field.dataType);
+/**
+ * What people who look at a dashboard may narrow all of it by. A component is narrowed when every
+ * number in it comes from the module; without a module, when all its modules have the fields.
+ */
+export interface DashboardWideFilter {
+  module: string | null;
+  fields: readonly string[];
+}
+/** The fields a filter without a module can offer: every module has them. */
+export const SHARED_FILTER_FIELDS = ["Created_Time", "Modified_Time", "Owner"] as const;
+/** Fields a whole dashboard can be narrowed by. */
+export const isWideFilterField = (field: FieldDefinition | undefined): boolean =>
+  isFilterField(field) || field?.dataType === "multiselectpicklist";
+export const MAX_WIDE_FILTER_FIELDS = 5;
 export const MAX_COMPONENT_CRITERIA = 10;
 export const MAX_FILTER_FIELDS = 2;
 export const COHORT_PERIODS = 10;
@@ -210,6 +224,8 @@ export interface DashboardInput {
   /** Replaces the period of every component while it is set. */
   period: DashboardPeriod | null;
   components: readonly DashboardComponent[];
+  /** Absent: the dashboard cannot be narrowed as a whole. */
+  filter?: DashboardWideFilter | undefined;
 }
 export interface Dashboard extends DashboardInput {
   id: string;
@@ -224,6 +240,8 @@ export interface DashboardUserState {
   dashboardId: string;
   favorite: boolean;
   isDefault: boolean;
+  /** Narrows the dashboard whenever this person opens it. */
+  filter?: Criteria;
 }
 
 export interface DashboardPort {
@@ -246,10 +264,18 @@ export interface DashboardPort {
     ctx: OrgContext,
     components: unknown,
   ): Promise<DefinitionResult<readonly DashboardComponent[]>>;
+  /** Checks what somebody wants to narrow a dashboard by against what its filter offers. */
+  validateFilter(
+    ctx: OrgContext,
+    filter: DashboardWideFilter,
+    criteria: unknown,
+  ): Promise<DefinitionResult<Criteria>>;
   states(ctx: OrgContext): Promise<DefinitionResult<readonly DashboardUserState[]>>;
   setFavorite(ctx: OrgContext, id: string, favorite: boolean): Promise<DefinitionResult<null>>;
   /** The dashboard this person sees first; false goes back to the ready-made one. */
   setDefault(ctx: OrgContext, id: string, isDefault: boolean): Promise<DefinitionResult<null>>;
+  /** Keeps a filter for this person only; null forgets it. */
+  setFilter(ctx: OrgContext, id: string, criteria: unknown): Promise<DefinitionResult<null>>;
 }
 
 /** Internal repository; composition must expose the authorized port, never this raw store. */
@@ -268,6 +294,6 @@ export interface DashboardRepository {
   setState(
     ctx: OrgContext,
     dashboardId: string,
-    change: { favorite: boolean } | { isDefault: boolean },
+    change: { favorite: boolean } | { isDefault: boolean } | { filter: Criteria | null },
   ): Promise<void>;
 }

@@ -2,6 +2,7 @@ import type {
   Dashboard,
   DashboardInput,
   DashboardRepository,
+  DashboardUserState,
 } from "../../core/src/dashboards/types";
 import type { OrgContext } from "../../core/src/tenancy/types";
 import type { TenantDatabase } from "./definitions";
@@ -22,6 +23,7 @@ function project(row: Record<string, unknown>): Dashboard {
     sharedRoles: row.shared_roles as string[],
     period: row.period as Dashboard["period"],
     components: row.components as Dashboard["components"],
+    ...(row.filter ? { filter: row.filter as NonNullable<Dashboard["filter"]> } : {}),
     revision: Number(row.revision),
     createdBy: String(row.created_by),
     updatedBy: String(row.updated_by),
@@ -38,6 +40,7 @@ const values = (input: DashboardInput) => [
   JSON.stringify(input.sharedRoles),
   input.period === null ? null : JSON.stringify(input.period),
   JSON.stringify(input.components),
+  input.filter ? JSON.stringify(input.filter) : null,
 ];
 
 /** Deleted dashboards keep their row. Every statement carries the organization besides RLS. */
@@ -88,7 +91,7 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
       run(ctx, async (tx) => {
         // A concurrent retry waits for the first insert and then reads its row.
         const inserted = await tx.query(
-          "insert into dashboards (organization_id,idempotency_key,name,description,folder,access,shared_users,shared_roles,period,components,created_by,updated_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11) on conflict (organization_id,idempotency_key) do nothing returning *",
+          "insert into dashboards (organization_id,idempotency_key,name,description,folder,access,shared_users,shared_roles,period,components,filter,created_by,updated_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12) on conflict (organization_id,idempotency_key) do nothing returning *",
           [ctx.orgId, key, ...values(input), ctx.userId],
         );
         const row = inserted.rows[0] ?? (await byKey(tx, ctx, key));
@@ -97,7 +100,7 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
     update: (ctx, input, revision) =>
       run(ctx, async (tx) => {
         const updated = await tx.query(
-          "update dashboards set name=$4,description=$5,folder=$6,access=$7,shared_users=$8,shared_roles=$9,period=$10,components=$11,updated_by=$12,updated_at=now(),revision=revision+1 where organization_id=$1 and id=$2 and revision=$3 and deleted_at is null returning *",
+          "update dashboards set name=$4,description=$5,folder=$6,access=$7,shared_users=$8,shared_roles=$9,period=$10,components=$11,filter=$12,updated_by=$13,updated_at=now(),revision=revision+1 where organization_id=$1 and id=$2 and revision=$3 and deleted_at is null returning *",
           [ctx.orgId, input.id, revision, ...values(input), ctx.userId],
         );
         if (updated.rows[0]) return project(updated.rows[0]);
@@ -119,19 +122,26 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
       run(ctx, async (tx) =>
         (
           await tx.query(
-            "select dashboard_id,favorite,is_default from dashboard_user_state where organization_id=$1 and user_id=$2",
+            "select dashboard_id,favorite,is_default,filter from dashboard_user_state where organization_id=$1 and user_id=$2",
             [ctx.orgId, ctx.userId],
           )
         ).rows.map((row) => ({
           dashboardId: String(row.dashboard_id),
           favorite: row.favorite === true,
           isDefault: row.is_default === true,
+          ...(row.filter
+            ? { filter: row.filter as NonNullable<DashboardUserState["filter"]> }
+            : {}),
         })),
       ),
     setState: (ctx, dashboardId, change) =>
       run(ctx, async (tx) => {
-        const column = "favorite" in change ? "favorite" : "is_default";
-        const value = "favorite" in change ? change.favorite : change.isDefault;
+        const [column, value] =
+          "favorite" in change
+            ? (["favorite", change.favorite] as const)
+            : "isDefault" in change
+              ? (["is_default", change.isDefault] as const)
+              : (["filter", change.filter && JSON.stringify(change.filter)] as const);
         if (column === "is_default" && value)
           await tx.query(
             "update dashboard_user_state set is_default=false where organization_id=$1 and user_id=$2 and is_default",
