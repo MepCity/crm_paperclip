@@ -18,7 +18,7 @@ seen, because no app is installed in the reference we can read and nothing was i
   snapshots carry the closed apps, so one place decides for administrators too.
 - While an app is closed, its pages answer "not found" and its modules, fields, settings, "+" entries
   and choices in reports, automation, search and portals are hidden. A saved rule or layout keeps
-  what it says about them.
+  what it says about them, and has no row in Settings meanwhile.
 - Removing an app closes it and deletes nothing; installing it again shows everything as it was
   (guess). Installing and removing are in the audit log.
 - Only administrators see "Ready to install" and "Manage Apps" (guess). A question comes before both
