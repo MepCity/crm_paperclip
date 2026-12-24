@@ -2,7 +2,7 @@
 
 import type { BlueprintRow, RecordChoice } from "@crm/core/blueprints";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -45,6 +45,9 @@ export function RecordFilters({
   const [mode, setMode] = useState<Mode>("include");
   const [found, setFound] = useState<{ records: RecordChoice[]; total: number } | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const asked = useRef(0);
+  /** Counted up to look again with the same choices. */
+  const [searched, setSearched] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ mode: Mode; count: number } | null>(null);
   const [result, setResult] = useState<BlueprintResult<unknown> | null>(null);
@@ -62,30 +65,51 @@ export function RecordFilters({
     return answer.ok ? answer.value : null;
   }
   const reset = () => {
+    asked.current += 1; // An answer still on its way belongs to an earlier choice.
     setFound(null);
     setDone(null);
     setChosen(new Set());
   };
   async function chooseModule(next: string) {
     setModule(next);
-    setBlueprintId("");
+    // The records of the module come at once, for its first blueprint.
+    setBlueprintId(usable.find((item) => item.module === next)?.id ?? "");
     setChoices(null);
     setCriteria(ALL);
+    setSearch("");
+    setResult(null);
     reset();
-    if (next) setChoices(await call(() => loadModuleChoices(orgSlug, next)));
+    if (!next) return;
+    const loaded = await loadModuleChoices(orgSlug, next).catch(() => null);
+    if (loaded?.ok) setChoices(loaded.value);
+    else setResult(loaded ?? { ok: false, message: t("common.error") });
   }
   async function look() {
-    reset();
+    const mine = asked.current;
     const answer = await call(() =>
       findBlueprintRecords(orgSlug, blueprintId, mode, conditionCriteria(criteria), search),
     );
-    if (answer) setFound(answer);
+    if (answer && mine === asked.current) {
+      setFound(answer);
+      setChosen(new Set());
+    }
   }
+  const ready = Boolean(blueprint) && (mode === "exclude" || Boolean(blueprint?.enabled));
+  const latest = useRef(look);
+  latest.current = look;
+  // Conditions are looked up with their own button: half a row would only be refused.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each changed choice asks again.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => void latest.current(), search ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [ready, blueprintId, mode, search, searched]);
   async function apply() {
     const count = await call(() => moveBlueprintRecords(orgSlug, blueprintId, mode, [...chosen]));
     if (count === null) return;
     reset();
     setDone({ mode, count });
+    setSearched((times) => times + 1);
     router.refresh();
   }
   const all = found !== null && found.records.length > 0 && chosen.size === found.records.length;
@@ -159,7 +183,10 @@ export function RecordFilters({
             type="search"
             className={controlClass}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              reset();
+            }}
           />
         </Labeled>
       </div>
@@ -172,18 +199,15 @@ export function RecordFilters({
           onChange={(next) => {
             setCriteria(next);
             reset();
+            if (next.all && !criteria.all) setSearched((times) => times + 1);
           }}
         />
       )}
-      <div className="flex flex-wrap gap-3">
-        <Button
-          variant="secondary"
-          isDisabled={busy || !blueprint || (mode === "include" && !blueprint.enabled)}
-          onPress={look}
-        >
+      {!criteria.all && (
+        <Button variant="secondary" isDisabled={busy || !ready} onPress={look}>
           {t("blueprints.findRecords")}
         </Button>
-      </div>
+      )}
       {mode === "include" && blueprint && !blueprint.enabled && (
         <p className="text-sm text-text-muted">{t("blueprints.includeOff")}</p>
       )}
@@ -234,13 +258,18 @@ export function RecordFilters({
               ))}
             </TableBody>
           </Table>
-          <Button isDisabled={busy || chosen.size === 0} onPress={apply}>
-            {t(mode === "include" ? "blueprints.includeChosen" : "blueprints.excludeChosen", {
-              count: chosen.size,
-            })}
-          </Button>
         </div>
       )}
+      <div className="flex flex-wrap gap-3">
+        <Button isDisabled={busy || chosen.size === 0} onPress={apply}>
+          {t(mode === "include" ? "blueprints.includeChosen" : "blueprints.excludeChosen", {
+            count: chosen.size,
+          })}
+        </Button>
+        <Button variant="secondary" isDisabled={!module} onPress={() => void chooseModule("")}>
+          {t("common.actions.cancel")}
+        </Button>
+      </div>
     </div>
   );
 }
