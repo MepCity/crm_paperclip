@@ -47,6 +47,8 @@ query instead.
   and the next activity of a series. A test keeps that list.
 - Writing a message is refused, and the job that sends one never runs. Mailboxes, their messages and
   credentials are never copied.
+- Nobody comes in from outside: a portal cannot be made and a web form cannot be published in a
+  sandbox, and an address of one that exists all the same leads nowhere.
 
 ### Data
 
@@ -72,6 +74,13 @@ values.
 Dependencies come from the content: a chosen item that names another changed item needs it. A deletion
 is refused while something in production still names the item. Records of a sandbox get ids from a
 range of their own, and an item that names one is refused: that record does not exist in production.
+So is an item that names something production has deleted since the copy was made.
+
+Web forms, portals, cadences, forecasts and the other definitions that are not carried can use a field
+or an option too. `outside-uses.ts` refuses to take one away while they do, as deleting it by hand does.
+
+A sandbox numbers its made modules behind a gap. Production gives out the lowest number never used, so
+the two do not meet after a module was deployed.
 
 ### Restrictions on data
 
