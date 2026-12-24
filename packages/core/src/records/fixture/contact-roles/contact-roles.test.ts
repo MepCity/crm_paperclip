@@ -95,7 +95,7 @@ describe("Contact_Roles helpers", () => {
   it("transfers rows to the master and drops conflicting deals", () => {
     const { ctx, store } = context([...rows(), row("r4", "d2", "c3")]);
     // master c3 already has d2; duplicates c1 (d1, d2) and c2 (d1)
-    transferContactRolesToMaster(["c1", "c2"], "c3", ctx);
+    transferContactRolesToMaster("Contact", ["c1", "c2"], "c3", ctx);
     const left = [...store.records.values()].map((r) => [
       r.id,
       (r.fields.Contact as { id: string }).id,

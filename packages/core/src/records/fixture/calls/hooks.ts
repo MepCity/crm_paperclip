@@ -7,6 +7,10 @@ export const callsHooks: FixtureModuleHooks = {
       ? []
       : ["Call_Duration"],
   applyRules(fields) {
+    // Overdue is what a scheduled call reads as once its time has passed. A form sends it back as
+    // it read it; kept as such, the call would stay overdue after it gets a later time.
+    if (fields.Outgoing_Call_Status === "Overdue" && fields.Call_Start_Time)
+      fields.Outgoing_Call_Status = "Scheduled";
     if (fields.Outgoing_Call_Status !== "Completed" && fields.Call_Type !== "Inbound") return;
     const duration = fields.Call_Duration;
     if (typeof duration !== "string" || !/^\d{2,}:[0-5]\d$/.test(duration))

@@ -4,8 +4,8 @@ import {
   buildLeadsTimelineSourceOptions,
   buildTimelineSubtabs,
 } from "../leads/leads-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition, RelatedListRailChromeDefinition } from "../types";
-import { buildDealsRecordMoreMenuGroups } from "./deals-record-more-options";
 import { normalizeDealsEventKind } from "./deals-timeline";
 
 type DetailRules = ModuleScreenDefinition["detail"];
@@ -18,7 +18,7 @@ export function dealsDetailTexts(
     headerCommands: [
       { id: "send-email", label: t("records.actions.sendEmail"), variant: "primary" },
     ],
-    moreOptions: (handlers) => buildDealsRecordMoreMenuGroups(handlers, t),
+    moreOptions: (handlers) => recordMoreMenu("Deals", handlers, t),
     relatedListRail: buildDealsRelatedListRail(t),
     timeline: {
       subtabs: buildTimelineSubtabs(t),
@@ -30,5 +30,11 @@ export function dealsDetailTexts(
 }
 
 export function buildDealsRelatedListRail(t: CrmTranslate): RelatedListRailChromeDefinition {
-  return { organizeAriaLabel: t("crm.moreOptions.organizeDealDetails") };
+  return {
+    organizeAriaLabel: t("crm.moreOptions.organizeDealDetails"),
+    linksGroup: {
+      title: t("metadata.relatedLists.links"),
+      addLink: { id: "add-link", label: t("metadata.relatedLists.addLink"), moduleKey: "M11" },
+    },
+  };
 }

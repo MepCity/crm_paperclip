@@ -8,6 +8,7 @@ import { APPOINTMENTS } from "@crm/core/records/booking";
 import { isMadeModule, MADE_NAME_FIELD } from "@crm/core/records/made-modules";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath } from "@/lib/crm-paths";
+import { RELATED_TO_PARENTS } from "@/lib/records/parent-activities";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 
 export type ActivityModule = "Tasks" | "Meetings" | "Calls" | "Appointments";
@@ -41,7 +42,7 @@ export const APPOINTMENT_ENTRY = {
 
 /**
  * Provisional rule (MEP-950): the reference Add New menu was never invoked. Leads and Contacts
- * fill Who; Accounts and Deals fill What (Related To); a Contact also fills its Account as What.
+ * fill Who; other records fill What (Related To); a Contact also fills its Account as What.
  */
 export function activityPrefillFields(
   parentModule: ModuleApiName,
@@ -58,19 +59,10 @@ export function activityPrefillFields(
         ...(account ? { What_Id: account } : {}),
       };
     }
-    case "Accounts":
-      return { What_Id: ref("Accounts", parent.id, f.Account_Name) };
-    case "Deals":
-      return { What_Id: ref("Deals", parent.id, f.Deal_Name) };
-    case "Campaigns":
-      return { What_Id: ref("Campaigns", parent.id, f.Campaign_Name) };
-    case "Quotes":
-    case "Invoices":
-      return { What_Id: ref(parentModule, parent.id, f.Subject) };
-    default:
-      return isMadeModule(parentModule)
-        ? { What_Id: ref(parentModule, parent.id, f[MADE_NAME_FIELD]) }
-        : {};
+    default: {
+      const name = isMadeModule(parentModule) ? MADE_NAME_FIELD : RELATED_TO_PARENTS[parentModule];
+      return name ? { What_Id: ref(parentModule, parent.id, f[name]) } : {};
+    }
   }
 }
 

@@ -11,7 +11,6 @@ import {
   moduleRecordPath,
   moduleTab,
 } from "@/lib/crm-paths";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
@@ -20,6 +19,7 @@ import {
 } from "../accounts/accounts-timeline";
 import { isLeadInlineEditable } from "../leads/leads-inline-edit";
 import { formatLeadsLastUpdateLabel } from "../leads/leads-last-update";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition, RelatedListDefinition } from "../types";
 import { buildInventoryDetailSections, inventoryBusinessCard } from "./detail-sections";
 import { buildInventoryFilterGroups } from "./filters";
@@ -88,6 +88,7 @@ export interface InventoryScreen {
   quickCreate?: ModuleScreenDefinition["list"]["quickCreate"];
   createDialog?: ModuleScreenDefinition["list"]["createDialog"];
   relatedLists: readonly RelatedListDefinition[];
+  merge?: ModuleScreenDefinition["merge"];
 }
 
 /** Everything the four stock modules have in common; the shared screens do the rest. */
@@ -163,6 +164,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
     },
     listCurrencyCode: CURRENCY,
     searchColumns: screen.searchColumns,
+    ...(screen.merge ? { merge: screen.merge } : {}),
     buildFilterGroups: filterGroups,
     form: { rules: { owner: "Owner", initialFocus: "Owner", ...screen.form } },
     detail: {
@@ -187,7 +189,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
         isLeadInlineEditable(field),
       lastUpdate: formatLeadsLastUpdateLabel,
       lastUpdatePlacement: "tab-row",
-      moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, singular),
+      moreOptions: (handlers) => recordMoreMenu(apiName, handlers),
       deleteTitle: `Delete ${singular}`,
       deleteMessage: `Are you sure you want to delete this ${singular}?`,
       relatedLists: screen.relatedLists,
@@ -202,25 +204,12 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
   };
 }
 
-/** The shared Print Preview and Edit buttons of a document. */
-export const documentCommands = ({
+/** The Edit button of a header that also has buttons of its own. */
+export const editCommand = ({
   editHref,
-  printHref,
-}: Pick<Parameters<HeaderCommands>[1], "editHref" | "printHref">): ReturnType<HeaderCommands> => [
-  ...(printHref
-    ? [
-        {
-          id: "print-preview",
-          label: english.records.actions.printPreview,
-          variant: "secondary" as const,
-          href: printHref,
-        },
-      ]
-    : []),
-  {
-    id: "edit",
-    label: english.common.actions.edit,
-    variant: "secondary" as const,
-    href: editHref,
-  },
-];
+}: Pick<Parameters<HeaderCommands>[1], "editHref">): ReturnType<HeaderCommands>[number] => ({
+  id: "edit",
+  label: english.common.actions.edit,
+  variant: "secondary" as const,
+  href: editHref,
+});

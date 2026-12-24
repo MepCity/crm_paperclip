@@ -120,16 +120,10 @@ test("related lists follow the reference order", () => {
   expect(open?.upperControls?.map((control) => control.id)).toEqual(["add-new"]);
 });
 
-test("header commands include print preview and edit", () => {
-  const record: RecordData = { id: "inv1", fields: { Subject: "Invoice 1" } };
-  const commands = invoicesScreenDefinition.detail.buildHeaderCommands?.(record, {
-    editHref: "/crm/test/tab/Invoices/inv1/edit",
-    printHref: "/crm/test/tab/Invoices/inv1/print",
-    navigate: () => {},
-    confirm: () => {},
-    save: async () => {},
-  });
-
-  expect(commands).toBeDefined();
-  expect(commands?.map((c) => c.id)).toEqual(["print-preview", "edit"]);
+test("the header has the shared Edit button only; printing is in the menu", () => {
+  expect(invoicesScreenDefinition.detail.buildHeaderCommands).toBeUndefined();
+  const rows = invoicesScreenDefinition.detail
+    .moreOptions({ onClone: () => {}, onDelete: () => {}, onPrintPreview: () => {} })
+    .flatMap((group) => group.items);
+  expect(rows.find(({ id }) => id === "print-preview")?.onAction).toBeDefined();
 });

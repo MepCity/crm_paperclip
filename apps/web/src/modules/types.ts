@@ -26,6 +26,10 @@ export type RelatedListControlType = "button" | "split-button" | "select" | "ico
 export interface ModuleMergeDefinition {
   criterionFields: readonly string[];
   matchingColumns: readonly string[];
+  /** Fields that always keep the value of the master record; the page offers no choice. */
+  fixedFields?: readonly string[];
+  /** Only records in an open stage can be merged. */
+  openStagesOnly?: boolean;
 }
 
 export interface RelatedListControlDefinition {
@@ -73,7 +77,6 @@ export interface RelatedListRailLinksGroupDefinition {
 
 export interface RelatedListRailChromeDefinition {
   organizeAriaLabel: string;
-  /** Omitted on Deals detail (Add Link is not painted in the reference viewport). */
   linksGroup?: RelatedListRailLinksGroupDefinition;
 }
 
@@ -82,6 +85,8 @@ export interface RelatedListBodyContext {
   module?: ModuleApiName;
   orgSlug: string;
   recordPath: (module: ModuleApiName, recordId: RecordId) => string;
+  /** Opens another page, such as the form of a new record of the list. */
+  navigate?: (path: string) => void;
 }
 
 export interface RelatedListDefinition {
@@ -260,7 +265,6 @@ export interface ModuleScreenDefinition {
       record: RecordData,
       actions: {
         editHref: string;
-        printHref?: string;
         orgSlug?: string;
         save: (input: RecordInput) => Promise<void>;
         navigate: (href: string) => void;

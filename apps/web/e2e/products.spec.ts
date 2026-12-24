@@ -215,8 +215,9 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   expect(cards).toContain("attachments");
   expect(cards).toContain("open-activities");
   expect(cards).toContain("closed-activities");
-  expect(cards).toContain("quotes");
-  expect(cards).toContain("invoices");
+  expect(cards).toContain("price_books");
+  // The reference has no list of quotes, orders or invoices on a product.
+  for (const id of ["quotes", "sales-orders", "invoices"]) expect(cards).not.toContain(id);
 
   // Empty Notes is the composer alone, as captured; Attachments has an empty message
   const notesCard = page.locator("#related-list-notes");
@@ -228,13 +229,6 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   const attachmentsCard = page.locator("#related-list-attachments");
   await expect(attachmentsCard).toBeVisible();
   await expect(attachmentsCard.getByText("No Attachment")).toBeVisible();
-
-  // Seeded Quotes & Invoices related cards for Product 001
-  const quotesCard = page.locator("#related-list-quotes");
-  await expect(quotesCard).toBeVisible();
-
-  const invoicesCard = page.locator("#related-list-invoices");
-  await expect(invoicesCard).toBeVisible();
 
   // Timeline tab
   const frame = page.locator("[data-record-frame]");

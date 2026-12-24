@@ -31,7 +31,8 @@
     "addCriterion": "Ölçüt ekle",
     "selectedCount": "{count, plural, one {# kayıt seçildi} other {# kayıt seçildi}}",
     "previousPage": "Önceki sayfa",
-    "nextPage": "Sonraki sayfa"
+    "nextPage": "Sonraki sayfa",
+    "closedRecord": "Yalnız açık satış fırsatları birleştirilebilir. Bu satış fırsatı kapanmış."
   },
   "dedup": {
     "title": "{plural} Tekrarlananları Bul ve Düzelt",
