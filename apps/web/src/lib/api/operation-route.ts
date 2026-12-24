@@ -1,7 +1,7 @@
 import { listFormerMembers, listMembers } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { viewUserStates } from "@crm/core/records/view-states";
+import { pickableUserIds } from "@/lib/access/pickable-users";
 import { getAttribution } from "@/lib/ads";
 import { assignOwner } from "@/lib/automation";
 import { getCustomizationService } from "@/lib/customization";
@@ -24,15 +24,7 @@ export function operationRoute(operation: Operation) {
           records: getPageRecords(input.ctx),
           members: () => listMembers(input.ctx),
           formerMembers: () => listFormerMembers(input.ctx),
-          pickableUserIds: async () => {
-            const snapshot = await getAccessSnapshot(input.ctx);
-            if (
-              snapshot.profileKind === "administrator" ||
-              !snapshot.permissions.tools.onlyListSubordinates
-            )
-              return null;
-            return new Set([snapshot.userId, ...snapshot.subordinateUserIds]);
-          },
+          pickableUserIds: () => pickableUserIds(input.ctx),
           assignOwner: (module, ruleId, fields) => assignOwner(input.ctx, module, ruleId, fields),
           viewStates: {
             list: (module) => viewUserStates.list(input.ctx, module),
