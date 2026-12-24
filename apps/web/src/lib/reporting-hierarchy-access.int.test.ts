@@ -265,7 +265,7 @@ describe("a record in both hierarchies", () => {
         ...{ Last_Name: "Mate", Account_Name: { module: "Accounts", id: account } },
       } as never)
     ).id;
-    const share = async (by: Person) => {
+    const share = async (by: Person, level: "read" | "read_write" = "read") => {
       const { share: before } = await getRecordService(by.ctx).sharing.info("Accounts", account);
       return shareRecord(
         by.ctx,
@@ -273,7 +273,7 @@ describe("a record in both hierarchies", () => {
         account,
         {
           ...{ type: "private", revision: before?.revision ?? null },
-          members: [{ kind: "user", id: peer.ctx.userId, level: "read", related: true }],
+          members: [{ kind: "user", id: peer.ctx.userId, level, related: true }],
         },
         false,
       );
@@ -298,7 +298,9 @@ describe("a record in both hierarchies", () => {
       [true, true],
     ]);
     expect(await allowed(share(above))).toBe(false);
-    await share(lead);
+    // An entry that is saved as it was stays that of the first sharer (ADR 0054); a new one is the
+    // manager's.
+    await share(lead, "read_write");
     expect(await sees(peer)).toEqual([true, true]);
     // What somebody got by hand does not climb to their manager.
     await reports("peer", "aside");

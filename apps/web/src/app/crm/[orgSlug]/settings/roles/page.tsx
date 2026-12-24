@@ -23,7 +23,9 @@ export default async function RolesPage({ params }: { params: Promise<{ orgSlug:
       <AccessPage orgSlug={orgSlug}>
         <TabbedSettingsPage set="roles" orgSlug={orgSlug}>
           {hierarchy?.kind === "reporting" && (
-            <Alert variant="info">{t("access.roles.reporting")}</Alert>
+            <div className="mb-4">
+              <Alert variant="info">{t("access.roles.reporting")}</Alert>
+            </div>
           )}
           <RolesScreen orgSlug={orgSlug} orgName={org.orgName} />
         </TabbedSettingsPage>

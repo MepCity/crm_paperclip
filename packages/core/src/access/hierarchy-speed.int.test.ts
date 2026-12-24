@@ -3,6 +3,7 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { getDb } from "../database";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
@@ -48,7 +49,7 @@ const timed = async <T>(work: () => Promise<T> | T): Promise<[T, number]> => {
 it("answers for 1,000 people in 8 levels and 50,000 records", { timeout: 180_000 }, async () => {
   const { ctx } = await createTestOrganization();
   const manager = (await listRoles(ctx)).find(({ name }) => name === "Manager")?.id;
-  const { rows } = await db.execute(sql`
+  const { rows } = await getDb().execute(sql`
     INSERT INTO users (name, email)
     SELECT 'Person ' || n, 'speed-' || ${ctx.orgId}::text || '-' || n || '@example.test'
     FROM generate_series(1, 1000) n RETURNING id`);

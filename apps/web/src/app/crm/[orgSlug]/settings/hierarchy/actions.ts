@@ -8,6 +8,7 @@ import {
   setMemberAccess,
 } from "@crm/core/access";
 import { revalidatePath } from "next/cache";
+import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
@@ -40,7 +41,7 @@ export async function saveHierarchyAction(
       area: "hierarchy",
       action: "updated",
       targetId: input.kind,
-      targetName: input.kind === "reporting" ? "Reporting Hierarchy" : "Role Hierarchy",
+      targetName: (await getUiTranslations())(`settings.hierarchy.${input.kind}`),
     });
   } catch (error) {
     return actionErrorState(error);

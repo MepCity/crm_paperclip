@@ -115,7 +115,7 @@ describe("the preference", () => {
   it("is for administrators", async () => {
     const { people, ctx } = await setup();
     const member = people.boss.ctx;
-    expect(await answer(getHierarchyPreference(member))).toBe("permission_denied");
+    expect(await answer(getHierarchyPreference(member))).toBe("forbidden");
     expect(await answer(previewHierarchy(member, REPORTING))).not.toBe("allowed");
     expect(await answer(saveHierarchy(member, REPORTING, 1))).not.toBe("allowed");
     expect((await getHierarchyPreference(ctx)).kind).toBe("roles");
@@ -127,7 +127,7 @@ describe("managers", () => {
     const { ctx, id, reports } = await setup();
     const other = await createTestOrganization();
     const refused = async (work: Promise<unknown>) =>
-      expect(work).rejects.toMatchObject({ code: "validation_failed" });
+      expect(work).rejects.toMatchObject({ code: "validation" });
     await refused(reports(id("side"), id("one")));
     await refused(reports(id("one"), id("one")));
     await refused(reports(id("one"), other.ctx.userId));
@@ -163,9 +163,7 @@ describe("managers", () => {
     await setMemberAccess(ctx, { userId: id("side"), profileId });
     const delegate = async () => requireOrgContext(people.side.headers, ctx.orgSlug);
     // While roles decide nothing would show what the line gives later.
-    expect(await answer(reports(id("one"), id("side"), await delegate()))).toBe(
-      "permission_denied",
-    );
+    expect(await answer(reports(id("one"), id("side"), await delegate()))).toBe("forbidden");
     await choose(ctx, REPORTING);
     expect(await answer(reports(id("one"), id("side"), await delegate()))).toBe("allowed");
     // Somebody else's people, and oneself.
@@ -182,7 +180,7 @@ describe("managers", () => {
     expect((await managers(ctx)).get(id("one"))).toBe(id("side"));
     await expect(
       removeMember(ctx, { userId: id("side"), reportsTo: id("side") }),
-    ).rejects.toMatchObject({ code: "validation_failed" });
+    ).rejects.toMatchObject({ code: "validation" });
     await removeMember(ctx, { userId: id("side") });
     expect((await managers(ctx)).get(id("one"))).toBeNull();
     // An account that is deleted takes the same way out in the database.
