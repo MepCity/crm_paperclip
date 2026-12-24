@@ -1916,6 +1916,7 @@ export function createFixtureRecordService(
     deletions: state.deletions,
     kanban: state.kanban,
     customization: state.customization,
+    globalSets: state.globalSets,
     made: state.made,
     views: state.views,
     currencies: state.currencies,

@@ -36,6 +36,10 @@ import type { ModuleSummary } from "./port";
 import { RenameModuleDialog } from "./rename-module-dialog";
 
 const tabs = ["Modules", "Web Tabs", "Global Sets", "Deal Management"];
+const TAB_PAGES: Readonly<Record<string, string>> = {
+  "Web Tabs": "web-tabs",
+  "Global Sets": "global-sets",
+};
 const heads = [
   "Displayed In Tabs As",
   "Module Name",
@@ -103,12 +107,12 @@ export function SettingsModulesScreen({
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-modules>
       <div role="tablist" className="flex gap-8 border-b border-border px-6">
         {tabs.map((tab, i) =>
-          tab === "Web Tabs" ? (
+          TAB_PAGES[tab] ? (
             <Link
               key={tab}
               role="tab"
               aria-selected={false}
-              href={`/crm/${orgSlug}/settings/web-tabs`}
+              href={`/crm/${orgSlug}/settings/${TAB_PAGES[tab]}`}
               className="py-4 text-md text-text-muted hover:text-text"
             >
               {copy(tab)}

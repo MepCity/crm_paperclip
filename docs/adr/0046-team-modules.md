@@ -61,6 +61,10 @@ the data of the organization adds nothing there: only those who administer the m
 or undo what others made, and nobody does after leaving the module.
 
 The compliance overview counts and lists the people of a team module for its administrators only.
+A global set does not tell others that a team module uses it, but values the module still needs
+stay in it. The module's administrators choose the set of a field; making one is a right of the
+organization.
+
 Erasing a person still reaches every module, as the law asks; whoever erases without administering
 the team module sees the ids of its records instead of their names.
 

@@ -362,7 +362,11 @@
       "wizard": "Sihirbazlar",
       "canvas": "Canvas tasarımları",
       "component": "Arayüz bileşenleri",
-      "emailTemplate": "E-posta şablonları"
+      "emailTemplate": "E-posta şablonları",
+      "territory": "Bölgeler",
+      "locking": "Kayıt kilitleme kuralları",
+      "segmentation": "Segmentasyonlar",
+      "cpqRule": "Fiyat ve ürün kuralları"
     },
     "deleteConfirm": "Alanı Sil",
     "deleted": "Silinen Alanlar",
@@ -459,7 +463,18 @@
     "maxImages": "Bir kayıttaki en çok görsel",
     "maxFiles": "Bir kayıttaki en çok dosya",
     "imageRules": "JPG, PNG ya da GIF; her biri en fazla 20 MB.",
-    "fileRules": "Her biri en fazla 20 MB."
+    "fileRules": "Her biri en fazla 20 MB.",
+    "globalSet": {
+      "source": "Değerlerin kaynağı",
+      "ownValues": "Bu alanın kendi değerleri",
+      "setValues": "Değerler genel ayardan gelir ve orada değiştirilir: {values}",
+      "setValuesMore": "Değerler genel ayardan gelir ve orada değiştirilir: {values} ve {count} değer daha",
+      "saveAsSet": "Genel ayar olarak kaydet",
+      "setName": "Genel ayarın adı",
+      "setAfterSave": "Önce seçeneklerdeki değişiklikleri kaydedin veya geri alın.",
+      "mapTitle": "Kayıtlarda genel ayarda olmayan değerler var. Yerlerine ne geçeceğini seçin.",
+      "mapLoading": "Kayıtlardaki değerlere bakılıyor…"
+    }
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",
@@ -962,5 +977,143 @@
     }
   },
   "moduleStatus": "{name} durumu",
-  "layoutStatus": "{name} yerleşimi durumu"
+  "layoutStatus": "{name} yerleşimi durumu",
+  "globalSets": {
+    "title": "Genel Ayarlar",
+    "intro": "Genel ayarlar, birden çok modülün seçim listelerinin ortak kullanabildiği değer listeleridir.",
+    "create": "Genel Ayar Oluştur",
+    "edit": "{name} ayarını düzenle",
+    "search": "Genel ayarlarda ara",
+    "empty": "Henüz genel ayar yok.",
+    "noMatch": "Aramanızla eşleşen genel ayar yok.",
+    "name": "Genel Ayar Adı",
+    "usedIn": "Kullanan Modüller",
+    "createdBy": "Oluşturan",
+    "modifiedBy": "Değiştiren",
+    "actions": "İşlemler",
+    "by": "{name}, {time}",
+    "notUsed": "Kullanılmıyor",
+    "names": {
+      "Source__s": "Kaynak",
+      "Industry__s": "Sektör",
+      "Country__s": "Ülkeler ve Eyaletler Listesi"
+    },
+    "editSet": "{name} ayarını düzenle",
+    "deleteSet": "{name} ayarını sil",
+    "inUse": "Alanların kullandığı bir genel ayar silinemez.",
+    "deleteTitle": "{name} silinsin mi?",
+    "deleteMessage": "Liste, kullanılmayan değerleriyle birlikte silinir. Bu işlem geri alınamaz.",
+    "deleteConfirm": "Genel Ayarı Sil",
+    "description": "Açıklama",
+    "values": "Genel Ayar Değerleri",
+    "count": "{count} değer",
+    "value": "Seçenek {number}",
+    "add": "Değer ekle",
+    "options": "Değer ayarları",
+    "drag": "{name} değerinin sırasını değiştirmek için sürükleyin",
+    "remove": "{name} değerini kaldır",
+    "enlarge": "Büyüt",
+    "shrink": "Küçült",
+    "unused": "Kullanılmayan Değerleri Görüntüle",
+    "unusedHelp": "Bu değerler artık sunulmuyor. Geri eklediğiniz değer, kayıtlar için eskisiyle aynı değerdir.",
+    "noUnused": "Kullanılmayan değer yok.",
+    "restore": "{name} değerini geri ekle",
+    "restoreShort": "Geri ekle",
+    "purge": "{name} değerini kalıcı olarak sil",
+    "purgeShort": "Kalıcı olarak sil",
+    "restoreAll": "Tümünü geri ekle",
+    "predefined": "Önceden Tanımlanmış Seçenekleri Ekle",
+    "predefinedList": "Liste",
+    "predefinedAdd": "Seçenekleri ekle",
+    "bulk": "Toplu Seçenek Ekle",
+    "bulkHelp": "Her seçeneği ayrı bir satıra yazın.",
+    "bulkAdd": "Seçenekleri ekle",
+    "added": "{count} seçenek eklendi.",
+    "skipped": "{count} seçenek eklendi, {skipped} seçenek zaten listede.",
+    "order": "Sıralama tercihi",
+    "entered": "Girilen sıra",
+    "alphabetical": "Alfabetik sıra",
+    "orderHelp": "Sıra; listelerde, filtrelerde, kanban görünümünde, raporlarda ve panolarda da geçerlidir.",
+    "colors": "Seçenekler için renk kullan",
+    "countries": "Ülkeler",
+    "states": "Eyaletler",
+    "which": "Gösterilen değerler",
+    "find": "Değer ara",
+    "more": "{count} değer daha var. Ulaşmak için arayın.",
+    "replaceTitle": "Kullanılan değerler",
+    "replaceMessage": "Kaldırdığınız değerler kayıtlarda kullanılıyor. Yerlerine geçecek değeri seçin.",
+    "replaceFor": "{name} yerine",
+    "records": "{count} kayıt",
+    "choose": "Değer seçin",
+    "blocked": "Bu değerler aşağıdaki yerlerde kullanılıyor. Önce oralarda değiştirin.",
+    "loading": "Yükleniyor…",
+    "close": "Kapat",
+    "save": "Kaydet",
+    "errors": {
+      "name": "Genel ayar için bir ad girin.",
+      "empty": "En az bir değer ekleyin.",
+      "valueEmpty": "Her değere bir ad verin.",
+      "valueRepeated": "\"{name}\" değeri listede birden fazla kez var.",
+      "replace": "Her biri için bir değer seçin.",
+      "load": "Genel ayar yüklenemedi."
+    },
+    "predefinedLists": {
+      "days": {
+        "name": "Haftanın günleri",
+        "values": "Pazartesi\nSalı\nÇarşamba\nPerşembe\nCuma\nCumartesi\nPazar"
+      },
+      "months": {
+        "name": "Aylar",
+        "values": "Ocak\nŞubat\nMart\nNisan\nMayıs\nHaziran\nTemmuz\nAğustos\nEylül\nEkim\nKasım\nAralık"
+      },
+      "quarters": {
+        "name": "Çeyrekler",
+        "values": "1. çeyrek\n2. çeyrek\n3. çeyrek\n4. çeyrek"
+      },
+      "gender": {
+        "name": "Cinsiyet",
+        "values": "Kadın\nErkek\nDiğer\nBelirtmek istemiyor"
+      },
+      "marital": {
+        "name": "Medeni durum",
+        "values": "Bekâr\nEvli\nBoşanmış\nDul"
+      },
+      "education": {
+        "name": "Eğitim durumu",
+        "values": "İlkokul\nOrtaokul\nLise\nÖn lisans\nLisans\nYüksek lisans\nDoktora"
+      },
+      "employment": {
+        "name": "Çalışma durumu",
+        "values": "Tam zamanlı\nYarı zamanlı\nSerbest çalışan\nÖğrenci\nEmekli\nÇalışmıyor"
+      },
+      "age": {
+        "name": "Yaş aralıkları",
+        "values": "18 yaş altı\n18–24\n25–34\n35–44\n45–54\n55–64\n65 yaş ve üstü"
+      },
+      "satisfaction": {
+        "name": "Memnuniyet",
+        "values": "Çok memnun\nMemnun\nNe memnun ne değil\nMemnun değil\nHiç memnun değil"
+      },
+      "agreement": {
+        "name": "Katılma derecesi",
+        "values": "Kesinlikle katılıyorum\nKatılıyorum\nKararsızım\nKatılmıyorum\nKesinlikle katılmıyorum"
+      },
+      "frequency": {
+        "name": "Sıklık",
+        "values": "Her gün\nHer hafta\nHer ay\nHer yıl\nHiç"
+      },
+      "priority": {
+        "name": "Öncelik",
+        "values": "Yüksek\nOrta\nDüşük"
+      },
+      "sizes": {
+        "name": "Bedenler",
+        "values": "Çok Küçük\nKüçük\nOrta\nBüyük\nÇok Büyük"
+      },
+      "payment": {
+        "name": "Ödeme yöntemleri",
+        "values": "Nakit\nKredi kartı\nHavale/EFT\nÇek\nSenet"
+      }
+    }
+  }
 }

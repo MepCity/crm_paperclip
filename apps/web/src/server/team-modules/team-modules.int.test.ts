@@ -32,7 +32,7 @@ import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getTransferService } from "@/lib/api/transfer-route";
 import { getAutomationRules } from "@/lib/automation";
-import { getCustomizationService } from "@/lib/customization";
+import { getCustomizationService, getGlobalSetService } from "@/lib/customization";
 import { runComponents } from "@/lib/dashboards/dashboards";
 import { runReportInput } from "@/lib/definitions/reports";
 import { runHomeComponents } from "@/lib/home-components";
@@ -607,6 +607,36 @@ describe("the ways to a record of a team module", () => {
     for (const who of ["manager", "participant", "neighbour", "outsider"])
       expect(await counted(who)).toEqual(["Leads"]);
     await saveComplianceSettings(org.ctx, off, revision + 1);
+  });
+
+  it("tells nobody else that it uses a global set, but keeps its values there", async () => {
+    const values = [{ label: "Red" }, { label: "Blue" }];
+    const id = await getGlobalSetService(org.ctx).create({ name: "Shades", values });
+    const { ctx } = actor("administrator");
+    await addTestFields(ctx, module, [
+      { ...fieldBase, label: "Shade", apiName: "Shade", dataType: "picklist", globalSet: id },
+    ]);
+    const { fields } = await getRecordService(ctx).getModuleProjection(module);
+    const field = fields.find(({ apiName }) => apiName === "Shade")?.id ?? "";
+    await getRecordService(ctx).update(module, ids.administrator, { Shade: "Red" });
+    const sets = (who: string) => getGlobalSetService(actor(who).ctx);
+    expect((await sets("administrator").read(id)).usedIn).toHaveLength(1);
+    for (const who of ["manager", "outsider"]) {
+      const { usedIn, revision } = await sets(who).read(id);
+      expect(usedIn).toEqual([]);
+      expect(JSON.stringify(await sets(who).list())).not.toContain("Leaves");
+      expect((await sets(who).impact(id, ["Red"]))[0]?.records).toBe(0);
+      const blue = { name: "Shades", values: [{ value: "Blue", label: "Blue" }] };
+      const refusal = { fieldErrorTexts: { values: [{ key: "globalSetTeam" }] } };
+      await expect(sets(who).save(id, revision, blue)).rejects.toMatchObject(refusal);
+      await expect(sets(who).remove(id)).rejects.toMatchObject({
+        fieldErrorTexts: { globalSet: [{ key: "globalSetTeam" }] },
+      });
+      await expect(sets(who).joinImpact(module, field, id)).rejects.toBeTruthy();
+      await expect(
+        sets(who).createFromField(module, field, "v1:1", { name: "Mine" }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    }
   });
 
   it("does not let a right to automate reach inside", async () => {
