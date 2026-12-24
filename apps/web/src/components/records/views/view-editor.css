@@ -150,6 +150,12 @@
   background: var(--color-surface);
 }
 
+/* A long name among the choices must not push a control out of its card. */
+.view-editor-card select,
+.view-editor-card input {
+  max-width: 100%;
+}
+
 @media (max-width: 40rem) {
   .custom-view-columns-container {
     grid-template-columns: 1fr;

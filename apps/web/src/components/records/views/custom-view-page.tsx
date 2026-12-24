@@ -1,5 +1,6 @@
 "use client";
 
+import { NotFoundError } from "@crm/core/errors";
 import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
@@ -34,8 +35,10 @@ export function CustomViewPage({
   // A new view starts from the columns of the view on screen (N8).
   const start = useView(module, viewId ? "" : (last?.id ?? ""));
   const [ownColumns, setOwnColumns] = usePreference(`list.columns.${viewId}`, "");
-  if (stored.isError) return <NotFoundMessage />;
+  if (stored.error instanceof NotFoundError) return <NotFoundMessage />;
+  if (stored.isError) throw stored.error;
   if (metadata.isError) throw metadata.error;
+  if (query.isError) throw query.error;
   if (
     !metadata.data ||
     !query.data ||
