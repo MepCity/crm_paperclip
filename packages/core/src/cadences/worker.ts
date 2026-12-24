@@ -18,7 +18,7 @@ import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
 import { listedAccess } from "../records/deal-team";
-import { isRestricted } from "../records/restrictions";
+import { isOptedOut, isRestricted } from "../records/restrictions";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { callToMake, computeDueAt, dueDateAfter } from "./delays";
@@ -455,7 +455,7 @@ export async function executeCadenceStep(
           outcomeReason = "actor_lost_access";
         } else if (isRestricted(err)) {
           outcome = "skipped";
-          outcomeReason = "processing_stopped";
+          outcomeReason = isOptedOut(err) ? "opted_out" : "processing_stopped";
         } else {
           throw err;
         }

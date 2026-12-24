@@ -150,6 +150,15 @@ export const mailboxTableContracts: readonly TableContract[] = [
   "mail_outbox",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** Unsubscribe links, addresses that want no mail, and mail to many records (ADR 0051). */
+export const massMailTableContracts: readonly TableContract[] = [
+  "unsubscribe_links",
+  "mail_opt_outs",
+  "mass_mails",
+  "mass_mail_recipients",
+  "mass_mail_days",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -477,6 +486,7 @@ export async function assertRuntimeCatalog(
     ...mailContentTableContracts,
     ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
+    ...massMailTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];

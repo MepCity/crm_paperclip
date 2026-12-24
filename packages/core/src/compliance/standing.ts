@@ -1,10 +1,15 @@
 import { sql } from "drizzle-orm";
 import { isoOrNull, rowsOf } from "../approvals/shared";
 import { errorText, RecordLockedError, ValidationError } from "../errors";
+import { optedOutAddresses } from "../mail/opt-out";
 import type { RecordData } from "../records/contract";
 import { peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
 import { isJsonObject } from "../records/json";
-import { PROCESSING_STOPPED, type RecordRestrictions } from "../records/restrictions";
+import {
+  MAIL_OPTED_OUT,
+  PROCESSING_STOPPED,
+  type RecordRestrictions,
+} from "../records/restrictions";
 import { sameValue } from "../records/same-value";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -189,9 +194,13 @@ export const processingRestrictions: RecordRestrictions = {
   },
   async assertMail({ orgId }, recipients) {
     const all = Object.values(recipients).flat();
-    const closed = new Set(await addressesWithoutMail(systemOrgContext(orgId), all));
+    const ctx = systemOrgContext(orgId);
+    const stopped = new Set(await addressesWithoutMail(ctx, all));
+    const closed = stopped.size ? stopped : new Set(await optedOutAddresses(ctx, all));
     if (!closed.size) return;
-    const text = errorText("mailStopped", "The compliance settings allow no mail to this person.");
+    const text = stopped.size
+      ? errorText("mailStopped", "The compliance settings allow no mail to this person.")
+      : errorText(MAIL_OPTED_OUT, "This person has unsubscribed from e-mails.");
     throw new ValidationError(
       Object.fromEntries(
         Object.entries(recipients).flatMap(([field, addresses]) =>

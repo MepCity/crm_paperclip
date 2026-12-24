@@ -82,6 +82,14 @@ const config: NextConfig = {
         ],
       },
       {
+        // The address of the page is the key to it.
+        source: "/unsubscribe/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+      {
         source: "/portal/:path*",
         headers: [
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

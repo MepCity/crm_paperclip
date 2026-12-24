@@ -450,6 +450,7 @@
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
       "inventory_templates": "Envanter Şablonları",
+      "unsubscribe_links": "Abonelikten Çıkma Bağlantıları",
       "webforms": "Web Formları",
       "auto_response_rules": "Otomatik Yanıt Kuralları",
       "portals": "Portallar",
@@ -518,6 +519,7 @@
   },
   "systemActors": {
     "recurrence": "Yinelenen etkinlik",
-    "threshold": "Atama eşiği"
+    "threshold": "Atama eşiği",
+    "unsubscribe": "Abonelikten çıkma bağlantısı"
   }
 }

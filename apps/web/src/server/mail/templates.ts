@@ -2,9 +2,20 @@ import { listMembers, type OrgContext, userNameMap } from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
-import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
+import {
+  EmailTemplateStore,
+  emailBodySchema,
+  emailTemplateModuleSchema,
+  isEmailTemplateModule,
+} from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
-import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
+import {
+  type MergeValues,
+  mergeHtml,
+  mergeLine,
+  UNSUBSCRIBE,
+  usedMergeFields,
+} from "@crm/core/mail/merge";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -43,7 +54,7 @@ export const isMergeField = (field: FieldDefinition) =>
   !NOT_TEXT.has(field.dataType);
 
 export async function listMergeFields(ctx: OrgContext, module: string) {
-  if (!(EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module)) throw new NotFoundError();
+  if (!isEmailTemplateModule(module)) throw new NotFoundError();
   const [metadata, variables] = await Promise.all([
     getRecordService(ctx).getModule(module),
     templateVariables(ctx),
@@ -200,6 +211,8 @@ async function mergeValues(
     values: (source, field) => {
       if (source === SENDER) return sender[field] ?? "";
       if (source === VARIABLES) return variables.get(field) ?? "";
+      // Its address belongs to one recipient and is written when the message is sent.
+      if (source === UNSUBSCRIBE) return undefined;
       if (recordId === null) return undefined;
       return source === module ? (texts.get(field) ?? "") : "";
     },
@@ -217,24 +230,31 @@ export async function renderTemplate(
   if (target && target.module !== template.module) {
     throw new ValidationError({ module: ["This template belongs to another module."] });
   }
-  const { values } = await mergeValues(
-    ctx,
-    template.module,
-    target?.recordId ?? null,
-    `${template.subject}\n${template.bodyHtml}`,
-  );
+  const filled = await fillTemplate(ctx, template, target?.recordId ?? null);
   await store.markUsed(id);
   return {
     // The body is ready to edit; its files join the draft when the message is written.
     hasFiles: template.attachments.length > 0 || emailImageIds(template.bodyHtml).length > 0,
-    subject: mergeLine(template.subject, values),
+    ...filled,
+  };
+}
+
+/** The subject and body of a template with the values of one record of its module. */
+export async function fillTemplate(
+  ctx: OrgContext,
+  { module, subject, bodyHtml }: { module: string; subject: string; bodyHtml: string },
+  recordId: string | null,
+): Promise<{ subject: string; bodyHtml: string }> {
+  const { values } = await mergeValues(ctx, module, recordId, `${subject}\n${bodyHtml}`);
+  return {
+    subject: mergeLine(subject, values),
     // Cleaned again: a value may have become part of a link address.
-    bodyHtml: sanitizeEmailHtml(mergeHtml(template.bodyHtml, values)),
+    bodyHtml: sanitizeEmailHtml(mergeHtml(bodyHtml, values)),
   };
 }
 
 const previewSchema = z.object({
-  module: z.enum(EMAIL_TEMPLATE_MODULES),
+  module: emailTemplateModuleSchema,
   subject: z.string().max(998),
   bodyHtml: emailBodySchema,
   recordId: z.string().min(1).max(100).nullable().default(null),

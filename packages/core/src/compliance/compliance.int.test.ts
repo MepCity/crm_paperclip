@@ -610,7 +610,28 @@ describe("erasing a person", () => {
         VALUES (${ctx.orgId}, 'file', 'linked', 1, 'a.txt', 1, 'text/plain', 'stored', 'x', ${blob})`,
     );
 
+    await rows(
+      ctx,
+      sql`WITH m AS (INSERT INTO mass_mails (organization_id, module, template_name, mailbox_id,
+            status, scheduled_at, created_by)
+          VALUES (${ctx.orgId}, 'Leads', 'News', 'box', 'sent', now(), ${ctx.userId}) RETURNING id)
+        INSERT INTO mass_mail_recipients (organization_id, mass_mail_id, position, record_id, state)
+        SELECT ${ctx.orgId}, m.id, x.position, x.id, 'waiting' FROM m,
+          (VALUES (1, ${person.id}), (2, 'other')) AS x(position, id) RETURNING position`,
+    );
+
     await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
+    // The place in the results stays, the person does not.
+    expect(
+      await rows(
+        ctx,
+        sql`SELECT position, record_id FROM mass_mail_recipients
+          WHERE organization_id = ${ctx.orgId} ORDER BY position`,
+      ),
+    ).toEqual([
+      { position: 1, record_id: null },
+      { position: 2, record_id: "other" },
+    ]);
     const left = await rows(
       ctx,
       sql`SELECT 'message ' || id AS name FROM mail_messages WHERE organization_id = ${ctx.orgId}

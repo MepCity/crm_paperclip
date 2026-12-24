@@ -76,6 +76,7 @@ export {
   type MailSignature,
   type MailSignatureInput,
   type Member,
+  memberContext,
   type Organization,
   type OrganizationCompanyDetails,
   type OrgContext,

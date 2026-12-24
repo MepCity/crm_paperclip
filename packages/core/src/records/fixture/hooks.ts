@@ -31,6 +31,8 @@ export interface FixtureHookContext {
   registeredModules: readonly string[];
   /** Zone of the acting user; UTC when omitted. */
   timeZone?: string;
+  /** The clock of the service; the time of the process when omitted. */
+  now?: () => Date;
   moduleStore: (module: string) => FixtureModuleStore;
   /** Rows of a module for reading only; `moduleStore` copies them for hooks that change rows. */
   rows?: (module: string) => ReadonlyMap<string, RecordData>;

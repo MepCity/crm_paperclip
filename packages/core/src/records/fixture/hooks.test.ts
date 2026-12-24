@@ -47,6 +47,7 @@ const hookContext = {
   amountDecimals: expect.any(Function),
   fieldOptions: expect.any(Function),
   timeZone: "Europe/Istanbul",
+  now: expect.any(Function),
 };
 
 describe.each(["Plain", "Hooked"])("%s fixture lifecycle", (module) => {

@@ -101,6 +101,10 @@ export function createHttpTemplatesPort(
       const body = await fetcher(`${BASE}/merge_fields?${new URLSearchParams({ module })}`);
       return rows<MergeField>(isObject(body) ? body.data : null, ["module", "name", "label"]);
     },
+    async listUnsubscribeLinks() {
+      const body = await fetcher("/crm/v2.2/settings/unsubscribe_links");
+      return rows<{ id: string; name: string }>(isObject(body) ? body.data : null, ["id", "name"]);
+    },
     preview: async (input) =>
       read<TemplatePreview>(
         await fetcher(`${BASE}/preview`, { method: "POST", body: input }),

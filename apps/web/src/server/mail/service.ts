@@ -6,6 +6,7 @@ import {
   DELIVERY_UNKNOWN,
   type MailParticipant,
   type MailRecordModule,
+  OPTED_OUT,
   type OutboxItem,
   PROCESSING_STOPPED,
   type WaitingMail,
@@ -88,7 +89,9 @@ const stateOf = ({ status, lastError }: OutboxItem): EmailConversation["state"] 
         ? "unknown"
         : lastError === PROCESSING_STOPPED
           ? "stopped"
-          : "failed";
+          : lastError === OPTED_OUT
+            ? "opted_out"
+            : "failed";
 
 export async function listMailConversations(
   ctx: OrgContext,
