@@ -2,7 +2,7 @@ import type { StoredWorkflowRule } from "@crm/core/automation/model";
 import type { FieldDefinition } from "@crm/core/records";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { FormatProvider } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
@@ -25,9 +25,11 @@ const { router, actions } = vi.hoisted(() => ({
     loadRuns: vi.fn(),
   },
 }));
+const address = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useParams: () => ({ orgSlug: "acme" }),
+  useSearchParams: () => new URLSearchParams(address.query),
 }));
 vi.mock("./actions", () => actions);
 
@@ -349,24 +351,18 @@ it("asks for module and name before the editor opens", async () => {
 
 it("opens for the module the reader comes from", async () => {
   const user = userEvent.setup();
-  const { rerender } = render(
-    <RuleList orgSlug="acme" kind="assignment" rules={[]} users={[]} initialModule="Leads" />,
-  );
+  address.query = "module=Leads";
+  onTestFinished(() => {
+    address.query = "";
+  });
+  const { rerender } = render(<RuleList orgSlug="acme" kind="assignment" rules={[]} users={[]} />);
   const filter = () => (screen.getByLabelText("Filter by module") as HTMLSelectElement).value;
   expect(filter()).toBe("Leads");
   await user.click(screen.getByRole("button", { name: "Create Assignment Rule" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect((dialog.getByLabelText("Module") as HTMLSelectElement).value).toBe("Leads");
-  rerender(
-    <RuleList
-      key="other"
-      orgSlug="acme"
-      kind="assignment"
-      rules={[]}
-      users={[]}
-      initialModule="x"
-    />,
-  );
+  address.query = "module=x";
+  rerender(<RuleList key="other" orgSlug="acme" kind="assignment" rules={[]} users={[]} />);
   expect(filter()).toBe("");
 });
 

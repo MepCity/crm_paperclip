@@ -63,6 +63,17 @@ export function AuditLogScreen({
       ? t("access.auditLog.inModule", { area: name, module: moduleName(module, "plural") })
       : name;
   };
+  /** A value shown from behind its mask is noted with the record and the names of the fields. */
+  const settingName = ({ area, module, targetName }: AuditEntry) => {
+    if (!targetName) return "—";
+    const at = targetName.lastIndexOf(" · ");
+    if (area !== "field_masking" || !module || at < 0) return targetName;
+    const fields = targetName.slice(at + 3).split(", ");
+    const labels = fields.map((apiName) =>
+      display.getFieldLabel(module, { apiName, label: apiName.replaceAll("_", " ") }),
+    );
+    return `${targetName.slice(0, at)} · ${labels.join(", ")}`;
+  };
   return (
     <HistoryFrame
       title={t("access.auditLog.title")}
@@ -133,7 +144,7 @@ export function AuditLogScreen({
                     {entry.targetName ?? entry.targetId}
                   </Link>
                 ) : (
-                  (entry.targetName ?? "—")
+                  settingName(entry)
                 )}
               </TableCell>
             </TableRow>

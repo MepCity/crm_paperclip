@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { catalogueNameOf } from "../access/catalogue";
 import { getAccessSnapshot } from "../access/context";
 import { can } from "../access/evaluate";
+import { assertSetupOpen, closedSetups } from "../access/team-setup";
 import { iso, isoOrNull, isUuid, type Row, rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, ForbiddenError, NotFoundError, parseInput } from "../errors";
 import { createOpaqueToken } from "../portals/auth/tokens";
@@ -526,13 +527,16 @@ export async function complianceOverview(ctx: OrgContext): Promise<{
   await requireComplianceManager(ctx);
   const settings = await complianceSettings(ctx);
   if (!settings.enabled) return { modules: [], requests: [], erasures: [] };
+  // The people of a team module are shown to its own administrators only (ADR 0046).
+  const closed = await closedSetups(ctx);
+  const covered = settings.modules.filter((module) => !closed.has(module));
   const modules = new Map(
-    settings.modules.map((module): [string, ModuleOverview] => [
+    covered.map((module): [string, ModuleOverview] => [
       module,
       { module, records: 0, stopped: 0, bases: zeros(BASES), consents: zeros(CONSENT_STATES) },
     ]),
   );
-  for await (const { person, basis, consent, stopped } of standings(ctx, settings.modules)) {
+  for await (const { person, basis, consent, stopped } of standings(ctx, covered)) {
     const own = modules.get(person.module);
     if (!own) continue;
     own.records++;
@@ -544,7 +548,9 @@ export async function complianceOverview(ctx: OrgContext): Promise<{
     requests: rowsOf(
       await tx.execute(sql`SELECT * FROM compliance_requests WHERE organization_id = ${ctx.orgId}
         AND status = 'open' ORDER BY id LIMIT 200`),
-    ).map(requestRow),
+    )
+      .map(requestRow)
+      .filter(({ module }) => !closed.has(module)),
     erasures: rowsOf(
       await tx.execute(sql`SELECT * FROM compliance_erasures WHERE organization_id = ${ctx.orgId}
         ORDER BY id DESC LIMIT 100`),
@@ -581,6 +587,7 @@ export async function overviewRecords(
   limit = 200,
 ): Promise<{ total: number; records: { id: string; name: string }[] }> {
   await requireComplianceManager(ctx);
+  await assertSetupOpen(ctx, [module]);
   await requireEnabled(ctx, module);
   const records: { id: string; name: string }[] = [];
   let total = 0;

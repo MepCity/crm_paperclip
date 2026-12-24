@@ -1,5 +1,10 @@
 import { type OrgContext, userNameMap } from "@crm/core";
-import { getAccessSnapshot, listMemberRoles, listRoleNames } from "@crm/core/access";
+import {
+  getAccessSnapshot,
+  isClosedTeamModule,
+  listMemberRoles,
+  listRoleNames,
+} from "@crm/core/access";
 import type {
   Dashboard,
   DashboardComponent,
@@ -98,11 +103,26 @@ export async function listDashboards(ctx: OrgContext): Promise<DashboardListItem
   ];
 }
 
+/** Whoever a dashboard is shared with is not told what it asks of a team module closed to them. */
+async function openComponents(ctx: OrgContext, dashboard: Dashboard): Promise<Dashboard> {
+  if (ctx.role === "admin" || dashboard.createdBy === ctx.userId) return dashboard;
+  const snapshot = await getAccessSnapshot(ctx);
+  return {
+    ...dashboard,
+    components: dashboard.components.filter(
+      ({ module, rows, ratio }) =>
+        ![module, ratio?.module, ...rows.map((row) => row.module)].some(
+          (name) => name && isClosedTeamModule(snapshot, name),
+        ),
+    ),
+  };
+}
+
 /** Null when there is no such dashboard for this person. */
 export async function findDashboard(ctx: OrgContext, id: string): Promise<DashboardView | null> {
   if (id === ORG_OVERVIEW_ID) return { ...ORG_OVERVIEW, id, revision: null };
   const found = await (await dashboardPort()).get(ctx, id);
-  if (found.ok) return found.value;
+  if (found.ok) return openComponents(ctx, found.value);
   if (found.error.code === "not_found") return null;
   throw new Error("Dashboards unavailable");
 }

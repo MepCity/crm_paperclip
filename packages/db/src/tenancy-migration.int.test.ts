@@ -126,6 +126,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0261_motivator_channels.sql",
       "0265_projects.sql",
       "0270_incentives.sql",
+      "0275_team_modules.sql",
       "0286_partner_modules.sql",
       "0287_partner_programs.sql",
       "0288_partner_portal.sql",
@@ -135,6 +136,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0302_unsubscribe.sql",
       "0303_mass_mail.sql",
       "0306_mail_merge.sql",
+      "0310_field_masking.sql",
       "0314_record_sharing.sql",
       "0327_dashboard_filters.sql",
     ]);

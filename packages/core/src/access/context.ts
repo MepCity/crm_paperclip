@@ -18,3 +18,13 @@ export async function getAccessSnapshot(
   const { limitedAccess } = await import("../compliance/limits");
   return limitedAccess(ctx, snapshot, ...channels);
 }
+
+/**
+ * The records that must not leave the way the work goes, for lists that keep names of their own
+ * beside the records. Empty inside the application.
+ */
+export async function keptRecords(ctx: OrgContext): Promise<{ module: string; id: string }[]> {
+  if (!currentChannels().size) return [];
+  const { held } = await getAccessSnapshot(ctx);
+  return [...(held ?? [])].flatMap(([module, ids]) => [...ids].map((id) => ({ module, id })));
+}

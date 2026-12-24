@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { mayHearOf } from "../access/team-people";
 import { rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
 import { outgoingFields } from "../compliance/limits";
@@ -91,7 +92,9 @@ async function filled(step: Step, text: string): Promise<string> {
     .flatMap((field) => record.fields[field.apiName] ?? [])
     .filter((id): id is string => typeof id === "string");
   const names = await automationTx(ctx.orgId, (tx) => peopleNames(tx, ids));
-  return mergeFields(text, record.fields, timeZone, fields, names);
+  // Nobody knows who reads a message or a task, so it carries what everybody may see.
+  const shown = await outgoingFields(ctx, run.module, record);
+  return mergeFields(text, shown ?? {}, timeZone, fields, names);
 }
 
 async function createTask(
@@ -328,7 +331,12 @@ export async function runAction(step: Step): Promise<StepResult> {
     case "notification":
     case "email": {
       const { people, names } = await automationTx(ctx.orgId, async (tx) => {
-        const people = await expandPeople(tx, ctx.orgId, recipientsOf(step, action.recipients));
+        const people = await mayHearOf(
+          tx,
+          ctx.orgId,
+          run.module,
+          await expandPeople(tx, ctx.orgId, recipientsOf(step, action.recipients)),
+        );
         return { people, names: [...(await peopleNames(tx, people)).values()].join(", ") };
       });
       if (!people.length) return { state: "skipped", reason: "no_recipient" };

@@ -21,7 +21,10 @@ const { router, actions } = vi.hoisted(() => ({
     moveBlueprintRecords: vi.fn(),
   },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("./actions", () => actions);
 
 const field = (apiName: string, dataType: string, more: Partial<FieldDefinition> = {}) =>

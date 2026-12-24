@@ -208,7 +208,11 @@
     "contact": "Contact",
     "deal": "Deal",
     "campaign": "Campaign",
-    "projects": "Projects"
+    "projects": "Projects",
+    "partnerCompanies": "Partner Companies",
+    "partnerContacts": "Partner Contacts",
+    "dealRegistrations": "Deal Registrations",
+    "fieldMasking": "Field Masking"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -367,7 +371,8 @@
       "territory": "Territories",
       "locking": "Record locking rules",
       "segmentation": "Segmentations",
-      "cpqRule": "Price and product rules"
+      "cpqRule": "Price and product rules",
+      "teamModule": "Something in a team module that you do not administer; ask an administrator of the organization"
     },
     "deleteConfirm": "Delete Field",
     "deleted": "Deleted Fields",
@@ -924,7 +929,6 @@
     "organizationHelp": "For all users of the organization whose profile may use the module.",
     "team": "Team Modules",
     "teamHelp": "For one group of users, in a teamspace of their own.",
-    "teamUnavailable": "Not available in this CRM yet.",
     "next": "Next",
     "untitled": "Untitled",
     "plural": "Plural Name",
@@ -956,6 +960,7 @@
     "loading": "Looking up what belongs to this module…",
     "blocked": "This module cannot be deleted while other modules point to it. Remove these fields first:",
     "pointer": "{module}: {field}",
+    "teamPointer": "A team module that you do not administer; ask an administrator of the organization",
     "warning": "This cannot be undone, not even from the Recycle Bin. It deletes:",
     "understood": "I understand that all of this is lost for good.",
     "confirm": "Delete Permanently",
@@ -1117,5 +1122,69 @@
         "values": "Cash\nCredit card\nBank transfer\nCheck\nPromissory note"
       }
     }
+  },
+  "fieldMasking": {
+    "title": "Field Masking",
+    "intro": "A masked field shows asterisks instead of its value. The value itself does not leave the server until somebody who may see it asks for it, and the audit log notes who did.",
+    "enabled": "Mask the fields below",
+    "fields": "Masked fields",
+    "module": "Module",
+    "add": "Add a field",
+    "choose": "Choose a field",
+    "limit": "Up to {max} fields of a module can be masked. Names, calculated fields and fields a rule decides by cannot be masked.",
+    "field": "Field",
+    "mask": "Mask",
+    "example": "Example",
+    "profiles": "Profiles that may see the value",
+    "actions": "Actions",
+    "empty": "No field of this module is masked.",
+    "maskOf": "Mask of {field}",
+    "countOf": "Number of masked characters of {field}",
+    "profilesOf": "Profiles that may see {field}",
+    "nobody": "Nobody",
+    "remove": "Remove",
+    "removeOf": "Remove the mask of {field}",
+    "copies": "Converting copies the value to {fields}.",
+    "styles": {
+      "full": "Whole value",
+      "first": "First characters",
+      "last": "Last characters",
+      "email_name": "Before the @",
+      "email_domain": "After the @"
+    },
+    "exits": "Outside the application",
+    "exitsIntro": "What leaves the application instead of a masked value. Dates, numbers and texts that are masked there are replaced by fixed values.",
+    "exit": {
+      "thirdParty": "Webhooks, functions and other services",
+      "api": "API",
+      "export": "Exports and files"
+    },
+    "rules": {
+      "unmasked": "Without a mask",
+      "permission": "By the person's permission",
+      "masked": "Always masked",
+      "restrict": "Not at all"
+    },
+    "ruleHints": {
+      "unmasked": "Everybody who uses this way gets the real value, also people who only see the mask on the screen.",
+      "permission": "People who may see the value get it; for everybody else and for automatic work it is masked.",
+      "masked": "Everybody gets the mask, whatever their profile.",
+      "restrict": "The masked fields are left out."
+    },
+    "templates": "Mask the fields of e-mail and document templates",
+    "templatesHint": "Every message and document made from a template then carries the mask, whoever makes it.",
+    "openEnds": {
+      "title": "Where a value can still be read",
+      "automation": "Rules, functions, circuits and approved deal registrations that copy a masked value into another field store the real value there. Mask that field too.",
+      "mail": "Messages that were sent or received show their real addresses and contents, and notes and files show what was written in them. Portal accounts show the address they sign in with.",
+      "files": "An import file and earlier exports and backups keep what they hold. A full backup is only given to people who see every field.",
+      "unique": "A field without duplicates tells whoever enters a value that it exists already. Opting an address out of e-mail marks every record that has it.",
+      "criteria": "Workflows, approvals and other processes may decide by a masked value; their result can be seen.",
+      "subforms": "Columns of subforms cannot be masked."
+    },
+    "undo": "Undo changes",
+    "saved": "Saved.",
+    "maskCopies": "Mask there too",
+    "maskCopiesOf": "Mask the copies of {field} too"
   }
 }

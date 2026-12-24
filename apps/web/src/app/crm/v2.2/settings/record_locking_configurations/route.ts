@@ -6,7 +6,7 @@ import { getRecordService } from "@/lib/records";
 export const dynamic = "force-dynamic";
 
 /** One configuration per module, named by the `module` query parameter. */
-const customize = { admin: "moduleCustomization" } as const;
+const customize = { configure: "$module" } as const;
 const target = ({ ctx, query }: ApiHandlerInput<Record<string, string>>) => ({
   locking: getRecordService(ctx).locking,
   module: (query.module ?? "") as ModuleApiName,

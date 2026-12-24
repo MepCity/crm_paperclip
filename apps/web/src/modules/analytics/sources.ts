@@ -7,6 +7,7 @@ import type {
 import type { StoredDateUnit } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { zonedDay } from "@crm/core/format";
+import { isClosed } from "@crm/core/masking/model";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import type { ReportSource } from "@/modules/reports/record-port";
 
@@ -74,7 +75,7 @@ export function sharedSource(
   const reads = new Map<string, Promise<readonly RecordData[]>>();
   const modules = new Map<string, ReturnType<ReportSource["getModule"]>>();
   const getModule = (module: string) => {
-    const read = modules.get(module) ?? service.getModule(module);
+    const read = modules.get(module) ?? withoutMasked(service, module);
     modules.set(module, read);
     return read;
   };
@@ -99,6 +100,12 @@ export function sharedSource(
     },
   };
 }
+
+/** A module without the fields this person only sees a mask of: nothing counts or groups by them. */
+const withoutMasked = async (service: Pick<ReportSource, "getModule">, module: string) => {
+  const metadata = await service.getModule(module);
+  return { ...metadata, fields: metadata.fields.filter((field) => !isClosed(field)) };
+};
 
 /** A field that exists only while a component is computed, worked out from stored ones. */
 export interface DerivedField {

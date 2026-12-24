@@ -1,6 +1,8 @@
 import { catalogueNameOf } from "../access/catalogue";
 import type { WayOut } from "../access/channel";
 import type { AccessSnapshot } from "../access/types";
+import { coveringMasks, maskedAccess, withMasks } from "../masking/access";
+import { governingMasking } from "../masking/store";
 import type { RecordData } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
@@ -51,9 +53,11 @@ export async function limitedAccess(
     snapshot.held,
     ...(await Promise.all([...actions].map((action) => heldRecords(ctx, settings, action)))),
   ]);
-  return withheld.size || held.size
-    ? { ...snapshot, ...(withheld.size ? { withheld } : {}), ...(held.size ? { held } : {}) }
-    : snapshot;
+  const limited =
+    withheld.size || held.size
+      ? { ...snapshot, ...(withheld.size ? { withheld } : {}), ...(held.size ? { held } : {}) }
+      : snapshot;
+  return maskedAccess(limited, channels);
 }
 
 /** Rights that refuse nothing by themselves, for work that acts for nobody. */
@@ -82,8 +86,11 @@ export async function outgoingFields(
   record: RecordData,
   ...channels: readonly WayOut[]
 ): Promise<RecordData["fields"] | null> {
-  const everything = unlimited(ctx);
-  const access = await limitedAccess(ctx, everything, ...channels);
+  // Work for nobody has nobody's right to lift a mask.
+  const masking = await governingMasking(ctx);
+  const everything = { ...unlimited(ctx), ...(masking ? { masking } : {}) };
+  // Without a way out it is what everybody inside may see.
+  const access = maskedAccess(await limitedAccess(ctx, everything, ...channels), []);
   if (access === everything) return record.fields;
   if (access.held?.get(module)?.has(record.id)) return null;
   const { fields } = await createFixtureRecordService(ctx, {
@@ -91,5 +98,8 @@ export async function outgoingFields(
     access: async () => access,
   }).getModule(module);
   const known = new Set(fields.map(({ apiName }) => apiName));
-  return Object.fromEntries(Object.entries(record.fields).filter(([name]) => known.has(name)));
+  return withMasks(
+    Object.fromEntries(Object.entries(record.fields).filter(([name]) => known.has(name))),
+    coveringMasks(access, module),
+  );
 }

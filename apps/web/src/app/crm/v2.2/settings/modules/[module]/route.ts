@@ -15,5 +15,5 @@ export const DELETE = apiRoute<{ module: string }>(
     const plural = await getMadeModules(ctx).delete(params.module);
     return { modules: [{ api_name: params.module, plural_label: plural, code: "SUCCESS" }] };
   },
-  { permission: { admin: "moduleCustomization" } },
+  { permission: { configure: "$module" } },
 );

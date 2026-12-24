@@ -14,7 +14,11 @@ export type SystemFolder =
   | "quote"
   | "invoice"
   | "salesMetrics"
-  | "project";
+  | "project"
+  | "accountContact"
+  | "vendor"
+  | "salesOrder"
+  | "purchaseOrder";
 
 export interface ReadyMadeReport {
   id: string;
@@ -150,6 +154,32 @@ const quotes = (name: string, group: string) =>
     ...by(group),
     aggregates: [sum("Grand_Total")],
   });
+const salesOrders = (name: string, group: string) =>
+  plain(
+    "salesOrder",
+    "Sales_Orders",
+    name,
+    ["Subject", "Account_Name", "Status", "Due_Date", "Grand_Total"].filter((f) => f !== group),
+    { ...by(group), aggregates: [sum("Grand_Total")] },
+  );
+const purchaseOrders = (
+  folder: SystemFolder,
+  name: string,
+  group: string,
+  input: Partial<ReportInput> = {},
+) =>
+  plain(
+    folder,
+    "Purchase_Orders",
+    name,
+    ["Subject", "Vendor_Name", "Status", "PO_Date", "Grand_Total"].filter((f) => f !== group),
+    { ...by(group), aggregates: [sum("Grand_Total")], ...input },
+  );
+/** The largest total first. */
+const ranked = (field: string): Pick<ReportInput, "grouping"> => ({
+  grouping: [{ field, direction: "desc", by: "summary" }],
+});
+const filled = (field: string): Criteria => ({ field, comparator: "is_not_empty", value: null });
 const cases = (name: string, input: Partial<ReportInput>) =>
   plain(
     "caseSolution",
@@ -383,6 +413,59 @@ const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
     ),
     needs: "revenue",
   },
+  salesOrders("Sales orders by owner", "Owner"),
+  salesOrders("Sales orders by status", "Status"),
+  salesOrders("Sales orders by account", "Account_Name"),
+  purchaseOrders("purchaseOrder", "Purchase orders by status", "Status"),
+  // Orders carry the contact and the vendor as links: two with the same name stay two groups.
+  purchaseOrders("purchaseOrder", "Contacts and their purchases", "Contact_Name", {
+    criteria: filled("Contact_Name"),
+  }),
+  // How often we buy from whom; the amounts are the report below.
+  purchaseOrders("vendor", "Vendors and their purchases", "Vendor_Name", {
+    aggregates: [],
+    sort: { field: "PO_Date", direction: "desc" },
+  }),
+  purchaseOrders("vendor", "Vendors by amount", "Vendor_Name", ranked("Vendor_Name")),
+  plain(
+    "accountContact",
+    "Accounts",
+    "Accounts by industry",
+    ["Account_Name", "Account_Type", "Phone", "Website", "Owner"],
+    by("Industry"),
+  ),
+  // The accounts that brought the most money: their won deals, whatever the stage is called.
+  plain(
+    "accountContact",
+    "Deals",
+    "Key accounts",
+    ["Deal_Name", "Closing_Date", "Owner", "Amount"],
+    {
+      ...ranked("Account_Name"),
+      aggregates: [sum("Amount")],
+      criteria: allOf(
+        equal("Stage", { token: "CATEGORY", name: "Closed Won" }),
+        filled("Account_Name"),
+      ),
+    },
+  ),
+  plain(
+    "accountContact",
+    "Contacts",
+    "Contact mailing list",
+    [
+      "Full_Name",
+      "Account_Name",
+      "Mailing_Flat_House_No_Building_Apartment_Name",
+      "Mailing_Street",
+      "Mailing_City",
+      "Mailing_State",
+      "Mailing_Zip",
+      "Mailing_Country",
+      "Email",
+    ],
+    { sort: { field: "Full_Name", direction: "asc" } },
+  ),
 ];
 
 export const READY_MADE_REPORTS: readonly ReadyMadeReport[] = REPORTS.map((report, index) => ({

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { withOrg } from "@crm/core";
 import { CustomizationService } from "@crm/core/customization";
+import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import { ValidationError } from "@crm/core/errors";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import {
@@ -30,7 +31,8 @@ import { createTestOrganization } from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getApprovals } from "@/lib/approvals";
-import { recordWriteObserver } from "@/lib/records";
+import { getMadeModules } from "@/lib/made-modules";
+import { getRecordService, recordWriteObserver } from "@/lib/records";
 import { incentives } from "@/server/incentives";
 
 /**
@@ -874,6 +876,37 @@ describe("a partner that may not come in", () => {
       )
     ).status;
   };
+
+  it("reaches no team module, by its name, by a record or by a group", async () => {
+    const { ctx, cookies, rows, list, one, related, form, create, update, portal, program } = all;
+    const { apiName: module } = await getMadeModules(ctx).createTeam({
+      ...{ singular: "Team", plural: "Teams", teamspaceId: "default", folderId: null },
+    });
+    await addTestFields(ctx, module, [
+      {
+        ...{ ...fieldBase, label: "Partner", apiName: "Partner", dataType: "lookup" },
+        lookup: { module: "Partner_Companies" },
+      } as NewField,
+    ]);
+    const own = { module: "Partner_Companies", id: rows.south.Partner_Companies };
+    // Not even a record that names the company of the partner.
+    const { id } = await getRecordService(ctx).create(module, { Name: "Inside", Partner: own });
+    const missing = await one(cookies.south, "Accounts", "999999999");
+    for (const asked of [
+      await list(cookies.south, module),
+      await one(cookies.south, module, id),
+      await form(cookies.south, module, `?id=${id}`),
+      await create(cookies.south, module, { Name: "x" }),
+      await update(cookies.south, module, id, { Name: "x" }),
+      await related(cookies.south, "Partner_Companies", own.id, module),
+      await related(cookies.south, module, id, "Deals"),
+    ])
+      expect([asked.status, asked.text]).toEqual([404, missing.text]);
+    const page = { enabled: true, scope: "contact", actions: { view: true }, fields: [] };
+    await expect(
+      portal.saveGroup(ctx, program, all.gold, { [module]: page }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
 
   it("shuts out an inactive partner, with its password and in its running session", async () => {
     const { cookies, list, call, words } = all;

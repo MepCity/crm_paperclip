@@ -259,6 +259,7 @@
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
       "manageTeamspace": "Teamspace Yönetimi",
+      "createTeamModule": "Ekip Modülü Oluşturma",
       "managePartners": "İş Ortaklarını Yönet",
       "manageAbm": "Hesap Bazlı Pazarlama Yönetimi",
       "manageIncentives": "Primleri Yönet",
@@ -416,7 +417,8 @@
       "second_factor_enabled": "İki adımlı oturum açma açıldı",
       "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
       "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
-      "downloaded": "İndirildi"
+      "downloaded": "İndirildi",
+      "revealed": "Maskeli değer gösterildi"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -494,6 +496,7 @@
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller",
+      "field_masking": "Alan Maskeleme",
       "sandbox": "Korumalı Alan",
       "sandbox_deployment": "Korumalı Alan Dağıtımı",
       "copy_customization": "Kopya Özelleştirmesi"

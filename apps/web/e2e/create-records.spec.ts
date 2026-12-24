@@ -62,7 +62,8 @@ test("typing in the search box filters the module rows", async ({ page }) => {
   await search.fill("lea");
   await expect(dialog.getByRole("link", { name: "Lead" })).toBeVisible();
   await search.fill("zzz");
-  await expect(dialog.getByRole("link")).toHaveCount(0);
+  // Only what makes something new to set up stays; it is no record.
+  await expect(dialog.getByRole("link")).toHaveText(["New Organization Module", "New Team Module"]);
   await search.fill("");
   await expect(dialog.getByRole("link", { name: "Lead" })).toBeVisible();
   await expectNoA11yViolations(page);

@@ -5,15 +5,22 @@ import { useId, useState } from "react";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useAdminPermission } from "@/lib/access";
 
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
 
-/** First step: whom the module is for. Only modules of the whole organization can be made. */
+/** First step: whom the module is for, as far as the person may make one. */
 export function CreateModuleDialog({ orgSlug, onClose }: { orgSlug: string; onClose: () => void }) {
   const t = useUiTranslations();
   const router = useRouter();
   const titleId = useId();
-  const [kind, setKind] = useState<"organization" | null>(null);
+  const [kind, setKind] = useState<"organization" | "team" | null>(null);
+  const organization = useAdminPermission("moduleCustomization");
+  const team = useAdminPermission("createTeamModule");
+  const kinds = [
+    ...(organization ? (["organization"] as const) : []),
+    ...(team ? (["team"] as const) : []),
+  ];
   const text = (key: string) => t(`settings.createModule.${key}` as MessageKey);
   return (
     <TopAlignedModal
@@ -30,26 +37,23 @@ export function CreateModuleDialog({ orgSlug, onClose }: { orgSlug: string; onCl
         </h2>
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="sr-only">{text("kind")}</legend>
-          <label className="flex cursor-pointer gap-2 rounded-md border border-border p-3 text-sm">
-            <input
-              type="radio"
-              name="module-kind"
-              checked={kind === "organization"}
-              onChange={() => setKind("organization")}
-            />
-            <span>
-              <span className="block font-semibold text-text">{text("organization")}</span>
-              <span className="text-text-muted">{text("organizationHelp")}</span>
-            </span>
-          </label>
-          <label className="flex gap-2 rounded-md border border-border p-3 text-sm opacity-60">
-            <input type="radio" name="module-kind" disabled />
-            <span>
-              <span className="block font-semibold text-text">{text("team")}</span>
-              <span className="block text-text-muted">{text("teamHelp")}</span>
-              <span className="block text-text-muted">{text("teamUnavailable")}</span>
-            </span>
-          </label>
+          {kinds.map((one) => (
+            <label
+              key={one}
+              className="flex cursor-pointer gap-2 rounded-md border border-border p-3 text-sm"
+            >
+              <input
+                type="radio"
+                name="module-kind"
+                checked={kind === one}
+                onChange={() => setKind(one)}
+              />
+              <span>
+                <span className="block font-semibold text-text">{text(one)}</span>
+                <span className="text-text-muted">{text(`${one}Help`)}</span>
+              </span>
+            </label>
+          ))}
         </fieldset>
         <div className="flex justify-end gap-2">
           <button type="button" className={button} onClick={onClose}>
@@ -58,7 +62,11 @@ export function CreateModuleDialog({ orgSlug, onClose }: { orgSlug: string; onCl
           <button
             type="button"
             disabled={!kind}
-            onClick={() => router.push(`/crm/${orgSlug}/settings/modules/create?moduleType=custom`)}
+            onClick={() =>
+              router.push(
+                `/crm/${orgSlug}/settings/modules/create?moduleType=${kind === "team" ? "team" : "custom"}`,
+              )
+            }
             className="rounded-md bg-primary px-4 py-1 text-sm font-semibold text-primary-text disabled:opacity-60"
           >
             {text("next")}

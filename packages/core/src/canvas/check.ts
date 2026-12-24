@@ -72,6 +72,10 @@ export function assertReferences(
     if (part.type === "field" && !fields.has(part.field) && !kept.has(part.field))
       throw refuse("canvasField", "A field in the design does not exist.");
   for (const rule of definition.rules) {
+    if (criteriaFields(rule.criteria).some((name) => fields.get(name)?.masked))
+      throw refuse("canvasRuleMasked", `The rule "${rule.name}" decides by a masked field.`, {
+        name: rule.name,
+      });
     const old = stored?.rules.find((candidate) => candidate.id === rule.id);
     if (old && isDeepStrictEqual(old.criteria, rule.criteria)) continue;
     try {

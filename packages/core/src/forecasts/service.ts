@@ -432,7 +432,8 @@ export function createForecastService({
     };
     const territoryField =
       (people.byTerritory && territoryFieldIn(await source.fields(ctx))) || TERRITORY_FIELD;
-    const sees = (field: string) => administrator || fieldAccess(access, DEALS, field) !== "hidden";
+    // Administrators too: a mask or a limit of the organization can keep a field from them.
+    const sees = (field: string) => fieldAccess(access, DEALS, field) !== "hidden";
     return {
       viewer: (hierarchy: ForecastHierarchy | undefined) =>
         hierarchy === "territories" ? byTerritory : viewer,

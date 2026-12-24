@@ -8,11 +8,13 @@ import {
   zonedDay,
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import type { ReportGrouping, ReportGroupNode } from "./port";
 
 export interface EngineInput {
   records: readonly RecordData[];
-  grouping: readonly (ReportGrouping & { direction: "asc" | "desc" })[];
+  /** `by`: the groups follow their first summary (or their record count), not their value. */
+  grouping: readonly (ReportGrouping & { direction: "asc" | "desc"; by?: "summary" | undefined })[];
   aggregates: readonly { field: FieldDefinition; function: ReportAggregateFunction }[];
   sort: { field: FieldDefinition; direction: "asc" | "desc" } | null;
   ownerNames: Readonly<Record<string, string>>;
@@ -171,6 +173,34 @@ export function computeReport(input: EngineInput): {
       groupKey(group, record.fields[group.field.apiName], timeZone, input.fiscalYear),
     ),
   }));
+  const summarize = (rows: readonly { record: RecordData }[]) =>
+    aggregates.map(({ field, function: method }) =>
+      aggregate(
+        rows.map(({ record }) =>
+          input.amount ? input.amount(record, field.apiName) : record.fields[field.apiName],
+        ),
+        method,
+      ),
+    );
+  /** Per level and record, what its group is ordered by; only for levels ordered by a summary. */
+  const ranks = grouping.map((group, level) => {
+    if (group.by !== "summary") return null;
+    const groups = new Map<string, (typeof entries)[number][]>();
+    for (const entry of entries) {
+      const path = JSON.stringify(entry.keys.slice(0, level + 1).map(({ key }) => key));
+      const found = groups.get(path);
+      if (found) found.push(entry);
+      else groups.set(path, [entry]);
+    }
+    return new Map(
+      [...groups.values()].flatMap((rows) => {
+        // Links to records this person may not see share one group: no single one earned its total.
+        const hidden = isRestrictedId(reference(rows[0]?.keys[level]?.value ?? null)?.id);
+        const rank = hidden ? null : aggregates.length ? (summarize(rows)[0] ?? null) : rows.length;
+        return rows.map(({ index }) => [index, rank] as const);
+      }),
+    );
+  });
   entries.sort((a, b) => {
     for (const [level, group] of grouping.entries()) {
       const left = a.keys[level] as (typeof a.keys)[number];
@@ -179,13 +209,21 @@ export function computeReport(input: EngineInput): {
       // Records without a value come last in either direction.
       if (left.key === null) return 1;
       if (right.key === null) return -1;
+      const rank = ranks[level];
+      if (rank) {
+        const [one, other] = [rank.get(a.index) ?? null, rank.get(b.index) ?? null];
+        // A group without any amount follows those that have one; equal ones follow their value.
+        if ((one === null) !== (other === null)) return one === null ? 1 : -1;
+        if (one !== null && other !== null && one !== other)
+          return group.direction === "asc" ? one - other : other - one;
+      }
       const order = group.unit
         ? left.key < right.key
           ? -1
           : 1
         : compare(group.field, left.value, right.value, ownerNames) ||
           (left.key < right.key ? -1 : 1);
-      return group.direction === "asc" ? order : -order;
+      return rank || group.direction === "asc" ? order : -order;
     }
     if (sort) {
       const left = a.record.fields[sort.field.apiName];
@@ -198,19 +236,6 @@ export function computeReport(input: EngineInput): {
     }
     return a.index - b.index;
   });
-  const summarize = (start: number, end: number) =>
-    aggregates.map((item) =>
-      aggregate(
-        entries
-          .slice(start, end)
-          .map(({ record }) =>
-            input.amount
-              ? input.amount(record, item.field.apiName)
-              : record.fields[item.field.apiName],
-          ),
-        item.function,
-      ),
-    );
   const build = (level: number, from: number, to: number): ReportGroupNode[] => {
     if (level >= grouping.length) return [];
     const nodes: ReportGroupNode[] = [];
@@ -223,7 +248,7 @@ export function computeReport(input: EngineInput): {
         value: head?.value ?? null,
         start,
         count: end - start,
-        aggregates: summarize(start, end),
+        aggregates: summarize(entries.slice(start, end)),
         groups: build(level + 1, start, end),
       });
       start = end;
@@ -233,6 +258,6 @@ export function computeReport(input: EngineInput): {
   return {
     records: entries.map((entry) => entry.record),
     groups: build(0, 0, entries.length),
-    totals: summarize(0, entries.length),
+    totals: summarize(entries),
   };
 }

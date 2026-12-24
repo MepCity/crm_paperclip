@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AccessData, AccessSnapshot, ProfilePermissions } from "../../access";
 import { buildAccessSnapshot, standardPermissions } from "../../access";
-import type { DealTeamSettingsInput, TeamMemberInput } from "../deal-team";
+import { NO_MASKING } from "../../masking/model";
+import { DEAL_TEAM_FIELD, type DealTeamSettingsInput, type TeamMemberInput } from "../deal-team";
 import { createFixtureRecordService, type FixtureRecordServiceOptions } from ".";
 import { TerritoryService } from "./territory-service";
 
@@ -589,4 +590,22 @@ describe("who changes a team", () => {
     const team = { fieldRows: [{ module: "Deals", field: "Deal_Team__s", access: "hidden" }] };
     expect(await as(BOB, undefined, team as never).dealTeams.of(id)).toBeNull();
   });
+});
+
+it("tells no amount to somebody who only sees the mask of it", async () => {
+  const { engineer } = await setUp();
+  const id = await deal();
+  await add(id, { user: BOB, role: engineer });
+  const rule = { style: "full" as const, count: null, profiles: ["trusted"] };
+  const masking = {
+    ...{ ...NO_MASKING, enabled: true },
+    fields: { Deals: { Amount: { ...rule, type: "currency" as const } } },
+  };
+  const reader = as(OWNER, undefined, { masking });
+  const view = await reader.dealTeams.of(id);
+  expect(view).toMatchObject({ amountHidden: true, amount: null });
+  expect(view?.lines.map(({ amount }) => amount)).toEqual(view?.lines.map(() => null));
+  // The rows of the record hold the shares as well.
+  expect((await reader.get("Deals", id)).fields).not.toHaveProperty(DEAL_TEAM_FIELD);
+  expect((await as(OWNER).dealTeams.of(id))?.amount).toBe(1000);
 });

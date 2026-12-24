@@ -1,10 +1,15 @@
-import { getAccessSnapshot } from "@crm/core/access";
+import { closedModules, getAccessSnapshot } from "@crm/core/access";
+import type { DefinitionMetadata } from "@crm/core/definitions";
 import { getPersistentDefinitionPorts } from "@crm/core/definitions/runtime";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { getCustomizationCoordinator } from "@/lib/customization";
 
-export function definitionMetadata() {
-  return getCustomizationCoordinator()?.metadata ?? fixtureCustomizationPort();
+export function definitionMetadata(): DefinitionMetadata {
+  const metadata = getCustomizationCoordinator()?.metadata ?? fixtureCustomizationPort();
+  return {
+    readEffective: (orgId, module) => metadata.readEffective(orgId, module),
+    closedModules,
+  };
 }
 export function definitionPorts() {
   return getPersistentDefinitionPorts(definitionMetadata(), async (ctx) => {

@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { getAccessSnapshot } from "../access/context";
 import {
   iso,
   isoOrNull,
@@ -212,7 +213,12 @@ export class Circuits {
     for (const name of new Set(
       definition.states.flatMap((state) => (state.kind === "record" ? [state.module] : [])),
     ))
-      if (isAutomationModule(name) && (await this.options.moduleExists(ctx, name)))
+      if (
+        isAutomationModule(name) &&
+        // Everybody who manages automation reads the data of a run (ADR 0046).
+        !(await getAccessSnapshot(ctx)).teamModules?.has(name) &&
+        (await this.options.moduleExists(ctx, name))
+      )
         modules.add(name);
     const admin = await isFunctionAdmin(ctx);
     return (tx: Transaction) =>

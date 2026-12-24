@@ -243,7 +243,8 @@
     "no_effect": "choose what the rule does",
     "not_on_screen": "the rule names something that is not on this screen",
     "field": "choose a field that can be used here",
-    "value": "enter a value that fits the field"
+    "value": "enter a value that fits the field",
+    "masked": "a condition uses the masked field {field}"
   },
   "use": {
     "form": "Form",

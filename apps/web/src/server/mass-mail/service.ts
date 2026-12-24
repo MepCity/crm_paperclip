@@ -37,7 +37,7 @@ export const massMails = createMassMailStore({ jobQueue });
 const PAGE = 100;
 type Records = ReturnType<typeof getRecordService>;
 
-/** Whether the person may send mass e-mail to the module now; asked again when it starts. */
+/** Whether the person may send mass e-mail to the module now; asked again while it is sent. */
 export const maySend = async (ctx: OrgContext, module: string): Promise<boolean> =>
   permissionAllows(await getAccessSnapshot(ctx), { moduleList: "massEmail", module });
 async function assertMaySend(ctx: OrgContext, module: string): Promise<void> {
@@ -92,7 +92,7 @@ export async function sortOut(
   }
   const all = [...new Set([...addresses.values()].map((address) => address.toLowerCase()))];
   const [out, stopped] = [
-    new Set(await optedOutAddresses(ctx, all)),
+    new Set(await optedOutAddresses(ctx, all, { members: true })),
     new Set(await addressesWithoutMail(ctx, all)),
   ];
   for (const { id, fields } of found) {

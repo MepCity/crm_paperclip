@@ -16,6 +16,7 @@ export function getFeedService(ctx: OrgContext, extra: Partial<FeedDeps> = {}): 
       const fields = [
         ...(snapshot.fieldAccess.get(name)?.keys() ?? []),
         ...(snapshot.withheld?.get(name) ?? []),
+        ...(snapshot.masks?.get(name)?.keys() ?? []),
       ];
       return new Set(fields.filter((f) => fieldAccess(snapshot, name, f) === "hidden"));
     },

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { type AccessLoader, adminPermitted } from "../../access-gate";
+import { closedSetups } from "../../access/team-setup";
+import { type AccessLoader, adminPermitted, configures } from "../../access-gate";
 import { schemaRevision } from "../../customization/coordinator";
 import { PICKLIST_COLORS } from "../../customization/field-types";
 import {
@@ -18,7 +19,7 @@ import {
   withoutNone,
 } from "../../customization/global-sets";
 import type { InMemoryCustomizationAdapter, SetField } from "../../customization/memory";
-import { refusal } from "../../customization/refusals";
+import { refusal, usedRefusal } from "../../customization/refusals";
 import type { FieldUse } from "../../customization/service";
 import type { CustomizationPatch } from "../../customization/types";
 import { ForbiddenError, NotFoundError, SchemaStaleError } from "../../errors";
@@ -163,9 +164,22 @@ export class GlobalSetService {
     return this.options.now?.() ?? new Date();
   }
 
-  private async open(): Promise<{ store: FixtureStore; metadata: InMemoryCustomizationAdapter }> {
+  /**
+   * `closed` are the team modules the person does not set up: a set names none of them, but still
+   * holds on to what they use (ADR 0046).
+   */
+  private async open(): Promise<{
+    store: FixtureStore;
+    metadata: InMemoryCustomizationAdapter;
+    closed: ReadonlySet<string>;
+  }> {
     if (!(await adminPermitted(this.context, "moduleCustomization", this.access)))
       throw new ForbiddenError(undefined, "permission_denied");
+    const closed = this.access ? await closedSetups(this.context, this.access) : new Set<string>();
+    return { ...(await this.opened()), closed };
+  }
+
+  private async opened(): Promise<{ store: FixtureStore; metadata: InMemoryCustomizationAdapter }> {
     await openRecordStore(this.context, () => this.now());
     const store = readyStore(this.context, () => this.now());
     if (!store) throw new Error("Organization records are not open.");
@@ -181,8 +195,10 @@ export class GlobalSetService {
   private usedIn(
     metadata: InMemoryCustomizationAdapter,
     fields: readonly SetField[] = [],
+    closed: ReadonlySet<string> = new Set(),
   ): GlobalSetUse[] {
-    return [...new Set(fields.map(({ module }) => module))].map((module) => ({
+    const modules = new Set(fields.map(({ module }) => module).filter((name) => !closed.has(name)));
+    return [...modules].map((module) => ({
       module,
       label: metadata.readEffectiveSync(this.context.orgId, module).pluralLabel,
       fields: fields
@@ -193,25 +209,25 @@ export class GlobalSetService {
 
   /** Every set, the ready-made ones first and the others by name. */
   async list(): Promise<GlobalSetRow[]> {
-    const { metadata } = await this.open();
+    const { metadata, closed } = await this.open();
     const users = metadata.fieldsOnSets(this.context.orgId);
     const sets = [...(metadata.globalSets(this.context.orgId)?.values() ?? [])];
     return sets
       .map(({ values: _, unused: __, ...set }) => ({
         ...set,
         ready: READY_SETS.has(set.id),
-        usedIn: this.usedIn(metadata, users.get(set.id)),
+        usedIn: this.usedIn(metadata, users.get(set.id), closed),
       }))
       .sort((a, b) => Number(b.ready) - Number(a.ready));
   }
 
   async read(id: string): Promise<GlobalSetDetails> {
-    const { metadata } = await this.open();
+    const { metadata, closed } = await this.open();
     const users = metadata.fieldsOnSets(this.context.orgId).get(id);
     return {
       ...this.existing(metadata, id),
       ready: READY_SETS.has(id),
-      usedIn: this.usedIn(metadata, users),
+      usedIn: this.usedIn(metadata, users, closed),
     };
   }
 
@@ -263,19 +279,24 @@ export class GlobalSetService {
 
   /** What records and definitions ask for before these values can be taken away. */
   async impact(id: string, values: readonly string[]): Promise<ValueImpact[]> {
-    const { store, metadata } = await this.open();
+    const { store, metadata, closed } = await this.open();
     const set = this.existing(metadata, id);
     const fields = metadata.fieldsOnSets(this.context.orgId).get(id) ?? [];
     return this.impacts(
       store,
-      fields,
+      fields.filter(({ module }) => !closed.has(module)),
       set.values.filter(({ storedValue }) => values.includes(storedValue)),
     );
   }
 
   /** The values of a field that need another one, or a change elsewhere, before it joins a set. */
   async joinImpact(module: string, fieldId: string, id: string): Promise<ValueImpact[]> {
-    const { store, metadata } = await this.open();
+    // Whoever sets up the module chooses what its fields offer, in a team module as well.
+    const may = this.access
+      ? configures(await this.access(this.context), module)
+      : await adminPermitted(this.context, "moduleCustomization");
+    if (!may) throw new ForbiddenError(undefined, "permission_denied");
+    const { store, metadata } = await this.opened();
     const set = this.existing(metadata, id);
     const field = this.fieldOf(metadata, module, fieldId);
     const joined = joinedValues(field.picklist, set);
@@ -363,7 +384,7 @@ export class GlobalSetService {
   async save(id: string, revision: number, input: unknown): Promise<void> {
     const value = parsed(input);
     const { orgId } = this.context;
-    const { store, metadata } = await this.open();
+    const { store, metadata, closed } = await this.open();
     const planned = (current: GlobalSet) => {
       const known = [...current.values, ...current.unused];
       const lists = settledValues(known, value, valueLimit(id));
@@ -373,13 +394,16 @@ export class GlobalSetService {
     const { gone } = planned(this.existing(metadata, id));
     const fields = metadata.fieldsOnSets(orgId).get(id) ?? [];
     // An administrator changes these first; records and mappings follow by themselves.
-    const impacts = gone.length ? await this.impacts(store, fields, gone) : [];
+    const [own, foreign] = [false, true].map((is) =>
+      fields.filter(({ module }) => closed.has(module) === is),
+    ) as [SetField[], SetField[]];
+    const impacts = gone.length ? await this.impacts(store, own, gone) : [];
     const blocked = impacts.find(({ uses }) => uses.length);
-    if (blocked)
-      throw refusal("values", "Used by definitions.", "valueInUse", {
-        option: blocked.label,
-        uses: [...new Set(blocked.uses.map(({ name, module }) => name || module))].join(", "),
-      });
+    if (blocked) throw usedRefusal("values", "valueInUse", blocked.uses, { option: blocked.label });
+    // Records or rules that nobody here can be told about would lose their value unnoticed.
+    if (foreign.length && gone.length)
+      if ((await this.impacts(store, foreign, gone)).some((one) => one.records || one.uses.length))
+        throw refusal("values", "Used by a team module.", "globalSetTeam");
     await metadata.publishSet(
       orgId,
       () => {
@@ -428,16 +452,19 @@ export class GlobalSetService {
 
   async remove(id: string): Promise<void> {
     const { orgId } = this.context;
-    const { metadata } = await this.open();
+    const { metadata, closed } = await this.open();
     await metadata.publishSet(
       orgId,
       () => {
         this.existing(metadata, id);
         if (READY_SETS.has(id)) throw refusal("globalSet", "Ready-made.", "globalSetReady");
         const users = metadata.fieldsOnSets(orgId).get(id) ?? [];
+        const shown = this.usedIn(metadata, users, closed);
+        if (users.length && !shown.length)
+          throw refusal("globalSet", "Used by a team module.", "globalSetTeam");
         if (users.length)
           throw refusal("globalSet", "In use.", "globalSetInUse", {
-            uses: this.usedIn(metadata, users)
+            uses: shown
               .map(({ label, fields }) => `${label} (${fields.map((f) => f.label).join(", ")})`)
               .join(", "),
           });
@@ -456,7 +483,8 @@ export class GlobalSetService {
     input: { name: string; description?: string },
   ): Promise<string> {
     const { orgId } = this.context;
-    const { metadata } = await this.open();
+    const { metadata, closed } = await this.open();
+    if (closed.has(module)) throw new NotFoundError("Field not found.");
     let id = "";
     await metadata.publishSet(
       orgId,

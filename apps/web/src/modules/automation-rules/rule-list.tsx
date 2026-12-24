@@ -8,7 +8,7 @@ import {
   type StoredWorkflowRule,
 } from "@crm/core/automation/model";
 import { formatDateTime } from "@crm/core/format";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -149,7 +149,6 @@ export function RuleList({
   fieldLabels = {},
   usage = {},
   webhooks,
-  initialModule,
 }: {
   orgSlug: string;
   kind: RuleKind;
@@ -160,8 +159,6 @@ export function RuleList({
   usage?: Readonly<Record<string, RuleUsage>>;
   /** Only workflow rules send webhooks; only an administrator may switch them. */
   webhooks?: { enabled: boolean; canChange: boolean };
-  /** The module the reader comes from; any other name shows every rule. */
-  initialModule?: string;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -169,9 +166,9 @@ export function RuleList({
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
   const triggerText = useTriggerText();
-  const [module, setModule] = useState(
-    modules.some((id) => id === initialModule) ? (initialModule ?? "") : "",
-  );
+  // The menu of a module opens the list with that module chosen.
+  const asked = useSearchParams().get("module") ?? "";
+  const [module, setModule] = useState(modules.some((id) => id === asked) ? asked : "");
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [order, setOrder] = useState<readonly string[] | null>(null);

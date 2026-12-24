@@ -1,5 +1,10 @@
 import { listMembers, type OrgContext } from "@crm/core";
-import { getAccessSnapshot, isCatalogueModule, listRoleNames } from "@crm/core/access";
+import {
+  closedModules,
+  getAccessSnapshot,
+  isCatalogueModule,
+  listRoleNames,
+} from "@crm/core/access";
 import { errorText, isAppError, ValidationError } from "@crm/core/errors";
 import type { ViewSharing } from "@crm/core/records";
 import { criteriaFit } from "@crm/core/records/criteria-fit";
@@ -13,7 +18,7 @@ import {
   type WorkQueueView,
 } from "@crm/core/work-queues";
 import { permissionAllows } from "@/lib/access/route-permission";
-import { getRecordService } from "@/lib/records";
+import { getPageRecords } from "@/lib/records";
 import { countMadeQueues } from "@/modules/workqueue/made-queues";
 
 /** Whether the reader's profile opens the list of a module. */
@@ -52,7 +57,7 @@ const store = createWorkQueues({
   },
   async checkQueue(ctx, queue) {
     const { module, viewId, owner } = queue;
-    const service = getRecordService(ctx);
+    const service = getPageRecords(ctx);
     const opened = async <T>(read: Promise<T>) =>
       read.catch((error: unknown) => {
         if (isAppError(error)) return undefined;
@@ -100,7 +105,7 @@ function covers(view: ViewSharing, queue: ViewSharing, owner: string): boolean {
 /** Queues whose list view fewer people see than the queue view; those people get a message. */
 async function narrowerQueues(ctx: OrgContext, view: WorkQueueView): Promise<string[]> {
   if (view.sharing.access === "only_me") return [];
-  const service = getRecordService(ctx);
+  const service = getPageRecords(ctx);
   const names = await Promise.all(
     view.queues.filter(isMadeQueue).map(async ({ module, viewId, name }) => {
       if (!viewId) return [];
@@ -145,7 +150,20 @@ export interface QueueLayout {
   preferences: WorkQueuePreferences;
 }
 export async function loadQueueLayout(ctx: OrgContext): Promise<QueueLayout> {
-  const [views, preferences] = await Promise.all([store.list(ctx), store.preferences(ctx)]);
+  const [stored, preferences, closed] = await Promise.all([
+    store.list(ctx),
+    store.preferences(ctx),
+    closedModules(ctx),
+  ]);
+  // Somebody else's queue over a team module closed to the reader; whoever edits sees them all.
+  const views = stored.map((view) =>
+    view.editable
+      ? view
+      : {
+          ...view,
+          queues: view.queues.filter((entry) => !isMadeQueue(entry) || !closed.has(entry.module)),
+        },
+  );
   const place = ({ id }: WorkQueueView) => {
     const at = preferences.viewOrder.indexOf(id);
     return at < 0 ? Number.MAX_SAFE_INTEGER : at;
@@ -162,5 +180,5 @@ export async function queueViewCounts(ctx: OrgContext, viewId = HOME_QUEUE_VIEW)
   const shown = view.queues
     .filter(isMadeQueue)
     .filter(({ id }) => !hiddenQueues.includes(queueKey(viewId, id)));
-  return countMadeQueues(getRecordService(ctx), await queueModuleGate(ctx), shown);
+  return countMadeQueues(getPageRecords(ctx), await queueModuleGate(ctx), shown);
 }

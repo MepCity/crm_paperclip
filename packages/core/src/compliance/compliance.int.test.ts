@@ -684,6 +684,107 @@ describe("erasing a person", () => {
     expect(deletedBlobs).toContain(blob);
   });
 
+  it("knows a person by every address of the record", async () => {
+    const ctx = await setup();
+    const address = (name: string) => `${name}-${randomUUID()}@example.test`;
+    const [first, second, shared] = [address("a"), address("b"), address("c")];
+    const person = await records(ctx).create("Contacts", {
+      Last_Name: "Silinecek",
+      Email: first,
+      Secondary_Email: second.toUpperCase(),
+    });
+    // The second address of one person can be the first of somebody who stays.
+    const twin = await lead(ctx, "Silinecek", { Email: first, Secondary_Email: shared });
+    const stays = await lead(ctx, "Kalan", { Email: shared });
+    await setStopped(ctx, "Contacts", person.id, true);
+    expect(await addressesWithoutMail(ctx, [second, shared])).toEqual([second]);
+
+    const feed = (body?: string) => sql`INSERT INTO feed_posts
+      (organization_id, author_user_id, body) VALUES (${ctx.orgId}, ${ctx.userId}, ${body})
+      RETURNING body`;
+    for (const email of [second, shared]) await rows(ctx, feed(`Write to ${email}`));
+    await erasePerson(ctx, blobs, "Contacts", person.id, { block: true, expected: 2 });
+    expect(
+      await rows(ctx, sql`SELECT body FROM feed_posts WHERE organization_id = ${ctx.orgId}`),
+    ).toEqual([{ body: `Write to ${shared}` }]);
+    expect(await erasedAddresses(ctx, [first, second, shared])).toEqual(new Set([first, second]));
+    expect(await stored(ctx)).toContain(stays.id);
+    expect(await stored(ctx)).not.toContain(twin.id);
+  });
+
+  it("takes the person out of what repeats, chats and what a web form noted", async () => {
+    const ctx = await setup();
+    const email = `${randomUUID()}@example.test`;
+    const person = await lead(ctx, "Tekrar Silinecek", { Email: email });
+    const template = {
+      Subject: "Weekly call",
+      Who_Id: { module: "Leads", id: person.id, name: "Tekrar Silinecek" },
+      Participants: [
+        { type: "email", id: email, email },
+        { type: "user", id: ctx.userId },
+      ],
+    };
+    await rows(
+      ctx,
+      sql`INSERT INTO activity_series (organization_id, record_module, rule, starts_at_wall, template)
+        VALUES (${ctx.orgId}, 'Events', 'FREQ=WEEKLY', '2026-01-05T09:00',
+          ${JSON.stringify(template)}::jsonb) RETURNING id`,
+    );
+    const [chat] = await rows(
+      ctx,
+      sql`INSERT INTO chat_conversations (organization_id, kind, name, visibility, created_by)
+        VALUES (${ctx.orgId}, 'channel', 'All', 'public', ${ctx.userId}) RETURNING id`,
+    );
+    for (const [index, body] of [`Ask ${email.toUpperCase()}`, "Lunch?"].entries())
+      await rows(
+        ctx,
+        sql`INSERT INTO chat_messages (organization_id, conversation_id, seq, author_user_id, body)
+          VALUES (${ctx.orgId}, ${chat?.id}, ${index + 1}, ${ctx.userId}, ${body}) RETURNING id`,
+      );
+    await rows(
+      ctx,
+      sql`WITH form AS (
+        INSERT INTO webforms (organization_id, name, module, created_by, updated_by)
+        VALUES (${ctx.orgId}, 'F', 'Leads', ${ctx.userId}, ${ctx.userId}) RETURNING id
+      ), version AS (
+        INSERT INTO webform_versions (organization_id, form_id, number)
+        SELECT ${ctx.orgId}, id, 1 FROM form RETURNING id, form_id
+      ) INSERT INTO webform_submissions (organization_id, form_id, version_id, location, outcome,
+          record_module, record_id, payload, attribution, client_hash)
+        SELECT ${ctx.orgId}, form_id, id, '', 'accepted', 'Leads', ${person.id},
+          '{"Last_Name":"Tekrar Silinecek"}'::jsonb, '{"gclid":"click"}'::jsonb, 'x'
+        FROM version RETURNING id`,
+    );
+    await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
+    expect(
+      await rows(
+        ctx,
+        sql`SELECT payload, attribution FROM webform_submissions
+        WHERE organization_id = ${ctx.orgId}`,
+      ),
+    ).toEqual([{ payload: null, attribution: null }]);
+    expect(
+      await rows(
+        ctx,
+        sql`SELECT template FROM activity_series WHERE organization_id = ${ctx.orgId}`,
+      ),
+    ).toEqual([
+      {
+        template: { Subject: "Weekly call", Participants: [{ type: "user", id: ctx.userId }] },
+      },
+    ]);
+    expect(
+      await rows(
+        ctx,
+        sql`SELECT body, deleted_at IS NOT NULL AS gone FROM chat_messages
+          WHERE organization_id = ${ctx.orgId} ORDER BY seq`,
+      ),
+    ).toEqual([
+      { body: "", gone: true },
+      { body: "Lunch?", gone: false },
+    ]);
+  });
+
   it("changes nothing in another organization with the same person", async () => {
     const [a, b] = [await setup(), await setup()];
     const email = `${randomUUID()}@example.test`;

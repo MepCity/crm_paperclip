@@ -32,7 +32,8 @@ dropped when the page or teamspace is saved.
   menu entry: a page, a module or a web tab. The pinned links above are in no teamspace.
 - The menu is built from what the person may open; the teamspace then only orders it. An entry
   without the right stays out, and a module outside the open teamspace still answers by its address
-  and in the API as before.
+  and in the API as before. Only a team module depends on its teamspace
+  ([ADR 0046](0046-team-modules.md)).
 - The ready-made teamspace has no row until somebody changes it, so every menu stays as it was. Its
   row remembers the entries known at that time: later modules and web tabs join it by themselves.
 - `admin.manageTeamspace` (off except for administrators) manages all. The administrator of a
