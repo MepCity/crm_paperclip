@@ -99,9 +99,9 @@ export function ApiScreen({
 
 /** Parts of the application that are listed with the modules but hold no records of their own. */
 const PLACES = [
-  { name: "Workqueue", label: "shell.workqueue" },
-  { name: "Reports", label: "shell.reports" },
-  { name: "Analytics", label: "modules.analytics.analytics" },
+  { name: "Workqueue", text: "shell.workqueue" },
+  { name: "Reports", text: "shell.reports" },
+  { name: "Analytics", text: "modules.analytics.analytics" },
 ] as const;
 
 interface Line {
@@ -456,7 +456,7 @@ function Names({
                 </TableRow>
               ))
               .concat(
-                PLACES.map(({ name, label }) => ({ name, label: t(label) }))
+                PLACES.map(({ name, text }) => ({ name, label: t(text) }))
                   .filter(({ name, label }) => fits(name, label))
                   .map(({ name, label }) => (
                     <TableRow key={name}>
