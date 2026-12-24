@@ -1,5 +1,6 @@
 "use client";
 
+import type { NamedReason } from "@crm/core/approvals/reasons";
 import { type FormatOptions, formatDateTime } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useEffect, useState } from "react";
@@ -23,6 +24,7 @@ import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
 import { approvalComment } from "./comment";
 import { errorText } from "./error-text";
+import { useReasonName } from "./reason-name";
 import type { ApprovalDetail, ApproverState, RequestStatus } from "./types";
 
 const OPEN_STATUSES = new Set<RequestStatus>([
@@ -114,6 +116,105 @@ function fieldText(
   return typeof value === "object" ? EMPTY_FIELD_DISPLAY : String(value);
 }
 
+/** Names of fields, in the module's own words where the reader may see them. */
+function useFieldNames(module: string) {
+  const display = useMetadataDisplayAdapter();
+  const { data } = useModule(module);
+  return (name: string) => {
+    const field = data?.fields.find((candidate) => candidate.apiName === name);
+    return field ? display.getFieldLabel(module, field) : name.replaceAll("_", " ");
+  };
+}
+
+/** What else a reviewer can say about a record that is sent back. */
+function RejectDetails({
+  detail,
+  fields,
+  onFields,
+  reasons,
+  onReasons,
+}: {
+  detail: ApprovalDetail;
+  fields: readonly string[];
+  onFields: (next: string[]) => void;
+  reasons: readonly string[];
+  onReasons: (next: string[]) => void;
+}) {
+  const t = useUiTranslations();
+  const nameOf = useFieldNames(detail.request.module);
+  const reasonName = useReasonName();
+  const offered = detail.rejectReasons ?? [];
+  const names = Object.keys(detail.record?.fields ?? {});
+  const box = (
+    id: string,
+    label: string,
+    chosen: readonly string[],
+    onChange: (next: string[]) => void,
+  ) => (
+    <label key={id} className="flex items-center gap-2 text-sm text-text">
+      <input
+        type="checkbox"
+        checked={chosen.includes(id)}
+        onChange={() =>
+          onChange(chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id])
+        }
+      />
+      {label}
+    </label>
+  );
+  return (
+    <>
+      {names.length > 0 && (
+        <fieldset className="space-y-1">
+          <legend className="pb-1 text-sm font-semibold text-text">
+            {t("approvals.detail.rejectFields")}
+          </legend>
+          {names.map((name) => box(name, nameOf(name), fields, onFields))}
+        </fieldset>
+      )}
+      {offered.length > 0 && (
+        <fieldset className="space-y-1">
+          <legend className="pb-1 text-sm font-semibold text-text">
+            {t("approvals.detail.rejectReasons")}
+          </legend>
+          {offered.map((reason) => box(reason.id, reasonName(reason), reasons, onReasons))}
+        </fieldset>
+      )}
+    </>
+  );
+}
+
+/** The same as one line of the history. */
+function RejectedWith({
+  module,
+  fields = [],
+  reasons = [],
+}: {
+  module: string;
+  fields?: readonly string[] | undefined;
+  reasons?: readonly NamedReason[] | undefined;
+}) {
+  const t = useUiTranslations();
+  const nameOf = useFieldNames(module);
+  const reasonName = useReasonName();
+  return (
+    <>
+      {fields.length > 0 && (
+        <p className="text-text">
+          {t("approvals.detail.rejectedFields", { fields: fields.map(nameOf).join(", ") })}
+        </p>
+      )}
+      {reasons.length > 0 && (
+        <p className="text-text">
+          {t("approvals.detail.reasonList", {
+            reasons: reasons.map(reasonName).join(", "),
+          })}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: ItemDetailPanelProps) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
@@ -130,6 +231,8 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [rejectComment, setRejectComment] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
+  const [rejectedFields, setRejectedFields] = useState<string[]>([]);
+  const [reasons, setReasons] = useState<string[]>([]);
 
   const [delegateDialogOpen, setDelegateDialogOpen] = useState(false);
   const [recallConfirmOpen, setRecallConfirmOpen] = useState(false);
@@ -179,7 +282,11 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
     try {
       setSubmitting(true);
       setRejectError(null);
-      await decideApprovalAction(orgSlug, approvalId, "reject", { comment: trimmed });
+      await decideApprovalAction(orgSlug, approvalId, "reject", {
+        comment: trimmed,
+        ...(rejectedFields.length ? { rejectedFields } : {}),
+        ...(reasons.length ? { reasons } : {}),
+      });
       setRejectDialogOpen(false);
       setRejectComment("");
       onDecided();
@@ -429,6 +536,11 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                               {t("approvals.detail.target", { name: act.target.name })}
                             </p>
                           )}
+                          <RejectedWith
+                            module={detail.request.module}
+                            fields={act.rejectedFields}
+                            reasons={act.reasons}
+                          />
                           {act.comment && (
                             <p className="rounded bg-surface-secondary/70 p-2 text-text italic">
                               "{approvalComment(act.comment, t)}"
@@ -470,6 +582,8 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                   onPress={() => {
                     setRejectComment("");
                     setRejectError(null);
+                    setRejectedFields([]);
+                    setReasons([]);
                     setRejectDialogOpen(true);
                   }}
                   isDisabled={submitting}
@@ -532,6 +646,15 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
           <h3 id="reject-modal-title" className="text-lg font-semibold text-danger">
             {t("approvals.detail.rejectTitle")}
           </h3>
+          {detail?.request.kind === "review" && (
+            <RejectDetails
+              detail={detail}
+              fields={rejectedFields}
+              onFields={setRejectedFields}
+              reasons={reasons}
+              onReasons={setReasons}
+            />
+          )}
           <p className="text-sm text-text-muted">{t("approvals.detail.rejectText")}</p>
           <TextArea
             label={t("approvals.detail.rejectComment")}

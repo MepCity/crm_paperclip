@@ -924,6 +924,13 @@
     "managerSelf": "Kimse kendisine bağlı olamaz.",
     "managerOutsideOwn": "Yalnızca size bağlı kişiler hakkında ve yalnızca onlar ile kendiniz arasında karar verebilirsiniz.",
     "managerCircle": "Seçtiğiniz kişi zaten bu kullanıcıya doğrudan veya başkaları aracılığıyla bağlı. Başka birini seçin.",
-    "hierarchyChanged": "Bu sırada kullanıcılar veya roller değişti. Etkileri yeniden inceleyin."
+    "hierarchyChanged": "Bu sırada kullanıcılar veya roller değişti. Etkileri yeniden inceleyin.",
+    "rejectReasonList": "Nedenlerin adlarını kontrol edip yeniden deneyin.",
+    "rejectReasonsChanged": "Nedenleri başka biri değiştirdi. Sayfayı yeniden yükleyin.",
+    "rejectReasonName": "Her nedene bir ad verin.",
+    "rejectReasonKept": "Bir neden kapatılabilir ama kaldırılamaz.",
+    "rejectReasonTwice": "İki neden aynı adı taşıyor.",
+    "rejectReasonMax": "Aynı anda en çok {max} neden açık olabilir.",
+    "rejectReasonClosed": "Nedenlerden biri bu arada kapatıldı. Kaydı yeniden açın."
   }
 }

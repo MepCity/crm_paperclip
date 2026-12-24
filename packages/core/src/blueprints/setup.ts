@@ -5,6 +5,7 @@ import type { ActionItem, RuleAction } from "../automation/model";
 import { criteriaTree } from "../automation/model";
 import { finish, parse } from "../automation/validate";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import { offeredField } from "../records/field-dependencies";
 import type { FixtureRecordService } from "../records/fixture";
@@ -15,6 +16,8 @@ import type { RecordHistoryEvent } from "../records/history";
 import { baselineLayoutId } from "../records/metadata";
 import { PIPELINE_FIELD } from "../records/pipelines";
 import type { OrgContext } from "../tenancy/types";
+
+import { type Span, spanOf, type UsagePeriod } from "../usage-period";
 import {
   BLUEPRINT_LIMITS,
   type BlueprintDefinition,
@@ -22,6 +25,7 @@ import {
   type BlueprintMembership,
   emptyDefinition,
   headSchema,
+  membershipKey,
   processStates,
   type StoredBlueprint,
   stateOf,
@@ -30,7 +34,15 @@ import {
 import { accepts, type BlueprintEvent, enteredEvent, type FieldMap, processOf } from "./process";
 import { isSample } from "./samples";
 import { appendBlueprintEvents, blueprintStore, storedRecord } from "./store";
-import { type BlueprintUsage, usageOf } from "./usage";
+import {
+  type ActiveRecord,
+  type BlueprintUsage,
+  type CompletedRecord,
+  recordUsageOf,
+  type StateTime,
+  type UsageInput,
+  usageOf,
+} from "./usage";
 import { assertPublishable, parseDefinition, parseNewBlueprint } from "./validate";
 
 export interface BlueprintSetupOptions {
@@ -65,6 +77,28 @@ export interface RecordChoice {
   name: string;
   state: string;
   stateLabel: string;
+}
+
+/** Records of one list of the usage page. */
+export interface NamedRecords<Row> {
+  rows: (Row & { name: string })[];
+  /** Further rows the list has no room for. */
+  more: number;
+  /** Records the caller may not open. */
+  hidden: number;
+  /** Records that have been deleted since. */
+  deleted: number;
+}
+export interface BlueprintRecordUsage {
+  active: NamedRecords<ActiveRecord>;
+  completed: NamedRecords<CompletedRecord>;
+  states: NamedRecords<StateTime>;
+}
+export interface BlueprintModuleUsage {
+  module: string;
+  blueprints: { id: string; name: string; records: number }[];
+  none: number;
+  total: number;
 }
 
 const CANDIDATES = 200;
@@ -143,8 +177,8 @@ export class BlueprintSetup {
     return (await openSetups(ctx, this.sorted(store))).map((item) => this.row(store, item));
   }
 
-  /** What records did in every blueprint, from their timelines. */
-  async usage(ctx: OrgContext): Promise<BlueprintUsage[]> {
+  /** What the timelines hold for every blueprint, also for those that were deleted. */
+  private async usageInputs(ctx: OrgContext): Promise<UsageInput[]> {
     const store = await this.open(ctx);
     const events = new Map<string, RecordHistoryEvent[]>();
     for (const event of store.history.values()) {
@@ -154,6 +188,8 @@ export class BlueprintSetup {
       if (list) list.push(event);
       else events.set(id, [event]);
     }
+    for (const list of events.values())
+      list.sort((a, b) => a.sequence - b.sequence || a.ordinal - b.ordinal);
     const inside = new Map<string, { membership: BlueprintMembership; value: unknown }[]>();
     for (const membership of store.blueprintRecords.values()) {
       const record = storedRecord(store, membership.module, membership.recordId);
@@ -163,21 +199,105 @@ export class BlueprintSetup {
       list.push({ membership, value: record.fields[field] });
       inside.set(membership.blueprintId, list);
     }
-    const usage: BlueprintUsage[] = [];
-    for (const blueprint of await openSetups(ctx, this.sorted(store))) {
-      const fields = await this.fields(ctx, blueprint.module);
-      usage.push(
-        usageOf(
-          blueprint,
-          fields.get(blueprint.field),
-          (events.get(blueprint.id) ?? []).sort(
-            (a, b) => a.sequence - b.sequence || a.ordinal - b.ordinal,
-          ),
-          inside.get(blueprint.id) ?? [],
-        ),
-      );
+    const present = this.sorted(store);
+    const deleted = [...events].flatMap(([id, list]) => {
+      const last = list.at(-1);
+      if (!last || present.some((item) => item.id === id)) return [];
+      const { blueprint, field } = last.payload as { blueprint?: unknown; field?: unknown };
+      return [
+        {
+          ...{ id, name: String(blueprint ?? id), module: last.stream.module },
+          ...{ field: String(field ?? ""), enabled: false, deleted: true },
+        },
+      ];
+    });
+    const now = this.now();
+    const inputs: UsageInput[] = [];
+    for (const blueprint of await openSetups(ctx, [...present, ...deleted])) {
+      // The module or the field can be gone too, or closed to the caller: the events have names.
+      const fields = await this.fields(ctx, blueprint.module).catch(() => null);
+      inputs.push({
+        ...{ blueprint, now, field: fields?.get(blueprint.field) },
+        events: events.get(blueprint.id) ?? [],
+        inside: inside.get(blueprint.id) ?? [],
+      });
     }
-    return usage;
+    return inputs;
+  }
+
+  private span(ctx: OrgContext, period: UsagePeriod): Span {
+    return spanOf(period, this.now(), ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
+  }
+
+  /** What records did in every blueprint, from their timelines. */
+  async usage(ctx: OrgContext, period: UsagePeriod = "all"): Promise<BlueprintUsage[]> {
+    const span = this.span(ctx, period);
+    return (await this.usageInputs(ctx)).map((input) => usageOf(input, span));
+  }
+
+  /** How many records of each module are in which of its blueprints now, or in none. */
+  async usageModules(ctx: OrgContext): Promise<BlueprintModuleUsage[]> {
+    const store = await this.open(ctx);
+    const rows = await this.list(ctx);
+    return [...new Set(rows.map(({ module }) => module))].map((module) => {
+      const blueprints = rows
+        .filter((row) => row.module === module)
+        .map(({ id, name, records }) => ({ id, name, records }));
+      let total = 0;
+      // A converted lead is no lead any more.
+      for (const record of store.modules.get(module)?.records.values() ?? [])
+        if (record.fields.Converted__s !== true) total++;
+      const linked = blueprints.reduce((sum, { records }) => sum + records, 0);
+      return { module, blueprints, none: Math.max(0, total - linked), total };
+    });
+  }
+
+  /**
+   * The records behind the figures of one blueprint. Only those the caller may open are named;
+   * of the others the caller learns how many there are.
+   */
+  async usageRecords(
+    ctx: OrgContext,
+    id: string,
+    period: UsagePeriod = "all",
+  ): Promise<BlueprintRecordUsage> {
+    const store = await this.open(ctx);
+    const input = (await this.usageInputs(ctx)).find(({ blueprint }) => blueprint.id === id);
+    if (!input) throw missing();
+    const { module } = input.blueprint;
+    const found = recordUsageOf(input, this.span(ctx, period));
+    const names = new Map<string, string>();
+    const displayName = bundleOf(module)?.displayNameField ?? "id";
+    // Whoever may not read the state field is not told which record is in which state either.
+    if (input.field)
+      for (const record of await this.options
+        .records(ctx)
+        .readAll(module, { fields: [displayName] }))
+        names.set(record.id, String(record.fields[displayName] || record.id));
+    const named = <Row extends { recordId: string }>(rows: readonly Row[]) => {
+      const present = rows.filter(({ recordId }) => storedRecord(store, module, recordId));
+      const open = present.flatMap((row) => {
+        const name = names.get(row.recordId);
+        return name === undefined ? [] : [{ ...row, name }];
+      });
+      const count = (list: readonly Row[]) => new Set(list.map(({ recordId }) => recordId)).size;
+      return {
+        rows: open.slice(0, CANDIDATES),
+        more: open.length - Math.min(open.length, CANDIDATES),
+        hidden: count(present) - count(open),
+        deleted: count(rows) - count(present),
+      };
+    };
+    return {
+      active: named(found.active),
+      completed: named(
+        // One that is on its way again, here or in another blueprint, has not finished.
+        found.completed.filter(
+          ({ recordId }) => !store.blueprintRecords.has(membershipKey(module, recordId)),
+        ),
+      ),
+      states: named(found.states),
+    };
   }
 
   async get(ctx: OrgContext, id: string): Promise<BlueprintRow> {

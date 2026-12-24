@@ -924,6 +924,13 @@
     "managerSelf": "Nobody can report to themselves.",
     "managerOutsideOwn": "You can only decide about people who report to you, and only among them and yourself.",
     "managerCircle": "The person you chose already reports to this user, directly or through others. Choose somebody else.",
-    "hierarchyChanged": "Users or roles have changed in the meantime. Look at the effects again."
+    "hierarchyChanged": "Users or roles have changed in the meantime. Look at the effects again.",
+    "rejectReasonList": "Check the names of the reasons and try again.",
+    "rejectReasonsChanged": "Somebody else changed the reasons. Load the page again.",
+    "rejectReasonName": "Give every reason a name.",
+    "rejectReasonKept": "A reason can be closed, but not removed.",
+    "rejectReasonTwice": "Two reasons have the same name.",
+    "rejectReasonMax": "At most {max} reasons can be open at the same time.",
+    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again."
   }
 }

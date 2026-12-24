@@ -16,6 +16,7 @@ import { zonedDay } from "../format";
 import { JobExecutionError, type JobQueue, jobKey } from "../jobs";
 import { memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import { FUNCTION_KEEP_DAYS } from "./limits";
 import {
   type FunctionCategory,
   type FunctionCode,
@@ -32,6 +33,7 @@ import {
   type RunSource,
   type StoredFunction,
 } from "./model";
+import type { FunctionPeriod, FunctionUsage } from "./periods";
 import {
   type ErrorForCode,
   type FunctionRecords,
@@ -40,12 +42,12 @@ import {
   recordGate,
 } from "./records";
 import { type CodeOutcome, runCode } from "./sandbox";
+import { functionUsage } from "./usage";
 import { argumentValues, secretMask, UnusableValueError } from "./values";
 
 export const FUNCTION_RUN_JOB_KIND = "function_run";
-/** Versions kept of one function, and days a run stays in the history. */
+/** Versions kept of one function. */
 const KEEP_VERSIONS = 100;
-const KEEP_DAYS = 90;
 /** Processes at once for people who wait, and for work in the background. */
 const INTERACTIVE = 2;
 const BACKGROUND = 2;
@@ -433,6 +435,11 @@ export class Functions {
             "A schedule, a workflow rule, a saved action, a circuit or a button runs this function. Remove it there first.",
           ),
         );
+      // Its calls were made all the same: what the analysis counts stays, without what was in them.
+      await tx.execute(sql`INSERT INTO deleted_function_runs
+          (organization_id, id, category, source, status, created_at)
+        SELECT organization_id, id, category, source, status, created_at FROM function_runs
+        WHERE organization_id = ${ctx.orgId} AND function_id = ${id}`);
       await tx.execute(
         sql`DELETE FROM functions WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
       );
@@ -460,6 +467,11 @@ export class Functions {
           ORDER BY r.created_at DESC, r.id LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
       ).map(runRow),
     );
+  }
+
+  /** How often functions were called in a period, and how that ended. */
+  usage(ctx: OrgContext, period: FunctionPeriod): Promise<FunctionUsage> {
+    return this.managed(ctx, (tx) => functionUsage(tx, ctx, period, this.now()));
   }
 
   getRun(ctx: OrgContext, id: string): Promise<FunctionRun> {
@@ -556,9 +568,9 @@ export class Functions {
     return this.interactively(async () => {
       const [row] = await withOrg(ctx, async (tx) =>
         rowsOf(
-          await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, version,
+          await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, category, version,
               source, status, user_id, arguments, record_module, record_id, created_at, started_at)
-            VALUES (${ctx.orgId}, ${fn.id}, ${version}, ${source}, 'running', ${ctx.userId},
+            VALUES (${ctx.orgId}, ${fn.id}, ${fn.category}, ${version}, ${source}, 'running', ${ctx.userId},
               ${JSON.stringify(this.shown(values))}::jsonb, ${record?.module ?? null},
               ${record?.id ?? null}, ${this.now().toISOString()}, ${this.now().toISOString()})
             RETURNING id`),
@@ -608,10 +620,10 @@ export class Functions {
    */
   async enqueue(tx: Transaction, orgId: string, run: QueuedRun): Promise<boolean> {
     const [row] = rowsOf(
-      await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, source, status,
+      await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, category, source, status,
           user_id, input, arguments, schedule_id, due_at, automation_run_id, automation_step,
           record_module, record_id, root_id, path, created_at, circuit_step_id)
-        VALUES (${orgId}, ${run.functionId}, ${run.source}, 'queued', ${run.userId},
+        VALUES (${orgId}, ${run.functionId}, ${categoryOf(orgId, run.functionId)}, ${run.source}, 'queued', ${run.userId},
           ${JSON.stringify(run.values)}::jsonb, ${JSON.stringify(this.shown(run.values))}::jsonb,
           ${run.schedule?.id ?? null}, ${run.schedule?.due.toISOString() ?? null},
           ${run.automation?.runId ?? null}, ${run.automation?.step ?? null},
@@ -900,7 +912,9 @@ export class Functions {
     const before = new Date(this.now().getTime() - LOST_MS).toISOString();
     const rows = await withOrg(systemOrgContext(orgId), async (tx) => {
       await tx.execute(sql`DELETE FROM function_runs WHERE organization_id = ${orgId}
-        AND finished_at < ${new Date(this.now().getTime() - KEEP_DAYS * 86_400_000).toISOString()}`);
+        AND finished_at < ${new Date(this.now().getTime() - FUNCTION_KEEP_DAYS * 86_400_000).toISOString()}`);
+      await tx.execute(sql`DELETE FROM deleted_function_runs WHERE organization_id = ${orgId}
+        AND created_at < ${new Date(this.now().getTime() - FUNCTION_KEEP_DAYS * 86_400_000).toISOString()}`);
       return rowsOf(
         await tx.execute(sql`SELECT id, status FROM function_runs WHERE organization_id = ${orgId}
           AND ((status = 'running' AND started_at < ${before})
@@ -919,6 +933,10 @@ export class Functions {
         );
   }
 }
+
+/** A run keeps the category its function had: the function can move to another one later. */
+export const categoryOf = (orgId: string, id: string) =>
+  sql`(SELECT category FROM functions WHERE organization_id = ${orgId} AND id = ${id})`;
 
 /** How the code sees an error of the CRM; the sandbox puts the name before its sentence. */
 const CRM_ERROR = "CrmError: ";

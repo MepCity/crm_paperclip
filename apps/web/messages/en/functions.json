@@ -289,5 +289,28 @@
       "custom_month": "{count, plural, one {Every month} other {Every # months}}",
       "custom_year": "{count, plural, one {Every year} other {Every # years}}"
     }
+  },
+  "analysis": {
+    "title": "Analysis",
+    "intro": "How often functions were called and how that ended. Calls are kept for {days} days. Calls of a function that was deleted before this page was added are not included.",
+    "period": "Period",
+    "periods": {
+      "last24": "Last 24 hours",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "last90": "Last 90 days"
+    },
+    "total": "Total calls",
+    "done": "Succeeded",
+    "failed": "Failed",
+    "open": "Not finished yet",
+    "overTime": "Calls over time",
+    "bar": "{time}: {total} calls, {failed} failed",
+    "chart": "{total} calls between {from} and {to}; the most in one bar are {most}.",
+    "table": "Show as a table",
+    "time": "Time",
+    "byCategory": "By category",
+    "bySource": "By source",
+    "none": "No function was called in this period."
   }
 }

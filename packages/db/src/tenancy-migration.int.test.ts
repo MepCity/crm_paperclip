@@ -139,6 +139,9 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0306_mail_merge.sql",
       "0310_field_masking.sql",
       "0314_record_sharing.sql",
+      "0325_review_outcomes.sql",
+      "0326_function_usage.sql",
+      "0328_reject_reasons.sql",
       "0329_people_hierarchy.sql",
       "0330_people_hierarchy_index.sql",
     ]);
