@@ -617,6 +617,8 @@ describe("wire codec", () => {
           readOnly: true,
           unique: true,
           picklist: [{ displayValue: "Shown", storedValue: "Stored" }],
+          globalSet: "Region",
+          alphabetical: true,
           lookup: { module: "Contacts" },
         },
       ],
@@ -656,6 +658,8 @@ describe("wire codec", () => {
       view_type: { view: true, create: false, edit: true, quick_create: false },
       length: 20,
       pick_list_values: [{ display_value: "Shown", actual_value: "Stored" }],
+      global_picklist: { api_name: "Region", id: "Region" },
+      pick_list_values_sorted_lexically: true,
       lookup: { module: { api_name: "Contacts" } },
     });
   });

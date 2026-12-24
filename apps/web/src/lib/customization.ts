@@ -6,6 +6,7 @@ import {
   fixtureCustomizationPort,
   fixtureSchemaCoordinator,
 } from "@crm/core/records/fixture/metadata-projection";
+import { GlobalSetService } from "@crm/core/records/global-set-service";
 import { type MessageKey, translator } from "@/i18n/catalogs";
 import { requestLanguage } from "@/i18n/request";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
@@ -25,6 +26,13 @@ async function readyReports() {
 export const getCustomizationCoordinator = (): InMemorySchemaCoordinator =>
   fixtureSchemaCoordinator();
 
+/** What names a field, or only what uses one of these values of it. */
+const usesOf = (ctx: OrgContext) => (module: string, fieldId: string, values?: readonly string[]) =>
+  fieldUses(ctx, module, fieldId, { readyReports, ...(values ? { values } : {}) });
+
+export const getGlobalSetService = (ctx: OrgContext): GlobalSetService =>
+  new GlobalSetService(ctx, getAccessSnapshot, { usesOf: usesOf(ctx) });
+
 export function getCustomizationService(ctx: OrgContext): CustomizationService {
   return new CustomizationService(
     ctx,
@@ -33,6 +41,6 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
     undefined,
     getAccessSnapshot,
     moduleNameGuard(ctx.orgId),
-    (module, fieldId) => fieldUses(ctx, module, fieldId, { readyReports }),
+    usesOf(ctx),
   );
 }

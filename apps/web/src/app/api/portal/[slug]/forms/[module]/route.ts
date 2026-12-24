@@ -21,9 +21,12 @@ export const GET = exemptRoute(
         const result = await getPortalData().choices(principal, module);
         if (!result.ok) return result;
         const names = await shownTranslations(systemOrgContext(principal.orgId), language);
-        const fields = result.data.fields.map((field) => ({
+        const fields = result.data.fields.map(({ globalSet, alphabetical, ...field }) => ({
           ...field,
-          options: namedOptions(names, language, module, field.apiName, field.options),
+          options: namedOptions(names, language, module, field.apiName, field.options, {
+            globalSet,
+            alphabetical,
+          }),
         }));
         return { ...result, data: { fields } };
       }),
