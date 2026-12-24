@@ -197,6 +197,7 @@
   "manageOrganization": "Manage Organization",
   "searchMenu": "Search",
   "searchInMenu": "Search in the menu",
+  "clearMenuSearch": "Clear search",
   "menuNoMatch": "No Module(s) Found",
   "collaborationItems": "New Collaboration Items",
   "appMenu": {

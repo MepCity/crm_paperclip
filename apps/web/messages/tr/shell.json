@@ -197,6 +197,7 @@
   "manageOrganization": "Kuruluşu Yönet",
   "searchMenu": "Ara",
   "searchInMenu": "Menüde ara",
+  "clearMenuSearch": "Aramayı temizle",
   "menuNoMatch": "Modül(ler) Bulunamadı",
   "collaborationItems": "Yeni İş Birliği Öğeleri",
   "appMenu": {

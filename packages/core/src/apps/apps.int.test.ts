@@ -10,7 +10,7 @@ import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS } from "../reco
 import { PROJECT_CHILD_MODULES, PROJECT_TASK_FIELDS, PROJECTS } from "../records/projects";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
-import { appInstalled, closedFields, installApp, installedApps, removeApp } from ".";
+import { appInstalled, closedFields, installApp, installedApps, offeredFields, removeApp } from ".";
 
 const MODULES = [PARTNER_COMPANIES, PARTNER_CONTACTS, DEAL_REGISTRATIONS];
 const PROJECT_MODULES = [PROJECTS, ...PROJECT_CHILD_MODULES];
@@ -29,6 +29,14 @@ it("closes what an app brings, also to administrators, until it is installed", a
   expect(fieldAccess(before, "Deals", "Partner_Company")).toBe("hidden");
   expect(await closedFields(ctx, "Deals")).toEqual(new Set(["Partner_Company", "Partner_Contact"]));
   expect(await closedFields(ctx, "Contacts")).toEqual(new Set());
+  const both = [
+    { id: "field:Stage", apiName: "Stage" },
+    { id: "field:Partner_Company", apiName: "Partner_Company" },
+  ];
+  expect(await offeredFields(ctx, "Deals", both)).toEqual(both.slice(0, 1));
+  // A rule made before still names its field.
+  const rule = [{ fieldId: "field:Partner_Company" }];
+  expect(await offeredFields(ctx, "Deals", both, rule)).toEqual(both);
   expect(configures(before, PARTNER_COMPANIES)).toBe(false);
   expect(configures(before, "Leads")).toBe(true);
   expect(await closedModules(ctx)).toEqual(new Set([...MODULES, ...PROJECT_MODULES]));

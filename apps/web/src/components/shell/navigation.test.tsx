@@ -121,6 +121,8 @@ test("the search narrows the menu below it and leaves the rows above alone", asy
   await user.clear(search);
   await user.type(search, "zzz");
   expect(screen.getByRole("status").textContent).toBe("No Module(s) Found");
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.queryByRole("status")).toBeNull();
   await user.clear(search);
   expect(screen.getByRole("button", { name: "Activities" })).toBeTruthy();
 });

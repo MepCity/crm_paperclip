@@ -48,6 +48,11 @@ seen, because no app is installed in the reference we can read and nothing was i
 
 - Side menu: fixed rows, the teamspace with its "..." menu, a search in the rows, then the folders
   and rows of the teamspace. Another organization is chosen in the user menu, as in the reference.
+- Hidden, the side menu leaves a column of icons with their names on a wide page; the teamspace
+  opens beside it, with its search. On a narrow page nothing of it stays.
+- A search that fits the name of a folder shows the whole folder.
+- "My Requests" is the page of the reference for people who only send requests to a team module; it
+  stands with the fixed rows and nobody else has it.
 - Bottom bar: pins, chats and contacts at the left. Channels stand among the chats, and a search
   there also finds public ones to join.
 - Motivator belongs to the bottom bar. While it is off, the icon opens its settings for those who may
@@ -58,6 +63,8 @@ seen, because no app is installed in the reference we can read and nothing was i
 
 ## Limits
 
-- The filter of the audit log and the API usage of past days still name the areas of closed apps,
-  since their history stays.
-- A delayed action that had started on a module of an app still runs after the app is removed.
+- The entries of the audit log and the API usage of past days still name the areas of closed apps,
+  since their history stays. The filters offer them only while the app is installed.
+- What a workflow rule had planned for a module of an app is noted as skipped once the app is
+  removed; it is not caught up on when the app comes back.
+- Where a rule made before names a field of a removed app, the page of that rule still shows it.

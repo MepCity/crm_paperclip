@@ -47,6 +47,24 @@ export async function closedFields(ctx: OrgContext, module: string): Promise<Set
   return new Set(fields.flatMap(([name, names]) => (name === module ? names : [])));
 }
 
+/**
+ * The fields to offer where a module is set up: without those of apps that are not installed,
+ * unless `used` — what is set up already — names one, which must stay readable there.
+ */
+export async function offeredFields<T extends { id: string; apiName: string }>(
+  ctx: OrgContext,
+  module: string,
+  fields: readonly T[],
+  used: unknown = null,
+): Promise<T[]> {
+  const closed = await closedFields(ctx, module);
+  const text = closed.size ? JSON.stringify(used) : "";
+  return fields.filter(
+    ({ id, apiName }) =>
+      !closed.has(apiName) || [id, apiName].some((name) => text.includes(JSON.stringify(name))),
+  );
+}
+
 function appOf(ctx: OrgContext, app: string): AppId {
   if (ctx.role !== "admin") throw new ForbiddenError(undefined, "permission_denied");
   if (!isApp(app)) throw new NotFoundError();

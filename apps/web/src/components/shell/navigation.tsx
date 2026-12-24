@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
@@ -105,7 +106,7 @@ function SearchedBlocks({
     .filter(({ links }) => links.length > 0);
   return (
     <>
-      <div className="shrink-0 px-(--size-rail-inset) py-2">
+      <div className="relative shrink-0 px-(--size-rail-inset) py-2">
         <TextField
           label={t("shell.searchInMenu")}
           placeholder={t("shell.searchMenu")}
@@ -115,6 +116,17 @@ function SearchedBlocks({
           value={query}
           onChange={setQuery}
         />
+        {query && (
+          <Button
+            variant="railIcon"
+            size="compact"
+            aria-label={t("shell.clearMenuSearch")}
+            onPress={() => setQuery("")}
+            className="absolute inset-y-0 right-4 my-auto size-6"
+          >
+            <Icons.close className="size-4" aria-hidden />
+          </Button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-(--size-rail-inset) pb-2">
         {needle && found.length === 0 && (
