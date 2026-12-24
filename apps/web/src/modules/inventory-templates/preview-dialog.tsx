@@ -13,6 +13,8 @@ import { PreviewRecord } from "@/modules/email-templates/template-preview";
 import type { InventoryTemplatesPort, TemplatePreviewResult } from "./port";
 import { PrintSheet } from "./print-sheet";
 
+const PDF_FAILED: MessageKey = "inventoryTemplates.print.failed";
+
 /** The unsaved template filled with a record, and the same as a file. */
 export function InventoryPreviewDialog({
   port,
@@ -52,7 +54,7 @@ export function InventoryPreviewDialog({
       const file = await port.previewPdf({ module, definition, recordId: shown.recordId });
       saveBlob(file, file.name);
     } catch {
-      setError("inventoryTemplates.print.failed");
+      setError(PDF_FAILED);
     } finally {
       setPending(false);
     }

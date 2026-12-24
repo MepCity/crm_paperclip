@@ -11,6 +11,8 @@ import { escapeHtml } from "@crm/core/mail/merge";
 import type { MessageKey } from "@/i18n/catalogs";
 import { newId } from "@/modules/email-templates/block-list";
 
+const LABEL_PLACE = "before";
+
 export type BlockType = TemplateBlock["type"];
 
 /** A block as it comes from the palette. */
@@ -39,7 +41,7 @@ export function newBlock(
         space: "small",
         type,
         field: `${module}.Subject`,
-        label: "before",
+        label: LABEL_PLACE,
         text: "",
         keepEmpty: false,
       };

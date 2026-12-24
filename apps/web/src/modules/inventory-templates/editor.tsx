@@ -64,6 +64,8 @@ import { blockStyle, sheetStyle } from "./print-sheet";
 import { SourceField } from "./source-field";
 import { useMarkedFields } from "./unknown-fields";
 
+const NAME_REQUIRED: MessageKey = "modules.templates.nameRequired";
+
 const PICKER_KEY = "#";
 const PALETTE: readonly { type: BlockType; icon: LucideIcon }[] = [
   { type: "text", icon: Type },
@@ -281,7 +283,7 @@ export function InventoryTemplateEditor({
   async function save(isSure = false) {
     if (saving) return;
     if (!name.trim()) {
-      setError("modules.templates.nameRequired");
+      setError(NAME_REQUIRED);
       return;
     }
     const checked = templateDefinitionSchema.safeParse(written);

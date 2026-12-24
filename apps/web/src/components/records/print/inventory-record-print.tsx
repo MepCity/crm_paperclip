@@ -23,6 +23,8 @@ import { shownName } from "@/modules/inventory-templates/shown-name";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
 
+const PDF_FAILED: MessageKey = "inventoryTemplates.print.failed";
+
 export const isPrintedDocument = (module: string): module is DocumentModule =>
   isDocumentModule(module);
 
@@ -83,7 +85,7 @@ export function InventoryRecordPrint({
     try {
       use(await port.printPdf({ module, recordId, templateId: shown.templateId }));
     } catch {
-      setError("inventoryTemplates.print.failed");
+      setError(PDF_FAILED);
     } finally {
       setPending(null);
     }
