@@ -9,7 +9,7 @@ import { createRecordPersistence, installRecordPersistence } from "../records/pe
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import type { ProgramInput, Requirement } from "./model";
-import { createPartnerPrograms } from "./programs";
+import { createPartnerPrograms, partnerMergeObserver } from "./programs";
 
 let db: Database;
 beforeAll(async () => {
@@ -69,6 +69,7 @@ async function setup() {
   const { ctx: admin } = await createTestOrganization();
   const records = createFixtureRecordService(admin, {
     system: true,
+    writeObserver: partnerMergeObserver(admin),
     listMemberIds: async () => [admin.userId],
   });
   const company = async (name: string) =>
@@ -171,6 +172,68 @@ describe("partner programs", () => {
     ]);
     await programs.removePartner(admin, id, north);
     await programs.addPartners(admin, other, BRONZE, [north]);
+  });
+
+  it("gives a company the place of the one merged into it, unless it has its own", async () => {
+    const all = await setup();
+    const { admin, records, programs, company } = all;
+    const names = ["Old", "Kept", "Idle", "Second", "Own", "Other"];
+    const [old, kept, idle, second, own, other] = (await Promise.all(names.map(company))) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const id = await programs.save(admin, null, resellers());
+    await programs.addPartners(admin, id, BRONZE, [idle, own]);
+    await programs.addPartners(admin, id, SILVER, [old, second, other]);
+    await programs.setPartnerStatus(admin, id, idle, "inactive");
+    const before = await standing(all, id, second);
+
+    // The active place counts, not the inactive one of the other duplicate.
+    await records.merge("Partner_Companies", {
+      masterId: kept,
+      duplicateIds: [idle, second],
+      values: {},
+    });
+    await expect
+      .poll(async () => (await programs.view(admin, id)).partners.map((one) => one.companyId))
+      .toContain(kept);
+    expect(await standing(all, id, kept)).toMatchObject({
+      tierId: SILVER,
+      status: "active",
+      tierSince: before.tierSince,
+    });
+    const told = async (companyId: string) =>
+      (await programs.view(admin, id)).events
+        .filter((event) => event.companyId === companyId)
+        .map(({ kind, from, to }) => [kind, from, to]);
+    expect(await told(kept)).toEqual([["added", "", "Silver"]]);
+    expect((await told(second))[0]).toEqual(["removed", "Silver", ""]);
+
+    // A company with a place of its own keeps it, and so does the one in the recycle bin.
+    await records.merge("Partner_Companies", { masterId: own, duplicateIds: [other], values: {} });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect((await standing(all, id, own)).tierId).toBe(BRONZE);
+    const [deletion] = (await records.recycleBin.list()).entries.filter(
+      (one) => one.recordId === other,
+    );
+    await records.recycleBin.restore([deletion?.id ?? ""]);
+    expect((await standing(all, id, other)).tierId).toBe(SILVER);
+
+    // Told again after a crash, nothing moves a second time.
+    await partnerMergeObserver(admin).afterWrite({
+      module: "Partner_Companies",
+      kind: "edit",
+      record: await records.get("Partner_Companies", kept),
+      previous: undefined,
+      label: "Kept",
+      merged: [idle, second],
+    });
+    expect(await told(kept)).toHaveLength(1);
+    expect((await standing(all, id, old)).status).toBe("active");
   });
 
   it("asks for records of a partner, a day and a number", async () => {
