@@ -196,7 +196,7 @@ test("a plan is kept as a template and becomes the next project", async () => {
   await user.click(await screen.findByRole("option", { name: "Bridge plan" }));
   expect(screen.getByText("1 milestone, 2 tasks, 12 days")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Save" }));
-  expect(await screen.findByText(/cannot be empty/)).toBeTruthy();
+  expect(await screen.findByText(/required/)).toBeTruthy();
   expect(closed).not.toHaveBeenCalled();
   await user.type(await screen.findByRole("textbox", { name: /Start Date/ }), "2027-03-01");
   await user.tab();
