@@ -5,6 +5,7 @@ import {
   MAX_REASON_NAME,
   MAX_REASONS,
   type RejectReasonList,
+  reasonKey,
 } from "@crm/core/approvals/reasons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -59,7 +60,7 @@ export function ReasonSettings({ orgSlug, list }: { orgSlug: string; list: Rejec
   const full = lines.filter(({ active }) => active).length >= MAX_REASONS;
 
   async function save() {
-    const names = lines.map(({ text }) => text.trim().toLocaleLowerCase("tr"));
+    const names = lines.map(({ text }) => reasonKey(text));
     // Ready reasons have no name of their own, so only here all names are known.
     if (new Set(names).size !== names.length) return setProblem(t("approvals.reasons.twice"));
     setBusy(true);

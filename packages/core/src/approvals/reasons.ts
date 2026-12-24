@@ -1,3 +1,5 @@
+import { foldCase } from "../text";
+
 /** Why a reviewer sends a record back: the reasons an organization starts with. */
 export const REJECT_REASONS = ["invalid_entry", "data_insufficient", "data_mismatch"] as const;
 export type ReadyReason = (typeof REJECT_REASONS)[number];
@@ -22,3 +24,6 @@ export interface RejectReasonList {
   revision: number;
   reasons: RejectReason[];
 }
+
+/** Two reasons are the same when their names are, whatever the case. */
+export const reasonKey = (name: string): string => foldCase(name.trim());

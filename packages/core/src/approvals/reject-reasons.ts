@@ -14,6 +14,7 @@ import {
   REJECT_REASONS,
   type RejectReason,
   type RejectReasonList,
+  reasonKey,
 } from "./reasons";
 import { requireProcessAdmin, rowsOf } from "./shared";
 
@@ -109,7 +110,7 @@ export function saveRejectReasons(
     const ids = new Set(reasons.map(({ id }) => id));
     if (ids.size !== reasons.length || before.reasons.some(({ id }) => !ids.has(id)))
       throw refuse("rejectReasonKept", "A reason can be closed, but not removed.");
-    const names = reasons.flatMap(({ name }) => (name ? [name.toLocaleLowerCase("tr")] : []));
+    const names = reasons.flatMap(({ name }) => (name ? [reasonKey(name)] : []));
     if (new Set(names).size !== names.length)
       throw refuse("rejectReasonTwice", "Two reasons have the same name.");
     if (reasons.filter(({ active }) => active).length > MAX_REASONS)
