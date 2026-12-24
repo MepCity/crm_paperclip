@@ -82,6 +82,8 @@ export const AUDIT_AREAS = [
   "motivator",
   "partner_programs",
   "incentives",
+  "mcp_servers",
+  "mcp_connections",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 

@@ -120,6 +120,12 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "trusted-domain",
 ];
 
+/** Whoever may use an MCP server or decides who may; the pages ask the same. */
+const isMcpShown = ({ profile, admin, features }: ClientPermissions): boolean =>
+  profile.kind === "administrator" ||
+  admin.userManagement ||
+  Boolean(features.mcp?.getData || features.mcp?.executeActions);
+
 const setsUpTeamModules = ({ admin, teamModules }: ClientPermissions): boolean =>
   admin.createTeamModule ||
   Object.values(teamModules ?? {}).some(({ profile }) => profile === "administrator");
@@ -128,6 +134,7 @@ const setsUpTeamModules = ({ admin, teamModules }: ClientPermissions): boolean =
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
   if (ADMINISTRATOR_PAGES.includes(id)) return permissions.profile.kind === "administrator";
+  if (id === "ai-agents") return isMcpShown(permissions);
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
   if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
@@ -147,6 +154,7 @@ export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions |
       ({ profile }) => profile === "requester",
     );
   if (!permissions) return true;
+  if (link.id === "mcp") return isMcpShown(permissions);
   if (link.group) return isSettingsPageAllowed(link.id, permissions);
   if (link.module && !moduleAllows(permissions, link.module, "view")) return false;
   if (
@@ -333,6 +341,14 @@ export const shellNav: NavConfig = {
       href: (slug) => moduleTabPath(slug, "Dashboards"),
       match: "prefix",
       iconAccentToken: "--color-accent-purple",
+    },
+    {
+      id: "mcp",
+      label: english.shell.mcp,
+      icon: Icons.sparkles,
+      href: (slug) => moduleTabPath(slug, "mcp"),
+      match: "prefix",
+      iconAccentToken: "--color-accent-orange",
     },
     {
       id: "my-requests",

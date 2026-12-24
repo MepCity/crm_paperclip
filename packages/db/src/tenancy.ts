@@ -254,6 +254,13 @@ export const developerTableContracts: readonly TableContract[] = [
   { name: "api_usage", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Clients people connected and their tokens (ADR 0062). */
+export const mcpTableContracts: readonly TableContract[] = [
+  "mcp_servers",
+  "mcp_grants",
+  "mcp_tokens",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** What customers did, and who hears of it (ADR 0039). */
 export const signalTableContracts: readonly TableContract[] = [
   "signal_definitions",
@@ -508,6 +515,7 @@ export async function assertRuntimeCatalog(
     ...reportScheduleTableContracts,
     ...functionTableContracts,
     ...developerTableContracts,
+    ...mcpTableContracts,
     ...signalTableContracts,
     ...forecastTableContracts,
     ...securityPolicyTableContracts,

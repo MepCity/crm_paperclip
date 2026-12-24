@@ -72,6 +72,7 @@ const expectedIcons = [
   "userRound",
   "success",
   "info",
+  "link",
   "warning",
   "sparkles",
   "calendar",

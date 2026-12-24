@@ -100,6 +100,7 @@ describe("catalogue", () => {
         priceRules: admin.features.priceRules,
         productRules: admin.features.productRules,
         abm: admin.features.abm,
+        mcp: admin.features.mcp,
       },
       tools: { ...std.tools, enrollInCadence: admin.tools.enrollInCadence },
     }).toEqual({ ...admin, admin: null });
@@ -109,6 +110,7 @@ describe("catalogue", () => {
     expect(std.features.priceRules).toEqual(nothing);
     expect(std.features.productRules).toEqual(nothing);
     expect(std.features.abm).toEqual(nothing);
+    expect(std.features.mcp).toEqual({ getData: false, executeActions: false });
     expect(std.tools.enrollInCadence).toEqual(["Leads", "Contacts", "Deals"]);
     expect(std.admin.userManagement).toBe(false);
     expect(std.admin.viewAllRecords).toEqual([]);
