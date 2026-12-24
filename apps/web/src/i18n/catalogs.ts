@@ -35,6 +35,7 @@ import massMailEn from "../../messages/en/massMail.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import motivatorEn from "../../messages/en/motivator.json" with { type: "json" };
+import partnerCommissionsEn from "../../messages/en/partnerCommissions.json" with { type: "json" };
 import partnersEn from "../../messages/en/partners.json" with { type: "json" };
 import projectsEn from "../../messages/en/projects.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
@@ -94,6 +95,7 @@ import massMailTr from "../../messages/tr/massMail.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import motivatorTr from "../../messages/tr/motivator.json" with { type: "json" };
+import partnerCommissionsTr from "../../messages/tr/partnerCommissions.json" with { type: "json" };
 import partnersTr from "../../messages/tr/partners.json" with { type: "json" };
 import projectsTr from "../../messages/tr/projects.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
@@ -129,6 +131,7 @@ export const english = {
   developer: developerEn,
   compliance: complianceEn,
   incentives: incentivesEn,
+  partnerCommissions: partnerCommissionsEn,
   motivator: motivatorEn,
   massMail: massMailEn,
   metadata: metadataEn,
@@ -190,6 +193,7 @@ export const turkish = {
   developer: developerTr,
   compliance: complianceTr,
   incentives: incentivesTr,
+  partnerCommissions: partnerCommissionsTr,
   motivator: motivatorTr,
   massMail: massMailTr,
   metadata: metadataTr,

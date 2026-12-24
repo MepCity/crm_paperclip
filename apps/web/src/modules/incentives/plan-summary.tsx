@@ -1,13 +1,14 @@
 "use client";
 
 import type { PlanChoices } from "@crm/core/incentives";
-import type { PlanInput, PlanStep, Structure } from "@crm/core/incentives/model";
+import type { PartnerScope, PlanInput, PlanStep, Structure } from "@crm/core/incentives/model";
 import type { Criteria } from "@crm/core/records";
 import type { ReactNode } from "react";
 import { useCriteriaText } from "@/components/records/criteria/criteria-text";
 import { accessName } from "@/i18n/access-names";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useIncentiveText } from "./shared";
+import { usePathName } from "./use-path-name";
 
 /** What a plan says at one of its steps, in words. */
 export function StepSummary({
@@ -21,6 +22,7 @@ export function StepSummary({
 }) {
   const { t, money, number, range } = useIncentiveText(choices.currency);
   const display = useMetadataDisplayAdapter();
+  const pathName = usePathName(choices);
   const { event, adjustment, quota } = plan;
   const fields = choices.modules.find(({ module }) => module === event.module)?.fields ?? [];
   const criteriaText = useCriteriaText(
@@ -52,6 +54,22 @@ export function StepSummary({
             : t("automation.group", { name });
       })
       .join(", ");
+  const partners = (scope: PartnerScope) => {
+    if (scope.kind === "companies")
+      return scope.companies
+        .map(
+          (id) =>
+            choices.partners?.companies.find((one) => one.id === id)?.name ??
+            t("incentives.unknown"),
+        )
+        .join(", ");
+    const program = choices.partners?.programs.find(({ id }) => id === scope.programId);
+    if (!program) return null;
+    const tiers = program.tiers.filter(({ id }) => scope.tiers.includes(id));
+    return tiers.length
+      ? `${program.name}: ${tiers.map(({ name }) => name).join(", ")}`
+      : program.name;
+  };
   const structure = ({ kind, value, amount, tiers }: Structure) => {
     const worth = (one: number | null) =>
       one === null
@@ -104,7 +122,12 @@ export function StepSummary({
         t("incentives.wizard.dateField"),
         event.dateField ? fieldName(event.dateField) : t("incentives.wizard.dateMoment"),
       ],
-      [t("incentives.wizard.recipientField"), fieldName(event.recipientField)],
+      [
+        t("incentives.wizard.recipientField"),
+        plan.partners && event.recipientField
+          ? pathName(event.module, event.recipientField)
+          : fieldName(event.recipientField),
+      ],
       plan.basis === "items"
         ? [
             t("incentives.wizard.itemAmount"),
@@ -178,7 +201,10 @@ export function StepSummary({
       ]);
   }
   if (step === "recipients")
-    rows.push([t("incentives.wizard.recipients"), people(plan.recipients)]);
+    rows.push([
+      t("incentives.wizard.recipients"),
+      plan.partners ? partners(plan.partners) : people(plan.recipients),
+    ]);
   if (step === "approval")
     rows.push(
       [t("incentives.wizard.approvers"), people(plan.approval.steps)],

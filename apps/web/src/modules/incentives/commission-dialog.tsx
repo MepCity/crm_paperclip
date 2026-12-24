@@ -101,9 +101,11 @@ export function HistoryList({
         ? [t(`incentives.wizard.${key}`)]
         : key === "recipients" || key === "approval"
           ? [t(`incentives.steps.${key}`)]
-          : key === "to"
-            ? [t("incentives.wizard.to")]
-            : [],
+          : key === "partners"
+            ? [t("incentives.steps.recipients")]
+            : key === "to"
+              ? [t("incentives.wizard.to")]
+              : [],
     );
     return t(`incentives.history.${kind}`, {
       amount: typeof data.amount === "number" ? money(data.amount) : "",

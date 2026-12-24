@@ -376,6 +376,15 @@ export const shellNav: NavConfig = {
       match: "prefix",
       iconAccentToken: "--color-accent-blue",
     },
+    // Shown to people who manage partners or approve their commissions.
+    {
+      id: "partner-commissions",
+      label: english.shell["partner-commissions"],
+      icon: Icons.wallet,
+      href: (slug) => `/crm/${slug}/partner-commissions`,
+      match: "prefix",
+      iconAccentToken: "--color-accent-orange",
+    },
   ],
   sections: [
     {

@@ -36,6 +36,7 @@ export function AppShell({
   motivator = false,
   sandbox = null,
   incentives = false,
+  partnerCommissions = false,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -53,10 +54,15 @@ export function AppShell({
   sandbox?: SandboxStripProps | null;
   /** Whether incentives have anything for the viewer. */
   incentives?: boolean;
+  /** Whether commissions of partners have anything for the viewer. */
+  partnerCommissions?: boolean;
 }) {
   const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
   const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
-  const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
+  const withIncentives = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
+  const navConfig = partnerCommissions
+    ? withIncentives
+    : navWithoutLink(withIncentives, "partner-commissions");
   const t = useUiTranslations();
   const label = useShellLabel();
   const permissions = usePermissions();

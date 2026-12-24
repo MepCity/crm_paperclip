@@ -2,10 +2,10 @@
 
 import type { ReactNode } from "react";
 import { Link } from "@/components/ui/link";
-import { useUiTranslations } from "@/i18n/client-provider";
 import { panelClass } from "@/modules/functions/shared";
 import { useLiveNumbers } from "@/modules/motivator/shared";
-import type { IncentiveTab } from "./tabs";
+import { useAudience, useWords } from "./audience";
+import { areaPath, type IncentiveTab } from "./tabs";
 
 /** The frame of the area with the tabs the viewer has. */
 export function IncentivesFrame({
@@ -21,7 +21,8 @@ export function IncentivesFrame({
   approvals: number;
   children: ReactNode;
 }) {
-  const t = useUiTranslations();
+  const t = useWords();
+  const area = areaPath(orgSlug, useAudience());
   useLiveNumbers();
   return (
     <section aria-label={t("incentives.title")} className={panelClass}>
@@ -33,7 +34,7 @@ export function IncentivesFrame({
         {tabs.map((one) => (
           <Link
             key={one}
-            href={`/crm/${orgSlug}/incentives?tab=${one}`}
+            href={`${area}?tab=${one}`}
             aria-current={one === tab ? "page" : undefined}
             className={
               one === tab

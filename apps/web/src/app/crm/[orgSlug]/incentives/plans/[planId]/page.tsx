@@ -22,6 +22,8 @@ export default async function IncentivePlanPage({
       if (isAppError(error)) notFound();
       throw error;
     });
+  // Plans for partners are shown with their commissions.
+  if (plan.partners) notFound();
   const t = await getUiTranslations();
   return (
     <>

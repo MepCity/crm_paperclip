@@ -10,12 +10,12 @@ import type {
 } from "@crm/core/incentives/model";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { Result } from "@/modules/functions/result";
+import { useWords } from "./audience";
 
 export function useIncentiveText(currency: string) {
-  const t = useUiTranslations();
+  const t = useWords();
   const format = useFormat();
   const day = (value: string) => formatDate(value, format);
   const range = ({ from, to }: { from: string; to: string }) =>
@@ -46,7 +46,7 @@ const VARIANTS = {
   offset: "neutral",
 } as const;
 export function StateBadge({ state }: { state: CommissionState }) {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <Badge variant={VARIANTS[state]} className="whitespace-nowrap">
       {t(`incentives.states.${state}`)}
@@ -54,7 +54,7 @@ export function StateBadge({ state }: { state: CommissionState }) {
   );
 }
 export function EntryBadge({ state }: { state: EntryState }) {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <Badge variant={VARIANTS[state]} className="whitespace-nowrap">
       {t(`incentives.entryStates.${state}`)}
@@ -62,7 +62,7 @@ export function EntryBadge({ state }: { state: EntryState }) {
   );
 }
 export function PaymentBadge({ state }: { state: PaymentState }) {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <Badge variant={state === "paid" ? "success" : "warning"} className="whitespace-nowrap">
       {t(`incentives.paymentStates.${state}`)}
@@ -70,7 +70,7 @@ export function PaymentBadge({ state }: { state: PaymentState }) {
   );
 }
 export function PlanBadge({ state }: { state: PlanState }) {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <Badge variant={state === "active" ? "success" : "neutral"} className="whitespace-nowrap">
       {t(`incentives.planStates.${state}`)}
@@ -80,7 +80,7 @@ export function PlanBadge({ state }: { state: PlanState }) {
 
 /** A number the viewer may not see. */
 export function Hidden() {
-  const t = useUiTranslations();
+  const t = useWords();
   return (
     <span className="text-text-muted" title={t("incentives.hiddenHelp")}>
       {t("incentives.hidden")}
@@ -121,6 +121,11 @@ const PROBLEMS = [
   "products_limit",
   "rest_twice",
   "recipients",
+  "program",
+  "tier_gone",
+  "companies",
+  "company_gone",
+  "forecast_partner",
   "approvers",
   "order",
   "too_long",
@@ -129,14 +134,14 @@ const PROBLEMS = [
   "own_incentive",
 ] as const;
 export function useProblemText() {
-  const t = useUiTranslations();
+  const t = useWords();
   return (code: string) =>
     t(`incentives.problems.${PROBLEMS.find((one) => one === code) ?? "invalid"}`);
 }
 
 /** What the server refused. */
 export function Refusal({ result }: { result: Result<unknown> | null }) {
-  const t = useUiTranslations();
+  const t = useWords();
   const text = useProblemText();
   if (!result || result.ok) return null;
   const lines = [...new Set(Object.values(result.fields).flat().map(text))];
