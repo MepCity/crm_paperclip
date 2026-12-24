@@ -20,7 +20,11 @@ test("Open activities are completed on the classic page, with the columns a pers
 }) => {
   await signUpNewUser(page);
   const { slug } = await createOrganization(page);
-  await createRecord(page, slug, "Tasks", { Subject: "Call the port", Due_Date: "2024-03-10" });
+  await createRecord(page, slug, "Tasks", {
+    Subject: "Call the port",
+    Due_Date: "2024-03-10",
+    Status: "Not Started",
+  });
   await page.getByRole("button", { name: /^Home page: / }).click();
   await page.getByRole("menuitemradio", { name: "Classic View" }).click();
   const activities = page.getByRole("region", { name: "My Open Activities" });
@@ -38,9 +42,15 @@ test("Open activities are completed on the classic page, with the columns a pers
   ]);
   await expect(row).not.toContainText("Status:");
 
+  const total = page
+    .getByRole("region", { name: "My Open Tasks" })
+    .getByText("Total Records")
+    .locator("strong");
+  const before = Number(await total.innerText());
   await row.hover();
   await row.getByRole("button", { name: "Mark as Completed: Call the port" }).click();
   await expect(row).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "My Open Tasks" })).toContainText("No Tasks found");
+  // The list beside it leaves out the completed task too.
+  await expect(total).toHaveText(String(before - 1));
   assertNoPageErrors(pageErrors);
 });
