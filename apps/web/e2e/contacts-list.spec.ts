@@ -133,7 +133,8 @@ test("Contacts later-module inventory stays inert and mass flows reuse selection
     await expect(page.getByRole("menu")).toBeVisible();
   }
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
-  await expect(print.locator("svg")).toBeVisible();
+  // Its own icon and the arrow of the submenu.
+  await expect(print.locator("svg")).toHaveCount(2);
   await print.click();
   const printMenu = page.getByRole("menu", { name: "Print View", exact: true });
   await expect(printMenu.getByRole("menuitem")).toHaveText([

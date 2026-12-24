@@ -217,7 +217,8 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
 
   // Print View (AL-14.10)
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
-  await expect(print.locator("svg")).toBeVisible();
+  // Its own icon and the arrow of the submenu.
+  await expect(print.locator("svg")).toHaveCount(2);
   await print.click();
   const printMenu = page.getByRole("menu", { name: "Print View", exact: true });
   await expect(printMenu.getByRole("menuitem")).toHaveText([

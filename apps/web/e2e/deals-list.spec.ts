@@ -305,8 +305,8 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
 
   // Print View
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
-  // Opens the printer view of the table directly, without a submenu.
   await print.click();
+  await page.getByRole("menuitem", { name: "Print Default view", exact: true }).click();
   await expect(page).toHaveURL(/\/tab\/Deals\/print\?/);
   await expect(page.locator("[data-print-kind=list]")).toBeVisible();
   await page.goto(before);
