@@ -292,6 +292,9 @@ export function variableUses(ctx: OrgContext, key: string): Promise<NamedBy[]> {
         UNION ALL SELECT 'template', id, name FROM email_templates
           WHERE organization_id = ${ctx.orgId}
             AND strpos(subject || ' ' || body_html, ${`\${Variables.${name}}`}) > 0
+        UNION ALL SELECT 'template', id, name FROM inventory_templates
+          WHERE organization_id = ${ctx.orgId}
+            AND strpos(definition::text, ${`Variables.${name}`}) > 0
         ORDER BY 1, 3`,
     );
   });

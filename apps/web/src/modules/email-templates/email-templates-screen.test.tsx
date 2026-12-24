@@ -47,13 +47,12 @@ describe("EmailTemplatesScreen", () => {
     expect(await screen.findByText("No records to display.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Templates" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Email" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tab", { name: "Inventory" }).getAttribute("data-later-module")).toBe(
-      "P2",
+    expect(screen.getByRole("tab", { name: "Inventory" }).getAttribute("href")).toBe(
+      "?type=inventory",
     );
-    for (const name of ["Inventory", "Mail Merge"])
-      expect(screen.getByRole("tab", { name }).getAttribute("title")).toBe(
-        "Not available in this CRM yet.",
-      );
+    expect(screen.getByRole("tab", { name: "Mail Merge" }).getAttribute("title")).toBe(
+      "Not available in this CRM yet.",
+    );
     for (const name of ["Template Name", "Modified By", "Last Used", "Stats"])
       expect(screen.getByRole("columnheader", { name })).toBeTruthy();
   });

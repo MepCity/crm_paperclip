@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { clearToasts, ToastProvider } from "@/components/ui/toast";
 import type { ActionState } from "@/lib/action";
 import { render } from "@/test/render";
 import { RemoveMemberButton } from "./remove-member-button";
@@ -35,6 +36,29 @@ test("opens a dialog titled Remove <name> with loss of access warning", async ()
   expect(screen.getByRole("alertdialog")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Remove Ada Lovelace" })).toBeTruthy();
   expect(screen.getByText("Ada Lovelace will lose access to this organization.")).toBeTruthy();
+  expect(screen.getByText(/messages linked to records or shared stay/)).toBeTruthy();
+  expect(screen.queryByText(/will not go out/)).toBeNull();
+});
+
+test("says how many waiting e-mails are not sent, before and after", async () => {
+  const user = userEvent.setup();
+  const onRemove = async (): Promise<ActionState> => ({
+    status: "success",
+    message: "2 cancelled",
+  });
+  render(
+    <>
+      <ToastProvider>{null}</ToastProvider>
+      <RemoveMemberButton name="Ada" waitingMail={2} onRemove={onRemove} report={vi.fn()} />
+    </>,
+  );
+  await user.click(screen.getByRole("button", { name: "Remove Ada" }));
+  expect(
+    screen.getByText("2 messages that wait to be sent are cancelled and will not go out."),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  expect(await screen.findByText("2 cancelled")).toBeTruthy();
+  clearToasts();
 });
 
 test("Cancel closes the dialog without calling onRemove or report", async () => {

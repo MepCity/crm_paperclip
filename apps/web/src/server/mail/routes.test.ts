@@ -326,7 +326,7 @@ async function recordSource() {
 }
 
 describe("record-linked mail conversations", () => {
-  it.each(["Leads", "Contacts", "Accounts", "Deals"])(
+  it.each(["Leads", "Contacts", "Accounts", "Deals", "Quotes", "Invoices"])(
     "lists linked %s mail newest first",
     async (module) => {
       const { repository, canReadRecord } = await recordSource();
@@ -334,7 +334,7 @@ describe("record-linked mail conversations", () => {
         await repository.putLink({
           organizationId: ctx.orgId,
           messageId,
-          module: module.toLowerCase() as "leads" | "contacts" | "accounts" | "deals",
+          module: module.toLowerCase() as "leads",
           recordId: "record-example",
           source: "manual",
           ambiguous: false,
@@ -354,11 +354,11 @@ describe("record-linked mail conversations", () => {
       expect(canReadRecord).toHaveBeenCalledWith(ctx, module.toLowerCase(), "record-example");
     },
   );
-  it("keeps record checks ahead of disconnected mailbox responses", async () => {
+  it("needs no mailbox of the reader, and checks the record before anything is read", async () => {
     const { repository, canReadRecord, readContent } = await recordSource();
     const read = repository.read.bind(repository);
     repository.read = async (org) => ({ ...(await read(org)), mailboxes: [] });
-    expect(await (await recordRequest()).json()).toEqual({ connected: false, data: [] });
+    expect(await (await recordRequest()).json()).toEqual({ connected: true, data: [] });
     canReadRecord.mockReturnValue(false);
     expect((await recordRequest()).status).toBe(404);
     expect(readContent()).toEqual([]);

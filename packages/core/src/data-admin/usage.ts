@@ -56,6 +56,8 @@ const queries: Readonly<Record<AdminTool, (orgId: string) => SQL>> = {
           WHERE s.organization_id = r.organization_id
             AND s.assignees @> jsonb_build_array(jsonb_build_object('id', r.id)))
         OR EXISTS (SELECT 1 FROM email_template_shares t
+          WHERE t.organization_id = r.organization_id AND t.role_id = r.id)
+        OR EXISTS (SELECT 1 FROM inventory_template_shares t
           WHERE t.organization_id = r.organization_id AND t.role_id = r.id)) AS referenced
     FROM access_roles r WHERE r.organization_id = ${org}`,
   // The service refuses a profile that any invitation names, an old one too.

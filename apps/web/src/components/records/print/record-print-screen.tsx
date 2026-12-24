@@ -27,12 +27,10 @@ function PrintedValue(props: FieldValueViewProps) {
 /** Interim rule: sections in the detail-screen order, label–value in two columns. */
 export function RecordPrintScreen({
   orgSlug,
-  orgName,
   recordId,
   definition,
 }: {
   orgSlug: string;
-  orgName: string;
   recordId: RecordId;
   definition: ModuleScreenDefinition;
 }) {
@@ -65,10 +63,9 @@ export function RecordPrintScreen({
     return (
       <InventoryRecordPrint
         orgSlug={orgSlug}
-        orgName={orgName}
-        definition={definition}
+        module={definition.apiName}
+        singularLabel={definition.singularLabel}
         record={record}
-        orgFormat={orgFormat}
       />
     );
   }

@@ -180,7 +180,6 @@ describe("feeds backend integration", () => {
     const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await admin.connect();
     try {
-      await admin.query("alter role crm_app password 'test-runtime'");
       const url = new URL(process.env.DATABASE_URL ?? "");
       url.username = "crm_app";
       url.password = "test-runtime";

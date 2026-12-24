@@ -182,7 +182,7 @@ export function BlockSettings({
   );
 }
 
-function Choice({
+export function Choice({
   label,
   options,
   value,
@@ -209,7 +209,7 @@ function Choice({
   );
 }
 
-function ColorField({
+export function ColorField({
   label,
   value,
   onChange,

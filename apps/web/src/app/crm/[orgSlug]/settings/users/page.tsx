@@ -1,4 +1,4 @@
-import { listMembers } from "@crm/core";
+import { countWaitingMail, listMembers } from "@crm/core";
 import {
   getAccessSnapshot,
   getGrantableAccess,
@@ -113,6 +113,7 @@ export default async function UsersSettingsPage({
         onChangeRole={changeMemberRoleAction.bind(null, orgSlug)}
         onRemove={removeMemberAction.bind(null, orgSlug)}
         onResetPassword={createPasswordResetLinkAction.bind(null, orgSlug)}
+        waitingMail={canManage ? await countWaitingMail(org) : undefined}
         secondFactors={canManage ? await listSecondFactors(org) : undefined}
         onRemoveSecondFactor={removeSecondFactorAction.bind(null, orgSlug)}
       />

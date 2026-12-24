@@ -1,10 +1,16 @@
 import { listMembers, type OrgContext, userNameMap } from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
+import type { FormatOptions } from "@crm/core/format";
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
-import { type FieldDefinition, type FieldValue, linkedRefs } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  linkedRefs,
+  type RecordData,
+} from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
 import { templateVariables, typedValue, type VariableType } from "@crm/core/variables";
 import { z } from "zod";
@@ -51,18 +57,17 @@ export async function listMergeFields(ctx: OrgContext, module: string) {
 }
 
 /** The variables a text names, written as this person reads numbers and dates. */
-async function variableTexts(ctx: OrgContext, used: ReadonlySet<string>) {
+export async function variableTexts(
+  ctx: OrgContext,
+  used: ReadonlySet<string>,
+  format: FormatOptions,
+) {
   const names = [...used].flatMap((path) => {
     const [source, name] = path.split(".");
     return source === VARIABLES && name ? [name] : [];
   });
   const variables = await templateVariables(ctx, names);
   if (!variables.length) return new Map<string, string>();
-  const [base, currencies] = await Promise.all([
-    loadOrganizationFormat(ctx.timeZone),
-    loadCurrencyFormats(ctx),
-  ]);
-  const format = { ...base, ...currencies };
   return new Map(
     variables.map(({ apiName, name, type, value }): [string, string] => {
       const dataType = SHOWN_AS[type] ?? "text";
@@ -107,9 +112,69 @@ export async function linkedName(
 }
 
 /**
- * Values the reader may see. The record service already leaves out hidden records and fields;
- * those merge fields become empty. Without a record, the record's fields stay as written.
+ * The fields of a record that `used` names, as text. The record service already leaves out hidden
+ * records and fields, so the reader finds nothing here that the record's page would not show.
  */
+export async function recordTexts(
+  ctx: OrgContext,
+  module: string,
+  record: RecordData,
+  used: ReadonlySet<string>,
+  base: FormatOptions,
+): Promise<ReadonlyMap<string, string>> {
+  const service = getRecordService(ctx);
+  const [metadata, names] = await Promise.all([service.getModule(module), userNameMap(ctx)]);
+  const format = recordFormat(base, record.fields);
+  const people = Object.fromEntries(names);
+  // List values read in the language the dates and numbers of the text have.
+  const language = supportedLanguage(format.language) ?? defaultLanguage();
+  const translations = await shownTranslations(ctx, language);
+  const texts = new Map<string, string>();
+  for (const field of metadata.fields.filter(isMergeField)) {
+    const value = record.fields[field.apiName];
+    if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
+    if (field.dataType === "multiselectlookup") {
+      const names = await Promise.all(
+        linkedRefs(value).map((ref) => linkedName(service, field, ref)),
+      );
+      texts.set(field.apiName, names.filter(Boolean).join(", "));
+      continue;
+    }
+    if (field.dataType === "lookup" || (typeof value === "object" && !Array.isArray(value))) {
+      texts.set(field.apiName, await linkedName(service, field, value));
+      continue;
+    }
+    const audit = field.apiName === "Created_By" || field.apiName === "Modified_By";
+    const shown =
+      (audit || field.dataType === "ownerlookup") && typeof value === "string"
+        ? (people[value] ?? "")
+        : valueText(
+            withTranslatedOptions(translations, language, module, field),
+            value,
+            people,
+            format,
+            { dateOnly: isAllDayValue(record, field.apiName) },
+          );
+    texts.set(field.apiName, shown ?? "");
+  }
+  return texts;
+}
+
+/** The person who writes or prints. */
+export async function senderTexts(ctx: OrgContext): Promise<Readonly<Record<string, string>>> {
+  const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
+  return { Name: me?.name ?? "", Email: me?.email ?? "" };
+}
+
+const mailFormat = async (ctx: OrgContext): Promise<FormatOptions> => {
+  const [base, currencies] = await Promise.all([
+    loadOrganizationFormat(ctx.timeZone),
+    loadCurrencyFormats(ctx),
+  ]);
+  return { ...base, ...currencies };
+};
+
+/** Values the reader may see. Without a record, the record's fields stay as written. */
 async function mergeValues(
   ctx: OrgContext,
   module: string,
@@ -117,55 +182,17 @@ async function mergeValues(
   /** The subject and body: only the fields they use are read. */
   text: string,
 ): Promise<{ values: MergeValues; name: string | null }> {
-  const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
-  const sender: Record<string, string> = { Name: me?.name ?? "", Email: me?.email ?? "" };
-  const texts = new Map<string, string>();
-  const variables = await variableTexts(ctx, usedMergeFields(text));
+  const used = usedMergeFields(text);
+  const format = await mailFormat(ctx);
+  const [sender, variables] = await Promise.all([
+    senderTexts(ctx),
+    variableTexts(ctx, used, format),
+  ]);
+  let texts: ReadonlyMap<string, string> = new Map();
   let name: string | null = null;
   if (recordId !== null) {
-    const service = getRecordService(ctx);
-    const record = await service.get(module, recordId);
-    const [metadata, names, format] = await Promise.all([
-      service.getModule(module),
-      userNameMap(ctx),
-      Promise.all([loadOrganizationFormat(ctx.timeZone), loadCurrencyFormats(ctx)]).then(
-        ([base, currencies]) => recordFormat({ ...base, ...currencies }, record.fields),
-      ),
-    ]);
-    const people = Object.fromEntries(names);
-    // List values read in the language the dates and numbers of the message have.
-    const language = supportedLanguage(format.language) ?? defaultLanguage();
-    const translations = await shownTranslations(ctx, language);
-    const used = usedMergeFields(text);
-    for (const field of metadata.fields.filter(isMergeField)) {
-      const value = record.fields[field.apiName];
-      if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
-      if (field.dataType === "multiselectlookup") {
-        const names = await Promise.all(
-          linkedRefs(value).map((ref) => linkedName(service, field, ref)),
-        );
-        texts.set(field.apiName, names.filter(Boolean).join(", "));
-        continue;
-      }
-      if (field.dataType === "lookup" || (typeof value === "object" && !Array.isArray(value))) {
-        texts.set(field.apiName, await linkedName(service, field, value));
-        continue;
-      }
-      const audit = field.apiName === "Created_By" || field.apiName === "Modified_By";
-      const shown =
-        (audit || field.dataType === "ownerlookup") && typeof value === "string"
-          ? (people[value] ?? "")
-          : valueText(
-              withTranslatedOptions(translations, language, module, field),
-              value,
-              people,
-              format,
-              {
-                dateOnly: isAllDayValue(record, field.apiName),
-              },
-            );
-      texts.set(field.apiName, shown ?? "");
-    }
+    const record = await getRecordService(ctx).get(module, recordId);
+    texts = await recordTexts(ctx, module, record, used, format);
     name = recordName(module, record);
   }
   return {

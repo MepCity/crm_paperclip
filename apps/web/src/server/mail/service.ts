@@ -10,10 +10,26 @@ import {
   PROCESSING_STOPPED,
   type WaitingMail,
 } from "@crm/core/mail/types";
-import type { MailConversationsResponse } from "@/lib/mail/http-port";
+import type {
+  MailConversationsResponse,
+  MailRecordModule as MailRecordName,
+} from "@/lib/mail/http-port";
 import { getRecordService } from "@/lib/records";
 import type { EmailConversation, EmailFolder } from "@/modules/emails/inbox/view-model";
 import { mailStates } from "./state";
+
+/** Every module whose records have an Emails card. */
+export const recordModules: Record<MailRecordName, MailRecordModule> = {
+  Leads: "leads",
+  Contacts: "contacts",
+  Accounts: "accounts",
+  Deals: "deals",
+  Quotes: "quotes",
+  Invoices: "invoices",
+};
+const mailRecordNames = Object.keys(recordModules) as MailRecordName[];
+export const isMailRecordName = (name: string | undefined): name is MailRecordName =>
+  mailRecordNames.some((known) => known === name);
 
 /** A page ends with this many conversations, or once their text is larger than this. */
 const PAGE_SIZE = 50;
@@ -28,11 +44,7 @@ async function mailSource(ctx: OrgContext): Promise<MailServiceOptions> {
     async canReadRecord(actor, module, id) {
       try {
         await getRecordService(actor).get(
-          { leads: "Leads", contacts: "Contacts", accounts: "Accounts", deals: "Deals" }[module] as
-            | "Leads"
-            | "Contacts"
-            | "Accounts"
-            | "Deals",
+          mailRecordNames.find((name) => recordModules[name] === module) as MailRecordName,
           id,
         );
         return true;
@@ -57,14 +69,6 @@ const address = (p: MailParticipant) => ({ name: p.name ?? "", address: p.addres
 const sizeLabel = (bytes: number) =>
   bytes < 1_000_000 ? `${(bytes / 1000).toFixed(1)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
-export type MailRecordName = "Leads" | "Contacts" | "Accounts" | "Deals";
-const recordModules: Record<MailRecordName, MailRecordModule> = {
-  Leads: "leads",
-  Contacts: "contacts",
-  Accounts: "accounts",
-  Deals: "deals",
-};
-
 /** A converted lead's emails belong to its contact. Safe to repeat: a second run finds no links. */
 export async function moveLeadMailToContact(ctx: OrgContext, leadId: string, contactId: string) {
   const { repository } = await mailReadSource.create(ctx);
@@ -88,7 +92,7 @@ const stateOf = ({ status, lastError }: OutboxItem): EmailConversation["state"] 
 
 export async function listMailConversations(
   ctx: OrgContext,
-  scope: EmailFolder | { module: MailRecordName; recordId: string },
+  scope: EmailFolder | { module: MailRecordName; recordId: string; waiting?: boolean },
   after?: string,
 ): Promise<MailConversationsResponse> {
   const source = await mailReadSource.create(ctx);
@@ -96,11 +100,17 @@ export async function listMailConversations(
   const target =
     typeof scope === "string"
       ? null
-      : { module: recordModules[scope.module], recordId: scope.recordId };
+      : {
+          module: recordModules[scope.module],
+          recordId: scope.recordId,
+          waiting: scope.waiting ?? false,
+        };
   if (target && !(await source.canReadRecord(ctx, target.module, target.recordId)))
     throw new NotFoundError();
   const boxes = await repository.mailboxesOf(ctx.orgId, ctx.userId);
-  if (!boxes.some((box) => isOwnConnected(ctx, box))) return { connected: false, data: [] };
+  // What is on a record is there for everyone who may read it, with a mailbox or without.
+  if (!target && !boxes.some((box) => isOwnConnected(ctx, box)))
+    return { connected: false, data: [] };
   // Drafts have their own routes (`mail/drafts`).
   if (scope === "drafts") return { connected: true, data: [] };
 
@@ -132,6 +142,12 @@ export async function listMailConversations(
         waiting.set(mail.message.id, mail);
   }
 
+  const mine = new Set(boxes.map(({ id }) => id));
+  const others = found.conversations
+    .map(({ mailboxId }) => mailboxId)
+    .filter((id) => !mine.has(id));
+  const owners = others.length ? await repository.owners(ctx.orgId, [...new Set(others)]) : null;
+
   const data: EmailConversation[] = [];
   let bytes = 0;
   let next = found.next;
@@ -144,16 +160,24 @@ export async function listMailConversations(
     const ids = groups.flatMap(({ messages }) => messages.map(({ id }) => id));
     const contents = await repository.contents(ctx.orgId, ids);
     const files = await repository.attachments(ctx.orgId, ids);
-    for (const { messages } of groups) {
+    for (const { mailboxId, messages } of groups) {
       const last = messages.at(-1);
       if (!last) continue;
       const mail = waiting.get(last.id);
+      const own = mine.has(mailboxId);
+      const owner = owners?.get(mailboxId);
+      const marked = (mark: "unread" | "starred") =>
+        own && messages.some(({ id }) => contents.get(id)?.[mark]);
       data.push({
         id: scope === "scheduled" ? last.id : (last.threadId ?? last.id),
         folder: scope === "scheduled" ? scope : last.folder === "draft" ? "drafts" : last.folder,
         subject: last.subject,
         snippet: last.summary,
-        unread: messages.some(({ id }) => contents.get(id)?.unread),
+        unread: marked("unread"),
+        ...(marked("starred") ? { starred: true } : {}),
+        ...(own
+          ? { shared: messages.every(({ sharedByOwner }) => sharedByOwner) }
+          : { owner: { name: owner?.name ?? "", former: owner?.former ?? true } }),
         ...(mail ? { state: stateOf(mail.item) } : {}),
         messages: messages.map((row) => {
           const sender = row.from[0];

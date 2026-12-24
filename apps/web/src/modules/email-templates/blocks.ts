@@ -2,6 +2,9 @@ import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { escapeHtml } from "@crm/core/mail/merge";
 import { escapeAttr } from "@crm/core/records/note-html";
 import { normalizeNoteLinkHref } from "@/components/records/notes/note-link-popover";
+import { newId } from "./block-list";
+
+export * from "./block-list";
 
 /**
  * A block layout is ordinary email HTML whose parts carry `data-block`; there is no second copy of
@@ -57,7 +60,6 @@ export const PAGE_WIDTH = 600;
 const COLUMNS_PADDING = 12;
 const LINK_FIELD = /^\$\{\w+\.\w+\}$/;
 
-export const newId = () => crypto.randomUUID();
 const frame = (padding = "12px 24px", align: Align = "left"): Frame => ({
   id: newId(),
   align,
@@ -251,132 +253,4 @@ function readAll(parent: Element, whole = false): Block[] {
 /** The blocks of a layout; nothing of the HTML is left out. */
 export function readBlocks(html: string): Block[] {
   return readAll(inDom(sanitizeEmailHtml(html)), true);
-}
-
-// ----- changing --------------------------------------------------------------
-
-/** A list of blocks: the page itself, or one column of a columns block. */
-export type Place = { columns: string; column: number } | null;
-
-export const samePlace = (a: Place, b: Place) =>
-  a === b || (a !== null && b !== null && a.columns === b.columns && a.column === b.column);
-
-export function blocksAt(blocks: readonly Block[], place: Place): readonly Block[] {
-  if (!place) return blocks;
-  const owner = blocks.find((block) => block.id === place.columns);
-  return owner?.type === "columns" ? (owner.columns[place.column] ?? []) : [];
-}
-
-function changeAt(
-  blocks: readonly Block[],
-  place: Place,
-  change: (list: readonly Block[]) => readonly Block[],
-): Block[] {
-  if (!place) return [...change(blocks)];
-  return blocks.map((block) =>
-    block.id === place.columns && block.type === "columns"
-      ? {
-          ...block,
-          columns: block.columns.map((column, index) =>
-            index === place.column ? (change(column) as LeafBlock[]) : column,
-          ),
-        }
-      : block,
-  );
-}
-
-export function findBlock(
-  blocks: readonly Block[],
-  id: string,
-): { block: Block; place: Place; index: number } | null {
-  for (const [index, block] of blocks.entries()) {
-    if (block.id === id) return { block, place: null, index };
-    if (block.type !== "columns") continue;
-    for (const [column, list] of block.columns.entries()) {
-      const at = list.findIndex((entry) => entry.id === id);
-      const found = list[at];
-      if (found) return { block: found, place: { columns: block.id, column }, index: at };
-    }
-  }
-  return null;
-}
-
-export const insertBlock = (
-  blocks: readonly Block[],
-  block: Block,
-  place: Place,
-  index: number,
-): Block[] =>
-  // Columns inside columns would be too narrow to read.
-  block.type === "columns" && place
-    ? [...blocks]
-    : changeAt(blocks, place, (list) => [...list.slice(0, index), block, ...list.slice(index)]);
-
-export function removeBlock(blocks: readonly Block[], id: string): Block[] {
-  const found = findBlock(blocks, id);
-  return found
-    ? changeAt(blocks, found.place, (list) => list.filter((block) => block.id !== id))
-    : [...blocks];
-}
-
-export function updateBlock(blocks: readonly Block[], next: Block): Block[] {
-  const found = findBlock(blocks, next.id);
-  return found
-    ? changeAt(blocks, found.place, (list) =>
-        list.map((block) => (block.id === next.id ? next : block)),
-      )
-    : [...blocks];
-}
-
-/** Puts a block before position `index` of a list, counted while it is still in its old place. */
-export function moveBlock(
-  blocks: readonly Block[],
-  id: string,
-  place: Place,
-  index: number,
-): Block[] {
-  const found = findBlock(blocks, id);
-  if (!found || (found.block.type === "columns" && place)) return [...blocks];
-  const shift = samePlace(found.place, place) && found.index < index ? 1 : 0;
-  return insertBlock(removeBlock(blocks, id), found.block, place, index - shift);
-}
-
-/** One step up or down, through the columns on the way. */
-export function stepBlock(blocks: readonly Block[], id: string, step: 1 | -1): Block[] {
-  const found = findBlock(blocks, id);
-  if (!found) return [...blocks];
-  const { block, place, index } = found;
-  const list = blocksAt(blocks, place);
-  const beside = list[index + step];
-  const start = (target: Place) => (step > 0 ? 0 : blocksAt(blocks, target).length);
-  if (beside?.type === "columns" && block.type !== "columns") {
-    const target = { columns: beside.id, column: step > 0 ? 0 : beside.columns.length - 1 };
-    return moveBlock(blocks, id, target, start(target));
-  }
-  if (beside) return moveBlock(blocks, id, place, step > 0 ? index + 2 : index - 1);
-  if (!place) return [...blocks];
-  const owner = blocks.findIndex((entry) => entry.id === place.columns);
-  const columns = (blocks[owner] as ColumnsBlock).columns.length;
-  const next = { ...place, column: place.column + step };
-  if (next.column >= 0 && next.column < columns) return moveBlock(blocks, id, next, start(next));
-  return moveBlock(blocks, id, null, step > 0 ? owner + 1 : owner);
-}
-
-/** Fewer columns keep their content: it moves into the last one that stays. */
-export function setColumnCount(block: ColumnsBlock, count: number): ColumnsBlock {
-  const kept = block.columns.slice(0, count);
-  while (kept.length < count) kept.push([]);
-  const rest = block.columns.slice(count).flat();
-  const last = kept[count - 1] ?? [];
-  return { ...block, columns: [...kept.slice(0, -1), [...last, ...rest]] };
-}
-
-export function copyBlock(block: Block): Block {
-  return block.type === "columns"
-    ? {
-        ...block,
-        id: newId(),
-        columns: block.columns.map((column) => column.map((leaf) => ({ ...leaf, id: newId() }))),
-      }
-    : { ...block, id: newId() };
 }

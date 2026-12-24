@@ -16,6 +16,7 @@ const actor = {
   userId: "user-example",
   role: "admin" as const,
 };
+const { restore } = vi.hoisted(() => ({ restore: vi.fn(async () => "draft-1") }));
 vi.mock("@crm/core", async (original) => ({
   ...(await original<typeof import("@crm/core")>()),
   getSession: vi.fn(async () => ({ user: { id: actor.userId } })),
@@ -28,13 +29,20 @@ vi.mock("@crm/core", async (original) => ({
   }),
 }));
 
+vi.mock("./drafts", () => ({ getDraftStore: () => ({ restore }) }));
+vi.mock("@/lib/records", async (original) => ({
+  ...(await original<typeof import("@/lib/records")>()),
+  getRecordService: () => ({ locking: { assertAllowed: async () => {} } }),
+}));
+
 import { getSession } from "@crm/core";
 import { errorText, ValidationError } from "@crm/core/errors";
 import { MAX_OUTBOUND_ATTACHMENT_BYTES, MAX_OUTBOUND_RECIPIENTS } from "@crm/core/mail/outbox";
 import { installRecordRestrictions } from "@crm/core/records/restrictions";
 import { DELETE, POST as LINK } from "@/app/crm/v2.2/mail/messages/[id]/links/route";
+import { PUT, DELETE as WITHDRAW } from "@/app/crm/v2.2/mail/messages/[id]/schedule/route";
 import { PATCH } from "@/app/crm/v2.2/mail/messages/[id]/sharing/route";
-import { POST } from "@/app/crm/v2.2/mail/messages/route";
+import { PATCH as MARK, POST } from "@/app/crm/v2.2/mail/messages/route";
 import { createMailState, keepMailInMemory, type MemoryMailState } from "./memory-state";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
@@ -127,7 +135,11 @@ describe("mail write HTTP routes", () => {
     const snapshot = await state.repository.read(actor.orgId);
     expect(snapshot.outbox).toHaveLength(1);
     const draft = snapshot.messages.find((row) => row.id === result.data.id);
-    expect(await contentOf(draft?.id ?? "")).toEqual({ body: "Example body", unread: false });
+    expect(await contentOf(draft?.id ?? "")).toEqual({
+      body: "Example body",
+      unread: false,
+      starred: false,
+    });
     expect(JSON.stringify(result)).not.toMatch(
       /bodyRef|blobRef|organizationId|mailboxId|outbox|credential|provider/,
     );
@@ -307,6 +319,56 @@ describe("mail write HTTP routes", () => {
     ]);
     expect((await call("DELETE", target)).status).toBe(200);
   });
+  const send = (method: string, body?: unknown) =>
+    new Request("http://crm.test/crm/v2.2/mail/messages", {
+      method,
+      headers: { Origin: "http://localhost:3000", "X-CRM-ORG": "example" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  it("lets only the owner mark mail as read, unread or starred", async () => {
+    vi.spyOn(mailReadSource, "create").mockResolvedValue({
+      ...state,
+      recordAddressLookup: { findByAddress: async () => [] },
+      canReadRecord: async () => true,
+    });
+    const ids = ["message-demo-1"];
+    const mark = (body: unknown) => MARK(send("PATCH", body), {});
+    expect((await mark({ ids, unread: true, starred: true })).status).toBe(200);
+    expect(await contentOf("message-demo-1")).toMatchObject({ unread: true, starred: true });
+    expect((await mark({ ids, unread: false })).status).toBe(200);
+    expect(await contentOf("message-demo-1")).toMatchObject({ unread: false, starred: true });
+    for (const wrong of [{ ids }, { ids: [], unread: true }, { ids, unread: true, folder: "x" }])
+      expect((await mark(wrong)).status).toBe(400);
+    await state.repository.setShared(actor.orgId, "message-demo-1", true);
+    actor.userId = "someone-else";
+    expect((await mark({ ids, unread: true })).status).toBeGreaterThanOrEqual(403);
+    expect((await contentOf("message-demo-1"))?.unread).toBe(false);
+  });
+
+  it("gives a waiting message another time, and makes it a draft when it is taken back", async () => {
+    const record = { module: "Quotes", id: "quote-1" };
+    const planned = { ...payload(), scheduledAt: "2099-01-01T00:00:00.000Z", record };
+    const { id } = (await (await call("POST", planned)).json()).data;
+    expect(await state.repository.links(actor.orgId, [id])).toMatchObject([
+      { module: "quotes", recordId: "quote-1", source: "manual" },
+    ]);
+    const context = { params: Promise.resolve({ id }) };
+    const at = (scheduledAt: string) => PUT(send("PUT", { scheduledAt }), context);
+    expect((await at("2020-01-01T00:00:00.000Z")).status).toBe(400);
+    const moved = await at("2098-01-01T00:00:00.000Z");
+    expect(await moved.json()).toEqual({ data: { id, scheduledAt: "2098-01-01T00:00:00.000Z" } });
+    const back = await WITHDRAW(send("DELETE"), context);
+    expect(await back.json()).toEqual({ data: { draftId: "draft-1" } });
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect((await state.repository.read(actor.orgId)).outbox).toMatchObject([
+      { status: "cancelled" },
+    ]);
+    const late = await at("2098-01-01T00:00:00.000Z");
+    expect(late.status).toBe(400);
+    expect(JSON.stringify(await late.json())).toContain("it cannot be changed");
+  });
+
   it("rejects invalid sharing and link shapes", async () => {
     expect((await call("PATCH", { shared: "true" })).status).toBe(400);
     expect((await link({ module: "unsupported", recordId: "example-record" })).status).toBe(400);

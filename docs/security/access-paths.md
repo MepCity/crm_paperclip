@@ -105,12 +105,14 @@ Through `operationRoute`; writes call `getCustomizationService(ctx)` which enfor
 ### 2.8 Documents (`v2.2/documents/**`)
 Every handler goes through `DocumentStore`, which reads the profile capability and the level on the item in the same transaction as the work (ADR 0008 Addendum B). `my*` and `att-*` ids are the reader's own record attachments (`server/documents/record-files.ts`). `operationRoute` explicitly 404s `module=documents` (`operation-route.ts:13`).
 
-### 2.9 Mail — 19 handlers
+### 2.9 Mail — 22 handlers
 | Entry point | Op | Guard |
 |---|---|---|
 | `v2.2/mail/conversations` GET | read inbox / per-record mail | S + mailbox owner (`listMailConversations`) + `canReadRecord` for record-scoped reads |
 | `v2.2/mail/mailboxes` GET | connected mailboxes | S + owner filter (`listConnectedMailboxes`) |
 | `v2.2/mail/messages` POST | compose / send | S + mailbox owner (`composeMail`) |
+| `v2.2/mail/messages` PATCH | mark read, unread, starred | S + owner of every message (`markMail`) |
+| `v2.2/mail/messages/[id]/schedule` PUT, DELETE | another sending time; back to drafts | S + owner (`rescheduleMail`, `withdrawMail`) |
 | `v2.2/mail/messages/[id]/links` POST, DELETE | link/unlink mail to CRM record | S + owner |
 | `v2.2/mail/messages/[id]/sharing` PATCH | sharing | S + owner |
 | `v2.2/mail/drafts`, `[draftId]`, `[draftId]/attachments`, `[attachmentId]` | own drafts and their files | S + author in `MailDraftStore`; a linked record must be readable and its module's email permission granted |
@@ -118,6 +120,9 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `v2.2/settings/email_templates/files/[fileId]` GET, `v2.2/mail/images/[imageId]` GET | attachments and images of a template or draft | S + the same visibility, one's own unsaved upload, or author of the draft; always answered as a download |
 | `v2.2/mail/drafts/[draftId]/template_files` POST | copy a template's files into a draft | S + author of the draft + visibility of the template |
 | `v2.2/settings/email_templates/**` other | manage templates, folders, sharing, preview, upload files | `manageTemplates` + the same visibility |
+| `v2.2/settings/inventory_templates/print`, `print/pdf` | a record in a template (ADR 0048) | S + "Print View" of the module + record read through the record service, hidden fields left out + visibility in `InventoryTemplateStore` |
+| `v2.2/settings/inventory_templates/images/[imageId]` GET | image of a template, or the logo | S + visibility of its template, one's own unsaved upload; the logo is for every member |
+| `v2.2/settings/inventory_templates/**` other | manage templates, folders, sharing, defaults, preview, upload images | `manageTemplates` + visibility; a template of somebody else also needs to be shared for editing |
 
 ### 2.10 Server actions (RSC, `"use server"`) — 14 exported actions + 2 inline
 | Symbol | Op | Guard |
@@ -153,7 +158,7 @@ Automation rules (`packages/core/src/automation`) are read and changed only thro
 | Customization/settings | 3 | 7 | 3 write bindings admin-checked, reads S |
 | Chat | 19 | ~32 | S + participant (O) |
 | Documents | 13 | 18 | Profile capability + level per item |
-| Mail | 19 | 29 | S + mailbox owner (O); templates by visibility, drafts by author |
+| Mail | 22 | 32 | S + mailbox owner (O); templates by visibility, drafts by author |
 | Server actions | 6 files | 14 + 2 inline | 4 admin, rest S/session |
 | Worker jobs | 2 | 2 | tenant re-check only |
 | **Total** | **86 `route.ts` files** | | |

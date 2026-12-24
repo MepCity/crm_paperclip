@@ -63,7 +63,6 @@ interface ModuleRouteProps {
   viewId?: string;
   recordId?: string;
   currentUserId: string;
-  orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
   wizards?: WizardUse;
   drafts?: readonly WizardDraftItem[];
@@ -94,7 +93,6 @@ function ModuleRoute({
   viewId,
   recordId,
   currentUserId,
-  orgName = "",
   createPrefill,
   wizards,
   drafts,
@@ -161,14 +159,7 @@ function ModuleRoute({
   if (kind === "print-list")
     return <ListPrintScreen orgSlug={orgSlug} viewId={viewId} definition={definition} />;
   if (kind === "print" && recordId)
-    return (
-      <RecordPrintScreen
-        orgSlug={orgSlug}
-        orgName={orgName}
-        recordId={recordId}
-        definition={definition}
-      />
-    );
+    return <RecordPrintScreen orgSlug={orgSlug} recordId={recordId} definition={definition} />;
   if (kind === "deduplicate")
     return <DedupConflictRoute orgSlug={orgSlug} definition={definition} />;
   if (kind === "convert" && recordId)
