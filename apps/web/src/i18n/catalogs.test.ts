@@ -59,7 +59,16 @@ describe("interface language and catalogs", () => {
       ...["Avatar", "Webhook", "URL", "KPI", "PDF", "CPQ", "HTML", "iFrame", "Webform", "Normal"],
       ...["Logo", "Modern", "RFM", "3. RFM"],
       ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
-      ...["LinkedIn", "TikTok", "QuickBooks", "Motivator", "Kiosk Studio", "Canvas", "Teamspace"],
+      ...[
+        "LinkedIn",
+        "TikTok",
+        "QuickBooks",
+        "Motivator",
+        "Kiosk Studio",
+        "Canvas",
+        "Teamspace",
+        "Plan",
+      ],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
       ...[
         "Custom AI Studio",

@@ -258,7 +258,8 @@
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
       "manageTeamspace": "Manage Teamspaces",
-      "manageAbm": "Manage Account-Based Marketing"
+      "manageAbm": "Manage Account-Based Marketing",
+      "manageIncentives": "Manage Incentives"
     },
     "features": {
       "reports": "Reports",
@@ -482,6 +483,7 @@
       "connections": "Connections",
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
+      "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals"
     }

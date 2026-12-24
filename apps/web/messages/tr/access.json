@@ -258,7 +258,8 @@
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
       "manageTeamspace": "Teamspace Yönetimi",
-      "manageAbm": "Hesap Bazlı Pazarlama Yönetimi"
+      "manageAbm": "Hesap Bazlı Pazarlama Yönetimi",
+      "manageIncentives": "Primleri Yönet"
     },
     "features": {
       "reports": "Raporlar",
@@ -482,6 +483,7 @@
       "connections": "Bağlantılar",
       "compliance": "Uyumluluk Ayarları",
       "motivator": "Motivator",
+      "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller"
     }

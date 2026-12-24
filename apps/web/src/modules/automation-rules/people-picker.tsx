@@ -20,7 +20,7 @@ export function PeoplePicker<T extends RuleRecipient>({
   onChange,
 }: {
   label: string;
-  choices: EditorChoices;
+  choices: Pick<EditorChoices, "users" | "roles" | "groups">;
   value: readonly T[];
   /** Also people of the record; "record_owner" offers only the owner. */
   dynamic?: boolean | "record_owner";

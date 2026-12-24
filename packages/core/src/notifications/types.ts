@@ -16,6 +16,8 @@ export const NOTIFICATION_KINDS = [
   "data_backup",
   /** What a customer did (ADR 0039); its row names the signal, which holds the content. */
   "signal",
+  /** Incentives that wait for a decision; its row names the plan and how many (ADR 0045). */
+  "incentive_approval",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
