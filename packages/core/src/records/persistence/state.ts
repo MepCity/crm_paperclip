@@ -12,7 +12,7 @@ import type { FixtureModuleStore } from "../fixture/hooks";
 import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
-import { changedKeys } from "../fixture/versioned-map";
+import { changedKeys, trackedCopy } from "../fixture/versioned-map";
 import { decodeValue, encodeSteps } from "./codec";
 
 type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
@@ -360,7 +360,8 @@ function withEntries(base: RecordState, { entries, deletes }: StateEntries): Rec
   const owned = new WeakSet<object>();
   const own = (map: ReadonlyMap<string, unknown> | undefined, keep: (copy: never) => void) => {
     if (map && owned.has(map)) return map as Map<string, unknown>;
-    const copy = new Map(map);
+    // What was indexed for the readers goes on with the copy.
+    const copy = map?.size ? trackedCopy(map) : new Map<string, unknown>();
     owned.add(copy);
     keep(copy as never);
     return copy;

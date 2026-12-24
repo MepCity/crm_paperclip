@@ -35,6 +35,18 @@ function resolveLinks(
   return resolved.length ? resolved : null;
 }
 
+const linking = new WeakMap<readonly FieldDefinition[], readonly FieldDefinition[]>();
+/** The fields that can name records; most cannot, and a list asks this for every record. */
+function linkingFields(fields: readonly FieldDefinition[]): readonly FieldDefinition[] {
+  const known = linking.get(fields);
+  if (known) return known;
+  const found = fields.filter(
+    (field) => isSubform(field) || isMultiLookup(field) || field.dataType === "lookup",
+  );
+  linking.set(fields, found);
+  return found;
+}
+
 export function resolveRecordReferences(
   record: RecordData,
   fields: readonly FieldDefinition[],
@@ -42,7 +54,7 @@ export function resolveRecordReferences(
   options?: { requireRegisteredTargets?: boolean },
 ): RecordData {
   const resolved = { ...record.fields };
-  for (const field of fields) {
+  for (const field of linkingFields(fields)) {
     if (isSubform(field)) {
       // An input without the field leaves the rows alone; a record always shows its fixed rows.
       if (!Object.hasOwn(resolved, field.apiName)) continue;
@@ -69,7 +81,6 @@ export function resolveRecordReferences(
         resolved[field.apiName] = resolveLinks(field, linkedRefs(value), modules, options);
       continue;
     }
-    if (field.dataType !== "lookup") continue;
     const value = resolved[field.apiName];
     if (value == null) continue;
     if (

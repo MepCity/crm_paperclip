@@ -129,8 +129,19 @@ export class VersionedMap<K, V> implements Map<K, V> {
   /** The real map; no version can be used afterwards. */
   release(): Map<K, V> {
     this.restore();
-    const { data, empty } = this.rows;
+    this.settleIndexes();
+    const { data, empty, indexes } = this.rows;
     if (empty) for (const [key, value] of data) if (value === ABSENT) data.delete(key);
+    // What the unit has indexed serves the readers after it.
+    plainIndexes.set(data, {
+      names: new Map<string, PlainIndex>(
+        [...indexes].map(([name, { keysOf, byKey }]) => [
+          name,
+          { keysOf: keysOf as Keys<unknown>, byKey, added: 0 },
+        ]),
+      ),
+      size: data.size,
+    });
     this.rows = VersionedMap.rowsOf<K, V>([]);
     this.fixed = true;
     return data as Map<K, V>;
@@ -297,6 +308,71 @@ export class VersionedMap<K, V> implements Map<K, V> {
   }
 }
 
+/** Which rows had which key at some time. A lookup compares each row it finds, so more is fine. */
+interface PlainIndex {
+  keysOf: Keys<unknown>;
+  /** Most keys name one row, which then stands without a set around it: that saves much memory. */
+  byKey: Map<string, unknown>;
+  /** Entries added since it was built; the ones they replaced are still there. */
+  added: number;
+}
+/**
+ * The indexes of a plain map. A write replaces the map (`trackedCopy`), and the copy goes on with
+ * the indexes of the one before it: it adds what the write changed instead of reading every row.
+ */
+interface PlainIndexes {
+  names: Map<string, PlainIndex>;
+  /** The size of a map that nobody tracks: another one means that it was changed after all. */
+  size?: number;
+  /** Until the next copy is made: the indexes of the map before, and what this one changed. */
+  prior?: { indexes: PlainIndexes; touched: ReadonlySet<unknown> };
+  /** Rows may still change in place, unseen by an index: every lookup goes through all rows. */
+  open?: true;
+}
+const PLAIN = Symbol.for("mepcity.records.plain-indexes");
+const shared = globalThis as { [PLAIN]?: WeakMap<object, PlainIndexes> };
+shared[PLAIN] ??= new WeakMap();
+const plainIndexes = shared[PLAIN];
+const MAX_ADDED = 5_000;
+
+const isWorn = (index: PlainIndex, rows: number) => index.added > Math.max(MAX_ADDED, rows / 4);
+
+function addKeys(index: PlainIndex, id: unknown, value: unknown): void {
+  for (const key of index.keysOf(value)) {
+    const ids = index.byKey.get(key);
+    if (ids instanceof Set ? ids.has(id) : ids === id) continue;
+    if (ids instanceof Set) ids.add(id);
+    else index.byKey.set(key, ids === undefined ? id : new Set([ids, id]));
+    index.added++;
+  }
+}
+/** The indexes that a copy of `map` goes on with; `map` itself does not change any more. */
+function indexesToInherit<K, V>(map: ReadonlyMap<K, V>): PlainIndexes {
+  const own: PlainIndexes = plainIndexes.get(map) ?? { names: new Map(), size: map.size };
+  plainIndexes.set(map, own);
+  const { prior } = own;
+  if (!prior) return own;
+  for (const [name, index] of prior.indexes.names) {
+    if (own.names.has(name) || isWorn(index, map.size)) continue;
+    for (const id of prior.touched) {
+      const value = map.get(id as K);
+      if (value !== undefined) addKeys(index, id, value);
+    }
+    own.names.set(name, index);
+  }
+  delete own.prior;
+  return own;
+}
+/** A map whose rows a running write may change in place; `settleRows` ends that. */
+export function openRows<K, V>(entries: Iterable<[K, V]>): Map<K, V> {
+  const map = new Map(entries);
+  plainIndexes.set(map, { names: new Map(), open: true });
+  return map;
+}
+/** From now on the rows of the map stay as they are and can be indexed. */
+export function settleRows(map: ReadonlyMap<unknown, unknown>): void {
+  if (plainIndexes.get(map)?.open) plainIndexes.delete(map);
+}
 const TRACKED = Symbol.for("mepcity.records.tracked-map");
 interface Tracking {
   /** Weak, or every state would keep the one before it. */
@@ -307,6 +383,10 @@ interface Tracking {
 export function trackedCopy<K, V>(map: ReadonlyMap<K, V>): Map<K, V> {
   const copy = new Map(map);
   const touched = new Set<K>();
+  const indexes: PlainIndexes = {
+    names: new Map(),
+    prior: { indexes: indexesToInherit(map), touched },
+  };
   const { prototype } = Map;
   // On the copy itself: a subclass would fill its rows one by one through its own `set`.
   const own = (name: string, value: unknown) => Object.defineProperty(copy, name, { value });
@@ -314,6 +394,7 @@ export function trackedCopy<K, V>(map: ReadonlyMap<K, V>): Map<K, V> {
     // A row that returns goes to the end, and so does its key.
     if (!copy.has(key)) touched.delete(key);
     touched.add(key);
+    for (const index of indexes.names.values()) addKeys(index, key, value);
     return prototype.set.call(copy, key, value);
   });
   own("delete", (key: K) => {
@@ -325,6 +406,7 @@ export function trackedCopy<K, V>(map: ReadonlyMap<K, V>): Map<K, V> {
   });
   const tracking: Tracking = { prior: new WeakRef(map), touched };
   Object.defineProperty(copy, TRACKED, { value: tracking });
+  plainIndexes.set(copy, indexes);
   return copy;
 }
 
@@ -339,10 +421,9 @@ export function changedKeys<K>(
   return [...tracking.touched] as K[];
 }
 
-const plainRows = new WeakMap<object, Rows<unknown, unknown>>();
 /**
- * The rows for which `keysOf` names `key`, through an index. Only for maps of a unit and those
- * published before it: a plain map must not change any more.
+ * The rows for which `keysOf` names `key`, through an index; `name` stands for `keysOf`. Only for
+ * maps of a unit and stored ones: the rows of a plain map must not be changed in place.
  */
 export function indexedRows<K, V>(
   map: ReadonlyMap<K, V>,
@@ -351,8 +432,46 @@ export function indexedRows<K, V>(
   key: string,
 ): V[] {
   if (map instanceof VersionedMap) return map.find(name, keysOf, key);
-  const rows = (plainRows.get(map) ?? { data: map, indexes: new Map() }) as Rows<K, V>;
-  plainRows.set(map, rows as Rows<unknown, unknown>);
-  const keys = indexOf(rows, name, keysOf).byKey.get(key) ?? [];
-  return [...keys].flatMap((id) => map.get(id) ?? []);
+  const own: PlainIndexes = plainIndexes.get(map) ?? { names: new Map(), size: map.size };
+  plainIndexes.set(map, own);
+  if (own.open) return [...map.values()].filter((value) => keysOf(value).includes(key));
+  if (own.size !== undefined && own.size !== map.size) {
+    own.names.clear();
+    own.size = map.size;
+  }
+  const usable = (index: PlainIndex | undefined) =>
+    index && !isWorn(index, map.size) ? index : undefined;
+  let index = usable(own.names.get(name));
+  let changed: ReadonlySet<unknown> = NO_KEYS;
+  if (!index && own.prior && own.prior.touched.size <= MAX_ADDED) {
+    index = usable(own.prior.indexes.names.get(name));
+    changed = own.prior.touched;
+  }
+  if (!index) {
+    index = { keysOf: keysOf as Keys<unknown>, byKey: new Map(), added: 0 };
+    for (const [id, value] of map) addKeys(index, id, value);
+    index.added = 0;
+    own.names.set(name, index);
+    changed = NO_KEYS;
+  }
+  const rows: V[] = [];
+  const ids = index.byKey.get(key);
+  const known = ids instanceof Set ? ids : ids === undefined ? NO_KEYS : [ids];
+  for (const id of new Set([...known, ...changed])) {
+    const value = map.get(id as K);
+    if (value !== undefined && keysOf(value).includes(key)) rows.push(value);
+  }
+  return rows;
 }
+/** The same for several keys; the rows of an open map are gone through once for all of them. */
+export function indexedRowsOf<K, V>(
+  map: ReadonlyMap<K, V>,
+  name: string,
+  keysOf: Keys<V>,
+  keys: ReadonlySet<string>,
+): V[] {
+  if (plainIndexes.get(map)?.open)
+    return [...map.values()].filter((value) => keysOf(value).some((key) => keys.has(key)));
+  return [...keys].flatMap((key) => indexedRows(map, name, keysOf, key));
+}
+const NO_KEYS: ReadonlySet<unknown> = new Set();
