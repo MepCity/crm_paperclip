@@ -289,12 +289,16 @@ export function RecordPageFrame({
     setUncontrolledSelectedId(entry.id);
     onRelatedSelectionChange?.(entry.id);
   }
-  // Three columns do not fit a narrow window: the record then keeps the room of the rail.
+  // Three columns do not fit a narrow window: the record then keeps the room of the rail. On a
+  // phone the side panel goes under the record.
   const narrowHidden = sidePanel ? "@max-[900px]:hidden" : "";
   return (
-    <section data-record-frame className="relative flex h-full min-h-0 flex-col overflow-hidden">
+    <section
+      data-record-frame
+      className={`relative flex h-full min-h-0 flex-col overflow-hidden ${sidePanel ? "@container" : ""}`}
+    >
       {header}
-      <div className={`flex flex-1 min-h-0 ${sidePanel ? "@container" : ""}`}>
+      <div className={`flex flex-1 min-h-0 ${sidePanel ? "@max-[600px]:flex-col" : ""}`}>
         {relatedRailVisible ? (
           <nav
             id="record-related-rail"
@@ -433,7 +437,7 @@ export function RecordPageFrame({
         {sidePanel ? (
           <div
             data-record-side-panel
-            className="w-(--size-record-side-panel-width) shrink-0 overflow-y-auto bg-surface"
+            className="w-(--size-record-side-panel-width) shrink-0 overflow-y-auto bg-surface @max-[600px]:max-h-2/5 @max-[600px]:w-full"
           >
             {sidePanel}
           </div>

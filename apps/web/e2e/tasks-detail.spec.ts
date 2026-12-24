@@ -74,6 +74,12 @@ test.describe("Tasks record detail", () => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await expect(page.locator("[data-record-rail]")).toBeHidden();
     await expect(page.locator("[data-record-side-panel]")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add Link" })).toBeVisible();
+    // On a phone the panel is under the record, which keeps the whole width.
+    await page.setViewportSize({ width: 390, height: 800 });
+    const width = async (part: string) => (await page.locator(part).boundingBox())?.width ?? 0;
+    await expect.poll(() => width("[data-record-scroller]")).toBeGreaterThan(300);
+    expect(await width("[data-record-side-panel]")).toBeGreaterThan(300);
     if (size) await page.setViewportSize(size);
     await expect(page.locator("[data-record-rail]")).toBeVisible();
     ignoreFailedResponses(pageErrors, [400]);
