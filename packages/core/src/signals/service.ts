@@ -321,13 +321,17 @@ export class Signals {
     });
   }
 
+  /** A signal that is off now is not among the choices: the wish for it waits until it is on again. */
   async saveMuted(ctx: OrgContext, muted: readonly string[]): Promise<SignalChoice[]> {
     await withOrg(ctx, async (tx) => {
       const known = new Set<string>([
         ...BUILT_IN_SIGNALS,
         ...(await definitionsIn(tx, ctx.orgId)).map(({ id }) => customKey(id)),
       ]);
-      const kept = [...new Set(muted)].filter((source) => known.has(source));
+      const setting = await settingsIn(tx, ctx.orgId);
+      const before = (await mutedIn(tx, ctx.orgId, [ctx.userId])).get(ctx.userId) ?? new Set();
+      const off = [...before].filter((source) => !setting(source as SignalSource).enabled);
+      const kept = [...new Set([...muted, ...off])].filter((source) => known.has(source));
       await tx.execute(sql`INSERT INTO signal_preferences (organization_id, user_id, muted)
         VALUES (${ctx.orgId}, ${ctx.userId}, ${sql.param(kept)})
         ON CONFLICT (organization_id, user_id) DO UPDATE SET muted = EXCLUDED.muted`);
