@@ -843,6 +843,9 @@
     "massMailOwner": "Bu toplu e-postayı yalnızca oluşturan kişi değiştirebilir.",
     "massMailNobody": "Önce bir kayıt seçin.",
     "massMailSending": "Silmeden önce bu toplu e-postayı durdurun.",
-    "massMailTooMany": "Toplu e-posta en fazla {max} kayda gider. Listeyi daraltın."
+    "massMailTooMany": "Toplu e-posta en fazla {max} kayda gider. Listeyi daraltın.",
+    "mergeGone": "Bu belge artık yok. Yeniden oluşturun.",
+    "mergesPending": "Diğer belgeleriniz hâlâ hazırlanıyor. Biri bitene kadar bekleyin.",
+    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir."
   }
 }

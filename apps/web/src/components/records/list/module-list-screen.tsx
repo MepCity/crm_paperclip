@@ -2,8 +2,10 @@
 
 import type { WorkCalendar } from "@crm/core";
 import { MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
+import { MERGE_MAX_RECORDS } from "@crm/core/document-merges/model";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
+import { isMergeModule } from "@crm/core/inventory-templates/model";
 import { hasMassMail } from "@crm/core/mass-mail/model";
 import type {
   ActivityFilterValue,
@@ -70,6 +72,7 @@ import {
   PlacedButtonsProvider,
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
+import { MergeDialog } from "@/modules/document-merges/merge-dialog";
 import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
@@ -461,6 +464,7 @@ function ModuleListScreenLoaded({
   const [campaignsOpen, setCampaignsOpen] = useState(false);
   // The records chosen when the dialog was opened: the selection may be reset while it loads.
   const [basisIds, setBasisIds] = useState<string[] | null>(null);
+  const [mergeIds, setMergeIds] = useState<string[] | null>(null);
   const privacyModule = usePrivacyModule(orgSlug, config.module);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
@@ -1320,7 +1324,18 @@ function ModuleListScreenLoaded({
     },
     isPerson && notAvailable("print-mailing-labels", t("recordUi.list.printMailingLabels")),
     notAvailable("print-using-canvas", t("records.chrome.printCanvas")),
-    !isActivity && notAvailable("mail-merge", t("records.chrome.mailMerge")),
+    isMergeModule(config.module) &&
+      allow.print && {
+        id: "mail-merge",
+        label: t("records.chrome.mailMerge"),
+        unavailableReason:
+          pageSelectedIds.length > MERGE_MAX_RECORDS
+            ? t("inventoryTemplates.merge.tooMany", { max: MERGE_MAX_RECORDS })
+            : pageSelectedIds.length > 1 && !allow.export
+              ? t("inventoryTemplates.merge.needsExport")
+              : undefined,
+        onAction: () => setMergeIds([...pageSelectedIds]),
+      },
     isLeads &&
       allow.convert && {
         id: "mass-convert",
@@ -1558,6 +1573,14 @@ function ModuleListScreenLoaded({
             setMassConvertOpen(false);
             clearSelection();
           }}
+        />
+      ) : null}
+      {mergeIds ? (
+        <MergeDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          recordIds={mergeIds}
+          onClose={() => setMergeIds(null)}
         />
       ) : null}
       {basisIds ? (

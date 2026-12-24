@@ -3,6 +3,7 @@ import { rowsOf } from "../approvals/shared";
 import type { BlobStore } from "../attachments/blob-store";
 import { releaseContentBlobs } from "../attachments/content-blobs";
 import { deleteRecordFiles } from "../attachments/record-files";
+import { forgetMerges } from "../document-merges/forget";
 import { ConflictError, errorText } from "../errors";
 import { forgetInMail } from "../mail/postgres-repository";
 import { activitiesOf, eraseFromState, type RecordRef } from "../records/fixture/erase";
@@ -172,6 +173,7 @@ export async function erasePerson(
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, people, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, people, words);
+    await forgetMerges(tx, ctx.orgId);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
     await tx.execute(sql`DELETE FROM compliance_consents WHERE organization_id = ${ctx.orgId}
       AND subject IN ${listOf(subjects)}`);
@@ -214,6 +216,7 @@ export async function erasePerson(
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, result.gone, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);
+    await forgetMerges(tx, ctx.orgId);
     const names = JSON.stringify(people.map((person) => person.name.trim()));
     await tx.execute(
       sql`SELECT compliance_forget_names(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb)))`,
