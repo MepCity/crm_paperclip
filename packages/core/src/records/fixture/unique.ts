@@ -1,7 +1,7 @@
 import { ConflictError } from "../../errors";
 import { foldCase } from "../../text";
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
-import { indexedRows } from "./versioned-map";
+import { indexedRowsOf } from "./versioned-map";
 
 const uniqueComparableKey = (field: FieldDefinition, value: FieldValue): string | null => {
   if (value == null) return null;
@@ -52,11 +52,8 @@ export function assertUniqueOverrides(
       const key = uniqueComparableKey(field, record.fields[apiName] ?? null);
       return key === null ? [] : [key];
     };
-    const met = written.flatMap((record) =>
-      keysOf(record).flatMap((key) =>
-        indexedRows(records, `unique ${apiName} ${dataType}`, keysOf, key),
-      ),
-    );
+    const keys = new Set(written.flatMap(keysOf));
+    const met = indexedRowsOf(records, `unique ${apiName} ${dataType}`, keysOf, keys);
     assertUniqueFieldValues(
       [field],
       [...written, ...met.filter((record) => !overrides.has(record.id))],

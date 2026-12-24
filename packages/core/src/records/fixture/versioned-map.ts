@@ -463,4 +463,15 @@ export function indexedRows<K, V>(
   }
   return rows;
 }
+/** The same for several keys; the rows of an open map are gone through once for all of them. */
+export function indexedRowsOf<K, V>(
+  map: ReadonlyMap<K, V>,
+  name: string,
+  keysOf: Keys<V>,
+  keys: ReadonlySet<string>,
+): V[] {
+  if (plainIndexes.get(map)?.open)
+    return [...map.values()].filter((value) => keysOf(value).some((key) => keys.has(key)));
+  return [...keys].flatMap((key) => indexedRows(map, name, keysOf, key));
+}
 const NO_KEYS: ReadonlySet<unknown> = new Set();

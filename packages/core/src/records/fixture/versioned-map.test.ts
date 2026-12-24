@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   changedKeys,
   indexedRows,
+  indexedRowsOf,
   openRows,
   settleRows,
   trackedCopy,
@@ -179,7 +180,9 @@ describe("the indexes of plain maps", () => {
     expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(1);
     map.set("a", row("a", "two"));
     expect(indexedRows(map, "group", groupOf, "two")).toHaveLength(1);
+    expect(indexedRowsOf(map, "group", groupOf, new Set(["one", "two"]))).toHaveLength(1);
     settleRows(map);
+    expect(indexedRowsOf(map, "group", groupOf, new Set(["one", "two"]))).toHaveLength(1);
     expect(indexedRows(map, "group", groupOf, "two")).toHaveLength(1);
     expect(indexedRows(trackedCopy(map), "group", groupOf, "two")).toHaveLength(1);
   });
