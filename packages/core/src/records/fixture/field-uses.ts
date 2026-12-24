@@ -155,7 +155,7 @@ const storedDefinitions = (orgId: string) => {
       FROM split_views WHERE ${mine("split_views")}
     UNION ALL SELECT 'workQueue', name, NULL, queues
       FROM work_queue_views WHERE ${mine("work_queue_views")}
-    UNION ALL SELECT 'dashboard', name, NULL, components
+    UNION ALL SELECT 'dashboard', name, NULL, jsonb_build_array(components, filter)
       FROM dashboards WHERE ${mine("dashboards")} AND deleted_at IS NULL
     UNION ALL SELECT 'forecast', name, 'Deals', criteria
       FROM forecasts WHERE ${mine("forecasts")} AND archived_at IS NULL AND frozen_at IS NULL
