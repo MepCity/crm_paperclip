@@ -11,7 +11,9 @@ afterEach(cleanup);
 
 it("does not offer a related module that is closed to the person", () => {
   const ctx = { orgId: "o", orgSlug: "o", orgName: "O", userId: "u", role: "admin" as const };
-  const service = createClientRecordService(createFixtureRecordService(ctx));
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
   const modules = { Deals: { view: false }, Tasks: { view: true } };
   render(
     <ApiProvider orgSlug="o" service={service}>
