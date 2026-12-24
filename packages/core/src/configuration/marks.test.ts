@@ -30,6 +30,21 @@ describe("marks in place of secrets", () => {
     expect(marked({ name: "Monkey", value: "abc" }, SALT).value).toBe("abc");
   });
 
+  it("replaces the key of a function's address, and those in the links of an e-mail", () => {
+    const url = "https://a.example/run?code=abc&country_code=90";
+    expect(marked({ url }, SALT).url).toMatch(/code=hidden-value-[0-9a-f]{32}&country_code=90$/);
+    const links =
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a merge field of the application
+      '<a href="https://a.example/x?a=1&amp;token=abc">x</a> token=${Leads.Email} ?token=no';
+    const row = { body_html: links };
+    const safe = marked({ row }, SALT);
+    expect(safe.row.body_html).toMatch(/a=1&amp;token=hidden-value-[0-9a-f]{32}">x</);
+    expect(safe.row.body_html).toContain("?token=no");
+    expect(unmarked(safe, secretsBehind([{ row }], SALT))).toEqual({ row });
+    // The code of a function stays as it was written.
+    expect(marked({ code: links }, SALT).code).toBe(links);
+  });
+
   it("stays the same for the same secret and salt only", () => {
     expect(marked(webhook, SALT)).toEqual(marked(webhook, SALT));
     expect(marked(webhook, SALT)).not.toEqual(marked(webhook, "other"));

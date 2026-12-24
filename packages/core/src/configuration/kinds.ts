@@ -195,6 +195,13 @@ export const TABLE_KINDS: readonly TableKind[] = [
   },
   {
     ...byId,
+    // Beside the templates that name it, but changed with the right of its own page.
+    ...right("templates", "emailSettings"),
+    kind: "unsubscribe_link",
+    table: "unsubscribe_links",
+  },
+  {
+    ...byId,
     ...right("templates", "manageTemplates"),
     kind: "template_folder",
     table: "email_template_folders",

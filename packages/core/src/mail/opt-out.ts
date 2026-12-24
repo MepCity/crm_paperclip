@@ -4,7 +4,7 @@ import { addressSubject } from "../compliance/subject";
 import type { RecordData } from "../records/contract";
 import { bundleOf } from "../records/fixture/made/store";
 import { addressOf, recordStoreOf } from "../records/fixture/people";
-import { withOrg } from "../tenancy";
+import { productionOf, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 
 /** The mark on a record that takes its person out of the mailings. */
@@ -83,10 +83,16 @@ export async function optedOutAddresses(
   { members: withMembers = false } = {},
 ): Promise<string[]> {
   if (!addresses.length) return [];
+  // A sandbox has no list of its own to go by: what people asked production for holds in it.
+  const production = await productionOf(ctx.orgId);
+  const there = production
+    ? await optedOutAddresses({ ...ctx, orgId: production }, addresses, { members: withMembers })
+    : [];
   const out = new Set((await storedOptOuts(ctx, addresses)).keys());
   for (const record of await recordsWithAddress(ctx, addresses))
     if (record.out) for (const address of record.addresses) out.add(address);
-  if (!out.size || withMembers) return [...out];
+  if (withMembers) return [...new Set([...out, ...there])];
+  if (!out.size) return there;
   const members = await withOrg(ctx, async (tx) =>
     rowsOf(
       await tx.execute(sql`SELECT lower(u.email) AS email FROM memberships m
@@ -94,7 +100,7 @@ export async function optedOutAddresses(
     ),
   );
   for (const { email } of members) out.delete(String(email));
-  return [...out];
+  return [...new Set([...there, ...out])];
 }
 
 /** Remembers the wish of an address. False when it was known already. */
