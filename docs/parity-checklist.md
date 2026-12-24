@@ -2004,6 +2004,7 @@ Not observed; follows the public help. Guesses are listed in
 | P2-DT-03 | Membership opens the deal and nothing else, and ends at once | Done | `lib/deal-team-access.int.test.ts` |
 | P2-DT-04 | Revenue and overlay split, exact sums, role percentages | Done | `records/deal-team.test.ts` |
 | P2-DT-05 | Forecasts by split; two ready-made reports | Done | `packages/core/src/forecasts/service.int.test.ts` |
+| P2-DT-06 | Import, workflows, approvals and mail of a deal with a team; two servers at once | Done | `lib/deal-team-ways.int.test.ts`, `records/persistence/freshness.int.test.ts` |
 
 ## Phase 2 — Partners
 
