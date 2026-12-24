@@ -24,6 +24,7 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { MAX_SAVED_FILTERS } from "@crm/core/records";
 import { activityRules, isActivityParent } from "@crm/core/records/activities";
 import { DEAL_TEAM_FIELD } from "@crm/core/records/deal-team";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
@@ -101,7 +102,7 @@ import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
-import { useViewActions } from "./module-list-custom-view";
+import { useViewActions, type ViewTabs } from "./module-list-custom-view";
 import { ModuleListEmptyState, type ModuleListEmptyStateProps } from "./module-list-empty-state";
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
 import { SavedFilterList, SaveFilterControl } from "./saved-filters";
@@ -276,6 +277,7 @@ export interface ModuleListScreenConfig {
 }
 
 const MAX_EXPORT_SELECTION = 500;
+const idsOf = (stored: string) => (stored ? stored.split(",") : []);
 
 /** A ready-made view whose columns were asked for from its tab while another view was open. */
 let columnsAskedFor: string | null = null;
@@ -526,16 +528,18 @@ function ModuleListScreenLoaded({
       .flatMap((name) => viewsQuery.data?.find((view) => view.name === name)?.id ?? [])
       .join(","),
   );
-  const pinned = pinnedIds ? pinnedIds.split(",") : [];
+  const pinned = idsOf(pinnedIds);
   const [openIds, setOpenIds] = usePreference(`list.open-tabs.${config.module}`, "");
-  const openTabs = openIds ? openIds.split(",") : [];
+  const openTabs = idsOf(openIds);
+  const [closedIds, setClosedIds] = usePreference(`list.closed-tabs.${config.module}`, "");
+  const closedTabs = idsOf(closedIds);
   // Stored choices are read one render after the page wakes up; adding a tab before would drop them.
   const [awake, setAwake] = useState(false);
   useEffect(() => setAwake(true), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a closed tab must not come back
   useEffect(() => {
     if (awake && !pinned.includes(viewId) && !openTabs.includes(viewId))
-      setOpenIds([...openTabs, viewId].join(","));
+      setOpenIds((stored) => [...new Set([...idsOf(stored), viewId])].join(","));
   }, [awake, config.module, viewId]);
   const viewActions = useViewActions({
     config,
@@ -544,10 +548,21 @@ function ModuleListScreenLoaded({
     views: shownViews,
     fields: moduleQuery.data?.fields,
     manage: permissions?.tools.manageViews ?? true,
-    tabs: { pinned, open: openTabs },
-    onTabsChange: (tabs) => {
-      setPinnedIds(tabs.pinned.join(","));
-      setOpenIds(tabs.open.join(","));
+    tabs: { pinned, open: openTabs, closed: closedTabs },
+    onTabsChange: (change) => {
+      let next: ViewTabs = { pinned, open: openTabs, closed: closedTabs };
+      // Each choice is read again where it is stored, then all three are written.
+      const read = (key: keyof ViewTabs) => (stored: string) => {
+        next = { ...next, [key]: idsOf(stored) };
+        return stored;
+      };
+      setPinnedIds(read("pinned"));
+      setOpenIds(read("open"));
+      setClosedIds(read("closed"));
+      next = change(next);
+      setPinnedIds(next.pinned.join(","));
+      setOpenIds(next.open.join(","));
+      setClosedIds(next.closed.join(","));
     },
     editable: presentation === "table",
     onOpen: openView,
@@ -961,32 +976,49 @@ function ModuleListScreenLoaded({
 
   function chooseSavedFilter(filter: SavedListFilter) {
     const { letter, territories } = addressFilter();
-    const next = { ...savedToApplied(filter), letter, territories, savedId: filter.id };
+    const saved = savedToApplied(filter);
+    const open = new Set(
+      filterGroups.flatMap(({ items }) => items.flatMap((item) => (item.disabled ? [] : item.id))),
+    );
+    const used = [
+      ...saved.filters.map(({ itemId }) => itemId),
+      ...Object.keys(saved.systemDrafts),
+      ...Object.keys(saved.relatedDrafts),
+    ];
+    // The server refuses it, and the list would go on showing the rows of the filter before.
+    if (!hasPanelFilter(saved) || used.some((id) => !open.has(id))) {
+      toast({ variant: "danger", title: t("records.filter.savedUnusable") });
+      return;
+    }
+    const next = { ...saved, letter, territories, savedId: filter.id };
     applyListFilter(next);
     setFilterSelection(activeFilterItemIds(next, config.filterGroups));
     setPanelSeed((seed) => seed + 1);
   }
 
-  function changeSavedFilters(next: readonly SavedListFilter[]) {
-    changeViewState?.(viewId, { filters: next });
+  const keepFilter = (saveFilter: SavedListFilter) =>
+    changeViewState?.(viewId, { saveFilter }, () =>
+      toast({
+        variant: "danger",
+        title: t("records.filter.saveFailed", { max: MAX_SAVED_FILTERS }),
+      }),
+    );
+
+  function deleteSavedFilter(id: string) {
+    changeViewState?.(viewId, { deleteFilter: id });
     // Deleting the filter that is applied takes it off the list too.
-    if (applied.savedId && !next.some((item) => item.id === applied.savedId)) clearPanelFilters();
+    if (applied.savedId === id) clearPanelFilters();
   }
 
   function saveFilterAs(name: string) {
     const id = crypto.randomUUID();
     const current = addressFilter();
-    changeViewState?.(viewId, {
-      filters: [...savedFilters, { id, name, value: savedValueOf(current) }],
-    });
+    keepFilter({ id, name, value: savedValueOf(current) });
     applyListFilter({ ...current, savedId: id });
   }
 
   function updateSavedFilter() {
-    const value = savedValueOf(addressFilter());
-    changeSavedFilters(
-      savedFilters.map((item) => (item.id === applied.savedId ? { ...item, value } : item)),
-    );
+    if (activeSaved) keepFilter({ ...activeSaved, value: savedValueOf(addressFilter()) });
   }
 
   function handleFilterSelectionChange(next: string[]) {
@@ -1159,17 +1191,14 @@ function ModuleListScreenLoaded({
       router.push(moduleMassEmailPath(orgSlug, config.module));
       return;
     }
-    if (action === "client-script" || action === "assignment-rules") {
+    if (action === "client-script") {
       // The settings page leads back to this list as the person left it.
       rememberSettingsReturn(orgSlug, {
         name: pluralLabel,
         href: `${window.location.pathname}${window.location.search}`,
       });
-      const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
       router.push(
-        action === "assignment-rules"
-          ? `${settings}/assignment-rules?module=${encodeURIComponent(config.module)}`
-          : `${settings}/client-script?create=1&module=${encodeURIComponent(config.module)}&page=list`,
+        `/crm/${encodeURIComponent(orgSlug)}/settings/client-script?create=1&module=${encodeURIComponent(config.module)}&page=list`,
       );
       return;
     }
@@ -1303,18 +1332,14 @@ function ModuleListScreenLoaded({
   /** The rows that lead to a settings page are open to whoever may use that page. */
   const setupTarget = (id: string) => {
     const may =
-      id === "client-script"
-        ? !permissions || permissions.profile.kind === "administrator"
-        : id === "assignment-rules"
-          ? !permissions || permissions.admin.manageAutomation
-          : null;
-    if (may === false) return { unavailableReason: t("recordTools.page.noRight") };
+      id !== "client-script" || !permissions || permissions.profile.kind === "administrator";
+    if (!may) return { unavailableReason: t("recordTools.page.noRight") };
     // Only the modules a web form can fill have records waiting there.
     return id === "approve" && !isWebformUsageSupported(config.module)
       ? { unavailableReason: t("records.bulk.notAvailable") }
       : {};
   };
-  const toolbarActions = listMenu(config.module, pluralLabel, t, hasDrafts).filter((item) =>
+  const toolbarActions = listMenu(config.module, pluralLabel, t, hasDrafts, presentation === "board").filter((item) =>
     toolbarActionAllowed(item.id),
   );
   const transferModule = isTransferModule(config.module) ? config.module : null;
@@ -1646,6 +1671,7 @@ function ModuleListScreenLoaded({
         views={shownViews}
         pinnedViews={pinned}
         openViews={openTabs}
+        closedViews={closedTabs}
         onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
@@ -1702,7 +1728,7 @@ function ModuleListScreenLoaded({
               />
             ) : null
           }
-          onRefresh={presentation === "board" ? undefined : refreshView}
+          onRefresh={refreshView}
           fields={sortFields}
           sortDisabled={presentation === "chart"}
           sort={appliedSort}
@@ -1984,7 +2010,8 @@ function ModuleListScreenLoaded({
                 activeId={activeSaved?.id ?? null}
                 toApplied={savedToApplied}
                 onChoose={chooseSavedFilter}
-                onChange={changeSavedFilters}
+                onRename={(filter, name) => keepFilter({ ...filter, name })}
+                onDelete={deleteSavedFilter}
               />
             }
             onApply={applyPanelFilters}

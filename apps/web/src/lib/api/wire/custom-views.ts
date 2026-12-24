@@ -1,7 +1,6 @@
 import {
   type ListView,
   MAX_SAVED_FILTER_NAME,
-  MAX_SAVED_FILTERS,
   type SavedListFilter,
   type ViewUserStateChange,
 } from "@crm/core/records";
@@ -9,8 +8,6 @@ import { decodeViewInput, encodeView, invalid } from "./codec";
 import type { Operation, OperationDeps } from "./operations";
 import { bodyOf } from "./request-body";
 
-/** Below the limit of the table, so that a long list is a clear error and not a failure. */
-const MAX_FILTERS_SIZE = 100_000;
 const PATH = "/crm/v9/settings/custom_views";
 
 /** Adds the reader's favourite, own default and last use to views of one module. */
@@ -51,26 +48,19 @@ const saved = (view: ListView) => ({
   body: { custom_views: [encodeView(view)] },
 });
 
-function savedFilters(value: unknown): SavedListFilter[] {
-  if (!Array.isArray(value) || value.length > MAX_SAVED_FILTERS) return invalid("filters");
-  const filters = value.map((item: Partial<SavedListFilter> | null) => {
-    const name = typeof item?.name === "string" ? item.name.trim() : "";
-    if (
-      typeof item?.id !== "string" ||
-      !/^[\w-]{1,64}$/.test(item.id) ||
-      !name ||
-      name.length > MAX_SAVED_FILTER_NAME ||
-      typeof item.value !== "object" ||
-      item.value === null ||
-      Array.isArray(item.value)
-    )
-      return invalid("filters");
-    return { id: item.id, name, value: item.value };
-  });
-  if (new Set(filters.map(({ id }) => id)).size !== filters.length) invalid("filters");
-  if (new TextEncoder().encode(JSON.stringify(filters)).length > MAX_FILTERS_SIZE)
-    invalid("filters");
-  return filters;
+function savedFilter(item: Partial<SavedListFilter> | null): SavedListFilter {
+  const name = typeof item?.name === "string" ? item.name.trim() : "";
+  if (
+    typeof item?.id !== "string" ||
+    !/^[\w-]{1,64}$/.test(item.id) ||
+    !name ||
+    name.length > MAX_SAVED_FILTER_NAME ||
+    typeof item.value !== "object" ||
+    item.value === null ||
+    Array.isArray(item.value)
+  )
+    return invalid("save_filter");
+  return { id: item.id, name, value: item.value };
 }
 
 const STATE_KEYS = { favorite: "favorite", default: "isDefault", used: "used" } as const;
@@ -79,7 +69,10 @@ function stateChange(body: unknown): ViewUserStateChange {
   if (!entries.length) invalid("data");
   return Object.fromEntries(
     entries.map(([key, value]) => {
-      if (key === "filters") return [key, savedFilters(value)];
+      if (key === "save_filter")
+        return ["saveFilter", savedFilter(value as Partial<SavedListFilter> | null)];
+      if (key === "delete_filter")
+        return ["deleteFilter", typeof value === "string" && value ? value : invalid(key)];
       return key in STATE_KEYS && typeof value === "boolean"
         ? [STATE_KEYS[key as keyof typeof STATE_KEYS], value]
         : invalid(key);

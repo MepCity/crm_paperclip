@@ -182,7 +182,6 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
-    "Assignment Rules",
     "Drafts",
     "Deduplicate Accounts",
     "Create Client Script",

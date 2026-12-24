@@ -265,7 +265,7 @@
     "recordActivity": "Kayıt aktivitesi",
     "asc": "Artan",
     "desc": "Azalan",
-    "printMailingLabels": "Posta Etiketlerini Yazdır",
+    "printMailingLabels": "Postalama Etiketleri Yazdır",
     "changeOwnerFailed": "Kayıt sahibi değiştirilemedi.",
     "activityKinds": {
       "task": "görev",

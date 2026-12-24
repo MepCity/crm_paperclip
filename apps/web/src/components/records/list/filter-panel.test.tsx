@@ -2,12 +2,15 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { FilterPanel, type FilterPanelProps } from "./filter-panel";
 
 vi.mock("@/lib/api/client/value-text", () => ({
   useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
 }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -90,6 +93,54 @@ test("selection is controlled and sends the next full array without dropping hid
   expect(code.checked).toBe(true);
   await user.click(recent);
   expect(onSelectionChange).toHaveBeenLastCalledWith(["outside", "code"]);
+});
+
+test("Turkish rows stand in the order of the reference", () => {
+  const items = (labels: string[]) => labels.map((label) => ({ id: label, label }));
+  render(
+    <LanguageProvider language="tr">
+      <FilterPanel
+        {...props}
+        groups={[
+          {
+            id: "system",
+            label: "System Defined Filters",
+            items: items([
+              "Activities",
+              "Campaigns",
+              "Cadences",
+              "Latest Email Status",
+              "Untouched Records",
+              "Touched Records",
+              "Record Action",
+              "Locked",
+              "Related Records Action",
+            ]),
+          },
+          {
+            id: "related",
+            label: "Filter By Related Modules",
+            items: items(["Calls", "Meetings", "Notes", "Quotes", "Tasks"]),
+          },
+        ]}
+      />
+    </LanguageProvider>,
+  );
+  const [system, related] = screen
+    .getAllByRole("list")
+    .map((list) => [...list.querySelectorAll("label")].map((row) => row.textContent));
+  expect(system).toEqual([
+    "Aktiviteler",
+    "Dokunulmamış Kayıtlar",
+    "Dokunulmuş Kayıtlar",
+    "En Son E-posta Durumu",
+    "Kampanyalar",
+    "Kayıt Eylemi",
+    "Kilitli",
+    "İlgili Kayıtlar Eylemi",
+    "Cadence’ler",
+  ]);
+  expect(related).toEqual(["Aramalar", "Görevler", "Notlar", "Teklifler", "Toplantılar"]);
 });
 
 test("a wrapping row label can be selected", async () => {

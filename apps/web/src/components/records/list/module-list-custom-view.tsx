@@ -32,7 +32,11 @@ type Open =
 export interface ViewTabs {
   pinned: readonly string[];
   open: readonly string[];
+  /** Closed ones, the latest first. */
+  closed: readonly string[];
 }
+
+const MAX_CLOSED = 5;
 
 export interface ViewActions {
   onNew?: () => void;
@@ -65,7 +69,8 @@ export function useViewActions({
   manage: boolean;
   /** Ids of the views with a tab: those that keep one, and those opened and not closed. */
   tabs: ViewTabs;
-  onTabsChange: (tabs: ViewTabs) => void;
+  /** Gets the tabs as they are stored, which another browser tab may have changed. */
+  onTabsChange: (change: (tabs: ViewTabs) => ViewTabs) => void;
   /** False while a board, chart or other picture of the view is shown. */
   editable: boolean;
   onOpen: (id: string) => void;
@@ -132,11 +137,11 @@ export function useViewActions({
       pinned: isPinned,
       hideEdit: !editable,
       onPin: () =>
-        onTabsChange(
-          isPinned
-            ? { pinned: without(pinned), open: [...without(opened), id] }
-            : { pinned: [...pinned, id], open: without(opened) },
-        ),
+        onTabsChange((now) => ({
+          ...now,
+          pinned: isPinned ? without(now.pinned) : [...without(now.pinned), id],
+          open: isPinned ? [...without(now.open), id] : without(now.open),
+        })),
       ...(view?.systemDefined ? { onEdit: () => onColumns(id) } : {}),
       ...(own ? { onClone: () => setOpen({ kind: "dialog", mode: "clone", id }) } : {}),
       ...(own && view.editable
@@ -148,7 +153,11 @@ export function useViewActions({
       ...(!isPinned && (id !== viewId || next)
         ? {
             onClose: () => {
-              onTabsChange({ pinned, open: without(opened) });
+              onTabsChange((now) => ({
+                ...now,
+                open: without(now.open),
+                closed: [id, ...without(now.closed)].slice(0, MAX_CLOSED),
+              }));
               if (id === viewId && next) onOpen(next);
             },
           }

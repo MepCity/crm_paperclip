@@ -45,3 +45,15 @@ it("shows the kept order only where the address names none", () => {
   const asked = { ...state, sortBy: "City", sortOrder: "asc" as const };
   expect(withSavedSort(asked, "Company:desc")).toBe(asked);
 });
+
+it("opens the list without the filter where the stored value makes no sense", () => {
+  for (const value of [
+    { filters: 5 },
+    { filters: [null] },
+    { filters: [{ itemId: "City", operatorId: "gone" }], systemDrafts: { touched: null } },
+  ]) {
+    const open = () => appliedFromSaved(value, () => "touched", new Date(), zone);
+    expect(open).not.toThrow();
+    expect(open()).toEqual(NO_LIST_FILTER);
+  }
+});

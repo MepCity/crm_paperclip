@@ -6,18 +6,12 @@ const MASS = "mass-transfer mass-delete mass-update";
 const END = "client-script export | sheet print";
 
 it.each([
-  [
-    "Leads",
-    `${MASS} mass-convert tags assignment-rules drafts mass-email approve deduplicate campaigns ${END}`,
-  ],
-  [
-    "Contacts",
-    `${MASS} tags assignment-rules drafts mass-email approve deduplicate campaigns ${END}`,
-  ],
-  ["Accounts", `${MASS} tags assignment-rules drafts deduplicate ${END}`],
-  ["Deals", `${MASS} tags assignment-rules drafts mass-email deduplicate ${END}`],
+  ["Leads", `${MASS} mass-convert tags drafts mass-email approve deduplicate campaigns ${END}`],
+  ["Contacts", `${MASS} tags drafts mass-email approve deduplicate campaigns ${END}`],
+  ["Accounts", `${MASS} tags drafts deduplicate ${END}`],
+  ["Deals", `${MASS} tags drafts mass-email deduplicate ${END}`],
   ["Campaigns", `${MASS} tags drafts ${END}`],
-  ["Tasks", `${MASS} tags assignment-rules client-script export | print`],
+  ["Tasks", `${MASS} tags client-script export | print`],
   ["Events", `${MASS} tags client-script export | print`],
   ["Calls", `${MASS} tags client-script export | print`],
   ["Products", `${MASS} tags reorder-purchase ${END}`],
@@ -31,7 +25,7 @@ it.each([
   ["Solutions", `${MASS} tags drafts ${END}`],
   ["Services__s", "mass-delete tags export | print"],
   ["Appointments__s", "mass-delete tags export | print"],
-  ["CustomModule1", `${MASS} tags assignment-rules drafts mass-email approve deduplicate ${END}`],
+  ["CustomModule1", `${MASS} tags drafts mass-email approve deduplicate ${END}`],
 ] as const)("%s has the rows of the reference, in its order", (module, rows) => {
   expect(listMenuOf(module).join(" ")).toBe(rows);
 });
@@ -62,7 +56,6 @@ it("names the rows as the reference does", () => {
     "Toplu Güncelleştir",
     "Toplu Dönüştürme",
     "Etiketleri Yönet",
-    "Atama Kuralları",
     "Taslaklar",
     "Toplu E-posta",
     "Müşteri Adayları: Onayla",
@@ -95,6 +88,13 @@ it("draws the line under Export and the sparkle on the newer tools", () => {
   const quotes = labels("en", "Quotes");
   expect(quotes.some((row) => row.separatorBefore)).toBe(false);
   expect(quotes.filter((row) => row.accent).map(({ id }) => id)).toEqual(["client-script"]);
+});
+
+it("leaves the tools of the table out on a board", () => {
+  const rows = listMenu("Deals", "Deals", translator("en"), false, true);
+  expect(rows.map(({ id }) => id).join(" ")).toBe(
+    `${MASS} tags drafts mass-email deduplicate export`,
+  );
 });
 
 it("keeps drafts in reach where the menu has no row for them", () => {

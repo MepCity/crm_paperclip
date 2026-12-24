@@ -27,13 +27,20 @@ export function appliedFromSaved(
   now: Date,
   timeZone: string,
 ): AppliedListFilter {
-  const applied: AppliedListFilter = { ...NO_LIST_FILTER };
-  for (const key of PANEL_KEYS) if (value[key]) Object.assign(applied, { [key]: value[key] });
-  const system = Object.entries(applied.systemDrafts).flatMap(([itemId, draft]) => {
-    const kind = kindOf(itemId);
-    return kind ? [systemFilterValue(kind, draft, now, timeZone)] : [];
-  });
-  return system.length ? { ...applied, system: Object.assign({}, ...system) } : applied;
+  try {
+    const applied: AppliedListFilter = { ...NO_LIST_FILTER };
+    for (const key of PANEL_KEYS) if (value[key]) Object.assign(applied, { [key]: value[key] });
+    const system = Object.entries(applied.systemDrafts).flatMap(([itemId, draft]) => {
+      const kind = kindOf(itemId);
+      return kind ? [systemFilterValue(kind, draft, now, timeZone)] : [];
+    });
+    if (system.length) applied.system = Object.assign({}, ...system);
+    panelQuery(applied);
+    return applied;
+  } catch {
+    // Written by another version of the panel or through the API: the list must open all the same.
+    return NO_LIST_FILTER;
+  }
 }
 
 /** The part of a list or count request that the panel decides. */

@@ -149,28 +149,30 @@ export function FilterPanel({
     .flatMap((group) => group.items)
     .find((item) => selectedIds.includes(item.id) && item.editor?.tagModule)?.editor?.tagModule;
   const tags = useModuleTags(tagModule);
+  const nameOf = (item: FilterItem) => adapter.getNamedLabel(item.label, item.custom);
   const byShownName = (a: FilterItem, b: FilterItem) =>
-    adapter
-      .getNamedLabel(a.label, a.custom)
-      .localeCompare(adapter.getNamedLabel(b.label, b.custom), adapter.language);
+    nameOf(a).localeCompare(nameOf(b), adapter.language);
+  // The reference compares letter codes here and keeps cadences at the end.
+  const bySystemOrder = (a: FilterItem, b: FilterItem) =>
+    Number(a.label === "Cadences") - Number(b.label === "Cadences") ||
+    (nameOf(a) < nameOf(b) ? -1 : 1);
   const resolvedGroups = groups.map((group) => ({
     ...group,
-    items: (group.id === "related" ? group.items : [...group.items].sort(byShownName)).map(
-      (item) =>
-        item.editor?.tagModule
-          ? {
-              ...item,
-              editor: {
-                ...item.editor,
-                tagStatus: tags.status,
-                options: tags.tags.map((tag) => ({
-                  id: tag.id,
-                  label: tag.name,
-                  color: tag.color,
-                })),
-              },
-            }
-          : item,
+    items: [...group.items].sort(group.id === "system" ? bySystemOrder : byShownName).map((item) =>
+      item.editor?.tagModule
+        ? {
+            ...item,
+            editor: {
+              ...item.editor,
+              tagStatus: tags.status,
+              options: tags.tags.map((tag) => ({
+                id: tag.id,
+                label: tag.name,
+                color: tag.color,
+              })),
+            },
+          }
+        : item,
     ),
   }));
   const titleId = useId();

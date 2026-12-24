@@ -142,7 +142,8 @@ export function SavedFilterList({
   activeId,
   toApplied,
   onChoose,
-  onChange,
+  onRename,
+  onDelete,
 }: {
   module: ModuleApiName;
   viewId: string;
@@ -150,7 +151,8 @@ export function SavedFilterList({
   activeId: string | null;
   toApplied: (filter: SavedListFilter) => AppliedListFilter;
   onChoose: (filter: SavedListFilter) => void;
-  onChange: (filters: readonly SavedListFilter[]) => void;
+  onRename: (filter: SavedListFilter, name: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const t = useUiTranslations();
   const [open, setOpen] = useState<{ kind: "rename" | "delete"; filter: SavedListFilter } | null>(
@@ -216,9 +218,7 @@ export function SavedFilterList({
         <FilterNameDialog
           title={t("records.filter.renameTitle")}
           initialName={open.filter.name}
-          onSave={(name) =>
-            onChange(filters.map((item) => (item.id === open.filter.id ? { ...item, name } : item)))
-          }
+          onSave={(name) => onRename(open.filter, name)}
           onClose={() => setOpen(null)}
         />
       ) : null}
@@ -234,7 +234,7 @@ export function SavedFilterList({
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
           onConfirm={() => {
-            onChange(filters.filter((item) => item.id !== open.filter.id));
+            onDelete(open.filter.id);
             setOpen(null);
           }}
         />

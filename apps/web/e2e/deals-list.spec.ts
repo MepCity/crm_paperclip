@@ -269,7 +269,6 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
-    "Assignment Rules",
     "Drafts",
     "Mass Email",
     "Deduplicate Deals",

@@ -12,7 +12,6 @@ export type ListMenuId =
   | "mass-update"
   | "mass-convert"
   | "tags"
-  | "assignment-rules"
   | "reorder-purchase"
   | "drafts"
   | "mass-email"
@@ -40,16 +39,7 @@ const activity = [...mass, "tags", "client-script", "export", "|", "print"] as c
 const document = ["tags", "drafts", "client-script", "export", "print"] as const;
 const booking = ["mass-delete", "tags", "export", "|", "print"] as const;
 const plain = [...mass, "tags", "drafts", ...end] as const;
-const made = [
-  ...mass,
-  "tags",
-  "assignment-rules",
-  "drafts",
-  "mass-email",
-  "approve",
-  "deduplicate",
-  ...end,
-] as const;
+const made = [...mass, "tags", "drafts", "mass-email", "approve", "deduplicate", ...end] as const;
 
 /**
  * The "..." menu of each module, in the reference's order. This is the only place that says which
@@ -60,7 +50,6 @@ export const LIST_MENUS: Readonly<Record<string, readonly (ListMenuId | "|")[]>>
     ...mass,
     "mass-convert",
     "tags",
-    "assignment-rules",
     "drafts",
     "mass-email",
     "approve",
@@ -71,7 +60,6 @@ export const LIST_MENUS: Readonly<Record<string, readonly (ListMenuId | "|")[]>>
   Contacts: [
     ...mass,
     "tags",
-    "assignment-rules",
     "drafts",
     "mass-email",
     "approve",
@@ -79,10 +67,10 @@ export const LIST_MENUS: Readonly<Record<string, readonly (ListMenuId | "|")[]>>
     "campaigns",
     ...end,
   ],
-  Accounts: [...mass, "tags", "assignment-rules", "drafts", "deduplicate", ...end],
-  Deals: [...mass, "tags", "assignment-rules", "drafts", "mass-email", "deduplicate", ...end],
+  Accounts: [...mass, "tags", "drafts", "deduplicate", ...end],
+  Deals: [...mass, "tags", "drafts", "mass-email", "deduplicate", ...end],
   Campaigns: plain,
-  Tasks: [...mass, "tags", "assignment-rules", "client-script", "export", "|", "print"],
+  Tasks: activity,
   Events: activity,
   Calls: activity,
   Products: [...mass, "tags", "reorder-purchase", ...end],
@@ -144,7 +132,6 @@ const LABELS = {
   "mass-update": "records.actions.massUpdate",
   "mass-convert": "records.chrome.massConvert",
   tags: "records.actions.manageTags",
-  "assignment-rules": "records.chrome.assignmentRules",
   "reorder-purchase": "records.chrome.reorderPurchase",
   drafts: "records.chrome.drafts",
   "mass-email": "records.chrome.massEmail",
@@ -156,6 +143,8 @@ const LABELS = {
   sheet: "records.chrome.sheetView",
   print: "records.chrome.printView",
 } as const satisfies Record<ListMenuId, MessageKey>;
+
+const TABLE_TOOLS: ReadonlySet<string> = new Set(["client-script", "|", "sheet", "print"]);
 
 const withDrafts = (rows: readonly (ListMenuId | "|")[]) => {
   const at =
@@ -170,9 +159,12 @@ export function listMenu(
   t: Translate,
   /** Drafts are the only way back to a half-filled wizard, so they stay in reach while there are any. */
   hasDrafts = false,
+  /** A board has no tools that work on the table. */
+  board = false,
 ): (Omit<MenuAction, "id" | "onAction" | "submenu"> & { id: ListMenuId })[] {
   const own = listMenuOf(module);
-  const rows = hasDrafts && !own.includes("drafts") ? withDrafts(own) : own;
+  const all = hasDrafts && !own.includes("drafts") ? withDrafts(own) : own;
+  const rows = board ? all.filter((id) => !TABLE_TOOLS.has(id)) : all;
   return rows.flatMap((id, index) =>
     id === "|"
       ? []

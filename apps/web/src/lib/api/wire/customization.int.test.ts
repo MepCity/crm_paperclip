@@ -272,28 +272,35 @@ describe("customization HTTP authorization and publication", () => {
     expect(await listed(mine)).toMatchObject({ favorite: true, user_default: false });
 
     // Saved filters are the person's own too, and one change does not touch the others.
-    const filters = [{ id: "f1", name: "Hot ones", value: { filters: [{ itemId: "City" }] } }];
-    const keep = (next: unknown) =>
-      call(operations.viewState, { filters: next }, { ...mine, viewId: view.id });
-    expect((await keep(filters)).status).toBe(200);
-    await call(operations.viewState, { used: true }, { ...mine, viewId: view.id });
-    expect(await listed(mine)).toMatchObject({ favorite: true, saved_filters: filters });
+    const first = { id: "f1", name: "Hot ones", value: { filters: [{ itemId: "City" }] } };
+    const change = (body: unknown) =>
+      call(operations.viewState, body, { ...mine, viewId: view.id });
+    const keep = (filter: unknown) => change({ save_filter: filter });
+    expect((await keep(first)).status).toBe(200);
+    await change({ used: true });
+    expect(await listed(mine)).toMatchObject({ favorite: true, saved_filters: [first] });
     expect(await listed()).toMatchObject({ saved_filters: [] });
-    const [first] = filters;
     for (const wrong of [
       "f1",
-      [{ ...first, name: " " }],
-      [{ ...first, name: "x".repeat(101) }],
-      [{ ...first, value: null }],
-      [first, first],
-      [{ ...first, value: { text: "x".repeat(100_000) } }],
-      Array.from({ length: 51 }, (_, index) => ({ ...first, id: `f${index}` })),
+      { ...first, name: " " },
+      { ...first, name: "x".repeat(101) },
+      { ...first, value: null },
+      { ...first, value: { text: "x".repeat(100_000) } },
     ])
       expect((await keep(wrong)).status).toBe(400);
-    expect((await keep([])).status).toBe(200);
-    expect(await listed(mine)).toMatchObject({ saved_filters: [] });
-    for (const change of [{}, { favorite: 1 }, { other: true }])
-      expect((await call(operations.viewState, change, { ...mine, viewId: view.id })).status).toBe(
+    // Two browser tabs save at the same moment: each keeps the filter of the other.
+    const others = Array.from({ length: 49 }, (_, index) => ({ ...first, id: `n${index}` }));
+    const saved = await Promise.all(others.map(keep));
+    expect(saved.every(({ status }) => status === 200)).toBe(true);
+    expect((await keep({ ...first, id: "one-more" })).status).toBe(400);
+    expect((await keep({ ...first, name: "Renamed" })).status).toBe(200);
+    const names = (await listed(mine)).saved_filters as { id: string; name: string }[];
+    expect(names).toHaveLength(50);
+    expect(names[0]).toMatchObject({ id: "f1", name: "Renamed" });
+    for (const { id } of names) await change({ delete_filter: id });
+    expect(await listed(mine)).toMatchObject({ favorite: true, saved_filters: [] });
+    for (const wrong of [{}, { favorite: 1 }, { other: true }, { delete_filter: 1 }])
+      expect((await call(operations.viewState, wrong, { ...mine, viewId: view.id })).status).toBe(
         400,
       );
     expect(

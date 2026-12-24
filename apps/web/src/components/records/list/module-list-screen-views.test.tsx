@@ -1,14 +1,15 @@
 import { buildAccessSnapshot, standardPermissions } from "@crm/core/access";
-import type { ModuleApiName } from "@crm/core/records";
+import type { ModuleApiName, SavedListFilter, ViewUserStateChange } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { resetPreferenceStoreForTests } from "@/lib/preferences";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { contactsListPageConfig } from "@/modules/contacts/list-config";
 import { leadsListPageConfig } from "@/modules/leads/list-config";
 import { buildLeadsFilterGroups } from "@/modules/leads/list-filters";
@@ -41,7 +42,10 @@ function wrapper(service: ReturnType<typeof createClientRecordService>) {
   return function Provider({ children }: { children: ReactNode }) {
     return (
       <ApiProvider orgSlug={ctx.orgSlug} service={service}>
-        {children}
+        <PreferenceProvider orgSlug={ctx.orgSlug} userId={ctx.userId}>
+          {children}
+          <ToastProvider>{null}</ToastProvider>
+        </PreferenceProvider>
       </ApiProvider>
     );
   };
@@ -270,8 +274,20 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       { ...ctx, orgId, userId },
       options.userId || options.hidden ? { access: async () => access } : {},
     );
-    const changeViewState = vi.fn(async () => {});
-    const service = createClientRecordService(records, {
+    // Keeps the saved filters as the server does.
+    let filters: SavedListFilter[] = [];
+    const changeViewState = vi.fn(
+      async (_module: string, _viewId: string, change: ViewUserStateChange) => {
+        const { saveFilter, deleteFilter } = change;
+        if (!saveFilter && !deleteFilter) return;
+        const id = saveFilter?.id ?? deleteFilter;
+        filters = [
+          ...filters.filter((item) => item.id !== id),
+          ...(saveFilter ? [saveFilter] : []),
+        ];
+      },
+    );
+    const base = createClientRecordService(records, {
       listUsers: async () => [{ userId: ctx.userId, name: "Ayşe", email: "a@example.test" }],
       changeViewState,
       listViewShareSubjects: async () => ({
@@ -279,6 +295,13 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
         roles: [{ id: "sales", name: "Satış" }],
       }),
     });
+    const service: typeof base = {
+      ...base,
+      listViewSummaries: async (module) =>
+        (await base.listViewSummaries(module)).map((view) =>
+          view.id === options.viewId ? { ...view, savedFilters: filters } : view,
+        ),
+    };
     const screenProps = { orgSlug: ctx.orgSlug, config: leadsListPageConfig };
     const shown = render(<ModuleListScreen {...screenProps} viewId={options.viewId} />, {
       wrapper: wrapper(service),
@@ -532,15 +555,37 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
 
   it("closes the tab on screen and goes to the one before it", async () => {
     const user = userEvent.setup();
-    screenOf({ viewId: "my-leads" });
+    const { rerender } = screenOf({ viewId: "my-leads" });
     await openTab(user, "Close View");
     expect(navigation.push).toHaveBeenLastCalledWith(
       expect.stringContaining("custom-view/all-leads"),
     );
     await waitFor(() =>
-      expect(
-        localStorage.getItem("crm:pref:org-1:user-1:list.open-tabs.Leads") ?? "",
-      ).not.toContain("my-leads"),
+      expect(localStorage.getItem("crm:pref:org-1:user-1:list.open-tabs.Leads")).toBe('""'),
+    );
+    rerender(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="all-leads" />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector("[data-view-pill]")?.textContent).toBe("All Leads"),
+    );
+    // It can be found again among the closed ones, once.
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    expect(screen.getAllByRole("menuitem")[0]?.textContent).toBe("Recently Closed");
+  });
+
+  it("keeps the tab that another browser tab opened meanwhile", async () => {
+    const key = "crm:pref:org-1:user-1:list.open-tabs.Leads";
+    const { rerender } = screenOf({ viewId: "my-leads" });
+    await screen.findByRole("table", { name: "Records" });
+    localStorage.setItem(key, JSON.stringify("my-leads,all-locked-leads"));
+    rerender(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="todays-leads" />,
+    );
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(key) ?? '""')).toBe(
+        "my-leads,all-locked-leads,todays-leads",
+      ),
     );
   });
 
@@ -559,11 +604,10 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const refresh = () =>
       rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="my-leads" />);
     refresh();
-    type Saved = { filters: { id: string; name: string; value: { filters: unknown[] } }[] };
     const lastSaved = () =>
-      (changeViewState.mock.calls as unknown as [string, string, Partial<Saved>][])
-        .map(([, , change]) => change.filters)
-        .filter(Boolean)
+      changeViewState.mock.calls
+        .map(([, , change]) => change)
+        .filter((change) => change.saveFilter || change.deleteFilter)
         .at(-1);
     await user.click(await screen.findByRole("checkbox", { name: "Company" }));
     await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
@@ -576,9 +620,11 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await user.type(naming.getByLabelText("Filter Name"), "Examples");
     await user.click(naming.getByRole("button", { name: "Save" }));
     refresh();
-    expect(lastSaved()).toMatchObject([
-      { name: "Examples", value: { filters: [{ itemId: "Company", value: "Example" }] } },
-    ]);
+    expect(lastSaved()?.saveFilter).toMatchObject({
+      name: "Examples",
+      value: { filters: [{ itemId: "Company", value: "Example" }] },
+    });
+    const id = lastSaved()?.saveFilter?.id;
     const list = await screen.findByRole("list", { name: "Saved Filters" });
     const row = () => within(list).getByRole("button", { name: /^Examples/, pressed: true });
     expect(row()).toBeTruthy();
@@ -594,7 +640,10 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       "Save as New",
     ]);
     await user.click(screen.getByRole("menuitem", { name: "Save" }));
-    expect(lastSaved()).toMatchObject([{ value: { filters: [{ value: "Example Ltd" }] } }]);
+    expect(lastSaved()?.saveFilter).toMatchObject({
+      id,
+      value: { filters: [{ value: "Example Ltd" }] },
+    });
 
     // Taken off, it can be opened again.
     await user.click(screen.getByRole("button", { name: "Remove filter" }));
@@ -616,12 +665,43 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const renaming = within(await screen.findByRole("dialog", { name: "Rename Filter" }));
     await user.type(renaming.getByLabelText("Filter Name"), " 2");
     await user.click(renaming.getByRole("button", { name: "Cancel" }));
-    expect(lastSaved()).toMatchObject([{ name: "Examples" }]);
+    expect(lastSaved()?.saveFilter).toMatchObject({ name: "Examples" });
     await command("Delete");
     await user.click(await screen.findByRole("button", { name: "Yes, Delete it" }));
-    expect(lastSaved()).toEqual([]);
+    expect(lastSaved()).toEqual({ deleteFilter: id });
     refresh();
     await waitFor(() => expect(screen.queryByRole("list", { name: "Saved Filters" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Remove filter" })).toBeNull();
+  });
+
+  it("does not open a saved filter on a field that is gone from the panel", async () => {
+    const user = userEvent.setup();
+    const { records } = screenOf();
+    cleanup();
+    navigation.push.mockClear();
+    const views = await records.listViews("Leads");
+    const service = {
+      ...createClientRecordService(records, { listUsers: async () => [] }),
+      listViewSummaries: async () =>
+        views.map((view) => ({
+          ...view,
+          savedFilters: [
+            {
+              id: "f1",
+              name: "Old field",
+              value: { filters: [{ itemId: "Gone__c", operatorId: "is", value: "x" }] },
+            },
+          ],
+        })),
+    };
+    render(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
+      { wrapper: wrapper(service) },
+    );
+    await screen.findByRole("table", { name: "Records" });
+    await user.click(await screen.findByRole("button", { name: /^Old field/, pressed: false }));
+    expect(await screen.findByText(/^This filter cannot be used any more/)).toBeTruthy();
+    expect(navigation.push).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Remove filter" })).toBeNull();
   });
 });

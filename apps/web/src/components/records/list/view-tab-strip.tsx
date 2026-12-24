@@ -22,6 +22,8 @@ export interface ViewTabStripProps {
   pinnedViews?: readonly string[];
   /** Ids of the views that were opened and not closed; their tabs follow the pinned ones. */
   openViews?: readonly string[];
+  /** Ids of the views whose tabs were closed, the latest first. */
+  closedViews?: readonly string[];
   /** Manage-views permission is off: the New/Manage entries are not rendered (ADR 0017 §8). */
   hideViewManagement?: boolean;
   onNew?: () => void;
@@ -46,6 +48,7 @@ export function ViewTabStrip({
   onViewChange,
   pinnedViews,
   openViews,
+  closedViews,
   hideViewManagement,
   onNew,
   onManage,
@@ -63,6 +66,14 @@ export function ViewTabStrip({
   const needle = foldCase(query.trim());
   const visible = (views ?? []).filter((view) => foldCase(view.name).includes(needle));
   const sections = [
+    {
+      id: "closed",
+      heading: "records.chrome.recentlyClosed" as const,
+      rows: (closedViews ?? []).flatMap((id) =>
+        tabs.some((tab) => tab.id === id) ? [] : visible.filter((view) => view.id === id),
+      ),
+      always: false,
+    },
     {
       id: "favorites",
       heading: "records.chrome.favoriteViews" as const,
@@ -152,7 +163,7 @@ export function ViewTabStrip({
                   ))),
             ])}
             <MenuDivider />
-            <MenuItem id="dropdown">
+            <MenuItem id="dropdown" {...later}>
               <span className="flex items-center gap-2">
                 <Icons.eye aria-hidden className="h-4 w-4 shrink-0" />
                 {t("records.chrome.showAsDropdown")}
