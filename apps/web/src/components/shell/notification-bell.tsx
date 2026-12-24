@@ -7,10 +7,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
-import { moduleRecordPath } from "@/lib/crm-paths";
+import { moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { createDocumentMergePort, saveFrom } from "@/modules/document-merges/port";
 import { SignalChoices } from "@/modules/signals/signal-choices";
 import { SignalContent, SignalLinks, signalName } from "@/modules/signals/signal-content";
 
@@ -44,6 +46,8 @@ const DECIDED_KEYS = {
 function decidedKey(item: NotificationItem) {
   if (item.kind === "data_backup")
     return item.subject.outcome === "failed" ? "feeds.bellBackupFailed" : "feeds.bellBackupReady";
+  if (item.kind === "document_merge")
+    return item.subject.outcome === "failed" ? "feeds.bellMergeFailed" : "feeds.bellMergeReady";
   if (item.kind !== "approval_decided" && item.kind !== "review_decided") return null;
   return DECIDED_KEYS[item.kind][item.subject.outcome === "rejected" ? "rejected" : "approved"];
 }
@@ -63,6 +67,8 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (typeof recordModule === "string" && typeof recordId === "string")
     return moduleRecordPath(orgSlug, recordModule, recordId);
   if (item.kind === "data_backup") return `/crm/${orgSlug}/settings/data-backup`;
+  if (item.kind === "document_merge" && typeof item.subject.mergeModule === "string")
+    return moduleListDefaultPath(orgSlug, item.subject.mergeModule);
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }
@@ -141,6 +147,17 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
       (list) =>
         list?.map((i) => (i.id === item.id ? { ...i, readAt: i.readAt ?? "read" } : i)) ?? null,
     );
+    if (item.kind === "document_merge" && item.subject.outcome === "ready") {
+      const merges = createDocumentMergePort(orgSlug);
+      const id = String(item.subject.mergeId);
+      try {
+        await merges.get(id);
+        saveFrom(merges.fileUrl(id));
+      } catch {
+        toast({ variant: "danger", title: t("serverErrors.messages.mergeGone") });
+      }
+      return;
+    }
     // The panel would cover the page it leads to.
     if (href) {
       setShown(false);
