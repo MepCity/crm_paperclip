@@ -277,7 +277,8 @@ export function CalendarTimeGrid({
           <span role="columnheader" key={day} className="border-l border-border p-1 text-center">
             <button
               type="button"
-              className="rounded px-2 py-1 text-sm hover:bg-bg"
+              data-weekend={[0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()) || undefined}
+              className="calendar-weekday rounded px-2 py-1 text-sm hover:bg-bg"
               onClick={() => onDayClick?.(day)}
               aria-label={t("modules.calendar.openDay", { day })}
             >

@@ -105,17 +105,12 @@ test("the command window is used with the keyboard alone and runs an administrat
   await page.keyboard.press("Enter");
   await expect(page.getByText("You see Leads")).toBeVisible();
 
-  // Turkish words find the same pages.
+  // Only the commands of the organization are offered, no pages or records.
   await page.getByRole("button", { name: "Commands" }).press("Enter");
-  await field.fill("iş akışı kuralları");
-  await expect(page.getByRole("option").first()).toHaveText(/Workflow Rules/);
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/settings\/workflow-rules/);
-  await page.getByRole("button", { name: "Commands" }).press("Enter");
-  await expect(page.getByRole("group", { name: "Recent" }).getByRole("option")).toHaveText([
-    /Workflow Rules/,
-    /Where am I/,
-  ]);
+  await expect(page.getByText("Start typing a command")).toBeVisible();
+  await field.fill("workflow rules");
+  await expect(page.getByText('Nothing found for "workflow rules".')).toBeAttached();
+  await expect(page.getByRole("option")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Commands" })).toBeFocused();
 });

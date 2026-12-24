@@ -4,7 +4,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 
 /**
  * Synthetic SVG artwork representing the promotional visitor panel diagram.
- * The words in it are texts of the interface like any other.
+ * The words in it are texts of the interface like any other; people and companies are only bars.
  */
 export function VisitorArtwork({ slide: _slide }: { slide: number }) {
   const t = useUiTranslations();
@@ -61,12 +61,8 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
 
         {/* Row 1 - active */}
         <rect x="15" y="60" width="250" height="22" rx="3" fill="#f0f9ff" />
-        <text x="20" y="75" fill="#0f172a" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-          Patricia Boyle
-        </text>
-        <text x="110" y="75" fill="#475569" fontSize="9" fontFamily="sans-serif">
-          Acme Corp
-        </text>
+        <rect x="20" y="68" width="70" height="6" rx="3" fill="#cbd5e1" />
+        <rect x="110" y="68" width="45" height="6" rx="3" fill="#cbd5e1" />
         <rect x="195" y="65" width="52" height="12" rx="2" fill="#dbeafe" />
         <text
           x="200"
@@ -80,36 +76,24 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
         </text>
 
         {/* Row 2 */}
-        <text x="20" y="99" fill="#0f172a" fontSize="9" fontFamily="sans-serif">
-          James Wilson
-        </text>
-        <text x="110" y="99" fill="#475569" fontSize="9" fontFamily="sans-serif">
-          Global Systems
-        </text>
+        <rect x="20" y="92" width="60" height="6" rx="3" fill="#cbd5e1" />
+        <rect x="110" y="92" width="70" height="6" rx="3" fill="#cbd5e1" />
         <rect x="195" y="89" width="30" height="12" rx="2" fill="#f1f5f9" />
         <text x="200" y="98" fill="#475569" fontSize="7.5" fontFamily="sans-serif">
           {t("modules.visits.artwork.new")}
         </text>
 
         {/* Row 3 */}
-        <text x="20" y="123" fill="#0f172a" fontSize="9" fontFamily="sans-serif">
-          Sarah Connor
-        </text>
-        <text x="110" y="123" fill="#475569" fontSize="9" fontFamily="sans-serif">
-          Cyberdyne
-        </text>
+        <rect x="20" y="116" width="60" height="6" rx="3" fill="#cbd5e1" />
+        <rect x="110" y="116" width="45" height="6" rx="3" fill="#cbd5e1" />
         <rect x="195" y="113" width="42" height="12" rx="2" fill="#f1f5f9" />
         <text x="200" y="122" fill="#475569" fontSize="7.5" fontFamily="sans-serif">
           {t("modules.visits.artwork.qualified")}
         </text>
 
         {/* Row 4 */}
-        <text x="20" y="147" fill="#0f172a" fontSize="9" fontFamily="sans-serif">
-          Michael Chang
-        </text>
-        <text x="110" y="147" fill="#475569" fontSize="9" fontFamily="sans-serif">
-          Pacific Trade
-        </text>
+        <rect x="20" y="140" width="65" height="6" rx="3" fill="#cbd5e1" />
+        <rect x="110" y="140" width="65" height="6" rx="3" fill="#cbd5e1" />
         <rect x="195" y="137" width="52" height="12" rx="2" fill="#dbeafe" />
         <text
           x="200"

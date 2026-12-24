@@ -8,6 +8,7 @@ import { declareActionExempt } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
+import { CALENDAR_VIEWS, type CalendarView } from "@/modules/calendar/calendar-model";
 import { ownMeetings } from "@/modules/calendar/calendar-transfer";
 import { validCalendarPreferences } from "@/modules/calendar/preferences";
 
@@ -23,14 +24,26 @@ export async function saveCalendarPreferencesAction(
   if (!preferences) return { status: "error", message: t("modules.calendar.settingsInvalid") };
   try {
     const repository = await getCalendarPreferenceRepository();
+    const { kinds, ...rest } = preferences;
     await repository.put(org.orgId, org.userId, {
-      ...preferences,
-      workDays: [...preferences.workDays],
+      ...rest,
+      workDays: [...rest.workDays],
+      ...(kinds ? { kinds: [...kinds] } : {}),
     });
   } catch {
     return { status: "error", message: t("modules.calendar.settingsFailed") };
   }
   return { status: "success" };
+}
+
+/** Remembers the view the signed-in user chose last, and nothing else they have not chosen. */
+export async function rememberCalendarViewAction(orgSlug: string, view: string): Promise<void> {
+  declareActionExempt("memberOnly", "Changes only the signed-in user's own calendar preferences.");
+  const org = await requireOrgContext(orgSlug);
+  if (!CALENDAR_VIEWS.includes(view as CalendarView)) return;
+  const repository = await getCalendarPreferenceRepository();
+  const stored = await repository.get(org.orgId, org.userId);
+  await repository.put(org.orgId, org.userId, { ...stored, defaultView: view as CalendarView });
 }
 
 /** The signed-in user's own meetings for a calendar file, without what must not be exported. */

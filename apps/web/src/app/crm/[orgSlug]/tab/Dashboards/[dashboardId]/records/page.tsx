@@ -7,7 +7,7 @@ import { canViewFeature } from "@/lib/access/settings-gate";
 import { findDashboard, listComponentRecords } from "@/lib/dashboards/dashboards";
 import { requireOrgContext } from "@/lib/session";
 import { readRecordsRequest } from "@/modules/analytics/paths";
-import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { isReadyDashboard } from "@/modules/analytics/ready-made";
 import { RecordsScreen } from "@/modules/analytics/records-screen";
 
 export { generateMetadata } from "../../page";
@@ -40,7 +40,7 @@ export default async function DashboardRecordsPage({
       <RecordsScreen
         orgSlug={orgSlug}
         dashboardId={dashboardId}
-        readyMade={dashboardId === ORG_OVERVIEW_ID}
+        readyMade={isReadyDashboard(dashboardId)}
         component={found.component}
         result={found.result}
       />

@@ -11,22 +11,19 @@ import type {
   SortSpec,
 } from "@crm/core/records";
 import { english } from "@/i18n/catalogs";
-import {
-  DEFAULT_WORKQUEUE_PERIOD,
-  periodDays,
-  periodInstants,
-  type WorkqueuePeriod,
-} from "./periods";
+import { DEFAULT_WORKQUEUE_PERIOD, periodDays, periodInstants, type QueuePeriod } from "./periods";
 import { queueSort } from "./sort";
 
 export const PAGE_SIZE = 10;
 
 export interface LoadQueueOptions {
-  period?: WorkqueuePeriod;
+  period?: QueuePeriod;
   /** The reader's zone: their own, else the organization's. */
   timeZone?: string;
   /** Replaces the order of the queue's view; ignored unless it is one of the columns. */
   sort?: SortSpec;
+  /** Rows of a page of an activity queue, at most 100. */
+  perPage?: number;
   /** The queues to count; all of them when absent. */
   shown?: readonly QueueId[];
 }
@@ -222,10 +219,11 @@ async function loadActivityQueue(
   viewId: string,
   page: number,
   owner: Criteria,
-  period: WorkqueuePeriod,
+  period: QueuePeriod,
   now: Date,
   timeZone: string,
   sort: { sort?: SortSpec },
+  perPage: number,
 ): Promise<{ result: ListResult; count: number }> {
   const bounds = periodInstants(period, now, timeZone);
   const empty = (): { result: ListResult; count: number } => ({
@@ -233,7 +231,7 @@ async function loadActivityQueue(
     result: {
       records: [],
       page,
-      perPage: PAGE_SIZE,
+      perPage,
       moreRecords: false,
       sort: { field: "id", order: "asc" },
     },
@@ -249,7 +247,7 @@ async function loadActivityQueue(
     const query = {
       viewId,
       page,
-      perPage: PAGE_SIZE,
+      perPage,
       ...sort,
       filters: {
         groupOperator: "and",
@@ -325,15 +323,15 @@ async function loadActivityQueue(
       if (start >= bounds.from && start < bounds.before) matched.push(record);
     }
   } while (scan.moreRecords);
-  const first = (page - 1) * PAGE_SIZE;
+  const first = (page - 1) * perPage;
   return {
     count: matched.length,
     result: {
       ...scan,
-      records: matched.slice(first, first + PAGE_SIZE),
+      records: matched.slice(first, first + perPage),
       page,
-      perPage: PAGE_SIZE,
-      moreRecords: matched.length > first + PAGE_SIZE,
+      perPage,
+      moreRecords: matched.length > first + perPage,
     },
   };
 }
@@ -371,13 +369,29 @@ async function readQueue(
   viewId: string,
   page: number,
   now: Date,
-  { period = DEFAULT_WORKQUEUE_PERIOD, timeZone = "UTC", ...options }: LoadQueueOptions,
+  {
+    period = DEFAULT_WORKQUEUE_PERIOD,
+    timeZone = "UTC",
+    perPage = PAGE_SIZE,
+    ...options
+  }: LoadQueueOptions,
   countOnly = false,
 ): Promise<{ result: ListResult | null; count: number }> {
   const sort = options.sort ? { sort: options.sort } : {};
   const query = { viewId, page, perPage: PAGE_SIZE, filters: OWNER, ...sort };
   if (ACTIVITY_QUEUES.has(queue.id))
-    return loadActivityQueue(service, queue, viewId, page, OWNER, period, now, timeZone, sort);
+    return loadActivityQueue(
+      service,
+      queue,
+      viewId,
+      page,
+      OWNER,
+      period,
+      now,
+      timeZone,
+      sort,
+      perPage,
+    );
   if (queue.id === "recent-leads" || queue.id === "recent-contacts")
     return loadRecentlyAssigned(service, history, queue.module, query, now);
   if (countOnly) return { result: null, count: await service.count(queue.module, query) };

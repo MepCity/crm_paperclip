@@ -140,16 +140,16 @@ test("accessibility settings change forms, the keyboard and the screen", async (
   const last = page.waitForRequest(
     (request) => request.method() === "PUT" && Boolean(request.postData()?.includes("shortcuts")),
   );
-  await page
-    .locator('[data-accessibility-setting="textSize"]')
-    .getByText("Large", { exact: true })
-    .click();
-  await page.locator('[data-accessibility-setting="mandatoryMark"]').getByText("Asterisk").click();
-  for (const name of ["formModes", "landmarks", "shortcuts"])
+  await page.locator('[data-accessibility-setting="textSize"]').getByRole("slider").fill("2");
+  await page.locator('[data-accessibility-setting="mandatoryMark"]').getByRole("button").click();
+  await page.getByRole("option", { name: "Asterisk" }).click();
+  for (const name of ["formModes", "landmarks", "shortcuts"]) {
+    if (name === "shortcuts") await page.getByRole("tab", { name: "Motor" }).click();
     await page
       .locator(`[data-accessibility-setting="${name}"]`)
       .locator("[data-switch-track]")
       .click();
+  }
   await expect(page.locator("[data-landmark]").first()).toBeAttached();
   await expect(page.getByText("Main part", { exact: true }).first()).toBeAttached();
   await (await last).response();

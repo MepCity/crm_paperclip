@@ -10,10 +10,13 @@ import type { Transaction } from "../tenancy/types";
 import { foldCase } from "../text";
 import {
   CLASSIC_COMPONENTS,
+  HOME_ACTIVITIES,
+  HOME_INTRODUCTION,
   HOME_LIMITS,
   type HomeComponent,
   type HomePage,
   type HomePageInput,
+  homeActivitiesSchema,
   homeComponentsSchema,
   homePageInputSchema,
   MANAGER_COMPONENTS,
@@ -274,27 +277,30 @@ export function createHomePages(deps: HomePageDependencies) {
 
     /**
      * The home page of the signed-in person: the one opened last while it is still theirs, else
-     * the first one they were given, else the start page everybody begins with.
+     * the first one they were given, else the manager's page, else their own.
      */
     async personal(ctx: OrgContext): Promise<PersonalHome> {
       const { given, manager, row } = await personal(ctx);
       const own = (row?.components as HomeComponent[] | null | undefined) ?? [...OWN_COMPONENTS];
+      const order = (row?.classic_order as string[] | null | undefined) ?? [];
+      const place = ({ id }: HomeComponent) => (order.includes(id) ? order.indexOf(id) : 99);
+      const classic = [...CLASSIC_COMPONENTS].sort((a, b) => place(a) - place(b));
+      const activities = homeActivitiesSchema.safeParse(row?.activities ?? {});
       const pages = [
         ...given.map(({ id, name, components }) => ({ id, name, components })),
-        ...(manager ? [{ id: "manager", name: null, components: manager.components }] : []),
+        { id: "classic", name: null, components: classic },
         { id: "own", name: null, components: own },
-        { id: "classic", name: null, components: [...CLASSIC_COMPONENTS] },
-        { id: "start", name: null, components: [] },
+        ...(manager ? [{ id: "manager", name: null, components: manager.components }] : []),
+        ...(HOME_INTRODUCTION ? [{ id: "start", name: null, components: [] }] : []),
       ];
       const chosen = pages.find(({ id }) => id === row?.selected);
-      const [first] = given;
-      const current =
-        chosen ?? pages.find(({ id }) => id === (first?.id ?? "start")) ?? (pages[0] as never);
+      const first = given[0]?.id ?? (manager ? "manager" : "own");
+      const current = chosen ?? pages.find(({ id }) => id === first) ?? (pages[0] as never);
       return {
         pages: pages.map(({ id, name }) => ({ id, name })),
         current: { id: current.id, components: current.components },
-        offersChoice: Boolean(row?.selected) || given.length > 0,
         revision: Number(row?.revision ?? 0),
+        activities: activities.success ? activities.data : HOME_ACTIVITIES,
       };
     },
     /** Remembers the page for the next visit. */
@@ -302,12 +308,35 @@ export function createHomePages(deps: HomePageDependencies) {
       const { given, manager } = await personal(ctx);
       const known =
         given.some((page) => page.id === id) ||
-        (id === "manager" ? Boolean(manager) : READY_HOME_PAGES.some((name) => name === id));
+        (id === "manager"
+          ? Boolean(manager)
+          : (id !== "start" || HOME_INTRODUCTION) && READY_HOME_PAGES.some((name) => name === id));
       if (!known) throw missing();
       await withOrg(ctx, (tx) =>
         tx.execute(sql`INSERT INTO home_page_users (organization_id, user_id, selected)
           VALUES (${ctx.orgId}, ${ctx.userId}, ${id})
           ON CONFLICT (organization_id, user_id) DO UPDATE SET selected = excluded.selected`),
+      );
+    },
+    /** The order of the classic page for this person. */
+    async orderClassic(ctx: OrgContext, ids: readonly string[]): Promise<void> {
+      const known = new Set(CLASSIC_COMPONENTS.map(({ id }) => id));
+      if (ids.length !== known.size || !ids.every((id) => known.delete(id))) throw stale();
+      const order = `{${ids.join(",")}}`;
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`INSERT INTO home_page_users (organization_id, user_id, classic_order)
+          VALUES (${ctx.orgId}, ${ctx.userId}, ${order}::text[])
+          ON CONFLICT (organization_id, user_id)
+          DO UPDATE SET classic_order = excluded.classic_order`),
+      );
+    },
+    /** How the person left the list of their open activities. */
+    async rememberActivities(ctx: OrgContext, raw: unknown): Promise<void> {
+      const chosen = JSON.stringify(parse(homeActivitiesSchema, raw));
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`INSERT INTO home_page_users (organization_id, user_id, activities)
+          VALUES (${ctx.orgId}, ${ctx.userId}, ${chosen}::jsonb)
+          ON CONFLICT (organization_id, user_id) DO UPDATE SET activities = excluded.activities`),
       );
     },
     /** The components of the person's own page; null brings back the ones it began with. */

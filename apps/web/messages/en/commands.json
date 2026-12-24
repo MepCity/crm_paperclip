@@ -1,7 +1,5 @@
 {
   "title": "Commands",
-  "intro": "Type to find a page, a record, a setting or a command.",
-  "placeholder": "Start typing Command",
   "field": "Command",
   "results": "Results",
   "groups": {
@@ -44,5 +42,7 @@
   "keysOfPages": "Your keyboard shortcuts already use these keys for “{name}”.",
   "keysFailed": "The change could not be saved. Try again.",
   "back": "Back to the commands",
-  "helpKey": "Open the command window (press C twice)."
+  "helpKey": "Open the command window (press C twice).",
+  "start": "Start typing a command",
+  "about": "This window runs the commands your organization has made with client script. Type the name of a command and press Enter."
 }

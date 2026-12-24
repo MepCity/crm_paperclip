@@ -1,6 +1,12 @@
 import { hasWordStart, searchKey, searchTerms } from "@crm/core/text";
 import type { Icon } from "@/components/ui/icon";
 
+/**
+ * The window starts the organization's own commands. `everything` also puts pages, records,
+ * settings, new records and what was used last into it, as the first version did.
+ */
+export const OFFERED = { everything: false };
+
 export const GROUPS = ["recent", "script", "do", "go", "create", "settings", "record"] as const;
 export type CommandGroup = (typeof GROUPS)[number];
 

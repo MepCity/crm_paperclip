@@ -130,7 +130,14 @@ export type ComponentResult =
       amount: number | null;
       rest: ChartRest | null;
     })
-  | (Computed & { state: "monitor"; months: readonly string[]; lines: readonly MonitorLine[] })
+  | (Computed & {
+      state: "monitor";
+      /** First days of the columns. */
+      months: readonly string[];
+      /** Of a column; absent: a month. */
+      unit?: ReportDateUnit;
+      lines: readonly MonitorLine[];
+    })
   | (Computed & {
       state: "comparator";
       by: "users" | "roles" | "picklist" | "time" | "custom";
