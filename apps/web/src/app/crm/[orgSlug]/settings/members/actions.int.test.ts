@@ -11,6 +11,7 @@ import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm
 import { eq, schema } from "@crm/db";
 import { describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
+import { getRecycleBinService } from "@/lib/recycle-bin";
 import {
   createInvitationAction,
   createPasswordResetLinkAction,
@@ -138,6 +139,51 @@ describe("members actions", () => {
     await getRecordService(ctx).dealTeams?.change(id, member);
     expect(await line()).toMatchObject({ access: "read_write", percent: 25 });
     expect(await reads()).toBe(true);
+  });
+
+  it("ends the memberships of projects, also deleted ones, for somebody who is invited again", async () => {
+    const { org, ctx, admin } = await createTestOrganization();
+    const { user, headers } = await addAccessTestMember(ctx, { role: "Manager" });
+    const records = getRecordService(ctx);
+    const project = await records.create("Projects", {
+      ...{ Project_Name: "Roof", Members: [user.id, admin.user.id] },
+    } as never);
+    const binned = await records.create("Projects", {
+      ...{ Project_Name: "Cellar", Members: [user.id] },
+    } as never);
+    const reads = async () => {
+      const who = getRecordService(await requireOrgContext(headers, org.slug));
+      const asked = [
+        ["Projects", project.id],
+        ["Projects", binned.id],
+      ] as const;
+      return Promise.all(
+        asked.map(([module, id]) =>
+          who.get(module, id).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      );
+    };
+    expect(await reads()).toEqual([true, true]);
+    await records.delete("Projects", [binned.id]);
+
+    requestHeaders.current = new Headers(admin.headers);
+    await expect(
+      removeMemberAction(org.slug, user.id, { status: "idle" }, new FormData()),
+    ).resolves.toEqual({ status: "success" });
+    const roleId = (await listRoles(ctx)).find(({ name }) => name === "Manager")?.id;
+    const { token } = await createInvitation(ctx, { email: user.email, role: "member", roleId });
+    await acceptInvitation(user, { token });
+    const bin = getRecycleBinService(ctx);
+    await bin.restore((await bin.list()).entries.map(({ id }) => id));
+    expect(await reads()).toEqual([false, false]);
+    // A colleague who stayed keeps theirs, and chooses the person again.
+    const again = getRecordService(ctx);
+    expect((await again.get("Projects", project.id)).fields.Members).toEqual([admin.user.id]);
+    await again.update("Projects", project.id, { Members: [admin.user.id, user.id] } as never);
+    expect(await reads()).toEqual([true, false]);
   });
 
   it("does not give a shared record back to somebody who left and was invited again", async () => {

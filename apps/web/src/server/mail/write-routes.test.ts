@@ -44,6 +44,7 @@ import { PUT, DELETE as WITHDRAW } from "@/app/crm/v2.2/mail/messages/[id]/sched
 import { PATCH } from "@/app/crm/v2.2/mail/messages/[id]/sharing/route";
 import { PATCH as MARK, POST } from "@/app/crm/v2.2/mail/messages/route";
 import { createMailState, keepMailInMemory, type MemoryMailState } from "./memory-state";
+import { mailProvider } from "./provider";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
 import { mailWriteSource } from "./write";
@@ -171,6 +172,40 @@ describe("mail write HTTP routes", () => {
     expect(
       await state.queue.claim({ workerId: "test-worker", limit: 10, leaseMs: 1000 }),
     ).toHaveLength(0);
+  });
+  it("asks for one message to each recipient when several would share an unsubscribe link", async () => {
+    vi.spyOn(mailProvider, "recipientGuard").mockImplementation(() => {});
+    const message = {
+      ...payload(),
+      bodyHtml: '<p><a href="${Unsubscribe.Default}">Leave</a></p>',
+      cc: "Copy@example.test; RECIPIENT@example.test",
+      bcc: "hidden@example.test",
+      scheduledAt: "2099-01-01T10:00:00Z",
+    };
+    const refused = await call("POST", message);
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).details.fields.body[0]).toContain("belongs to one person");
+    expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
+
+    const sent = await call("POST", { ...message, separately: true });
+    expect(sent.status).toBe(200);
+    // A repeated request writes nothing twice.
+    expect(await (await call("POST", { ...message, separately: true })).json()).toEqual(
+      await sent.json(),
+    );
+    const { messages, outbox } = await state.repository.read(actor.orgId);
+    const written = messages.filter(({ id }) => outbox.some(({ messageId }) => messageId === id));
+    expect(written.map(({ to, cc, bcc }) => [to.map(({ address }) => address), cc, bcc])).toEqual([
+      [["recipient@example.test"], [], []],
+      [["copy@example.test"], [], []],
+      [["hidden@example.test"], [], []],
+    ]);
+    expect(outbox.map(({ scheduledAt }) => scheduledAt)).toEqual(
+      Array(3).fill(message.scheduledAt),
+    );
+    // One person may keep the link.
+    const one = { ...message, idempotencyKey: "one", cc: "", bcc: "" };
+    expect((await call("POST", one)).status).toBe(200);
   });
   it("requires session, organization membership and same origin before source access", async () => {
     const source = vi.mocked(mailWriteSource.create);

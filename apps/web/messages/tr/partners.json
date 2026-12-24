@@ -169,6 +169,7 @@
       "gone": "Artık yok.",
       "limit": "1 ile {count} arasında seçin.",
       "current_user": "\"Geçerli kullanıcı\" burada kullanılamaz.",
+      "masked": "Bu alanı, maskeli alanı görenlerden daha çok kişi görebiliyor. Aynı profiller için maskeleyin veya başka bir alan seçin.",
       "invalid": "Burayı kontrol edin."
     }
   },

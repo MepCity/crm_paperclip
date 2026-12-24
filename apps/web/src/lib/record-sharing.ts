@@ -12,6 +12,7 @@ import type {
   ShareMember,
 } from "@crm/core/records/record-shares";
 import type { SharerAccess } from "@crm/core/records/sharer-access";
+import { pickableUserIds } from "./access/pickable-users";
 import { getRecordService } from "./records";
 
 /** The rights of another member; null for somebody who has left the organization. */
@@ -36,8 +37,14 @@ export async function sharingInformation(
 ): Promise<SharingAnswer> {
   const info = await getRecordService(ctx).sharing.info(module, id);
   if (info.refusal) return { ...info, people: null };
-  const { user, role, group } = await audienceChoices(ctx);
-  return { ...info, people: { user, role, group } };
+  const [{ user, role, group }, pickable] = await Promise.all([
+    audienceChoices(ctx),
+    pickableUserIds(ctx),
+  ]);
+  // Whoever has the record already stays in the list, or the dialog would drop them.
+  const has = new Set(info.share?.entries.map(({ id: subject }) => subject));
+  const people = pickable ? user.filter((one) => pickable.has(one.id) || has.has(one.id)) : user;
+  return { ...info, people: { user: people, role, group } };
 }
 
 /** Everybody behind the names of a share, without repetitions. */
