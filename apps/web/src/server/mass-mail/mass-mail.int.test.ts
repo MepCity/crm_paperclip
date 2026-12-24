@@ -233,6 +233,50 @@ describe("a mass e-mail to chosen records", () => {
   });
 });
 
+describe("records with the same address", () => {
+  it("get one message together, whatever the case and the spaces, also after a stop", async () => {
+    const { ctx, templateId } = await setup();
+    const ids = [
+      await lead(ctx, "Bir", "ayni@example.test"),
+      await lead(ctx, "Iki", "AYNI@Example.test"),
+      await lead(ctx, "Uc", "baska@example.test"),
+      await lead(ctx, "Dort", "ayni@example.test"),
+    ];
+    expect(await previewAudience(ctx, "Leads", { ids })).toMatchObject({
+      total: 4,
+      ready: 2,
+      skipped: { same_address: 2 },
+    });
+    const { id } = await createMassMail(ctx, "Leads", { audience: { ids }, templateId });
+    const handler = massMailHandler();
+    let steps = 0;
+    const crash: JobHandler = {
+      ...handler,
+      run: (context) =>
+        handler.run({
+          ...context,
+          checkpoint: async () => {
+            if (++steps === 2) throw new Error("killed");
+          },
+        }),
+    };
+    await work(ctx, [crash, mailHandler()]);
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE mass_mails SET scheduled_at = now() - interval '1 hour'
+        WHERE id::text = ${id}`),
+    );
+    await massMails.recover(ctx.orgId);
+    await work(ctx);
+    expect(addresses()).toEqual(["ayni@example.test", "baska@example.test"]);
+    expect(await reasons(ctx, id)).toEqual(["sent", "same_address", "sent", "same_address"]);
+    expect(await massMails.left(ctx)).toBe(MASS_MAIL_DAILY_LIMIT - 2);
+    // Another mass e-mail goes to the address again.
+    await createMassMail(ctx, "Leads", { audience: { ids }, templateId });
+    await work(ctx);
+    expect(left).toHaveLength(4);
+  });
+});
+
 describe("the daily limit", () => {
   it("starts again once a day, however often the time zone of the organization changes", async () => {
     const { ctx, templateId } = await setup();
@@ -246,6 +290,7 @@ describe("the daily limit", () => {
     const mail = await store.get(ctx, id);
     const write = (position: number) =>
       store.settle(mail, ctx.orgId, position, {
+        address: `${position}@example.test`,
         write: async () => `out-${position}`,
       });
     const at = async (time: string, zone: string) => {

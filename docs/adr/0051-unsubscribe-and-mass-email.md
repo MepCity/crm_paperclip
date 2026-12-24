@@ -22,7 +22,7 @@ The public documentation of the reference leaves these open: whether a mass e-ma
 
 ## Consequences
 
-- Two records with the same address both get the message, as documented for the reference.
+- Records with the same address, whatever the case and the spaces around it, get one message together: the first of them. The others are counted and listed as "Same address as another record". Another mass e-mail reaches the address again.
 - A rule or an import that clears the mark does not take the address off the list; only a person who clears it on a record does.
 - Editing the template or the recipients of a planned mass e-mail, follow-up mails and statistics of opened or clicked mails are not part of this.
 - While `MAIL_TEST_RECIPIENT` guards development, every other address is left out as "only the test address may be written to".

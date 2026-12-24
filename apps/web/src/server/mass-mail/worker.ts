@@ -119,6 +119,7 @@ async function send(
           const body = htmlToPlainText(bodyHtml);
           const key = `mass-${mail.id}-${position}`;
           result = await settle({
+            address: verdict.address,
             write: async () =>
               (
                 await outbox.compose(

@@ -331,7 +331,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     },
 
     /**
-     * Settles one recipient. `write` puts the message into the outbox and answers its id; it runs
+     * Settles one recipient; an address this mass e-mail wrote to already is left out. `write` puts the message into the outbox and answers its id; it runs
      * in the same transaction as the mark and the day's count, so a crash leaves either all of
      * them or none, and a second worker finds the recipient settled. `over`: this mass e-mail has
      * nothing more to do for the caller.
@@ -340,7 +340,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
       mail: MassMail,
       orgId: string,
       position: number,
-      what: { skip: MassMailSkip } | { write: () => Promise<string> },
+      what: { skip: MassMailSkip } | { address: string; write: () => Promise<string> },
     ): Promise<"done" | "over" | "limit"> {
       const timeZone = await getOrganizationTimeZone(orgId);
       return withOrg(systemOrgContext(orgId), async (tx) => {
@@ -362,6 +362,18 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
               AND position = ${position}`);
         if ("skip" in what) {
           await mark("skipped", what.skip, null);
+          return "done";
+        }
+        const [same] = rowsOf(
+          await tx.execute(sql`SELECT 1 FROM mass_mail_recipients r
+            JOIN mail_outbox o ON o.organization_id = r.organization_id AND o.id = r.outbox_id
+            JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+            WHERE r.organization_id = ${orgId} AND r.mass_mail_id::text = ${mail.id}
+              AND r.state = 'written' AND lower(m.to_list->0->>'address') = ${what.address.toLowerCase()}
+            LIMIT 1`),
+        );
+        if (same) {
+          await mark("skipped", "same_address", null);
           return "done";
         }
         // The row of the organization is locked by the first of several senders; the others wait.
