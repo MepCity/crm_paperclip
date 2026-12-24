@@ -156,7 +156,12 @@ export function AbmOverviewScreen({
                   {segments.map((segment) => (
                     <TableRow key={segment.id}>
                       <TableCell>
-                        <Link href={`${base}/segments/${segment.id}`}>{segment.name}</Link>
+                        <Link
+                          className="text-primary-hover!"
+                          href={`${base}/segments/${segment.id}`}
+                        >
+                          {segment.name}
+                        </Link>
                         {segment.description && (
                           <span className="block text-text-muted">{segment.description}</span>
                         )}

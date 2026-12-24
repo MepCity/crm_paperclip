@@ -208,7 +208,12 @@ function Members({
                 />
               </TableCell>
               <TableCell>
-                <Link href={moduleRecordPath(orgSlug, module, member.id)}>{member.name}</Link>
+                <Link
+                  className="text-primary-hover!"
+                  href={moduleRecordPath(orgSlug, module, member.id)}
+                >
+                  {member.name}
+                </Link>
               </TableCell>
               <TableCell>{member.owner ? (ownerNames[member.owner] ?? "") : ""}</TableCell>
               {used.map(({ technique, index }) => (
