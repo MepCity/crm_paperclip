@@ -68,7 +68,8 @@ const DATA_TABLES = `
   record_files record_store_commits record_store_entries record_store_heads report_schedule_runs
   report_user_state sandbox_baseline sandbox_deployments sandbox_users sandboxes
   signal_preferences signals split_view_defaults teamspace_users transfer_exports
-  transfer_imports webform_daily_stats webform_submissions wizard_drafts wizard_submissions
+  transfer_imports webform_ab_visitors webform_daily_stats webform_submissions wizard_drafts
+  wizard_submissions
   work_queue_preferences
 `
   .trim()

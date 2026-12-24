@@ -62,6 +62,9 @@ export const webformTableContracts: readonly TableContract[] = [
   { name: "webform_submissions", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "webform_daily_stats", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "webform_auto_response_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_tests", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_variants", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_visitors", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "public_rate_limits", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
