@@ -7,3 +7,13 @@ export function emailField(
   const addresses = fields.filter((field) => field.dataType === "email");
   return (addresses.find((field) => field.apiName === "Email") ?? addresses[0])?.apiName;
 }
+
+/** The other address fields of a person, such as "Secondary_Email". */
+export function otherEmailFields(
+  fields: readonly Pick<FieldDefinition, "apiName" | "dataType">[],
+): string[] {
+  const first = emailField(fields);
+  return fields
+    .filter((field) => field.dataType === "email" && field.apiName !== first)
+    .map((field) => field.apiName);
+}
