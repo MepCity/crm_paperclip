@@ -197,6 +197,7 @@ export const appointmentsHooks: FixtureModuleHooks = {
       assertBookable(fields, service, ctx, String(fields.id));
     }
   },
+  readFields: ["Status"],
   readRecord: (record, now, settings) => ({
     ...record,
     fields: {

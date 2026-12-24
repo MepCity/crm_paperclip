@@ -4,6 +4,7 @@ import { addressSubject } from "../compliance/subject";
 import type { RecordData } from "../records/contract";
 import { bundleOf } from "../records/fixture/made/store";
 import { addressOf, recordStoreOf } from "../records/fixture/people";
+import { indexedRows } from "../records/fixture/versioned-map";
 import { productionOf, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 
@@ -11,6 +12,8 @@ import type { OrgContext } from "../tenancy/types";
 export const OPT_OUT_FIELD = "Email_Opt_Out";
 /** The addresses of a record; one that is out takes every record with the same address along. */
 export const ADDRESS_FIELDS = ["Email", "Secondary_Email"] as const;
+/** Up to so many addresses are looked up one by one. */
+const INDEXED_ADDRESSES = 1_000;
 export type OptOutMode = "link" | "manual";
 
 export const addressesOf = (fields: RecordData["fields"]): string[] => [
@@ -39,7 +42,16 @@ export async function recordsWithAddress(
   const store = await recordStoreOf(ctx);
   for (const [module, { records }] of store.modules) {
     if (!hasOptOut(module)) continue;
-    for (const { id, fields } of records.values()) {
+    // One index for every address; reading all records pays only for a whole mailing.
+    const rows =
+      wanted.size > INDEXED_ADDRESSES
+        ? records.values()
+        : new Set(
+            [...wanted].flatMap((address) =>
+              indexedRows(records, "mail addresses", (row) => addressesOf(row.fields), address),
+            ),
+          );
+    for (const { id, fields } of rows) {
       const held = addressesOf(fields).filter((address) => wanted.has(address));
       if (held.length) found.push({ module, id, out: isOut(fields), addresses: held });
     }
