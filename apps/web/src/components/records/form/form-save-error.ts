@@ -27,7 +27,7 @@ function toSingleMessageMap(fieldErrors: FieldErrors): Record<string, string> {
 
 export function formSaveFieldErrors(error: unknown): Record<string, string> | null {
   const fieldErrors = fieldErrorsMap(error);
-  if (!fieldErrors) return null;
+  if (!fieldErrors || !Object.keys(fieldErrors).length) return null;
   return toSingleMessageMap(fieldErrors);
 }
 
@@ -40,7 +40,6 @@ export function formSaveBannerMessage(error: unknown, sessionExpired?: string): 
   if (formSaveFieldErrors(error)) return null;
   if (isAppError(error)) {
     if (error.code === "unauthenticated") return sessionExpired ?? null;
-    if (error.code === "validation") return null;
     return error.message;
   }
   if (error instanceof UnexpectedApiError) return FORM_SAVE_GENERIC_ERROR_MESSAGE;

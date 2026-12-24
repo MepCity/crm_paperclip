@@ -1,14 +1,7 @@
 import { getAccessSnapshot } from "@crm/core/access";
-import {
-  ConflictError,
-  type FieldErrors,
-  ForbiddenError,
-  isAppError,
-  ValidationError,
-} from "@crm/core/errors";
+import { ConflictError, ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
 import { RequestKeyTaken, requestKeys } from "@crm/core/mcp";
 import type { ModuleMetadata, RecordInput } from "@crm/core/records";
-import { readFixtureModuleProjection } from "@crm/core/records/fixture/metadata-projection";
 import type { OrgTransaction } from "@crm/db/tenancy";
 import { z } from "zod";
 import { type PermissionSpec, permissionAllows, resolveSpec } from "@/lib/access/route-permission";
@@ -170,41 +163,11 @@ type Refusal = Pick<WireErrorBody, "code" | "message"> & {
   fields?: Record<string, readonly string[]>;
 };
 
-export const HIDDEN_FIELD =
-  "A field that the person may not see stands in the way. Tell them that somebody who manages the CRM has to help.";
-
-/** The fields a module has and this person does not see. */
-export async function hiddenFields(
-  { ctx }: ToolContext,
-  { apiName, fields }: Pick<ModuleMetadata, "apiName" | "fields">,
-): Promise<ReadonlySet<string>> {
-  const all = await readFixtureModuleProjection(ctx.orgId, apiName);
-  const seen = new Set(fields.map((field) => field.apiName));
-  return new Set(all.fields.flatMap((field) => (seen.has(field.apiName) ? [] : [field.apiName])));
-}
-
-/**
- * Errors by field without the names of hidden fields. The rules of an organization can ask for such
- * a field, and its name alone tells that it is there. A name the caller sent tells nothing new.
- */
-export function seenErrors(
-  errors: FieldErrors,
-  hidden: ReadonlySet<string>,
-  sent: Readonly<Record<string, unknown>> = {},
-): { fields: FieldErrors; concealed: boolean } {
-  const all = Object.entries(errors);
-  const seen = all.filter(
-    ([name]) => Object.hasOwn(sent, name) || !hidden.has(name.split("[")[0] ?? name),
-  );
-  return { fields: Object.fromEntries(seen), concealed: seen.length < all.length };
-}
-
 /** What was wrong with one record, by the names the model used. */
 export function refusalOf(
   { apiName, fields: known }: Pick<ModuleMetadata, "apiName" | "fields">,
   sent: Readonly<Record<string, unknown>>,
   { code, message, details }: WireErrorBody,
-  hidden: ReadonlySet<string> = new Set(),
 ): Refusal {
   if (code === "INTERNAL_ERROR")
     return { code, message: "Something went wrong. Read the record before you send it again." };
@@ -220,8 +183,7 @@ export function refusalOf(
         : {}),
     };
   }
-  const { fields, concealed } = seenErrors(details.fields ?? {}, hidden, sent);
-  const entries = Object.entries(fields).map(([name, texts]) => [
+  const entries = Object.entries(details.fields ?? {}).map(([name, texts]) => [
     name,
     texts.map((text) =>
       text === "Unknown field."
@@ -230,7 +192,7 @@ export function refusalOf(
     ),
   ]);
   return {
-    ...{ code, message: concealed ? HIDDEN_FIELD : message },
+    ...{ code, message },
     ...(entries.length ? { fields: Object.fromEntries(entries) } : {}),
   };
 }
@@ -318,13 +280,12 @@ export async function writeRows(
     done: (result: WireWriteResult["data"][number]) => Omit<RowResult, "row" | "id">;
   },
 ): Promise<RowResult[]> {
-  const hidden = await hiddenFields(tools, module);
   const refuse = (index: number, error: WireErrorBody): RowResult => ({
     row: index + 1,
     // What was sent as an id can be any text; more than an id has is not worth repeating.
     ...(typeof rows[index]?.id === "string" ? { id: rows[index].id.slice(0, ID_LENGTH) } : {}),
     status: "refused",
-    ...refusalOf(module, rows[index] ?? {}, error, hidden),
+    ...refusalOf(module, rows[index] ?? {}, error),
   });
   const results = new Map<number, RowResult>();
   const sent: { index: number; data: Record<string, unknown> }[] = [];

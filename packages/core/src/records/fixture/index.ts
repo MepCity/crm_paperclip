@@ -350,6 +350,7 @@ import {
   thresholdOf,
 } from "./thresholds";
 import { assertUniqueFieldValues, assertUniqueOverrides } from "./unique";
+import { concealingUnseen } from "./unseen-errors";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 import { changedKeys, indexedRows, openRows, settleRows, VersionedMap } from "./versioned-map";
 
@@ -6463,7 +6464,7 @@ export function createFixtureRecordService(
       );
     },
   };
-  const bound = schemaRecordService(ctx, service, schema);
+  const bound = concealingUnseen(schemaRecordService(ctx, service, schema), accessFor);
   return portalActor ? portalGuard(bound, portalActor) : bound;
 }
 

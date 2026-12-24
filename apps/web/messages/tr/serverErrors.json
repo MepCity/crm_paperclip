@@ -192,6 +192,8 @@
     "viewSharingMissing": "En az bir kullanıcı ya da rol seçin.",
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
     "requiredField": "Bu alan zorunludur.",
+    "unseenFieldMissing": "Görme yetkiniz olmayan zorunlu bir alan boş. CRM'i yöneten birinden yardım isteyin.",
+    "unseenFieldRefused": "Görme yetkiniz olmayan bir alan buna izin vermiyor. CRM'i yöneten birinden yardım isteyin.",
     "taxLimit": "En fazla {max} vergi tanımlayabilirsiniz.",
     "taxName": "En fazla {max} karakterlik bir ad girin.",
     "taxNameTaken": "Bu vergi adı zaten var.",

@@ -467,7 +467,7 @@ describe("the rights of the person", () => {
       );
       const { isError, content } = answer.message.result;
       expect(isError, name).toBe(true);
-      expect(content[0].text).toContain("may not see stands in the way");
+      expect(content[0].text).toContain("A required field that you may not see is empty");
       expect(content[0].text).not.toContain("Secret");
     }
   });
