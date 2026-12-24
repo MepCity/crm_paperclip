@@ -1,4 +1,5 @@
 import type { ModuleMetadata } from "../../contract";
+import { PROJECTS } from "../../projects";
 import { eventsPicklists } from "./picklists";
 import relatedTargets from "./related-targets.json";
 /** Sanitized field/layout export. Tag deliberately retains the common text policy. */
@@ -658,7 +659,8 @@ export const eventsWhoTargets = ["Contacts", "Leads"] as const;
 export const eventsWhatTargets = relatedTargets
   .filter((row) => row.module === "Events" && row.href === `${row.sourceModule}/{ENTITYID}/Events`)
   .map((row) => row.sourceModule)
-  .filter((module) => !eventsWhoTargets.some((target) => target === module));
+  .filter((module) => !eventsWhoTargets.some((target) => target === module))
+  .concat(PROJECTS);
 export const eventsMetadata: ModuleMetadata = {
   ...eventsMetadataSource,
   fields: eventsMetadataSource.fields.map((field) => ({

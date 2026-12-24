@@ -78,6 +78,8 @@ const KINDS: Readonly<Record<string, EntityKind>> = {
   DealHistory: "history",
   Notes: "attached",
   Attachments: "attached",
+  Project_Milestones: "attached",
+  Project_Time_Logs: "attached",
 };
 const kindOf = (module: string): EntityKind =>
   isMadeModule(module) ? "made" : (KINDS[module] ?? "system");

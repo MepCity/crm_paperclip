@@ -99,6 +99,22 @@
     "Appointments__s": {
       "singular": "Appointment",
       "plural": "Appointments"
+    },
+    "Projects": {
+      "singular": "Project",
+      "plural": "Projects"
+    },
+    "Project_Milestones": {
+      "singular": "Milestone",
+      "plural": "Milestones"
+    },
+    "Project_Time_Logs": {
+      "singular": "Time Record",
+      "plural": "Time Records"
+    },
+    "Project_Templates": {
+      "singular": "Project Template",
+      "plural": "Project Templates"
     }
   },
   "fields": {
@@ -478,7 +494,26 @@
     "From_Range": "From Range",
     "To_Range": "To Range",
     "Net_Total": "Net Total",
-    "Territories": "Territories"
+    "Territories": "Territories",
+    "Project_Owner": "Project Owner",
+    "Project_Name": "Project Name",
+    "Progress": "Progress (%)",
+    "Budget": "Budget",
+    "Budgeted_Hours": "Budgeted Hours",
+    "Logged_Hours": "Logged Hours",
+    "Billable_Hours": "Billable Hours",
+    "Milestone_Name": "Milestone Name",
+    "Milestone__s": "Milestone",
+    "Project": "Project",
+    "Sequence__s": "Order",
+    "Depends_On__s": "Depends On",
+    "Task": "Task",
+    "Person": "Person",
+    "Log_Date": "Date",
+    "Note": "Note",
+    "Template_Name": "Template Name",
+    "Milestones": "Milestones",
+    "Tasks": "Tasks"
   },
   "sections": {
     "Lead Information": "Lead Information",
@@ -528,7 +563,9 @@
     "Address and Notes": "Address and Notes",
     "Changes": "Changes",
     "Job Sheet": "Job Sheet",
-    "Reschedule History": "Reschedule History"
+    "Reschedule History": "Reschedule History",
+    "Project Information": "Project Information",
+    "Budget Information": "Budget Information"
   },
   "relatedLists": {
     "overview": "Overview",
@@ -577,7 +614,10 @@
     "convertedLeads": "Converted Leads",
     "inviteesInvitedEvent": "Invitees (Invited Event)",
     "appointments": "Appointments",
-    "services": "Services"
+    "services": "Services",
+    "projects": "Projects",
+    "projectPlan": "Project Plan",
+    "timeRecords": "Time Records"
   },
   "views": {
     "convertedLeads": "Converted Leads",
@@ -657,7 +697,9 @@
     "allLockedAppointments": "All Locked Appointments",
     "junkLeads": "Junk Leads",
     "notQualifiedLeads": "Not Qualified Leads",
-    "openLeads": "Open Leads"
+    "openLeads": "Open Leads",
+    "activeProjects": "Active Projects",
+    "completedProjects": "Completed Projects"
   },
   "picklistValues": {
     "Tasks": {
@@ -1240,6 +1282,15 @@
         "Available": "Available",
         "Enriched": "Enriched",
         "Data not found": "Data not found"
+      }
+    },
+    "Projects": {
+      "Status": {
+        "Planned": "Planned",
+        "Active": "Active",
+        "On Hold": "On Hold",
+        "Completed": "Completed",
+        "Cancelled": "Cancelled"
       }
     }
   },

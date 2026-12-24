@@ -36,23 +36,36 @@ const seeds: Readonly<Record<string, KanbanViewInput & { sharedTo: KanbanSharedT
       "Closing_Date",
     ],
   },
+  Projects: {
+    name: "STATUSVIEW",
+    categorizeBy: "Status",
+    aggregateBy: "Budget",
+    headerStyle: "mono_color",
+    sharedTo: "everyone",
+    fields: ["Project_Name", "Account_Name", "Owner", "Progress", "End_Date", "Budget"],
+  },
 };
 
 const copy = <T>(value: T): T => structuredClone(value);
 
+function seeded(module: string, userId: string): ModuleKanbanState | undefined {
+  const seed = seeds[module];
+  if (!seed) return undefined;
+  const user: KanbanViewUser = { id: userId, name: userId };
+  const view = { id: String(FIRST_ID), ...copy(seed) };
+  return {
+    views: [{ ...view, createdBy: { ...user }, modifiedBy: { ...user } }],
+    nextId: FIRST_ID + 1n,
+  };
+}
+
 /** The views every organization starts with, created by its first user. */
 export function seedKanbanViews(userId: string): Map<string, ModuleKanbanState> {
-  const user: KanbanViewUser = { id: userId, name: userId };
   return new Map(
-    Object.entries(seeds).map(([module, seed]) => [
-      module,
-      {
-        views: [
-          { id: String(FIRST_ID), ...copy(seed), createdBy: { ...user }, modifiedBy: { ...user } },
-        ],
-        nextId: FIRST_ID + 1n,
-      },
-    ]),
+    Object.keys(seeds).flatMap((module) => {
+      const state = seeded(module, userId);
+      return state ? [[module, state] as const] : [];
+    }),
   );
 }
 
@@ -117,7 +130,8 @@ export function createFixtureKanbanViews(
   const user: KanbanViewUser = { id: ctx.userId, name: ctx.userId };
   const state = (module: string): ModuleKanbanState => {
     metadataOf(module);
-    return store.kanban.get(module) ?? { views: [], nextId: FIRST_ID };
+    // An organization older than the module has nothing stored for it and starts with the same view.
+    return store.kanban.get(module) ?? seeded(module, user.id) ?? { views: [], nextId: FIRST_ID };
   };
   /** "Only me" views are visible to their creator alone. */
   const visible = (view: KanbanView) =>

@@ -1,5 +1,5 @@
 import { catalogueNameOf, isCatalogueModule, profileModuleOf } from "../access/catalogue";
-import { can, fieldAccess, levelAllows, recordLevel } from "../access/evaluate";
+import { can, fieldAccess, levelAllows, maxLevel, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
@@ -120,6 +120,12 @@ export const recordTerritories = (
   return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 };
 
+export type RecordAccessGrant = (
+  module: string,
+  fields: Readonly<Record<string, FieldValue>>,
+  levelOf: (module: string, fields: Readonly<Record<string, FieldValue>>) => AccessLevel,
+) => AccessLevel;
+
 export function createRecordAccessChecker(
   snapshot: AccessSnapshot,
   resolveChild?: ChildLevelResolver,
@@ -136,6 +142,8 @@ export function createRecordAccessChecker(
     module: string,
     fields: Readonly<Record<string, FieldValue>>,
   ) => readonly string[] = recordTerritories,
+  /** What a record gives beyond its owner, sharing and territories. */
+  granted?: RecordAccessGrant,
 ): RecordAccessChecker {
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
@@ -173,11 +181,14 @@ export function createRecordAccessChecker(
     if (child) return child;
     // Never a full grant for a module outside the catalogue (MEP-1516).
     if (!isCatalogueModule(catalogueNameOf(module))) return "none";
-    const own = recordLevel(
-      snapshot,
-      catalogueNameOf(module),
-      ownerOf(fields),
-      snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
+    const own = maxLevel(
+      recordLevel(
+        snapshot,
+        catalogueNameOf(module),
+        ownerOf(fields),
+        snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
+      ),
+      granted?.(module, fields, level) ?? "none",
     );
     return own === "none" && typeof fields.id === "string" && readable?.(module, fields.id)
       ? "read"

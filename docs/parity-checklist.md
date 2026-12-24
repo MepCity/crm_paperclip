@@ -79,7 +79,7 @@ the module's research found, assigned to the module that delivers it.
 | M13 | Reports and analytics |
 | M14 | Home dashboard and work queue |
 | M15 | Visits and social |
-| P2 | Phase 2 (products, price books, quotes, orders, invoices, vendors, services, appointments, forecasts) |
+| P2 | Phase 2 (products, price books, quotes, orders, invoices, vendors, services, appointments, projects, forecasts) |
 | P3 | Phase 3 (cadences, approval queue and every remaining area) |
 | — | Not in the module order yet; see "Rows without a module" |
 

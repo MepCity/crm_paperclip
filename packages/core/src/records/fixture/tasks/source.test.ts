@@ -30,7 +30,7 @@ const exportedFields = [
 describe("Tasks sanitized metadata source", () => {
   it("preserves all 20 field names, types, lengths and flags", () => {
     expect(
-      tasksMetadata.fields.map((field) => [
+      tasksMetadataSource.fields.map((field) => [
         field.apiName,
         field.dataType,
         field.maxLength,
@@ -39,6 +39,12 @@ describe("Tasks sanitized metadata source", () => {
       ]),
     ).toEqual(exportedFields);
     expect(tasksMetadata.fields.every((field) => !field.unique)).toBe(true);
+    // Whatever we add stays apart from the names of the export and of an organization's fields.
+    expect(
+      tasksMetadata.fields
+        .slice(exportedFields.length)
+        .every(({ apiName }) => apiName.endsWith("__s")),
+    ).toBe(true);
   });
 
   it("preserves layout order and the exported single column", () => {

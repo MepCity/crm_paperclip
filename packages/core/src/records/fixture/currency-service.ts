@@ -234,14 +234,17 @@ export class CurrencyService {
         modifiedBy: this.context.userId,
         modifiedTime: stamp,
       });
-      if (!previous && store.currencies.size > 1) await this.offer(store);
+      if (store.currencies.size > 1) await this.offer(store, previous !== undefined);
       return currenciesOf(store.currencies);
     };
     return store.startUnit(work) ?? work();
   }
 
-  /** Gives every module with amounts its currency fields and lists all currencies in them. */
-  private async offer(store: FixtureStore): Promise<void> {
+  /**
+   * Gives every module with amounts its currency fields and lists all currencies in them.
+   * `onlyMissing` serves modules that came after the currencies did; the rest stay as they are.
+   */
+  private async offer(store: FixtureStore, onlyMissing: boolean): Promise<void> {
     const { orgId } = this.context;
     const { metadata } = store.schema ?? fixtureSchemaCoordinator();
     const { currencies, home } = currenciesOf(store.currencies);
@@ -261,9 +264,10 @@ export class CurrencyService {
       const effective = metadata.readEffectiveSync(orgId, module);
       const id = `${SYSTEM_FIELD_PREFIX}${CURRENCY_FIELD}`;
       let patch: CustomizationPatch;
-      if (effective.fields.some((field) => field.id === id))
+      if (effective.fields.some((field) => field.id === id)) {
+        if (onlyMissing) continue;
         patch = { fieldPatches: { [id]: { picklist } } };
-      else {
+      } else {
         const amounts = new Set(
           effective.fields
             .filter((field) => field.dataType === "currency")
