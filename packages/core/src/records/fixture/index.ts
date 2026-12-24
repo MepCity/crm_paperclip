@@ -1349,6 +1349,23 @@ export function createFixtureRecordService(
       if (record) acc.assert(module, record.fields, operation);
     }
   };
+  /** Refuses another owner from somebody who may write the records only as a member of the team. */
+  const assertHandOver = async (module: string, ids: readonly string[], input?: RecordInput) => {
+    const acc = await accessFor();
+    if (!acc || (input && !Object.hasOwn(input, "Owner"))) return;
+    for (const id of ids) {
+      const record = moduleStore(module).records.get(id);
+      if (!record || acc.mayHandOver(module, record.fields)) continue;
+      if (input && ownerIdOf(input.Owner) === ownerIdOf(record.fields.Owner)) continue;
+      throw new ForbiddenError(
+        errorText(
+          "dealTeamHandOver",
+          "As a member of the team you cannot give this deal another owner, merge it or use it in a conversion.",
+        ),
+        "permission_denied",
+      );
+    }
+  };
   /**
    * Automated work decides over the rules, as in the reference: a workflow's field update, an
    * approval, a journey or a cadence stores its value even where a person would be refused.
@@ -3410,6 +3427,7 @@ export function createFixtureRecordService(
     // (or know) a link it cannot see.
     const group = [input.masterId, ...ids];
     if (mergeAccess) await assertRecordLevel(module, group, "edit");
+    await assertHandOver(module, group);
     if (options?.access) await accessFor();
     const sourced: Record<string, FieldValue> = {};
     for (const [name, sourceId] of Object.entries(input.sources ?? {})) {
@@ -3656,6 +3674,7 @@ export function createFixtureRecordService(
         if ("reuseId" in target) {
           // Reused targets are modified (links, explicit updates): they must be editable.
           await assertRecordLevel(targetModule, [target.reuseId], "edit");
+          await assertHandOver(targetModule, [target.reuseId]);
           const stored = moduleStore(targetModule).records.get(target.reuseId);
           if (
             target.update &&
@@ -5383,6 +5402,7 @@ export function createFixtureRecordService(
         recordFor(module, id).fields,
       );
       assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
+      await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
@@ -5508,6 +5528,7 @@ export function createFixtureRecordService(
       if (writer && !writer.tool("massUpdate", module))
         throw new ForbiddenError(undefined, "permission_denied");
       writer?.assertWrite(module, normalized);
+      await assertHandOver(module, targets, normalized);
       await batchWithObserver(module, targets, normalized, "mass_update");
     },
     async changeOwner(module, ids, ownerId, writeOptions) {
@@ -5531,6 +5552,7 @@ export function createFixtureRecordService(
       if (writer && !writer.tool("changeOwner", module))
         throw new ForbiddenError(undefined, "permission_denied");
       writer?.assertWrite(module, input);
+      await assertHandOver(module, targets, input);
       const endsTeams =
         module === DEAL_TEAM_MODULE &&
         writeOptions?.removeTeam === true &&

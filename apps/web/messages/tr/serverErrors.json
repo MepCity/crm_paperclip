@@ -792,6 +792,8 @@
     "dealTeamPercent": "0 ile {max} arasında, en fazla iki ondalık basamaklı bir yüzde girin.",
     "dealTeamAmount": "Sıfır ya da daha büyük bir tutar girin.",
     "dealTeamPerson": "Bu kuruluşun bir üyesini seçin.",
+    "dealTeamNobody": "Bu kişi eklenemez.",
+    "dealTeamHandOver": "Ekip üyesi olarak bu fırsatın sahibini değiştiremez, fırsatı birleştiremez veya dönüştürmede kullanamazsınız.",
     "dealTeamOwner": "Fırsat sahibi zaten ekibin parçasıdır.",
     "dealTeamTwice": "Bu kişi zaten ekipte.",
     "dealTeamRole": "Etkin bir rol seçin.",

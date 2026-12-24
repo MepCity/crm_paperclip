@@ -61,6 +61,7 @@ const TEXTS = {
   dealTeamAmount: "Enter an amount of zero or more.",
   dealTeamPerson: "Choose a member of this organization.",
   dealTeamOwner: "The owner of the deal is always part of it.",
+  dealTeamNobody: "This person cannot be added.",
   dealTeamTwice: "This person is already in the team.",
   dealTeamRole: "Choose an active role.",
   dealTeamMissing: "This person is no longer in the team.",
@@ -193,6 +194,8 @@ export function fixtureDealTeams(deps: {
       !acc.readOnlyFields(DEAL_TEAM_MODULE).has(DEAL_TEAM_FIELD));
   const amountHidden = (acc: RecordAccessChecker | undefined) =>
     acc?.hiddenByProfile(DEAL_TEAM_MODULE).has("Amount") === true;
+  const ownerHidden = (acc: RecordAccessChecker | undefined) =>
+    acc?.hiddenByProfile(DEAL_TEAM_MODULE).has("Owner") === true;
   const customizes = async () => {
     deps.assertPerson();
     const acc = await deps.access();
@@ -258,10 +261,11 @@ export function fixtureDealTeams(deps: {
     settings: DealTeamSettings,
     record: RecordData,
     people: ReadonlySet<string>,
-    hidden: boolean,
+    hidden: { amount: boolean; owner: boolean },
   ): readonly TeamMember[] => {
     if (!people.has(input.user)) throw refuse("user", "dealTeamPerson");
-    if (ownerOf(record.fields) === input.user) throw refuse("user", "dealTeamOwner");
+    if (ownerOf(record.fields) === input.user)
+      throw refuse("user", hidden.owner ? "dealTeamNobody" : "dealTeamOwner");
     if (members.some(({ user }) => user === input.user)) throw refuse("user", "dealTeamTwice");
     if (!activeRole(settings, input.role)) throw refuse("role", "dealTeamRole");
     const member = withShares(
@@ -272,7 +276,7 @@ export function fixtureDealTeams(deps: {
       input,
       settings,
       record,
-      hidden,
+      hidden.amount,
     );
     const { splits } = settings;
     // Only somebody who chose none of them on purpose gets here without a split.
@@ -302,7 +306,8 @@ export function fixtureDealTeams(deps: {
         deps.writable(record);
       const hidden = amountHidden(acc);
       const members = storedTeam(record.fields);
-      const owner = ownerOf(record.fields);
+      // A list without the owner would tell who that is.
+      const owner = ownerHidden(acc) ? null : ownerOf(record.fields);
       const inside = new Set([owner, ...members.map(({ user }) => user)]);
       const people = await deps.memberIds();
       return {
@@ -327,7 +332,8 @@ export function fixtureDealTeams(deps: {
     async add(id, input) {
       const wanted = parsed(teamMemberSchema.array().min(1).max(DEAL_TEAM_LIMITS.members), input);
       const people = new Set(await deps.memberIds());
-      const hidden = amountHidden(await deps.access());
+      const acc = await deps.access();
+      const hidden = { amount: amountHidden(acc), owner: ownerHidden(acc) };
       await write(id, (record, settings) =>
         wanted.reduce(
           (members, item) => added(members, item, settings, record, people, hidden),
@@ -348,7 +354,8 @@ export function fixtureDealTeams(deps: {
         );
         count = own.length;
         return own.reduce(
-          (team, item) => added(team, item, settings, record, people, true),
+          (team, item) =>
+            added(team, item, settings, record, people, { amount: true, owner: true }),
           members,
         );
       });
