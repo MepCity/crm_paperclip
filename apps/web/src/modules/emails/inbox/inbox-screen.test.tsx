@@ -56,7 +56,9 @@ test("only the last thread message starts open; earlier messages expand and coll
   render(<InteractiveInbox />);
   fireEvent.click(screen.getByRole("button", { name: /Project overview/ }));
   const reader = screen.getByRole("region", { name: "Reading pane" });
-  const toggles = within(reader).getAllByRole("button");
+  const toggles = within(reader)
+    .getAllByRole("button")
+    .filter((button) => button.hasAttribute("aria-expanded"));
   expect(toggles.map((toggle) => toggle.getAttribute("aria-expanded"))).toEqual([
     "false",
     "false",

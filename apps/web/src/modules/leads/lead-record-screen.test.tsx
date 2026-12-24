@@ -380,7 +380,9 @@ describe("LeadRecordScreen", () => {
     await user.click(screen.getByRole("button", { name: "Choose lead status" }));
     await user.click(screen.getByRole("menuitemradio", { name: "Pre-Qualified" }));
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toBe("Unable to update lead status."),
+      expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toContain(
+        "Unable to update lead status.",
+      ),
     );
     expect(screen.getAllByText(current).length).toBeGreaterThan(0);
   });

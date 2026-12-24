@@ -746,6 +746,8 @@
     "startingField": "Fields of this type can be added after the module is created.",
     "processingStopped": "This record is locked for processing under the compliance settings.",
     "callStopped": "The compliance settings allow no call with this person.",
+    "mailLeft": "This message is being sent or has been sent; it cannot be changed.",
+    "mailTimePassed": "Choose a time in the future.",
     "mailStopped": "The compliance settings allow no mail to this person.",
     "complianceChanged": "Somebody else changed these settings. Reload the page.",
     "complianceOff": "Compliance is not switched on for this module.",

@@ -24,6 +24,7 @@ import {
   ValidationError,
 } from "../errors";
 import { isValidTimeZone } from "../format";
+import { leaveMail, type MailLeft, waitingMailCounts } from "../mail/leave";
 import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
 import { personalFormatOf } from "./personal-settings";
@@ -705,9 +706,18 @@ export async function changeMemberRole(
   });
 }
 
-export async function removeMember(ctx: OrgContext, input: { userId: string }): Promise<void> {
+/** Of each member who has any: how many messages wait to be sent and would never be. */
+export async function countWaitingMail(ctx: OrgContext): Promise<Record<string, number>> {
+  return withOrg(ctx, async (tx) => {
+    await requireCurrentAdmin(tx, ctx);
+    return waitingMailCounts(tx, ctx.orgId);
+  });
+}
+
+/** Answers what became of the member's mail; its files are for the caller to release. */
+export async function removeMember(ctx: OrgContext, input: { userId: string }): Promise<MailLeft> {
   const values = parseInput(memberIdInput, input);
-  await withOrg(ctx, async (tx) => {
+  return withOrg(ctx, async (tx) => {
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);
     const [target] = await tx
@@ -726,6 +736,7 @@ export async function removeMember(ctx: OrgContext, input: { userId: string }): 
     });
     await preserveAdmin(tx, ctx, target.role);
     await bumpAccessVersion(tx, ctx.orgId);
+    const mail = await leaveMail(tx, ctx.orgId, values.userId);
     await tx
       .delete(schema.memberships)
       .where(
@@ -734,6 +745,7 @@ export async function removeMember(ctx: OrgContext, input: { userId: string }): 
           eq(schema.memberships.userId, values.userId),
         ),
       );
+    return mail;
   });
 }
 

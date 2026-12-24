@@ -56,7 +56,7 @@ test.describe("Emails record card", () => {
       await expect(page.locator("[data-record-frame]")).toBeVisible();
       const card = page.locator("#related-list-emails");
       await expect(card).toBeVisible({ timeout: 15_000 });
-      await expect(card.getByRole("heading", { name: "Emails" })).toBeVisible();
+      await expect(card.getByRole("heading", { name: "Emails", exact: true })).toBeVisible();
       await expect(card.getByRole("button", { name: "Compose Email" })).toBeVisible();
       if (scopeControl) {
         // spec gap: the scope select is a disabled placeholder (later-module button), no scope menu yet.
