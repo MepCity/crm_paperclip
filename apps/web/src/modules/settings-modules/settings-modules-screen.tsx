@@ -254,6 +254,8 @@ export function SettingsModulesScreen({
                           <button
                             type="button"
                             role="switch"
+                            data-switch-track
+                            data-selected
                             aria-checked
                             aria-label={t("settings.moduleStatus", { name: r.name })}
                             disabled

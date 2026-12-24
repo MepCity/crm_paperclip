@@ -128,7 +128,7 @@ export function Canvas({
         className="relative bg-surface"
         style={{
           ...size,
-          backgroundImage: "radial-gradient(#c5ccd9 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(var(--color-flow-dot) 1px, transparent 1px)",
           backgroundSize: "20px 20px",
         }}
         onDragOver={(event) => {
@@ -160,7 +160,7 @@ export function Canvas({
               markerHeight="7"
               orient="auto"
             >
-              <path d="M0 0 10 5 0 10z" fill="#566072" />
+              <path d="M0 0 10 5 0 10z" fill="var(--color-flow-line)" />
             </marker>
           </defs>
           {edgesOf(draft).map((edge) => (
@@ -170,7 +170,7 @@ export function Canvas({
               y1={edge.start.y}
               x2={edge.end.x}
               y2={edge.end.y}
-              stroke="#566072"
+              stroke="var(--color-flow-line)"
               strokeWidth={chosen("transition", edge.transitionId) ? 2.5 : 1.25}
               strokeDasharray={edge.dashed ? "5 4" : undefined}
               markerEnd={edge.arrow ? `url(#${arrow})` : undefined}

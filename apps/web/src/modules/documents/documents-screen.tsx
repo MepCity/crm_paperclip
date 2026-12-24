@@ -83,7 +83,7 @@ function EmptyIllustration() {
         className="text-accent-blue"
       >
         <path d="M20 39h22l39-20v58L42 58H20z" fill="var(--color-surface)" />
-        <path d="M42 39v19l39 19V19z" fill="#ffa9bc" />
+        <path d="M42 39v19l39 19V19z" fill="var(--color-picture-pink)" />
         <path d="M33 58v20h12l5-16M87 33q18 15 0 30M14 68l-5 6M23 75l-2 9" />
       </g>
     </svg>

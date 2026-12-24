@@ -1,8 +1,19 @@
 import { neutralizeCell, serializeCsv } from "@crm/core/transfer/csv";
 import { BOX, bounds, drawLines, placeBoxes } from "./layout";
-import { dashOf, LINE, STRIPES } from "./map";
-import type { DataModel, Entity, ModelField } from "./model";
+import { dashOf } from "./map";
+import type { DataModel, Entity, EntityKind, ModelField } from "./model";
 import type { ModelNames } from "./names";
+
+/** Colours of the saved file: it is always light, whatever the person's screen looks like. */
+const STRIPES: Record<EntityKind, string> = {
+  system: "#3b5bdb",
+  made: "#087f5b",
+  subform: "#c2410c",
+  linking: "#7048e8",
+  history: "#5c677d",
+  attached: "#5c677d",
+};
+const LINE = { plain: "#8592ab" } as const;
 
 const escaped = (text: string) =>
   text.replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);

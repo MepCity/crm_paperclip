@@ -39,14 +39,14 @@ export type Picked = { kind: "entity" | "connection"; id: string } | null;
 
 /** The stripe that tells the kinds apart; the kind also stands in the box as a word. */
 export const STRIPES: Record<EntityKind, string> = {
-  system: "#3b5bdb",
-  made: "#087f5b",
-  subform: "#c2410c",
-  linking: "#7048e8",
-  history: "#5c677d",
-  attached: "#5c677d",
+  system: "var(--color-map-system)",
+  made: "var(--color-map-made)",
+  subform: "var(--color-map-subform)",
+  linking: "var(--color-map-linking)",
+  history: "var(--color-map-history)",
+  attached: "var(--color-map-history)",
 };
-export const LINE = { plain: "#8592ab", picked: "#2c66dd" } as const;
+const LINE = { plain: "var(--color-map-line)", picked: "var(--color-flow-line-picked)" } as const;
 export const dashOf = (line: Line): string | undefined =>
   line.connections.every(({ kind }) => kind === "subform")
     ? "3 4"
@@ -415,8 +415,8 @@ const Lines = memo(function Lines({
                 textAnchor="middle"
                 fontSize={12}
                 fontWeight={600}
-                fill="#1f3f94"
-                stroke="#ffffff"
+                fill="var(--color-map-frame)"
+                stroke="var(--color-map-label)"
                 strokeWidth={4}
                 paintOrder="stroke"
               >
@@ -585,7 +585,7 @@ function MiniMap({
         y={(-view.y / view.scale - top) * scale}
         width={(window.width / view.scale) * scale}
         height={(window.height / view.scale) * scale}
-        fill="rgb(44 102 221 / 0.1)"
+        fill="color-mix(in srgb, var(--color-flow-line-picked) 10%, transparent)"
         stroke={LINE.picked}
       />
     </svg>

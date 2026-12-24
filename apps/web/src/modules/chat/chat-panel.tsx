@@ -749,7 +749,7 @@ export function ChatPanel({
                           </div>
                           <button
                             type="button"
-                            className="rounded bg-accent-blue px-3 py-1 text-xs font-semibold text-white hover:bg-accent-blue/90 outline-none"
+                            className="rounded bg-accent-blue px-3 py-1 text-xs font-semibold text-primary-text hover:bg-accent-blue/90 outline-none"
                             onClick={async () => {
                               await dataSource.joinChannel(c.id);
                               setOpenThreadRootId(null);

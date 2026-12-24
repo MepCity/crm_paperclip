@@ -20,7 +20,7 @@ function ConnectedNetworkJars() {
       {/* Dashed trajectory arc connecting the two jars */}
       <path
         d="M62 48 C62 10, 158 10, 158 48"
-        stroke="#94a3b8"
+        stroke="var(--color-illustration-quiet)"
         strokeWidth="1.5"
         strokeDasharray="4 4"
         strokeLinecap="round"
@@ -48,14 +48,14 @@ function ConnectedNetworkJars() {
           rx="3"
           stroke="currentColor"
           strokeWidth="1.75"
-          fill="#f8fafc"
+          fill="var(--color-illustration-paper)"
         />
         {/* Jar Neck & Body */}
         <path
           d="M38 46 L38 52 C38 56, 30 60, 30 66 L30 114 C30 120, 36 124, 42 124 L70 124 C76 124, 82 120, 82 114 L82 66 C82 60, 74 56, 74 52 L74 46"
           stroke="currentColor"
           strokeWidth="1.75"
-          fill="#f8fafc"
+          fill="var(--color-illustration-paper)"
           fillOpacity="0.8"
         />
         {/* Glass reflection highlight */}
@@ -67,10 +67,17 @@ function ConnectedNetworkJars() {
           strokeOpacity="0.5"
         />
         {/* Left Network badge (X) inside jar */}
-        <circle cx="56" cy="88" r="14" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="1" />
+        <circle
+          cx="56"
+          cy="88"
+          r="14"
+          fill="var(--color-illustration-fill)"
+          stroke="var(--color-illustration-line)"
+          strokeWidth="1"
+        />
         <path
           d="M50 82 L62 94 M62 82 L50 94"
-          stroke="#334155"
+          stroke="var(--color-illustration-ink)"
           strokeWidth="2.5"
           strokeLinecap="round"
         />
@@ -87,14 +94,14 @@ function ConnectedNetworkJars() {
           rx="3"
           stroke="currentColor"
           strokeWidth="1.75"
-          fill="#f8fafc"
+          fill="var(--color-illustration-paper)"
         />
         {/* Jar Neck & Body */}
         <path
           d="M146 46 L146 52 C146 56, 138 60, 138 66 L138 114 C138 120, 144 124, 150 124 L178 124 C184 124, 190 120, 190 114 L190 66 C190 60, 182 56, 182 52 L182 46"
           stroke="currentColor"
           strokeWidth="1.75"
-          fill="#f8fafc"
+          fill="var(--color-illustration-paper)"
           fillOpacity="0.8"
         />
         {/* Glass reflection highlight */}
@@ -106,10 +113,17 @@ function ConnectedNetworkJars() {
           strokeOpacity="0.5"
         />
         {/* Right Network badge (f) inside jar */}
-        <circle cx="164" cy="88" r="14" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="1" />
+        <circle
+          cx="164"
+          cy="88"
+          r="14"
+          fill="var(--color-illustration-fill)"
+          stroke="var(--color-illustration-line)"
+          strokeWidth="1"
+        />
         <path
           d="M166 80 C163 80, 161 82, 161 85 L161 87 L158 87 L158 90 L161 90 L161 97 L164 97 L164 90 L167 90 L168 87 L164 87 L164 85 C164 84, 165 83, 166 83 L168 83 L168 80 Z"
-          fill="#334155"
+          fill="var(--color-illustration-ink)"
         />
       </g>
     </svg>
@@ -129,7 +143,7 @@ export function SocialEntryScreen() {
         {t("modules.social.entryBanner")}
       </h2>
       <Button
-        className="mt-6 bg-none! bg-success! text-white! hover:bg-success-hover! font-semibold px-6 py-2 rounded-md shadow-sm"
+        className="mt-6 bg-none! bg-success! text-success-text! hover:bg-success-hover! font-semibold px-6 py-2 rounded-md shadow-sm"
         onPress={() => {
           toast({
             variant: "info",

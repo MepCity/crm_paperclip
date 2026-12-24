@@ -241,7 +241,7 @@ export function ReviewLogsScreen({ orgSlug, type = "review" }: ReviewLogsScreenP
       {loading && items.length === 0 ? (
         <div className="py-8 text-center text-base text-text-muted">{t("approvals.loading")}</div>
       ) : items.length === 0 ? (
-        <div className="py-6 text-center text-base font-normal text-[#7c8b9e]">
+        <div className="py-6 text-center text-base font-normal text-(--color-approval-quiet)">
           {t("approvals.logs.empty")}
         </div>
       ) : (

@@ -270,7 +270,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
   return (
     <div className="p-8 max-w-6xl space-y-6" data-testid="portal-setup-screen">
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center justify-between">
+        <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-600 text-sm rounded-lg flex items-center justify-between">
           <span>{error}</span>
           <Button variant="ghost" size="sm" onPress={() => setError(null)}>
             {t("publicPages.portalSettings.dismiss")}

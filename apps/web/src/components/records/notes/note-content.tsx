@@ -62,7 +62,11 @@ export function NoteContent(props: { html: string; className?: string }): JSX.El
   }
 
   const doc = new DOMParser().parseFromString(html, "text/html");
-  return <div className={className}>{convertChildren(doc.body, "n")}</div>;
+  return (
+    <div className={className} data-written>
+      {convertChildren(doc.body, "n")}
+    </div>
+  );
 }
 
 export {

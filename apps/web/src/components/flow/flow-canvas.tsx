@@ -121,7 +121,7 @@ export function FlowCanvas({
         className="relative bg-surface"
         style={{
           ...size,
-          backgroundImage: "radial-gradient(#c5ccd9 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(var(--color-flow-dot) 1px, transparent 1px)",
           backgroundSize: "20px 20px",
         }}
       >
@@ -142,7 +142,7 @@ export function FlowCanvas({
               markerHeight="9"
               orient="auto"
             >
-              <path d="M0 0 10 5 0 10z" fill="#566072" />
+              <path d="M0 0 10 5 0 10z" fill="var(--color-flow-line)" />
             </marker>
           </defs>
           {nodes.flatMap((element) =>
@@ -155,7 +155,7 @@ export function FlowCanvas({
                         key={`${element.id}:${outlet.id}:${target}`}
                         d={curve(outletAt(element, index), { x: to.x, y: to.y + NODE.head / 2 })}
                         fill="none"
-                        stroke="#566072"
+                        stroke="var(--color-flow-line)"
                         strokeWidth={selected === element.id ? 2.5 : 1.25}
                         strokeDasharray={outlet.dashed ? "5 4" : undefined}
                         markerEnd={`url(#${arrow})`}
@@ -175,7 +175,7 @@ export function FlowCanvas({
                 line,
               )}
               fill="none"
-              stroke="#2c66dd"
+              stroke="var(--color-flow-line-picked)"
               strokeWidth={2}
             />
           )}
@@ -198,7 +198,7 @@ export function FlowCanvas({
               }}
             >
               {startId === element.id && (
-                <span className="absolute -top-7 left-0 rounded-full bg-primary px-2 text-xs text-white">
+                <span className="absolute -top-7 left-0 rounded-full bg-primary px-2 text-xs text-primary-text">
                   {texts.start}
                 </span>
               )}

@@ -122,7 +122,7 @@
   align-items: center;
   min-height: var(--auth-street);
   padding: 0.5rem var(--auth-gutter);
-  background: color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%);
+  background: var(--color-auth-street);
 }
 
 /* The form becomes a building of its own width, standing on the street. */
@@ -197,7 +197,7 @@
   margin-bottom: 1.5rem;
 }
 .auth-title h2 {
-  color: var(--color-rail-surface);
+  color: var(--color-auth-title);
   font-size: 1.75rem;
   font-weight: var(--font-weight-bold);
   line-height: 1.2;

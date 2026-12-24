@@ -120,6 +120,8 @@ export function LayoutsScreen({
                       <button
                         type="button"
                         role="switch"
+                        data-switch-track
+                        data-selected={row.status || undefined}
                         aria-checked={row.status}
                         aria-label={t("settings.layoutStatus", {
                           name: row.id === "standard" ? copy(row.name) : row.name,

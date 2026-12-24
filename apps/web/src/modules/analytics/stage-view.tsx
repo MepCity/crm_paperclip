@@ -17,7 +17,7 @@ import { STAGE_KINDS, type StageKind, type StageRow } from "./stages";
 
 const KIND_COLORS: Record<StageKind, string> = {
   moved: GOOD,
-  delayed: "#d97706",
+  delayed: "var(--color-chart-delayed)",
   waiting: colorAt(0),
   stalled: BAD,
 };
@@ -87,7 +87,7 @@ export function StageView({
           }),
           value: formatNumber(row.counts[kind], format),
         })}
-        className="block h-full overflow-hidden text-center text-white"
+        className="block h-full overflow-hidden text-center text-primary-text"
         style={{
           width: `${(row.counts[kind] / whole) * 100}%`,
           minWidth: 2,

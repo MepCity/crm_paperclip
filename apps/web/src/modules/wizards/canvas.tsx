@@ -70,7 +70,7 @@ export function Canvas({
         className="relative bg-surface"
         style={{
           ...size,
-          backgroundImage: "radial-gradient(#c5ccd9 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(var(--color-flow-dot) 1px, transparent 1px)",
           backgroundSize: `${GRID}px ${GRID}px`,
         }}
         onDoubleClick={(event) => {
@@ -95,7 +95,7 @@ export function Canvas({
               markerHeight="7"
               orient="auto"
             >
-              <path d="M0 0 10 5 0 10z" fill="#566072" />
+              <path d="M0 0 10 5 0 10z" fill="var(--color-flow-line)" />
             </marker>
           </defs>
           {screens.map((screen) => {
@@ -119,7 +119,7 @@ export function Canvas({
                 y1={begin.y}
                 x2={end.x}
                 y2={end.y}
-                stroke="#566072"
+                stroke="var(--color-flow-line)"
                 strokeWidth={selected === screen.id ? 2.5 : 1.25}
                 markerEnd={`url(#${arrow})`}
               />
@@ -131,7 +131,7 @@ export function Canvas({
               y1={start.y + NODE.height}
               x2={line.x}
               y2={line.y}
-              stroke="#2c66dd"
+              stroke="var(--color-flow-line-picked)"
               strokeWidth={2}
             />
           )}

@@ -78,6 +78,8 @@ export function MadeModuleStatus({
       <button
         type="button"
         role="switch"
+        data-switch-track
+        data-selected={!hidden || undefined}
         aria-checked={!hidden}
         aria-label={text("shown", { module: name })}
         disabled={busy}

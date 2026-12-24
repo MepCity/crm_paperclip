@@ -361,7 +361,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                                 isCurrent
                                   ? "bg-primary text-primary-text"
                                   : isPast
-                                    ? "bg-emerald-600 text-white"
+                                    ? "bg-emerald-600 text-success-text"
                                     : "bg-surface-secondary text-text-muted border border-border"
                               }`}
                             >
