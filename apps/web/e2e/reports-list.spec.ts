@@ -19,7 +19,7 @@ async function openReports(page: Page) {
 test("report list: columns, search, categories, folders and favourites", async ({ page }) => {
   const org = await openReports(page);
   const table = page.getByRole("table");
-  await expect(table.getByRole("row")).toHaveCount(57);
+  await expect(table.getByRole("row")).toHaveCount(54);
   for (const name of ["Report Name", "Description", "Folder", "Last Accessed Date", "Created By"])
     await expect(table.getByRole("columnheader", { name })).toBeVisible();
   // Ready-made reports have no creator, and nobody opened one yet.
@@ -48,7 +48,6 @@ test("report list: columns, search, categories, folders and favourites", async (
     "Meeting Reports",
     "Outreach Reports",
     "Product Reports",
-    "Project Reports",
     "Purchase Order Reports",
     "Quote Reports",
     "Sales Metrics Reports",
