@@ -18,7 +18,9 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
 
   // Pinned tabs AL-01, AL-52
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
-  await expect(list.getByRole("button", { name: "All Locked Accounts" })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: "All Locked Accounts", exact: true }),
+  ).toBeVisible();
 
   // Column headers AL-35, AL-39, AL-60, AL-61
   await expect(list.getByRole("columnheader", { name: "Account Name", exact: true })).toBeVisible();
@@ -36,10 +38,10 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   }
 
   // Switch to pinned tab "All Locked Accounts" (AL-52)
-  await list.getByRole("button", { name: "All Locked Accounts" }).click();
+  await list.getByRole("button", { name: "All Locked Accounts", exact: true }).click();
   await expect(page).toHaveURL(/\/custom-view\/all-locked-accounts\/list$/);
   await expect(list.locator("[data-view-pill]")).toHaveText("All Locked Accounts");
-  await expect(list.getByRole("button", { name: "All Accounts" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "All Accounts", exact: true })).toBeVisible();
 
   // Ellipsis menu (AL-02)
   await list.getByRole("button", { name: "Custom views" }).click();
@@ -87,7 +89,9 @@ test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)",
   await expect(page).toHaveURL(url);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
-  await expect(list.getByRole("button", { name: "All Locked Accounts" })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: "All Locked Accounts", exact: true }),
+  ).toBeVisible();
 });
 
 test("Accounts filters, alphabet, paging and record route", async ({ page }) => {
