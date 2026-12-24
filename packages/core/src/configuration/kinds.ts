@@ -502,6 +502,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   // Personal: what somebody runs by hand, with templates and people of production.
   "macros",
   "macro_shares",
+  // Who may use a server; a sandbox has clients of its own.
+  "mcp_servers",
   "motivator_channels",
   "motivator_games",
   "motivator_kpis",

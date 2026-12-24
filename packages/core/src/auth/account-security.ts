@@ -11,6 +11,7 @@ import {
   confirmSecondFactor,
   deleteSecondFactor,
   disableSecondFactor,
+  endConnections,
   renewRecoveryCodes,
   secondFactorState,
   startSecondFactor,
@@ -133,6 +134,7 @@ export async function removeSecondFactor(
     await deleteSecondFactor(tx, userId);
     // Whoever has the phone may still be signed in with it.
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+    await endConnections(tx, userId);
     await recordSettingChanges(ctx, [
       {
         area: "users",

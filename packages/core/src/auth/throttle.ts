@@ -30,7 +30,8 @@ export type AuthThrottleKind =
   | "reset-request"
   | "reset"
   | "second-factor"
-  | "password";
+  | "password"
+  | "client-metadata";
 
 /** Returns false when this attempt exceeds a bucket. */
 export function checkAuthThrottle(

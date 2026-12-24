@@ -140,6 +140,9 @@ const appointmentsFeature = z.object({
   reschedule: z.boolean(),
   cancel: z.boolean(),
 });
+/** Access of AI clients with the rights of the person (ADR 0062): reading apart from acting. */
+const mcpFeature = z.object({ getData: z.boolean(), executeActions: z.boolean() });
+const NO_MCP = { getData: false, executeActions: false };
 const forecastsFeature = z.object({ view: z.boolean() });
 const attachmentsFeature = z.object({
   view: z.boolean(),
@@ -192,6 +195,8 @@ export const profilePermissionsSchema = z.object({
     productRules: crudFeature.default(NO_ACTIONS),
     // Account-based marketing: `view` opens the page, the others are about its segments.
     abm: crudFeature.default(NO_ACTIONS),
+    // Only administrators until a profile says otherwise.
+    mcp: mcpFeature.default(NO_MCP),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -253,8 +258,11 @@ export const profilePermissionsWriteSchema = profilePermissionsSchema.strict();
 export function parseStoredPermissions(value: unknown, kind?: string): ProfilePermissions {
   const permissions = profilePermissionsSchema.parse(value);
   if (kind !== "administrator") return permissions;
-  const { priceRules, productRules, abm } = administratorPermissions().features;
-  return { ...permissions, features: { ...permissions.features, priceRules, productRules, abm } };
+  const { priceRules, productRules, abm, mcp } = administratorPermissions().features;
+  return {
+    ...permissions,
+    features: { ...permissions.features, priceRules, productRules, abm, mcp },
+  };
 }
 
 const all = (): ModuleApiName[] => [...OWNED_MODULES];
@@ -346,6 +354,7 @@ export function administratorPermissions(opts?: {
             priceRules: { ...full },
             productRules: { ...full },
             abm: { ...full },
+            mcp: { getData: true, executeActions: true },
           },
     importModules: all(),
     exportModules: all(),
@@ -451,6 +460,7 @@ export function standardPermissions(opts?: {
       priceRules: { ...NO_ACTIONS },
       productRules: { ...NO_ACTIONS },
       abm: { ...NO_ACTIONS },
+      mcp: { ...NO_MCP },
     },
     tools: {
       ...base.tools,

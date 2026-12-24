@@ -273,7 +273,8 @@
       "forecasts": "Öngörüler",
       "priceRules": "Fiyat Kuralları",
       "productRules": "Ürün Yapılandırıcısı",
-      "abm": "Hesap Bazlı Pazarlama Segmentleri"
+      "abm": "Hesap Bazlı Pazarlama Segmentleri",
+      "mcp": "MCP için API Erişimi"
     },
     "actions": {
       "view": "Görüntüle",
@@ -289,7 +290,9 @@
       "post": "Gönderi Paylaş",
       "complete": "Tamamlama",
       "reschedule": "Erteleme",
-      "cancel": "İptal"
+      "cancel": "İptal",
+      "getData": "Veri Al",
+      "executeActions": "Eylemleri Yürüt"
     }
   },
   "dataSharing": {
@@ -494,6 +497,8 @@
       "motivator": "Motivator",
       "partner_programs": "İş Ortağı Programları",
       "incentives": "Primler",
+      "mcp_servers": "MCP Sunucuları",
+      "mcp_connections": "MCP Bağlantıları",
       "ui_components": "SlyteUI",
       "signals": "Sinyaller",
       "field_masking": "Alan Maskeleme",

@@ -52,6 +52,8 @@ export const users = pgTable(
       .$type<{ id: string; name: string; bodyHtml: string; isDefault: boolean }[]>()
       .notNull()
       .default([]),
+    /** Connections of AI clients that are older are over (ADR 0062). */
+    connectionsEndedAt: timestamp("connections_ended_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

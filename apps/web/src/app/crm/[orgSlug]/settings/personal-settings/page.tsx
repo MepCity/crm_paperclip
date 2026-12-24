@@ -6,6 +6,7 @@ import {
   organizationOwner,
 } from "@crm/core";
 import { getAccessSnapshot, getOwnAccessNames } from "@crm/core/access";
+import { listConnections } from "@crm/core/mcp";
 import { PageTitle } from "@/components/shell/page-title";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { loadOrganizationFormat } from "@/lib/format-settings";
@@ -17,6 +18,7 @@ import { getTeamspaces } from "@/lib/teamspaces";
 import { loadUsers } from "@/modules/automation-rules/load";
 import { savePreferredTeam } from "@/modules/deal-teams/actions";
 import { PreferredTeam } from "@/modules/deal-teams/preferred-team";
+import { ConnectedClients } from "@/modules/mcp/connected-clients";
 import { SettingsPersonalScreen } from "@/modules/settings-personal/settings-personal-screen";
 import { canManageAccess } from "@/server/access/page-gate";
 
@@ -65,6 +67,7 @@ export default async function PersonalSettingsPage({
     owner,
     allowed,
     { spaces },
+    connections,
   ] = await Promise.all([
     getOwnAccessNames(ctx),
     getPersonalSettings(ctx),
@@ -75,6 +78,7 @@ export default async function PersonalSettingsPage({
     organizationOwner(ctx.orgId).then((id) => id === ctx.userId),
     getAccessSnapshot(ctx),
     getTeamspaces().mine(ctx),
+    listConnections(ctx),
   ]);
   return (
     <>
@@ -85,6 +89,12 @@ export default async function PersonalSettingsPage({
         teamspaces={spaces.map(({ id, name }) => ({ id, name }))}
         {...(permissionAllows(allowed, { admin: "emailSettings" }) ? {} : { signatures })}
         preferredTeam={team}
+        connectedClients={
+          (connections.length > 0 ||
+            Object.values(allowed.permissions.features.mcp).some(Boolean)) && (
+            <ConnectedClients orgSlug={orgSlug} connections={connections} />
+          )
+        }
         organizationFormat={organizationFormat}
         actions={{
           saveFormat: savePersonalFormatAction.bind(null, orgSlug),
