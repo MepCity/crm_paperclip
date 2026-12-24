@@ -136,7 +136,7 @@ describe("addresses and secrets", () => {
     });
     for (const address of [
       "https://other.example/mcp/acme/crm-data-insights",
-      `${origin}/mcp/acme/crm-automation`,
+      `${origin}/mcp/acme/crm-nothing`,
       `${origin}/mcp/acme/crm-data-insights/more`,
       `${origin}/mcp/acme/crm-data-insights?x=1`,
       "nonsense",

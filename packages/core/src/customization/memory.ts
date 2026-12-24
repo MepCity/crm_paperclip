@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConflictError, errorText, NotFoundError } from "../errors";
+import { ConflictError, errorText, isAppError, NotFoundError } from "../errors";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
 import { subformColumns } from "../records/subform";
@@ -27,6 +27,10 @@ import type {
 
 export class CustomizationConflictError extends ConflictError {
   override name = "CustomizationConflictError";
+  /** The storage throws it and the service catches it, and both can be of different bundles. */
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return isAppError(value) && value.name === "CustomizationConflictError";
+  }
   constructor(
     readonly expectedRevision: number,
     readonly actualRevision: number,

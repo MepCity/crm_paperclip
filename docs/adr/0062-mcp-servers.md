@@ -19,8 +19,8 @@ address `/mcp/{organization}/{server}`: outside `/crm`, because it is no page an
 | --- | --- | --- |
 | `crm-data-insights` | read | here |
 | `crm-data-operations` | read, change | here |
-| `crm-module-customization` | read, change | later; its card says so and has no button |
-| `crm-automation` | read, change | later |
+| `crm-module-customization` | read, change | here |
+| `crm-automation` | read, change | here |
 
 Our tools carry the names of the reference's list of tools, letter for letter: camelCase, beginning with
 a verb. It does not say which of them its ready-made servers hold, so which tool stands in which server
@@ -47,6 +47,22 @@ Left out: files and pictures (a client has no upload), making tags (a setting he
 deleting a note (`updateRecords` and `deleteRecords` do it with the module Notes), merging, mass update,
 converting quotes and orders, and everything that sends an e-mail itself.
 
+| Tool of `crm-module-customization` (guess) | Does |
+| --- | --- |
+| `getModules`, `getModuleByApiName`, `getFields`, `getFieldsWithID` | what there is; the last one gives a field with all its settings, by name or id |
+| `createFields`, `updateField` | one field per call, with the defaults and checks of the settings page; options by adding, changing and removing |
+| `getLayouts`, `getLayoutById`, `updateLayout` | sections and places; an ordered list of changes that is saved as a whole or not at all |
+| `getBulkGlobalPicklists`, `getSingleGlobalPicklists`, `createGlobalPicklist`, `updateGlobalPicklistById` | global sets, also made from the pick list of a module |
+
+| Tool of `crm-automation` (guess) | Does |
+| --- | --- |
+| `getModules`, `getFields`, `getWorkflowConfigurations` | what a rule can be made of, with names and ids |
+| `getWorkflowRules`, `getWorkflowRuleById`, `postWorkflowRule`, `updateWorkflowRuleById`, `reorderWorkflowRules`, `deleteWorkflowRuleById`, `getWorkflowRuleUsage` | workflow rules |
+| `getFieldUpdates`, `createFieldUpdates`, `updateFieldUpdateById` | saved field updates |
+| `getEmailNotifications`, `postEmailNotifications`, `updateEmailNotification` | saved email notifications |
+| `getWorkflowTasks`, `createWorkflowTasks`, `getWebhooks`, `createWebhooks` | saved tasks and webhooks |
+| `getDataSharing`, `getSharingRules` | default access of the modules and sharing rules, read only |
+
 ## Tools that change records
 
 They run the operations of the REST API (`tools/writing.ts` calls `runOperation`), with the right that
@@ -62,6 +78,23 @@ those of the API, and the person is the author. A rule may send an e-mail, as af
 | Values | Ids may stand alone for lookups and users. A text that an earlier answer cut off is refused, because writing it back would lose its end |
 | Repeating a call | `request_key` is required where something new is made. Person, key and content of a record give the idempotency key of the record service, so a repeated call finds what it stored; a key used again for other content hides nothing. A record that was deleted in between is made again. Keys are not cleaned up yet. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
 | Annotations | `effect` of a tool gives `destructiveHint` and `idempotentHint`; `readOnlyHint` follows from `access` |
+
+## Tools of the settings
+
+- They ask for the right of the settings page they stand for: module customization, manage automation or,
+  for sharing, user management. The refusal names it. The services ask again, and the audit log gets the
+  entries of the settings page.
+- What a person does not see is not in a layout or a field they read either. A rule cannot name such a
+  field, and a section that also holds one cannot be removed.
+- The page offers choices where a tool takes a text. A name that is not there, or a value no record can hold,
+  is refused with what fits; it would make a rule that never does anything. What a rule holds already may stay.
+- No tool deletes a field or a module.
+- Addresses of webhooks and the values sent with them often hold a key. An answer has the server and
+  "set", also in the log of a rule. A webhook, function or circuit written into a rule is shown as `kept`
+  with its place, and an update hands it back by that place. New webhooks are saved actions, and an
+  address inside our own network is refused when it is made as well as when it is called.
+- A rule is active at once like one from the page, and the answer says whether it is.
+- Updates of rules and actions name the revision that was read, so nobody's change is lost.
 
 ## Transport
 
@@ -124,7 +157,8 @@ Everybody agrees with an account of their own, as is the default of the referenc
 shared connection that everybody works through, is left out on purpose: rights and the audit log would
 no longer follow the person.
 
-Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the person agreed to.
+Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the person agreed to. The refusal
+that sends a client to the sign-in names all scopes of the server, because clients ask for exactly those.
 
 ## Answers
 
@@ -139,8 +173,13 @@ an access list; neither holds the content of a record.
 - A tool: a file under `apps/web/src/server/mcp/tools/`, made with `defineTool` (name, title,
   description, `access: "read" | "execute"`, strict zod input, `run(tools, input)`), its place in the file
   of its server under `servers/`, and one line for people in the messages `mcp.tools`. It uses the
-  services of the pages and never the database. One that changes something says `access: "execute"`
-  and its `effect`; scope and right are then checked before it runs.
+  services of the pages and never the database. One that changes something says `access: "execute"`;
+  scope and right are then checked before it runs. Its `effect` says whether it can take something away and
+  whether the same call twice is one; clients get that as the hints `destructiveHint` and `idempotentHint`.
+- The list of tools stands in the context of a model all the time: at most 27,000 characters for a server and
+  5,000 for a tool, which a test checks. A nested schema is shown in a short form with `brief`, and every call
+  is still checked against the whole of it. The whole form of rules is in the answer of
+  `getWorkflowConfigurations`.
 - A server: its file under `servers/` is there and empty. Fill `about` and `tools`, set `available` in
   the catalogue and write the text `mcp.servers.<key>.about`.
 
@@ -151,4 +190,7 @@ these files, and a test compares them all.
 
 - Subscriptions to record changes: the application has none yet (webhooks belong to workflow rules).
 - The banner to the console of tools: it leads to another product. The details of a server list its tools.
+- Of the settings: subform and rollup fields, functions and circuits as actions, headers of webhooks (ours have
+  none), changing a saved webhook or task, writing sharing rules, and the visibility of caller ids, which the
+  CRM does not have.
 - Prompts, resources, confidential clients, device sign-in.
