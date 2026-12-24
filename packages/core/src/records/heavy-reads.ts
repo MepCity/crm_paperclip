@@ -3,7 +3,8 @@ import { AppError, errorText } from "../errors";
 /**
  * Reads that look at every record of a module as it is read, each a good part of a second of work
  * for the one thread that also answers everybody else. A few go on at once and give way to other
- * requests; the rest wait in the order they came, before they start and without a connection.
+ * requests; the rest wait, before they start and without a connection. Organizations take turns,
+ * so many reads of one do not hold up another; within one the order is that in which they came.
  */
 export const HEAVY_READS = 2;
 export const HEAVY_READ_WAIT_MS = 15_000;
@@ -12,12 +13,13 @@ export const BUSY_RETRY_SECONDS = 10;
 
 interface Gate {
   running: number;
-  waiting: Set<() => void>;
+  /** By organization; the one that had its turn last comes last. */
+  waiting: Map<string, Set<() => void>>;
 }
 // Registered: the application's bundles hold this module more than once and share one thread.
 const GATE = Symbol.for("mepcity.records.heavy-reads");
 const shared = globalThis as { [GATE]?: Gate };
-shared[GATE] ??= { running: 0, waiting: new Set() };
+shared[GATE] ??= { running: 0, waiting: new Map() };
 const gate = shared[GATE];
 
 export const busyError = () =>
@@ -35,10 +37,35 @@ export function waitedForConnection(error: unknown): boolean {
   return false;
 }
 
-/** Runs `work` when its turn comes; refuses with `busy` when that takes longer than `waitMs`. */
-export async function heavyRead<T>(work: () => Promise<T>, waitMs = HEAVY_READ_WAIT_MS) {
-  if (gate.running < HEAVY_READS) gate.running++;
+/** Takes one out of the queue of its organization. False when it is not there any more. */
+function leave(orgId: string, start: () => void): boolean {
+  const own = gate.waiting.get(orgId);
+  const left = own?.delete(start) ?? false;
+  if (own?.size === 0) gate.waiting.delete(orgId);
+  return left;
+}
+function release(): void {
   // Whoever ends hands its place over, so nobody new comes in between.
+  for (const [orgId, own] of gate.waiting)
+    for (const next of own) {
+      leave(orgId, next);
+      if (own.size) {
+        gate.waiting.delete(orgId);
+        gate.waiting.set(orgId, own);
+      }
+      next();
+      return;
+    }
+  gate.running--;
+}
+
+/** Runs `work` when its turn comes; refuses with `busy` when that takes longer than `waitMs`. */
+export async function heavyRead<T>(
+  orgId: string,
+  work: () => Promise<T>,
+  waitMs = HEAVY_READ_WAIT_MS,
+): Promise<T> {
+  if (gate.running < HEAVY_READS) gate.running++;
   else
     await new Promise<void>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,19 +73,16 @@ export async function heavyRead<T>(work: () => Promise<T>, waitMs = HEAVY_READ_W
         clearTimeout(timer);
         resolve();
       };
-      gate.waiting.add(start);
+      const own = gate.waiting.get(orgId) ?? new Set();
+      gate.waiting.set(orgId, own.add(start));
       if (Number.isFinite(waitMs))
         timer = setTimeout(() => {
-          if (gate.waiting.delete(start)) reject(busyError());
+          if (leave(orgId, start)) reject(busyError());
         }, waitMs);
     });
   try {
     return await work();
   } finally {
-    const [next] = gate.waiting;
-    if (next) {
-      gate.waiting.delete(next);
-      next();
-    } else gate.running--;
+    release();
   }
 }

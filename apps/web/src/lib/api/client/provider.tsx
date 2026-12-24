@@ -2,7 +2,7 @@
 
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
-import { shouldRetryQuery } from "./fetch";
+import { queryRetryDelay, shouldRetryQuery } from "./fetch";
 import { FreshQueryClient } from "./fresh-query-client";
 import { type ClientRecordService, createHttpRecordService } from "./http-record-service";
 
@@ -47,6 +47,7 @@ function createQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         retry: shouldRetryQuery,
+        retryDelay: queryRetryDelay,
         refetchOnWindowFocus: false,
       },
     },

@@ -1,4 +1,5 @@
 import { isAppError } from "@crm/core/errors";
+import { BUSY_RETRY_SECONDS } from "@crm/core/records/heavy-reads";
 import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
 import { hasUnsavedWork } from "./unsaved-work";
 
@@ -98,8 +99,18 @@ export async function apiFetch(
   throw error;
 }
 
+/** What the server had no capacity for, after it let the reader wait: worth one more question. */
+const wasBusy = (error: unknown) => isAppError(error) && error.code === "busy";
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (wasBusy(error)) return failureCount < 1;
   if (isAppError(error)) return false;
   if (error instanceof UnexpectedApiError && error.status < 500) return false;
   return failureCount < 3;
+}
+
+/** The time a busy server asks for, and a little more, so that not everybody comes back at once. */
+export function queryRetryDelay(failureCount: number, error: unknown): number {
+  return wasBusy(error)
+    ? BUSY_RETRY_SECONDS * 1000 * (1 + Math.random() / 2)
+    : Math.min(1000 * 2 ** failureCount, 30_000);
 }

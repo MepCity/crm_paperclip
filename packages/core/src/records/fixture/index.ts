@@ -279,7 +279,7 @@ import {
 import { fixtureRecordLocking, LOCK_MECHANISMS, type LockedWrite } from "./locking";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import { hasModule, moduleBundleOf, moduleNamesOf, withMadeParents } from "./made/store";
-import { mergedGuests, mergedRows, mergeTags } from "./merge-transfer";
+import { keepOptOut, mergedGuests, mergedRows, mergeTags } from "./merge-transfer";
 import {
   activeRules,
   fixtureSchemaCoordinator,
@@ -2947,6 +2947,7 @@ export function createFixtureRecordService(
   const throughAll = <T>(count: number, work: (pause: Pause) => Promise<T>): Promise<T> =>
     state.steady && count > FEW_RECORDS
       ? heavyRead(
+          ctx.orgId,
           () => work(turnTaker(HEAVY_TURN_MS)),
           options?.access ? undefined : Number.POSITIVE_INFINITY,
         )
@@ -4136,6 +4137,8 @@ export function createFixtureRecordService(
         settleCurrency(bundle, fields, master.fields);
         settleChoices(module, fields, master.fields, normalized);
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
+        if (bundle.metadata.fields.some((field) => field.apiName === "Email_Opt_Out"))
+          keepOptOut(fields, group);
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
         for (const { apiName } of bundle.metadata.fields.filter(isMultiLookup))

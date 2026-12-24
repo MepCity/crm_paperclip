@@ -5,11 +5,12 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 /** Reads that end when they are told to. */
-function reads(count: number, waitMs?: number) {
+function reads(count: number, waitMs?: number, orgId = "one") {
   const started: number[] = [];
   const ends: ((failure?: Error) => void)[] = [];
   const results = Array.from({ length: count }, (_, index) =>
     heavyRead(
+      orgId,
       () =>
         new Promise<number>((resolve, reject) => {
           started.push(index);
@@ -41,9 +42,38 @@ it("runs a few at once and the others in the order they came", async () => {
   ends[4]?.();
   expect(await results[4]).toBe(4);
   // All places are free again.
-  expect(await Promise.all([1, 2, 3].map((value) => heavyRead(async () => value)))).toEqual([
+  expect(await Promise.all([1, 2, 3].map((value) => heavyRead("one", async () => value)))).toEqual([
     1, 2, 3,
   ]);
+});
+
+it("lets organizations take turns, however much one of them asks", async () => {
+  const many = reads(6);
+  const other = reads(2, undefined, "two");
+  const third = reads(1, undefined, "three");
+  await settle();
+  const order: string[] = [];
+  const seen = () =>
+    [many.started, other.started, third.started].map((started) => started.length).join(" ");
+  for (const [who, index] of [
+    [many, 0],
+    [many, 1],
+    [many, 2],
+    [other, 0],
+    [third, 0],
+    [many, 3],
+    [other, 1],
+    [many, 4],
+    [many, 5],
+  ] as const) {
+    order.push(seen());
+    who.ends[index]?.();
+    await settle();
+  }
+  expect(order).toEqual([
+    ...["2 0 0", "3 0 0", "3 1 0", "3 1 1", "4 1 1", "4 2 1", "5 2 1", "6 2 1", "6 2 1"],
+  ]);
+  await Promise.all([...many.results, ...other.results, ...third.results]);
 });
 
 it("turns away who would wait too long, and keeps no place for them", async () => {
