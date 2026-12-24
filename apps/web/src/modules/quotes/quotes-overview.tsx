@@ -176,9 +176,7 @@ function Card({
   return (
     <section aria-label={title} className="quotes-overview-card">
       <div className="flex items-center gap-1">
-        <h3 className="flex-1 truncate font-semibold" title={title}>
-          {title}
-        </h3>
+        <h3 className="min-w-0 flex-1 font-semibold">{title}</h3>
         <Button
           variant="ghost"
           size="listIcon"
