@@ -151,12 +151,9 @@ export function namedOptions<Choice extends Option>(
 }
 
 /** The field with its options in the language. */
-export function withTranslatedOptions<Field extends Pick<FieldDefinition, "apiName" | "picklist">>(
-  names: NameTranslations | null,
-  language: UiLanguage,
-  module: string,
-  field: Field,
-): Field {
+export function withTranslatedOptions<
+  Field extends Pick<FieldDefinition, "apiName" | "picklist"> & SetOptions,
+>(names: NameTranslations | null, language: UiLanguage, module: string, field: Field): Field {
   const picklist = namedOptions(names, language, module, field.apiName, field.picklist, field);
   return picklist === field.picklist ? field : { ...field, picklist };
 }
