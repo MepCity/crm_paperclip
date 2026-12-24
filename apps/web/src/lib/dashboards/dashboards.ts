@@ -14,6 +14,8 @@ import type {
 import type { DefinitionResult } from "@crm/core/definitions";
 import { reportModules } from "@crm/core/definitions/report-relations";
 import { getPersistentDashboardPort } from "@crm/core/definitions/runtime";
+import { zonedDay } from "@crm/core/format";
+import { MANAGER_HOME_DASHBOARD } from "@crm/core/home-pages/model";
 import { isClosed } from "@crm/core/masking/model";
 import { type Criteria, criteriaRows } from "@crm/core/records";
 import { recordFieldChanges } from "@crm/core/records/field-changes";
@@ -38,7 +40,7 @@ import type {
   ReportSourceOption,
   WideFilterOffer,
 } from "@/modules/analytics/port";
-import { ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { managerHome, ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
 import { allOf, derivedDefinition, queriesOf, withCriteria } from "@/modules/analytics/sources";
 import type { ReportResult } from "@/modules/reports/port";
 
@@ -126,6 +128,11 @@ async function openComponents(ctx: OrgContext, dashboard: Dashboard): Promise<Da
 /** Null when there is no such dashboard for this person. */
 export async function findDashboard(ctx: OrgContext, id: string): Promise<DashboardView | null> {
   if (id === ORG_OVERVIEW_ID) return { ...ORG_OVERVIEW, id, revision: null };
+  if (id === MANAGER_HOME_DASHBOARD) {
+    const { timeZone } = await loadUserFormat(ctx);
+    const today = zonedDay(new Date(), timeZone);
+    return { ...managerHome(today, ctx.fiscalYear), id, revision: null };
+  }
   const found = await (await dashboardPort()).get(ctx, id);
   if (found.ok) return openComponents(ctx, found.value);
   if (found.error.code === "not_found") return null;

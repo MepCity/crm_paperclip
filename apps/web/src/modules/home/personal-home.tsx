@@ -5,17 +5,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
+import { isSettingsPageAllowed } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuDivider, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access";
 import type { ActionState } from "@/lib/action";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { HomeWidgets } from "@/modules/client-code/offered-widgets";
+import { reorderHomePage } from "@/modules/home-pages/actions";
 import { HomeKiosks } from "@/modules/kiosks/offered-kiosks";
-import { chooseHomePage, saveOwnHomePage } from "./actions";
+import { chooseHomePage, orderClassicHome, saveOwnHomePage } from "./actions";
 import { HomeBuilder } from "./home-builder";
 import { HomeCanvas, HomeReorder } from "./home-canvas";
 import { HomeOnboarding } from "./home-onboarding";
@@ -83,32 +86,60 @@ function OwnEditor({ orgSlug, home, onClose }: { orgSlug: string; home: Home; on
   );
 }
 
-/** What can be done with the page that is shown; only one's own can be changed here. */
+/** Reads every component of the page again. */
+function RefreshAll({ orgSlug }: { orgSlug: string }) {
+  const t = useUiTranslations();
+  const client = useQueryClient();
+  return (
+    <Button
+      variant="icon"
+      aria-label={t("homePages.refreshAll")}
+      onPress={() => void client.invalidateQueries({ queryKey: ["home", orgSlug] })}
+    >
+      <Icons.refresh className="size-4" aria-hidden />
+    </Button>
+  );
+}
+
+/**
+ * What can be done with the page that is shown. One's own is changed here; a shared one is changed
+ * for everybody, by people who may customize home pages. The classic page only takes an order.
+ */
 function HomeMenu({
   orgSlug,
   home,
+  customizes,
   onCustomize,
   onFullScreen,
 }: {
   orgSlug: string;
   home: Home;
+  /** May change the pages others see too. */
+  customizes: boolean;
   onCustomize(): void;
   /** Null while the page fills the screen already. */
   onFullScreen: (() => void) | null;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
-  const client = useQueryClient();
   const [reordering, setReordering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { id, components } = home.current;
   const own = id === "own";
+  const classic = id === "classic";
+  const changes = own || (customizes && !classic);
 
   async function save(next: readonly HomeComponent[]) {
     setBusy(true);
     setProblem(null);
-    const result = await saveOwnHomePage(orgSlug, home.revision, next).catch(
+    const ids = next.map((component) => component.id);
+    const saved = own
+      ? saveOwnHomePage(orgSlug, home.revision, next)
+      : classic
+        ? orderClassicHome(orgSlug, ids)
+        : reorderHomePage(orgSlug, id, ids);
+    const result = await saved.catch(
       (): ActionState => ({ status: "error", message: t("common.error") }),
     );
     setBusy(false);
@@ -124,25 +155,24 @@ function HomeMenu({
           {problem}
         </p>
       )}
-      <Button
-        variant="icon"
-        aria-label={t("homePages.refreshAll")}
-        onPress={() => void client.invalidateQueries({ queryKey: ["home", orgSlug] })}
-      >
-        <Icons.refresh className="size-4" aria-hidden />
-      </Button>
       <MenuTrigger>
         <Button variant="icon" aria-label={t("homePages.more")}>
           <Icons.ellipsis className="size-4" aria-hidden />
         </Button>
         <Menu>
-          {own && <MenuItem onAction={onCustomize}>{t("homePages.addComponent")}</MenuItem>}
-          {own && components.length > 1 && (
-            <MenuItem onAction={() => setReordering(true)}>{t("dashboards.reorder.open")}</MenuItem>
+          {changes && (
+            <MenuItem
+              onAction={() =>
+                own ? onCustomize() : router.push(`${customizePath(orgSlug)}/${id}`)
+              }
+            >
+              {t("homePages.addComponent")}
+            </MenuItem>
           )}
-          {onFullScreen && (
-            <MenuItem onAction={onFullScreen}>{t("dashboards.fullScreen")}</MenuItem>
+          {(changes || classic) && components.length > 1 && (
+            <MenuItem onAction={() => setReordering(true)}>{t("homePages.reorder")}</MenuItem>
           )}
+          {onFullScreen && <MenuItem onAction={onFullScreen}>{t("homePages.fullScreen")}</MenuItem>}
         </Menu>
       </MenuTrigger>
       {reordering && (
@@ -158,7 +188,10 @@ function HomeMenu({
   );
 }
 
-/** The page of the signed-in person, and the choice of another one once there is a choice. */
+const customizePath = (orgSlug: string) => `/crm/${orgSlug}/settings/home-customization`;
+const CUSTOMIZE = "customize";
+
+/** The page of the signed-in person, and the choice of another one. */
 export function PersonalHome({
   orgSlug,
   userName,
@@ -174,8 +207,9 @@ export function PersonalHome({
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { current } = home;
+  const customizes = isSettingsPageAllowed("customize-home-page", usePermissions());
   const screen = useFullScreen();
-  const names = new Map(home.pages.map((page) => [page.id, homePageName(page, t)]));
+  const names = new Map(home.pages.map((page) => [page.id, homePageName(page, t, userName)]));
   const name = names.get(current.id) ?? "";
 
   const choose = (id: string) =>
@@ -194,16 +228,12 @@ export function PersonalHome({
         className={`min-h-full bg-surface ${screen.on ? FULL_SCREEN_CLASS : ""}`}
         data-testid="home-canvas"
       >
-        {home.offersChoice && (
+        {current.id !== "start" && (
           <header className="flex flex-wrap items-center gap-3 border-b border-border px-8 py-3">
             <p className="grow text-lg font-semibold">
               {t("homePages.welcome", { name: userName })}
             </p>
-            {current.id === "own" && !editing && (
-              <Button variant="secondary" onPress={() => setEditing(true)}>
-                {t("homePages.customize")}
-              </Button>
-            )}
+            {!editing && <RefreshAll orgSlug={orgSlug} />}
             <MenuTrigger>
               <Button
                 variant="secondary"
@@ -217,13 +247,24 @@ export function PersonalHome({
                 aria-label={t("homePages.choose")}
                 selectionMode="single"
                 selectedKeys={[current.id]}
-                onAction={(key) => choose(String(key))}
+                onAction={(key) =>
+                  key === CUSTOMIZE ? router.push(customizePath(orgSlug)) : choose(String(key))
+                }
               >
                 {home.pages.map(({ id }) => (
                   <MenuItem key={id} id={id}>
                     {names.get(id)}
                   </MenuItem>
                 ))}
+                {customizes && <MenuDivider />}
+                {customizes && (
+                  <MenuItem id={CUSTOMIZE}>
+                    <span className="flex items-center gap-2 text-primary">
+                      {t("homePages.customize")}
+                      <Icons.chevronRight aria-hidden className="ml-auto size-3" />
+                    </span>
+                  </MenuItem>
+                )}
               </Menu>
             </MenuTrigger>
             {screen.on && (
@@ -231,10 +272,11 @@ export function PersonalHome({
                 {t("dashboards.leaveFullScreen")}
               </Button>
             )}
-            {current.id !== "start" && !editing && (
+            {!editing && (
               <HomeMenu
                 orgSlug={orgSlug}
                 home={home}
+                customizes={customizes}
                 onCustomize={() => setEditing(true)}
                 onFullScreen={screen.on ? null : screen.enter}
               />
@@ -252,7 +294,12 @@ export function PersonalHome({
           <OwnEditor orgSlug={orgSlug} home={home} onClose={() => setEditing(false)} />
         ) : current.components.length ? (
           <section aria-label={name} className="px-8 py-6">
-            <HomeCanvas key={current.id} orgSlug={orgSlug} components={current.components} />
+            <HomeCanvas
+              key={current.id}
+              orgSlug={orgSlug}
+              components={current.components}
+              activities={home.activities}
+            />
           </section>
         ) : (
           <p className="py-24 text-center text-text-muted">{t("homePages.emptyOwn")}</p>

@@ -27,7 +27,30 @@ const CHOICES = {
   spacing: ["normal", "condensed", "expanded", "widen"],
   motion: ["default", "minimum", "system"],
   mandatoryMark: ["line", "asterisk", "label"],
-  errorColor: ["standard", "red", "orange", "purple", "blue", "black"],
+  errorColor: [
+    "standard",
+    "red",
+    "orange",
+    "purple",
+    "blue",
+    "black",
+    "darkRed",
+    "brown",
+    "gold",
+    "olive",
+    "green",
+    "darkGreen",
+    "teal",
+    "cyan",
+    "navy",
+    "indigo",
+    "violet",
+    "magenta",
+    "pink",
+    "rose",
+    "gray",
+    "slate",
+  ],
   focusSize: ["medium", "small", "large", "custom"],
 } as const;
 
@@ -44,6 +67,12 @@ const SWITCHES = [
   "underlineLinks",
   "standardOrder",
 ] as const;
+
+/**
+ * Stronger letters and lines. Offered on the accessibility page only to a person who has it
+ * on, so that they can leave it; `true` offers it to everybody.
+ */
+export const OFFERS_CONTRAST: boolean = false;
 
 /** Whole numbers with their least and greatest value and the standard. */
 const NUMBERS = {

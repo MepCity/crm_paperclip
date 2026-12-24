@@ -55,7 +55,7 @@
     "module": "Modül",
     "process": "İşlem Adı",
     "step": "Adım",
-    "submittedBy": "Gönderen",
+    "submittedBy": "Oluşturan",
     "submittedAt": "Gönderme Tarihi",
     "status": "Durum",
     "reviewFields": "Gözden Geçirilecek Alan Sayısı",

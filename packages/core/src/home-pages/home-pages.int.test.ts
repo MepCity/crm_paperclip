@@ -7,6 +7,7 @@ import { addAccessTestMember, createTestOrganization } from "../testing";
 import {
   CLASSIC_COMPONENTS,
   createHomePages,
+  HOME_ACTIVITIES,
   HOME_LIMITS,
   type HomeComponent,
   type HomePageInput,
@@ -49,21 +50,22 @@ describe("home pages", () => {
 
   it("changes nothing for anybody until somebody builds or chooses a page", async () => {
     const before = await home.personal(member);
-    expect(before).toMatchObject({ current: { id: "start" }, offersChoice: false, revision: 0 });
-    expect(ids(before)).toEqual(["own", "classic", "start"]);
-    // The head of the organization has roles below; the page for managers waits for them.
+    expect(before).toMatchObject({ current: { id: "own" }, revision: 0 });
+    expect(ids(before)).toEqual(["classic", "own"]);
+    // The head of the organization has roles below and begins with the page for managers.
     const head = await home.personal(ctx);
-    expect(head).toMatchObject({ current: { id: "start" }, offersChoice: false });
-    expect(ids(head)).toEqual(["manager", "own", "classic", "start"]);
+    expect(head).toMatchObject({ current: { id: "manager" } });
+    expect(ids(head)).toEqual(["classic", "own", "manager"]);
   });
 
   it("opens a page for whoever it was given to, and for nobody else", async () => {
     const page = await home.create(ctx, input([me]));
     expect(await home.personal(member)).toMatchObject({
       current: { id: page.id, components: [text("a")] },
-      offersChoice: true,
     });
-    expect((await home.personal(ctx)).current.id).toBe("start");
+    expect((await home.personal(ctx)).current.id).toBe("manager");
+    // The setup introduction is off.
+    await expect(home.choose(ctx, "start")).rejects.toBeInstanceOf(NotFoundError);
     await expect(home.choose(ctx, page.id)).rejects.toBeInstanceOf(NotFoundError);
 
     await home.choose(member, "classic");
@@ -73,7 +75,7 @@ describe("home pages", () => {
     });
     await home.choose(member, page.id);
     await home.setEnabled(ctx, page.id, false);
-    expect(await home.personal(member)).toMatchObject({ current: { id: "start" } });
+    expect(await home.personal(member)).toMatchObject({ current: { id: "own" } });
     expect(ids(await home.personal(member))).not.toContain(page.id);
     await expect(home.choose(member, page.id)).rejects.toBeInstanceOf(NotFoundError);
   });
@@ -96,7 +98,7 @@ describe("home pages", () => {
       expect((await home.personal(later)).current.id, subject.kind).toBe(page.id);
       await home.remove(ctx, page.id);
     }
-    expect((await home.personal(member)).current.id).toBe("start");
+    expect((await home.personal(member)).current.id).toBe("own");
   });
 
   it("lets only administrators build pages for others, and only from known people", async () => {
@@ -171,7 +173,7 @@ describe("home pages", () => {
     await expect(home.choose(member, "manager")).rejects.toBeInstanceOf(NotFoundError);
     await expect(home.remove(ctx, "manager")).rejects.toBeInstanceOf(NotFoundError);
     await home.setEnabled(ctx, "manager", false);
-    expect((await home.personal(ctx)).current.id).toBe("start");
+    expect((await home.personal(ctx)).current.id).toBe("own");
     expect(await home.list(ctx)).toHaveLength(1);
   });
 
@@ -192,5 +194,30 @@ describe("home pages", () => {
     await expect(
       home.saveOwn(member, revision + 2, [{ ...text("x"), width: 40 }]),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("remembers the order of the classic page and the list of activities for one person", async () => {
+    await home.choose(member, "classic");
+    const ids = CLASSIC_COMPONENTS.map(({ id }) => id).reverse();
+    await home.orderClassic(member, ids);
+    const left = {
+      period: "next-week",
+      hideOverdue: true,
+      overdueLast: false,
+      allDayFirst: true,
+      columns: { tasks: ["Status"] },
+    };
+    await home.rememberActivities(member, left);
+    const seen = await home.personal(member);
+    expect(seen.current.components.map(({ id }) => id)).toEqual(ids);
+    expect(seen.activities).toEqual(left);
+    expect((await home.personal(ctx)).activities).toEqual(HOME_ACTIVITIES);
+    await expect(home.orderClassic(member, ids.slice(1))).rejects.toBeInstanceOf(ConflictError);
+    await expect(home.orderClassic(member, ids.fill("activities"))).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    await expect(home.rememberActivities(member, { period: "ever" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 });

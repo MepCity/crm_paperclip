@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import type { PersonalHome as Home, HomeComponent, HomePage } from "@crm/core/home-pages/model";
+import {
+  HOME_ACTIVITIES,
+  type PersonalHome as Home,
+  type HomeComponent,
+  type HomePage,
+} from "@crm/core/home-pages/model";
+import type { FieldDefinition } from "@crm/core/records";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { HomePageEditor } from "@/modules/home-pages/home-page-editor";
 import { HomePageList } from "@/modules/home-pages/home-page-list";
 import { PersonalHome } from "./personal-home";
@@ -15,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   chooseHomePage: vi.fn(),
   saveOwnHomePage: vi.fn(),
+  orderClassicHome: vi.fn(),
+  rememberHomeActivities: vi.fn(),
+  reorderHomePage: vi.fn(),
   saveHomePage: vi.fn(),
   setHomePageEnabled: vi.fn(),
   deleteHomePage: vi.fn(),
@@ -30,9 +40,12 @@ vi.mock("@/lib/api/client/fetch", async (original) => ({
 vi.mock("./actions", () => ({
   chooseHomePage: mocks.chooseHomePage,
   saveOwnHomePage: mocks.saveOwnHomePage,
+  orderClassicHome: mocks.orderClassicHome,
+  rememberHomeActivities: mocks.rememberHomeActivities,
 }));
 vi.mock("@/modules/home-pages/actions", () => ({
   saveHomePage: mocks.saveHomePage,
+  reorderHomePage: mocks.reorderHomePage,
   setHomePageEnabled: mocks.setHomePageEnabled,
   deleteHomePage: mocks.deleteHomePage,
 }));
@@ -94,20 +107,28 @@ const home = (patch: Partial<Home>): Home => ({
     { id: "start", name: null },
   ],
   current: { id: "built", components: [text, links] },
-  offersChoice: true,
   revision: 2,
+  activities: HOME_ACTIVITIES,
   ...patch,
 });
+const may = (customizeHome: boolean) =>
+  ({
+    profile: { kind: "standard" },
+    admin: { customizeHome },
+    modules: {},
+  }) as unknown as ClientPermissions;
 const show = (value: Home, language: "en" | "tr" = "en") =>
   render(
     <LanguageProvider language={language}>
-      <PersonalHome orgSlug="acme" userName="Ada" home={value} />
+      <PermissionsProvider permissions={may(false)}>
+        <PersonalHome orgSlug="acme" userName="Ada" home={value} />
+      </PermissionsProvider>
     </LanguageProvider>,
   );
 
 describe("the home page of a person", () => {
-  it("is the start page without a switcher until there is a choice", async () => {
-    show(home({ current: { id: "start", components: [] }, offersChoice: false }));
+  it("shows the setup introduction only where it is a page of its own", async () => {
+    show(home({ current: { id: "start", components: [] } }));
     expect(screen.getByTestId("home-onboarding")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Home page:/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Skip" }));
@@ -120,10 +141,9 @@ describe("the home page of a person", () => {
     expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe(
       "/crm/acme/tab/Leads",
     );
-    // Only the own page can be changed here.
-    expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
+    expect(screen.getByText("Welcome Ada")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Home page: Sales floor" }));
-    await userEvent.click(await screen.findByRole("menuitemradio", { name: "My Home Page" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Ada's Home Page" }));
     expect(mocks.chooseHomePage).toHaveBeenCalledWith("acme", "own");
   });
 
@@ -139,7 +159,8 @@ describe("the home page of a person", () => {
     choices = { ...emptyChoices, kiosks: [{ id: "p1", title: "Visit" }] };
     results = {};
     show(home({ current: { id: "own", components: [text, links] } }));
-    await userEvent.click(screen.getByRole("button", { name: "Customize" }));
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add Component" }));
     await userEvent.click(screen.getByRole("button", { name: "Component actions: Handy" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Move earlier" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Components" }), "Kiosk");
@@ -154,7 +175,228 @@ describe("the home page of a person", () => {
   });
 });
 
+describe("the open activities of a person", () => {
+  const field = (apiName: string, dataType: string) =>
+    ({ apiName, label: apiName, dataType }) as unknown as FieldDefinition;
+  const activity = (id: string, day: string, late: boolean, allDay = true) => ({
+    kind: "tasks" as const,
+    id,
+    at: Date.parse(day),
+    late,
+    allDay,
+  });
+  const list: HomeComponent = {
+    id: "a",
+    kind: "activities",
+    title: "",
+    width: 12,
+    height: 3,
+  };
+
+  it("sets the overdue ones apart, tells their details and remembers the choices", async () => {
+    mocks.rememberHomeActivities.mockResolvedValue({ status: "success" });
+    const row = (id: string, name: string) => ({
+      id,
+      values: [name, "2026-12-20", "High"],
+      currencies: [],
+    });
+    results = {
+      a: {
+        state: "activities",
+        lists: [
+          {
+            id: "tasks",
+            table: {
+              id: "",
+              name: "",
+              description: "",
+              module: "Tasks",
+              relations: [],
+              systemReport: true,
+              columns: [
+                { label: "Subject", field: field("Subject", "text") },
+                { label: "Due Date", field: field("Due_Date", "date") },
+                { label: "Priority", field: field("Priority", "text") },
+              ],
+              grouping: [],
+              aggregates: [],
+              rows: [row("1", "Late one"), row("2", "Timed one"), row("3", "Whole day")],
+              rowCount: 3,
+              groups: [],
+              totals: [],
+              ownerNames: {},
+              currency: null,
+              timeZone: "UTC",
+              notes: [],
+              chart: null,
+              updatedAt: "2026-12-24T00:00:00Z",
+            },
+          },
+        ],
+        items: [
+          activity("1", "2026-12-20T12:00:00Z", true),
+          activity("2", "2026-12-25T09:00:00Z", false, false),
+          activity("3", "2026-12-26T12:00:00Z", false),
+        ],
+        cut: true,
+        access: {},
+      },
+    };
+    show(home({ current: { id: "classic", components: [list] } }));
+    const lines = async () => {
+      await screen.findByRole("table");
+      return screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((line) => line.querySelector("a")?.textContent ?? line.textContent);
+    };
+    expect(await lines()).toEqual(["Overdue", "Late one", "Upcoming", "Timed one", "Whole day"]);
+    expect(screen.getAllByText("High")).toHaveLength(3);
+    expect(screen.getByText("Only the first 100 of each kind are listed.")).toBeTruthy();
+    const prefer = async (name: string) => {
+      await userEvent.click(screen.getByRole("button", { name: "Preferences" }));
+      await userEvent.click(await screen.findByRole("menuitemcheckbox", { name }));
+      await userEvent.keyboard("{Escape}");
+    };
+    await prefer("Show upcoming all-day activities at the top");
+    await prefer("Show overdue activities at the bottom");
+    expect(await lines()).toEqual(["Upcoming", "Whole day", "Timed one", "Overdue", "Late one"]);
+    await prefer("Hide overdue activities");
+    expect(await lines()).toEqual(["Upcoming", "Whole day", "Timed one"]);
+    // Every row has its buttons; those of a task complete, edit and delete it.
+    await userEvent.click(screen.getByRole("button", { name: "More options: Whole day" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Edit",
+      "Delete",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Activity period" }),
+      "My open activities this week",
+    );
+    expect(mocks.rememberHomeActivities).toHaveBeenLastCalledWith("acme", {
+      period: "this-week",
+      hideOverdue: true,
+      overdueLast: true,
+      allDayFirst: true,
+      columns: {},
+    });
+    await waitFor(() =>
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith(
+        "acme",
+        "/crm/v2.2/home_components",
+        expect.objectContaining({ body: { components: [list], period: "this-week", columns: {} } }),
+      ),
+    );
+  });
+});
+
+describe("a list on the home page", () => {
+  const tasks: HomeComponent = {
+    id: "openTasks",
+    kind: "view",
+    title: "",
+    module: "Tasks",
+    viewId: "my-open-tasks",
+    width: 6,
+    height: 3,
+  };
+  const page = (names: string[], number: number, count = 12) => ({
+    openTasks: {
+      state: "records" as const,
+      viewId: "my-open-tasks",
+      name: "My Open Tasks",
+      systemDefined: true,
+      page: number,
+      sortable: [{ apiName: "Subject", label: "Subject" }],
+      access: { t2: "read" as const },
+      table: {
+        id: "",
+        name: "",
+        description: "",
+        module: "Tasks",
+        relations: [],
+        systemReport: true,
+        columns: [
+          {
+            label: "Subject",
+            field: { apiName: "Subject", label: "Subject", dataType: "text" } as FieldDefinition,
+          },
+        ],
+        grouping: [],
+        aggregates: [],
+        rows: names.map((name, index) => ({ id: `t${index + 1}`, values: [name] })),
+        rowCount: count,
+        groups: [],
+        totals: [],
+        ownerNames: {},
+        currency: null,
+        timeZone: "UTC",
+        notes: [],
+        chart: null,
+        updatedAt: "2026-12-24T00:00:00Z",
+      },
+    },
+  });
+  const looks = () =>
+    mocks.apiFetch.mock.calls
+      .filter(([, path]) => path.endsWith("home_components"))
+      .map(([, , options]) => options.body.list)
+      .filter(Boolean);
+
+  it("is paged and sorted by itself", async () => {
+    results = page(["First", "Second"], 1);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    expect(await screen.findByRole("link", { name: "First" })).toBeTruthy();
+    expect(screen.getByText("Total Records").textContent).toContain("12");
+    results = page(["Eleventh"], 2);
+    await userEvent.click(screen.getByRole("button", { name: /^Next page/ }));
+    expect(await screen.findByRole("link", { name: "Eleventh" })).toBeTruthy();
+    expect(looks()).toEqual([{ page: 2, sort: null }]);
+    await userEvent.click(screen.getByRole("button", { name: "Sort" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: /Sort By/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Subject" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(looks().at(-1)).toEqual({ page: 1, sort: { field: "Subject", order: "asc" } }),
+    );
+    expect(screen.getByRole("columnheader", { name: "Subject" }).getAttribute("aria-sort")).toBe(
+      "ascending",
+    );
+  });
+
+  it("keeps its columns when it is empty", async () => {
+    results = page([], 1, 0);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    expect(await screen.findByText("No Tasks found.")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Subject" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Next page/ })).toBeNull();
+  });
+
+  it("offers to edit and complete only what the person may change", async () => {
+    results = page(["Mine", "Shared"], 1, 2);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit: Mine" }));
+    expect(mocks.push).toHaveBeenCalledWith("/crm/acme/tab/Tasks/t1/edit");
+    expect(screen.getByRole("button", { name: "Mark as Completed: Mine" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Shared$/ })).toBeNull();
+  });
+});
+
 describe("the menu of the home page", () => {
+  it("puts the classic page in order for the person alone", async () => {
+    mocks.orderClassicHome.mockResolvedValue({ status: "success" });
+    show(home({ current: { id: "classic", components: [text, links] } }));
+    await open("Reorder");
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
+    await waitFor(() =>
+      expect(mocks.orderClassicHome).toHaveBeenCalledWith("acme", ["links", "note"]),
+    );
+  });
+
   const open = async (item: string) => {
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: item }));
@@ -162,13 +404,13 @@ describe("the menu of the home page", () => {
 
   it("puts the own page in order without opening the editor", async () => {
     show(home({ current: { id: "own", components: [text, links] } }));
-    await open("Reorder components");
+    await open("Reorder");
     const dialog = within(await screen.findByRole("dialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
     await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
     expect(mocks.saveOwnHomePage).toHaveBeenCalledWith("acme", 2, [links, text]);
-    await open("Add component");
+    await open("Add Component");
     expect(screen.getByRole("combobox", { name: "Components" })).toBeTruthy();
   });
 
@@ -183,12 +425,59 @@ describe("the menu of the home page", () => {
     await waitFor(() => expect(reads()).toBe(before + 1));
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
-      "Full screen",
+      "View in Full Screen",
     ]);
-    await userEvent.click(screen.getByRole("menuitem", { name: "Full screen" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "View in Full Screen" }));
     expect(screen.getByTestId("home-canvas").className).toContain("fixed");
     await userEvent.click(screen.getByRole("button", { name: "Leave full screen" }));
     expect(screen.getByTestId("home-canvas").className).not.toContain("fixed");
+  });
+});
+
+describe("shared home pages for people who customize them", () => {
+  const manager = home({
+    pages: [
+      { id: "classic", name: null },
+      { id: "own", name: null },
+      { id: "manager", name: null },
+    ],
+    current: { id: "manager", components: [text, links] },
+  });
+  const admin = () =>
+    render(
+      <PermissionsProvider permissions={may(true)}>
+        <PersonalHome orgSlug="acme" userName="Ada" home={manager} />
+      </PermissionsProvider>,
+    );
+
+  it("offers the pages in order and the way to customize them", async () => {
+    admin();
+    await userEvent.click(screen.getByRole("button", { name: "Home page: Manager's Home" }));
+    expect((await screen.findAllByRole("menuitemradio")).map((item) => item.textContent)).toEqual([
+      "Classic View",
+      "Ada's Home Page",
+      "Manager's Home",
+      "Customize Home Page",
+    ]);
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Customize Home Page" }));
+    expect(mocks.push).toHaveBeenCalledWith("/crm/acme/settings/home-customization");
+    expect(mocks.chooseHomePage).not.toHaveBeenCalled();
+  });
+
+  it("adds to the manager's page in its editor and reorders it for everybody", async () => {
+    mocks.reorderHomePage.mockResolvedValue({ status: "success" });
+    admin();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add Component" }));
+    expect(mocks.push).toHaveBeenCalledWith("/crm/acme/settings/home-customization/manager");
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Reorder" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
+    await waitFor(() =>
+      expect(mocks.reorderHomePage).toHaveBeenCalledWith("acme", "manager", ["links", "note"]),
+    );
   });
 });
 

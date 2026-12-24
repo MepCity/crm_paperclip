@@ -215,14 +215,22 @@ async function computeMonitor(
   const range =
     current ??
     dashboardPeriodDays("last_3_months", zonedDay(options.now, options.timeZone)).current;
-  // A long period shows its last twelve months.
-  const months = monthsOf(range).slice(-12);
+  const unit = component.grouping?.unit ?? "month";
+  // A long period shows its last twelve months, or the quarters they begin.
+  const months = [
+    // The ends count too: a fiscal quarter may begin in the middle of a month.
+    ...new Set(
+      [range.from, ...monthsOf(range), range.to].map((day) =>
+        periodStart(day, unit, options.fiscalYear),
+      ),
+    ),
+  ].slice(-12);
   const first = months[0] ?? range.from;
   const shown = { from: range.from > first ? range.from : first, to: range.to };
   const results = await Promise.all(
     component.rows.map((row) =>
       options.canViewModule(row.module)
-        ? run(row, shown, [{ field: row.dateField, direction: "asc", unit: "month" }])
+        ? run(row, shown, [{ field: row.dateField, direction: "asc", unit }])
         : null,
     ),
   );
@@ -254,6 +262,7 @@ async function computeMonitor(
     id: component.id,
     state: "monitor",
     months,
+    ...(unit === "month" ? {} : { unit }),
     lines,
     range: shown,
     currency: await lineCurrency(service, lines),
@@ -866,7 +875,13 @@ async function placeOf(
       ? all
       : {
           ...all,
-          grouping: [{ field: query.dateField, direction: "asc", unit: "month" }],
+          grouping: [
+            {
+              field: query.dateField,
+              direction: "asc",
+              unit: component.grouping?.unit ?? "month",
+            },
+          ],
           path: [group],
         };
   if (component.type === "comparator") {

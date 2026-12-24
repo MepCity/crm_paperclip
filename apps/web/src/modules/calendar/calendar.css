@@ -24,6 +24,13 @@
   padding: 1rem 0.5rem;
   border-top: 1px solid var(--color-rail-border);
 }
+.calendar-weekday[data-weekend],
+.calendar-day-picker [data-weekend] {
+  color: var(--color-danger);
+}
+.calendar-mini :is(span, button)[data-weekend] {
+  color: var(--color-rail-danger);
+}
 .calendar-toolbar,
 .calendar-date-strip {
   display: flex;

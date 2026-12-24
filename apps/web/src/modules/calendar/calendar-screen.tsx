@@ -1,6 +1,6 @@
 "use client";
 
-import { isRecordDay, zonedDay } from "@crm/core/format";
+import { zonedDay } from "@crm/core/format";
 import type { FieldValue, RecordData } from "@crm/core/records";
 import { APPOINTMENTS } from "@crm/core/records/booking";
 import { foldCase } from "@crm/core/text";
@@ -9,9 +9,10 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
   ownMeetingsForFile,
+  rememberCalendarViewAction,
   saveCalendarPreferencesAction,
 } from "@/app/crm/[orgSlug]/calendar/actions";
-import { addDays, monthDays, wallMinute } from "@/components/calendar/calendar-date";
+import { addDays, wallMinute } from "@/components/calendar/calendar-date";
 import {
   type CalendarMove,
   type CalendarSelection,
@@ -21,7 +22,6 @@ import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
 import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
 import { DeleteNote } from "@/components/records/delete-note";
-import { DateField } from "@/components/records/form/field-input";
 import {
   type SeriesScope,
   SeriesScopeDialog,
@@ -51,6 +51,7 @@ import {
 import { AppointmentInformationDialog } from "@/modules/appointments/appointment-information-dialog";
 import { CallCreateDialog } from "@/modules/calls/calls-create-control";
 import { MeetingInformationDialog } from "@/modules/meetings/meeting-information-dialog";
+import { CalendarDatePicker, DateTitle, MonthPicker } from "./calendar-date-picker";
 import { CalendarImportDialog } from "./calendar-import-dialog";
 import {
   CALENDAR_KINDS,
@@ -165,11 +166,9 @@ export function CalendarScreen({
   const [deleting, setDeleting] = useState<CalendarItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [optionsOpen, setOptionsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const canImport = useModulePermission("Events", "create");
   async function exportCalendar() {
-    setOptionsOpen(false);
     try {
       const file = meetingsToIcs(
         await ownMeetingsForFile(orgSlug),
@@ -209,9 +208,16 @@ export function CalendarScreen({
     update({ date: value });
     setMiniDate(value);
   };
+  const chooseView = (next: CalendarView) => {
+    if (next === view) return;
+    update({ view: next });
+    setPreferences((now) => ({ ...now, defaultView: next }));
+    // Only the next opening depends on it; there is nothing to tell when it fails.
+    void rememberCalendarViewAction(orgSlug, next).catch(() => {});
+  };
   const openDay = (value: string) => {
     selectDate(value);
-    update({ view: "day" });
+    chooseView("day");
   };
 
   const range = visibleRange(date, view, weekStartsOn);
@@ -546,44 +552,14 @@ export function CalendarScreen({
             </Button>
           ))}
         <div className="calendar-mini">
-          <div className="flex items-center justify-between">
-            <span>{dayName(miniDate, { month: "long", year: "numeric" })}</span>
-            <Button
-              variant="ghost"
-              aria-label={t("modules.calendar.previousMonth")}
-              onPress={() => setMiniDate(shiftDate(miniDate, "month", -1))}
-            >
-              ‹
-            </Button>
-            <Button
-              variant="ghost"
-              aria-label={t("modules.calendar.nextMonth")}
-              onPress={() => setMiniDate(shiftDate(miniDate, "month", 1))}
-            >
-              ›
-            </Button>
-          </div>
-          <div className="grid grid-cols-7 text-center text-xs">
-            {[0, 1, 2, 3, 4, 5, 6].map((offset) => {
-              const weekday = (weekStartsOn + offset) % 7;
-              return <span key={weekday}>{weekdayNames[weekday]}</span>;
-            })}
-            {monthDays(miniDate, weekStartsOn)
-              .flat()
-              .map((day) => (
-                <Button
-                  key={day}
-                  variant="ghost"
-                  size="sm"
-                  className={`text-inherit ${day.slice(0, 7) !== miniDate.slice(0, 7) ? "opacity-75" : ""} ${day === today ? "font-bold underline" : ""}`}
-                  aria-label={t("modules.calendar.selectDate", { date: day })}
-                  aria-pressed={day === date}
-                  onPress={() => selectDate(day)}
-                >
-                  {Number(day.slice(8))}
-                </Button>
-              ))}
-          </div>
+          <MonthPicker
+            shown={miniDate}
+            selected={date}
+            today={today}
+            weekStartsOn={weekStartsOn}
+            onShow={setMiniDate}
+            onSelect={selectDate}
+          />
         </div>
       </aside>
       <section aria-label={t("modules.calendar.calendarSchedule")} className="min-w-0 flex-1">
@@ -598,7 +574,7 @@ export function CalendarScreen({
                 key={value}
                 variant="ghost"
                 aria-pressed={view === value}
-                onPress={() => update({ view: value })}
+                onPress={() => chooseView(value)}
               >
                 {t(`modules.calendar.${value}`)}
               </Button>
@@ -648,98 +624,48 @@ export function CalendarScreen({
               <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
             </Menu>
           </MenuTrigger>
-          <div className="relative">
-            <Button
-              variant="secondary"
-              aria-expanded={optionsOpen}
-              onPress={() => setOptionsOpen((open) => !open)}
-            >
+          <MenuTrigger>
+            <Button variant="secondary">
               {t("modules.calendar.options")}
               <Icons.chevronDown className="ml-2 size-4" aria-hidden />
             </Button>
-            {optionsOpen && (
-              <div className="absolute right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded border border-border bg-surface p-3 shadow-lg">
-                <fieldset className="mb-2">
-                  <legend className="mb-1 text-sm font-semibold">
-                    {t("modules.calendar.activityTypes")}
-                  </legend>
-                  {shownKinds.map((kind) => (
-                    <label key={kind} className="flex items-center gap-2 py-0.5 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={kinds.includes(kind)}
-                        onChange={(event) =>
-                          update({
-                            kinds: CALENDAR_KINDS.filter((k) =>
-                              k === kind ? event.target.checked : kinds.includes(k),
-                            ),
-                          })
-                        }
-                      />
-                      {t(`modules.calendar.kindsPlural.${kind}`)}
-                    </label>
-                  ))}
-                </fieldset>
-                <Button
-                  variant="ghost"
-                  className="justify-start"
-                  onPress={() => {
-                    setOptionsOpen(false);
-                    setSettingsOpen(true);
-                  }}
-                >
-                  {t("modules.calendar.settings")}
-                </Button>
-                {canImport && (
-                  <Button
-                    variant="ghost"
-                    className="justify-start"
-                    onPress={() => {
-                      setOptionsOpen(false);
-                      setImportOpen(true);
-                    }}
-                  >
-                    {t("modules.calendar.import")}
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  className="justify-start"
-                  onPress={() => void exportCalendar()}
-                >
-                  {t("modules.calendar.export")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="justify-start"
-                  onPress={() => router.push(`/crm/${orgSlug}/settings/calendar-booking`)}
-                >
-                  {t("shell.calendar-booking")}
-                </Button>
-              </div>
-            )}
-          </div>
+            <Menu
+              aria-label={t("modules.calendar.options")}
+              onAction={(key) => {
+                if (key === "import") setImportOpen(true);
+                else if (key === "export") void exportCalendar();
+                else if (key === "preferences") setSettingsOpen(true);
+                else router.push(`/crm/${orgSlug}/settings/calendar-booking`);
+              }}
+            >
+              {canImport && <MenuItem id="import">{t("modules.calendar.import")}</MenuItem>}
+              <MenuItem id="export">{t("modules.calendar.export")}</MenuItem>
+              <MenuItem id="preferences">{t("modules.calendar.settings")}</MenuItem>
+              <MenuItem id="booking">{t("shell.calendar-booking")}</MenuItem>
+            </Menu>
+          </MenuTrigger>
         </div>
         <div className="calendar-date-strip">
-          <DateField
-            label={t("modules.calendar.calendarDate")}
-            hideLabel
-            value={date}
-            onModelChange={(value) => {
-              if (value && isRecordDay(value)) selectDate(value);
-            }}
+          <CalendarDatePicker
+            view={view}
+            date={date}
+            today={today}
+            weekStartsOn={weekStartsOn}
+            onSelect={selectDate}
           />
-          <span className="text-lg">
-            {view === "month"
-              ? dayName(date, { month: "long", year: "numeric" })
-              : view === "week"
-                ? `${dayName(range.start, { day: "numeric", month: "short" })} – ${dayName(addDays(range.end, -1), { day: "numeric", month: "short", year: "numeric" })}`
-                : dayName(date, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    weekday: "long",
-                  })}
+          <span className="text-lg" data-calendar-title>
+            {view === "week" ? (
+              `${dayName(range.start, { day: "numeric", month: "short" })} – ${dayName(addDays(range.end, -1), { day: "numeric", month: "short", year: "numeric" })}`
+            ) : (
+              <DateTitle
+                day={date}
+                options={
+                  view === "month"
+                    ? { month: "long", year: "numeric" }
+                    : { day: "numeric", month: "short", year: "numeric", weekday: "long" }
+                }
+              />
+            )}
           </span>
           <div className="ml-auto flex gap-2">
             <Button variant="secondary" onPress={() => selectDate(zonedDay(new Date(), timeZone))}>
@@ -1095,7 +1021,8 @@ export function CalendarScreen({
       />
       {settingsOpen && (
         <CalendarSettingsDialog
-          value={preferences}
+          value={{ ...preferences, kinds: location.kinds }}
+          shownKinds={shownKinds}
           businessHours={businessHours}
           onCancel={() => setSettingsOpen(false)}
           onSave={async (next) => {
@@ -1103,6 +1030,7 @@ export function CalendarScreen({
             if (result.status !== "success")
               return result.status === "error" ? result.message : null;
             setPreferences(next);
+            if (next.kinds) update({ kinds: next.kinds });
             setSettingsOpen(false);
             setNotice({ tone: "success", text: t("modules.calendar.settingsSaved") });
             return null;
@@ -1115,11 +1043,14 @@ export function CalendarScreen({
 
 function CalendarSettingsDialog({
   value,
+  shownKinds,
   businessHours,
   onSave,
   onCancel,
 }: {
   value: CalendarPreferences;
+  /** The activities this person may see. */
+  shownKinds: readonly CalendarKind[];
   businessHours: WorkWeek | null;
   onSave: (value: CalendarPreferences) => Promise<string | null>;
   onCancel: () => void;
@@ -1167,6 +1098,28 @@ function CalendarSettingsDialog({
           </select>
         </label>
         <WorkWeekFields value={draft} onChange={setDraft} />
+        <fieldset className="flex flex-wrap gap-3 text-sm">
+          <legend className="mb-1">{t("modules.calendar.activityTypes")}</legend>
+          {shownKinds.map((kind) => (
+            <label key={kind} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={draft.kinds?.includes(kind) ?? true}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    kinds: CALENDAR_KINDS.filter((one) =>
+                      one === kind
+                        ? event.target.checked
+                        : (draft.kinds ?? CALENDAR_KINDS).includes(one),
+                    ),
+                  })
+                }
+              />
+              {t(`modules.calendar.kindsPlural.${kind}`)}
+            </label>
+          ))}
+        </fieldset>
         {businessHours && (
           <Button
             variant="ghost"

@@ -69,16 +69,8 @@ describe("interface language and catalogs", () => {
         "Teamspace",
         "Plan",
       ],
-      ...[
-        "Blueprint",
-        "Sandbox",
-        "Marketplace",
-        "Signals",
-        "CommandCenter",
-        "Vision",
-        "Zia",
-        "SlyteUI",
-      ],
+      ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
+      ...["Zia", "SlyteUI", "Motor", "Minimum", "Aa"],
       ...[
         "Custom AI Studio",
         "CEO",

@@ -135,9 +135,8 @@ it("groups own queues by module and reads their counts apart from the page", asy
 it("remembers the chosen queue and keeps the queue view in the address", async () => {
   mount();
   await userEvent.click(within(rail()).getByRole("button", { name: /^Price lists/ }));
-  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?view=team&queue=queue-b", {
-    scroll: false,
-  });
+  expect(window.location.search).toBe("?view=team&queue=queue-b");
+  expect(refresh).toHaveBeenCalledOnce();
   expect(written()).toEqual([
     {
       method: "PUT",
@@ -286,10 +285,8 @@ it("adds a queue named like its list view and opens it", async () => {
     viewId: "mine",
     owner: "me",
   });
-  expect(replace).toHaveBeenCalledWith(
-    `/crm/test/workqueue?view=team&queue=${queue && "id" in queue ? queue.id : ""}`,
-    { scroll: false },
-  );
+  expect(window.location.search).toBe(`?view=team&queue=${queue && "id" in queue ? queue.id : ""}`);
+  expect(refresh).toHaveBeenCalled();
 });
 
 it("adds a queue about a date field for the records of one user", async () => {
@@ -432,7 +429,7 @@ it("makes, hides and deletes queue views", async () => {
   let dialog = screen.getByRole("dialog", { name: "New queue view" });
   await userEvent.type(within(dialog).getByRole("textbox"), "Mornings");
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(replace).toHaveBeenCalled());
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(written()[0]).toMatchObject({
     method: "POST",
     path: "/crm/v2.2/work_queues",
@@ -451,9 +448,7 @@ it("makes, hides and deletes queue views", async () => {
   const confirm = screen.getByRole("alertdialog");
   await userEvent.click(within(confirm).getByRole("button", { name: /Delete/ }));
   await waitFor(() => expect(written().some((call) => call.method === "DELETE")).toBe(true));
-  await waitFor(() =>
-    expect(replace).toHaveBeenLastCalledWith("/crm/test/workqueue?queue=tasks", { scroll: false }),
-  );
+  await waitFor(() => expect(window.location.search).toBe("?queue=tasks"));
 });
 
 it("speaks Turkish", () => {
