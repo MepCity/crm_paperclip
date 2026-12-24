@@ -186,6 +186,15 @@ it("copies a ready function under a free API name", async () => {
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/functions/fn"));
 });
 
+it("reads the names again when a copy was made without its code", async () => {
+  actions.saveFunctionDetails.mockResolvedValue({ ok: true, value: stored });
+  actions.saveFunctionCode.mockRejectedValue(new Error("offline"));
+  show(<FunctionGallery orgSlug="acme" taken={[]} />, "tr");
+  await userEvent.click(screen.getByRole("button", { name: /^İki tarih.*kullan/ }));
+  await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  expect(router.push).not.toHaveBeenCalled();
+});
+
 it("runs what the editor holds with test values, without saving it", async () => {
   const user = userEvent.setup();
   actions.testFunction.mockResolvedValue({ ok: true, value: run });

@@ -68,6 +68,8 @@ export function FunctionGallery({
     setBusy(false);
     setResult(saved);
     if (made.ok && saved.ok) router.push(`/crm/${orgSlug}/settings/functions/${made.value.id}`);
+    // The function is there without its code; its name is taken from now on.
+    else if (made.ok) router.refresh();
   };
   return (
     <section aria-label={t("functions.gallery.title")} className={panelClass}>
