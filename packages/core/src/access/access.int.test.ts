@@ -13,7 +13,7 @@ import {
 } from "../testing";
 import * as admin from "./admin";
 import { OWNED_MODULES } from "./catalogue";
-import { getAccessSnapshot } from "./context";
+import { currentAccessSnapshot, getAccessSnapshot } from "./context";
 import { canOnRecord } from "./evaluate";
 
 const first = async <T>(p: Promise<T[]>): Promise<T> => {
@@ -133,6 +133,9 @@ describe("organisation seeding", () => {
     };
     await admin.updateProfile(s.ctx, { profileId: clone.id, permissions: perms });
     await admin.setMemberAccess(s.ctx, { userId: member.user.id, profileId: clone.id });
+    // A request keeps the rights it began with; long work asks for those of now.
+    expect((await getAccessSnapshot(member.ctx)).profileId).toBe(s.standardId);
+    expect((await currentAccessSnapshot(member.ctx)).profileId).toBe(clone.id);
     const refreshed = await requireOrgContext(member.headers, s.ctx.orgSlug);
     await expect(admin.listProfiles(refreshed)).resolves.toHaveLength(3);
   });

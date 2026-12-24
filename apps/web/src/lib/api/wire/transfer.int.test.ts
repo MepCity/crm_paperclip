@@ -1,5 +1,8 @@
-import { createTestOrganization } from "@crm/core/testing";
+import { requireOrgContext } from "@crm/core";
+import * as access from "@crm/core/access";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
+import { getTransferService } from "../transfer-route";
 import { transferOperations, transferPath } from "./transfer";
 
 type Organization = Awaited<ReturnType<typeof createTestOrganization>>;
@@ -121,6 +124,42 @@ describe("transfer routes", () => {
     expect((await call("undoImport", b, { params: { importId: job.id } })).status).toBe(404);
     const undone = await call("undoImport", a, { params: { importId: job.id } });
     expect(await undone.json()).toMatchObject({ status: "undone" });
+  });
+
+  it("refuses an undo when the right to delete is taken away while it runs", async () => {
+    const member = await addAccessTestMember(a.ctx);
+    const [standard] = (await access.listProfiles(a.ctx)).filter(({ kind }) => kind === "standard");
+    const { id: profileId, permissions } = await access.cloneProfile(a.ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Importer",
+    });
+    const save = (mayDelete: boolean) => {
+      const Leads = { ...permissions.modules.Leads, delete: mayDelete };
+      return access.updateProfile(a.ctx, {
+        profileId,
+        permissions: {
+          ...permissions,
+          modules: { ...permissions.modules, Leads },
+          importModules: ["Leads"],
+        },
+      });
+    };
+    await save(true);
+    await access.setMemberAccess(a.ctx, { userId: member.user.id, profileId });
+    // The context of a request that began before the change.
+    const ctx = await requireOrgContext(member.headers, a.org.slug);
+    const service = getTransferService();
+    const { uploadId } = await service.previewImport(ctx, "Leads", {
+      ...{ name: "leads.csv", charset: "UTF-8" },
+      bytes: new TextEncoder().encode("Last Name,Company\nRoute One,Acme\n"),
+    });
+    const job = await service.runImport(ctx, "Leads", uploadId, settings as never);
+    await save(false);
+    await expect(service.undoImport(ctx, job.id)).rejects.toMatchObject({
+      code: "permission_denied",
+    });
+    await save(true);
+    expect((await service.undoImport(ctx, job.id)).status).toBe("undone");
   });
 
   it("returns codec errors for bad uploads and settings", async () => {
