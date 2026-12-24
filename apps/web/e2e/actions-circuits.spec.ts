@@ -80,7 +80,7 @@ test("a saved action starts a circuit, and a connected workflow follows an accou
   const row = page.getByRole("row", { name: /Start the welcome/ });
   await expect(row).toContainText("New lead");
   await row.getByRole("button", { name: "More actions for Start the welcome" }).click();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
+  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveAttribute(
     "aria-disabled",
     "true",
   );

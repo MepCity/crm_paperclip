@@ -37,9 +37,15 @@ export function PathFinderList({
   const t = useUiTranslations();
   const format = useFormat();
   return (
-    <section aria-label="PathFinder" className="space-y-5 rounded-md bg-surface p-6">
+    <section
+      aria-label={t("modules.journeys.list.pathFinderTab")}
+      className="space-y-5 rounded-md bg-surface p-6"
+    >
       <CommandCenterTabs orgSlug={orgSlug} current="path-finder" />
-      <PageHead title="PathFinder" intro={t("modules.pathFinder.intro")}>
+      <PageHead
+        title={t("modules.journeys.list.pathFinderTab")}
+        intro={t("modules.pathFinder.intro")}
+      >
         <Button laterModule="P3" unavailableReason={t("modules.pathFinder.configureLater")}>
           {t("modules.pathFinder.configure")}
         </Button>

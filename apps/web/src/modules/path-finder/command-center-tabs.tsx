@@ -14,7 +14,7 @@ export function CommandCenterTabs({
   const base = `/crm/${orgSlug}/settings/commandcenter`;
   return (
     <PageLinks
-      label="CommandCenter"
+      label={t("modules.pathFinder.group")}
       current={current}
       pages={[
         {

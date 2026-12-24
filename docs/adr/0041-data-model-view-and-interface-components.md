@@ -24,8 +24,8 @@ A map and a list of all modules with their fields and connections, at
 
 ## Interface components
 
-The reference calls the page UI Builder: components of inputs, tables, lists and buttons that open
-on records, in the menu or from a button. For administrators only (`requireFunctionAdmin`), asked by
+The reference calls the page SlyteUI: components of inputs, tables, lists and buttons that open on
+records, in the menu or from a button. For administrators only (`requireFunctionAdmin`), asked by
 the service at every call.
 
 - **A sheet of the page designer (ADR 0029), not another designer.** A sheet has a third kind,

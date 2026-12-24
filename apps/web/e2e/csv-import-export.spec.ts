@@ -206,7 +206,9 @@ test.describe("CSV import and export", () => {
     expect(new Set(selectedRows.slice(1).map((row) => row[0])).size).toBe(2);
     await notification.getByRole("link", { name: "View export history" }).click();
     await expect(page).toHaveURL(/\/settings\/export-history/);
-    await expect(page.getByRole("row", { name: /Selected records/ })).toBeVisible();
+    // One line for each export: the view with three records, the selection with two.
+    await expect(page.getByRole("row", { name: /Leads.* 2 / })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Leads.* 3 / })).toBeVisible();
   });
 });
 

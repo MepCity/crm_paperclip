@@ -1,7 +1,7 @@
 import { schema } from "@crm/db";
 import { sql } from "drizzle-orm";
 import type { WorkflowRuleInput } from "../automation/model";
-import type { JourneyAction, JourneyState } from "../journeys/types";
+import type { JourneyState } from "../journeys/types";
 import { insertReadyPathFinder } from "../path-finder";
 import type { Transaction } from "./types";
 
@@ -35,20 +35,35 @@ const bigDealRule = (templateId: string | undefined): WorkflowRuleInput => ({
   ],
 });
 
-const JOURNEYS: readonly { name: string; action: JourneyAction }[] = [
+/**
+ * States only: the steps between them wait for calls and opened e-mails, which journeys do not hear
+ * of here. The drafts are to be completed before they can start.
+ */
+const JOURNEYS: readonly { name: string; states: readonly string[] }[] = [
   {
     name: "Qualify Leads through Call",
-    action: {
-      id: "action_call",
-      kind: "call",
-      timing: "immediate",
-      subject: "Qualification call",
-      callType: "Outbound",
-    },
+    states: [
+      "Lead Created",
+      "Call Scheduled",
+      "Attempted to Contact",
+      "Scheduled Call missed",
+      "Attempted to call second",
+      "Lead contacted us",
+      "Lead was Contacted",
+      "Contact Created",
+    ],
   },
   {
     name: "Qualify Leads through Email",
-    action: { id: "action_email", kind: "email", timing: "immediate", templateId: null },
+    states: [
+      "Lead Created",
+      "Attempted to Contact Lead",
+      "Email Followup 1",
+      "Email Followup 2",
+      "Lead opened Email",
+      "Lead Clicked on Email",
+      "Junk Lead",
+    ],
   },
 ];
 
@@ -66,22 +81,24 @@ export async function insertReadyAutomation(
     VALUES (${organizationId}, ${rule.module}, ${rule.name}, ${rule.description}, ${rule.active},
       ${JSON.stringify(rule.trigger)}::jsonb, ${JSON.stringify(rule.branches)}::jsonb, 1,
       ${userId}, ${userId})`);
-  for (const { name, action } of JOURNEYS) {
+  for (const { name, states } of JOURNEYS) {
     const [journey] = await tx
       .insert(schema.journeys)
       .values({ organizationId, name, module: "Leads", createdBy: userId, updatedBy: userId })
       .returning({ id: schema.journeys.id });
     if (!journey) throw new Error("Journey insert returned no row");
-    const start: JourneyState = {
-      id: "state_start",
-      name: "Start",
-      isStart: true,
-      actions: [action],
-      deadline: null,
-    };
+    const stored = states.map(
+      (state, index): JourneyState => ({
+        id: index === 0 ? "state_start" : `state_${index + 1}`,
+        name: state,
+        isStart: index === 0,
+        actions: [],
+        deadline: null,
+      }),
+    );
     const [version] = await tx
       .insert(schema.journeyVersions)
-      .values({ organizationId, journeyId: journey.id, number: 1, states: [start] })
+      .values({ organizationId, journeyId: journey.id, number: 1, states: stored })
       .returning({ id: schema.journeyVersions.id });
     await tx
       .update(schema.journeys)

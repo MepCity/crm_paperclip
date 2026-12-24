@@ -53,7 +53,7 @@ export function PathFinderOverview({
         href={`/crm/${orgSlug}/settings/commandcenter/path-finder`}
         className="text-sm text-primary hover:underline"
       >
-        PathFinder
+        {t("modules.journeys.list.pathFinderTab")}
       </Link>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold text-text">{finder.name}</h2>

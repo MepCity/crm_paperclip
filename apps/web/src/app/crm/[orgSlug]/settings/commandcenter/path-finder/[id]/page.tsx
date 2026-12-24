@@ -2,6 +2,7 @@ import { isAppError } from "@crm/core/errors";
 import { getPathFinder } from "@crm/core/path-finder";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
+import { getUiTranslations } from "@/i18n/request";
 import { requireFeatureView } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -33,9 +34,10 @@ export default async function PathFinderDetailPage({
       }),
     ),
   );
+  const t = await getUiTranslations();
   return (
     <>
-      <PageTitle title="PathFinder" />
+      <PageTitle title={t("modules.journeys.list.pathFinderTab")} />
       <PathFinderOverview orgSlug={orgSlug} finder={finder} fields={fields} />
     </>
   );
