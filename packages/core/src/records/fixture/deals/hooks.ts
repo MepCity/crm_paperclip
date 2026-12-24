@@ -6,6 +6,7 @@ import { applyDealRules, withSalesDurations } from "./rules";
 
 export const dealsHooks: FixtureModuleHooks = {
   applyRules: applyDealRules,
+  readFields: ["Sales_Cycle_Duration", "Overall_Sales_Duration"],
   readRecord: withSalesDurations,
   afterSeed(ctx) {
     const histories = ctx.moduleStore("DealHistory");

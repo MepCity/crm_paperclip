@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { changedKeys, indexedRows, trackedCopy, VersionedMap } from "./versioned-map";
+import {
+  changedKeys,
+  indexedRows,
+  indexedRowsOf,
+  openRows,
+  settleRows,
+  trackedCopy,
+  VersionedMap,
+} from "./versioned-map";
 
 type Row = { id: string; group: string };
 const row = (id: string, group: string): Row => ({ id, group });
@@ -100,6 +108,98 @@ describe("a map with versions", () => {
     first.fork();
     expect(() => first.set("a", row("a", "two"))).toThrow("replaced version");
     expect(() => structuredClone(first)).toThrow();
+  });
+});
+
+describe("the indexes of plain maps", () => {
+  it("find in every copy, old and new, what looking through it finds", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      let state = seed;
+      const below = (count: number) => {
+        state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+        return state % count;
+      };
+      const groups = ["one", "two", "three"];
+      const newRow = () => row(`r${below(30)}`, groups[below(3)] as string);
+      const maps: Map<string, Row>[] = [new Map([newRow(), newRow()].map((one) => [one.id, one]))];
+      const check = (map: Map<string, Row>) => {
+        for (const group of groups)
+          expect(new Set(indexedRows(map, "group", groupOf, group))).toEqual(
+            new Set([...map.values()].filter((one) => one.group === group)),
+          );
+      };
+      for (let step = 0; step < 40; step++) {
+        // Also from an older one, as after a write that was refused.
+        const prior = maps[
+          maps.length - 1 - (below(5) ? 0 : below(maps.length))
+        ] as (typeof maps)[0];
+        if (below(3)) check(prior);
+        const copy = trackedCopy(prior);
+        for (let change = below(4); change >= 0; change--) {
+          const next = newRow();
+          if (below(4)) copy.set(next.id, next);
+          else copy.delete(next.id);
+          if (!below(3)) check(copy);
+        }
+        maps.push(copy);
+        check(maps[below(maps.length)] as (typeof maps)[0]);
+      }
+      for (const map of maps) check(map);
+    }
+  });
+
+  it("read every row once and then only what a write changed", () => {
+    let asked = 0;
+    const counted = (one: Row) => {
+      asked++;
+      return groupOf(one);
+    };
+    let map = new Map(
+      Array.from({ length: 1_000 }, (_, index) => [`r${index}`, row(`r${index}`, `g${index}`)]),
+    );
+    indexedRows(map, "counted", counted, "g1");
+    expect(asked).toBeLessThan(1_010);
+    asked = 0;
+    for (let write = 0; write < 20; write++) {
+      map = trackedCopy(map);
+      map.set(`r${write}`, row(`r${write}`, "new"));
+      expect(indexedRows(map, "counted", counted, "new")).toHaveLength(write + 1);
+    }
+    expect(asked).toBeLessThan(500);
+  });
+
+  it("notice a map that was changed without a copy", () => {
+    const map = new Map([["a", row("a", "one")]]);
+    expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(1);
+    map.set("b", row("b", "one"));
+    expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(2);
+  });
+
+  it("wait until the rows that a write may change in place are settled", () => {
+    const map = openRows([["a", row("a", "one")] as const]);
+    expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(1);
+    map.set("a", row("a", "two"));
+    expect(indexedRows(map, "group", groupOf, "two")).toHaveLength(1);
+    expect(indexedRowsOf(map, "group", groupOf, new Set(["one", "two"]))).toHaveLength(1);
+    settleRows(map);
+    expect(indexedRowsOf(map, "group", groupOf, new Set(["one", "two"]))).toHaveLength(1);
+    expect(indexedRows(map, "group", groupOf, "two")).toHaveLength(1);
+    expect(indexedRows(trackedCopy(map), "group", groupOf, "two")).toHaveLength(1);
+  });
+
+  it("go on after a unit", () => {
+    const first = VersionedMap.from(seed());
+    expect(indexedRows(first, "group", groupOf, "two")).toHaveLength(0);
+    const second = first.fork();
+    second.set("b", row("b", "two"));
+    second.delete("a");
+    const plain = second.release();
+    const unused = () => {
+      throw new Error("The index is there already.");
+    };
+    expect(indexedRows(plain, "group", unused, "none")).toEqual([]);
+    expect(indexedRows(plain, "group", groupOf, "two")).toEqual([row("b", "two")]);
+    expect(indexedRows(plain, "group", groupOf, "one")).toHaveLength(2);
   });
 });
 
