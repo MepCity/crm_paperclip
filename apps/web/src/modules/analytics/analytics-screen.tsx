@@ -3,26 +3,29 @@
 import type { DashboardComponent, DashboardInput } from "@crm/core/dashboards/types";
 import type { DefinitionResult } from "@crm/core/definitions";
 import type { Criteria } from "@crm/core/records";
-import { compareText } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { controlClass } from "@/components/records/criteria/control-class";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
+import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger, SubmenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { download, type ExportFormat, exportFile } from "@/modules/reports/present";
+import { type Category, inCategory } from "./categories";
 import { ComponentGrid } from "./component-grid";
+import { DashboardChooser } from "./dashboard-chooser";
 import { DashboardEditor, type EditorContext, errorKey } from "./dashboard-editor";
 import { dashboardRows } from "./export";
 import { OFFERS_DEFAULT_DASHBOARD } from "./extras";
 import { componentTitle, dashboardTitle } from "./labels";
+import { LinkDialog } from "./link-dialog";
+import { CategorySelect } from "./manage-parts";
 import { MoveDialog } from "./move-dialog";
-import { dashboardPath, recordsPath } from "./paths";
+import { componentPath, dashboardPath, recordsPath } from "./paths";
 import type {
   ComponentFilters,
   ComponentFilterValue,
@@ -35,19 +38,6 @@ import { ReorderDialog } from "./reorder-dialog";
 import { toInput } from "./stored";
 import { useComponentForms } from "./use-component-forms";
 import { WideFilterBar, WideFilterDialog } from "./wide-filter";
-
-const CATEGORIES = ["all", "favorites", "mine", "shared", "public", "others"] as const;
-type Category = (typeof CATEGORIES)[number];
-
-export function inCategory(item: DashboardListItem, category: Category, userId: string): boolean {
-  const mine = item.createdBy?.id === userId;
-  if (category === "favorites") return item.favorite;
-  if (category === "mine") return mine;
-  if (category === "public") return item.access === "everyone";
-  if (category === "shared") return !mine && item.access === "selected";
-  if (category === "others") return !mine && item.createdBy !== null && item.access === "private";
-  return true;
-}
 
 const NO_EDITOR: EditorContext = {
   people: [],
@@ -63,6 +53,7 @@ export function AnalyticsScreen({
   items,
   view: initialView,
   savedFilter = null,
+  only = null,
   editor,
   canExport,
   actions,
@@ -73,6 +64,8 @@ export function AnalyticsScreen({
   view: DashboardView;
   /** What this person keeps the dashboard narrowed by. */
   savedFilter?: Criteria | null;
+  /** The only component to show: the page a link to a component opens. */
+  only?: string | null;
   /** Null: this person may only look at dashboards. */
   editor: EditorContext | null;
   canExport: boolean;
@@ -95,7 +88,11 @@ export function AnalyticsScreen({
   const [favorite, setFavorite] = useState(stored?.favorite ?? false);
   const [isDefault, setIsDefault] = useState(stored?.isDefault ?? false);
   const name = dashboardTitle(view, t);
-  const canEdit = editor !== null && (stored?.canEdit ?? false);
+  // The others would be lost if a page with one component were stored.
+  const canEdit = editor !== null && (stored?.canEdit ?? false) && only === null;
+  const shown = only === null ? view.components : view.components.filter(({ id }) => id === only);
+  const [starred, setStarred] = useState(stored?.favoriteComponents ?? []);
+  const [linking, setLinking] = useState<string | null>(null);
   const screen = useFullScreen();
   /** The component that goes to paper alone, and the one that goes to another dashboard. */
   const [printing, setPrinting] = useState<string | null>(null);
@@ -158,8 +155,8 @@ export function AnalyticsScreen({
   );
   const loadAll = () =>
     load(
-      view.components.map(({ id }) => id),
-      undefined,
+      shown.map(({ id }) => id),
+      only ?? undefined,
       filters,
     );
   const narrow = (criteria: Criteria | null) => {
@@ -292,7 +289,6 @@ export function AnalyticsScreen({
     );
 
   const listed = items.filter((item) => inCategory(item, category, userId));
-  const folders = [...new Set(listed.map((item) => item.folder))].sort(compareText);
   const others = items.filter((item) => item.canEdit && item.id !== view.id);
   return (
     <section
@@ -301,18 +297,16 @@ export function AnalyticsScreen({
     >
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 print:hidden">
         <div className="group flex flex-wrap items-center gap-3">
-          <select
-            className={controlClass}
-            aria-label={t("dashboards.category")}
-            value={category}
-            onChange={(event) => setCategory(event.target.value as Category)}
-          >
-            {CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {t(`dashboards.categories.${value}`)}
-              </option>
-            ))}
-          </select>
+          <CategorySelect value={category} onChange={setCategory} />
+          {only !== null && (
+            <Link
+              href={dashboardPath(orgSlug, view.id)}
+              aria-label={t("dashboards.records.back")}
+              variant="icon"
+            >
+              <Icons.arrowLeft className="size-4" aria-hidden />
+            </Link>
+          )}
           <Button
             variant="icon"
             aria-pressed={favorite}
@@ -332,42 +326,28 @@ export function AnalyticsScreen({
           >
             <span aria-hidden>{favorite ? "★" : "☆"}</span>
           </Button>
-          <select
-            className={`${controlClass} font-semibold`}
-            aria-label={t("modules.analytics.overviewSelector")}
-            value={listed.some((item) => item.id === view.id) ? view.id : ""}
-            onChange={(event) => router.push(dashboardPath(orgSlug, event.target.value))}
-          >
-            {!listed.some((item) => item.id === view.id) && (
-              <option value="" disabled>
-                {listed.length ? name : t("dashboards.noMatches")}
-              </option>
-            )}
-            {folders.map((folder) => {
-              const options = listed
-                .filter((item) => item.folder === folder)
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.favorite ? "★ " : ""}
-                    {dashboardTitle(item, t)}
-                  </option>
-                ));
-              return folder ? (
-                <optgroup key={folder} label={folder}>
-                  {options}
-                </optgroup>
-              ) : (
-                options
-              );
-            })}
-          </select>
+          <DashboardChooser
+            orgSlug={orgSlug}
+            current={{ id: view.id, name }}
+            items={listed}
+            onFavorite={(item) =>
+              void perform(
+                () => actions.favorite(item.id, !item.favorite),
+                () => {
+                  if (item.id === view.id) setFavorite(!item.favorite);
+                  router.refresh();
+                },
+              )
+            }
+          />
           <span
             role="status"
             aria-label={t("modules.analytics.scopeAllUsers", {
               scope: t(`dashboards.access.${view.access}`),
             })}
-            className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-text-muted"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-text-muted"
           >
+            {view.access === "everyone" && <Icons.globe className="size-3" aria-hidden />}
             {t(`dashboards.access.${view.access}`)}
           </span>
           {canEdit && !screen.on && (
@@ -530,7 +510,7 @@ export function AnalyticsScreen({
       {view.components.length ? (
         <>
           <ComponentGrid
-            components={view.components}
+            components={shown}
             results={results}
             filtering={{
               values: filters,
@@ -573,6 +553,7 @@ export function AnalyticsScreen({
                 : null
             }
             alone={printing}
+            starred={starred}
             entries={(component) => (
               <>
                 {canExport && (
@@ -592,6 +573,9 @@ export function AnalyticsScreen({
                 >
                   {t("dashboards.card.addToHome")}
                 </MenuItem>
+                <MenuItem onAction={() => setLinking(component.id)}>
+                  {t("dashboards.card.link")}
+                </MenuItem>
                 {canEdit && others.length > 0 && (
                   <MenuItem onAction={() => setMoving(component)}>
                     {t("dashboards.card.move")}
@@ -610,6 +594,28 @@ export function AnalyticsScreen({
                     </Menu>
                   </SubmenuTrigger>
                 )}
+                <MenuItem
+                  onAction={() => {
+                    const marked = starred.includes(component.id);
+                    void queue.current.then(() =>
+                      perform(
+                        () => actions.favoriteComponent(view.id, component.id, !marked),
+                        () =>
+                          setStarred((list) =>
+                            marked
+                              ? list.filter((id) => id !== component.id)
+                              : [...list, component.id],
+                          ),
+                      ),
+                    );
+                  }}
+                >
+                  {t(
+                    starred.includes(component.id)
+                      ? "dashboards.card.unfavorite"
+                      : "dashboards.card.favorite",
+                  )}
+                </MenuItem>
               </>
             )}
           />
@@ -627,6 +633,12 @@ export function AnalyticsScreen({
         </div>
       )}
       {forms.dialogs}
+      {linking && (
+        <LinkDialog
+          path={componentPath(orgSlug, view.id, linking)}
+          onClose={() => setLinking(null)}
+        />
+      )}
       {moving && (
         <MoveDialog
           name={componentTitle(moving.title, t)}

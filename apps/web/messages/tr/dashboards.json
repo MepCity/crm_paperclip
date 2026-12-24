@@ -37,7 +37,12 @@
     "last_7_days": "Son 7 gün",
     "last_30_days": "Son 30 gün",
     "last_90_days": "Son 90 gün",
-    "last_365_days": "Son 365 gün"
+    "last_365_days": "Son 365 gün",
+    "last_2_months": "Son 2 ay",
+    "last_4_months": "Son 4 ay",
+    "last_5_months": "Son 5 ay",
+    "last_6_months": "Son 6 ay",
+    "last_12_months": "Son 12 ay"
   },
   "edit": "Panoyu düzenle",
   "clone": "Kopyala",
@@ -46,9 +51,9 @@
   "clearDefault": "Varsayılan pano olmaktan çıkar",
   "delete": "Sil",
   "deleteTitle": "Panoyu sil",
-  "deleteText": "\"{name}\" silinsin mi? Bu işlem geri alınamaz. Kayıtlar silinmez.",
+  "deleteText": "\"{name}\" silinsin mi? 30 gün içinde Kısa Süre Önce Silinen sayfasından geri yüklenebilir. Kayıtlar silinmez.",
   "deleteComponentTitle": "Bileşeni sil",
-  "deleteComponentText": "\"{name}\" bu panodan silinsin mi?",
+  "deleteComponentText": "\"{name}\" bu panodan silinsin mi? 30 gün içinde geri yüklenebilir.",
   "isDefault": "Varsayılan",
   "errors": {
     "conflict": "Bu ad kullanılıyor ya da pano bu sırada değiştirildi. Sayfayı yenileyin veya başka bir ad seçin.",
@@ -84,14 +89,18 @@
     "move": "Başka bir Panoya taşı",
     "download": "İndir",
     "xlsx": "Excel",
-    "csv": "CSV"
+    "csv": "CSV",
+    "link": "Url ekle",
+    "favorite": "Sık Kullanılan olarak Ekle",
+    "unfavorite": "Sık Kullanılanlardan çıkar"
   },
   "unavailable": {
     "line": "Size görünür değil",
     "forbidden": "Bu bileşenin kayıtlarını görme yetkiniz yok.",
     "restricted": "Bu bileşen, göremediğiniz bir alanı kullanıyor.",
     "reportMissing": "Bu bileşenin dayandığı rapor silinmiş veya modülü değişmiş.",
-    "failed": "Bu bileşen yüklenemedi."
+    "failed": "Bu bileşen yüklenemedi.",
+    "notYet": "Henüz yok: bunun için bağlı bir e-posta hesabı gerekir."
   },
   "element": "{name}: {value}",
   "share": "{value} (%{percent})",
@@ -118,7 +127,9 @@
     "quadrant": "Çeyrek Daire",
     "zone": "Bölge",
     "comparator": "Karşılaştırıcı",
-    "stage": "Aşama"
+    "stage": "Aşama",
+    "heatmap": "Isı haritası",
+    "conversion": "Huni"
   },
   "form": {
     "addTitle": "{type} ekle",
@@ -260,7 +271,9 @@
     "stageHint": "Bir aşamaya her giriş ayrı sayılır; geri dönen kayıt yeniden sayılır.",
     "sameMeasures": "İki eksen de aynı sayıyı gösteriyor.",
     "zoneHint": "Bir grup, iki değerinin de ulaştığı bölgede yer alır; en koyu bölge en iyisidir.",
-    "fiscalWeekly": "Haftalık (mali)"
+    "fiscalWeekly": "Haftalık (mali)",
+    "stack": "Çubukları ikinci bir gruplamaya göre böl",
+    "parts": "Parçalar"
   },
   "records": {
     "title": "Kayıtlar",
@@ -360,7 +373,33 @@
     "myUntouchedDeals": "Dokunulmamış Satış Fırsatları",
     "myCallsToday": "Aramalar Bugün",
     "myLeads": "Bana Ait Müşteri Adayları",
-    "myPipelineByStage": "Aşamaya Göre Potansiyel Satışlarım Satış Fırsatları"
+    "myPipelineByStage": "Aşamaya Göre Potansiyel Satışlarım Satış Fırsatları",
+    "convertedToContacts": "KİŞİLER OLARAK DÖNÜŞTÜRÜLDÜ",
+    "customers": "MÜŞTERİLER",
+    "salesFunnel": "SATIŞ HUNİSİ",
+    "campaignsByLeads": "MÜŞTERİ ADAYLARINA GÖRE KAMPANYALAR",
+    "notesCreatedTrend": "Notlar Oluşturuldu",
+    "emailsSentTrend": "E-posta Gönderildi",
+    "emailsBouncedTrend": "Geri Dönen E-posta",
+    "emailsOpenedTrend": "Açılan E-posta",
+    "salesLastSixMonths": "SON 6 AYLIK SATIŞLAR",
+    "monthlyLeadsBySource": "KAYNAĞA GÖRE AYLIK MÜŞTERİ ADAYI OLUŞTURMA",
+    "openAmountByClosing": "KULLANICILARA GÖRE KAPANIŞ TARİHİNE DAYALI AÇIK MİKTAR",
+    "monthlyRevenueByUsers": "KULLANICILARA GÖRE AYLIK KAZANÇ",
+    "stageAmountByUsers": "KULLANICILARA GÖRE AŞAMA AÇISINDAN MİKTAR",
+    "monthlyAccountsByIndustry": "SEKTÖRE GÖRE AYLIK FİRMA OLUŞTURMA",
+    "monthlyAccountsByOwner": "SAHİBE GÖRE AYLIK FİRMA OLUŞTURMA",
+    "untouchedLeads": "DOKUNULMAMIŞ MÜŞTERİ ADAYLARI",
+    "untouchedLeadsByOwner": "SAHİPLERE GÖRE DOKUNULMAMIŞ MÜŞTERİ ADAYLARI",
+    "leadStatusByOwner": "SAHİPLERE GÖRE MÜŞTERİ ADAYI DURUMU",
+    "monthlyLeadsByOwner": "SAHİPLERE GÖRE AYLIK MÜŞTERİ ADAYI OLUŞTURMA",
+    "topDealsWon": "KAZANILAN İLK 10 SATIŞ FIRSATLARI",
+    "openDealsByAmount": "MİKTARA GÖRE AÇIK SATIŞ FIRSATLARI",
+    "biggestLossesYear": "BU YILKİ EN BÜYÜK SATIŞ FIRSATLARI KAYBI",
+    "untouchedDeals": "DOKUNULMAMIŞ SATIŞ FIRSATLARI",
+    "amountByDealSource": "SATIŞ FIRSATI KAYNAĞINA GÖRE MİKTAR",
+    "callPurposeByUsers": "KULLANICILARA GÖRE ARAMA AMACI",
+    "checkInsThisYear": "BU YILKİ GİRİŞLER"
   },
   "anomalyText": {
     "high": "{text}. Olağan dışı yüksek, beklenen {low} ile {high} arası",
@@ -400,6 +439,17 @@
       "advanced": "Gelişmiş merdiven",
       "table": "Tablosal",
       "stacked": "Yığılmış çubuklar"
+    },
+    "conversion": {
+      "standard": "Standart",
+      "compact": "Kompakt",
+      "segment": "Segment",
+      "classic": "Klasik",
+      "path": "Yol"
+    },
+    "target": {
+      "dial": "Gösterge",
+      "bar": "Çubuk"
     }
   },
   "filter": {
@@ -505,7 +555,11 @@
   "gallery": {
     "open": "Galeriden seç",
     "title": "Analytics Galerisi",
-    "kinds": "Galeri bölümleri"
+    "kinds": "Galeri bölümleri",
+    "sample": "Örnek sayılar",
+    "add": "{name} bileşenini ekle",
+    "person": "Kişi {count}",
+    "item": "Örnek {count}"
   },
   "addedToHome": "\"{name}\" giriş sayfanıza eklendi.",
   "settings": "Yeniden adlandır ve paylaş",
@@ -517,5 +571,86 @@
     "activity-stats": "Aktivite İstatistikleri",
     "sales-trend": "Satış Eğilimi",
     "sales-followup-trend": "Satış İzleme Eğilimi"
+  },
+  "search": "Ara",
+  "isFavorite": "Sık kullanılan",
+  "percent": "%{value}",
+  "goal": "Hedef: {value}",
+  "wholeOrganization": "Tüm Kuruluş",
+  "achieved": "Ulaşıldı",
+  "negativeParts": "Eksi değerler parça olarak çizilmez; toplamlar onları da içerir.",
+  "comparedWith": {
+    "day": "* Dün ile karşılaştırıldı",
+    "week": "* Geçen hafta ile karşılaştırıldı",
+    "month": "* Geçen ay ile karşılaştırıldı",
+    "quarter": "* Geçen çeyrek ile karşılaştırıldı",
+    "year": "* Geçen yıl ile karşılaştırıldı",
+    "period": "* Önceki dönem ile karşılaştırıldı"
+  },
+  "conversion": {
+    "rate": "Dönüştürme Oranı",
+    "rateOf": "Dönüştürme Oranı: {value}",
+    "drop": "Düşüş: {count} ({percent})",
+    "dropRate": "Genel Düşüş Oranı: {value}",
+    "stage": "{count}. Aşama",
+    "stageName": "Aşama {count} adı",
+    "convertedTo": "olarak dönüştürüldü",
+    "including": "içerir",
+    "chooseModule": "İlgili modülü seç",
+    "hint": "Yalnızca {count}. aşamaya da ulaşan kayıtları sayar.",
+    "addStage": "Aşama Ekle",
+    "removeStage": "{count}. aşamayı kaldır",
+    "classify": "Sınıflandırma Ölçütü"
+  },
+  "link": {
+    "hint": "Bu kuruluşun panoyu görebilen üyeleri bileşeni bu adresle açar.",
+    "address": "Adres",
+    "copy": "Kopyala",
+    "copied": "Adres kopyalandı.",
+    "failed": "Adres kopyalanamadı. Seçip kendiniz kopyalayın."
+  },
+  "manage": {
+    "title": "Panoları Yönet",
+    "back": "Panoları Yönet sayfasına dön",
+    "layout": "Görünüm",
+    "list": "Liste Görünümü",
+    "grid": "Kılavuz Görünümü",
+    "actions": "İşlemler: {name}",
+    "rename": "İsim Değiştir",
+    "renameTitle": "Panonun ismini değiştir",
+    "lastChange": "Son Düzenleme",
+    "columns": {
+      "name": "Pano Adı",
+      "description": "Açıklama",
+      "createdBy": "Oluşturan",
+      "createdAt": "Oluşturma Zamanı",
+      "updatedBy": "Düzenleyen",
+      "updatedAt": "Düzenleme Tarihi",
+      "viewedAt": "Son Erişim Tarihi"
+    }
+  },
+  "trash": {
+    "title": "Kısa Süre Önce Silinen",
+    "hint": "Çöp kutusunda {count} günden fazla kalan öğeler otomatik olarak silinecektir.",
+    "dashboards": "Panolar",
+    "components": "Bileşenler",
+    "noDashboards": "Pano bulunamadı",
+    "noComponents": "Bileşen bulunamadı",
+    "restore": "Geri Yükle",
+    "purge": "Kalıcı Olarak Sil",
+    "purgeText": "\"{name}\" kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+    "nameTaken": "Bu adı artık başka bir pano kullanıyor. Önce onun ismini değiştirin.",
+    "noRoom": "Panoda bu bileşene yer yok ya da kullandığı bir alan silinmiş.",
+    "columns": {
+      "dashboard": "Pano",
+      "description": "Açıklama",
+      "count": "Bileşen Sayısı",
+      "sharedWith": "Neyle Paylaşıldığı",
+      "component": "Bileşen",
+      "type": "Bileşen Tipi",
+      "relatedDashboard": "İlişkili Pano",
+      "deletedBy": "Silen",
+      "daysLeft": "Kalan Gün Sayısı"
+    }
   }
 }

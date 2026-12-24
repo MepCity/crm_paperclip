@@ -39,6 +39,7 @@ import {
 import { CohortFields } from "./cohort-fields";
 import { ComparatorFields, newComparison } from "./comparator-fields";
 import { ComponentView } from "./component-view";
+import { ConversionFields, isConversionReady, newConversion } from "./conversion-fields";
 import {
   CriteriaPart,
   FilterFieldsChoice,
@@ -53,7 +54,8 @@ import { CategoryFields, PlaneFields } from "./plane-fields";
 import type { ComponentResult, DashboardActions, ReportSourceOption, ShareSubjects } from "./port";
 import { StageFields } from "./stage-fields";
 
-export const CHART_TYPES = REPORT_CHART_TYPES;
+export const CHART_TYPES = [...REPORT_CHART_TYPES, "heatmap"] as const;
+const canStack = (type: DashboardComponentType) => type === "column" || type === "bar";
 const PREVIEW_DELAY = 400;
 const newId = () => crypto.randomUUID();
 
@@ -72,7 +74,10 @@ function freshParts(
     dateField: CREATED,
     // The date everything has is a start for finding unusual periods.
     grouping: dated ? { field: CREATED, direction: "asc", unit: "month" } : null,
-    breakdown: undefined,
+    breakdown: type === "heatmap" ? { field: "", direction: "asc" } : undefined,
+    conversion: type === "conversion" ? newConversion() : undefined,
+    related: undefined,
+    pending: undefined,
     second: plane ? { function: "count" } : undefined,
     size: plane && style === "advanced" ? { function: "count" } : undefined,
     borders: undefined,
@@ -101,7 +106,8 @@ export function newComponent(
   type: DashboardComponentType,
   style: DashboardStyle | undefined = stylesOf(type)[0],
 ): DashboardComponent {
-  const wide = type === "cohort" || type === "comparator" || type === "stage";
+  const wide =
+    type === "cohort" || type === "comparator" || type === "stage" || type === "conversion";
   return patched(
     {
       id: newId(),
@@ -249,7 +255,7 @@ export function ComponentDialog({
   /** Who a comparator can put side by side. */
   people: ShareSubjects["users"];
   roles: ShareSubjects["roles"];
-  actions: Pick<DashboardActions, "fields" | "preview">;
+  actions: Pick<DashboardActions, "fields" | "links" | "preview">;
   onDone(component: DashboardComponent): void;
   onCancel(): void;
 }) {
@@ -287,6 +293,7 @@ export function ComponentDialog({
   const monitor = type === "monitor";
   const comparator = type === "comparator";
   const stage = type === "stage";
+  const conversion = type === "conversion";
   const plane = type === "quadrant" || type === "zone";
   /** One module and one measure, as most kinds have. */
   const simple = !monitor && !comparator;
@@ -303,7 +310,21 @@ export function ComponentDialog({
   const { labelOf, find, byLabel, options } = useFieldChoices(module, fields);
 
   const chooseModule = (next: string, reportId: string | null = null) => {
-    update({ module: next, reportId, ...freshParts(type, draft.style, next) });
+    const { conversion: made, breakdown: columns, ...fresh } = freshParts(type, draft.style, next);
+    update({
+      module: next,
+      reportId,
+      ...fresh,
+      breakdown: breakdown && { field: "", direction: "asc" },
+      // Names somebody wrote stay; the way through the modules starts elsewhere now.
+      conversion: made && {
+        first: draft.conversion?.first ?? "",
+        stages: made.stages.map((item, at) => ({
+          ...item,
+          name: draft.conversion?.stages[at]?.name ?? "",
+        })),
+      },
+    });
     setPending(new Set());
     if (stage) setDated(false);
   };
@@ -335,7 +356,12 @@ export function ComponentDialog({
     [draft.criteria, against?.criteria ?? null, ...metrics.map((item) => item.criteria)].every(
       (item) => usable(item),
     ) &&
-    (single || stage || find(grouping?.field) !== undefined) &&
+    (single || stage || (conversion && !grouping) || find(grouping?.field) !== undefined) &&
+    (!draft.conversion || isConversionReady(draft.conversion)) &&
+    (type === "cohort" ||
+      !breakdown ||
+      (find(breakdown.field) !== undefined &&
+        (breakdown.field !== grouping?.field || breakdown.unit !== grouping?.unit))) &&
     // The same grouping or number twice says nothing.
     (type !== "cohort" ||
       (elapsed
@@ -383,7 +409,7 @@ export function ComponentDialog({
     ...draft,
     title: draft.title.trim() || (complete && !monitor ? autoTitle().slice(0, 255) : ""),
     grouping: single ? null : grouping,
-    compare: type === "kpi" && draft.compare,
+    compare: (type === "kpi" || type === "table") && draft.compare,
     limit: single || typeof limit !== "number" ? null : limit,
     target: type === "target" && typeof target === "number" ? target : null,
     ...(draft.categories
@@ -434,6 +460,30 @@ export function ComponentDialog({
       }}
     />
   );
+  const periodRow = type !== "anomaly" &&
+    !stage &&
+    comparison?.by !== "time" &&
+    comparison?.by !== "custom" && (
+      <FormRow label={t("dashboards.period")}>
+        <PeriodSelect
+          label={t("dashboards.period")}
+          emptyLabel={t("dashboards.noPeriod")}
+          value={draft.period}
+          onChange={(period) => update({ period })}
+        />
+        {simple && (
+          <select
+            className={controlClass}
+            aria-label={t("dashboards.form.dateField")}
+            disabled={!fields.length}
+            value={draft.dateField}
+            onChange={(event) => update({ dateField: event.target.value })}
+          >
+            {options(byLabel((field) => isReportDate(field)))}
+          </select>
+        )}
+      </FormRow>
+    );
   /** Names of the measures by their place, for shortened numbers. */
   const slotLabel = ({ slot, measure: shown }: MeasureSlot) =>
     comparator
@@ -596,7 +646,50 @@ export function ComponentDialog({
                 </p>
               </>
             )}
-            {simple && !stage && !plane && !elapsed && type !== "anomaly" && (
+            {conversion && (
+              <ConversionFields
+                {...part}
+                // Another module leads elsewhere.
+                key={`conversion ${module}`}
+                actions={actions}
+              >
+                {periodRow}
+                {conditions}
+              </ConversionFields>
+            )}
+            {conversion && module && (
+              <>
+                <FormRow label="">
+                  <Checkbox
+                    label={t("dashboards.conversion.classify")}
+                    isSelected={grouping !== null}
+                    onChange={(on) =>
+                      update({
+                        grouping: on ? { field: "", direction: "asc" } : null,
+                        categories: undefined,
+                      })
+                    }
+                  />
+                </FormRow>
+                {grouping && (
+                  <>
+                    <GroupingFields
+                      module={module}
+                      fields={fields}
+                      grouping={grouping}
+                      onChange={(next) =>
+                        update({
+                          grouping: next,
+                          ...(next.field === grouping.field ? {} : { categories: undefined }),
+                        })
+                      }
+                    />
+                    <CategoryFields {...part} key={`category ${grouping.field}`} />
+                  </>
+                )}
+              </>
+            )}
+            {simple && !stage && !conversion && !plane && !elapsed && type !== "anomaly" && (
               <MeasureFields
                 module={module}
                 fields={fields}
@@ -606,23 +699,36 @@ export function ComponentDialog({
             )}
             {(isChart || breakdown) && (
               <GroupingFields
-                {...(breakdown ? { label: t("dashboards.form.rows") } : {})}
+                {...(breakdown && !canStack(type) ? { label: t("dashboards.form.rows") } : {})}
                 module={module}
                 fields={fields}
                 grouping={grouping}
                 onChange={(next) => update({ grouping: next })}
               />
             )}
+            {canStack(type) && (
+              <FormRow label="">
+                <Checkbox
+                  label={t("dashboards.form.stack")}
+                  isSelected={breakdown !== undefined}
+                  onChange={(on) =>
+                    update({ breakdown: on ? { field: "", direction: "asc" } : undefined })
+                  }
+                />
+              </FormRow>
+            )}
             {breakdown && (
               <>
                 <GroupingFields
-                  label={t("dashboards.form.columns")}
+                  label={t(canStack(type) ? "dashboards.form.parts" : "dashboards.form.columns")}
                   module={module}
                   fields={fields}
                   grouping={breakdown}
                   onChange={(next) => update({ breakdown: next })}
                 />
-                <p className="text-sm text-text-muted">{t("dashboards.form.cohortHint")}</p>
+                {type === "cohort" && (
+                  <p className="text-sm text-text-muted">{t("dashboards.form.cohortHint")}</p>
+                )}
               </>
             )}
             {(isChart || breakdown || initial.limit !== null) && !single && (
@@ -645,31 +751,8 @@ export function ComponentDialog({
                 />
               </FormRow>
             )}
-            {type !== "anomaly" &&
-              !stage &&
-              comparison?.by !== "time" &&
-              comparison?.by !== "custom" && (
-                <FormRow label={t("dashboards.period")}>
-                  <PeriodSelect
-                    label={t("dashboards.period")}
-                    emptyLabel={t("dashboards.noPeriod")}
-                    value={draft.period}
-                    onChange={(period) => update({ period })}
-                  />
-                  {simple && (
-                    <select
-                      className={controlClass}
-                      aria-label={t("dashboards.form.dateField")}
-                      disabled={!fields.length}
-                      value={draft.dateField}
-                      onChange={(event) => update({ dateField: event.target.value })}
-                    >
-                      {options(byLabel((field) => isReportDate(field)))}
-                    </select>
-                  )}
-                </FormRow>
-              )}
-            {type === "kpi" && (
+            {!conversion && periodRow}
+            {(type === "kpi" || type === "table") && (
               <FormRow label="">
                 <Checkbox
                   label={t("dashboards.form.compare")}
@@ -678,7 +761,7 @@ export function ComponentDialog({
                 />
               </FormRow>
             )}
-            {!elapsed && conditions}
+            {!elapsed && !conversion && conditions}
             {slots.length > 0 && (
               <ShortNumberFields
                 short={short}
@@ -702,7 +785,18 @@ export function ComponentDialog({
                 className={`${controlClass} mb-4 block`}
                 aria-label={t("modules.observedFlows.chartType")}
                 value={type}
-                onChange={(event) => update({ type: event.target.value as DashboardComponentType })}
+                onChange={(event) => {
+                  const next = event.target.value as DashboardComponentType;
+                  update({
+                    type: next,
+                    breakdown:
+                      next === "heatmap"
+                        ? (breakdown ?? { field: "", direction: "asc" })
+                        : canStack(next)
+                          ? breakdown
+                          : undefined,
+                  });
+                }}
               >
                 {CHART_TYPES.map((name) => (
                   <option key={name} value={name}>

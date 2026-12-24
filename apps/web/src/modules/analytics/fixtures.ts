@@ -98,7 +98,10 @@ export function setup() {
     if (result.state !== "ready") throw new Error(JSON.stringify(result));
     return result;
   };
-  return { ctx, writer, service, options, lead, deal, edit, run, ready };
+  /** Lets the reader see a record made here, or no longer. */
+  const show = (id: string) => void readable.add(id);
+  const hide = (id: string) => void readable.delete(id);
+  return { ctx, show, hide, writer, service, options, lead, deal, edit, run, ready };
 }
 /** The same service as a person sees it whose profile hides one field. */
 export function without(service: ReportSource, hidden: string): ReportSource {

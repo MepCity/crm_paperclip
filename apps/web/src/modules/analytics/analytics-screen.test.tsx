@@ -169,7 +169,11 @@ describe("dashboards", () => {
       const run = await runDashboard("org", id, undefined);
       if (!run.ok) throw new Error(run.error.code);
       expect(run.value.results).toHaveLength(view.components.length);
-      expect(run.value.results.filter((result) => result.state === "unavailable")).toEqual([]);
+      // Only what needs a mailbox has no number.
+      const missing = run.value.results.filter((result) => result.state === "unavailable");
+      expect(missing.map(({ id }) => id)).toEqual(
+        view.components.filter(({ pending }) => pending).map((item) => item.id),
+      );
       // Every component passes the checks of one made by hand.
       const { toInput } = await import("./stored");
       const input = toInput(view);
@@ -185,12 +189,14 @@ describe("dashboards", () => {
 
   it("lists the ready-made dashboards in one order, in the language of whoever looks", async () => {
     await open("sales-trend", "tr");
-    const chooser = screen.getByRole("combobox", { name: "Genel bakış seçici" });
-    expect(
-      within(chooser)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual([
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Genel bakış seçici: Satış Eğilimi" }));
+    const chooser = within(await screen.findByRole("dialog", { name: "Genel bakış seçici" }));
+    const offered = () =>
+      within(chooser.getByRole("list"))
+        .getAllByRole("listitem")
+        .map((item) => within(item).getAllByRole("button")[0]?.textContent);
+    expect(offered()).toEqual([
       "Kuruluşa Genel Bakış",
       "Müşteri Adayı Analitikleri",
       "Satış Fırsatı İçgörüleri",
@@ -199,6 +205,10 @@ describe("dashboards", () => {
       "Satış Eğilimi",
       "Satış İzleme Eğilimi",
     ]);
+    await user.type(chooser.getByRole("textbox", { name: "Ara" }), "eğilim");
+    expect(offered()).toEqual(["Satış Eğilimi", "Satış İzleme Eğilimi"]);
+    await user.click(chooser.getByRole("button", { name: "Satış İzleme Eğilimi" }));
+    expect(push).toHaveBeenCalledWith("/crm/org/tab/Dashboards/sales-followup-trend");
     expect(screen.getByRole("region", { name: "Kişiler Oluşturuldu" })).toBeTruthy();
   });
 
@@ -668,8 +678,12 @@ describe("dashboards", () => {
         { idempotencyKey: crypto.randomUUID() },
       );
     await open(row.id);
-    const groups = [...document.querySelectorAll("optgroup")].map((group) => group.label);
-    expect(groups).toEqual(["Cem", "Çınar", "Ilgaz", "İbrahim"]);
+    const chooser = userEvent.setup();
+    await chooser.click(screen.getByRole("button", { name: /^Overview selector/ }));
+    const groups = within(await screen.findByRole("dialog", { name: "Overview selector" }))
+      .getAllByRole("list")
+      .map((list) => list.getAttribute("aria-label"));
+    expect(groups).toEqual(["Manage Dashboards", "Cem", "Çınar", "Ilgaz", "İbrahim"]);
 
     const { reportBuilderActions } = await import("@/lib/definitions/bound-actions");
     const { reportSources } = await import("@/lib/dashboards/dashboards");

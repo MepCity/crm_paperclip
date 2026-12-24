@@ -1,11 +1,13 @@
 import type {
   Dashboard,
   DashboardComponent,
+  DashboardComponentType,
   DashboardInput,
   DashboardPeriod,
   DayRange,
 } from "@crm/core/dashboards";
 import type { DefinitionResult, ReportDateUnit } from "@crm/core/definitions";
+import type { ReportRelationOption } from "@crm/core/definitions/report-relations";
 import type { Criteria, FieldDefinition, FieldValue } from "@crm/core/records";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import type {
@@ -83,6 +85,12 @@ export interface ComparedLine {
   /** The line needs records or fields this person may not see. */
   hidden: boolean;
 }
+export interface ConversionRow {
+  key: string | null;
+  value: FieldValue;
+  /** Records that reached each stage, the first one included. */
+  counts: readonly number[];
+}
 export type ComponentResult =
   | (Computed & {
       state: "ready";
@@ -108,6 +116,8 @@ export type ComponentResult =
       /** What an anomaly detector expected, one per point. */
       bands?: readonly (ExpectedBand | null)[];
       previous: { range: DayRange; amount: number | null; count: number } | null;
+      /** Of a table that is compared: the same groups in the period before, one per point. */
+      before?: readonly (number | null)[];
     })
   | (Computed & {
       state: "cohort";
@@ -148,6 +158,16 @@ export type ComponentResult =
       lines: readonly ComparedLine[];
     })
   | (Computed & {
+      state: "conversion";
+      module: string;
+      grouping: ReportGrouping | null;
+      /** Names of the stages. */
+      stages: readonly string[];
+      /** Per value of the classification; without one a single line. */
+      rows: readonly ConversionRow[];
+      totals: readonly number[];
+    })
+  | (Computed & {
       state: "stage";
       module: string;
       field: FieldDefinition;
@@ -156,11 +176,15 @@ export type ComponentResult =
   | {
       id: string;
       state: "unavailable";
-      /** `restricted`: it needs a field this person may not see. */
-      reason: "forbidden" | "restricted" | "reportMissing" | "failed";
+      /**
+       * `restricted`: it needs a field this person may not see. `notYet`: this CRM does not record
+       * what it counts.
+       */
+      reason: "forbidden" | "restricted" | "reportMissing" | "notYet" | "failed";
     };
 export type CohortResult = Extract<ComponentResult, { state: "cohort" }>;
 export type ComparatorResult = Extract<ComponentResult, { state: "comparator" }>;
+export type ConversionResult = Extract<ComponentResult, { state: "conversion" }>;
 export type StageResult = Extract<ComponentResult, { state: "stage" }>;
 export type ReadyResult = Extract<ComponentResult, { state: "ready" }>;
 
@@ -178,9 +202,18 @@ export interface DashboardListItem {
   name: string;
   folder: string;
   access: DashboardScope;
-  /** Null: the ready-made dashboard. */
+  description: string;
+  /** Null: a ready-made dashboard. */
   createdBy: { id: string; name: string } | null;
+  createdAt: string | null;
+  /** Null: nobody has changed it. */
+  updatedBy: { id: string; name: string } | null;
+  updatedAt: string | null;
+  /** When this person opened it last. */
+  viewedAt: string | null;
   favorite: boolean;
+  /** Components of it this person marked. */
+  favoriteComponents: readonly string[];
   isDefault: boolean;
   canEdit: boolean;
 }
@@ -226,6 +259,26 @@ export interface ReportSourceOption {
   module: string;
 }
 
+/** What was deleted, as the page that lists it needs it. */
+export interface TrashList {
+  dashboards: readonly {
+    id: string;
+    name: string;
+    description: string;
+    components: number;
+    access: DashboardScope;
+    deletedBy: string | null;
+    daysLeft: number;
+  }[];
+  components: readonly {
+    id: string;
+    title: string;
+    type: DashboardComponentType;
+    dashboard: { id: string; name: string };
+    deletedBy: string | null;
+    daysLeft: number;
+  }[];
+}
 export interface DashboardActions {
   /** Undefined `period`: the one stored with the dashboard. */
   run(
@@ -258,12 +311,25 @@ export interface DashboardActions {
   fields(
     module: string,
   ): Promise<DefinitionResult<{ fields: readonly FieldDefinition[]; users: readonly ValueUser[] }>>;
+  /** Modules one lookup away from this one, for the stages of a funnel. */
+  links(module: string): Promise<DefinitionResult<readonly ReportRelationOption[]>>;
   save(
     input: DashboardInput,
     options: { idempotencyKey: string } | { id: string; expectedRevision: number },
   ): Promise<DefinitionResult<Dashboard>>;
   remove(id: string): Promise<DefinitionResult<null>>;
   clone(id: string, name: string): Promise<DefinitionResult<Dashboard>>;
+  rename(id: string, name: string): Promise<DefinitionResult<null>>;
+  /** Takes a deleted dashboard or component back; it is found under the id of the trash. */
+  restore(id: string): Promise<DefinitionResult<null>>;
+  restoreComponent(id: string): Promise<DefinitionResult<null>>;
+  purge(id: string): Promise<DefinitionResult<null>>;
+  purgeComponent(id: string): Promise<DefinitionResult<null>>;
+  favoriteComponent(
+    id: string,
+    componentId: string,
+    favorite: boolean,
+  ): Promise<DefinitionResult<null>>;
   wideFilterFields(id: string): Promise<DefinitionResult<WideFilterOffer>>;
   /** Keeps what this person narrows the dashboard by; null forgets it. */
   saveWideFilter(id: string, criteria: Criteria | null): Promise<DefinitionResult<null>>;

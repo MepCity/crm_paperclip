@@ -23,6 +23,7 @@ export function ComponentGrid({
   editing,
   entries,
   alone,
+  starred = [],
 }: {
   components: readonly DashboardComponent[];
   results: Readonly<Record<string, ComponentResult>>;
@@ -36,6 +37,8 @@ export function ComponentGrid({
   entries?(component: DashboardComponent): ReactNode;
   /** The only component on paper. */
   alone?: string | null;
+  /** Components this person marked as favorites. */
+  starred?: readonly string[];
 }) {
   const t = useUiTranslations();
   return (
@@ -48,6 +51,11 @@ export function ComponentGrid({
       alone={alone ?? null}
       tools={(component, title) => (
         <>
+          {starred.includes(component.id) && (
+            <span role="img" aria-label={t("dashboards.isFavorite")} className="text-primary">
+              ★
+            </span>
+          )}
           {wide?.unfiltered.includes(component.id) && (
             <span
               role="img"

@@ -38,6 +38,20 @@ export const dashboardTitle = (item: { id: string; name: string }, t: Translate)
 export const componentTitle = (title: string, t: Translate) =>
   READY_TITLES.has(title) ? t(`dashboards.readyMade.${title}` as MessageKey) : title;
 
+/** Names of the stages of a funnel through the same texts as titles. */
+export const namedStages = (
+  { conversion }: Pick<DashboardComponent, "conversion">,
+  nameOf: (name: string) => string,
+): Pick<DashboardComponent, "conversion"> =>
+  conversion
+    ? {
+        conversion: {
+          first: nameOf(conversion.first),
+          stages: conversion.stages.map((stage) => ({ ...stage, name: nameOf(stage.name) })),
+        },
+      }
+    : {};
+
 export const dayRange = ({ from, to }: DayRange, t: Translate, format: FormatOptions) =>
   from === to
     ? formatDate(from, format)
@@ -184,15 +198,17 @@ export function comparedName(
 }
 
 /** One digit is enough to compare two periods; null when there is nothing to compare with. */
-export function changePercent(result: ReadyResult): number | null {
-  const before = result.previous?.amount;
-  if (!before || result.amount === null) return null;
-  return Math.round(((result.amount - before) / Math.abs(before)) * 1000) / 10;
+export function changeOf(now: number | null, before: number | null | undefined): number | null {
+  if (!before || now === null) return null;
+  return Math.round(((now - before) / Math.abs(before)) * 1000) / 10;
 }
+export const changePercent = (result: ReadyResult) =>
+  changeOf(result.amount, result.previous?.amount);
 
 /** Why a component has nothing to draw. */
 export const isEmptyResult = (component: DashboardComponent, result: ComponentResult) =>
   (result.state === "cohort" && result.rows.length === 0) ||
+  (result.state === "conversion" && result.totals[0] === 0) ||
   (result.state === "stage" && result.summary.rows.every((row) => row.total === 0)) ||
   (result.state === "ready" &&
     // A number that is not compared with another period says 0.

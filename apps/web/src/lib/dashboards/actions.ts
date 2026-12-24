@@ -9,14 +9,16 @@ import type {
   DashboardPeriod,
 } from "@crm/core/dashboards";
 import type { DefinitionResult } from "@crm/core/definitions";
+import type { ReportRelationOption } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
 import type { Criteria } from "@crm/core/records";
 import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
+import { reportRelations } from "@/lib/definitions/reports";
 import { getHomePages } from "@/lib/home-pages";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
-import { componentTitle } from "@/modules/analytics/labels";
+import { componentTitle, namedStages } from "@/modules/analytics/labels";
 import type { ComponentFilters, DashboardRun, WideFilterOffer } from "@/modules/analytics/port";
 import { toInput } from "@/modules/analytics/stored";
 import {
@@ -152,6 +154,27 @@ export async function dashboardFields(orgSlug: string, module: string) {
   );
 }
 
+/** Modules one lookup away, as far as this person may open them. */
+export async function dashboardLinks(
+  orgSlug: string,
+  module: string,
+): Promise<DefinitionResult<readonly ReportRelationOption[]>> {
+  return act(
+    orgSlug,
+    (ctx) =>
+      requireActionPermission(ctx, {
+        allOf: [
+          { feature: "analytics", action: "manage" },
+          { module: typeof module === "string" ? module : "", action: "view" },
+        ],
+      }),
+    async (ctx) => ({
+      ok: true,
+      value: (await reportRelations(ctx, module)).filter(({ type }) => type !== "subform"),
+    }),
+  );
+}
+
 /** Only the fields the author chose, and of those only what this person may see. */
 export async function dashboardFilterFields(orgSlug: string, id: string, componentId: string) {
   return act(
@@ -231,6 +254,8 @@ async function change(
   id: string,
   input: DashboardInput,
   expectedRevision: number,
+  /** A component that went to another dashboard, so that it is not listed as deleted. */
+  moved?: string,
 ): Promise<DefinitionResult<Dashboard>> {
   const port = await dashboardPort();
   const stored = await port.get(ctx, id);
@@ -246,7 +271,7 @@ async function change(
       ...(filter && !shown.filter && !input.filter ? { filter } : {}),
       ...(hidden.length ? { components: [...input.components, ...hidden] } : {}),
     },
-    { expectedRevision },
+    { expectedRevision, ...(moved ? { moved } : {}) },
   );
   return saved.ok ? { ok: true, value: await openComponents(ctx, saved.value) } : saved;
 }
@@ -284,6 +309,7 @@ export async function moveComponent(
         id,
         toInput({ ...from, components: from.components.filter((item) => item !== component) }),
         from.revision,
+        componentId,
       );
     },
   );
@@ -351,6 +377,7 @@ export async function cloneDashboard(
           ...row,
           title: componentTitle(row.title, t),
         })),
+        ...namedStages(component, (name) => componentTitle(name, t)),
       }));
       const { description, folder, period, filter } = source;
       // "Name (copy)", then "Name (copy) 2", … until one is free.
@@ -373,6 +400,62 @@ export async function cloneDashboard(
         if (result.ok || result.error.code !== "conflict" || count >= 20) return result;
       }
     },
+  );
+}
+
+export async function renameDashboard(
+  orgSlug: string,
+  id: string,
+  name: string,
+): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
+    async (ctx) => {
+      const found = await findDashboard(ctx, id);
+      if (!found) return failed("not_found");
+      const saved = await change(ctx, id, { ...toInput(found), name }, found.revision);
+      return saved.ok ? { ok: true, value: null } : saved;
+    },
+  );
+}
+
+/** One step with something deleted; the port decides who may take it. */
+const withTrash = (
+  orgSlug: string,
+  work: (
+    port: Awaited<ReturnType<typeof dashboardPort>>,
+    ctx: OrgContext,
+  ) => Promise<DefinitionResult<null>>,
+) =>
+  act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
+    async (ctx) => work(await dashboardPort(), ctx),
+  );
+export async function restoreDashboard(orgSlug: string, id: string) {
+  return withTrash(orgSlug, (port, ctx) => port.restore(ctx, id));
+}
+export async function restoreComponent(orgSlug: string, id: string) {
+  return withTrash(orgSlug, (port, ctx) => port.restoreComponent(ctx, id));
+}
+export async function purgeDashboard(orgSlug: string, id: string) {
+  return withTrash(orgSlug, (port, ctx) => port.purge(ctx, id));
+}
+export async function purgeComponent(orgSlug: string, id: string) {
+  return withTrash(orgSlug, (port, ctx) => port.purgeComponent(ctx, id));
+}
+
+export async function favoriteComponent(
+  orgSlug: string,
+  id: string,
+  componentId: string,
+  favorite: boolean,
+): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
+    async (ctx) => (await dashboardPort()).setFavoriteComponent(ctx, id, componentId, favorite),
   );
 }
 

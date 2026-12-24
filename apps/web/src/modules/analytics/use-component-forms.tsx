@@ -10,12 +10,12 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
-import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { ComponentDialog, copyComponent, newComponent, SourceDialog } from "./component-dialog";
-import { componentTitle, styleLabel, type Translate } from "./labels";
+import { GalleryDialog } from "./gallery-dialog";
+import { componentTitle, namedStages, styleLabel, type Translate } from "./labels";
 import type { DashboardActions, ReportSourceOption, ShareSubjects } from "./port";
-import { GALLERY, ORG_OVERVIEW_ID, type ReadyDashboardId } from "./ready-made";
+import { ORG_OVERVIEW_ID, type ReadyDashboardId } from "./ready-made";
 
 /** Kinds of components on offer. */
 export function ComponentPalette({
@@ -32,7 +32,7 @@ export function ComponentPalette({
     { label: t("modules.observedFlows.comparator"), icon: Icons.users, type: "comparator" },
     { label: t("modules.observedFlows.anomalyDetector"), icon: Icons.sparkles, type: "anomaly" },
     { label: t("modules.observedFlows.targetMeter"), icon: Icons.target, type: "target" },
-    { label: t("modules.observedFlows.funnel"), icon: Icons.filter, type: "funnel" },
+    { label: t("modules.observedFlows.funnel"), icon: Icons.filter, type: "conversion" },
     { label: t("modules.observedFlows.cohort"), icon: Icons.calendar, type: "cohort" },
     { label: t("modules.observedFlows.quadrant"), icon: Icons.columns, type: "quadrant" },
     { label: t("modules.observedFlows.zone"), icon: Icons.target, type: "zone" },
@@ -69,8 +69,18 @@ const keepingTitle = (
   changed: DashboardComponent,
   before: DashboardComponent,
   t: Translate,
-): DashboardComponent =>
-  changed.title === componentTitle(before.title, t) ? { ...changed, title: before.title } : changed;
+): DashboardComponent => ({
+  ...changed,
+  ...(changed.title === componentTitle(before.title, t) ? { title: before.title } : {}),
+  ...namedStages(
+    changed,
+    (name) =>
+      [
+        before.conversion?.first,
+        ...(before.conversion?.stages ?? []).map((item) => item.name),
+      ].find((stored) => stored !== undefined && componentTitle(stored, t) === name) ?? name,
+  ),
+});
 
 type Step =
   | { step: "palette" }
@@ -112,10 +122,6 @@ export function useComponentForms({
   const chart = (fromReport: boolean) =>
     setState({ step: "form", component: newComponent("column"), isNew: true, fromReport });
   const openGallery = () => setState({ step: "gallery", section: ORG_OVERVIEW_ID });
-  const offered = (section: ReadyDashboardId) =>
-    (GALLERY.find(({ id }) => id === section)?.components ?? []).filter(({ module, rows }) =>
-      [module, ...rows.map((row) => row.module)].every((name) => modules.includes(name)),
-    );
   const full = components.length >= MAX_DASHBOARD_COMPONENTS;
   return {
     full,
@@ -125,7 +131,11 @@ export function useComponentForms({
     onEdit: (component: DashboardComponent) =>
       setState({
         step: "form",
-        component: { ...component, title: componentTitle(component.title, t) },
+        component: {
+          ...component,
+          title: componentTitle(component.title, t),
+          ...namedStages(component, (name) => componentTitle(name, t)),
+        },
         isNew: false,
       }),
     onClone: (component: DashboardComponent) => {
@@ -197,58 +207,16 @@ export function useComponentForms({
           </TopAlignedModal>
         )}
         {state?.step === "gallery" && (
-          <TopAlignedModal
-            isOpen
-            aria-labelledby={titleId}
-            onOpenChange={(open) => !open && close()}
-            panelStyle={{ width: "min(960px, 95vw)", maxHeight: "95dvh", overflow: "auto" }}
-          >
-            <div className="space-y-5 p-8">
-              <header className="flex items-center justify-between">
-                <h2 id={titleId} className="text-xl font-semibold">
-                  {t("dashboards.gallery.title")}
-                </h2>
-                <Button variant="icon" aria-label={t("common.actions.close")} onPress={close}>
-                  <Icons.close className="size-5" aria-hidden />
-                </Button>
-              </header>
-              <div className="grid gap-5 sm:grid-cols-[13rem_1fr]">
-                <nav aria-label={t("dashboards.gallery.kinds")} className="flex flex-col gap-1">
-                  {GALLERY.map(({ id }) => (
-                    <Button
-                      key={id}
-                      variant={id === state.section ? "primary" : "ghost"}
-                      className="w-full justify-start"
-                      aria-pressed={id === state.section}
-                      onPress={() => setState({ step: "gallery", section: id })}
-                    >
-                      {t(`dashboards.readyNames.${id}` as MessageKey)}
-                    </Button>
-                  ))}
-                </nav>
-                <div className="grid grid-cols-1 content-start gap-2 md:grid-cols-2">
-                  {offered(state.section).map((component) => (
-                    <Button
-                      key={component.id}
-                      variant="secondary"
-                      className="w-full justify-start py-2 text-left"
-                      onPress={() => {
-                        close();
-                        onChange([...components, copyComponent(component, component.title)]);
-                      }}
-                    >
-                      <span className="flex min-w-0 flex-col whitespace-normal">
-                        {componentTitle(component.title, t)}
-                        <span className="text-xs font-normal text-text-muted">
-                          {t(`dashboards.types.${component.type}`)}
-                        </span>
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </TopAlignedModal>
+          <GalleryDialog
+            section={state.section}
+            modules={modules}
+            onSection={(section) => setState({ step: "gallery", section })}
+            onChoose={(component) => {
+              close();
+              onChange([...components, copyComponent(component, component.title)]);
+            }}
+            onClose={close}
+          />
         )}
         {state?.step === "source" && (
           <SourceDialog

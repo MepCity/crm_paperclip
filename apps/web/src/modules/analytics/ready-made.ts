@@ -72,6 +72,19 @@ const DEALS_IN_PIPELINE = component(
   { ...deals, criteria: stage("Open") },
   {},
 );
+/** Lines of the monthly tables of sales. */
+const PERFORMANCE = [
+  row("leadsCreated", leads),
+  row("dealsCreated", deals),
+  row("dealsWon", won),
+  row("revenueWon", { ...won, measure: amount }),
+  row("openAmount", {
+    ...deals,
+    criteria: stage("Open"),
+    measure: amount,
+    dateField: "Closing_Date",
+  }),
+];
 const ready = (name: string, components: readonly DashboardComponent[]): DashboardInput => ({
   name,
   description: "",
@@ -107,23 +120,12 @@ export const ORG_OVERVIEW: DashboardInput = ready("Org Overview", [
     "revenueTargetYear",
     "target",
     { ...won, measure: amount },
-    { period: "this_year", target: 10_000, width: 8 },
+    { period: "this_year", target: 10_000, style: "bar", width: 8 },
   ),
   component("performanceMonitor", "monitor", leads, {
     period: "last_3_months",
     width: 5,
-    rows: [
-      row("leadsCreated", leads),
-      row("dealsCreated", deals),
-      row("dealsWon", won),
-      row("revenueWon", { ...won, measure: amount }),
-      row("openAmount", {
-        ...deals,
-        criteria: stage("Open"),
-        measure: amount,
-        dateField: "Closing_Date",
-      }),
-    ],
+    rows: PERFORMANCE,
   }),
   component("leadsBySource", "donut", leads, {
     grouping: { field: "Lead_Source", direction: "asc" },
@@ -135,9 +137,9 @@ export const ORG_OVERVIEW: DashboardInput = ready("Org Overview", [
     { ...won, measure: amount },
     {
       grouping: { field: "Owner", direction: "asc" },
-      period: "last_3_months",
+      period: "this_year",
       order: "value_desc",
-      limit: 10,
+      limit: 5,
     },
   ),
 ]);
@@ -164,6 +166,32 @@ const compared = (period: DashboardPeriodName): Partial<DashboardComponent> => (
 });
 const junk = equal("Lead_Status", "Junk Lead");
 
+/** Leads of a year, those that became contacts, and those whose contact bought something. */
+const SALES_FUNNEL = component("salesFunnel", "conversion", leads, {
+  style: "standard",
+  period: "this_year",
+  grouping: by("Lead_Source"),
+  conversion: {
+    first: "leadsCreated",
+    stages: [
+      {
+        name: "convertedToContacts",
+        path: [{ module: "Contacts", field: "Converted_Contact", direction: "to" }],
+        criteria: null,
+      },
+      {
+        name: "customers",
+        path: [
+          { module: "Contacts", field: "Converted_Contact", direction: "to" },
+          { module: "Deals", field: "Contact_Name", direction: "from" },
+        ],
+        criteria: stage("Closed Won"),
+      },
+    ],
+  },
+  width: 5,
+  height: 6,
+});
 const LEAD_ANALYTICS = ready("Lead Analytics", [
   component("leadsToday", "kpi", leads, compared("today")),
   component("leadsThisWeek", "kpi", leads, compared("this_week")),
@@ -171,7 +199,7 @@ const LEAD_ANALYTICS = ready("Lead Analytics", [
     ...ranking("Lead_Source", 10),
     period: "this_year",
   }),
-  component("topLeadOwners", "table", leads, { ...ranking("Owner", 5), period: "this_year" }),
+  component("topLeadOwners", "table", leads, { ...ranking("Owner", 5), ...compared("this_year") }),
   component(
     "junkLeadsBySource",
     "table",
@@ -186,9 +214,10 @@ const LEAD_ANALYTICS = ready("Lead Analytics", [
   }),
   component("monthlyLeads", "column", leads, {
     grouping: { ...by("Created_Time"), unit: "month" },
-    width: 6,
+    width: 7,
     height: 3,
   }),
+  SALES_FUNNEL,
 ]);
 
 const wonByCreation: DashboardQuery = { ...won, measure: amount, dateField: "Created_Time" };
@@ -205,12 +234,12 @@ const DEAL_INSIGHTS = ready("Deal Insights", [
   ),
   component("revenueByUsers", "table", wonByCreation, {
     ...ranking("Owner", 20),
-    period: "this_year",
+    ...compared("this_year"),
   }),
   component("dealsByStages", "funnel", deals, { grouping: by("Stage"), width: 5, height: 4 }),
   component("openAmountByUsers", "table", openAmount, {
     ...ranking("Owner", 20),
-    period: "this_year",
+    ...compared("this_year"),
     width: 4,
   }),
   component(
@@ -238,7 +267,15 @@ const MARKETING_METRICS = ready("Marketing Metrics", [
   component("budgetedCost", "kpi", campaignSum("Budgeted_Cost"), compared("this_year")),
   component("expectedRevenue", "kpi", campaignSum("Expected_Revenue"), compared("this_year")),
   component("campaignsByType", "column", campaigns, {
-    grouping: by("Type"),
+    grouping: by("Campaign_Name"),
+    breakdown: by("Type"),
+    width: 6,
+    height: 5,
+  }),
+  component("campaignsByLeads", "column", leads, {
+    grouping: by("Campaign_Members<Lead.Campaign"),
+    // Leads in no campaign are a group of their own.
+    related: [{ type: "child", module: "Campaign_Members", link: "Lead", include: "all" }],
     width: 6,
     height: 5,
   }),
@@ -342,6 +379,12 @@ const SALES_FOLLOWUP_TREND = ready("Sales Followup Trend", [
   trend("callsUnattendedTrend", callsOf("Outbound", seconds("equal"))),
   trend("callsMissedTrend", callsOf("Missed")),
   trend("callsAttendedTrend", callsOf("Outbound", seconds("greater_than"))),
+  trend("notesCreatedTrend", { ...leads, module: "Notes" }),
+  // Sent, bounced and opened e-mails need a mailbox, which nobody can connect yet.
+  ...["emailsSentTrend", "emailsBouncedTrend", "emailsOpenedTrend"].map((id) => ({
+    ...trend(id, leads),
+    pending: true as const,
+  })),
 ]);
 
 /** In the order of the chooser. */
@@ -357,6 +400,118 @@ export const READY_DASHBOARDS = [
 export type ReadyDashboardId = (typeof READY_DASHBOARDS)[number]["id"];
 export const isReadyDashboard = (id: string) => READY_DASHBOARDS.some((item) => item.id === id);
 
+const sized = (
+  item: DashboardComponent,
+  width: number,
+  height: number,
+  extra: Partial<DashboardComponent> = {},
+): DashboardComponent => ({ ...item, width, height, ...extra });
+/** Two groupings against each other. */
+const map = (
+  id: string,
+  query: DashboardQuery,
+  rows: DashboardComponent["grouping"],
+  columns: NonNullable<DashboardComponent["breakdown"]>,
+) => component(id, "heatmap", query, { grouping: rows, breakdown: columns, width: 6, height: 4 });
+const monthly = (field: string) => ({ ...by(field), unit: "month" }) as const;
+const chart = (
+  id: string,
+  type: DashboardComponent["type"],
+  query: DashboardQuery,
+  field: string,
+) => component(id, type, query, { grouping: by(field), width: 6, height: 4 });
+const accounts: DashboardQuery = { ...leads, module: "Accounts" };
+/** Nobody has called, met or written to them. */
+const untouched: Criteria = { field: "Last_Activity_Time", comparator: "is_empty", value: null };
+const allAmount: DashboardQuery = { ...deals, measure: amount };
+const LAST_SIX_MONTHS = component("salesLastSixMonths", "monitor", leads, {
+  period: "last_6_months",
+  rows: PERFORMANCE,
+  width: 6,
+  height: 4,
+});
+const LEADS_BY_SOURCE_MONTHLY = map(
+  "monthlyLeadsBySource",
+  leads,
+  by("Lead_Source"),
+  monthly("Created_Time"),
+);
+const OPEN_BY_CLOSING = map(
+  "openAmountByClosing",
+  { ...openAmount, dateField: "Closing_Date" },
+  by("Owner"),
+  monthly("Closing_Date"),
+);
+const MONTHLY_REVENUE = map(
+  "monthlyRevenueByUsers",
+  { ...won, measure: amount },
+  by("Owner"),
+  monthly("Closing_Date"),
+);
+const STAGE_AMOUNT = map("stageAmountByUsers", allAmount, by("Owner"), by("Stage"));
+
+type Placed = readonly [id: string, width: number, height: number];
+/** Components of a dashboard in the sizes the gallery offers them. */
+const from = (input: DashboardInput, ...places: readonly Placed[]) =>
+  new Map(
+    places.flatMap(([id, width, height]) => {
+      const item = input.components.find((other) => other.id === id);
+      return item ? [[id, sized(item, width, height)] as const] : [];
+    }),
+  );
+const overviewItems = from(
+  ORG_OVERVIEW,
+  ["accountsThisMonth", 3, 2],
+  ["leadTargetYear", 5, 4],
+  ["prolificReps", 4, 4],
+  ["revenueTargetYear", 6, 3],
+  ["leadsBySource", 6, 3],
+  ["performanceMonitor", 6, 4],
+);
+const leadItems = from(
+  LEAD_ANALYTICS,
+  ["leadsToday", 3, 2],
+  ["leadsThisWeek", 3, 2],
+  ["topLeadOwners", 3, 2],
+  ["topLeadSources", 5, 4],
+  ["junkLeadsBySource", 4, 4],
+  ["leadsByIndustry", 6, 4],
+  ["monthlyLeads", 6, 4],
+);
+const dealItems = from(
+  DEAL_INSIGHTS,
+  ["dealsCreated", 3, 2],
+  ["revenueByUsers", 5, 4],
+  ["openAmountByUsers", 3, 2],
+  ["lostRevenue", 3, 2],
+  ["dealsByStages", 6, 4],
+  ["amountByStage", 6, 4],
+);
+const activityItems = from(
+  ACTIVITY_STATS,
+  ["callsThisWeek", 3, 2],
+  ["meetingsThisMonth", 3, 2],
+  ["tasksOverdue", 3, 2],
+  ["tasksByUsers", 4, 4],
+  ["callsByPurpose", 6, 4],
+);
+const marketingItems = from(
+  MARKETING_METRICS,
+  ["totalCampaigns", 3, 2],
+  ["actualCost", 3, 2],
+  ["budgetedCost", 3, 2],
+  ["expectedRevenue", 3, 2],
+  ["campaignsByType", 4, 4],
+  ["campaignsByLeads", 4, 4],
+  ["campaignsByRevenue", 4, 4],
+);
+const of = (items: ReadonlyMap<string, DashboardComponent>, id: string): DashboardComponent => {
+  const item = items.get(id);
+  if (!item) throw new Error(`No ready component ${id}`);
+  return item;
+};
+const PROLIFIC_REPS = of(overviewItems, "prolificReps");
+
 /** Ready components on offer when somebody adds one to a dashboard, by the dashboard they suit. */
 export const GALLERY: readonly {
   id: ReadyDashboardId;
@@ -365,47 +520,129 @@ export const GALLERY: readonly {
   {
     id: ORG_OVERVIEW_ID,
     components: [
-      ...ORG_OVERVIEW.components,
+      LEADS_THIS_MONTH,
+      REVENUE_THIS_MONTH,
+      DEALS_IN_PIPELINE,
+      of(overviewItems, "accountsThisMonth"),
       component(
         "invoicesThisMonth",
         "kpi",
         { ...leads, module: "Invoices" },
         { period: "this_month" },
       ),
+      of(overviewItems, "leadTargetYear"),
+      PROLIFIC_REPS,
       component("quotesThisMonth", "kpi", { ...leads, module: "Quotes" }, { period: "this_month" }),
-      PIPELINE,
-      component(
-        "accountsByIndustry",
-        "donut",
-        { ...leads, module: "Accounts" },
-        { grouping: by("Industry"), width: 4 },
-      ),
+      of(overviewItems, "revenueTargetYear"),
+      of(overviewItems, "leadsBySource"),
+      sized(PIPELINE, 6, 4),
+      chart("accountsByIndustry", "donut", accounts, "Industry"),
+      LEADS_BY_SOURCE_MONTHLY,
+      OPEN_BY_CLOSING,
+      MONTHLY_REVENUE,
+      STAGE_AMOUNT,
+      map("monthlyAccountsByIndustry", accounts, by("Industry"), monthly("Created_Time")),
+      map("monthlyAccountsByOwner", accounts, by("Owner"), monthly("Created_Time")),
+      of(overviewItems, "performanceMonitor"),
+      LAST_SIX_MONTHS,
     ],
   },
   {
     id: "lead-analytics",
     components: [
-      ...LEAD_ANALYTICS.components,
+      of(leadItems, "leadsToday"),
+      of(leadItems, "leadsThisWeek"),
       LEADS_THIS_MONTH,
+      of(leadItems, "topLeadOwners"),
+      component("untouchedLeads", "kpi", { ...leads, criteria: untouched }, {}),
+      of(leadItems, "topLeadSources"),
+      of(leadItems, "junkLeadsBySource"),
       component("junkLeads", "kpi", { ...leads, criteria: junk }, {}),
-      component("leadsByStatus", "donut", leads, { grouping: by("Lead_Status"), width: 4 }),
+      of(leadItems, "leadsByIndustry"),
+      of(leadItems, "monthlyLeads"),
+      chart("leadsByStatus", "bar", leads, "Lead_Status"),
+      chart("untouchedLeadsByOwner", "column", { ...leads, criteria: untouched }, "Owner"),
+      LEADS_BY_SOURCE_MONTHLY,
+      map("leadStatusByOwner", leads, by("Owner"), by("Lead_Status")),
+      map("monthlyLeadsByOwner", leads, by("Owner"), monthly("Created_Time")),
+      LAST_SIX_MONTHS,
+      sized(SALES_FUNNEL, 12, 6),
     ],
   },
   {
     id: "deal-insights",
     components: [
-      ...DEAL_INSIGHTS.components,
-      component("dealsByLeadSource", "column", deals, { grouping: by("Lead_Source"), width: 6 }),
+      REVENUE_THIS_MONTH,
+      of(dealItems, "dealsCreated"),
+      DEALS_IN_PIPELINE,
+      sized(PROLIFIC_REPS, 3, 3),
+      of(dealItems, "revenueByUsers"),
+      component(
+        "topDealsWon",
+        "table",
+        { ...won, measure: amount },
+        { ...ranking("Deal_Name", 10), width: 4 },
+      ),
+      component("openDealsByAmount", "table", openAmount, {
+        ...ranking("Deal_Name", 10),
+        height: 3,
+      }),
+      component(
+        "biggestLossesYear",
+        "table",
+        { ...won, criteria: stage("Closed Lost"), measure: amount },
+        { ...ranking("Deal_Name", 10), period: "this_year", height: 2 },
+      ),
+      of(dealItems, "openAmountByUsers"),
+      component(
+        "untouchedDeals",
+        "kpi",
+        {
+          ...deals,
+          criteria: { groupOperator: "and", group: [stage("Open"), untouched] },
+        },
+        {},
+      ),
+      of(dealItems, "lostRevenue"),
+      of(dealItems, "dealsByStages"),
+      chart("dealsByLeadSource", "column", deals, "Lead_Source"),
+      of(dealItems, "amountByStage"),
+      chart("amountByDealSource", "column", allAmount, "Lead_Source"),
+      OPEN_BY_CLOSING,
+      MONTHLY_REVENUE,
+      STAGE_AMOUNT,
+      LAST_SIX_MONTHS,
     ],
   },
   {
     id: "activity-stats",
     components: [
-      ...ACTIVITY_STATS.components,
-      component("callsByOwner", "column", calls, { grouping: by("Owner"), width: 6 }),
+      OPEN_TASKS,
+      TASKS_COMPLETED,
+      of(activityItems, "callsThisWeek"),
+      of(activityItems, "meetingsThisMonth"),
+      of(activityItems, "tasksOverdue"),
+      sized(map("callPurposeByUsers", calls, by("Call_Purpose"), by("Owner")), 5, 4),
+      of(activityItems, "tasksByUsers"),
+      component(
+        "checkInsThisYear",
+        "kpi",
+        {
+          ...leads,
+          module: "Events",
+          criteria: { field: "Check_In_Time", comparator: "is_not_empty", value: null },
+          dateField: "Check_In_Time",
+        },
+        { period: "this_year" },
+      ),
+      of(activityItems, "callsByPurpose"),
+      chart("callsByOwner", "column", calls, "Owner"),
     ],
   },
-  { id: "marketing-metrics", components: MARKETING_METRICS.components },
+  {
+    id: "marketing-metrics",
+    components: [...marketingItems.values()],
+  },
 ];
 
 const dueTasks: DashboardQuery = { ...leads, module: "Tasks", dateField: "Due_Date" };
@@ -552,5 +789,9 @@ export const READY_TITLES: ReadonlySet<string> = new Set(
     managerHome("2000-01-01").components,
   ]
     .flat()
-    .flatMap(({ title, rows }) => [title, ...rows.map((line) => line.title)]),
+    .flatMap(({ title, rows, conversion }) => [
+      title,
+      ...rows.map((line) => line.title),
+      ...(conversion ? [conversion.first, ...conversion.stages.map(({ name }) => name)] : []),
+    ]),
 );
