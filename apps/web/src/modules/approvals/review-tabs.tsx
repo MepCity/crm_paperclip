@@ -4,7 +4,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 const TABS = {
-  list: { path: "", textKey: "approvals.setup.review.title" },
+  list: { path: "", textKey: "approvals.setup.review.tab" },
   reasons: { path: "/reasons", textKey: "approvals.reasons.title" },
   analysis: { path: "/analysis", textKey: "approvals.analysis.tab" },
 } as const;

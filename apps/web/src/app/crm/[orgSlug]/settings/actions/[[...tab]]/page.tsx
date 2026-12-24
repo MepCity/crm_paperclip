@@ -1,3 +1,4 @@
+import { getAccessSnapshot } from "@crm/core/access";
 import { isFunctionAdmin } from "@crm/core/functions";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
@@ -25,20 +26,36 @@ export default async function ActionsPage({
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   if (!isActionTab(tab) || rest.length) notFound();
   const library = getActionLibrary();
-  const [actions, inline, failures, users, templates, functions, circuits, assignmentRules, t] =
-    await Promise.all([
-      ofOpenModules(ctx, library.list(ctx)),
-      tab === "rules" ? ofOpenModules(ctx, library.inline(ctx)) : [],
-      tab === "failures" ? library.failures(ctx) : [],
-      loadUsers(ctx),
-      getTemplateStore(ctx).list(),
-      isFunctionAdmin(ctx).then((admin) =>
-        admin ? getFunctions().choices(ctx, "automation") : [],
-      ),
-      getCircuits().choices(ctx),
-      ofOpenModules(ctx, getAutomationRules().listAssignments(ctx)),
-      getUiTranslations(),
-    ]);
+  const [
+    actions,
+    inline,
+    failures,
+    users,
+    templates,
+    functions,
+    circuits,
+    assignmentRules,
+    webhooks,
+    t,
+  ] = await Promise.all([
+    ofOpenModules(ctx, library.list(ctx)),
+    tab === "rules" ? ofOpenModules(ctx, library.inline(ctx)) : [],
+    tab === "failures" || tab === "webhooks" ? library.failures(ctx) : [],
+    loadUsers(ctx),
+    getTemplateStore(ctx).list(),
+    isFunctionAdmin(ctx).then((admin) => (admin ? getFunctions().choices(ctx, "automation") : [])),
+    getCircuits().choices(ctx),
+    ofOpenModules(ctx, getAutomationRules().listAssignments(ctx)),
+    // Sending data to other systems is for administrators to switch.
+    tab === "webhooks"
+      ? getAccessSnapshot(ctx).then(async ({ profileKind }) =>
+          profileKind === "administrator"
+            ? { enabled: await getAutomationRules().webhooksEnabled(ctx) }
+            : undefined,
+        )
+      : undefined,
+    getUiTranslations(),
+  ]);
   const records = getRecordService(ctx);
   const changed = [...actions, ...inline].filter(({ action }) => action.kind === "field_update");
   const fields = Object.fromEntries(
@@ -63,6 +80,7 @@ export default async function ActionsPage({
         actions={actions}
         inline={inline}
         failures={failures}
+        {...(webhooks ? { webhooks } : {})}
         names={{
           users,
           templates: named(templates),

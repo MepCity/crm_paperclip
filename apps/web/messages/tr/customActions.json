@@ -114,8 +114,8 @@
     "more": "Diğer düğmeler",
     "tooMany": "En çok {max} seçili kayıt",
     "component": "Bileşen",
-    "componentNote": "Sayfanın üzerinde bir pencerede açılır. Yalnızca yayımlanmış bileşenler seçilebilir; bunlar Arayüz Oluşturucu'da hazırlanır.",
-    "componentNone": "Henüz yayımlanmış bileşen yok. Arayüz Oluşturucu'da bir tane hazırlayın.",
+    "componentNote": "Sayfanın üzerinde bir pencerede açılır. Yalnızca yayımlanmış bileşenler seçilebilir; bunlar SlyteUI'da hazırlanır.",
+    "componentNone": "Henüz yayımlanmış bileşen yok. SlyteUI'da bir tane hazırlayın.",
     "gone": {
       "webTab": "silinmiş web sekmesi",
       "function": "silinmiş işlev",

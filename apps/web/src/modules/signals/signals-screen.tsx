@@ -4,6 +4,7 @@ import {
   type BuiltInSignal,
   customKey,
   ICON_TYPES,
+  isOurs,
   SIGNAL_LIMITS,
   SIGNAL_SERVICES,
   type SignalDefinition,
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { RowMenu } from "@/modules/automation-rules/list-parts";
 import { PeoplePicker } from "@/modules/automation-rules/people-picker";
 import type { EditorChoices } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
@@ -47,6 +49,8 @@ interface Row {
   signals: { source: SignalSource; name: string; definition?: SignalDefinition }[];
   unavailable: string[];
 }
+/** Every line of a service is as high as its box. */
+const line = "flex min-h-8 items-center gap-2";
 
 export function SignalsScreen({
   orgSlug,
@@ -89,16 +93,23 @@ export function SignalsScreen({
       (service: SignalServiceRow & { id: (typeof SIGNAL_SERVICES)[number]["id"] }) => ({
         id: service.id,
         service: t(`signals.services.${service.id}`),
-        signals: service.signals.map((source: BuiltInSignal) => ({
-          source,
-          name: signalName(t, source, null),
-        })),
+        signals: service.signals
+          .filter(
+            (source) => !isOurs(source) || settings.some((s) => s.source === source && s.enabled),
+          )
+          .map((source: BuiltInSignal) => ({
+            source,
+            name: source === "call_missed" ? t("signals.missed") : signalName(t, source, null),
+          })),
         unavailable: service.unavailable.map((id) => t(`signals.unavailableNames.${id}`)),
       }),
     ),
   ];
   const wanted = search.trim().toLocaleLowerCase("tr");
-  const shown = rows.filter(({ service }) => service.toLocaleLowerCase("tr").includes(wanted));
+  const shown = rows.filter(
+    ({ service, signals, unavailable }) =>
+      signals.length + unavailable.length > 0 && service.toLocaleLowerCase("tr").includes(wanted),
+  );
 
   const save = async () => {
     setBusy(true);
@@ -135,70 +146,81 @@ export function SignalsScreen({
           <TableRow>
             <TableHead>{t("signals.service")}</TableHead>
             <TableHead>{t("signals.signals")}</TableHead>
+            <TableHead>{t("signals.inCrm")}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={2} emptyMessage={t("signals.noService")}>
+        <TableBody columnCount={3} emptyMessage={t("signals.noService")}>
           {shown.map((row) => (
             <TableRow key={row.id}>
               <TableCell>{row.service}</TableCell>
               <TableCell>
-                <ul className="space-y-2">
+                <ul>
                   {row.signals.map(({ source, name, definition }) => {
-                    const setting = of(source);
-                    const extra = setting?.alsoNotify.length ?? 0;
+                    const extra = of(source)?.alsoNotify.length ?? 0;
                     return (
-                      <li key={source} className="flex flex-wrap items-center gap-2">
-                        <Checkbox
-                          isSelected={setting?.enabled ?? false}
-                          onChange={(enabled) => change(source, { enabled })}
-                          label={name}
-                        />
+                      <li key={source} className={line}>
+                        <span>{name}</span>
                         {definition && (
                           <span className="font-mono text-sm text-text-muted">
                             {definition.namespace}
                           </span>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={!setting?.enabled}
-                          aria-label={t("signals.receiversOf", { name })}
-                          onPress={() => setOpen({ kind: "people", source, name })}
-                        >
-                          {extra
-                            ? t("signals.ownerAndMore", { count: extra })
-                            : t("signals.ownerOnly")}
-                        </Button>
+                        {extra > 0 && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("signals.receiversOf", { name })}
+                            onPress={() => setOpen({ kind: "people", source, name })}
+                          >
+                            {t("signals.ownerAndMore", { count: extra })}
+                          </Button>
+                        )}
                         {definition && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              isDisabled={changed}
-                              aria-label={t("signals.editOf", { name })}
-                              onPress={() => setOpen({ kind: "definition", definition })}
-                            >
-                              {t("signals.edit")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              isDisabled={changed}
-                              aria-label={t("signals.deleteOf", { name })}
-                              onPress={() => setOpen({ kind: "delete", definition })}
-                            >
-                              {t("signals.delete")}
-                            </Button>
-                          </>
+                          <RowMenu
+                            name={name}
+                            actions={[
+                              {
+                                id: "edit",
+                                label: t("signals.edit"),
+                                isDisabled: changed,
+                                onAction: () => setOpen({ kind: "definition", definition }),
+                              },
+                              {
+                                id: "delete",
+                                label: t("signals.delete"),
+                                isDisabled: changed,
+                                onAction: () => setOpen({ kind: "delete", definition }),
+                              },
+                            ]}
+                          />
                         )}
                       </li>
                     );
                   })}
-                  {row.unavailable.length > 0 && (
-                    <li className="text-sm text-text-muted">
-                      <Badge>{t("signals.unavailable")}</Badge> {row.unavailable.join(", ")}
+                  {row.unavailable.map((name) => (
+                    <li key={name} className={`${line} text-text-muted`}>
+                      {name} <Badge>{t("signals.unavailable")}</Badge>
                     </li>
-                  )}
+                  ))}
+                </ul>
+              </TableCell>
+              <TableCell>
+                <ul>
+                  {row.signals.map(({ source, name }) => (
+                    <li key={source} className={line}>
+                      <Checkbox
+                        hideLabel
+                        isSelected={of(source)?.enabled ?? false}
+                        onChange={(enabled) => change(source, { enabled })}
+                        label={`${row.service}: ${name}`}
+                      />
+                    </li>
+                  ))}
+                  {row.unavailable.map((name) => (
+                    <li key={name} className={line}>
+                      <Checkbox hideLabel isDisabled label={`${row.service}: ${name}`} />
+                    </li>
+                  ))}
                 </ul>
               </TableCell>
             </TableRow>
@@ -397,6 +419,9 @@ function DefinitionDialog({
             label={t("signals.removeIcon")}
           />
         )}
+        <Labeled label={t("signals.triggerWith")}>
+          <input readOnly className={controlClass} value="API" />
+        </Labeled>
         <div className="text-sm text-text">
           <p>{t("signals.triggeredBy")}</p>
           <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-bg p-3 font-mono text-xs">
@@ -405,6 +430,9 @@ function DefinitionDialog({
               : `POST ${url}\ncrm.raiseSignal({ … })`}
           </pre>
         </div>
+        <Labeled label={t("signals.detailsWith")}>
+          <input readOnly className={controlClass} value={t("signals.defaultView")} />
+        </Labeled>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onPress={onClose}>
             {t("signals.cancel")}

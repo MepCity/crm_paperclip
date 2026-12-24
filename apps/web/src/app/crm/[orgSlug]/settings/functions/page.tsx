@@ -15,7 +15,7 @@ export default async function FunctionsPage({ params }: { params: Promise<{ orgS
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <FunctionList orgSlug={orgSlug} functions={functions} users={users} />
+      <FunctionList orgSlug={orgSlug} functions={functions} users={users} userId={ctx.userId} />
     </>
   );
 }

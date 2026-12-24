@@ -187,7 +187,10 @@ describe("saved actions", () => {
     const { ctx, actions, rules, records, lead } = await setup();
     const { id } = await rules.saveWorkflow(ctx, rule([set("kept")]));
     const before = await rules.getWorkflow(ctx, id);
-    const [found] = await actions.inline(ctx);
+    // Without the rule every organization starts with.
+    const inline = async () =>
+      (await actions.inline(ctx)).filter(({ rule: { name } }) => name !== "Big Deal Rule");
+    const [found] = await inline();
     if (!found) throw new Error("no action");
     expect(found).toMatchObject({ rule: { id }, action: set("kept") });
     const { action: saved } = await actions.extract(
@@ -195,7 +198,7 @@ describe("saved actions", () => {
       { rule: id, revision: found.rule.revision, place: found.place },
       { name: "Kept", description: "" },
     );
-    expect(await actions.inline(ctx)).toEqual([]);
+    expect(await inline()).toEqual([]);
     expect((await rules.getWorkflow(ctx, id)).branches[0]?.actions).toEqual([named(saved.id)]);
     expect((await records.get("Leads", (await lead()).id)).fields.Description).toBe("kept");
     // The rule moved on, so the place that was read before is not trusted.

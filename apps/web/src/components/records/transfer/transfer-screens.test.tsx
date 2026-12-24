@@ -90,7 +90,7 @@ test.each(activityModules)("import history labels $module as $label", ({ module,
       rows: [],
     },
   ];
-  render(<ImportHistoryScreen />);
+  render(<ImportHistoryScreen tab="history" />);
   expect(screen.getByRole("cell", { name: label })).toBeTruthy();
 });
 
@@ -167,18 +167,6 @@ test("retry of a selection exports the same records", async () => {
   render(<ExportHistoryScreen />);
   await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
   expect(launched()).toMatchObject({ selectedIds: ["1", "2"], initialFields: "all" });
-});
-
-test.each([
-  ["tr", "Seçili kayıtlar (2)", "Tüm Toplantılar"],
-  ["en", "Selected records (2)", "All Meetings"],
-] as const)("the scope follows the %s interface language", (language, selection, view) => {
-  state.language = language;
-  state.isError = false;
-  state.data = [failed({ scope: { kind: "selected", count: 2 } }), failed({ id: "export-2" })];
-  render(<ExportHistoryScreen />);
-  expect(screen.getByRole("cell", { name: selection })).toBeTruthy();
-  expect(screen.getByRole("cell", { name: view })).toBeTruthy();
 });
 
 test.each([

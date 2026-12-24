@@ -114,8 +114,8 @@
     "more": "More buttons",
     "tooMany": "At most {max} selected records",
     "component": "Component",
-    "componentNote": "Opens in a window over the page. Only published components can be chosen; they are made in the UI Builder.",
-    "componentNone": "No component has been published yet. Create one in the UI Builder.",
+    "componentNote": "Opens in a window over the page. Only published components can be chosen; they are made in SlyteUI.",
+    "componentNone": "No component has been published yet. Create one in SlyteUI.",
     "gone": {
       "webTab": "deleted web tab",
       "function": "deleted function",

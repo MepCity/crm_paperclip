@@ -26,7 +26,7 @@ describe("JourneysListScreen", () => {
     cleanup();
   });
 
-  it("renders empty state with create button and help marker when no journeys exist", async () => {
+  it("renders empty state with create button when no journeys exist", async () => {
     mockFetchJourneys.mockResolvedValue([]);
 
     render(<JourneysListScreen orgSlug="test-org" />);
@@ -36,11 +36,6 @@ describe("JourneysListScreen", () => {
     });
 
     expect(screen.getByTestId("create-journey-button")).toBeDefined();
-    const helpMarker = screen.getByTestId("journey-help-marker");
-    expect(helpMarker).toBeDefined();
-    expect(helpMarker.getAttribute("href")).toBe(
-      "https://help.crm.reference/commandcenter/journey-builder",
-    );
   });
 
   it("renders journeys table when records are returned", async () => {
@@ -70,6 +65,12 @@ describe("JourneysListScreen", () => {
     expect(screen.getByText("Primary outbound path")).toBeDefined();
     expect(screen.getByText("15")).toBeDefined();
     expect(screen.getByText("Admin User")).toBeDefined();
+    expect(screen.getAllByRole("columnheader").map(({ textContent }) => textContent)).toEqual([
+      "Journey Builder Name",
+      "Current Record Count",
+      "Last Modified",
+      "Status",
+    ]);
   });
 
   it("opens create dialog, validates inputs, and calls createJourney", async () => {

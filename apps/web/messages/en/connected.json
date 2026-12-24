@@ -1,14 +1,12 @@
 {
   "title": "Connected Workflow",
-  "intro": "Run a process that begins with one record across all the modules it touches, from one place.",
-  "create": "Create Connected Workflow",
+  "intro": "A connected workflow runs one process across all the modules it touches, from a single place.",
+  "create": "Create New Connected Workflow",
   "name": "Connected Workflow Name",
   "description": "Description",
   "primary": "Primary Module",
   "primaryHint": "The process begins with the records of this module. A module can be the primary one of a single connected workflow, and it cannot change later.",
-  "groups": "Processes begun",
   "filterStatus": "Filter by status",
-  "allStatuses": "All statuses",
   "status": {
     "draft": "Draft",
     "active": "Active",
@@ -16,7 +14,6 @@
   },
   "limit": "There can be {count} connected workflows at most.",
   "empty": "No connected workflow has been set up.",
-  "deleteOf": "Delete {name}",
   "deleteTitle": "Delete this connected workflow?",
   "deleteText": "{name}, its connections between records and its execution log are deleted. The records stay.",
   "back": "Back to connected workflows",
@@ -96,5 +93,8 @@
     "too_many_creates": "a trigger can create 3 records at most",
     "too_many_updates": "a trigger can have 5 updates at most",
     "too_many_notifications": "a trigger can have 3 notifications at most"
-  }
+  },
+  "showSetup": "Show Configuration",
+  "setupTitle": "Connected Records Configuration",
+  "setupText": "For each module, these are the modules whose records can take part as connected records."
 }

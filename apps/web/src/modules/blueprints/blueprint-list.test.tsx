@@ -96,7 +96,7 @@ afterEach(cleanup);
 it("creates a blueprint from a pick list and opens its editor", async () => {
   const user = userEvent.setup();
   show([]);
-  await user.click(screen.getByRole("button", { name: "Create Blueprint" }));
+  await user.click(screen.getByRole("button", { name: "+ Create Blueprint" }));
   const dialog = within(await screen.findByRole("dialog"));
   const next = dialog.getByRole("button", { name: "Next" });
   await user.type(dialog.getByLabelText("Blueprint Name"), "Follow up");
@@ -140,20 +140,24 @@ it("asks what happens to the records inside before it switches off", async () =>
 it("copies, reorders and deletes, and marks a draft beside a published version", async () => {
   const user = userEvent.setup();
   show([blueprint("a", { draft: emptyDefinition() }), blueprint("b", { records: 1 })]);
-  expect(screen.getByText("* Shows the draft of the published blueprint.")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Copy Flow a" }));
+  expect(screen.getByText(/^Note: \* Shows the draft copy/)).toBeTruthy();
+  expect(screen.getByRole("row", { name: /^Flow a \*/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "More actions for Flow a" }));
+  await user.click(screen.getByRole("menuitem", { name: "Copy" }));
   expect(actions.copyBlueprint).toHaveBeenCalledWith("acme", "a", "Copy of Flow a");
 
-  expect(screen.getByRole("button", { name: "Reorder Blueprints" }).hasAttribute("disabled")).toBe(
-    true,
-  );
-  await user.selectOptions(screen.getByLabelText("Filter by module"), "Leads");
+  expect(
+    screen.getByRole("button", { name: "Reorder Blueprints" }).getAttribute("aria-disabled"),
+  ).toBe("true");
+  await user.click(screen.getByRole("button", { name: "Filter by module All Modules" }));
+  await user.click(screen.getByRole("option", { name: "Leads" }));
   await user.click(screen.getByRole("button", { name: "Reorder Blueprints" }));
   await user.click(screen.getByRole("button", { name: "Move Flow b up" }));
   await user.click(screen.getByRole("button", { name: "Save order" }));
   expect(actions.reorderBlueprints).toHaveBeenCalledWith("acme", "Leads", ["b", "a"]);
 
-  await user.click(await screen.findByRole("button", { name: "Delete Flow b" }));
+  await user.click(await screen.findByRole("button", { name: "More actions for Flow b" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   const dialog = within(await screen.findByRole("alertdialog"));
   expect(dialog.getByText(/One record is inside Flow b/)).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Delete" }));

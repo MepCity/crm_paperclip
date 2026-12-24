@@ -23,7 +23,8 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { controlClass } from "@/modules/automation-rules/controls";
+import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { EditorChoices, Named } from "@/modules/automation-rules/types";
 import { copyBlueprint, deleteBlueprint, reorderBlueprints, setBlueprintEnabled } from "./actions";
 import { Problem, RecordsChoice } from "./controls";
@@ -107,6 +108,10 @@ export function BlueprintList({
 
   const list = (
     <div className="space-y-4">
+      <PageHead title={t("blueprints.heading")} intro={t("blueprints.intro")} />
+      <p className="w-fit rounded-md border border-border bg-surface-hover px-3 py-2 text-sm text-text-muted">
+        {t("blueprints.draftNote")}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <input
           type="search"
@@ -116,33 +121,6 @@ export function BlueprintList({
           value={search}
           disabled={order !== null}
           onChange={(event) => setSearch(event.target.value)}
-        />
-        <Choice
-          hideLabel
-          label={t("automation.filterModule")}
-          value={module}
-          options={[
-            { id: "", label: t("automation.allModules") },
-            ...modules.map((id) => ({
-              id: id as string,
-              label: display.getModulePlural(id),
-            })),
-          ]}
-          onChange={(next) => {
-            setModule(next);
-            setOrder(null);
-          }}
-        />
-        <Choice
-          hideLabel
-          label={t("blueprints.filterStatus")}
-          value={status}
-          options={[
-            { id: "", label: t("blueprints.allStatus") },
-            { id: "on", label: t("blueprints.on") },
-            { id: "off", label: t("blueprints.off") },
-          ]}
-          onChange={setStatus}
         />
         <div className="grow" />
         {order ? (
@@ -166,34 +144,58 @@ export function BlueprintList({
           <>
             <Button
               variant="secondary"
-              isDisabled={!module || inModule.length < 2}
+              {...(!module || inModule.length < 2
+                ? { laterModule: "P3" as const, unavailableReason: t("blueprints.reorderHint") }
+                : {})}
               onPress={() => setOrder(inModule.map(({ id }) => id))}
             >
               {t("blueprints.reorder")}
             </Button>
-            <Button onPress={() => setCreating(true)}>{t("blueprints.create")}</Button>
+            <Button onPress={() => setCreating(true)}>{`+ ${t("blueprints.create")}`}</Button>
           </>
         )}
       </div>
-      <p className="text-sm text-text-muted">
-        {t(order || module ? "blueprints.orderHint" : "blueprints.reorderHint")}
-      </p>
+      {order && <p className="text-sm text-text-muted">{t("blueprints.orderHint")}</p>}
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t("blueprints.blueprint")}</TableHead>
-            <TableHead>{t("blueprints.module")}</TableHead>
+            <TableHead>
+              <HeaderFilter
+                label={t("automation.filterModule")}
+                all={t("automation.allModules")}
+                value={module}
+                options={modules.map((id) => ({
+                  id: id as string,
+                  label: display.getModulePlural(id),
+                }))}
+                onChange={(next) => {
+                  setModule(next);
+                  setOrder(null);
+                }}
+              />
+            </TableHead>
             <TableHead>{t("blueprints.layout")}</TableHead>
             <TableHead>{t("blueprints.field")}</TableHead>
-            <TableHead>{t("blueprints.records")}</TableHead>
             <TableHead>{t("blueprints.modified")}</TableHead>
-            <TableHead>{t("automation.status")}</TableHead>
+            <TableHead>
+              <HeaderFilter<"on" | "off">
+                label={t("blueprints.filterStatus")}
+                all={t("blueprints.allStatus")}
+                value={status}
+                options={[
+                  { id: "on", label: t("automation.active") },
+                  { id: "off", label: t("automation.inactive") },
+                ]}
+                onChange={setStatus}
+              />
+            </TableHead>
             <TableHead>
               <span className="sr-only">{t("automation.edit")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={8} emptyMessage={t("blueprints.empty")}>
+        <TableBody columnCount={7} emptyMessage={t("blueprints.empty")}>
           {shown.map((item, index) => {
             const { name } = item;
             return (
@@ -217,7 +219,6 @@ export function BlueprintList({
                   })}
                   {item.pipeline && <span className="block text-text-muted">{item.pipeline}</span>}
                 </TableCell>
-                <TableCell>{item.records}</TableCell>
                 <TableCell>
                   {item.updatedBy ? (
                     <>
@@ -241,64 +242,55 @@ export function BlueprintList({
                   />
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
-                    {order ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={index === 0}
-                          aria-label={t("blueprints.moveUp", { name })}
-                          onPress={() => move(index, index - 1)}
-                        >
-                          ↑
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={index === shown.length - 1}
-                          aria-label={t("blueprints.moveDown", { name })}
-                          onPress={() => move(index, index + 1)}
-                        >
-                          ↓
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={busy}
-                          aria-label={t("blueprints.copyNamed", { name })}
-                          onPress={() =>
-                            run(() =>
+                  {order ? (
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        isDisabled={index === 0}
+                        aria-label={t("blueprints.moveUp", { name })}
+                        onPress={() => move(index, index - 1)}
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        isDisabled={index === shown.length - 1}
+                        aria-label={t("blueprints.moveDown", { name })}
+                        onPress={() => move(index, index + 1)}
+                      >
+                        ↓
+                      </Button>
+                    </div>
+                  ) : (
+                    <RowMenu
+                      name={name}
+                      actions={[
+                        {
+                          id: "copy",
+                          label: t("blueprints.copy"),
+                          isDisabled: busy,
+                          onAction: () =>
+                            void run(() =>
                               copyBlueprint(orgSlug, item.id, t("automation.copyOf", { name })),
-                            )
-                          }
-                        >
-                          {t("blueprints.copy")}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={busy}
-                          aria-label={t("blueprints.deleteNamed", { name })}
-                          onPress={() => setDeleting(item)}
-                        >
-                          {t("automation.delete")}
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                            ),
+                        },
+                        {
+                          id: "delete",
+                          label: t("automation.delete"),
+                          isDisabled: busy,
+                          onAction: () => setDeleting(item),
+                        },
+                      ]}
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      {shown.some((item) => item.draft && item.published) && (
-        <p className="text-sm text-text-muted">{t("blueprints.draftNote")}</p>
-      )}
     </div>
   );
 
@@ -307,8 +299,6 @@ export function BlueprintList({
       aria-label={t("blueprints.title")}
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <h2 className="text-xl font-semibold text-text">{t("blueprints.title")}</h2>
-      <p className="text-md text-text-muted">{t("blueprints.intro")}</p>
       <Problem result={result} />
       <Tabs>
         <TabList aria-label={t("blueprints.title")}>

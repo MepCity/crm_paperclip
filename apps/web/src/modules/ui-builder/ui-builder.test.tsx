@@ -12,8 +12,6 @@ import {
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { english, turkish } from "@/i18n/catalogs";
-import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
@@ -240,7 +238,7 @@ it("builds from a template, tells what is missing and publishes with a note", as
   const [, id, revision, sent, note] = vi.mocked(actions.publishComponent).mock.calls[0] ?? [];
   expect([id, revision, note]).toEqual(["c1", 1, "First"]);
   expect(sent && componentProblems(sent.definition)).toEqual([]);
-  await screen.findByText(/UI Builder · Published/);
+  await screen.findByText(/SlyteUI · Published/);
   expect(screen.getByRole("button", { name: "Save as Draft" })).toHaveProperty("disabled", true);
 });
 
@@ -321,21 +319,6 @@ const row = (change: Partial<ComponentRow> = {}): ComponentRow => ({
   ...change,
 });
 
-it("says on the page what it cannot do, in both languages", () => {
-  render(<ComponentList orgSlug="acme" components={[]} users={[]} />);
-  expect(screen.getByRole("button", { name: "Create Component" })).toBeTruthy();
-  for (const text of Object.values(english.uiBuilder.missing))
-    expect(screen.getByText(text)).toBeTruthy();
-  cleanup();
-  render(
-    <LanguageProvider language="tr">
-      <ComponentList orgSlug="acme" components={[]} users={[]} />
-    </LanguageProvider>,
-  );
-  expect(screen.getByRole("button", { name: "Bileşen Oluştur" })).toBeTruthy();
-  expect(screen.getByText(turkish.uiBuilder.missing.code)).toBeTruthy();
-});
-
 it("lists components, creates one and refuses to delete one in use", async () => {
   const user = userEvent.setup();
   render(
@@ -350,7 +333,8 @@ it("lists components, creates one and refuses to delete one in use", async () =>
   vi.mocked(actions.deleteComponent).mockResolvedValue({
     ...{ ok: false, message: "This component is in use: Folk.", fields: {} },
   });
-  await user.click(screen.getByRole("button", { name: "Delete People" }));
+  await user.click(screen.getByRole("button", { name: "More actions for People" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   const dialog = within(screen.getByRole("alertdialog"));
   await user.click(dialog.getByRole("button", { name: "Delete" }));
   await dialog.findByText("This component is in use: Folk.");

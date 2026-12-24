@@ -44,6 +44,10 @@ export const UNAVAILABLE_SIGNALS = [
   "survey_answered",
   "survey_visited",
   "chat_missed",
+  "case_replied",
+  "case_overdue",
+  "case_rated",
+  "case_mentioned",
   "facebook_post",
   "facebook_comment",
   "facebook_like",
@@ -64,17 +68,16 @@ export interface SignalServiceRow {
   signals: readonly BuiltInSignal[];
   unavailable: readonly UnavailableSignal[];
 }
-/** The rows of the settings page: services of this application first. */
+/** The rows of the settings page in the order of the reference, then the services only we have. */
 export const SIGNAL_SERVICES = [
-  { id: "webforms", signals: ["webform_submitted"], unavailable: [] },
-  { id: "portals", signals: ["portal_added", "portal_changed"], unavailable: [] },
+  { id: "email", signals: [], unavailable: ["email_received", "email_competitor"] },
   {
-    id: "appointments",
-    signals: ["appointment_booked", "appointment_rescheduled", "appointment_cancelled"],
-    unavailable: [],
+    id: "email_insights",
+    signals: [],
+    unavailable: ["email_opened", "email_clicked", "email_bounced"],
   },
   { id: "calls", signals: ["call_missed"], unavailable: [] },
-  { id: "cases", signals: ["case_created", "case_commented", "case_escalated"], unavailable: [] },
+  { id: "surveys", signals: [], unavailable: ["survey_answered", "survey_visited"] },
   {
     id: "campaigns",
     signals: ["campaign_responded"],
@@ -85,16 +88,12 @@ export const SIGNAL_SERVICES = [
       "campaign_soft_bounce",
     ],
   },
-  { id: "cadences", signals: ["cadence_finished", "cadence_left"], unavailable: [] },
-  { id: "notes", signals: ["note_added"], unavailable: [] },
-  { id: "email", signals: [], unavailable: ["email_received", "email_competitor"] },
-  {
-    id: "email_insights",
-    signals: [],
-    unavailable: ["email_opened", "email_clicked", "email_bounced"],
-  },
-  { id: "surveys", signals: [], unavailable: ["survey_answered", "survey_visited"] },
   { id: "live_chat", signals: [], unavailable: ["chat_missed"] },
+  {
+    id: "cases",
+    signals: ["case_created", "case_commented", "case_escalated"],
+    unavailable: ["case_replied", "case_overdue", "case_rated", "case_mentioned"],
+  },
   {
     id: "facebook",
     signals: [],
@@ -112,6 +111,15 @@ export const SIGNAL_SERVICES = [
   },
   { id: "webinars", signals: [], unavailable: ["webinar_registered"] },
   { id: "business_messages", signals: [], unavailable: ["message_received"] },
+  { id: "webforms", signals: ["webform_submitted"], unavailable: [] },
+  { id: "portals", signals: ["portal_added", "portal_changed"], unavailable: [] },
+  {
+    id: "appointments",
+    signals: ["appointment_booked", "appointment_rescheduled", "appointment_cancelled"],
+    unavailable: [],
+  },
+  { id: "cadences", signals: ["cadence_finished", "cadence_left"], unavailable: [] },
+  { id: "notes", signals: ["note_added"], unavailable: [] },
 ] as const satisfies readonly SignalServiceRow[];
 export type SignalServiceId = (typeof SIGNAL_SERVICES)[number]["id"];
 
@@ -120,17 +128,25 @@ export const serviceOf = (signal: BuiltInSignal): SignalServiceId =>
     ?.id as SignalServiceId;
 
 /**
- * Off until an administrator switches them on. A web form has a notice of its own; the others tell
- * of the work of colleagues rather than of customers.
+ * Signals the reference does not have. They are off, and the settings page lists one only where it
+ * is on, so that it can be switched off (0339 keeps them on where they were).
  */
-const OFF_AT_FIRST: ReadonlySet<string> = new Set([
+const OURS: ReadonlySet<string> = new Set([
   "webform_submitted",
-  "case_commented",
+  "portal_added",
+  "portal_changed",
+  "appointment_booked",
+  "appointment_rescheduled",
+  "appointment_cancelled",
+  "campaign_responded",
   "cadence_finished",
   "cadence_left",
   "note_added",
 ]);
-export const enabledAtFirst = (source: string): boolean => !OFF_AT_FIRST.has(source);
+export const isOurs = (source: string): boolean => OURS.has(source);
+/** Comments are the work of colleagues rather than of customers. */
+export const enabledAtFirst = (source: string): boolean =>
+  !OURS.has(source) && source !== "case_commented";
 
 export const SIGNAL_LIMITS = {
   definitions: 50,

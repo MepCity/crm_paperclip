@@ -112,5 +112,6 @@
   "error": "Değişiklik kaydedilemedi. Yeniden deneyin.",
   "unknown": "Artık üye değil",
   "warning": "{name}, {module} için atama eşiğine ulaştı. Kayıt yine de ona verilir.",
-  "warningMany": "{name}, atama eşiğine göre {module} için {remaining} kayıt daha alabilir. Kayıtların hepsi yine de ona verilir."
+  "warningMany": "{name}, atama eşiğine göre {module} için {remaining} kayıt daha alabilir. Kayıtların hepsi yine de ona verilir.",
+  "ziaTab": "Zia"
 }

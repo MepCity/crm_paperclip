@@ -14,7 +14,7 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   const save = page.getByRole("button", { name: "Save", exact: true });
 
   await page.goto(`${settings}/functions`);
-  await page.getByRole("button", { name: "New Function" }).click();
+  await page.getByRole("button", { name: "Create Function" }).click();
   const create = page.getByRole("dialog");
   await create.getByLabel("Name", { exact: true }).fill("Rename lead");
   await create.getByLabel("Category").selectOption("button");
@@ -93,7 +93,8 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   // Neither can go while a button needs it.
   const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Delete" });
   await page.goto(`${settings}/functions`);
-  await page.getByRole("button", { name: "Delete Rename lead" }).click();
+  await page.getByRole("button", { name: "More actions for Rename lead" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await confirm.click();
   await expect(page.getByText(/a button runs this function/)).toBeVisible();
   await page.goto(`${settings}/kiosk`);

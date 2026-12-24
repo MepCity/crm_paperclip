@@ -2,6 +2,7 @@
 
 import { isSecretName } from "@crm/core/functions/model";
 import {
+  VARIABLE_LIMITS,
   VARIABLE_TYPES,
   type Variable,
   type VariableGroup,
@@ -205,7 +206,9 @@ export function VariableDialog({
                 {groupName(t, group)}
               </option>
             ))}
-            {!existing && <option value={NEW_GROUP}>{t("developer.variables.newGroup")}</option>}
+            {!existing && groups.length <= VARIABLE_LIMITS.groups && (
+              <option value={NEW_GROUP}>{t("developer.variables.newGroup")}</option>
+            )}
           </select>
         </Labeled>
         <p className="text-sm text-text-muted">{t("developer.variables.fixedHint")}</p>

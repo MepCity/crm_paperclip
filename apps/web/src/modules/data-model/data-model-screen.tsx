@@ -97,7 +97,6 @@ export function DataModelScreen({
         <h2 className="text-xl font-semibold text-text">{t("dataModel.title")}</h2>
         <p className="max-w-2xl text-md text-text-muted">{t("dataModel.intro")}</p>
         <Button onPress={() => setView("map")}>{t("dataModel.create")}</Button>
-        <p className="max-w-2xl text-sm text-text-muted">{t("dataModel.createHint")}</p>
       </section>
     );
 
