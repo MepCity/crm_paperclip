@@ -273,7 +273,7 @@ it("restores an older version after asking", async () => {
 const failed = (values: Partial<FunctionRun>): FunctionRun => ({
   ...run,
   status: "failed",
-  reason: "error",
+  reason: "script_error",
   message: "city is not known",
   source: "schedule",
   scheduleId: "s",
