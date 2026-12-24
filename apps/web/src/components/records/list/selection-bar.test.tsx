@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { SelectionBar } from "./selection-bar";
+import { buttonsThatFit, SelectionBar } from "./selection-bar";
 
 afterEach(cleanup);
 
@@ -100,4 +100,49 @@ test("an unavailable action is disabled and names the reason", async () => {
   expect(screen.getByTitle("Not available yet")).toBeTruthy();
   await user.click(row);
   expect(onAction).not.toHaveBeenCalled();
+});
+
+test("decides how many buttons the row holds beside the menu", () => {
+  const widths = [100, 80, 120];
+  const room = { gap: 8, menu: 45, hasMenu: true };
+  expect(buttonsThatFit(widths, 369, room)).toBe(3);
+  expect(buttonsThatFit(widths, 368, room)).toBe(2);
+  expect(buttonsThatFit(widths, 200, room)).toBe(1);
+  expect(buttonsThatFit(widths, 100, room)).toBe(0);
+  expect(buttonsThatFit(widths, 316, { ...room, hasMenu: false })).toBe(3);
+  // Nothing is laid out yet: the row is not judged.
+  expect(buttonsThatFit(widths, 0, room)).toBe(3);
+});
+
+test("buttons are as wide as their text and those without room move into the menu", async () => {
+  const user = userEvent.setup();
+  const onMassUpdate = vi.fn();
+  const width = (name: "clientWidth" | "offsetWidth", value: number) =>
+    vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(value);
+  width("clientWidth", 150);
+  width("offsetWidth", 100);
+  render(
+    <SelectionBar
+      selectedCount={1}
+      onClear={() => {}}
+      onSendEmail={() => {}}
+      onTags={() => {}}
+      onMassUpdate={onMassUpdate}
+      actions={[{ id: "delete", label: "Delete", onAction: () => {} }]}
+    />,
+  );
+  for (const button of screen.getAllByRole("button")) {
+    expect(button.className).not.toMatch(/(^| )w-\(--size-list-(mass|selection-(send|tags|clear))/);
+  }
+  const moved = screen.getByText("Mass Update").closest("button");
+  expect(moved?.className).toContain("invisible");
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Tags",
+    "Mass Update",
+    "Delete",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Mass Update" }));
+  expect(onMassUpdate).toHaveBeenCalledTimes(1);
+  vi.restoreAllMocks();
 });

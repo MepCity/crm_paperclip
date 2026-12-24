@@ -11,6 +11,7 @@ import {
   type JobQueue,
   jobKey,
 } from "../jobs";
+import { isClosed } from "../masking/model";
 import type { RecordService } from "../records/contract";
 import { listMembers, memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -43,7 +44,7 @@ export interface CircuitEngineOptions {
   jobQueue: JobQueue;
   functions: Pick<Functions, "enqueue">;
   /** The ordinary record service of a person. */
-  records: (ctx: OrgContext) => Pick<RecordService, "get">;
+  records: (ctx: OrgContext) => Pick<RecordService, "get" | "getModule">;
   /** An expected error in the person's language. */
   describeError?: (ctx: OrgContext, error: AppError) => Promise<{ message: string }>;
   now?: () => Date;
@@ -583,7 +584,11 @@ export class CircuitEngine {
     if (typeof id !== "string" || !id) throw new StateFailure("path_empty", state.recordPath);
     try {
       const record = await this.options.records(ctx).get(state.module, id);
-      return within(clean({ id: record.id, module: state.module, ...record.fields }));
+      const { fields } = await this.options.records(ctx).getModule(state.module);
+      // A mask is no value to decide by or to write somewhere else.
+      const open = { ...record.fields };
+      for (const field of fields) if (isClosed(field)) delete open[field.apiName];
+      return within(clean({ id: record.id, module: state.module, ...open }));
     } catch (error) {
       if (error instanceof UnusableValueError) throw new StateFailure("record_unavailable");
       if (!isAppError(error)) throw error;

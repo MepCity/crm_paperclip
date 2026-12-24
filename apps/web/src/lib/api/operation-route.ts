@@ -5,7 +5,7 @@ import { viewUserStates } from "@crm/core/records/view-states";
 import { getAttribution } from "@/lib/ads";
 import { assignOwner } from "@/lib/automation";
 import { getCustomizationService } from "@/lib/customization";
-import { getRecordService } from "@/lib/records";
+import { getPageRecords } from "@/lib/records";
 import { shareSubjects } from "@/lib/share-subjects";
 import { moveLeadMailToContact } from "@/server/mail/service";
 import { operationPermission } from "./route-permissions";
@@ -20,7 +20,8 @@ export function operationRoute(operation: Operation) {
       return (
         await operation.run(
           {
-            records: getRecordService(input.ctx),
+            // A page offers to lift the masks its reader may lift; a program gets those values at once.
+            records: getPageRecords(input.ctx),
             members: () => listMembers(input.ctx),
             formerMembers: () => listFormerMembers(input.ctx),
             pickableUserIds: async () => {

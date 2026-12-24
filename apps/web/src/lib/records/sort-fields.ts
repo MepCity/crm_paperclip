@@ -1,3 +1,4 @@
+import { isClosed } from "@crm/core/masking/model";
 import type { FieldDefinition } from "@crm/core/records";
 import { isAbmField } from "@crm/core/records/abm";
 import { isScoreField } from "@crm/core/records/scoring";
@@ -20,8 +21,9 @@ export interface SortFieldLabelConfig {
  */
 export function resolveSortFieldLabels(
   config: SortFieldLabelConfig,
-  fields: readonly FieldDefinition[],
+  all: readonly FieldDefinition[],
 ): SortFieldOption[] {
+  const fields = all.filter((field) => !isClosed(field));
   const byLabel = new Map<string, FieldDefinition>();
   const byApiName = new Map<string, FieldDefinition>();
   for (const field of fields) {

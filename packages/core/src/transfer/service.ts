@@ -262,9 +262,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           (name, index, all) =>
             name !== label && name !== field.apiName && all.indexOf(name) === index,
         );
+        const synonyms = locale.fieldSynonyms?.(module, field) ?? [];
         return {
           apiName: field.apiName,
           label,
+          ...(synonyms.length ? { synonyms } : {}),
           required: field.required,
           type: field.dataType,
           ...(aliases.length ? { aliases } : {}),

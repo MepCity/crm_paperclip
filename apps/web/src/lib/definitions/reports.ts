@@ -1,5 +1,6 @@
 import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { recordSettingChanges } from "@crm/core/audit-log";
 import {
   type DefinitionResult,
   type ReportChart,
@@ -138,6 +139,7 @@ const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOpt
   fiscalYear: ctx.fiscalYear,
   userId: ctx.userId,
   canViewModule: (await reportAccess(ctx)).canViewModule,
+  cover: true,
   ...(limit === undefined ? {} : { limit }),
 });
 
@@ -173,21 +175,35 @@ export async function runStoredReport(
     limit,
     filter = null,
     chart,
+    uncovered = false,
   }: {
     limit?: number;
     filter?: Criteria | null;
     /** Undefined: the stored one. Null: none. */
     chart?: ReportChart | null;
+    /** With the masked values this person may see; the audit log notes it. */
+    uncovered?: boolean;
   } = {},
 ): Promise<ReportResult | null> {
   const stored = await storedInput(ctx, id);
   if (!stored) return null;
   const drawn =
     chart === undefined ? unwrap(await (await definitionPorts()).reports.chart(ctx, id)) : chart;
+  if (uncovered)
+    // Before the values leave, so that nothing is shown without a trace.
+    await recordSettingChanges(ctx, [
+      {
+        area: "field_masking",
+        action: "revealed",
+        module: stored.input.module,
+        targetId: id,
+        targetName: stored.input.name,
+      },
+    ]);
   return executeReport(
     getRecordService(ctx),
     { ...withFilter(stored.input, filter), id },
-    { ...(await runOptions(ctx, limit)), chart: drawn },
+    { ...(await runOptions(ctx, limit)), chart: drawn, cover: !uncovered },
     stored.readyMade,
   );
 }

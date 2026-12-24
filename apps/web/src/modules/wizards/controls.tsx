@@ -35,6 +35,7 @@ const CODES = [
   "actions_need_save",
   "criteria",
   "later_field",
+  "masked",
   "no_effect",
   "not_on_screen",
   "field",

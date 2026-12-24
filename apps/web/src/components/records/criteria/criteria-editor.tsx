@@ -1,5 +1,6 @@
 "use client";
 
+import { isClosed } from "@crm/core/masking/model";
 import type { FieldDefinition } from "@crm/core/records";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -25,6 +26,8 @@ export function CriteriaEditor({
   maxRows?: number;
 }) {
   const t = useUiTranslations();
+  // Nothing can be found by a value somebody only sees a mask of.
+  const usable = fields.filter((field) => !isClosed(field));
   const update = (id: number, patch: Partial<CriteriaRow>) =>
     onChange({
       ...draft,
@@ -47,7 +50,7 @@ export function CriteriaEditor({
         <CriterionRow
           key={row.id}
           module={module}
-          fields={fields}
+          fields={usable}
           users={users}
           row={row}
           number={index + 1}

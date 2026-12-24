@@ -21,6 +21,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { type RecordAccess, recordAllows, useModulePermission } from "@/lib/access";
 import { recordFormat } from "@/lib/records/record-format";
 import { usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
+import { useLiftedMasks } from "../masked-values";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
 import { activityDue } from "./activity-due";
@@ -166,6 +167,7 @@ export function RecordTable({
 }: RecordTableProps) {
   const t = useUiTranslations();
   const empty = records.length === 0;
+  const masks = useLiftedMasks(module, records);
   const [draft, setDraft] = useState<{ field: string; width: number } | null>(null);
   const columnStyle = (field: string) => {
     const width = draft?.field === field ? draft.width : columnWidths?.[field];
@@ -281,12 +283,13 @@ export function RecordTable({
                         />
                       ) : null}
                     </div>
-                    {sortableFields.has(field.apiName) ? (
+                    {sortableFields.has(field.apiName) || field.masked?.open ? (
                       <ColumnOptionsMenu
                         field={field.apiName}
                         label={label}
                         alwaysVisible={isLinkField}
-                        onSortChange={onSortChange}
+                        onSortChange={sortableFields.has(field.apiName) ? onSortChange : undefined}
+                        masks={field.masked?.open ? masks : undefined}
                       />
                     ) : null}
                     <span
@@ -449,7 +452,11 @@ export function RecordTable({
                               laterInventory && field.dataType === "email" ? "M10" : undefined
                             }
                             field={field}
-                            value={record.fields[field.apiName] ?? null}
+                            value={
+                              masks.value(record, field.apiName) ??
+                              record.fields[field.apiName] ??
+                              null
+                            }
                             href={field.apiName === openField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}
                             ownerNames={ownerNames}
@@ -542,11 +549,14 @@ function ColumnOptionsMenu({
   label,
   alwaysVisible,
   onSortChange,
+  masks,
 }: {
   field: string;
   label: string;
   alwaysVisible: boolean;
-  onSortChange: (sort: SortSpec) => void;
+  onSortChange: ((sort: SortSpec) => void) | undefined;
+  /** For a masked column whose values the reader may see. */
+  masks: Pick<ReturnType<typeof useLiftedMasks>, "lift" | "cover" | "isLifted"> | undefined;
 }) {
   const t = useUiTranslations();
   const [open, setOpen] = useState(false);
@@ -571,24 +581,48 @@ function ColumnOptionsMenu({
         width="columnOptions"
         appearance="measured"
         placement="bottom start"
-        onAction={(key) => onSortChange({ field, order: key === "desc" ? "desc" : "asc" })}
+        onAction={(key) => {
+          if (key === "show") void masks?.lift(field);
+          else if (key === "hide") masks?.cover(field);
+          else onSortChange?.({ field, order: key === "desc" ? "desc" : "asc" });
+        }}
       >
-        <MenuItem id="asc" appearance="measured" textValue={t("recordUi.list.asc")}>
-          <Icons.columnSortAsc
-            aria-hidden="true"
-            className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
-          />
-          {t("recordUi.list.asc")}
-        </MenuItem>
-        <MenuItem id="desc" appearance="measured" textValue={t("recordUi.list.desc")}>
-          <Icons.columnSortDesc
-            aria-hidden="true"
-            className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
-          />
-          {t("recordUi.list.desc")}
-        </MenuItem>
+        {onSortChange ? (
+          <MenuItem id="asc" appearance="measured" textValue={t("recordUi.list.asc")}>
+            <Icons.columnSortAsc
+              aria-hidden="true"
+              className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
+            />
+            {t("recordUi.list.asc")}
+          </MenuItem>
+        ) : null}
+        {onSortChange ? (
+          <MenuItem id="desc" appearance="measured" textValue={t("recordUi.list.desc")}>
+            <Icons.columnSortDesc
+              aria-hidden="true"
+              className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
+            />
+            {t("recordUi.list.desc")}
+          </MenuItem>
+        ) : null}
+        {masks ? <MaskMenuItem shown={masks.isLifted(field)} /> : null}
       </Menu>
     </MenuTrigger>
+  );
+}
+
+function MaskMenuItem({ shown }: { shown: boolean }) {
+  const t = useUiTranslations();
+  const text = t(`recordUi.masking.${shown ? "hideColumn" : "showColumn"}`);
+  const Eye = shown ? Icons.eyeOff : Icons.eye;
+  return (
+    <MenuItem id={shown ? "hide" : "show"} appearance="measured" textValue={text}>
+      <Eye
+        aria-hidden="true"
+        className="shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-icon)"
+      />
+      {text}
+    </MenuItem>
   );
 }
 
