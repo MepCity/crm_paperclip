@@ -243,7 +243,8 @@
     "no_effect": "kuralın ne yapacağını seçin",
     "not_on_screen": "kural, bu ekranda olmayan bir şeyi kullanıyor",
     "field": "burada kullanılabilecek bir alan seçin",
-    "value": "alana uyan bir değer girin"
+    "value": "alana uyan bir değer girin",
+    "masked": "koşul, maskeli {field} alanını kullanıyor"
   },
   "use": {
     "form": "Form seçimi",

@@ -89,6 +89,9 @@ export const REFUSAL_TEXTS = {
   ruleConditions: "Complete the conditions of the rule.",
   ruleConditionLimit: "A rule can have at most {max} conditions.",
   ruleLimit: "A module can have at most {max} of these rules.",
+  ruleMasked: "{field} is masked, so no rule can decide by it.",
+  mappingMasked:
+    "The lead field chosen for {field} is masked. Mask {field} for the same profiles first.",
   fieldInUse: "The field is used by: {uses}. Remove it there first.",
   usedElsewhere: "The field is still used elsewhere.",
   mappingMisfit: "The lead field chosen for {field} does not fit.",

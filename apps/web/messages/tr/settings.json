@@ -208,7 +208,8 @@
     "contact": "Kişi",
     "deal": "Satış Fırsatı",
     "campaign": "Kampanya",
-    "projects": "Projeler"
+    "projects": "Projeler",
+    "fieldMasking": "Alan Maskeleme"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -222,8 +223,8 @@
   },
   "leadFieldTypes": {
     "Description": "Çoklu Satır (Büyük)",
-    "Connected_To": "multi_module_lookup",
-    "Connected_To__s": "multi_module_lookup",
+    "Connected_To": "Çoklu Modül Araması",
+    "Connected_To__s": "Çoklu Modül Araması",
     "Phone": "Telefonu",
     "Mobile": "Telefonu",
     "Created_By": "Tek Satır",
@@ -1117,5 +1118,69 @@
         "values": "Nakit\nKredi kartı\nHavale/EFT\nÇek\nSenet"
       }
     }
+  },
+  "fieldMasking": {
+    "title": "Alan Maskeleme",
+    "intro": "Maskeli bir alan, değeri yerine yıldız gösterir. Değeri görme yetkisi olan biri istemedikçe değer sunucudan çıkmaz; kimin istediği denetim günlüğüne yazılır.",
+    "enabled": "Aşağıdaki alanları maskele",
+    "fields": "Maskeli alanlar",
+    "module": "Modül",
+    "add": "Alan ekle",
+    "choose": "Alan seçin",
+    "limit": "Bir modülde en fazla {max} alan maskelenebilir. Ad alanları, hesaplanan alanlar ve bir kuralın karar verirken kullandığı alanlar maskelenemez.",
+    "field": "Alan",
+    "mask": "Maske",
+    "example": "Örnek",
+    "profiles": "Değeri görebilecek profiller",
+    "actions": "İşlemler",
+    "empty": "Bu modülde maskeli alan yok.",
+    "maskOf": "{field} alanının maskesi",
+    "countOf": "{field} alanında maskelenecek karakter sayısı",
+    "profilesOf": "{field} değerini görebilecek profiller",
+    "nobody": "Hiç kimse",
+    "remove": "Kaldır",
+    "removeOf": "{field} alanının maskesini kaldır",
+    "copies": "Dönüştürme bu değeri şuraya kopyalar: {fields}.",
+    "styles": {
+      "full": "Değerin tamamı",
+      "first": "İlk karakterler",
+      "last": "Son karakterler",
+      "email_name": "@ işaretinden öncesi",
+      "email_domain": "@ işaretinden sonrası"
+    },
+    "exits": "Uygulamanın dışı",
+    "exitsIntro": "Maskeli bir değerin yerine uygulamadan ne çıkacağı. Orada maskelenen tarih, sayı ve metinlerin yerine sabit değerler konur.",
+    "exit": {
+      "thirdParty": "Web kancaları, fonksiyonlar ve diğer hizmetler",
+      "api": "API",
+      "export": "Dışa aktarma ve dosyalar"
+    },
+    "rules": {
+      "unmasked": "Maskesiz",
+      "permission": "Kişinin yetkisine göre",
+      "masked": "Her zaman maskeli",
+      "restrict": "Hiç çıkmasın"
+    },
+    "ruleHints": {
+      "unmasked": "Bu yolu kullanan herkes gerçek değeri alır; ekranda yalnızca maskeyi görenler de.",
+      "permission": "Değeri görebilenler onu alır; diğer herkes ve otomatik işler için değer maskelenir.",
+      "masked": "Profili ne olursa olsun herkes maskeyi alır.",
+      "restrict": "Maskeli alanlar dışarıda bırakılır."
+    },
+    "templates": "E-posta ve belge şablonlarındaki alanları maskele",
+    "templatesHint": "Böylece şablondan hazırlanan her ileti ve belge, kim hazırlarsa hazırlasın maskeyi taşır.",
+    "openEnds": {
+      "title": "Değerin yine de okunabileceği yerler",
+      "automation": "Maskeli değeri başka bir alana kopyalayan kurallar, fonksiyonlar, devreler ve onaylanan fırsat kayıtları oraya gerçek değeri yazar. O alanı da maskeleyin.",
+      "mail": "Gönderilen ve alınan iletiler gerçek adresleri ve içeriklerini, notlar ve dosyalar da içlerine yazılanı gösterir. Portal hesapları oturum açtıkları adresi gösterir.",
+      "files": "İçe aktarma dosyaları ile önceki dışa aktarmalar ve yedekler içlerindekini korur. Tam yedek yalnızca bütün alanları görenlere verilir.",
+      "unique": "Yinelenmeye izin vermeyen bir alan, değer giren kişiye o değerin zaten bulunduğunu söyler. Bir adres e-posta gönderiminden çıkarılınca o adresi taşıyan bütün kayıtlar işaretlenir.",
+      "criteria": "İş akışları, onaylar ve diğer süreçler maskeli bir değere göre karar verebilir; sonuçları görülebilir.",
+      "subforms": "Alt form sütunları maskelenemez."
+    },
+    "undo": "Değişiklikleri geri al",
+    "saved": "Kaydedildi.",
+    "maskCopies": "Orada da maskele",
+    "maskCopiesOf": "{field} kopyalarını da maskele"
   }
 }

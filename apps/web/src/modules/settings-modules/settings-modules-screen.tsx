@@ -33,11 +33,12 @@ import { MadeModuleActions, MadeModuleStatus } from "./made-module-actions";
 import type { ModuleSummary } from "./port";
 import { RenameModuleDialog } from "./rename-module-dialog";
 
-const tabs = ["Modules", "Web Tabs", "Global Sets", "Deal Management"];
+const tabs = ["Modules", "Web Tabs", "Global Sets", "Field Masking", "Deal Management"];
 /** Tabs with a page of their own. */
 const TAB_PAGES: Readonly<Record<string, string>> = {
   "Web Tabs": "web-tabs",
   "Global Sets": "global-sets",
+  "Field Masking": "field-masking",
   "Deal Management": "team-selling",
 };
 const heads = [

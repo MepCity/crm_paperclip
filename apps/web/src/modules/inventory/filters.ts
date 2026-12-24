@@ -1,3 +1,4 @@
+import { isClosed } from "@crm/core/masking/model";
 import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
@@ -69,7 +70,7 @@ export function buildInventoryFilterGroups(module: string, input: Input): readon
       id: "fields",
       label: english.records.filter.byFields,
       items: input.fields
-        .filter((field) => field.dataType !== "subform" && field.views.view)
+        .filter((field) => field.dataType !== "subform" && field.views.view && !isClosed(field))
         .sort((a, b) => a.label.localeCompare(b.label))
         .map((field) => {
           const definition = editor(field, input);

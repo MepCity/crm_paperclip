@@ -1,5 +1,6 @@
 import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
 import { isRecordInstant } from "@crm/core/format";
+import { enteredField, isMaskText } from "@crm/core/masking/model";
 import {
   coordinateRange,
   type FieldDefinition,
@@ -72,13 +73,15 @@ function isZeroDuration(value: FieldValue): boolean {
 }
 
 function validateField(
-  field: FieldDefinition,
+  shown: FieldDefinition,
   value: FieldValue | undefined,
   label: string,
   texts: ValidationTexts,
   saved?: FieldValue,
 ): string | undefined {
-  if (skippedField(field)) return undefined;
+  // A mask stands for a value that is not touched.
+  if (skippedField(shown) || (shown.masked && isMaskText(value))) return undefined;
+  const field = enteredField(shown);
   const normalized = normalizeFormValue(field, value);
   if (field.required && (normalized === null || isZeroDuration(normalized)))
     return texts.empty(label);

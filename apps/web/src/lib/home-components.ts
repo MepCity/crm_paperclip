@@ -14,7 +14,7 @@ import { findDashboard, runComponents } from "./dashboards/dashboards";
 import { runStoredReport } from "./definitions/reports";
 import { loadUserFormat } from "./format-settings";
 import { getKioskRunner } from "./kiosks";
-import { getRecordHistoryService, getRecordService } from "./records";
+import { getPageRecords, getRecordHistoryService } from "./records";
 
 const MISSING: HomeResult = { state: "unavailable", reason: "missing" };
 const FORBIDDEN: HomeResult = { state: "unavailable", reason: "forbidden" };
@@ -36,7 +36,7 @@ export async function runHomeComponents(
   period: WorkqueuePeriod = DEFAULT_WORKQUEUE_PERIOD,
 ): Promise<HomeResults> {
   const snapshot = await getAccessSnapshot(ctx);
-  const service = getRecordService(ctx);
+  const service = getPageRecords(ctx);
   const maySee = (module: string) => permissionAllows(snapshot, { module, action: "view" });
   const mayOpen = (feature: "analytics" | "reports") =>
     permissionAllows(snapshot, { feature, action: "view" });

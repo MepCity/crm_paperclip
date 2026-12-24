@@ -13,6 +13,7 @@ import {
   RecordLockedError,
   ValidationError,
 } from "../errors";
+import { coveringMasks } from "../masking/access";
 import type {
   FieldDefinition,
   FieldValue,
@@ -275,7 +276,12 @@ export class BlueprintRunner {
         const readOnly =
           definitionOf.readOnly ||
           performer.snapshot.fieldAccess.get(module)?.get(item.field) === "read_only";
-        const typed = draft && Object.hasOwn(draft.values, item.field) && !readOnly;
+        const typed =
+          draft &&
+          Object.hasOwn(draft.values, item.field) &&
+          !readOnly &&
+          // Kept from before the field was masked.
+          !definitionOf.masked;
         return [
           {
             kind: "field",
@@ -494,8 +500,10 @@ export class BlueprintRunner {
         errorText("blueprintNoDraft", "This transition cannot be saved as a draft."),
       );
     const denies = performer.snapshot.fieldAccess.get(module);
+    // Whoever goes on with the form may not be allowed to see what was typed into a masked field.
+    const masked = coveringMasks(performer.snapshot, module, true);
     const values = Object.fromEntries(
-      Object.entries(input.values).filter(([name]) => !denies?.has(name)),
+      Object.entries(input.values).filter(([name]) => !denies?.has(name) && !masked.has(name)),
     );
     const key = membershipKey(module, recordId);
     await store.transact(() => {

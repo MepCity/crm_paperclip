@@ -211,10 +211,24 @@ test("a plan is kept as a template and becomes the next project", async () => {
   });
   cleanup();
 
-  // The template goes, the project made from it stays.
+  // The template takes another name; Enter renames and creates no project.
+  push.mockClear();
   show(<CreateProjectDialog onClose={closed} />);
   await user.click(await screen.findByRole("button", { name: /^Template/ }));
   await user.click(await screen.findByRole("option", { name: "Bridge plan" }));
+  await user.click(screen.getByRole("button", { name: "Rename this template" }));
+  const renamed = screen.getByRole("textbox", { name: /Template Name/ });
+  await user.clear(renamed);
+  await user.type(renamed, "Viaduct plan{Enter}");
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: /Template Name/ })).toBeNull());
+  expect((await screen.findAllByText("Viaduct plan")).length).toBeGreaterThan(0);
+  expect(push).not.toHaveBeenCalled();
+  cleanup();
+
+  // The template goes, the project made from it stays.
+  show(<CreateProjectDialog onClose={closed} />);
+  await user.click(await screen.findByRole("button", { name: /^Template/ }));
+  await user.click(await screen.findByRole("option", { name: "Viaduct plan" }));
   await user.click(screen.getByRole("button", { name: "Delete this template" }));
   await user.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(screen.queryByText(/12 days/)).toBeNull());
