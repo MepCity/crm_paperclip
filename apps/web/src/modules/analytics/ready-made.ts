@@ -169,7 +169,7 @@ const LEAD_ANALYTICS = ready("Lead Analytics", [
     "junkLeadsBySource",
     "table",
     { ...leads, criteria: junk },
-    { ...ranking("Lead_Source", 5), period: "this_year" },
+    { ...ranking("Lead_Source", 5), period: "this_year", width: 6 },
   ),
   component("leadsByIndustry", "donut", leads, {
     grouping: { field: "Industry", direction: "desc" },
@@ -180,7 +180,7 @@ const LEAD_ANALYTICS = ready("Lead Analytics", [
   component("monthlyLeads", "column", leads, {
     grouping: { ...by("Created_Time"), unit: "month" },
     width: 6,
-    height: 5,
+    height: 3,
   }),
 ]);
 
@@ -287,7 +287,7 @@ const ACTIVITY_STATS = ready("Activity Stats", [
     "tasksByUsers",
     "table",
     { ...tasks, criteria: completed },
-    { ...ranking("Owner", 20), period: "this_year" },
+    { ...ranking("Owner", 20), period: "this_year", height: 3 },
   ),
   component(
     "callsToday",
