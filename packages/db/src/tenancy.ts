@@ -215,6 +215,7 @@ export const functionTableContracts: readonly TableContract[] = [
   { name: "functions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "deleted_function_runs", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
