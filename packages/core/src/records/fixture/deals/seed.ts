@@ -1,4 +1,5 @@
 import type { FieldValue, RecordData } from "../../contract";
+import { NO_PARTNER } from "../../partners";
 import { fixtureAccountId } from "../accounts/seed";
 import { fixtureCampaignId } from "../campaigns/seed";
 import { dealsMetadata } from "./metadata";
@@ -19,9 +20,10 @@ export function generateFixtureDeals(
     const id = String(700000000000000000n + BigInt(index));
     const stamp = new Date(now.getTime() - (index % 45) * 86_400_000).toISOString();
     const stage = stages[index % stages.length];
-    const fields: Record<string, FieldValue> = Object.fromEntries(
-      dealsMetadata.fields.map((field) => [field.apiName, null]),
-    );
+    const fields: Record<string, FieldValue> = {
+      ...Object.fromEntries(dealsMetadata.fields.map((field) => [field.apiName, null])),
+      ...NO_PARTNER,
+    };
     Object.assign(fields, {
       id,
       Deal_Name: `Deal ${String(index + 1).padStart(3, "0")}`,

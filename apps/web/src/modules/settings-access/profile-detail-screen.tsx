@@ -103,6 +103,7 @@ const TOOL_FLAG_ROWS: FlagRowDef[] = [
     key: "onlyListSubordinates",
   },
   { labelKey: "access.permissions.rows.recordTimeline", group: "tools", key: "recordTimeline" },
+  { labelKey: "access.permissions.rows.manageDealTeam", group: "tools", key: "manageDealTeam" },
 ];
 const ADMIN_FLAG_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.userManagement", group: "admin", key: "userManagement" },
@@ -151,6 +152,7 @@ const DATA_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
   { labelKey: "access.permissions.rows.manageCompliance", group: "admin", key: "manageCompliance" },
   { labelKey: "access.permissions.rows.manageMotivator", group: "admin", key: "manageMotivator" },
+  { labelKey: "access.permissions.rows.managePartners", group: "admin", key: "managePartners" },
   {
     labelKey: "access.permissions.rows.manageIncentives",
     group: "admin",

@@ -18,8 +18,10 @@ import { errorText, NotFoundError } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../../format";
 import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
+import { DEAL_TEAM_MODULE } from "../deal-team";
 import type { FieldDependency } from "../field-dependencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
+import { PARTNER_CONTACT_FIELD, PARTNER_FIELD, PARTNER_LINKED_MODULES } from "../partners";
 import { PIPELINE_FIELD, STAGE_FIELD_ID } from "../pipelines";
 import {
   isTerritoryModule,
@@ -30,6 +32,7 @@ import {
 import { criteriaFields, renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
+import { activeTeams, dealTeamFields } from "./deal-team";
 import { withStageChanges } from "./deals/stage-changes";
 import { globalSetsOf, withReplacedValues } from "./global-sets";
 import type { FixtureModuleStore } from "./hooks";
@@ -147,6 +150,9 @@ function moduleBaseline(module: string): ModuleBaseline {
     })),
     externalCriteriaFields,
     reservedApiNames: [],
+    ...((PARTNER_LINKED_MODULES as readonly string[]).includes(module)
+      ? { yieldingFields: [PARTNER_FIELD, PARTNER_CONTACT_FIELD].map(fieldId) }
+      : {}),
     customFieldTypes: [...ADDABLE_FIELD_TYPES],
     supportedColumnCounts: [
       ...new Set([1, 2, ...metadata.layout.map((section) => section.columnCount)]),
@@ -194,6 +200,29 @@ function territoryFields(territories: FixtureStore["territories"]): readonly Cus
   return fields;
 }
 
+const joinedLists = new WeakMap<
+  readonly CustomizationField[],
+  WeakMap<readonly CustomizationField[], readonly CustomizationField[]>
+>();
+/** Both lists as one, the same one for the same two: readers go by its identity. */
+function joined(
+  first: readonly CustomizationField[] | undefined,
+  second: readonly CustomizationField[] | undefined,
+): readonly CustomizationField[] | undefined {
+  if (!first || !second) return first ?? second;
+  let known = joinedLists.get(first);
+  if (!known) {
+    known = new WeakMap();
+    joinedLists.set(first, known);
+  }
+  let list = known.get(second);
+  if (!list) {
+    list = [...first, ...second];
+    known.set(second, list);
+  }
+  return list;
+}
+
 const NO_OVERLAY: ReturnType<CustomizationStorage["modules"]> = new Map();
 /**
  * Snapshots are part of the organization's record state (ADR 0020): a publication is one commit
@@ -210,9 +239,13 @@ const recordStateStorage: CustomizationStorage = {
   exists: (orgId, module) => hasModule(loadedStore(orgId)?.made, module),
   featureFields(orgId, module) {
     const store = loadedStore(orgId);
-    return isTerritoryModule(module) && activeTerritories(store)
-      ? territoryFields((store as FixtureStore).territories)
-      : undefined;
+    const teams = module === DEAL_TEAM_MODULE ? activeTeams(store) : undefined;
+    return joined(
+      isTerritoryModule(module) && activeTerritories(store)
+        ? territoryFields((store as FixtureStore).territories)
+        : undefined,
+      teams && dealTeamFields(teams),
+    );
   },
   globalSets: (orgId) => globalSetsOf(loadedStore(orgId)?.globalSets),
   moduleNames: (orgId) => moduleNamesOf(loadedStore(orgId)?.made),

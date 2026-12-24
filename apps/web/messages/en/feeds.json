@@ -62,5 +62,6 @@
   "bellBackupReady": "Your CRM backup is ready to download.",
   "bellBackupFailed": "The CRM backup could not be prepared.",
   "bellIncentiveApproval": "{count, plural, one {An incentive waits for your approval} other {# incentives wait for your approval}}",
-  "bellRecordShared": "{actor} shared a record with you{module, select, none {} other { ({module})}}"
+  "bellRecordShared": "{actor} shared a record with you{module, select, none {} other { ({module})}}",
+  "bellRegistration": "A deal registration is waiting for your review"
 }

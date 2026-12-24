@@ -430,6 +430,15 @@
       "removed": "row {row} deleted",
       "changed": "row {row} changed",
       "moved": "row {row} moved"
+    },
+    "people": {
+      "added": "{row} added",
+      "removed": "{row} removed",
+      "changed": "{row} changed"
+    },
+    "access": {
+      "read": "Read Only",
+      "readWrite": "Read/Write"
     }
   },
   "cards": {

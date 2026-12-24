@@ -55,6 +55,7 @@ export function toClientPermissions(
       manageViews: admin || p.tools.manageViews,
       tags: admin || p.tools.tags,
       recordTimeline: admin || p.tools.recordTimeline,
+      manageDealTeam: admin || p.tools.manageDealTeam,
     },
     admin: {
       userManagement: admin || p.admin.userManagement,
@@ -73,6 +74,7 @@ export function toClientPermissions(
       manageMotivator: admin || p.admin.manageMotivator,
       manageIncentives: admin || p.admin.manageIncentives,
       manageTeamspace: admin || p.admin.manageTeamspace,
+      managePartners: admin || p.admin.managePartners,
       manageAbm: admin || p.admin.manageAbm,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,

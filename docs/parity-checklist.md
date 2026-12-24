@@ -1901,7 +1901,7 @@ follows its public documentation. Rows marked "guess" were neither seen nor docu
 | # | Surface | State | Verification |
 | --- | --- | --- | --- |
 | P2-FC-01 | Empty page with three cards and Configure Now | Done; only the Administrator profile configures | `modules/forecasts/forecasts.test.tsx` |
-| P2-FC-02 | Configuration: model, hierarchy, Deal Revenue (Amount or Expected Revenue), Deal Quantity, fiscal year with Manage, category names and stages, two own categories | Done. Territories can be chosen once there are some (ADR 0040) | `packages/core/src/forecasts/service.int.test.ts` |
+| P2-FC-02 | Configuration: model, hierarchy, Deal Revenue (Amount or Expected Revenue), Deal Quantity, fiscal year with Manage, category names and stages, two own categories | Done. Territories can be chosen once there are some (ADR 0040), and deal splits once they are on (ADR 0049) | `packages/core/src/forecasts/service.int.test.ts` |
 | P2-FC-03 | Forecast for a month, period or quarter, two years back to one ahead, all deals or conditions, at most 20 open | Done. Clone proposes the next period (guess) | `forecasts.test.tsx`, `service.int.test.ts` |
 | P2-FC-04 | Targets for company, roles and users; a target that differs from the sum below is marked and can be saved | Done. Bottom-up: a person proposes, the superior approves or rejects (details are guesses) | `target-drafts.test.ts`, `service.int.test.ts` |
 | P2-FC-05 | Target, achieved, gap, open deals per category, with the deals behind each number; filters by type, year, role or user | Done. Numbers are read live, not every two hours; the gap is target minus achieved | `lib/forecasts/actions.int.test.ts` |
@@ -1991,6 +1991,33 @@ Observed: the settings pages. The rest follows the public help; guesses are list
 | P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
 | P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
 | P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |
+
+## Phase 2 — Team selling and deal splits
+
+Not observed; follows the public help. Guesses are listed in
+[ADR 0049](adr/0049-team-selling-and-deal-splits.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-DT-01 | Setup: get started, layouts, roles, splits, preferred team, off and on again without loss | Done | `team-selling-screen.test.tsx`, `records/fixture/deal-team.test.ts` |
+| P2-DT-02 | Related list Deal Team: add, change, remove, preferred team | Done | `deal-team-card.test.tsx` |
+| P2-DT-03 | Membership opens the deal and nothing else, and ends at once | Done | `lib/deal-team-access.int.test.ts` |
+| P2-DT-04 | Revenue and overlay split, exact sums, role percentages | Done | `records/deal-team.test.ts` |
+| P2-DT-05 | Forecasts by split; two ready-made reports | Done | `packages/core/src/forecasts/service.int.test.ts` |
+
+## Phase 2 — Partners
+
+The screens were not seen. The rows follow the public help; ADR 0047 names the guesses.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-PR-01 | Modules Partner Companies, Partner Contacts, Deal Registrations; partner fields in Leads, Accounts and Deals | Done, also for existing organizations | `partners.test.ts`, `access-migration.int.test.ts` |
+| P2-PR-02 | Programs without or with up to three tiers: requirements, periods, benefits, partners active or inactive | Done | `programs.int.test.ts`, `partners/model.test.ts` |
+| P2-PR-03 | Where each partner stands; raise, lower or keep by hand, with history | Done. No automatic change of tiers | `programs.int.test.ts`, `partner-programs.test.tsx` |
+| P2-PR-04 | Partner portal: a group for a program or a tier, five modules, fields hidden, readable or writable, invitations | Done, in the portal customers use. No made modules or fields | `partner-portal.int.test.ts`, `partner-programs.test.tsx` |
+| P2-PR-05 | A partner sees records of its own company only | Done, decided in `portal-select.ts` | `partner-portal.int.test.ts` |
+| P2-PR-06 | Deal registration: conflicts, reviewers, field mapping, approval into a deal, rejection with a reason | Done. Maps to Accounts and Deals only | `registrations.int.test.ts`, `registration-model.test.ts` |
+| P2-PR-07 | Commissions | Not started | — |
 
 ## Phase 2 — Account-based marketing
 

@@ -430,6 +430,15 @@
       "removed": "{row} numaralı satır silindi",
       "changed": "{row} numaralı satır değişti",
       "moved": "{row} numaralı satır taşındı"
+    },
+    "people": {
+      "added": "{row} eklendi",
+      "removed": "{row} kaldırıldı",
+      "changed": "{row} değiştirildi"
+    },
+    "access": {
+      "read": "Salt Okunur",
+      "readWrite": "Okuma/Yazma"
     }
   },
   "cards": {

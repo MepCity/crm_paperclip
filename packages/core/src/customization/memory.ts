@@ -4,7 +4,13 @@ import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
 import { subformColumns } from "../records/subform";
 import type { GlobalSet, GlobalSets } from "./global-sets";
-import { emptySnapshot, immutable, invalid, resolveEffectiveModule } from "./resolver";
+import {
+  emptySnapshot,
+  immutable,
+  invalid,
+  resolveEffectiveModule,
+  yieldedBaseline,
+} from "./resolver";
 import { baselineSchema, parse, patchSchema } from "./schema";
 import type {
   CustomizationAuditEntry,
@@ -326,7 +332,12 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     const sets = this.globalSets(orgId);
     if (cached?.sets.every(([id, set]) => sets?.get(id) === set))
       return this.withFeatures(orgId, cached.effective);
-    const effective = resolveEffectiveModule(baseline, this.snapshot(orgId, module), sets);
+    const snapshot = this.snapshot(orgId, module);
+    const effective = resolveEffectiveModule(
+      yieldedBaseline(baseline, snapshot.fields),
+      snapshot,
+      sets,
+    );
     const used = new Set(effective.fields.flatMap(({ globalSet }) => globalSet ?? []));
     const entry = { effective, sets: [...used].map((id) => [id, sets?.get(id)] as const) };
     if (stored) this.resolved.set(stored, entry);
@@ -432,8 +443,9 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     /** The definition so far, where a set that changes with it has been replaced already. */
     before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
   ): () => EffectiveModuleDefinition {
-    const baseline = this.baseline(module);
     const previous = this.snapshot(orgId, module);
+    // By the fields there were: a new one never takes the name of a built-in field.
+    const baseline = yieldedBaseline(this.baseline(module), previous.fields);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
       invalid("Invalid expected revision.");
     if (previous.revision !== expectedRevision) {
@@ -563,7 +575,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         baselineVersion: baseline.version,
         revision: snapshot.revision + 1,
       };
-      const effective = resolveEffectiveModule(baseline, candidate, this.globalSets(orgId));
+      const effective = resolveEffectiveModule(
+        yieldedBaseline(baseline, snapshot.fields),
+        candidate,
+        this.globalSets(orgId),
+      );
       this.publicationGuard?.(
         orgId,
         baseline.apiName,

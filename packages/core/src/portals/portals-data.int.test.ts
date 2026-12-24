@@ -220,6 +220,7 @@ async function seedOrg() {
     identityId: randomUUID(),
     userTypeId,
     displayName: `Portal Person ${tag}`,
+    recordModule: "Contacts",
     recordId: contactId,
   });
   return {
@@ -744,6 +745,7 @@ describe("portal actor in the record service (ADR 0019a §4.3)", () => {
         kind: "portal",
         identityId: randomUUID(),
         userTypeId: env.contactType.id,
+        contactModule: "Contacts",
         contactId: env.ids.c1,
         editableFields: { Contacts: ["First_Name"], Cases: ["Subject"] },
       },
@@ -756,6 +758,7 @@ describe("portal actor in the record service (ADR 0019a §4.3)", () => {
       kind: "portal" as const,
       identityId: randomUUID(),
       userTypeId: env.contactType.id,
+      contactModule: "Contacts" as const,
       contactId: env.ids.c1,
       editableFields: {},
     };

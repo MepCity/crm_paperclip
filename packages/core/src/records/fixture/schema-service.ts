@@ -49,7 +49,7 @@ export function schemaRecordService<
     massUpdate: (module, ids, input, options) =>
       run([module], options, () => service.massUpdate(module, ids, input)),
     changeOwner: (module, ids, ownerId, options) =>
-      run([module], options, () => service.changeOwner(module, ids, ownerId)),
+      run([module], options, () => service.changeOwner(module, ids, ownerId, options)),
     delete: (module, ids, options) => run([module], options, () => service.delete(module, ids)),
     merge: (module, input, options) => run([module], options, () => service.merge(module, input)),
     deduplicate: (module, fields, options) =>
@@ -63,6 +63,11 @@ export function schemaRecordService<
       run([source, target], options, () => {
         if (!service.convertDocument) throw new Error("Document conversion is not supported.");
         return service.convertDocument(source, id, target);
+      }),
+    decideRegistration: (id, verdict) =>
+      run(["Deal_Registrations", "Accounts", "Deals"], undefined, () => {
+        if (!service.decideRegistration) throw new Error("Registrations are not supported.");
+        return service.decideRegistration(id, verdict);
       }),
     convertLead: (id, original, options) => {
       const input = structuredClone(original);

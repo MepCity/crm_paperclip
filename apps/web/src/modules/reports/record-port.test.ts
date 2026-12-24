@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type ReportInput, validateReportDefinition } from "@crm/core/definitions";
 import { reportFieldNames } from "@crm/core/definitions/report-relations";
-import type { RecordInput } from "@crm/core/records";
+import type { OrgContext, RecordInput } from "@crm/core/records";
 import { CurrencyService } from "@crm/core/records/currency-service";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
@@ -392,9 +392,23 @@ describe("ready-made reports", () => {
     expect(await names(13)).toEqual(["Next"]);
   });
 
+  const SPLITS = { revenue: true, overlay: false };
+  const switchTeamsOn = async (ctx: OrgContext) => {
+    const service = createFixtureRecordService(ctx, { system: true });
+    await service.dealTeams?.configure(
+      {
+        layoutIds: ["Deals:layout:default"],
+        roles: [{ name: "Engineer", active: true, revenue: 0, overlay: 0 }],
+        ...{ preferred: false, splits: SPLITS },
+      },
+      0,
+    );
+  };
+
   it("answers the stored ones without a gap in both languages", async () => {
-    const { scoped } = setup();
+    const { ctx, scoped } = setup();
     const backend = createReportBackend();
+    for (const org of [ctx, backend.context()]) await switchTeamsOn(org);
     for (const { id, input, untracked, keep } of READY_MADE_REPORTS.slice(13)) {
       expect(keep, id).toBeUndefined();
       expect(untracked, id).toEqual([]);
@@ -408,7 +422,8 @@ describe("ready-made reports", () => {
   });
 
   it("names only fields that exist", async () => {
-    const { scoped } = setup();
+    const { ctx, scoped } = setup();
+    await switchTeamsOn(ctx);
     for (const { input } of READY_MADE_REPORTS) {
       for (const { module, field } of reportFieldNames(input)) {
         const known = (await scoped.getModule(module)).fields.map((item) => item.apiName);

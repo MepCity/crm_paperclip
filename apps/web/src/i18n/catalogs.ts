@@ -21,6 +21,7 @@ import customActionsEn from "../../messages/en/customActions.json" with { type: 
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import dataAdminEn from "../../messages/en/dataAdmin.json" with { type: "json" };
 import dataModelEn from "../../messages/en/dataModel.json" with { type: "json" };
+import dealTeamsEn from "../../messages/en/dealTeams.json" with { type: "json" };
 import developerEn from "../../messages/en/developer.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
@@ -33,6 +34,7 @@ import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json"
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import motivatorEn from "../../messages/en/motivator.json" with { type: "json" };
+import partnersEn from "../../messages/en/partners.json" with { type: "json" };
 import projectsEn from "../../messages/en/projects.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
@@ -76,6 +78,7 @@ import customActionsTr from "../../messages/tr/customActions.json" with { type: 
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import dataAdminTr from "../../messages/tr/dataAdmin.json" with { type: "json" };
 import dataModelTr from "../../messages/tr/dataModel.json" with { type: "json" };
+import dealTeamsTr from "../../messages/tr/dealTeams.json" with { type: "json" };
 import developerTr from "../../messages/tr/developer.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
@@ -88,6 +91,7 @@ import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json"
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import motivatorTr from "../../messages/tr/motivator.json" with { type: "json" };
+import partnersTr from "../../messages/tr/partners.json" with { type: "json" };
 import projectsTr from "../../messages/tr/projects.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
@@ -129,6 +133,7 @@ export const english = {
   customActions: customActionsEn,
   dashboards: dashboardsEn,
   dataAdmin: dataAdminEn,
+  dealTeams: dealTeamsEn,
   feeds: feedsEn,
   forecasts: forecastsEn,
   approvals: approvalsEn,
@@ -141,6 +146,7 @@ export const english = {
   setup: setupEn,
   loadErrors: loadErrorsEn,
   signals: signalsEn,
+  partners: partnersEn,
   publicPages: publicPagesEn,
   crm: crmEn,
   commerce: commerceEn,
@@ -186,6 +192,7 @@ export const turkish = {
   customActions: customActionsTr,
   dashboards: dashboardsTr,
   dataAdmin: dataAdminTr,
+  dealTeams: dealTeamsTr,
   feeds: feedsTr,
   forecasts: forecastsTr,
   approvals: approvalsTr,
@@ -198,6 +205,7 @@ export const turkish = {
   setup: setupTr,
   loadErrors: loadErrorsTr,
   signals: signalsTr,
+  partners: partnersTr,
   publicPages: publicPagesTr,
   crm: crmTr,
   commerce: commerceTr,

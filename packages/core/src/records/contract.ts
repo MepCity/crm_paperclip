@@ -16,6 +16,7 @@ import type {
   LineSuggestion,
 } from "./cpq/model";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
+import type { DealTeamService } from "./deal-team";
 import type { FieldDependency } from "./field-dependencies";
 import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
@@ -23,6 +24,7 @@ import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { LineItemTotals } from "./line-items";
 import type { LinkedList } from "./multi-lookup";
+import type { RegistrationVerdict } from "./partners";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { RecordRuleScore } from "./scoring";
@@ -463,12 +465,16 @@ export type RelatedFilterModule =
   | "Contact_Roles"
   | "Contacts"
   | "Converted_Leads"
+  | "Deal_Registrations"
   | "Deals"
   | "Invited_Meetings"
   | "Invoices"
   | "Meetings"
   | "Member_Accounts"
   | "Notes"
+  | "Partner_Accounts"
+  | "Partner_Contacts"
+  | "Partner_Leads"
   | "Products"
   | "Projects"
   | "Purchase_Orders"
@@ -566,6 +572,8 @@ export interface RecordWriteOptions {
    * hold for it. Never taken from a request.
    */
   assignment?: RuleAssignment;
+  /** Change of owner only: the teams of the deals end with it. Without it they stay. */
+  removeTeam?: boolean;
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
@@ -676,6 +684,11 @@ export interface RecordService {
     target: ConversionTarget,
     options?: RecordWriteOptions,
   ): Promise<RecordId>;
+  /** Rejects a registered deal, or makes the deal of the partner; for the organization only. */
+  decideRegistration?(
+    id: RecordId,
+    verdict: RegistrationVerdict,
+  ): Promise<{ dealId: RecordId | null }>;
   /** What the document may still be converted to; empty once it has been. */
   conversionTargets?(source: ConvertibleModule, id: RecordId): Promise<readonly ConversionTarget[]>;
   /** The active price books a line of this product may use, with its list price. */
@@ -726,6 +739,8 @@ export interface RecordService {
   recordAbm?(module: ModuleApiName, id: RecordId): Promise<RecordAbm | null>;
   /** The territories of records while the organization uses them (ADR 0040). */
   readonly territories?: RecordTerritoryService;
+  /** The teams of deals and their splits (ADR 0049). */
+  readonly dealTeams?: DealTeamService;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
   assignmentPermit?(
     module: ModuleApiName,
@@ -826,10 +841,11 @@ export interface PortalActorRef {
   readonly kind: "portal";
   readonly identityId: string;
   readonly userTypeId: string;
-  /** The identity's linked Contact `C`. */
+  /** The identity's linked record: a Contact `C`, or the contact of a partner company. */
   readonly contactId: string;
+  readonly contactModule: "Contacts" | "Partner_Contacts";
   /** Field keys the user type projects in `edit` mode, per writable module. */
-  readonly editableFields: Readonly<Partial<Record<"Contacts" | "Cases", readonly string[]>>>;
+  readonly editableFields: Readonly<Partial<Record<string, readonly string[]>>>;
 }
 
 export type ActorRef = WebformActorRef | ExecutionActorRef | PortalActorRef;

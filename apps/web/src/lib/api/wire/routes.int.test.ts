@@ -1219,9 +1219,9 @@ describe("operation routes", () => {
       const response = await call(op, a, { module: "Accounts", viewId: "all-accounts" });
       expect(response.status).toBe(200);
       const body = await response.json();
-      if (op === operations.fields) expect(body.fields).toHaveLength(51);
+      if (op === operations.fields) expect(body.fields).toHaveLength(53);
       if (op === operations.views) expect(body.custom_views).toHaveLength(8);
-      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(4);
+      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(5);
       if (op === operations.module) expect(body.modules[0].api_name).toBe("Accounts");
     }
   });
@@ -1237,7 +1237,7 @@ describe("operation routes", () => {
       expect(response.status).toBe(200);
       const body = await response.json();
       if (op === operations.fields) {
-        expect(body.fields).toHaveLength(29);
+        expect(body.fields).toHaveLength(31);
         for (const apiName of [
           "Last_Activity_Time",
           "Lead_Conversion_Time",
@@ -1271,7 +1271,7 @@ describe("operation routes", () => {
         });
       }
       if (op === operations.views) expect(body.custom_views).toHaveLength(11);
-      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(3);
+      if (op === operations.layouts) expect(body.layouts[0].sections).toHaveLength(4);
       if (op === operations.module) expect(body.modules[0].api_name).toBe("Deals");
     }
     const leads = await (await call(operations.fields, a)).json();

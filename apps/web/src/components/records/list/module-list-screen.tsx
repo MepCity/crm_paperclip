@@ -20,6 +20,7 @@ import type {
   SystemFiltersValue,
 } from "@crm/core/records";
 import { activityRules, isActivityParent } from "@crm/core/records/activities";
+import { DEAL_TEAM_FIELD } from "@crm/core/records/deal-team";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
@@ -725,6 +726,9 @@ function ModuleListScreenLoaded({
   // The field exists only while territory management is on and for who may see it.
   const hasTerritories =
     moduleQuery.data?.fields.some(({ apiName }) => apiName === TERRITORY_FIELD) ?? false;
+
+  const hasDealTeams =
+    moduleQuery.data?.fields.some(({ apiName }) => apiName === DEAL_TEAM_FIELD) ?? false;
 
   const ownerField = useMemo(
     () => moduleQuery.data?.fields.find((field) => field.dataType === "ownerlookup") ?? null,
@@ -1489,8 +1493,9 @@ function ModuleListScreenLoaded({
           onOpenChange={setChangeOwnerOpen}
           module={config.module}
           recordIds={pageSelectedIds}
-          ownerField={ownerField}
+          ownerField={adapter.adaptField(config.module, ownerField)}
           users={ownerOptions}
+          asksForTeam={hasDealTeams && (permissions?.tools.manageDealTeam ?? true)}
           onSuccess={clearSelection}
         />
       ) : null}

@@ -241,6 +241,7 @@
       "tags": "Tags",
       "onlyListSubordinates": "Only list subordinates",
       "recordTimeline": "Record timeline",
+      "manageDealTeam": "Manage deal teams",
       "userManagement": "User Management",
       "moduleCustomization": "Module Customization",
       "manageCurrencies": "Manage Currencies",
@@ -258,6 +259,7 @@
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
       "manageTeamspace": "Manage Teamspaces",
+      "managePartners": "Manage Partners",
       "manageAbm": "Manage Account-Based Marketing",
       "manageIncentives": "Manage Incentives"
     },
@@ -438,6 +440,7 @@
       "segmentation": "Segmentation",
       "abm": "Account-Based Marketing",
       "territories": "Territories",
+      "deal_teams": "Deal Teams and Splits",
       "teamspaces": "Teamspaces",
       "home_pages": "Home Pages",
       "web_tabs": "Web Tabs",
@@ -485,6 +488,7 @@
       "connections": "Connections",
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
+      "partner_programs": "Partner Programs",
       "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals"

@@ -5,6 +5,7 @@ import { uploadedRecordFiles } from "@crm/core/attachments";
 import { audienceChoices } from "@crm/core/audience";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
+import { registrationObserver } from "@crm/core/partners";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -80,6 +81,7 @@ export function recordWriteObserver(
     getCadences().writeObserver(ctx),
     activityWriteObserver(ctx, activityAutomation),
     signalWriteObserver(ctx, getSignals().raise),
+    registrationObserver(ctx),
     incentives().observer(ctx),
   );
 }
@@ -155,13 +157,20 @@ export function withUserNames(
     ...event,
     actor: { ...event.actor, name: names.get(event.actor.id) ?? event.actor.name },
     changes: event.changes.map((change) =>
-      USER_FIELD_TYPES.has(change.dataType)
+      change.rows?.some(({ user }) => user)
         ? {
             ...change,
-            oldDisplay: named(change.old, change.oldDisplay),
-            newDisplay: named(change.new, change.newDisplay),
+            rows: change.rows.map((row) =>
+              row.user ? { ...row, user: names.get(row.user) ?? row.user } : row,
+            ),
           }
-        : change,
+        : USER_FIELD_TYPES.has(change.dataType)
+          ? {
+              ...change,
+              oldDisplay: named(change.old, change.oldDisplay),
+              newDisplay: named(change.new, change.newDisplay),
+            }
+          : change,
     ),
   };
 }

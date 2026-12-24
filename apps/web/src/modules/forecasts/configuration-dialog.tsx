@@ -13,6 +13,7 @@ import {
   REVENUE_FIELDS,
 } from "@crm/core/forecasts/model";
 import type { FiscalYearSettings } from "@crm/core/format";
+import type { SplitKind } from "@crm/core/records/deal-team";
 import { useId, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,8 @@ export interface ConfigurationProps {
   fiscal: { settings: FiscalYearSettings; updatedBy: string | null };
   /** Whether there are territories to forecast by. */
   byTerritory: boolean;
+  /** The deal splits that are on. */
+  splits: readonly SplitKind[];
   actions: Pick<ForecastActions, "previewSettings" | "saveSettings">;
 }
 
@@ -48,6 +51,7 @@ export function ConfigurationDialog({
   stages,
   fiscal,
   byTerritory,
+  splits,
   actions,
   onClose,
 }: ConfigurationProps & { onClose(): void }) {
@@ -61,6 +65,7 @@ export function ConfigurationDialog({
       ? {
           model: settings.model,
           hierarchy: settings.hierarchy ?? "roles",
+          split: settings.split ?? "none",
           revenueField: settings.revenueField,
           quantity: settings.quantity,
           categories: settings.categories,
@@ -69,6 +74,7 @@ export function ConfigurationDialog({
       : {
           model: "top_down",
           hierarchy: "roles",
+          split: "none",
           revenueField: null,
           quantity: false,
           categories: {},
@@ -194,6 +200,26 @@ export function ConfigurationDialog({
                   ))}
                 </select>
               </p>
+            )}
+            {draft.revenueField !== null && (
+              <RadioGroup
+                label={t("forecasts.split")}
+                orientation="horizontal"
+                description={t(
+                  splits.length
+                    ? `forecasts.splitHelp.${draft.split ?? "none"}`
+                    : "forecasts.noSplits",
+                )}
+                value={draft.split ?? "none"}
+                onChange={(split) =>
+                  update({ split: split === "revenue" || split === "overlay" ? split : "none" })
+                }
+                options={(["none", "revenue", "overlay"] as const).map((value) => ({
+                  value,
+                  label: t(`forecasts.splits.${value}`),
+                  isDisabled: value !== "none" && !splits.includes(value),
+                }))}
+              />
             )}
             <Checkbox
               label={t("forecasts.measure.quantity")}

@@ -23,6 +23,7 @@ export const AUDIT_AREAS = [
   "canvas",
   "home_pages",
   "territories",
+  "deal_teams",
   "teamspaces",
   "segmentation",
   "abm",
@@ -71,6 +72,7 @@ export const AUDIT_AREAS = [
   "admin_tools",
   "compliance",
   "motivator",
+  "partner_programs",
   "incentives",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];

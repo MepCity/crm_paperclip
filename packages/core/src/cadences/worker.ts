@@ -17,6 +17,7 @@ import { connectedMailbox, createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
+import { listedAccess } from "../records/deal-team";
 import { createFixtureRecordService } from "../records/fixture";
 import { isRestricted } from "../records/restrictions";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
@@ -340,6 +341,9 @@ export async function executeCadenceStep(
             "view",
             ownerId,
             record ? recordTerritories(enrollment.recordModule, record.fields) : undefined,
+            (record &&
+              listedAccess(enrollment.recordModule, record.fields, enrollment.enrolledBy)) ??
+              undefined,
           );
           // A record can also be open to them by itself, for example because it is shared.
           if (

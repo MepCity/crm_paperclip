@@ -232,7 +232,7 @@ describe("the page", () => {
 
   it("speaks Turkish", async () => {
     open("?view=map", "tr");
-    expect(screen.getByRole("button", { name: /^Firmalar, Sistem modülü, 51 alan/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Firmalar, Sistem modülü, 53 alan/ })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Liste" }));
     expect(screen.getByRole("columnheader", { name: "Bağlantılar" })).toBeTruthy();
     expect(
