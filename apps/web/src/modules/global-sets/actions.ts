@@ -1,10 +1,10 @@
 "use server";
 
+import type { OrgContext } from "@crm/core";
 import type { AuditAction } from "@crm/core/audit-log";
 import type {
   GlobalSetDetails,
   GlobalSetInput,
-  GlobalSetService,
   ValueImpact,
 } from "@crm/core/records/global-set-service";
 import { revalidatePath } from "next/cache";
@@ -26,65 +26,78 @@ async function messageOf(error: unknown): Promise<string> {
   return state.status === "error" ? state.message : "";
 }
 
-async function read<T>(
-  orgSlug: string,
-  work: (service: GlobalSetService) => Promise<T>,
-): Promise<Answer<T>> {
-  const ctx = await requireOrgContext(orgSlug);
+async function read<T>(work: () => Promise<T>): Promise<Answer<T>> {
   try {
-    await requireActionPermission(ctx, ACCESS);
-    return { data: await work(getGlobalSetService(ctx)) };
+    return { data: await work() };
   } catch (error) {
     return { error: await messageOf(error) };
   }
 }
 
 async function change(
-  orgSlug: string,
+  ctx: OrgContext,
   action: AuditAction,
   targetName: string,
-  work: (service: GlobalSetService) => Promise<string>,
+  work: () => Promise<string>,
 ): Promise<ActionState> {
-  const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, ACCESS);
-    const targetId = await work(getGlobalSetService(ctx));
+    const targetId = await work();
     await noteSettings(ctx, { area: "global_sets", action, targetId, targetName });
   } catch (error) {
     return { status: "error", message: await messageOf(error) };
   }
   // The values appear on every page with a field on the set.
-  revalidatePath(`/crm/${orgSlug}`, "layout");
+  revalidatePath(`/crm/${ctx.orgSlug}`, "layout");
   return { status: "success" };
 }
 
-export const loadGlobalSet = async (
+export async function loadGlobalSet(
   orgSlug: string,
   id: string,
-): Promise<Answer<GlobalSetDetails>> => read(orgSlug, (service) => service.read(id));
+): Promise<Answer<GlobalSetDetails>> {
+  const ctx = await requireOrgContext(orgSlug);
+  return read(async () => {
+    await requireActionPermission(ctx, ACCESS);
+    return getGlobalSetService(ctx).read(id);
+  });
+}
 
 /** What records and definitions ask for before these values can be taken away. */
-export const loadValueImpact = async (
+export async function loadValueImpact(
   orgSlug: string,
   id: string,
   values: readonly string[],
-): Promise<Answer<ValueImpact[]>> => read(orgSlug, (service) => service.impact(id, values));
+): Promise<Answer<ValueImpact[]>> {
+  const ctx = await requireOrgContext(orgSlug);
+  return read(async () => {
+    await requireActionPermission(ctx, ACCESS);
+    return getGlobalSetService(ctx).impact(id, values);
+  });
+}
 
 /** The same for a field that is about to take its values from the set. */
-export const loadJoinImpact = async (
+export async function loadJoinImpact(
   orgSlug: string,
   module: string,
   fieldId: string,
   id: string,
-): Promise<Answer<ValueImpact[]>> =>
-  read(orgSlug, (service) => service.joinImpact(module, fieldId, id));
+): Promise<Answer<ValueImpact[]>> {
+  const ctx = await requireOrgContext(orgSlug);
+  return read(async () => {
+    await requireActionPermission(ctx, ACCESS);
+    return getGlobalSetService(ctx).joinImpact(module, fieldId, id);
+  });
+}
 
 export async function saveGlobalSet(
   orgSlug: string,
   input: GlobalSetInput,
   existing?: { id: string; revision: number },
 ): Promise<ActionState> {
-  return change(orgSlug, existing ? "updated" : "created", input.name, async (service) => {
+  const ctx = await requireOrgContext(orgSlug);
+  return change(ctx, existing ? "updated" : "created", input.name, async () => {
+    await requireActionPermission(ctx, ACCESS);
+    const service = getGlobalSetService(ctx);
     if (!existing) return service.create(input);
     await service.save(existing.id, existing.revision, input);
     return existing.id;
@@ -96,8 +109,10 @@ export async function deleteGlobalSet(
   id: string,
   name: string,
 ): Promise<ActionState> {
-  return change(orgSlug, "deleted", name, async (service) => {
-    await service.remove(id);
+  const ctx = await requireOrgContext(orgSlug);
+  return change(ctx, "deleted", name, async () => {
+    await requireActionPermission(ctx, ACCESS);
+    await getGlobalSetService(ctx).remove(id);
     return id;
   });
 }
@@ -110,7 +125,9 @@ export async function createSetFromField(
   revision: string,
   name: string,
 ): Promise<ActionState> {
-  return change(orgSlug, "created", name, (service) =>
-    service.createFromField(module, fieldId, revision, { name }),
-  );
+  const ctx = await requireOrgContext(orgSlug);
+  return change(ctx, "created", name, async () => {
+    await requireActionPermission(ctx, ACCESS);
+    return getGlobalSetService(ctx).createFromField(module, fieldId, revision, { name });
+  });
 }
