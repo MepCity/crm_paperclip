@@ -60,7 +60,9 @@ test("an administrator reads what blueprints, reviews and functions did", async 
     await page.getByRole("checkbox", { name: /Test User/ }).check();
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("link", { name: "Check deals", exact: true })).toBeVisible();
+    const account = await createRecord(page, slug, "Accounts", { Account_Name: "Steel" });
     await createRecord(page, slug, "Deals", {
+      Account_Name: { id: account },
       ...{ Deal_Name: "Bridge", Amount: 100, Stage: "Qualification", Closing_Date: "2027-01-31" },
     });
     await page.goto(`/crm/${slug}/tab/Approvals`);
