@@ -148,6 +148,8 @@ describe("addresses and secrets", () => {
     expect(organizationOf("access", newToken("access", ORG))).toBe(ORG);
     expect(organizationOf("access", newToken("refresh", ORG))).toBeNull();
     expect(organizationOf("access", "crmaccess_x_y")).toBeNull();
+    const underscores = `crmaccess_${ORG.replaceAll("-", "")}_${"_".repeat(43)}`;
+    expect(organizationOf("access", underscores)).toBe(ORG);
   });
 
   it("checks the proof of the example in RFC 7636", () => {

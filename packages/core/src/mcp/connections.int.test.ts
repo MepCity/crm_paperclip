@@ -99,8 +99,12 @@ describe("connections of AI clients", () => {
       ),
     );
     expect(rows).toHaveLength(3);
-    for (const token of [access, second])
-      expect(JSON.stringify(rows)).not.toContain(token.split("_")[2]);
+    for (const token of [access, second]) {
+      // The secret part may hold "_" itself.
+      const secret = token.replace(/^[a-z]+_[0-9a-f]{32}_/, "");
+      expect(secret).toHaveLength(43);
+      expect(JSON.stringify(rows)).not.toContain(secret);
+    }
   });
 
   it("ends the connection when a code comes back", async () => {
