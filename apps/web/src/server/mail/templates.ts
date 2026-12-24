@@ -230,19 +230,26 @@ export async function renderTemplate(
   if (target && target.module !== template.module) {
     throw new ValidationError({ module: ["This template belongs to another module."] });
   }
-  const { values } = await mergeValues(
-    ctx,
-    template.module,
-    target?.recordId ?? null,
-    `${template.subject}\n${template.bodyHtml}`,
-  );
+  const filled = await fillTemplate(ctx, template, target?.recordId ?? null);
   await store.markUsed(id);
   return {
     // The body is ready to edit; its files join the draft when the message is written.
     hasFiles: template.attachments.length > 0 || emailImageIds(template.bodyHtml).length > 0,
-    subject: mergeLine(template.subject, values),
+    ...filled,
+  };
+}
+
+/** The subject and body of a template with the values of one record of its module. */
+export async function fillTemplate(
+  ctx: OrgContext,
+  { module, subject, bodyHtml }: { module: string; subject: string; bodyHtml: string },
+  recordId: string | null,
+): Promise<{ subject: string; bodyHtml: string }> {
+  const { values } = await mergeValues(ctx, module, recordId, `${subject}\n${bodyHtml}`);
+  return {
+    subject: mergeLine(subject, values),
     // Cleaned again: a value may have become part of a link address.
-    bodyHtml: sanitizeEmailHtml(mergeHtml(template.bodyHtml, values)),
+    bodyHtml: sanitizeEmailHtml(mergeHtml(bodyHtml, values)),
   };
 }
 

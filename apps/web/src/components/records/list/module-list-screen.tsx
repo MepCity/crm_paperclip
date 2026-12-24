@@ -4,6 +4,7 @@ import type { WorkCalendar } from "@crm/core";
 import { MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
+import { hasMassMail } from "@crm/core/mass-mail/model";
 import type {
   ActivityFilterValue,
   CampaignFilterValue,
@@ -66,6 +67,7 @@ import {
   PlacedButtonsProvider,
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
+import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -114,6 +116,7 @@ import {
   moduleDeduplicatePath,
   moduleDraftsPath,
   moduleImportPath,
+  moduleMassEmailPath,
   moduleSubmissionsPath,
   moduleTagsPath,
   notesImportPath,
@@ -454,6 +457,7 @@ function ModuleListScreenLoaded({
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
+  const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
   const deleteRecords = useDeleteRecords(config.module);
@@ -1027,6 +1031,10 @@ function ModuleListScreenLoaded({
       changePresentation("sheet");
       return;
     }
+    if (action === "mass-email") {
+      router.push(moduleMassEmailPath(orgSlug, config.module));
+      return;
+    }
     if (action === "approve") {
       router.push(moduleSubmissionsPath(orgSlug, config.module));
       return;
@@ -1121,6 +1129,10 @@ function ModuleListScreenLoaded({
     tags: permissions ? permissions.tools.tags : true,
     manageViews: permissions ? permissions.tools.manageViews : true,
     enrollCadence: flags?.enrollCadence ?? true,
+    massEmail:
+      hasMassMail(config.module) &&
+      (flags?.massEmail ?? true) &&
+      moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false,
     convert: flags ? flags.convert : true,
     createTask: permissions?.modules.Tasks?.create ?? true,
   };
@@ -1134,6 +1146,7 @@ function ModuleListScreenLoaded({
     (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
+    (id !== "mass-email" || !hasMassMail(config.module) || allow.massEmail) &&
     (id !== "drafts" || allow.create);
   const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter(
     (item) => toolbarActionAllowed(item.id) && !(item.tableOnly && presentation === "board"),
@@ -1330,6 +1343,8 @@ function ModuleListScreenLoaded({
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
+          onSendEmail={allow.massEmail ? () => setMassMailOpen(true) : undefined}
+          hideSendEmail={hasMassMail(config.module) && !allow.massEmail}
           onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? () => setMassUpdateOpen(true) : undefined}
           actions={selectionActions}
         />
@@ -1476,6 +1491,20 @@ function ModuleListScreenLoaded({
           onDone={() => {
             setCreateTasksOpen(false);
             clearSelection();
+          }}
+        />
+      ) : null}
+      {massMailOpen ? (
+        <CreateMassMailDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          plural={config.pluralLabel}
+          ids={pageSelectedIds}
+          onClose={() => setMassMailOpen(false)}
+          onCreated={(message) => {
+            setMassMailOpen(false);
+            clearSelection();
+            toast({ variant: "success", title: message });
           }}
         />
       ) : null}

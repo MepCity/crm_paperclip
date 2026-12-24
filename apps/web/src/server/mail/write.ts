@@ -110,6 +110,9 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   }
   const parsed = parseInput(composeRequest, input);
   await ownMailbox(ctx, source, parsed.mailboxId);
+  // Only the server names a file of a template, after it checked that the writer may use it.
+  if (parsed.attachments.some(({ blobRef }) => blobRef.startsWith("template:")))
+    throw new ValidationError({ attachments: ["This file is no longer there."] });
   const normalize = (field: "to" | "cc" | "bcc") => {
     const value = parsed[field];
     if (typeof value === "string") {

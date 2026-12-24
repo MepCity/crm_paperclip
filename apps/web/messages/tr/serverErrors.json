@@ -784,6 +784,13 @@
     "pageAddress": "https:// ile başlayan tam bir adres girin.",
     "unsubscribeLinkName": "Bu adda bir bağlantı zaten var.",
     "unsubscribeLinksFull": "En fazla 100 bağlantı olabilir.",
-    "unsubscribeLinkChanged": "Bu bağlantıyı başka biri değiştirdi. Sayfayı yenileyin."
+    "unsubscribeLinkChanged": "Bu bağlantıyı başka biri değiştirdi. Sayfayı yenileyin.",
+    "massMailChanged": "Bu toplu e-posta değişti. Sayfayı yenileyip yeniden deneyin.",
+    "massMailTime": "Önümüzdeki bir yıl içinde bir zaman seçin.",
+    "massMailFull": "Bu modül için zaten on toplu e-posta zamanlanmış. Önce birini durdurun ya da silin.",
+    "massMailOwner": "Bu toplu e-postayı yalnızca oluşturan kişi değiştirebilir.",
+    "massMailNobody": "Önce bir kayıt seçin.",
+    "massMailSending": "Silmeden önce bu toplu e-postayı durdurun.",
+    "massMailTooMany": "Toplu e-posta en fazla {max} kayda gider. Listeyi daraltın."
   }
 }

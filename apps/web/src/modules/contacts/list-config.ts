@@ -92,7 +92,7 @@ export const contactsListPageConfig: ModuleListScreenConfig = {
       { id: "mass-update", label: englishCrm("records.actions.massUpdate") },
       { id: "tags", label: englishCrm("records.actions.manageTags") },
       { id: "drafts", label: englishCrm("records.chrome.drafts") },
-      { id: "mass-email", label: englishCrm("records.chrome.massEmail"), laterModule: "M10" },
+      { id: "mass-email", label: englishCrm("records.chrome.massEmail") },
       { id: "approve", label: englishCrm("crm.list.approveContacts") },
       { id: "deduplicate", label: englishCrm("crm.list.deduplicateContacts") },
       { id: "campaigns", label: englishCrm("records.chrome.addCampaigns") },

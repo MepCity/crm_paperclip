@@ -62,7 +62,7 @@ export const casesListPageConfig: ModuleListScreenConfig = {
       { id: "mass-update", label: english.records.actions.massUpdate },
       { id: "tags", label: english.records.actions.manageTags },
       { id: "drafts", label: english.records.chrome.drafts },
-      { id: "mass-email", label: english.records.chrome.massEmail, laterModule: "M10" },
+      { id: "mass-email", label: english.records.chrome.massEmail },
       { id: "approve", label: english.work.labels.approveCases },
       { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
       { id: "export", label: english.records.transfer.exportItem.Cases },

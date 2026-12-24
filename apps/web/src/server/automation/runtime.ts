@@ -32,6 +32,8 @@ import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
 import { mailProvider } from "@/server/mail/provider";
 import { mailState } from "@/server/mail/state";
+import { massMails } from "@/server/mass-mail/service";
+import { massMailHandler } from "@/server/mass-mail/worker";
 import { motivator } from "@/server/motivator";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
@@ -81,6 +83,7 @@ export const jobHandlers = (): JobHandler[] => [
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
+  massMailHandler(),
   createMailSendHandler({
     ...mailState,
     ...mailProvider,
@@ -127,6 +130,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
+    "mass e-mails": () => massMails.recover(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

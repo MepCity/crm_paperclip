@@ -121,6 +121,11 @@ export function moduleDraftsPath(orgSlug: string, moduleApiName: string): string
   return moduleTabPath(orgSlug, moduleApiName, "drafts");
 }
 
+/** The mass e-mails of a module. */
+export function moduleMassEmailPath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "mass-email");
+}
+
 /** Web form submissions of a module that wait for approval. */
 export function moduleSubmissionsPath(orgSlug: string, moduleApiName: string): string {
   return moduleTabPath(orgSlug, moduleApiName, "submissions");

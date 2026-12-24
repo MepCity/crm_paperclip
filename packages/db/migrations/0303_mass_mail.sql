@@ -5,15 +5,15 @@ CREATE TABLE mass_mails (
   module text NOT NULL CHECK (length(module) BETWEEN 1 AND 100),
   template_id uuid,
   template_name text NOT NULL,
-  -- Null: chosen records, which are in mass_mail_recipients. Otherwise the list, read when it starts.
-  list_query jsonb CHECK (jsonb_typeof(list_query) = 'object'),
+  -- Null: chosen records, which are in mass_mail_recipients. Otherwise the list view, read when it starts.
+  view_id text CHECK (length(view_id) BETWEEN 1 AND 256),
   list_name text NOT NULL DEFAULT '',
   mailbox_id text NOT NULL CHECK (length(mailbox_id) BETWEEN 1 AND 256),
   status text NOT NULL CHECK (status IN ('scheduled', 'sending', 'sent', 'stopped')),
   -- Why it stopped, as a code.
   stop_reason text,
   scheduled_at timestamptz NOT NULL,
-  -- Set once the recipients are settled and their places in the daily limit are taken.
+  -- Set once the recipients are settled.
   started_at timestamptz,
   finished_at timestamptz,
   created_by uuid NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE mass_mail_recipients (
   position integer NOT NULL CHECK (position > 0),
   -- Null once the person was erased. The address is only in the message itself.
   record_id text CHECK (length(record_id) BETWEEN 1 AND 256),
-  state text NOT NULL CHECK (state IN ('chosen', 'waiting', 'written', 'skipped')),
+  state text NOT NULL CHECK (state IN ('waiting', 'written', 'skipped')),
   -- Why it was skipped, as a code.
   reason text,
   -- The message in the outbox; what became of it is read there.
@@ -45,7 +45,7 @@ CREATE TABLE mass_mail_recipients (
 );
 CREATE INDEX mass_mail_recipients_record_idx ON mass_mail_recipients (organization_id, record_id);
 
--- Messages of one day in the zone of the organization, counted when their places are taken.
+-- Messages of one day in the zone of the organization, counted with each message that is written.
 CREATE TABLE mass_mail_days (
   organization_id uuid NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,
   day date NOT NULL,

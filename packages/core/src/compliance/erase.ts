@@ -96,6 +96,11 @@ async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[]
     ARRAY(SELECT x->>'module' FROM jsonb_array_elements(${list}::jsonb) AS x),
     ARRAY(SELECT x->>'id' FROM jsonb_array_elements(${list}::jsonb) AS x),
     ${email})`);
+  // The numbers of a mass e-mail stay true; whom it went to is forgotten.
+  await tx.execute(sql`UPDATE mass_mail_recipients r SET record_id = NULL
+    FROM mass_mails m, jsonb_array_elements(${list}::jsonb) AS x
+    WHERE r.organization_id = ${orgId} AND m.organization_id = r.organization_id
+      AND m.id = r.mass_mail_id AND m.module = x->>'module' AND r.record_id = x->>'id'`);
   // A signal goes with its notifications, and a run of a circuit with the data of its steps.
   await tx.execute(sql`DELETE FROM signals s WHERE s.organization_id = ${orgId}
     AND ((${email} <> '' AND strpos(lower(concat_ws(' ', s.subject, s.message)), ${email}) > 0)

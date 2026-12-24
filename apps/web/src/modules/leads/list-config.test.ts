@@ -94,7 +94,7 @@ test("keeps the Leads Actions menu inventory in reference order and assigns late
   expect(actions.find((item) => item.id === "tags")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "drafts")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "assignment-rules")?.laterModule).toBe("M12");
-  expect(actions.find((item) => item.id === "mass-email")?.laterModule).toBe("M10");
+  expect(actions.find((item) => item.id === "mass-email")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "approve")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "campaigns")?.laterModule).toBeUndefined();
   expect(actions.find((item) => item.id === "client-script")?.laterModule).toBe("M11");

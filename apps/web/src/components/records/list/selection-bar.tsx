@@ -12,6 +12,8 @@ export interface SelectionBarProps {
   /** The Actions menu operations. */
   actions?: readonly MenuAction[];
   onSendEmail?: () => void;
+  /** The profile has no mass e-mail for the module. */
+  hideSendEmail?: boolean;
   onTags?: () => void;
   onMassUpdate?: () => void;
 }
@@ -21,6 +23,7 @@ export function SelectionBar({
   onClear,
   actions = [],
   onSendEmail,
+  hideSendEmail = false,
   onTags,
   onMassUpdate,
 }: SelectionBarProps) {
@@ -52,15 +55,17 @@ export function SelectionBar({
         className="flex items-center gap-(--size-list-selection-button-gap)"
         data-part="record-actions"
       >
-        <Button
-          variant="selection"
-          size="listSelection"
-          className="w-(--size-list-selection-send-email-width)"
-          laterModule={onSendEmail ? undefined : "M10"}
-          onPress={onSendEmail}
-        >
-          {t("records.list.sendEmail")}
-        </Button>
+        {hideSendEmail ? null : (
+          <Button
+            variant="selection"
+            size="listSelection"
+            className="w-(--size-list-selection-send-email-width)"
+            laterModule={onSendEmail ? undefined : "M10"}
+            onPress={onSendEmail}
+          >
+            {t("records.list.sendEmail")}
+          </Button>
+        )}
         {onTags ? (
           <Button
             variant="selection"

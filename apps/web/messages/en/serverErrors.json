@@ -784,6 +784,13 @@
     "pageAddress": "Enter a full address that starts with https://.",
     "unsubscribeLinkName": "There is already a link with this name.",
     "unsubscribeLinksFull": "There can be at most 100 links.",
-    "unsubscribeLinkChanged": "Somebody else changed this link. Reload the page."
+    "unsubscribeLinkChanged": "Somebody else changed this link. Reload the page.",
+    "massMailChanged": "This mass e-mail has changed. Refresh the page and try again.",
+    "massMailTime": "Choose a time within the next year.",
+    "massMailFull": "Ten mass e-mails are already scheduled for this module. Stop or delete one first.",
+    "massMailOwner": "Only the person who created this mass e-mail can change it.",
+    "massMailNobody": "Choose a record first.",
+    "massMailSending": "Stop this mass e-mail before you delete it.",
+    "massMailTooMany": "A mass e-mail goes to at most {max} records. Narrow the list down."
   }
 }
