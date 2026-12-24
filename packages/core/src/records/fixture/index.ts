@@ -271,6 +271,7 @@ import {
 import { fixtureRecordLocking, LOCK_MECHANISMS, type LockedWrite } from "./locking";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import { hasModule, moduleBundleOf, moduleNamesOf, withMadeParents } from "./made/store";
+import { mergedGuests, mergedRows, mergeTags } from "./merge-transfer";
 import {
   activeRules,
   fixtureSchemaCoordinator,
@@ -4070,6 +4071,15 @@ export function createFixtureRecordService(
                 );
               else if (field.subform)
                 nextFields[field.apiName] = relinkedRows(field, value, module, removed, master.id);
+              else if (name === "Events" && field.apiName === "Participants")
+                nextFields[field.apiName] = mergedGuests(
+                  value,
+                  module,
+                  removed,
+                  master.id,
+                ) as FieldValue;
+              else if (Array.isArray(value))
+                nextFields[field.apiName] = mergedRows(value, module, removed, master.id);
               else if (
                 (field.dataType === "lookup" || field.dataType === "multi_module_lookup") &&
                 typeof value === "object" &&
@@ -4096,6 +4106,7 @@ export function createFixtureRecordService(
         }
         for (const [name, records] of projected) moduleStore(name).records = records;
         state.links = mergeLinks(state.links, module, ids, master.id);
+        mergeTags(moduleStore(module), ids, master.id);
         // Merged-away duplicates go to the recycle bin like a delete (MEP-1518).
         for (const duplicate of group.slice(1)) {
           moduleStore(module).records.set(duplicate.id, duplicate);

@@ -92,6 +92,14 @@ tags, history, the recycle bin and attachment metadata.
     is acknowledged and is lost while the connection is down, so it cannot promise what the check
     does. As an extra it would only save a query that takes less than a millisecond.
 
+   - What a merge does with everything that names a merged record is decided in
+     `records/merged-references.ts`, for every table and every kind of entry; a test fails when a new
+     one has no decision. Tags, campaign places, guests and links move in the commit of the merge;
+     e-mails, feeds, signals, form submissions, cadences, journeys, portal logins and compliance data
+     follow through observers. Shares and territories given by hand stay with the merged record: they
+     open one record, and nobody chose to open the other. Migration 0344 moves e-mails that earlier
+     merges had left behind.
+
 ## Limits
 
 - Reads need the database: when it cannot be reached they fail instead of answering from memory.

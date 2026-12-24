@@ -27,6 +27,7 @@ import {
   createFixtureTagService,
 } from "@crm/core/records/fixture";
 import type { RecordLockingService } from "@crm/core/records/locking";
+import { mergedReferencesObserver } from "@crm/core/records/merged-references";
 import type { RecordSharingService } from "@crm/core/records/record-shares";
 import {
   combineWriteObservers,
@@ -67,6 +68,7 @@ export function recordWriteObserver(
     return combineWriteObservers(
       // An open approval still locks its record.
       { assertEditable, afterWrite: async () => {}, origin: QUIET },
+      mergedReferencesObserver(ctx),
       portalContactDeleteObserver(ctx),
       activityWriteObserver(ctx, activityAutomation),
       signalWriteObserver(ctx, getSignals().raise),
@@ -81,6 +83,7 @@ export function recordWriteObserver(
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
     getApprovals().writeObserver(ctx, decided),
+    mergedReferencesObserver(ctx),
     getJourneys().writeObserver(ctx, origin),
     portalContactDeleteObserver(ctx),
     automation,
