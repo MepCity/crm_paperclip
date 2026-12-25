@@ -2,6 +2,7 @@
 
 import {
   type ComponentProps,
+  Fragment,
   isValidElement,
   type ReactNode,
   type Ref,
@@ -62,6 +63,26 @@ export function MenuGroup({ children }: { children: ReactNode }) {
 
 export function MenuDivider() {
   return <Separator className="my-(--size-record-menu-inset) h-px w-full bg-border" />;
+}
+
+/** The rows of a `Submenu`; `appearance` follows the menu it opens from. */
+export function SubmenuRows({ rows }: { rows: NonNullable<MenuAction["submenu"]> }) {
+  return rows.map((row) => (
+    <Fragment key={row.id}>
+      {row.separatorBefore ? <MenuDivider /> : null}
+      <MenuItem
+        id={row.id}
+        appearance="measured"
+        onAction={row.onAction}
+        isDisabled={row.isDisabled}
+        textValue={row.label}
+      >
+        <span className="block max-w-80 truncate" title={row.label}>
+          {row.label}
+        </span>
+      </MenuItem>
+    </Fragment>
+  ));
 }
 
 export function MenuButton(props: ButtonProps) {
@@ -178,6 +199,9 @@ export interface MenuAction {
     laterModule?: ModuleKey;
     onAction?: () => void;
     accent?: boolean;
+    isDisabled?: boolean;
+    /** Draws a divider above the row. */
+    separatorBefore?: boolean;
   }[];
   /** Marks the row with the sparkle of the newer tools. */
   accent?: boolean;

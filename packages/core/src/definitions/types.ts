@@ -13,7 +13,7 @@ export type ReportDirection = "asc" | "desc";
 export const REPORT_DATE_UNITS = ["day", "week", "month", "quarter", "year"] as const;
 /** What reports are stored with: quarters and years are fiscal ones, weeks calendar ones. */
 export type StoredDateUnit = (typeof REPORT_DATE_UNITS)[number];
-/** Dashboards also compare fiscal weeks and calendar years. */
+/** The levels of a report and dashboards also know fiscal weeks and calendar years. */
 export const COMPARED_DATE_UNITS = [
   "day",
   "week",
@@ -34,6 +34,8 @@ export interface ReportGroup {
 export interface ReportLevel extends ReportGroup {
   /** Orders the groups by the first summary of the report (or their record count), not by value. */
   by?: "summary";
+  /** The groups stand side by side, as the columns of a matrix. Such levels come last. */
+  axis?: "column";
 }
 export const REPORT_AGGREGATES = ["sum", "average", "min", "max"] as const;
 export type ReportAggregateFunction = (typeof REPORT_AGGREGATES)[number];
@@ -46,6 +48,8 @@ export interface ReportSort {
   direction: ReportDirection;
 }
 export const MAX_REPORT_GROUPS = 3;
+/** Levels of a matrix that stand side by side, besides those above. */
+export const MAX_REPORT_COLUMN_GROUPS = 2;
 /** One number per group: how many records, or a calculation over a number field. */
 export type ReportMeasure =
   | { function: "count" }

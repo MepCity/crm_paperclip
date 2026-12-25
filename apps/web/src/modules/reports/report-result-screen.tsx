@@ -128,7 +128,8 @@ export function ReportResultScreen({
     perform(
       () => actions.export(item.id, filter),
       (value) => {
-        if (layout === "shown" && value.rowCount > SHOWN_EXPORT_ROWS) {
+        // A matrix holds figures, not records.
+        if (layout === "shown" && !value.matrix && value.rowCount > SHOWN_EXPORT_ROWS) {
           const count = formatNumber(SHOWN_EXPORT_ROWS, format);
           setMessage({ error: true, text: t("reports.exportTooLarge", { count }) });
           return;
@@ -297,7 +298,7 @@ export function ReportResultScreen({
             <Icons.barChart className="size-4" aria-hidden /> {t("reports.chart.create")}
           </Button>
         )}
-        {result.groups.length > 0 && (
+        {result.groups.length > 0 && !result.matrix && (
           <button
             type="button"
             aria-pressed={details}

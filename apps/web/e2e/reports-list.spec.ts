@@ -97,22 +97,36 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   await page.getByRole("option", { name: "Deals", exact: true }).click();
   await form.getByRole("button", { name: "Continue" }).click();
 
-  await page.getByRole("textbox", { name: "Report Name" }).fill("Pipeline");
-  for (const name of ["Deal Name", "Amount"])
-    await page
+  // The modules of the report, then its settings beside a preview.
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Untitled Report" })).toBeVisible();
+  const tick = (name: string) =>
+    page
       .locator("label")
       .filter({ has: page.getByRole("checkbox", { name, exact: true }) })
       .click();
-  const select = (name: string, value: string) =>
-    page.getByRole("combobox", { name, exact: true }).selectOption(value);
-  await page.getByRole("button", { name: "+ Add group level" }).click();
-  await select("Group level 1", "Stage");
-  await page.getByRole("button", { name: "+ Add group level" }).click();
-  await select("Group level 2", "Closing_Date");
-  await select("Group level 2 period", "month");
-  await page.getByRole("button", { name: "+ Add summary" }).click();
-  await select("Summary 1 field", "Amount");
+  const panel = async (section: string, work: () => Promise<void>) => {
+    await page.getByRole("button", { name: `Edit ${section}`, exact: true }).click();
+    await work();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+  };
+  await panel("Columns", async () => {
+    await page.getByRole("button", { name: "Clear all" }).click();
+    for (const name of ["Deal Name", "Amount"]) await tick(name);
+  });
+  await panel("Row Groups", async () => {
+    await tick("Stage");
+    await tick("Closing Date");
+    await page.getByRole("combobox", { name: "Closing Date period" }).selectOption("month");
+  });
+  await panel("Aggregate Columns", () => tick("Sum of Amount"));
+  await expect(page.getByText("Grand Total (20)")).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  const save = page.getByRole("dialog", { name: "Save Report" });
+  await save.getByRole("textbox", { name: "Report Name" }).fill("Pipeline");
+  await save.getByRole("button", { name: /^Folder/ }).click();
+  await page.getByRole("option", { name: "Deal Reports", exact: true }).click();
+  await save.getByRole("button", { name: "Save", exact: true }).click();
 
   const report = page.getByRole("region", { name: "Report detail" });
   await expect(report.getByRole("heading", { name: "Pipeline" })).toBeVisible();

@@ -77,6 +77,119 @@ export function reportLines(
   return lines;
 }
 
+/** One line of a matrix: a row group with its cells, a subtotal, or the grand total. */
+export interface MatrixLine {
+  id: string;
+  opens: OpenGroup[];
+  /** The level the subtotal closes; null on the line of a group and on the grand total. */
+  subtotal: number | null;
+  /** One per column, null where no record stands. */
+  cells: readonly (Pick<ReportGroupNode, "count" | "aggregates"> | null)[];
+  total: Pick<ReportGroupNode, "count" | "aggregates">;
+}
+export interface MatrixLayout {
+  rowLevels: readonly ReportGrouping[];
+  columnLevels: readonly ReportGrouping[];
+  /** The headings of each column level, with the number of columns below them. */
+  headings: readonly (readonly { node: ReportGroupNode; span: number; path: string }[])[];
+  /** Names each column for its cells. */
+  columns: readonly string[];
+  lines: readonly MatrixLine[];
+  total: MatrixLine;
+}
+
+/** The groups of a matrix as lines and columns; null when the report is none. */
+export function matrixLayout(
+  result: Pick<ReportResult, "groups" | "grouping" | "matrix" | "rowCount" | "totals">,
+  subtotals = true,
+): MatrixLayout | null {
+  const { matrix } = result;
+  if (!matrix) return null;
+  const rowLevels = result.grouping.filter(({ axis }) => !axis);
+  const columnLevels = result.grouping.slice(rowLevels.length);
+  const headings: { node: ReportGroupNode; span: number; path: string }[][] = columnLevels.map(
+    () => [],
+  );
+  const leaves: { keys: (string | null)[]; node: ReportGroupNode }[] = [];
+  const spread = (nodes: readonly ReportGroupNode[], keys: (string | null)[]): number =>
+    nodes.reduce((sum, node) => {
+      const own = [...keys, node.key];
+      const heading = { node, span: 1, path: JSON.stringify(own) };
+      headings[keys.length]?.push(heading);
+      if (node.groups.length) heading.span = spread(node.groups, own);
+      else leaves.push({ keys: own, node });
+      return sum + heading.span;
+    }, 0);
+  spread(matrix.columns, []);
+  /** Every group below `nodes` under the keys that lead to it. */
+  const byPath = (nodes: readonly ReportGroupNode[]) => {
+    const found = new Map<string, ReportGroupNode>();
+    const collect = (list: readonly ReportGroupNode[], keys: readonly (string | null)[]) => {
+      for (const node of list) {
+        const own = [...keys, node.key];
+        found.set(JSON.stringify(own), node);
+        collect(node.groups, own);
+      }
+    };
+    collect(nodes, []);
+    return found;
+  };
+  const columns = leaves.map(({ keys }) => JSON.stringify(keys));
+  const cellsOf = (nodes: readonly ReportGroupNode[]) => {
+    const found = byPath(nodes);
+    return columns.map((path) => found.get(path) ?? null);
+  };
+  const summed = subtotals ? matrix.subtotals.map(byPath) : [];
+  const lines: MatrixLine[] = [];
+  const walk = (nodes: readonly ReportGroupNode[], level: number, keys: (string | null)[]) => {
+    for (const node of nodes) {
+      const first = lines.length;
+      const own = [...keys, node.key];
+      if (level === rowLevels.length - 1)
+        lines.push({
+          id: JSON.stringify(own),
+          opens: [],
+          subtotal: null,
+          cells: cellsOf(node.groups),
+          total: node,
+        });
+      else {
+        walk(node.groups, level + 1, own);
+        const id = JSON.stringify(own);
+        if (subtotals)
+          lines.push({
+            id: `subtotal ${id}`,
+            opens: [],
+            subtotal: level,
+            cells: cellsOf(summed[level]?.get(id)?.groups ?? []),
+            total: node,
+          });
+      }
+      lines[first]?.opens.unshift({
+        level,
+        grouping: rowLevels[level] as ReportGrouping,
+        node,
+        span: lines.length - first,
+      });
+    }
+  };
+  if (rowLevels.length) walk(result.groups, 0, []);
+  return {
+    rowLevels,
+    columnLevels,
+    headings,
+    columns,
+    lines,
+    total: {
+      id: "total",
+      opens: [],
+      subtotal: null,
+      cells: leaves.map(({ node }) => node),
+      total: { count: result.rowCount, aggregates: result.totals },
+    },
+  };
+}
+
 /** The label of a module that is joined to the report, with its link when two are the same. */
 export function relationLabel(
   relation: ReportRelationInfo,
@@ -267,18 +380,57 @@ export function exportRows(
     ];
   }
   const blank = (count: number): null[] => Array.from({ length: count }, () => null);
+  const aggregateNames = result.aggregates.map((item) =>
+    item.field.dataType === "currency" && result.currency
+      ? `${presenter.aggregateLabel(item)} (${result.currency})`
+      : presenter.aggregateLabel(item),
+  );
+  const matrix = matrixLayout(result);
+  if (matrix) {
+    const { rowLevels, columnLevels } = matrix;
+    const measures = [words.recordCount, ...aggregateNames];
+    const lead = Math.max(1, rowLevels.length);
+    const figures = (item: MatrixLine["total"] | null): XlsxCell[] =>
+      item ? [item.count, ...item.aggregates] : [0, ...blank(measures.length - 1)];
+    const all = ({ cells: values, total }: MatrixLine) => [...values, total].flatMap(figures);
+    return [
+      ...columnLevels.map(
+        (grouping, level): XlsxRow => ({
+          cells: [
+            ...blank(lead - 1),
+            presenter.groupingLabel(grouping),
+            ...(matrix.headings[level] ?? []).flatMap(({ node, span }) => [
+              presenter.groupLabel(grouping, node),
+              ...blank(span * measures.length - 1),
+            ]),
+            ...(level === 0 ? [words.total] : []),
+          ],
+          bold: true,
+        }),
+      ),
+      {
+        cells: [
+          ...(rowLevels.length ? rowLevels.map(presenter.groupingLabel) : [null]),
+          ...[...matrix.columns, ""].flatMap(() => measures),
+        ],
+        bold: true,
+      },
+      ...matrix.lines.map((line): XlsxRow => {
+        const names: XlsxCell[] = blank(lead);
+        for (const { level, grouping, node } of line.opens)
+          names[level] = presenter.groupLabel(grouping, node);
+        if (line.subtotal !== null) names[line.subtotal + 1] = words.subtotal;
+        return {
+          cells: [...names, ...all(line)],
+          ...(line.subtotal !== null ? { bold: true } : {}),
+        };
+      }),
+      { cells: [words.total, ...blank(lead - 1), ...all(matrix.total)], bold: true },
+    ];
+  }
   return [
     {
-      cells: [
-        ...levels,
-        ...columns,
-        words.recordCount,
-        ...result.aggregates.map((item) =>
-          item.field.dataType === "currency" && result.currency
-            ? `${presenter.aggregateLabel(item)} (${result.currency})`
-            : presenter.aggregateLabel(item),
-        ),
-      ],
+      cells: [...levels, ...columns, words.recordCount, ...aggregateNames],
       bold: true,
     },
     ...reportLines(result, true, true).map((line): XlsxRow => {

@@ -291,7 +291,12 @@ export interface ModuleMetadataReader {
 export interface RecordReader {
   readAll(
     module: ModuleApiName,
-    query: { filters?: Criteria; fields: readonly string[] },
+    query: {
+      filters?: Criteria;
+      fields: readonly string[];
+      /** The first of them only, for a preview. */
+      limit?: number;
+    },
   ): Promise<readonly RecordData[]>;
 }
 

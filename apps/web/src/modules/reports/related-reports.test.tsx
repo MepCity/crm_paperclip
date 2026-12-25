@@ -569,26 +569,42 @@ describe("the builder", () => {
       );
     open(definition);
     const user = userEvent.setup();
-    const add = await screen.findByRole("combobox", { name: "+ Add related module" });
-    await user.selectOptions(add, "Deals (Account Name)");
-    await user.click(await screen.findByRole("checkbox", { name: "Amount (Deals)" }));
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Records of Deals" }),
-      "Only Accounts with Deals",
-    );
-    await user.click(screen.getByRole("button", { name: "+ Add group level" }));
-    const level = () => screen.getByRole("combobox", { name: "Group level 1" });
-    await user.selectOptions(level(), "Stage (Deals)");
-    await user.click(screen.getByRole("button", { name: "+ Add summary" }));
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Summary 1 field" }),
-      "Amount (Deals)",
-    );
+    const pick = async (section: string, ...names: string[]) => {
+      await user.click(await screen.findByRole("button", { name: `Edit ${section}` }));
+      for (const name of names) await user.click(screen.getByRole("checkbox", { name }));
+      await user.click(screen.getByRole("button", { name: "Done" }));
+    };
+    const store = async () => {
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      const dialog = await screen.findByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    };
+    const picture = () =>
+      user.click(screen.getByRole("button", { name: "Select Related Modules" }));
+    await screen.findByRole("tab", { name: "Columns" });
+    await picture();
+    const focused = () => document.activeElement?.getAttribute("aria-label");
+    await user.click(await screen.findByRole("button", { name: "Add child module" }));
+    // The button pressed is gone: the keyboard goes on where the module is chosen.
+    expect(focused()).toBe("Child Module");
+    await user.click(screen.getByRole("button", { name: /Select Child Module/ }));
+    await user.click(await screen.findByRole("option", { name: "Deals (Account Name)" }));
+    const matching = await screen.findByRole("radio", { name: /Exclusive/ });
+    await waitFor(() => expect(focused()).toBe("Deals"));
+    await user.click(matching);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(focused()).toBe("Deals");
+    expect(screen.getByText("Only Accounts with Deals")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Accounts & 1 Related Module")).toBeTruthy();
+    await pick("Columns", "Amount (Deals)");
+    await pick("Row Groups", "Stage (Deals)");
+    await pick("Aggregate Columns", "Sum of Amount (Deals)");
     await user.selectOptions(
       screen.getByRole("combobox", { name: "Sort by" }),
       "Closing Date (Deals)",
     );
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await store();
     await waitFor(() => expect(assign).toHaveBeenCalled());
     const read = async () => {
       const found = await backend().ports.reports.get(backend().context(), definition.id);
@@ -604,12 +620,42 @@ describe("the builder", () => {
     });
     cleanup();
     open(stored);
-    await waitFor(() => expect(level()).toHaveProperty("value", `${DEALS}.Stage`));
-    await user.click(screen.getByRole("button", { name: "Remove Deals" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByRole(
+        "button",
+        { name: /^Move Stage \(Deals\).*arrow/ },
+        { timeout: 8000 },
+      ),
+    ).toBeTruthy();
+    await picture();
+    await user.click(await screen.findByRole("button", { name: "Remove Deals" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await store();
     await waitFor(async () => expect((await read()).revision).toBe(3));
     expect(await read()).toMatchObject({ columns: ["Account_Name"], grouping: [], sort: null });
     expect(await read()).not.toHaveProperty("related");
+  });
+
+  it("refuses more groups than the picture of a report has room for, also without the screen", async () => {
+    const levels = (rows: number, columns: number) => ({
+      ...{ module: "Deals", columns: ["Deal_Name"], related: [], sort: null, criteria: null },
+      grouping: ["Stage", "Lead_Source", "Type", "Owner", "Account_Name", "Next_Step"]
+        .slice(0, rows + columns)
+        .map((field, at) => ({
+          ...{ field, direction: "asc" as const },
+          ...(at >= rows && { axis: "column" as const }),
+        })),
+    });
+    const send = async (rows: number, columns: number) =>
+      (
+        await actions.save(
+          { ...base, ...levels(rows, columns) },
+          { idempotencyKey: crypto.randomUUID() },
+        )
+      ).ok;
+    expect(await send(3, 2)).toBe(true);
+    expect(await send(4, 0)).toBe(false);
+    expect(await send(1, 3)).toBe(false);
   });
 
   it("names the module of a related column in both languages and exports it", async () => {
