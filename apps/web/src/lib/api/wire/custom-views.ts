@@ -256,7 +256,7 @@ export const customViewOperations = {
         throw new ForbiddenError(undefined, "permission_denied");
       // The lock of a view somebody made is stored with that view.
       if (!view.systemDefined) invalid("viewId");
-      await viewStates?.lockReady(module, viewId, locked as boolean);
+      await viewStates?.lockReady(module, { id: viewId, name: view.name }, locked as boolean);
       return { status: 200, body: { custom_views: [{ id: viewId }] } };
     },
   },

@@ -1,3 +1,4 @@
+import { listAudit } from "@crm/core/audit-log";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { addTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -491,7 +492,15 @@ describe("customization HTTP authorization and publication", () => {
     expect(await of(mine)).toMatchObject({ ready_lock: { binds: false } });
     expect((await state(own, mine)).status).toBe(200);
     // Their choice was kept and counts again once the view is open.
+    expect((await lock({ locked: true })).status).toBe(200);
     expect((await lock({ locked: false })).status).toBe(200);
+    // Only what changed something is in the audit log.
+    const { entries } = await listAudit(a.ctx, { entity: "setting:list_views" });
+    const about = { module: "Contacts", targetId: viewId, targetName: "All Contacts" };
+    expect(entries).toMatchObject([
+      { action: "unlocked", ...about },
+      { action: "locked", ...about },
+    ]);
     expect(await of(theirs)).toMatchObject({ user_sort: own.sort, list_settings: own.settings });
     expect(await of(theirs)).not.toHaveProperty("ready_lock");
     await state({ sort: null, settings: { columns: null } }, mine);

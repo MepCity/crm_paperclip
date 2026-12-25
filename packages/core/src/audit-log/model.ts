@@ -18,6 +18,7 @@ export const AUDIT_AREAS = [
   "currencies",
   "taxes",
   "modules_fields",
+  "list_views",
   "validation_rules",
   "layout_rules",
   "custom_links",
