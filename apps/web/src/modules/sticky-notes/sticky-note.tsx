@@ -2,7 +2,6 @@
 
 import { formatDateTime } from "@crm/core/format";
 import {
-  STICKY_NOTE_COLORS,
   STICKY_NOTE_LIMITS,
   STICKY_NOTE_SIZES,
   type StickyNoteColor,
@@ -17,6 +16,7 @@ import {
   List,
   ListOrdered,
   type LucideIcon,
+  Maximize2,
   Minus,
   MoveDiagonal2,
   Palette,
@@ -34,7 +34,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { ScheduleDialog } from "@/modules/emails/schedule-dialog";
 import { StickyEditor, type StickyEditorHandle } from "./note-editor";
-import { type Box, fit, type Room, step } from "./place";
+import { BAR_HEIGHT, type Box, fit, type Room, step } from "./place";
 import type { ShownNote, StickyNotesState } from "./use-sticky-notes";
 
 /** Content colours, light by day and deep at night, so the text of the pages stays readable. */
@@ -48,6 +48,8 @@ export const NOTE_FILL: Readonly<Record<StickyNoteColor, string>> = {
   gray: "var(--color-sticky-gray)",
   white: "var(--color-sticky-white)",
 };
+/** The colours to choose from; older notes keep one of the others. */
+export const OFFERED_COLORS = ["yellow", "pink", "green", "blue"] as const;
 // The muted text of the pages is too weak on a colour.
 const TOOL = "size-7 shrink-0 text-text!";
 const HANDLE =
@@ -62,7 +64,6 @@ export function StickyNoteCard({
   focus,
   state,
   onDelete,
-  onMinimise,
 }: {
   note: ShownNote;
   title: string;
@@ -74,7 +75,6 @@ export function StickyNoteCard({
   focus: number;
   state: StickyNotesState;
   onDelete: () => void;
-  onMinimise: () => void;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -155,7 +155,7 @@ export function StickyNoteCard({
         left: box.x,
         top: box.y,
         width: box.width,
-        height: box.height,
+        height: note.minimized ? BAR_HEIGHT : box.height,
         zIndex: rank,
         backgroundColor: NOTE_FILL[note.color],
       }}
@@ -180,12 +180,16 @@ export function StickyNoteCard({
           aria-describedby={`${hints}-move`}
           {...drag("move")}
         >
-          <GripHorizontal className="size-4" aria-hidden />
+          {note.minimized ? (
+            <span className="truncate px-1 text-sm">{title}</span>
+          ) : (
+            <GripHorizontal className="size-4" aria-hidden />
+          )}
         </button>
         <PickerTool label={t("stickyNotes.color")} icon={Palette}>
           {(close) => (
             <ul className="grid grid-cols-4 gap-2">
-              {STICKY_NOTE_COLORS.map((color) => (
+              {OFFERED_COLORS.map((color) => (
                 <li key={color}>
                   <button
                     type="button"
@@ -208,7 +212,7 @@ export function StickyNoteCard({
           variant="icon"
           size="compact"
           className={TOOL}
-          aria-label={t(note.remindAt ? "stickyNotes.reminderEdit" : "stickyNotes.reminder")}
+          aria-label={t("stickyNotes.reminder")}
           onPress={() => setAsking(true)}
         >
           <AlarmClock
@@ -220,127 +224,133 @@ export function StickyNoteCard({
           variant="icon"
           size="compact"
           className={TOOL}
-          aria-label={t("stickyNotes.minimise")}
-          onPress={onMinimise}
-        >
-          <Minus className="size-4" aria-hidden />
-        </Button>
-        <Button
-          variant="icon"
-          size="compact"
-          className={TOOL}
           aria-label={t("stickyNotes.delete")}
           onPress={onDelete}
         >
           <Trash2 className="size-4" aria-hidden />
         </Button>
+        <Button
+          variant="icon"
+          size="compact"
+          className={TOOL}
+          aria-label={t(note.minimized ? "stickyNotes.restore" : "stickyNotes.minimise")}
+          onPress={() => state.change(id, { minimized: !note.minimized }, true)}
+        >
+          {note.minimized ? (
+            <Maximize2 className="size-4" aria-hidden />
+          ) : (
+            <Minus className="size-4" aria-hidden />
+          )}
+        </Button>
       </header>
-      {note.other ? (
-        <div role="alert" className="border-b border-text/10 px-3 py-2 text-sm text-text">
-          {t("stickyNotes.other")}
-          <span className="mt-1 flex gap-2">
-            <Button size="sm" variant="secondary" onPress={() => state.settle(id, "mine")}>
-              {t("stickyNotes.keepMine")}
-            </Button>
-            <Button size="sm" variant="secondary" onPress={() => state.settle(id, "other")}>
-              {t("stickyNotes.takeOther")}
-            </Button>
-          </span>
-        </div>
-      ) : null}
-      <StickyEditor
-        key={note.loaded}
-        ref={editor}
-        label={t("stickyNotes.text")}
-        placeholder={t("stickyNotes.placeholder")}
-        isEmpty={!note.text && !/<li/i.test(note.body)}
-        initial={note.body}
-        onChange={(body) => state.change(id, { body })}
-      />
-      {note.unsaved === null ? null : (
-        <p role="alert" className="shrink-0 px-3 py-1 text-sm text-danger">
-          {note.unsaved || t("stickyNotes.unsaved")}
-        </p>
-      )}
-      {note.remindAt || long > STICKY_NOTE_LIMITS.text * 0.9 ? (
-        <p className="flex shrink-0 justify-between gap-2 px-3 py-1 text-xs text-text">
-          <span>
-            {note.remindedAt
-              ? t("stickyNotes.reminded", { at: formatDateTime(note.remindedAt, format) })
-              : note.remindAt
-                ? t("stickyNotes.reminderAt", { at: formatDateTime(note.remindAt, format) })
-                : null}
-          </span>
-          {long > STICKY_NOTE_LIMITS.text * 0.9 ? (
-            <span>
-              {t("stickyNotes.characters", { count: long, max: STICKY_NOTE_LIMITS.text })}
-            </span>
+      {note.minimized ? null : (
+        <>
+          <div
+            role="toolbar"
+            aria-label={t("stickyNotes.formatting")}
+            className="flex shrink-0 flex-wrap items-center border-b border-text/10 p-0.5"
+          >
+            <MenuTrigger>
+              <Button
+                variant="icon"
+                size="compact"
+                className={TOOL}
+                aria-label={t("stickyNotes.size")}
+              >
+                <ALargeSmall className="size-4" aria-hidden />
+              </Button>
+              <Menu
+                aria-label={t("stickyNotes.size")}
+                onAction={(size) => editor.current?.command("fontSize", String(size))}
+              >
+                {(["small", "normal", "large", "huge"] as const).map((size) => (
+                  <MenuItem key={size} id={STICKY_NOTE_SIZES[size]}>
+                    {t(`stickyNotes.sizes.${size}`)}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </MenuTrigger>
+            {tool(t("stickyNotes.bold"), Bold, "bold")}
+            {tool(t("stickyNotes.italic"), Italic, "italic")}
+            {tool(t("stickyNotes.underline"), Underline, "underline")}
+            {tool(t("stickyNotes.strike"), Strikethrough, "strikeThrough")}
+            {(
+              [
+                ["fontColor", Type, "foreColor"],
+                ["highlight", Highlighter, "hiliteColor"],
+              ] as const
+            ).map(([label, icon, command]) => (
+              <PickerTool key={command} label={t(`stickyNotes.${label}`)} icon={icon}>
+                {(close) => (
+                  <NoteColorPicker
+                    label={t(`stickyNotes.${label}`)}
+                    allowNone={command === "hiliteColor"}
+                    onPick={(value) => {
+                      editor.current?.command(command, value || "transparent");
+                      close();
+                    }}
+                    onClose={close}
+                  />
+                )}
+              </PickerTool>
+            ))}
+            {tool(t("stickyNotes.bullets"), List, "insertUnorderedList")}
+            {tool(t("stickyNotes.numbers"), ListOrdered, "insertOrderedList")}
+          </div>
+          {note.other ? (
+            <div role="alert" className="border-b border-text/10 px-3 py-2 text-sm text-text">
+              {t("stickyNotes.other")}
+              <span className="mt-1 flex gap-2">
+                <Button size="sm" variant="secondary" onPress={() => state.settle(id, "mine")}>
+                  {t("stickyNotes.keepMine")}
+                </Button>
+                <Button size="sm" variant="secondary" onPress={() => state.settle(id, "other")}>
+                  {t("stickyNotes.takeOther")}
+                </Button>
+              </span>
+            </div>
           ) : null}
-        </p>
-      ) : null}
-      <footer className="flex shrink-0 items-end border-t border-text/10">
-        <div
-          role="toolbar"
-          aria-label={t("stickyNotes.formatting")}
-          className="flex min-w-0 flex-1 flex-wrap items-center p-0.5"
-        >
-          {tool(t("stickyNotes.bold"), Bold, "bold")}
-          {tool(t("stickyNotes.italic"), Italic, "italic")}
-          {tool(t("stickyNotes.underline"), Underline, "underline")}
-          {tool(t("stickyNotes.strike"), Strikethrough, "strikeThrough")}
-          {tool(t("stickyNotes.bullets"), List, "insertUnorderedList")}
-          {tool(t("stickyNotes.numbers"), ListOrdered, "insertOrderedList")}
-          <MenuTrigger>
-            <Button
-              variant="icon"
-              size="compact"
-              className={TOOL}
-              aria-label={t("stickyNotes.size")}
-            >
-              <ALargeSmall className="size-4" aria-hidden />
-            </Button>
-            <Menu
-              aria-label={t("stickyNotes.size")}
-              onAction={(size) => editor.current?.command("fontSize", String(size))}
-            >
-              {(["small", "normal", "large", "huge"] as const).map((size) => (
-                <MenuItem key={size} id={STICKY_NOTE_SIZES[size]}>
-                  {t(`stickyNotes.sizes.${size}`)}
-                </MenuItem>
-              ))}
-            </Menu>
-          </MenuTrigger>
-          {(
-            [
-              ["fontColor", Type, "foreColor"],
-              ["highlight", Highlighter, "hiliteColor"],
-            ] as const
-          ).map(([label, icon, command]) => (
-            <PickerTool key={command} label={t(`stickyNotes.${label}`)} icon={icon}>
-              {(close) => (
-                <NoteColorPicker
-                  label={t(`stickyNotes.${label}`)}
-                  allowNone={command === "hiliteColor"}
-                  onPick={(value) => {
-                    editor.current?.command(command, value || "transparent");
-                    close();
-                  }}
-                  onClose={close}
-                />
-              )}
-            </PickerTool>
-          ))}
-        </div>
-        <button
-          type="button"
-          className={`${HANDLE} size-6 shrink-0 cursor-nwse-resize`}
-          aria-label={t("stickyNotes.resize")}
-          aria-describedby={`${hints}-size`}
-          {...drag("resize")}
-        >
-          <MoveDiagonal2 className="size-4" aria-hidden />
-        </button>
-      </footer>
+          <StickyEditor
+            key={note.loaded}
+            ref={editor}
+            label={t("stickyNotes.text")}
+            placeholder={t("stickyNotes.placeholder")}
+            isEmpty={!note.text && !/<li/i.test(note.body)}
+            initial={note.body}
+            onChange={(body) => state.change(id, { body })}
+          />
+          {note.unsaved === null ? null : (
+            <p role="alert" className="shrink-0 px-3 py-1 text-sm text-danger">
+              {note.unsaved || t("stickyNotes.unsaved")}
+            </p>
+          )}
+          {note.remindAt || long > STICKY_NOTE_LIMITS.text * 0.9 ? (
+            <p className="flex shrink-0 justify-between gap-2 px-3 py-1 text-xs text-text">
+              <span>
+                {note.remindedAt
+                  ? t("stickyNotes.reminded", { at: formatDateTime(note.remindedAt, format) })
+                  : note.remindAt
+                    ? t("stickyNotes.reminderAt", { at: formatDateTime(note.remindAt, format) })
+                    : null}
+              </span>
+              {long > STICKY_NOTE_LIMITS.text * 0.9 ? (
+                <span>
+                  {t("stickyNotes.characters", { count: long, max: STICKY_NOTE_LIMITS.text })}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className={`${HANDLE} absolute right-0 bottom-0 size-6 cursor-nwse-resize`}
+            aria-label={t("stickyNotes.resize")}
+            aria-describedby={`${hints}-size`}
+            {...drag("resize")}
+          >
+            <MoveDiagonal2 className="size-4" aria-hidden />
+          </button>
+        </>
+      )}
       {asking ? (
         <ScheduleDialog
           title={t("stickyNotes.reminderTitle")}

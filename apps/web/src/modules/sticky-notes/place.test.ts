@@ -18,8 +18,14 @@ it("keeps a note inside a window smaller than the one it was placed in", () => {
   });
 });
 
-it("puts new notes beside each other and moves them by keys", () => {
-  expect(placeOfNew(0, room)).not.toEqual(placeOfNew(1, room));
+it("puts new notes at the left, below each other, then beside, and moves them by keys", () => {
+  const first = placeOfNew([], room);
+  expect(first).toMatchObject({ x: 24, y: 24 });
+  const second = placeOfNew([first], room);
+  expect(second).toMatchObject({ x: 24, y: 308 });
+  expect(placeOfNew([{ ...first, minimized: true }], room)).toMatchObject({ x: 24, y: 82 });
+  expect(placeOfNew([first, second], room)).toMatchObject({ x: 348, y: 24 });
+  expect(fit(placeOfNew([], { width: 280, height: 200 }), room).x).toBe(0);
   expect(step("ArrowLeft", false)).toEqual({ x: -10, y: 0 });
   expect(step("ArrowDown", true)).toEqual({ x: 0, y: 50 });
   expect(step("a", false)).toBeNull();

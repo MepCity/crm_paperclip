@@ -18,7 +18,7 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   await expect(text).toBeFocused();
   await page.keyboard.type("Call Şükrü");
   const note = page.getByRole("group", { name: "Sticky note: Call Şükrü" });
-  await note.getByRole("button", { name: "Note color" }).click();
+  await note.getByRole("button", { name: "Background Color" }).click();
   await page.getByRole("button", { name: "Green" }).click();
   await expect(note).toHaveAttribute("data-color", "green");
 
@@ -28,7 +28,7 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   if (!from) throw new Error("The note has no place.");
   await page.mouse.move(from.x + 20, from.y + 10);
   await page.mouse.down();
-  await page.mouse.move(from.x - 280, from.y + 110, { steps: 5 });
+  await page.mouse.move(from.x + 320, from.y + 110, { steps: 5 });
   await page.mouse.up();
   await handle.press("ArrowDown");
   const saved = page.waitForResponse(
@@ -37,8 +37,8 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   await note.getByRole("button", { name: "Resize note" }).press("Shift+ArrowRight");
   expect((await saved).ok()).toBe(true);
   const box = await note.boundingBox();
-  // 300 to the left; the handle begins a little inside the note.
-  expect(Math.abs((box?.x ?? 0) - (from.x - 300))).toBeLessThan(10);
+  // 300 to the right; the handle begins a little inside the note.
+  expect(Math.abs((box?.x ?? 0) - (from.x + 300))).toBeLessThan(10);
   await expectNoA11yViolations(page, { include: ["[data-testid=sticky-notes]"] });
   // A private note does not go on paper with the page.
   await page.emulateMedia({ media: "print" });
@@ -52,6 +52,7 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   });
   const second = await other.newPage();
   await second.goto(`/crm/${org.slug}/settings`);
+  await second.getByRole("button", { name: "Sticky Notes" }).click();
   const same = second.getByRole("group", { name: "Sticky note: Call Şükrü" });
   await expect(same).toHaveAttribute("data-color", "green");
   expect(await same.boundingBox()).toEqual(box);
@@ -59,16 +60,17 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   const minimised = second.waitForResponse(
     (response) => response.request().method() === "PATCH" && /sticky_notes/.test(response.url()),
   );
-  await same.getByRole("button", { name: "Minimise note" }).click();
-  await expect(same).toHaveCount(0);
+  await same.getByRole("button", { name: "Minimize" }).click();
+  await expect(same.getByRole("textbox")).toHaveCount(0);
   expect((await minimised).ok()).toBe(true);
   await other.close();
   await page.reload();
   await page.getByRole("button", { name: "Sticky Notes" }).click();
-  await expect(page.getByText("Minimised")).toBeVisible();
+  await expect(note.getByRole("button", { name: "Restore" })).toBeVisible();
+  await expect(note.getByRole("textbox")).toHaveCount(0);
+  await note.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Yes" }).click();
   await expect(note).toHaveCount(0);
-  await page.getByRole("button", { name: "Delete note: Call Şükrü" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("button", { name: "Sticky Notes" })).toBeFocused();
 });
 

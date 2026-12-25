@@ -117,7 +117,7 @@ export function CommandWindowTool({
           if (!open) setView("closed");
         }}
         isDismissable
-        className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 p-4 pt-[12vh]"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
       >
         <Modal className="w-full max-w-lg overflow-hidden rounded-md border border-border bg-surface shadow-lg outline-none">
           <Dialog data-testid="command-window" className="flex max-h-[70vh] flex-col outline-none">
