@@ -18,47 +18,62 @@ test("tabular report create, run, reopen and revision update persist", async ({
   });
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   const builder = page.getByRole("region", { name: "Report Builder", exact: true });
-  await expect(builder).toBeVisible();
-  await builder.getByRole("textbox", { name: "Report Name", exact: true }).fill("Pipeline review");
-  await builder
-    .locator("label")
-    .filter({ has: page.getByRole("checkbox", { name: "Last Name", exact: true }) })
-    .click();
-  await builder
-    .locator("label")
-    .filter({ has: page.getByRole("checkbox", { name: "Company", exact: true }) })
-    .click();
-  await builder.getByRole("button", { name: "Move Company up" }).click();
-  await builder.getByRole("button", { name: "+ Add condition", exact: true }).click();
-  await builder.getByRole("combobox", { name: "Field 1" }).selectOption("Last_Name");
-  await builder.getByRole("combobox", { name: "Operator 1" }).selectOption("contains");
-  await builder.getByRole("textbox", { name: "Value 1" }).fill("Unique no-match");
+  // The modules of the report come first.
+  await builder.getByRole("button", { name: "Continue", exact: true }).click();
+  const tick = (name: string) =>
+    builder
+      .locator("label")
+      .filter({ has: page.getByRole("checkbox", { name, exact: true }) })
+      .click();
+  await builder.getByRole("button", { name: "Edit Columns", exact: true }).click();
+  await builder.getByRole("button", { name: "Clear all" }).click();
+  await tick("Last Name");
+  await tick("Company");
+  await builder.getByRole("button", { name: "Done", exact: true }).click();
+  await builder.getByRole("button", { name: /^Move Company:/ }).press("ArrowUp");
+  await builder.getByRole("tab", { name: "Filters", exact: true }).click();
+  await builder.getByRole("button", { name: "Edit Filters", exact: true }).click();
+  const filter = page.getByRole("dialog", { name: "Add Filter" });
+  await filter.getByRole("combobox", { name: "Field 1" }).selectOption("Last_Name");
+  await filter.getByRole("combobox", { name: "Operator 1" }).selectOption("contains");
+  await filter.getByRole("textbox", { name: "Value 1" }).fill("Unique no-match");
+  await filter.getByRole("button", { name: "Save", exact: true }).click();
   await builder.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByRole("region", { name: "Report results" })).toContainText(
     "Total records: 0",
   );
-  await builder.getByRole("button", { name: "+ Add group level", exact: true }).click();
-  await builder.getByRole("combobox", { name: "Group level 1", exact: true }).selectOption("City");
+  await builder.getByRole("button", { name: "Edit", exact: true }).click();
+  await builder.getByRole("button", { name: "Edit Row Groups", exact: true }).click();
+  await tick("Address - City");
+  await builder.getByRole("button", { name: "Done", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("report-builder.png"), fullPage: true });
   await builder.getByRole("button", { name: "Save", exact: true }).click();
+  const save = page.getByRole("dialog", { name: "Save Report" });
+  await save.getByRole("textbox", { name: "Report Name" }).fill("Pipeline review");
+  await save.getByRole("button", { name: /^Folder/ }).click();
+  await page.getByRole("option", { name: "Lead Reports", exact: true }).click();
+  await save.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Reports/[0-9a-f-]+$`));
   const savedUrl = page.url();
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Pipeline review", exact: true }).last(),
   ).toBeVisible();
-  await expect(page.getByRole("columnheader").first()).toContainText("Company");
+  // An empty report has no groups to name; its columns keep the order they were moved to.
+  await expect(page.getByRole("columnheader")).toContainText(["Company", "Last Name"]);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Operator 1" })).toHaveValue("contains");
-  await expect(page.getByRole("textbox", { name: "Value 1" })).toHaveValue("Unique no-match");
-  await expect(page.getByRole("combobox", { name: "Group level 1", exact: true })).toHaveValue(
-    "City",
-  );
-  await page
-    .getByRole("textbox", { name: "Report Name", exact: true })
-    .fill("Pipeline review updated");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    builder.getByRole("region", { name: "Row Groups" }).getByRole("listitem"),
+  ).toContainText("City");
+  await builder.getByRole("tab", { name: "Filters", exact: true }).click();
+  await builder.getByRole("button", { name: "Edit Filters", exact: true }).click();
+  await expect(filter.getByRole("combobox", { name: "Operator 1" })).toHaveValue("contains");
+  await expect(filter.getByRole("textbox", { name: "Value 1" })).toHaveValue("Unique no-match");
+  await filter.getByRole("button", { name: "Cancel", exact: true }).click();
+  await builder.getByRole("button", { name: "Save", exact: true }).click();
+  await save.getByRole("textbox", { name: "Report Name" }).fill("Pipeline review updated");
+  await save.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(savedUrl);
   await page.goto(`/crm/${org.slug}/tab/Reports`);
   await expect(
@@ -142,19 +157,24 @@ test("Turkish definition write screens preserve translated labels and pending st
   await page.screenshot({ path: testInfo.outputPath("report-entry-tr.png"), fullPage: true });
   await page.getByRole("button", { name: "Devam", exact: true }).click();
   const builder = page.getByRole("region", { name: "Rapor Oluşturucu", exact: true });
-  await expect(builder).toBeVisible();
+  await builder.getByRole("button", { name: "Devam", exact: true }).click();
+  await builder.getByRole("button", { name: "Düzenle: Sütunlar", exact: true }).click();
+  await builder.getByRole("button", { name: "Tümünü temizle" }).click();
   await builder
     .locator("label")
-    .filter({ has: page.getByRole("checkbox") })
-    .first()
+    .filter({ has: page.getByRole("checkbox", { name: "Soyadı", exact: true }) })
     .click();
-  await builder.getByRole("button", { name: "+ Koşul ekle", exact: true }).click();
-  await builder.getByRole("combobox", { name: "1. alan" }).selectOption("Last_Name");
-  await builder.getByRole("combobox", { name: "1. operatör" }).selectOption("starts_with");
-  await builder.getByRole("textbox", { name: "1. değer" }).fill("No-match");
+  await builder.getByRole("button", { name: "Bitti", exact: true }).click();
+  await builder.getByRole("tab", { name: "Filtreler", exact: true }).click();
+  await builder.getByRole("button", { name: "Düzenle: Filtreler", exact: true }).click();
+  const filter = page.getByRole("dialog", { name: "Filtre Ekle" });
+  await filter.getByRole("combobox", { name: "1. alan" }).selectOption("Last_Name");
+  await filter.getByRole("combobox", { name: "1. operatör" }).selectOption("starts_with");
+  await filter.getByRole("textbox", { name: "1. değer" }).fill("No-match");
+  await filter.getByRole("button", { name: "Kaydet", exact: true }).click();
   await builder.getByRole("button", { name: "Çalıştır", exact: true }).click();
   await expect(page.getByRole("region", { name: "Rapor sonuçları" })).toContainText(
-    "Toplam kayıt: 0",
+    "Toplam Kayıtlar: 0",
   );
   await page.screenshot({ path: testInfo.outputPath("report-builder-tr.png"), fullPage: true });
   await page.goto(`/crm/${org.slug}/settings/assignment-rules`);
