@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReportLevel } from "@crm/core/definitions";
-import { isReportGroupable, isReportNumber } from "@crm/core/definitions/report-fields";
+import { canReportAggregate, isReportGroupable } from "@crm/core/definitions/report-fields";
 import { compareText } from "@crm/core/text";
 import { GripVertical } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -231,6 +231,10 @@ export function ReportSettings({
   const filtersTitle = t("modules.definitionWrites.filters");
   const summariesTitle = t("reports.builder.summaries");
   const criteria = state.input.criteria;
+  const selectedView = draft.quickViewId
+    ? (state.views.find(({ id }) => id === draft.quickViewId)?.label ??
+      t("reports.builder.viewUnavailable"))
+    : null;
   return (
     <>
       <Tabs className="p-4">
@@ -258,7 +262,9 @@ export function ReportSettings({
             empty={draft.aggregates.length ? null : t("reports.builder.noColumn")}
             edit={{
               ...edit("summaries", summariesTitle),
-              isDisabled: !fields.some(isReportNumber),
+              isDisabled: !fields.some(
+                (field) => canReportAggregate(field, "sum") || canReportAggregate(field, "unique"),
+              ),
             }}
           >
             <OrderedRows
@@ -316,12 +322,17 @@ export function ReportSettings({
         <TabPanel id="filters">
           <Section
             title={filtersTitle}
-            empty={criteria ? null : t("reports.builder.noFilter")}
+            empty={criteria || selectedView ? null : t("reports.builder.noFilter")}
             edit={{
               label: t("reports.builder.editSection", { name: filtersTitle }),
               open: () => setFiltering(true),
             }}
           >
+            {selectedView && (
+              <p>
+                {t("reports.builder.quickViewFilter")} — {selectedView}
+              </p>
+            )}
             {criteria && (
               <ul className="space-y-1">
                 {criteriaText(criteria).map((line) => (

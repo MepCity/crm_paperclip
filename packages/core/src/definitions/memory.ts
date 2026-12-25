@@ -100,7 +100,7 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
       if (names.has(n) && names.get(n) !== k) return reject("conflict");
       names.delete(scope(ctx.orgId, "report_definitions", natural(old)));
       names.set(n, k);
-      const { related: _, ...kept } = old;
+      const { related: _, quickViewId: _view, ...kept } = old;
       const row = {
         ...kept,
         ...input,

@@ -21,6 +21,7 @@ import {
   reportModules,
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
+import { coveringMasks } from "@crm/core/masking";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { DEAL_TEAM_FIELD, splitsIn } from "@crm/core/records/deal-team";
 import { madeModuleNames } from "@crm/core/records/made";
@@ -48,6 +49,7 @@ import { definitionMetadata, definitionPorts } from "./ports";
 export interface ReportAccess extends ReportViewer {
   canExport: boolean;
   canViewModule(module: string): boolean;
+  masksUnique(module: string, field: string): boolean;
 }
 
 export async function reportAccess(ctx: OrgContext): Promise<ReportAccess> {
@@ -60,6 +62,7 @@ export async function reportAccess(ctx: OrgContext): Promise<ReportAccess> {
     canManage: admin || reports?.manage === true,
     canExport: admin || reports?.export === true,
     canViewModule: (module) => permissionAllows(snapshot, { module, action: "view" }),
+    masksUnique: (module, field) => coveringMasks(snapshot, module, true).has(field),
   };
 }
 
@@ -133,6 +136,14 @@ export async function mayStoreReport(
   if (!modules.every((module) => isRelatedReportModule(module) && canViewModule(module)))
     return false;
   const service = getRecordService(ctx);
+  if (input.quickViewId) {
+    const views = await service.listViews(input.module);
+    if (!views.some(({ id }) => id === input.quickViewId)) {
+      const before = storedId ? await storedInput(ctx, storedId) : null;
+      if (before?.input.module !== input.module || before.input.quickViewId !== input.quickViewId)
+        return false;
+    }
+  }
   const seen = new Set<string>();
   for (const module of modules)
     for (const { apiName } of (await service.getModule(module)).fields)
@@ -149,15 +160,23 @@ export async function mayStoreReport(
   return hidden.every(({ module, field }) => known.has(`${module} ${field}`));
 }
 
-const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOptions> => ({
-  ownerNames: await userNameMap(ctx),
-  timeZone: (await loadUserFormat(ctx)).timeZone,
-  fiscalYear: ctx.fiscalYear,
-  userId: ctx.userId,
-  canViewModule: (await reportAccess(ctx)).canViewModule,
-  cover: true,
-  ...(limit === undefined ? {} : { limit }),
-});
+const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOptions> => {
+  const [ownerNames, { timeZone }, { canViewModule, masksUnique }] = await Promise.all([
+    userNameMap(ctx),
+    loadUserFormat(ctx),
+    reportAccess(ctx),
+  ]);
+  return {
+    ownerNames,
+    timeZone,
+    fiscalYear: ctx.fiscalYear,
+    userId: ctx.userId,
+    canViewModule,
+    masksUnique,
+    cover: true,
+    ...(limit === undefined ? {} : { limit }),
+  };
+};
 
 /** Runs a draft or a stored definition with the names and time zone of this organization. */
 export async function runReportInput(
@@ -172,10 +191,11 @@ export async function runReportInput(
 
 const inputOf = (stored: ReportInput): ReportInput => {
   const { name, description, module, columns, criteria, grouping, aggregates } = stored;
-  const { sort, folder, related } = stored;
+  const { sort, folder, related, quickViewId } = stored;
   return {
     ...{ name, description, module, columns, criteria, grouping, aggregates, sort, folder },
     ...(related ? { related } : {}),
+    ...(quickViewId ? { quickViewId } : {}),
   };
 };
 /** The definition of a ready-made or saved report; null when there is none. */
@@ -211,12 +231,14 @@ export async function runStoredReport(
     limit,
     filter = null,
     chart,
+    chartGroup,
     uncovered = false,
   }: {
     limit?: number;
     filter?: Criteria | null;
     /** Undefined: the stored one. Null: none. */
     chart?: ReportChart | null;
+    chartGroup?: ReportRunOptions["chartGroup"];
     /** With the masked values this person may see; the audit log notes it. */
     uncovered?: boolean;
   } = {},
@@ -225,6 +247,7 @@ export async function runStoredReport(
   if (!stored) return null;
   const drawn =
     chart === undefined ? unwrap(await (await definitionPorts()).reports.chart(ctx, id)) : chart;
+  if (chartGroup && drawn?.grouping.unit !== "calendar_quarter") return null;
   if (uncovered)
     // Before the values leave, so that nothing is shown without a trace.
     await recordSettingChanges(ctx, [
@@ -239,7 +262,12 @@ export async function runStoredReport(
   return executeReport(
     getRecordService(ctx),
     { ...withFilter(stored.input, filter), id },
-    { ...(await runOptions(ctx, limit)), chart: drawn, cover: !uncovered },
+    {
+      ...(await runOptions(ctx, limit)),
+      chart: drawn,
+      cover: !uncovered,
+      ...(chartGroup ? { chartGroup } : {}),
+    },
     stored.readyMade,
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { controlClass } from "@/components/records/criteria/control-class";
 import {
   type CriteriaDraft,
   EMPTY_CRITERIA,
@@ -30,8 +31,31 @@ export function ReportConditionsDialog({
   const t = useUiTranslations();
   const stored = state.draft.criteria;
   const [draft, setDraft] = useState(stored && !stored.rows.length ? FIRST_ROW : stored);
+  const [edited, setEdited] = useState(false);
+  const changeCriteria = (next: CriteriaDraft) => {
+    setEdited(true);
+    setDraft(next);
+  };
+  const [viewId, setViewId] = useState(state.draft.quickViewId);
+  const missingView = viewId && !state.views.some(({ id }) => id === viewId);
   return (
     <DialogFrame title={t("reports.builder.addFilter")} wide onClose={onClose}>
+      <label className="block space-y-1">
+        <span className="block font-semibold">{t("reports.builder.quickViewFilter")}</span>
+        <select
+          className={controlClass}
+          value={viewId}
+          onChange={(event) => setViewId(event.target.value)}
+        >
+          <option value="">{t("reports.builder.none")}</option>
+          {missingView && <option value={viewId}>{t("reports.builder.viewUnavailable")}</option>}
+          {state.views.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="space-y-1">
         <h3 className="font-semibold">{t("reports.builder.advancedFilter")}</h3>
         <p className="text-text-muted">{t("reports.builder.advancedFilterHint")}</p>
@@ -43,12 +67,12 @@ export function ReportConditionsDialog({
             fields={state.fields}
             users={state.users}
             draft={draft}
-            onChange={setDraft}
+            onChange={changeCriteria}
           />
         ) : (
           <div className="space-y-3">
             <p>{t("modules.definitionWrites.complexFilter")}</p>
-            <Button variant="secondary" size="compact" onPress={() => setDraft(FIRST_ROW)}>
+            <Button variant="secondary" size="compact" onPress={() => changeCriteria(FIRST_ROW)}>
               {t("reports.builder.replaceFilters")}
             </Button>
           </div>
@@ -59,9 +83,9 @@ export function ReportConditionsDialog({
           {t("common.actions.cancel")}
         </Button>
         <Button
-          isDisabled={!draft || !isDraftComplete(draft, state.fields)}
+          isDisabled={edited && draft !== null && !isDraftComplete(draft, state.fields)}
           onPress={() => {
-            state.update({ criteria: draft });
+            state.update({ ...(edited ? { criteria: draft } : {}), quickViewId: viewId });
             onClose();
           }}
         >

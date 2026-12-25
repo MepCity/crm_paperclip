@@ -11,7 +11,7 @@ import { createMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import english from "../../../messages/en/reports.json";
 import turkish from "../../../messages/tr/reports.json";
 import type { ReportResult } from "./port";
-import { createReportPresenter, exportRows, matrixLayout } from "./present";
+import { createReportPresenter, exportFile, exportRows, matrixLayout } from "./present";
 import { currentReportId, isCloneable, READY_MADE_REPORTS } from "./ready-made";
 import {
   executeReport,
@@ -90,8 +90,151 @@ function setup(instant = "2026-03-15T12:00:00Z") {
     if (!report) throw new Error("Unknown report");
     return executeReport(scoped, { ...report.input, id: report.id }, options, report);
   };
-  return { ctx, options, scoped, create, deal, run, runReady };
+  return {
+    ctx,
+    options,
+    scoped,
+    create,
+    deal,
+    run,
+    runReady,
+    setInstant: (value: string) => {
+      instant = value;
+    },
+  };
 }
+
+it("groups calendar quarters in the reader's zone and uses the same keys for chart, CSV and drill-down", async () => {
+  const test = setup("2026-03-31T21:00:00Z");
+  const april = await test.deal("April", {});
+  test.setInstant("2026-03-31T20:59:59Z");
+  const march = await test.deal("March", {});
+  test.setInstant("2026-10-01T00:00:00Z");
+  const october = await test.deal("October", {});
+  const quarter = { field: "Created_Time", direction: "asc", unit: "calendar_quarter" } as const;
+  const chart = {
+    type: "column",
+    grouping: quarter,
+    measure: { function: "count" },
+    order: "group",
+    limit: null,
+  } as const;
+  const fiscalYear = { kind: "standard", startMonth: 2, yearName: "start" } as const;
+  const summary = await test.run({ grouping: [quarter] }, { chart, fiscalYear });
+  expect(summary.groups.map(({ key }) => key)).toEqual(["2026-01-01", "2026-04-01", "2026-10-01"]);
+  expect(summary.rows.map(({ id }) => id)).toEqual([march.id, april.id, october.id]);
+  expect(summary.chart?.drawing?.points.map(({ key, count }) => [key, count])).toEqual([
+    ["2026-01-01", 1],
+    ["2026-04-01", 1],
+    ["2026-07-01", 0],
+    ["2026-10-01", 1],
+  ]);
+  const fiscal = await test.run({ grouping: [{ ...quarter, unit: "quarter" }] }, { fiscalYear });
+  expect(fiscal.groups.map(({ key, count }) => [key, count])).toEqual([
+    ["2026-02-01", 2],
+    ["2026-08-01", 1],
+  ]);
+  const matrix = await test.run({ grouping: [{ ...quarter, axis: "column" }] }, { fiscalYear });
+  expect(matrix.matrix?.columns.map(({ key }) => key)).toEqual(
+    summary.groups.map(({ key }) => key),
+  );
+  const drill = await test.run({}, { chart, fiscalYear, chartGroup: { key: "2026-04-01" } });
+  expect(drill.rows.map(({ id }) => id)).toEqual([april.id]);
+  const t = translator("tr");
+  const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+  const presenter = createReportPresenter(
+    summary,
+    t,
+    createMetadataDisplayAdapter(t, "tr"),
+    format,
+  );
+  const rows = exportRows(summary, presenter, "details", {
+    recordCount: "Count",
+    subtotal: "Subtotal",
+    total: "Total",
+  });
+  const file = exportFile("Quarters", "csv", rows, format);
+  expect(await file.blob.text()).toContain("2026 Ç2");
+});
+
+it("counts distinct scalar values over each matrix subtotal and total, ignoring blank values", async () => {
+  const test = setup();
+  await test.deal("one", { Next_Step: "Repeated" });
+  await test.deal("two", { Next_Step: "Repeated", Closing_Date: "2026-04-01" });
+  await test.deal("three", { Next_Step: "Other", Closing_Date: "2026-04-01" });
+  await test.deal("blank", { Stage: "Needs Analysis" });
+  const aggregates = [{ field: "Next_Step", function: "unique" }] as const;
+  const result = await test.run({
+    aggregates,
+    grouping: [
+      { field: "Stage", direction: "asc" },
+      { field: "Closing_Date", unit: "calendar_quarter", direction: "asc", axis: "column" },
+    ],
+  });
+  expect(result.totals).toEqual([2]);
+  const qualification = result.groups.find(({ key }) => key === "Qualification");
+  expect(qualification?.aggregates).toEqual([2]);
+  expect(qualification?.groups.map(({ aggregates }) => aggregates)).toEqual([[1], [2]]);
+  expect(result.groups.find(({ key }) => key === "Needs Analysis")?.aggregates).toEqual([0]);
+  expect(await test.run({ aggregates }, {}, without(test.scoped, "Next_Step"))).toMatchObject({
+    aggregates: [],
+    totals: [],
+    notes: ["hiddenFields"],
+  });
+});
+
+it("keeps a masked column out of unique totals and charts even when its mask can be lifted", async () => {
+  const backend = createReportBackend();
+  const ctx = backend.context();
+  await backend.records().create("Accounts", { Account_Name: "Masked count", Phone: "1234567" });
+  const query: ReportInput = {
+    ...base,
+    module: "Accounts",
+    columns: ["Phone"],
+    criteria: { field: "Account_Name", comparator: "equal", value: "Masked count" },
+    aggregates: [{ field: "Phone", function: "unique" }],
+  };
+  for (const open of [false, true]) {
+    const reader = createFixtureRecordService(ctx, {
+      access: async () => ({
+        ...(await backend.snapshot()),
+        masks: new Map([
+          [
+            "Accounts",
+            new Map([
+              [
+                "Phone",
+                {
+                  type: "phone" as const,
+                  style: "full" as const,
+                  count: null,
+                  open,
+                },
+              ],
+            ]),
+          ],
+        ]),
+      }),
+    });
+    const result = await executeReport(reader, query, {
+      cover: true,
+      chart: {
+        type: "column",
+        order: "group",
+        limit: null,
+        measure: { field: "Phone", function: "unique" },
+        grouping: { field: "Account_Name", direction: "asc" },
+      },
+    });
+    expect(result).toMatchObject({
+      rowCount: 1,
+      aggregates: [],
+      totals: [],
+      notes: ["hiddenFields"],
+      chart: { drawing: null },
+    });
+  }
+});
 /** The same service as a person sees it whose profile hides one field. */
 function without(service: ReportSource, hidden: string): ReportSource {
   return new Proxy(service, {

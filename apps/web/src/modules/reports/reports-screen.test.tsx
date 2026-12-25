@@ -1,3 +1,5 @@
+import type { ReportRelation } from "@crm/core/definitions";
+import { relationKey } from "@crm/core/definitions/report-relations";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization, zonedDay } from "@crm/core/format";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -263,6 +265,66 @@ describe("report list", () => {
     await waitFor(() => expect(files.map(({ name }) => name)).toEqual(["Bounce Report.xlsx"]));
     await rowAction(user, "Bounce Report", "Show Enclosing Folder");
     await waitFor(() => expect(listed()).toHaveLength(7));
+  });
+
+  it("stops a list export and explains when the report's saved view is gone", async () => {
+    const service = backend().records();
+    const view = await service.createView("Deals", {
+      name: "Private filter",
+      columns: ["Deal_Name"],
+      criteria: null,
+      sort: null,
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    await saveReport({ quickViewId: view.id });
+    await service.deleteView("Deals", view.id);
+    const user = await openList();
+    await rowAction(user, "Pipeline", "Export");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The selected list view is unavailable. The report shows no records.",
+    );
+    expect(files).toHaveLength(0);
+  });
+
+  it("exports a chained report from the list with the distinct record count heading and total", async () => {
+    const service = backend().records();
+    const account = await service.create("Accounts", { Account_Name: "Export chain" });
+    const deal = await service.create("Deals", {
+      Deal_Name: "Export detail",
+      Stage: "Qualification",
+      Closing_Date: "2026-03-01",
+      Account_Name: { module: "Accounts", id: account.id },
+    });
+    for (const Note_Content of ["First detail", "Second detail"])
+      await service.create("Notes", { Note_Content, Parent_Id: { module: "Deals", id: deal.id } });
+    const deals: ReportRelation = {
+      module: "Deals",
+      link: "Account_Name",
+      type: "child",
+      include: "all",
+    };
+    const notes: ReportRelation = {
+      module: "Notes",
+      link: "Parent_Id",
+      type: "child",
+      include: "all",
+      from: relationKey(deals),
+    };
+    await saveReport({
+      module: "Accounts",
+      columns: ["Account_Name"],
+      criteria: { field: "Account_Name", comparator: "equal", value: "Export chain" },
+      grouping: [],
+      aggregates: [],
+      related: [deals, notes],
+    });
+    const user = await openList();
+    await rowAction(user, "Pipeline", "Export");
+    await waitFor(() => expect(files).toHaveLength(1));
+    const sheet = await files[0]?.blob.text();
+    expect(sheet).toContain("Record Count");
+    expect(sheet).not.toContain("Row Count");
+    expect(sheet).toMatch(/Grand Total<\/t><\/is><\/c><c[^>]+><v>1<\/v>/);
   });
 
   it("lists folders in Turkish alphabetical order", async () => {

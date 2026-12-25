@@ -14,6 +14,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import type { ReportResult } from "./port";
 import { createReportPresenter, matrixLayout, reportLines } from "./present";
+import { countToShow } from "./report-count";
 import { MatrixTable } from "./report-matrix";
 
 export function useReportPresenter(result: ReportResult) {
@@ -249,7 +250,7 @@ export function ReportTable({
                       className="border-r border-border bg-surface px-3 py-3 align-top font-semibold"
                     >
                       {presenter.groupLabel(grouping, node)}{" "}
-                      {t("reports.groupCount", { count: count(node.count) })}
+                      {t("reports.groupCount", { count: count(countToShow(node)) })}
                     </th>
                   ))}
                   {line.type === "subtotal"
@@ -282,11 +283,11 @@ export function ReportTable({
                 </tr>
               ))}
             </tbody>
-            {grandTotal && result.rowCount > 0 && (
+            {grandTotal && countToShow(result) > 0 && (
               <tfoot className="sticky bottom-0 bg-bg font-semibold">
                 <tr>
                   {totalCells(
-                    `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(result.rowCount) })}`,
+                    `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(countToShow(result)) })}`,
                     result.totals,
                     levels.length,
                   )}
@@ -295,15 +296,15 @@ export function ReportTable({
             )}
           </table>
         )}
-        {result.rowCount === 0 && (
+        {countToShow(result) === 0 && (
           <p className="py-12 text-center text-text-muted">{t("modules.reports.noDataFound")}</p>
         )}
       </div>
       {details && !matrix && !result.preview && result.rows.length < result.rowCount && (
         <p className="px-3 py-3 text-text-muted">
-          {t("reports.rowsCut", {
+          {t(result.primaryCount === undefined ? "reports.rowsCut" : "reports.joinedRowsCut", {
             shown: count(result.rows.length),
-            count: count(result.rowCount),
+            count: count(countToShow(result)),
           })}
         </p>
       )}

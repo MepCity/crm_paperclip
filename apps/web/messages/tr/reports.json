@@ -38,6 +38,8 @@
   "exportCsvDetails": "CSV, yalnızca ayrıntılar",
   "exportTooLarge": "\"Göründüğü gibi\" dışa aktarma en fazla {count} kayıt içerir. Yalnızca ayrıntıları aktarın veya filtre ekleyin.",
   "exportCut": "Dosya ilk {count} kaydı içerir.",
+  "joinedExportTooLarge": "\"Göründüğü gibi\" dışa aktarma en fazla {count} ayrıntı satırı içerir. Yalnızca ayrıntıları aktarın veya filtre ekleyin.",
+  "joinedExportCut": "Dosya ilk {count} ayrıntı satırını içerir.",
   "records": "Kayıt: {count}",
   "rows": "Satır: {count}",
   "recordCount": "Kayıt Sayısı",
@@ -49,10 +51,12 @@
   "showDetails": "Ayrıntıları Göster",
   "hideDetails": "Ayrıntıları Gizle",
   "rowsCut": "{count} kaydın ilk {shown} tanesi listeleniyor. Sayılar ve toplamlar hepsini kapsar.",
+  "joinedRowsCut": "Rapor {count} kayıt içeriyor. İlk {shown} ayrıntı satırı gösteriliyor.",
   "notes": {
     "untracked": "Bu uygulama şunları kaydetmiyor: {names}. Bu sütunlar boş kalır.",
     "hiddenFields": "Bu raporun bazı alanlarını görme yetkiniz yok, bu alanlar çıkarıldı.",
     "hiddenFilter": "Bu rapor göremediğiniz bir alana göre filtreleniyor, bu yüzden kayıt göstermiyor.",
+    "quickViewUnavailable": "Seçilen liste görünümü kullanılamıyor. Rapor kayıt göstermiyor.",
     "repeated": "Bir kayıt burada birden çok satırda yer alabilir. Tutarı her satır için bir kez toplanır.",
     "tooManyRows": "İlgili kayıtlar çok fazla satır oluşturuyor. Filtre ekleyin veya bir ilgili modülü kaldırın.",
     "tooManyColumns": "Yan yana gösterilemeyecek kadar çok sütun grubu var; gruplar alt alta gösteriliyor."
@@ -62,13 +66,15 @@
     "sum": "{field} Toplamı",
     "average": "Ortalama {field}",
     "min": "Minimum {field}",
-    "max": "Maksimum {field}"
+    "max": "Maksimum {field}",
+    "unique": "Benzersiz {field} sayısı"
   },
   "function": {
     "sum": "Toplam",
     "average": "Ortalama",
     "min": "Minimum",
-    "max": "Maksimum"
+    "max": "Maksimum",
+    "unique": "Benzersiz sayı"
   },
   "unit": {
     "day": "Gün",
@@ -77,6 +83,7 @@
     "quarter": "Çeyrek",
     "year": "Yıl",
     "fiscal_week": "Mali hafta",
+    "calendar_quarter": "Takvim çeyreği",
     "calendar_year": "Takvim yılı"
   },
   "quarterLabel": "{year} Ç{quarter}",
@@ -149,6 +156,7 @@
       "day": "Tarihe Göre",
       "week": "Haftaya Göre",
       "month": "Aya ve Yıla Göre",
+      "calendar_quarter": "Takvim Çeyreğine Göre",
       "quarter": "Mali Çeyreğe Göre",
       "year": "Mali Yıla Göre",
       "fiscal_week": "Mali Haftaya Göre",
@@ -158,6 +166,8 @@
     "sortColumn": "{name} sütununa göre sırala",
     "noFilter": "Filtre Bulunamadı",
     "addFilter": "Filtre Ekle",
+    "quickViewFilter": "Hızlı Görünüm Filtresi",
+    "viewUnavailable": "Görünüm kullanılamıyor",
     "advancedFilter": "Gelişmiş Filtre",
     "advancedFilterHint": "Rapordaki tüm modüllerin alanlarına göre ölçüt ekleyin.",
     "preview": "Önizleme",
@@ -377,6 +387,7 @@
   "totalOf": "{name}: {value}",
   "chart": {
     "title": "Grafik",
+    "backToReport": "Rapora dön",
     "create": "Grafik Oluştur",
     "edit": "Grafiği Düzenle",
     "remove": "Grafiği Sil",

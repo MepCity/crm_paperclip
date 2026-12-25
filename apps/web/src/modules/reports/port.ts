@@ -74,6 +74,8 @@ export interface ReportGroupNode {
   value: FieldValue;
   start: number;
   count: number;
+  /** Distinct primary records when each can contribute several detail rows. */
+  primaryCount?: number;
   aggregates: readonly (number | null)[];
   groups: readonly ReportGroupNode[];
 }
@@ -83,6 +85,7 @@ export type ReportNote =
   | "untracked"
   | "hiddenFields"
   | "hiddenFilter"
+  | "quickViewUnavailable"
   /** A number of one record stands on several rows and is added once per row. */
   | "repeated"
   /** The related records multiply to more rows than a report can hold; none is shown. */
@@ -95,6 +98,7 @@ export interface ReportRelationInfo {
   key: string;
   type: "parent" | "child" | "subform";
   module: string;
+  from?: string | undefined;
   /** Null when this person may not see the link. */
   linkField: FieldDefinition | null;
 }
@@ -147,6 +151,8 @@ export interface ReportResult extends Pick<ReportInput, "name" | "description" |
   /** Ordered and cut at the requested limit; counts and totals cover every record. */
   rows: readonly ReportRow[];
   rowCount: number;
+  /** Distinct primary records in a report with chained relations. */
+  primaryCount?: number;
   groups: readonly ReportGroupNode[];
   /** Present when some levels are columns, unless there are too many. */
   matrix?: ReportMatrix;

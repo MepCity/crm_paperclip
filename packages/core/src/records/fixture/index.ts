@@ -5890,8 +5890,8 @@ export function createFixtureRecordService(
         await matchingParts(
           [...shown, order.field].filter((name) => name !== "id"),
           module,
-          { viewId: "", ...(query.filters ? { filters: query.filters } : {}) },
-          false,
+          { viewId: query.viewId ?? "", ...(query.filters ? { filters: query.filters } : {}) },
+          query.viewId !== undefined,
         )
       ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
       return sortRecords(rows, order, known)

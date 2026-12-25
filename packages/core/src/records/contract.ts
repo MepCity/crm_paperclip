@@ -293,6 +293,8 @@ export interface RecordReader {
     module: ModuleApiName,
     query: {
       filters?: Criteria;
+      /** When supplied, apply this visible saved view as well as the filters. */
+      viewId?: string;
       fields: readonly string[];
       /** The first of them only, for a preview. */
       limit?: number;

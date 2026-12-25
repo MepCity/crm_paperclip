@@ -29,12 +29,14 @@ import {
 } from "./present";
 import { SYSTEM_FOLDERS, systemFolderKey } from "./ready-made";
 import {
+  checkedReportExport,
   REPORT_MODULES,
   type ReportBuilderActions,
   type ReportItemActions,
   reportErrorKey,
 } from "./report-actions";
 import { ReportBuilder } from "./report-builder";
+import { showsJoinedRows } from "./report-count";
 import { ManageFoldersPanel, useReportFolders } from "./report-folders";
 import { folderOfName, reportDescription, reportPath, reportTitle } from "./report-paths";
 import {
@@ -157,11 +159,11 @@ export function ReportsScreen({
   /** The same file as "Excel, as shown" of the report; a long one holds the records only. */
   const exportReport = (report: ReportListItem, name: string) =>
     void change(async () => {
-      const found = await actions.export(report.id);
+      const found = checkedReportExport(await actions.export(report.id));
       if (!found.ok) return found;
       const result = found.value;
       const words = {
-        recordCount: t(result.relations.length ? "reports.rowCount" : "reports.recordCount"),
+        recordCount: t(showsJoinedRows(result) ? "reports.rowCount" : "reports.recordCount"),
         subtotal: t("reports.subtotal"),
         total: t("reports.grandTotal"),
       };

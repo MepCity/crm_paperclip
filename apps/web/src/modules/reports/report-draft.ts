@@ -13,8 +13,11 @@ import {
   criteriaFields,
   MAX_CHILD_RELATIONS,
   MAX_PARENT_RELATIONS,
+  MAX_RELATION_DEPTH,
+  MAX_REPORT_RELATIONS,
   type ReportRelationOption,
   relatedField,
+  relationDepth,
   relationFields,
   relationKey,
   splitPath,
@@ -31,7 +34,9 @@ import {
   isDraftComplete,
 } from "@/components/records/criteria/criteria-draft";
 import type { ValueUser } from "@/components/records/criteria/value-input";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { builtInViewLabel } from "@/i18n/record-labels";
 import { useFormat } from "@/lib/format-context";
 import { useOffered } from "@/lib/made-modules-context";
 import type { ReportRelationInfo } from "./port";
@@ -48,6 +53,7 @@ export interface ReportDraft {
   columns: readonly string[];
   /** Null: stored conditions are nested and stay as they are. */
   criteria: CriteriaDraft | null;
+  quickViewId: string;
   grouping: readonly ReportLevel[];
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;
@@ -79,10 +85,12 @@ export function useReportDraft(
   initial: ReportInput | undefined,
 ) {
   const display = useMetadataDisplayAdapter();
+  const t = useUiTranslations();
   const { timeZone } = useFormat();
   const offered = useOffered();
   const [ownFields, setOwnFields] = useState<readonly FieldDefinition[]>([]);
-  const [options, setOptions] = useState<readonly ReportRelationOption[]>([]);
+  const [options, setOptions] = useState<Record<string, readonly ReportRelationOption[]>>({});
+  const [views, setViews] = useState<readonly { id: string; label: string }[]>([]);
   /** Fields of the related modules, by module. */
   const [moduleFields, setModuleFields] = useState<Record<string, readonly FieldDefinition[]>>({});
   const [users, setUsers] = useState<readonly ValueUser[]>([]);
@@ -96,6 +104,7 @@ export function useReportDraft(
     folder: initial?.folder ?? "",
     columns: initial?.columns ?? [],
     criteria: draftFromCriteria(initial?.criteria ?? null, timeZone),
+    quickViewId: initial?.quickViewId ?? "",
     grouping: initial?.grouping ?? [],
     aggregates: initial?.aggregates ?? [],
     sort: initial?.sort ?? null,
@@ -126,7 +135,20 @@ export function useReportDraft(
         const [own, ...others] = results.flatMap((result) => (result.ok ? [result.value] : []));
         if (!own) return failed(FAILED);
         setOwnFields(own.fields);
-        setOptions(own.relations);
+        setOptions(
+          Object.fromEntries(
+            [module, ...joined].map((name, index) => [
+              name,
+              index === 0 ? own.relations : (others[index - 1]?.relations ?? []),
+            ]),
+          ),
+        );
+        setViews(
+          own.views.map((view) => ({
+            id: view.id,
+            label: builtInViewLabel(view, own.pluralLabel, display.getModulePlural(module), t),
+          })),
+        );
         setUsers(own.users);
         setModuleFields(
           Object.fromEntries(joined.map((name, index) => [name, others[index]?.fields ?? []])),
@@ -152,11 +174,14 @@ export function useReportDraft(
     () =>
       draft.related.map((relation): ReportRelationInfo => {
         const key = relationKey(relation);
-        const { type, module: related } = relation;
-        const option = options.find((item) => relationKey(item) === key);
-        return { key, type, module: related, linkField: option?.linkField ?? null };
+        const { from, type, module: related, link } = relation;
+        const source = draft.related.find((item) => relationKey(item) === from)?.module ?? module;
+        const option = options[source]?.find(
+          (item) => item.type === type && item.module === related && item.link === link,
+        );
+        return { key, type, module: related, from, linkField: option?.linkField ?? null };
       }),
-    [draft.related, options],
+    [draft.related, module, options],
   );
   const infoOf = (relation: ReportRelation) =>
     relationInfos.find(({ key }) => key === relationKey(relation)) as ReportRelationInfo;
@@ -208,9 +233,15 @@ export function useReportDraft(
           return false;
         }
         setModuleFields((known) => ({ ...known, [option.module]: result.value.fields }));
+        setOptions((known) => ({ ...known, [option.module]: result.value.relations }));
       }
-      const { type, module: related, link } = option;
-      update({ related: [...draft.related, { type, module: related, link, include: "all" }] });
+      const { type, module: related, link, from } = option;
+      update({
+        related: [
+          ...draft.related,
+          { type, module: related, link, include: "all", ...(from ? { from } : {}) },
+        ],
+      });
       return true;
     } catch {
       setError(FAILED);
@@ -222,10 +253,11 @@ export function useReportDraft(
   /** Everything that names a field of the module goes with it. */
   function removeRelation(relation: ReportRelation) {
     const key = relationKey(relation);
-    const stays = (path: string) => splitPath(path).relation !== key;
+    const removed = (path: string | null) => path === key || path?.startsWith(`${key}/`);
+    const stays = (path: string) => !removed(splitPath(path).relation);
     const kept = draft.criteria;
     update({
-      related: draft.related.filter((item) => item !== relation),
+      related: draft.related.filter((item) => !removed(relationKey(item))),
       columns: draft.columns.filter(stays),
       grouping: draft.grouping.filter((group) => stays(group.field)),
       aggregates: draft.aggregates.filter((item) => stays(item.field)),
@@ -241,23 +273,34 @@ export function useReportDraft(
     update({
       related: draft.related.map((item) => (item === relation ? { ...item, include } : item)),
     });
-  const optionLabel = (option: ReportRelationOption) => {
+  const optionLabel = (option: ReportRelationOption, source: string) => {
     if (option.type === "subform") return display.getFieldLabel(module, option.linkField);
-    const owner = option.type === "parent" ? module : option.module;
+    const owner = option.type === "parent" ? source : option.module;
     return `${display.getModulePlural(option.module)} (${display.getFieldLabel(owner, option.linkField)})`;
   };
   /** The relations of one side that can still be added; none when the side is full. */
-  const freeOptions = (side: "parent" | "child") => {
+  const freeOptions = (side: "parent" | "child", anchor?: ReportRelation) => {
+    if (draft.related.length >= MAX_REPORT_RELATIONS) return [];
+    const from = anchor && relationKey(anchor);
+    if (
+      anchor &&
+      (anchor.type !== "child" || relationDepth(relationKey(anchor)) >= MAX_RELATION_DEPTH)
+    )
+      return [];
+    const source = anchor?.module ?? module;
     const onSide = ({ type }: { type: ReportRelation["type"] }) =>
       (type === "parent") === (side === "parent");
     const limit = side === "parent" ? MAX_PARENT_RELATIONS : MAX_CHILD_RELATIONS;
-    if (draft.related.filter(onSide).length >= limit) return [];
+    if (draft.related.filter((item) => item.from === from && onSide(item)).length >= limit)
+      return [];
     const taken = new Set(draft.related.map(relationKey));
-    return options
+    return (options[source] ?? [])
+      .filter((option) => !anchor || option.type !== "subform")
+      .map((option) => (from ? { ...option, from } : option))
       .filter(
         (option) => onSide(option) && offered(option.module) && !taken.has(relationKey(option)),
       )
-      .map((option) => ({ option, key: relationKey(option), label: optionLabel(option) }))
+      .map((option) => ({ option, key: relationKey(option), label: optionLabel(option, source) }))
       .sort((a, b) => compareText(a.label, b.label));
   };
   const input: ReportInput = {
@@ -267,6 +310,7 @@ export function useReportDraft(
     folder: draft.folder.trim(),
     columns: draft.columns,
     criteria: keepsCriteria || !draft.criteria ? stored : criteriaFromDraft(draft.criteria),
+    ...(draft.quickViewId ? { quickViewId: draft.quickViewId } : {}),
     grouping: draft.grouping,
     aggregates: draft.aggregates,
     sort: draft.sort,
@@ -284,6 +328,7 @@ export function useReportDraft(
     sources,
     fields,
     users,
+    views,
     labelOf,
     label,
     nameOf,

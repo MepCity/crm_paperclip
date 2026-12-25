@@ -1,11 +1,161 @@
 import { randomUUID } from "node:crypto";
 import type { DashboardComponent } from "@crm/core/dashboards";
+import type { ReportRelation } from "@crm/core/definitions";
+import { relationKey } from "@crm/core/definitions/report-relations";
 import { describe, expect, it } from "vitest";
 import { executeReport, type ReportSource } from "@/modules/reports/record-port";
 import { componentRecords, computeComponent, sharedSource } from "./compute";
 import { base, byStage, outline, setup, sumOfAmount, without } from "./fixtures";
 import type { ReadyResult } from "./port";
 import { managerHome, ORG_OVERVIEW } from "./ready-made";
+
+function reportWithNotes() {
+  const test = setup();
+  const deals: ReportRelation = {
+    type: "child",
+    module: "Deals",
+    link: "Account_Name",
+    include: "all",
+  };
+  const notes: ReportRelation = {
+    type: "child",
+    module: "Notes",
+    link: "Parent_Id",
+    include: "all",
+    from: relationKey(deals),
+  };
+  const report = (chained = true) => ({
+    module: "Accounts",
+    criteria: null,
+    related: chained ? [deals, notes] : [deals],
+  });
+  const extra = (chained: boolean) => ({ report: async () => report(chained) });
+  const component = { module: "Accounts", reportId: "test-report" } as const;
+  const account = async (name: string, stages: readonly string[], notesPerDeal = 2) => {
+    const account = await test.writer.create("Accounts", {
+      Account_Name: name,
+      Industry: "Government/Military",
+    });
+    test.show(account.id);
+    for (const Stage of stages) {
+      const deal = await test.writer.create("Deals", {
+        Deal_Name: Stage,
+        Stage,
+        Closing_Date: "2026-03-20",
+        Account_Name: { module: "Accounts", id: account.id },
+      });
+      test.show(deal.id);
+      for (let index = 0; index < notesPerDeal; index++) {
+        const note = await test.writer.create("Notes", {
+          Note_Content: "Detail",
+          Parent_Id: { module: "Deals", id: deal.id },
+        });
+        test.show(note.id);
+      }
+    }
+  };
+  return {
+    account,
+    run: (patch: Partial<DashboardComponent>, chained = true) =>
+      test.run({ ...component, ...patch }, extra(chained)),
+    ready: (patch: Partial<DashboardComponent>, chained = true) =>
+      test.ready({ ...component, ...patch }, extra(chained)),
+    dealStage: { field: `${relationKey(deals)}.Stage`, direction: "asc" } as const,
+  };
+}
+
+describe("dashboard counts over chained reports", () => {
+  it("counts primary records in cohort, heatmap and stacked chart cells and column totals", async () => {
+    const test = reportWithNotes();
+    await test.account("Primary", ["Qualification", "Qualification"]);
+    for (const type of ["cohort", "heatmap", "bar", "column"] as const) {
+      const spec = {
+        type,
+        grouping: { field: "Industry", direction: "asc" },
+        breakdown: test.dealStage,
+      } as const;
+      expect(await test.run(spec)).toMatchObject({
+        state: "cohort",
+        count: 1,
+        amount: 1,
+        rows: [{ count: 1, amount: 1, cells: [{ count: 1, amount: 1 }] }],
+        totals: [1],
+      });
+      expect(await test.run(spec, false)).toMatchObject({
+        state: "cohort",
+        count: 2,
+        amount: 2,
+        rows: [{ count: 2, amount: 2, cells: [{ count: 2, amount: 2 }] }],
+        totals: [2],
+      });
+    }
+  });
+
+  it("counts the filtered measure separately from the shared duration rows", async () => {
+    const test = reportWithNotes();
+    await test.account("Included", ["Qualification"]);
+    await test.account("Comparison only", ["Qualification"]);
+    const spec = {
+      type: "cohort",
+      grouping: { field: "Industry", direction: "asc" },
+      criteria: { field: "Account_Name", comparator: "equal", value: "Included" },
+      against: { measure: { function: "count" }, criteria: null },
+      elapsed: { from: "Created_Time", to: "Modified_Time", unit: "day", first: 1, last: 1 },
+    } as const;
+    expect(await test.run(spec)).toMatchObject({
+      state: "cohort",
+      count: 2,
+      amount: 1,
+      rows: [{ count: 1, amount: 1, against: 2, cells: [{ count: 1, amount: 1, against: 2 }] }],
+      totals: [1],
+      unplaced: 0,
+    });
+  });
+
+  it("plots primary record counts through the anomaly detector", async () => {
+    const test = reportWithNotes();
+    await test.account("Primary", ["Qualification"], 3);
+    const spec = {
+      type: "anomaly",
+      grouping: { field: "Created_Time", direction: "asc", unit: "month" },
+    } as const;
+    const result = await test.ready(spec);
+    expect(result).toMatchObject({ count: 1, amount: 1 });
+    expect(outline(result)).toEqual([["2026-03-01", 1, 1]]);
+  });
+
+  it("counts a primary record in several omitted groups only once in Other", async () => {
+    const test = reportWithNotes();
+    await test.account("Across groups", [
+      "Qualification",
+      "Needs Analysis",
+      "Closed Won",
+      "Closed Lost",
+    ]);
+    await test.account("Hidden groups", ["Closed Won", "Closed Lost"]);
+    await test.account("First group", ["Qualification"]);
+    const spec = { type: "donut", grouping: test.dealStage, limit: 2 } as const;
+    const result = await test.ready(spec);
+    expect(result.points.map(({ key }) => key)).toEqual(["Qualification", "Needs Analysis"]);
+    expect(result).toMatchObject({ count: 3, amount: 3, rest: { groups: 2, count: 2, amount: 2 } });
+    expect(await test.ready(spec, false)).toMatchObject({
+      count: 7,
+      amount: 7,
+      rest: { groups: 2, count: 4, amount: 4 },
+    });
+  });
+
+  it("reads a stage timeline once per primary record", async () => {
+    const test = reportWithNotes();
+    await test.account("Primary", ["Qualification"]);
+    expect(
+      await test.run({
+        type: "stage",
+        stages: { field: "Industry", won: [], lost: [], days: 1 },
+      }),
+    ).toMatchObject({ state: "stage", summary: { records: 1, incomplete: 1 } });
+  });
+});
 
 describe("dashboard numbers", () => {
   it("counts days in the organization's zone and compares with the previous period", async () => {

@@ -1,4 +1,5 @@
 import type { ReportAggregateFunction, ReportDateUnit } from "@crm/core/definitions";
+import { splitPath } from "@crm/core/definitions/report-relations";
 import {
   CALENDAR_FISCAL_YEAR,
   type FiscalYearSettings,
@@ -23,6 +24,8 @@ export interface EngineInput {
   fiscalYear?: FiscalYearSettings | undefined;
   /** The number a record adds to a total: money of any currency in the home currency. */
   amount?: (record: RecordData, path: string) => FieldValue | undefined;
+  /** Detail rows can repeat the primary record when traversing a chain. */
+  distinctPrimary?: boolean;
 }
 
 const isEmpty = (value: FieldValue | undefined) =>
@@ -38,6 +41,17 @@ function localDay(value: string, timeZone: string): string | null {
   return Number.isFinite(time) ? zonedDay(time, timeZone) : null;
 }
 
+export function periodKey(
+  value: FieldValue | undefined,
+  unit: ReportDateUnit,
+  timeZone: string,
+  fiscalYear?: FiscalYearSettings,
+): string | null {
+  if (isEmpty(value)) return null;
+  const day = localDay(String(value), timeZone);
+  return day && periodStart(day, unit, fiscalYear);
+}
+
 /** First day of the period, so that keys also sort by time. */
 export function periodStart(
   day: string,
@@ -46,6 +60,7 @@ export function periodStart(
 ): string {
   if (unit === "month") return `${day.slice(0, 7)}-01`;
   if (unit === "quarter" || unit === "year") return fiscalSpanOf(fiscalYear, unit, day).from;
+  if (unit === "calendar_quarter") return fiscalSpanOf(CALENDAR_FISCAL_YEAR, "quarter", day).from;
   if (unit === "calendar_year") return `${day.slice(0, 4)}-01-01`;
   if (unit === "fiscal_week") return fiscalWeekStart(fiscalYear, day);
   if (unit === "week") {
@@ -67,7 +82,10 @@ export function nextPeriodStart(
   const date = new Date(`${start}T00:00:00Z`);
   if (unit === "day") date.setUTCDate(date.getUTCDate() + 1);
   else if (unit === "week" || unit === "fiscal_week") date.setUTCDate(date.getUTCDate() + 7);
-  else date.setUTCMonth(date.getUTCMonth() + (unit === "calendar_year" ? 12 : 1));
+  else
+    date.setUTCMonth(
+      date.getUTCMonth() + (unit === "calendar_year" ? 12 : unit === "calendar_quarter" ? 3 : 1),
+    );
   return date.toISOString().slice(0, 10);
 }
 
@@ -87,9 +105,7 @@ function groupKey(
   if (isEmpty(value)) return { key: null, value: null };
   const present = value as FieldValue;
   if (group.unit) {
-    const day = localDay(String(present), timeZone);
-    if (!day) return { key: null, value: null };
-    const start = periodStart(day, group.unit, fiscalYear);
+    const start = periodKey(present, group.unit, timeZone, fiscalYear);
     return { key: start, value: start };
   }
   const target = reference(present);
@@ -149,6 +165,18 @@ export function aggregate(
   values: readonly (FieldValue | undefined)[],
   method: ReportAggregateFunction,
 ): number | null {
+  if (method === "unique") {
+    const distinct = new Set<string>();
+    for (const value of values) {
+      if (value == null || (typeof value === "string" && value.trim() === "")) continue;
+      const target = reference(value);
+      if (target) {
+        if (typeof target.id === "string" && !isRestrictedId(target.id))
+          distinct.add(JSON.stringify([target.module, target.id]));
+      } else if (!Array.isArray(value)) distinct.add(JSON.stringify(value));
+    }
+    return distinct.size;
+  }
   const numbers = values.map(numberOf).filter((value): value is number => value !== null);
   if (numbers.length === 0) return null;
   if (method === "min") return numbers.reduce((a, b) => Math.min(a, b));
@@ -164,6 +192,7 @@ export function computeReport(input: EngineInput): {
   records: readonly RecordData[];
   groups: readonly ReportGroupNode[];
   totals: readonly (number | null)[];
+  primaryCount?: number;
 } {
   const { grouping, aggregates, sort, ownerNames, timeZone } = input;
   const entries = input.records.map((record, index) => ({
@@ -173,15 +202,31 @@ export function computeReport(input: EngineInput): {
       groupKey(group, record.fields[group.field.apiName], timeZone, input.fiscalYear),
     ),
   }));
-  const summarize = (rows: readonly { record: RecordData }[]) =>
-    aggregates.map(({ field, function: method }) =>
+  const fromPrimary = aggregates.map(
+    ({ field, function: method }) =>
+      input.distinctPrimary &&
+      (method === "sum" || method === "average") &&
+      splitPath(field.apiName).relation === null,
+  );
+  const deduplicate = fromPrimary.some(Boolean);
+  const summarize = (rows: readonly { record: RecordData }[]) => {
+    const records = rows.map(({ record }) => record);
+    const primary = deduplicate
+      ? [...new Map(records.map((record) => [record.id, record])).values()]
+      : records;
+    return aggregates.map(({ field, function: method }, index) =>
       aggregate(
-        rows.map(({ record }) =>
-          input.amount ? input.amount(record, field.apiName) : record.fields[field.apiName],
+        (fromPrimary[index] ? primary : records).map((record) =>
+          method !== "unique" && input.amount
+            ? input.amount(record, field.apiName)
+            : record.fields[field.apiName],
         ),
         method,
       ),
     );
+  };
+  const primaryCount = (rows: readonly { record: RecordData }[]) =>
+    new Set(rows.map(({ record }) => record.id)).size;
   /** Per level and record, what its group is ordered by; only for levels ordered by a summary. */
   const ranks = grouping.map((group, level) => {
     if (group.by !== "summary") return null;
@@ -196,7 +241,13 @@ export function computeReport(input: EngineInput): {
       [...groups.values()].flatMap((rows) => {
         // Links to records this person may not see share one group: no single one earned its total.
         const hidden = isRestrictedId(reference(rows[0]?.keys[level]?.value ?? null)?.id);
-        const rank = hidden ? null : aggregates.length ? (summarize(rows)[0] ?? null) : rows.length;
+        const rank = hidden
+          ? null
+          : aggregates.length
+            ? (summarize(rows)[0] ?? null)
+            : input.distinctPrimary
+              ? primaryCount(rows)
+              : rows.length;
         return rows.map(({ index }) => [index, rank] as const);
       }),
     );
@@ -243,12 +294,14 @@ export function computeReport(input: EngineInput): {
       const head = (entries[start] as (typeof entries)[number]).keys[level];
       let end = start + 1;
       while (end < to && entries[end]?.keys[level]?.key === head?.key) end += 1;
+      const rows = entries.slice(start, end);
       nodes.push({
         key: head?.key ?? null,
         value: head?.value ?? null,
         start,
         count: end - start,
-        aggregates: summarize(entries.slice(start, end)),
+        ...(input.distinctPrimary ? { primaryCount: primaryCount(rows) } : {}),
+        aggregates: summarize(rows),
         groups: build(level + 1, start, end),
       });
       start = end;
@@ -259,5 +312,6 @@ export function computeReport(input: EngineInput): {
     records: entries.map((entry) => entry.record),
     groups: build(0, 0, entries.length),
     totals: summarize(entries),
+    ...(input.distinctPrimary ? { primaryCount: primaryCount(entries) } : {}),
   };
 }
