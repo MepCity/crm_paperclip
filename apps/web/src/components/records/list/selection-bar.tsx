@@ -9,6 +9,7 @@ import {
   MenuItem,
   MenuTrigger,
   Submenu,
+  SubmenuRows,
   SubmenuTrigger,
 } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -231,16 +232,7 @@ function BarMenu({ items }: { items: readonly MenuAction[] }) {
               <Icons.chevronRight aria-hidden className="h-3 w-3 shrink-0" />
             </MenuItem>
             <Submenu ariaLabel={item.label}>
-              {item.submenu.map((child) => (
-                <MenuItem
-                  key={child.id}
-                  id={child.id}
-                  appearance="measured"
-                  onAction={child.onAction}
-                >
-                  {child.label}
-                </MenuItem>
-              ))}
+              <SubmenuRows rows={item.submenu} />
             </Submenu>
           </SubmenuTrigger>
         ) : (

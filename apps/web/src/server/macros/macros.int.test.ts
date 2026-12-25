@@ -300,6 +300,29 @@ describe("running a macro", () => {
     expect(await tasksOf(ctx)).toHaveLength(8);
   });
 
+  it("counts the due date of a task in months, and sets its reminder", async () => {
+    const { ctx } = await setup();
+    const remind = { daysBefore: 1, time: "08:30", by: "POPUP" as const };
+    const id = await make(ctx, [
+      task("Aylik", { dueInDays: 1, dueUnit: "months", remind }),
+      task("Tarihsiz", { dueInDays: null, remind }),
+    ]);
+    await run(ctx, id, [await lead(ctx, "Bir")]);
+    const made = await tasksOf(ctx);
+    const [monthly, undated] = ["Aylik", "Tarihsiz"].map((name) =>
+      made.find(({ Subject }) => Subject === name),
+    );
+    const days = (Date.parse(String(monthly?.Due_Date)) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(26);
+    expect(days).toBeLessThan(32);
+    expect(monthly?.Remind_At).toEqual({
+      ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=08:30",
+    });
+    // Without a due date there is no day to count back from.
+    expect(undated?.Remind_At ?? null).toBeNull();
+    expect((await getMacro(ctx, id)).steps[0]).toMatchObject({ dueUnit: "months", remind });
+  });
+
   it("does the work once when two workers have it at the same time", async () => {
     const { ctx, templateId } = await setup();
     const id = await make(ctx, [

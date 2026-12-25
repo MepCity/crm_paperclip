@@ -17,6 +17,9 @@ export function SettingsLayoutClient({
     pathname === `/crm/${orgSlug}/settings` || pathname === `/crm/${orgSlug}/settings/`;
   const isModuleDetail = /^\/crm\/[^/]+\/settings\/modules\/[^/]+/.test(pathname);
 
+  // These belong to a module, not to the setup: they fill the page and have their own way back.
+  if (/^\/crm\/[^/]+\/settings\/macro(\/|$)/.test(pathname)) return children;
+
   const back = <SettingsReturnLink orgSlug={orgSlug} />;
 
   if (isSetupHome) {

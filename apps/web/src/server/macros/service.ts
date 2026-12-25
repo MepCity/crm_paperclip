@@ -236,6 +236,8 @@ export async function listMacros(ctx: OrgContext, module: string) {
       shown(macro, ctx, reader.admin, names),
     ),
     canCreate: await mayCreate(ctx, module),
+    /** The results of a run outlive its macro. */
+    hasRuns: (await macros.runs(ctx, module)).length > 0,
   };
 }
 
@@ -267,6 +269,8 @@ export type ShownAction = { problem: MacroReason | null } & (
       kind: "create_task";
       subject: string;
       dueInDays: number | null;
+      dueUnit: "days" | "months";
+      remind: Extract<MacroAction, { kind: "create_task" }>["remind"] | null;
       /** Null: the owner of the record. Empty: somebody who left. */
       owner: string | null;
       priority: FieldDefinition | null;
@@ -316,12 +320,14 @@ async function shownActions(
         const isValueHidden = field !== null && !value && Boolean(given);
         return { kind: "field_update", problem, field, value, isValueHidden };
       }
-      const { subject, dueInDays, ownerId, description } = action;
+      const { subject, dueInDays, dueUnit = "days", remind = null, ownerId, description } = action;
       return {
         kind: "create_task",
         problem,
         subject,
         dueInDays,
+        dueUnit,
+        remind,
         description,
         owner: ownerId === null ? null : (names.get(ownerId) ?? ""),
         priority: tasks.get("Priority") ?? null,
@@ -373,10 +379,12 @@ export async function macroChoices(ctx: OrgContext, module: string) {
   await assertOpen(ctx, module);
   await assertMayCreate(ctx, module);
   const service = getRecordService(ctx);
-  const [{ fields }, tasks, templates, targets] = await Promise.all([
+  const store = getTemplateStore(ctx);
+  const [{ fields }, tasks, templates, folders, targets] = await Promise.all([
     service.getModule(module),
     service.getModule("Tasks"),
-    hasMassMail(module) ? getTemplateStore(ctx).list() : [],
+    hasMassMail(module) ? store.list() : [],
+    hasMassMail(module) ? store.listFolders() : [],
     macros.shareTargets(ctx),
   ]);
   return {
@@ -385,7 +393,8 @@ export async function macroChoices(ctx: OrgContext, module: string) {
     taskFields: tasks.fields.filter(({ apiName }) => ["Priority", "Status"].includes(apiName)),
     emailTemplates: templates
       .filter((template) => template.module === module && template.status === "active")
-      .map(({ id, name }) => ({ id, name })),
+      .map(({ id, name, folderId }) => ({ id, name, folderId })),
+    emailFolders: folders.map(({ id, name }) => ({ id, name })),
     ...targets,
   };
 }

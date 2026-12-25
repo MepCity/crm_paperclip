@@ -67,6 +67,12 @@ export function moduleViewsManagePath(orgSlug: string, moduleApiName: string): s
   return moduleTabPath(orgSlug, moduleApiName, "custom-views", "manage");
 }
 
+/** The pages that list, create, show and change the macros of a module. */
+export function macrosPath(orgSlug: string, moduleApiName: string, ...segments: string[]): string {
+  const path = [orgBasePath(orgSlug), "settings/macro", ...segments.map(encodeURIComponent)];
+  return `${path.join("/")}?module=${encodeURIComponent(moduleApiName)}`;
+}
+
 export function moduleRecordPath(orgSlug: string, moduleApiName: string, recordId: string): string {
   return moduleTabPath(orgSlug, moduleApiName, recordId);
 }

@@ -3,30 +3,42 @@
   "timeline": "Makrolar",
   "failed": "İşlem yapılamadı. Yeniden deneyin.",
   "back": "Geri",
+  "menu": {
+    "loading": "Yükleniyor…",
+    "failed": "Makrolar okunamadı."
+  },
+  "manage": {
+    "title": "Makroları Yönetin",
+    "mine": "Tarafımdan oluşturuldu",
+    "others": "Benimle paylaşılanlar",
+    "createdBy": "Oluşturan",
+    "actions": "Eylemler",
+    "rowActions": "{name} için eylemler"
+  },
+  "view": {
+    "title": "Makroyu Görüntüle",
+    "back": "Makrolara dön"
+  },
   "kinds": {
     "email": "E-posta Gönder",
     "field_update": "Alan Güncelle",
     "create_task": "Görev Ekle"
   },
   "list": {
-    "label": "Makrolar",
     "empty": "Henüz makro yok. Makro birkaç işi tek tıkla yapar: e-posta gönderir, alanları günceller, görev ekler.",
     "emptyReader": "Size açık bir makro henüz yok. Makro oluşturmak için toplu güncelleme, toplu e-posta ve görev oluşturma izinleri gerekir.",
-    "mine": "Sizin",
-    "mineShared": "Sizin, paylaşılıyor",
-    "by": "Oluşturan: {name}",
     "creatorLeft": "Oluşturan kişi ayrılmış",
     "edit": "Düzenle",
     "delete": "Sil",
-    "editNamed": "{name} makrosunu düzenle",
-    "deleteNamed": "{name} makrosunu sil",
     "create": "Makro Oluştur",
     "runs": "Son çalıştırmalarınız",
     "oneRun": "{name}, {time}, kayıt: {count}"
   },
   "delete": {
-    "title": "Makroyu Sil",
-    "message": "“{name}” onu kullanan herkes için silinecek. Bu işlem geri alınamaz. Sürmekte olan çalıştırma tamamlanır."
+    "title": "Sil",
+    "question": "“{name}” öğesini silmek istediğinizden emin misiniz?",
+    "note": "Not: Bu eylemi geri alamazsınız. Makro, onu kullanan herkes için silinir; sürmekte olan çalıştırma tamamlanır.",
+    "confirm": "Evet, bunu Sil"
   },
   "form": {
     "createTitle": "Makro Oluştur",
@@ -34,29 +46,34 @@
     "create": "Oluştur",
     "name": "Ad",
     "description": "Açıklama",
-    "template": "E-posta şablonu",
-    "noEmail": "E-posta yok",
     "emailHint": "İleti, makroyu çalıştıran kişinin e-posta hesabından kaydın E-posta alanındaki adrese gider. Toplu e-posta sayılır: abonelikten çıkanlara gönderilmez.",
-    "add": {
-      "field_update": "Alan ekle",
-      "create_task": "Görev Ekle"
-    },
-    "remove": "{name}: kaldır",
-    "full": "Bir makroda bunlardan en çok üç tane olabilir.",
     "share": "Diğer kullanıcıların bu makroyu kullanmasına izin verin.",
-    "shareWith": "Kimler kullanabilir",
-    "everybody": "Bu modülü açabilen herkes",
-    "chosen": "Seçilen kişiler, roller ve gruplar",
-    "people": "Kişiler",
+    "shareWith": "Bu makroyu kim kullanabilir?",
+    "everybody": "Tüm Kullanıcılar",
+    "chosen": "Seçili Kullanıcılar",
+    "people": "Kullanıcılar, roller ve gruplar",
     "shareHint": "Toplu güncelleme, toplu e-posta ve görev oluşturma izinleri olmasa da makroyu çalıştırabilirler. Makro yalnızca kendilerinin değiştirebildiği kayıtları ve alanları değiştirir.",
-    "dueIn": "Bitiş tarihi: makro çalıştıktan kaç gün sonra",
     "needsName": "Bir ad girin.",
     "needsAction": "En az bir eylem ekleyin.",
     "needsField": "Güncellenecek alanı seçin.",
     "sameField": "Her alanı yalnızca bir kez seçin.",
     "needsSubject": "Her görev için bir konu girin.",
     "dueInvalid": "Görevin bitiş süresini tam gün sayısı olarak girin.",
-    "needsPeople": "Makroyu kimlerin kullanabileceğini seçin."
+    "needsPeople": "Makroyu kimlerin kullanabileceğini seçin.",
+    "actions": "Eylemler",
+    "chooseTemplate": "Şablon Seçin",
+    "changeTemplate": "Şablonu değiştir",
+    "removeTemplate": "Şablonu kaldır",
+    "field": "Alan",
+    "newValue": "Yeni Değer",
+    "none": "Hiçbiri",
+    "fieldNumber": "Alan {count}",
+    "valueNumber": "Yeni değer {count}",
+    "addField": "Alan ekle",
+    "removeField": "{count}. alanı kaldır",
+    "configure": "Ayarla",
+    "taskActions": "{subject} görevi için eylemler",
+    "notYours": "Bu makroyu yalnızca onu oluşturan kişi değiştirebilir."
   },
   "steps": {
     "label": "Makronun yapacakları",
@@ -69,8 +86,13 @@
     "task": "“{subject}” görevini ekle",
     "recordOwner": "Kaydın sahibi için",
     "owner": "{name} için",
-    "due": "Bitişe kalan gün: {count}",
-    "problem": "Bu eylem yapılmayacak: {reason}"
+    "due": "{count, plural, =0 {Makronun çalıştırıldığı gün} other {Makro çalıştırıldıktan # gün sonra}}",
+    "problem": "Bu eylem yapılmayacak: {reason}",
+    "dueMonths": "{count, plural, =0 {Makronun çalıştırıldığı gün} other {Makro çalıştırıldıktan # ay sonra}}",
+    "dueBefore": "{count, plural, other {Makro çalıştırılmadan # gün önce}}",
+    "dueMonthsBefore": "{count, plural, other {Makro çalıştırılmadan # ay önce}}",
+    "remind": "Anımsatma: {when}",
+    "tasks": "Görevler"
   },
   "review": {
     "records": "Çalışacağı kayıt sayısı: {count}",
@@ -92,7 +114,7 @@
   "run": {
     "title": "Makro Çalıştırması",
     "counts": "Tamamlanan kayıt: {settled}/{total}. Yapılmayan eylemi olan: {problems}.",
-    "goesOn": "Bu pencereyi kapatabilirsiniz; makro çalışmaya devam eder. Sonuçları yine Makro Çalıştır altında bulursunuz.",
+    "goesOn": "Bu pencereyi kapatabilirsiniz; makro sürer. Sonuçları Makroları Yönetin sayfasında yeniden bulursunuz.",
     "record": "Kayıt",
     "results": "Sonuçlar",
     "hidden": "Gizli ya da silinmiş kayıt",
@@ -100,8 +122,7 @@
     "left": "Yapılmadı",
     "done": "Yapıldı",
     "more": "Daha fazla göster",
-    "stop": "Durdur",
-    "all": "Tüm makrolar"
+    "stop": "Durdur"
   },
   "mail": {
     "sent": "Gönderildi",
@@ -128,5 +149,37 @@
     "sandbox": "Korumalı Alandan e-posta gönderilmez",
     "refused": "Modülün bir kuralı bu değere izin vermiyor",
     "error": "Bir hata oluştu"
+  },
+  "task": {
+    "createTitle": "Görev Oluştur",
+    "editTitle": "Görevi Düzenle",
+    "add": "Ekle",
+    "subject": "Konu",
+    "dueDate": "Son Tarih",
+    "dueAmount": "Son tarih: süre",
+    "dueUnit": "Son tarih: birim",
+    "days": "Gün",
+    "months": "Ay",
+    "afterRun": "makro çalıştırıldıktan sonra.",
+    "status": "Durum",
+    "priority": "Öncelik",
+    "assignTo": "Atanacak",
+    "recordOwner": "Kayıt Sahibi",
+    "reminder": "Anımsatma",
+    "remindOn": "Anımsatma günü",
+    "sameDay": "Bitiş tarihi ile aynı gün",
+    "time": "Saat",
+    "alertMode": "Uyarı Modu",
+    "needsDue": "Anımsatma için bir son tarih girin.",
+    "description": "Açıklama"
+  },
+  "templates": {
+    "title": "Şablon Seç",
+    "all": "Tüm Şablonlar",
+    "folder": "Klasör",
+    "search": "Şablon Ara",
+    "create": "Şablon Oluştur",
+    "empty": "Bu klasörde e-posta şablonları yok",
+    "noMatch": "Eşleşen şablon yok."
   }
 }

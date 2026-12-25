@@ -3,17 +3,27 @@ import type { FieldDefinition } from "@crm/core/records";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { SelectionBar } from "@/components/records/list/selection-bar";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { MacroDialog } from "./macro-dialog";
+import { MacroEditScreen } from "./macro-edit-screen";
+import { MacroManageScreen } from "./macro-manage-screen";
+import { MacroViewScreen } from "./macro-view-screen";
 import type { MacroDetail, MacroPort, ShownMacro, ShownRun, ShownRunRecord } from "./port";
+import { useMacroMenu } from "./use-macro-menu";
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/",
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  push.mockReset();
+  sessionStorage.clear();
+});
 
 const field = (apiName: string, label: string) =>
   ({
@@ -46,6 +56,8 @@ const detail: MacroDetail = {
       problem: null,
       subject: "Call",
       dueInDays: 2,
+      dueUnit: "days",
+      remind: null,
       owner: null,
       priority: null,
       status: null,
@@ -92,16 +104,31 @@ const rows: ShownRunRecord[] = [
   },
 ] as ShownRunRecord[];
 
-function open(given: Partial<MacroPort> = {}, language: "en" | "tr" = "en") {
-  const port = {
-    list: vi.fn(async () => ({ data: [macro], canCreate: true })),
+const picklist = (apiName: string, ...values: string[]) =>
+  ({
+    ...field(apiName, apiName),
+    picklist: values.map((value) => ({ storedValue: value, displayValue: value })),
+  }) as unknown as FieldDefinition;
+function fakePort(given: Partial<MacroPort> = {}) {
+  return {
+    list: vi.fn(async () => ({ data: [macro], canCreate: true, hasRuns: false })),
     runs: vi.fn(async () => []),
     get: vi.fn(async () => detail),
     choices: vi.fn(async () => ({
       hasEmail: true,
       fields: [field("Designation", "Title"), field("City", "City")],
-      taskFields: [],
-      emailTemplates: [{ id: "t1", name: "Welcome" }],
+      taskFields: [
+        picklist("Priority", "High", "Normal"),
+        picklist("Status", "Not Started", "In Progress"),
+      ],
+      emailTemplates: [
+        { id: "t1", name: "Welcome", folderId: "f1" },
+        { id: "t2", name: "Goodbye", folderId: null },
+      ],
+      emailFolders: [
+        { id: "f1", name: "Sales" },
+        { id: "f2", name: "Empty" },
+      ],
       users: [{ id: "u2", name: "Bob" }],
       roles: [],
       groups: [],
@@ -115,36 +142,49 @@ function open(given: Partial<MacroPort> = {}, language: "en" | "tr" = "en") {
     records: vi.fn(async () => ({ data: rows, next: null })),
     ...given,
   };
-  const onDone = vi.fn();
+}
+type Given = Partial<MacroPort>;
+type Props = { orgSlug: string; module: string; port: MacroPort };
+function show(
+  screenOf: (props: Props) => ReactNode,
+  given: Given = {},
+  language: "en" | "tr" = "en",
+) {
+  const port = fakePort(given);
   render(
     <QueryClientProvider client={new QueryClient()}>
       <LanguageProvider language={language}>
-        <MacroDialog
-          orgSlug="acme"
-          module="Leads"
-          recordIds={["7", "8"]}
-          port={port as unknown as MacroPort}
-          onDone={onDone}
-          onClose={() => {}}
-        />
+        {screenOf({ orgSlug: "acme", module: "Leads", port: port as unknown as MacroPort })}
       </LanguageProvider>
     </QueryClientProvider>,
   );
-  return { port, onDone, user: userEvent.setup() };
+  return { port, user: userEvent.setup() };
 }
+const window_ = (props: Props, onDone?: () => void) => (
+  <MacroDialog
+    {...props}
+    recordIds={["7", "8"]}
+    show={{ macro: "m1" }}
+    onDone={onDone}
+    onClose={() => {}}
+  />
+);
 
 it("reviews a macro before it runs, and shows what became of each record", async () => {
   let asked = 0;
-  const { port, onDone, user } = open({
+  const onDone = vi.fn();
+  const { port, user } = show((props) => window_(props, onDone), {
     run: vi.fn(async () => (asked++ ? run : { ...run, status: "running" as const })),
   });
-  await user.click(await screen.findByRole("button", { name: /^Follow up/ }));
   const steps = await screen.findByRole("list", { name: "What the macro does" });
   expect(steps.textContent).toContain("Send the e-mail “Welcome”");
   expect(steps.textContent).toContain("You have no connected mail account");
   expect(steps.textContent).toContain("Update a field you cannot see");
-  expect(steps.textContent).toContain("For the owner of the record · Days until due: 2 · High");
+  expect(steps.textContent).toContain(
+    "For the owner of the record · 2 days after the macro is run · High",
+  );
   screen.getByText("Records it runs on: 2");
+  expect(port.start).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Run" }));
   expect(port.start).toHaveBeenCalledWith("m1", ["7", "8"]);
   await screen.findByRole("button", { name: "Stop" });
@@ -160,39 +200,18 @@ it("reviews a macro before it runs, and shows what became of each record", async
 
 it("tells the page once that a run is over, also when the page draws again for it", async () => {
   let asked = 0;
-  const port = {
-    list: async () => ({ data: [macro], canCreate: true }),
-    runs: async () => [run],
-    run: async () => (asked++ ? run : { ...run, status: "running" as const }),
-    records: async () => ({ data: rows, next: null }),
-  } as unknown as MacroPort;
   let told = 0;
   // As the record page does: it reads the record again and hands down a new function.
-  function Page() {
+  function Page(props: Props) {
     const [, draw] = useState(0);
     const onDone = () => {
       if (++told < 20) draw(told);
     };
-    return (
-      <MacroDialog
-        orgSlug="acme"
-        module="Leads"
-        recordIds={["7"]}
-        port={port}
-        onDone={onDone}
-        onClose={() => {}}
-      />
-    );
+    return <MacroDialog {...props} show={{ run: "r1" }} onDone={onDone} onClose={() => {}} />;
   }
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <LanguageProvider language="en">
-        <Page />
-      </LanguageProvider>
-    </QueryClientProvider>,
-  );
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: /records: 2/i }));
+  show((props) => <Page {...props} />, {
+    run: async () => (asked++ ? run : { ...run, status: "running" as const }),
+  });
   await screen.findByText("Follow up: Finished", {}, { timeout: 4_000 });
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(told).toBe(1);
@@ -208,14 +227,15 @@ it("keeps every opened page of the results up to date until the run is over", as
       results: [null, null, isOver ? { state: "done" } : null],
       mail: null,
     }) as ShownRunRecord;
-  const { user } = open({
-    runs: vi.fn(async () => [run]),
-    run: vi.fn(async () => (isOver ? run : { ...run, status: "running" as const })),
-    records: vi.fn(async (_: string, after: number) =>
-      after ? { data: [row(3), row(4)], next: null } : { data: [row(1), row(2)], next: 2 },
-    ),
-  });
-  await user.click(await screen.findByRole("button", { name: /records: 2/i }));
+  const { user } = show(
+    (props) => <MacroDialog {...props} show={{ run: "r1" }} onClose={() => {}} />,
+    {
+      run: vi.fn(async () => (isOver ? run : { ...run, status: "running" as const })),
+      records: vi.fn(async (_: string, after: number) =>
+        after ? { data: [row(3), row(4)], next: null } : { data: [row(1), row(2)], next: 2 },
+      ),
+    },
+  );
   await user.click(await screen.findByRole("button", { name: "Show more" }));
   await screen.findByRole("row", { name: /Lead 4 Waiting/ });
   isOver = true;
@@ -225,33 +245,45 @@ it("keeps every opened page of the results up to date until the run is over", as
 });
 
 it("does not run a macro of which nothing can be done", async () => {
-  const { user } = open({
+  show(window_, {
     get: vi.fn(async () => ({ ...detail, isMine: false, steps: detail.steps.slice(0, 2) })),
   });
-  await user.click(await screen.findByRole("button", { name: /^Follow up/ }));
-  const button = await screen.findByRole("button", { name: "Run" });
+  await screen.findByText(/runs with your rights/);
+  const button = screen.getByRole("button", { name: "Run" });
   expect(button.hasAttribute("disabled")).toBe(true);
-  screen.getByText(/runs with your rights/);
 });
 
-it("makes a macro and shares it with everybody, and shows what the server refuses", async () => {
-  const { port, user } = open({ list: vi.fn(async () => ({ data: [], canCreate: true })) });
-  await screen.findByText(/There are no macros yet/);
-  await user.click(screen.getByRole("button", { name: "Create Macro" }));
+it("makes a macro on a page of its own, with the defaults of a task, and shares it", async () => {
+  const { port, user } = show((props) => <MacroEditScreen {...props} />);
   await user.click(await screen.findByRole("button", { name: "Create" }));
-  expect(screen.getByRole("alert").textContent).toContain("Enter a name.");
-  expect(screen.getByRole("alert").textContent).toContain("Add at least one action.");
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe("Enter a name.Add at least one action."),
+  );
   await user.type(screen.getByRole("textbox", { name: /^Name/ }), "Welcome call");
-  for (let index = 0; index < 3; index++)
-    await user.click(screen.getByRole("button", { name: "Add a task" }));
-  expect(screen.queryByRole("button", { name: "Add a task" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Remove Add Task 3" }));
-  await user.click(screen.getByRole("button", { name: "Remove Add Task 2" }));
-  const one = screen.getByRole("group", { name: "Add Task 1" });
-  await user.click(screen.getByRole("button", { name: "Create" }));
-  expect(screen.getByRole("alert").textContent).toBe("Enter a subject for each task.");
-  await user.type(within(one).getByRole("textbox", { name: /Subject/ }), "Call");
+
+  const card = screen.getByRole("region", { name: "Add Task" });
+  await user.click(within(card).getByRole("button", { name: "Configure" }));
+  const task = screen.getByRole("dialog", { name: "Create Task" });
+  const chosen = (name: string) =>
+    (within(task).getByRole("combobox", { name }) as HTMLSelectElement).selectedOptions[0]
+      ?.textContent;
+  expect((within(task).getByLabelText("Due date: amount") as HTMLInputElement).value).toBe("2");
+  expect(chosen("Due date: unit")).toBe("Days");
+  expect(chosen("Status")).toBe("In Progress");
+  expect(chosen("Priority")).toBe("Normal");
+  expect(chosen("Assign To")).toBe("Record Owner");
+  await user.click(within(task).getByRole("button", { name: "Add" }));
+  expect(within(task).getByRole("alert").textContent).toBe("Enter a subject for each task.");
+  await user.type(within(task).getByRole("textbox", { name: /^Subject/ }), "Call");
+  await user.selectOptions(within(task).getByLabelText("Due date: unit"), "Months");
+  await user.click(within(task).getByRole("checkbox", { name: "Reminder" }));
+  expect(chosen("Reminder day")).toBe("Same day as the due date");
+  expect(chosen("Alert Mode")).toBe("Email");
+  await user.click(within(task).getByRole("button", { name: "Add" }));
+  within(card).getByRole("row", { name: /Call 2 months after the macro is run Normal/ });
+
   await user.click(screen.getByRole("checkbox", { name: "Allow other users to use this macro." }));
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "All Users" }).checked).toBe(true);
   vi.mocked(port.create).mockRejectedValueOnce(
     new ValidationError({ "actions.0": ["Check the owner, the status and the priority."] }),
   );
@@ -262,23 +294,97 @@ it("makes a macro and shares it with everybody, and shows what the server refuse
     ),
   );
   await user.click(screen.getByRole("button", { name: "Create" }));
-  await waitFor(() => expect(port.get).toHaveBeenCalledWith("m2"));
-  expect(port.create).toHaveBeenLastCalledWith(
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/crm/acme/settings/macro?module=Leads"));
+  expect(port.create).toHaveBeenLastCalledWith({
+    name: "Welcome call",
+    description: "",
+    visibility: "public",
+    shares: [],
+    actions: [
+      {
+        kind: "create_task",
+        subject: "Call",
+        dueInDays: 2,
+        dueUnit: "months",
+        remind: { daysBefore: 0, time: "00:00", by: "EMAIL" },
+        priority: "Normal",
+        status: "In Progress",
+        ownerId: null,
+        description: "",
+      },
+    ],
+  });
+});
+
+it("changes a macro: its template by folder, its fields and its tasks", async () => {
+  const task = {
+    kind: "create_task" as const,
+    subject: "Call",
+    dueInDays: null,
+    priority: null,
+    status: null,
+    ownerId: null,
+    description: "",
+  };
+  const { port, user } = show((props) => <MacroEditScreen {...props} id="m1" />, {
+    get: vi.fn(async () => ({
+      ...detail,
+      input: {
+        actions: [
+          { kind: "email" as const, templateId: "t1" },
+          { kind: "field_update" as const, field: "City", value: "Bursa" },
+          task,
+        ],
+        visibility: "private" as const,
+        shares: [],
+      },
+    })),
+  });
+  await user.click(await screen.findByRole("button", { name: "Change template" }));
+  const dialog = screen.getByRole("dialog", { name: "Choose Template" });
+  await user.selectOptions(within(dialog).getByRole("combobox"), "Empty");
+  within(dialog).getByText("There are no email templates in this folder");
+  await user.selectOptions(within(dialog).getByRole("combobox"), "All Templates");
+  await user.type(within(dialog).getByRole("textbox", { name: "Search Templates" }), "good");
+  expect(within(dialog).queryByRole("button", { name: "Welcome" })).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Goodbye" }));
+
+  await user.click(screen.getByRole("button", { name: "Add a field" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Field 2" }), "City");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(screen.getByRole("alert").textContent).toBe("Choose each field only once.");
+  await user.click(screen.getByRole("button", { name: "Remove field 1" }));
+
+  await user.click(screen.getByRole("button", { name: "Actions for the task Call" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+  const editor = screen.getByRole("dialog", { name: "Edit Task" });
+  await user.type(within(editor).getByRole("textbox", { name: /^Subject/ }), " back");
+  await user.click(within(editor).getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(push).toHaveBeenCalledWith("/crm/acme/settings/macro/m1?module=Leads"),
+  );
+  expect(port.update).toHaveBeenCalledWith(
+    "m1",
     expect.objectContaining({
-      name: "Welcome call",
-      visibility: "public",
-      shares: [],
-      actions: [expect.objectContaining({ kind: "create_task", subject: "Call" })],
+      name: "Follow up",
+      actions: [
+        { kind: "email", templateId: "t2" },
+        { kind: "field_update", field: "City", value: null },
+        { ...task, subject: "Call back" },
+      ],
     }),
   );
 });
 
-it("lets a reader run but neither change nor create, in Turkish", async () => {
-  const { user } = open(
+it("lists the macros by who made them, and one's runs, and lets a reader change nothing", async () => {
+  const { user } = show(
+    (props) => <MacroManageScreen {...props} />,
     {
       list: vi.fn(async () => ({
         data: [{ ...macro, isMine: false, canDelete: false }],
         canCreate: false,
+        hasRuns: true,
       })),
       runs: vi.fn(async () => [run]),
       run: vi.fn(async () => ({
@@ -289,18 +395,89 @@ it("lets a reader run but neither change nor create, in Turkish", async () => {
     },
     "tr",
   );
-  await screen.findByRole("dialog", { name: "Makro Çalıştır" });
-  await screen.findByText("Oluşturan: Ada");
-  for (const name of [/düzenle/, /sil/, "Makro Oluştur"])
-    expect(screen.queryByRole("button", { name })).toBeNull();
+  const shared = await screen.findByRole("region", { name: "Benimle paylaşılanlar" });
+  within(shared).getByRole("row", { name: /Follow up - Ada/ });
+  expect(screen.queryByRole("region", { name: "Tarafımdan oluşturuldu" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Makro Oluştur" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /için eylemler/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: /kayıt: 2/ }));
   await screen.findByText("Bu modülü artık açamıyorsunuz.");
   screen.getByText("Alan Güncelle: Kayıt kilitli");
 });
 
-it("deletes after a question", async () => {
-  const { port, user } = open();
-  await user.click(await screen.findByRole("button", { name: "Delete Follow up" }));
-  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
-  await waitFor(() => expect(port.remove).toHaveBeenCalledWith("m1"));
+it("deletes after a question, from the list and from the page of the macro", async () => {
+  const { port, user } = show((props) => <MacroManageScreen {...props} />);
+  await user.click(await screen.findByRole("button", { name: "Actions for Follow up" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  const question = screen.getByRole("alertdialog");
+  expect(question.textContent).toContain("Are you sure you want to delete “Follow up”?");
+  vi.mocked(port.remove).mockRejectedValueOnce(new Error("offline"));
+  await user.click(within(question).getByRole("button", { name: "Yes, Delete It" }));
+  await within(question).findByText("That did not work. Try again.");
+  await user.click(within(question).getByRole("button", { name: "Yes, Delete It" }));
+  await screen.findByText(/There are no macros yet/);
+  expect(port.remove).toHaveBeenLastCalledWith("m1");
+  cleanup();
+
+  const view = show((props) => <MacroViewScreen {...props} id="m1" />);
+  const tasks = await screen.findByRole("region", { name: "Tasks" });
+  within(tasks).getByRole("row", { name: /Call.*2 days after the macro is run High/ });
+  await view.user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(push).toHaveBeenLastCalledWith("/crm/acme/settings/macro/m1/edit?module=Leads");
+  await view.user.click(screen.getByRole("button", { name: "Delete" }));
+  await view.user.click(screen.getByRole("button", { name: "Yes, Delete It" }));
+  await waitFor(() =>
+    expect(push).toHaveBeenLastCalledWith("/crm/acme/settings/macro?module=Leads"),
+  );
+});
+
+it("lists the macros under Run Macro, and creates and manages from there", async () => {
+  const answers = { data: [macro], canCreate: true, hasRuns: false };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(answers)),
+  );
+  const onRun = vi.fn();
+  function Bar({ count }: { count: number }) {
+    const rows = useMacroMenu({
+      orgSlug: "acme",
+      module: "Leads",
+      isNeeded: count > 0,
+      onRun,
+    });
+    const submenu = rows("Leads");
+    return (
+      <SelectionBar
+        selectedCount={count}
+        onClear={() => {}}
+        actions={[{ id: "run-macro", label: "Run Macro", submenu, onAction: () => {} }]}
+      />
+    );
+  }
+  const draw = () => show(() => <Bar count={1} />).user;
+  const open = async (user: ReturnType<typeof draw>) => {
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Run Macro" }));
+    return screen.findByRole("menu", { name: "Run Macro" });
+  };
+  let user = draw();
+  const menu = await open(user);
+  await within(menu).findByRole("menuitem", { name: "Follow up" });
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Follow up", "Create Macro", "Manage Macros"]);
+  await user.click(within(menu).getByRole("menuitem", { name: "Follow up" }));
+  expect(onRun).toHaveBeenCalledWith("m1");
+  cleanup();
+
+  answers.data = [];
+  user = draw();
+  const empty = await open(user);
+  await within(empty).findByRole("menuitem", { name: "Create Macro" });
+  expect(within(empty).getAllByRole("menuitem")).toHaveLength(1);
+  await user.click(within(empty).getByRole("menuitem", { name: "Create Macro" }));
+  expect(push).toHaveBeenCalledWith("/crm/acme/settings/macro/create?module=Leads");
+  vi.unstubAllGlobals();
 });

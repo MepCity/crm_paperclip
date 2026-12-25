@@ -23,7 +23,6 @@ export function MacroRunView({
   id,
   messageOf,
   onFinished,
-  onBack,
   onClose,
 }: {
   port: MacroPort;
@@ -32,7 +31,6 @@ export function MacroRunView({
   id: string;
   messageOf: (failure: unknown) => string;
   onFinished: () => void;
-  onBack: () => void;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
@@ -167,11 +165,7 @@ export function MacroRunView({
           >
             {t("macros.run.stop")}
           </Button>
-        ) : (
-          <Button variant="secondary" onPress={onBack}>
-            {t("macros.run.all")}
-          </Button>
-        )}
+        ) : null}
         <Button onPress={onClose}>{t("common.actions.close")}</Button>
       </div>
     </>
