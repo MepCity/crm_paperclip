@@ -4,7 +4,7 @@ import { render } from "@/test/render";
 import { ModuleListClient } from "./module-list-client";
 import type { ModuleScreenDefinition } from "./types";
 
-const hooks = vi.hoisted(() => ({ useModule: vi.fn(), useUsers: vi.fn() }));
+const hooks = vi.hoisted(() => ({ useModule: vi.fn(), useUsers: vi.fn(), useViews: vi.fn() }));
 vi.mock("@/lib/api/client/hooks", () => hooks);
 vi.mock("@/components/records/list/module-list-screen", () => ({
   ModuleListScreen: ({ config }: { config: { title: string; module?: string } }) => (
@@ -32,6 +32,8 @@ describe("ModuleListClient", () => {
     const { container } = render(<ModuleListClient orgSlug="org" definition={definition} />);
     expect(screen.queryByRole("heading")).toBeNull();
     expect(container.querySelector(".module-list-page")).toBeTruthy();
+    // Asked together with the fields, not after them.
+    expect(hooks.useViews).toHaveBeenCalledWith("Contacts");
   });
 
   it("renders the list screen once metadata and users are loaded", () => {
