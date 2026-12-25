@@ -20,7 +20,7 @@ import {
   type NotificationService,
 } from "../notifications";
 import { decodeCursor, encodeCursor } from "../notifications/service";
-import { createRecordAccessChecker } from "../records/access-policy";
+import { createRecordAccessChecker, moduleViewAllowed } from "../records/access-policy";
 import type {
   ModuleMetadataReader,
   ModuleReadProjection,
@@ -679,10 +679,11 @@ export class ApprovalService {
       // A record deleted while its request was open leaves nothing to update.
       if (error instanceof NotFoundError) return;
       // The system wrote, but a person reads the refusal: it names no field hidden from them.
-      const hidden = createRecordAccessChecker(await getAccessSnapshot(ctx)).absentFields(
-        request.module,
-      );
-      const shown = concealed(error, (name) => !hidden.has(name));
+      const snapshot = await getAccessSnapshot(ctx);
+      const hidden = createRecordAccessChecker(snapshot).absentFields(request.module);
+      // An approver may be asked about a record of a module their profile does not open.
+      const opens = moduleViewAllowed(snapshot, request.module);
+      const shown = concealed(error, (name) => opens && !hidden.has(name));
       if (!isAppError(shown) || shown.code !== "validation") throw shown;
       // Say what is wrong instead of blaming the decision: only the process can be corrected.
       const fields = Object.keys((shown as ValidationError).fieldErrors).join(", ");

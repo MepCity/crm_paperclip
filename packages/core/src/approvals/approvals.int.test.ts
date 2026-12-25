@@ -623,6 +623,14 @@ describe("approval submission and decisions", () => {
     const taken = new ConflictError("Next Step is already in use.", "Next_Step");
     expect(await refusal(approver, taken)).toMatchObject({ message: taken.message });
     expect((await refusal(blind, taken)).messageKey).toBe("unseenFieldRefused");
+    // Asked although their profile does not open the module: they know none of its fields.
+    const { modules } = profile.permissions;
+    const none = { view: false, create: false, edit: false, delete: false };
+    await access.updateProfile(s.admin, {
+      profileId: profile.id,
+      permissions: { ...profile.permissions, modules: { ...modules, Deals: none } },
+    });
+    expect((await refusal(blind, both)).messageKey).toBe("approvalUpdateUnseen");
     expect((await onlyRequest(s, blind)).id).toBe(id);
   });
 
