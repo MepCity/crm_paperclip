@@ -11,9 +11,17 @@ export type DefinitionResult<T> =
   | { ok: false; error: { code: DefinitionCode } };
 export type ReportDirection = "asc" | "desc";
 export const REPORT_DATE_UNITS = ["day", "week", "month", "quarter", "year"] as const;
+export const REPORT_CHART_DATE_UNITS = [
+  "day",
+  "week",
+  "month",
+  "calendar_quarter",
+  "quarter",
+  "year",
+] as const;
 /** What reports are stored with: quarters and years are fiscal ones, weeks calendar ones. */
 export type StoredDateUnit = (typeof REPORT_DATE_UNITS)[number];
-/** The levels of a report and dashboards also know fiscal weeks and calendar years. */
+/** Dashboards also compare fiscal weeks and calendar years. */
 export const COMPARED_DATE_UNITS = [
   "day",
   "week",
@@ -23,7 +31,8 @@ export const COMPARED_DATE_UNITS = [
   "calendar_year",
   "year",
 ] as const;
-export type ReportDateUnit = (typeof COMPARED_DATE_UNITS)[number];
+export const REPORT_GROUP_UNITS = [...COMPARED_DATE_UNITS, "calendar_quarter"] as const;
+export type ReportDateUnit = (typeof REPORT_GROUP_UNITS)[number];
 export interface ReportGroup {
   field: string;
   direction: ReportDirection;
@@ -37,7 +46,8 @@ export interface ReportLevel extends ReportGroup {
   /** The groups stand side by side, as the columns of a matrix. Such levels come last. */
   axis?: "column";
 }
-export const REPORT_AGGREGATES = ["sum", "average", "min", "max"] as const;
+export const NUMERIC_REPORT_AGGREGATES = ["sum", "average", "min", "max"] as const;
+export const REPORT_AGGREGATES = [...NUMERIC_REPORT_AGGREGATES, "unique"] as const;
 export type ReportAggregateFunction = (typeof REPORT_AGGREGATES)[number];
 export interface ReportAggregate {
   field: string;
@@ -81,9 +91,11 @@ export interface ReportInput {
   module: string;
   columns: readonly string[];
   criteria: Criteria | null;
+  /** Saved list view of the primary module, evaluated with the reader's access. */
+  quickViewId?: string;
   /** Outermost level first; empty for a plain list. */
   grouping: readonly ReportLevel[];
-  /** Summaries of number columns, per group and for the whole report. */
+  /** Summaries per group and for the whole report. */
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;
   /** Free text; an empty string means no folder. */

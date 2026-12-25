@@ -4,13 +4,13 @@ import {
   type Alarm,
   alarmValue,
   DEFAULT_REMINDER_TIME,
-  isUnfinishedAlarm,
   parseAlarm,
   REMINDER_ACTIONS,
   REMINDER_FREQUENCIES,
 } from "@crm/core/activity-automation/values";
 import { zonedDay } from "@crm/core/format";
 import type { FieldValue } from "@crm/core/records";
+import { Checkbox } from "@/components/ui/checkbox";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { Switch } from "@/components/ui/switch";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -69,12 +69,13 @@ export function ReminderInput({
   const t = useUiTranslations();
   const { timeZone } = useFormat();
   const on = typeof value === "object" && value !== null;
-  const alarm = parseAlarm(value) ?? newAlarm(dueDate, timeZone);
+  const alarm = parseAlarm(value, true) ?? newAlarm(dueDate, timeZone);
   const { trigger } = alarm;
-  const fixed = trigger.kind === "at" || isUnfinishedAlarm(value);
+  const fixed = trigger.kind === "at";
   // Without a due date there is nothing to count from or to repeat until.
   const undated = dueDate === null;
   const write = (next: Partial<Alarm>) => onChange(alarmValue({ ...alarm, ...next }));
+  const email = alarm.action !== "POPUP";
   const writeDate = (instant: string) =>
     onChange(alarmValue({ ...alarm, trigger: { kind: "at", instant } }));
   const days = trigger.kind === "days" ? trigger.days : 0;
@@ -120,7 +121,7 @@ export function ReminderInput({
             <DateTimeInput
               id={`${id}-date`}
               label={t("records.reminder.onDate")}
-              value={trigger.kind === "at" ? trigger.instant : null}
+              value={trigger.kind === "at" ? trigger.instant || null : null}
               disabled={disabled}
               errorMessage={errorMessage}
               // An unfinished date is kept as such: validation asks for it instead of dropping it.
@@ -165,7 +166,13 @@ export function ReminderInput({
               if (action) write({ action });
             }}
           />
-          {alarm.action.includes("EMAIL") ? <ReminderMailHint /> : null}
+          <Checkbox
+            label={t("records.reminder.remindByEmail")}
+            isSelected={email}
+            isDisabled={disabled}
+            onChange={(enabled) => write({ action: enabled ? "EMAILANDPOPUP" : "POPUP" })}
+          />
+          {email ? <ReminderMailHint task /> : null}
         </>
       ) : null}
     </div>

@@ -7,6 +7,7 @@ import {
   fiscalSpanOf,
   formatCurrency,
   formatDate,
+  formatNumber,
   formatNumberInput,
   wallClockAsUtc,
 } from "@crm/core/format";
@@ -28,6 +29,7 @@ import type {
   ReportResult,
   ReportRow,
 } from "./port";
+import { countToShow } from "./report-count";
 
 /** A group that begins on a line and covers `span` lines, its subtotal included. */
 export interface OpenGroup {
@@ -84,8 +86,8 @@ export interface MatrixLine {
   /** The level the subtotal closes; null on the line of a group and on the grand total. */
   subtotal: number | null;
   /** One per column, null where no record stands. */
-  cells: readonly (Pick<ReportGroupNode, "count" | "aggregates"> | null)[];
-  total: Pick<ReportGroupNode, "count" | "aggregates">;
+  cells: readonly (Pick<ReportGroupNode, "count" | "primaryCount" | "aggregates"> | null)[];
+  total: Pick<ReportGroupNode, "count" | "primaryCount" | "aggregates">;
 }
 export interface MatrixLayout {
   rowLevels: readonly ReportGrouping[];
@@ -100,7 +102,10 @@ export interface MatrixLayout {
 
 /** The groups of a matrix as lines and columns; null when the report is none. */
 export function matrixLayout(
-  result: Pick<ReportResult, "groups" | "grouping" | "matrix" | "rowCount" | "totals">,
+  result: Pick<
+    ReportResult,
+    "groups" | "grouping" | "matrix" | "rowCount" | "primaryCount" | "totals"
+  >,
   subtotals = true,
 ): MatrixLayout | null {
   const { matrix } = result;
@@ -185,7 +190,7 @@ export function matrixLayout(
       opens: [],
       subtotal: null,
       cells: leaves.map(({ node }) => node),
-      total: { count: result.rowCount, aggregates: result.totals },
+      total: { count: countToShow(result), aggregates: result.totals },
     },
   };
 }
@@ -201,11 +206,16 @@ export function relationLabel(
     return display.getFieldLabel(primary, relation.linkField);
   const name = display.getModulePlural(relation.module);
   const same = all.filter((other) => other.module === relation.module).length > 1;
-  if ((!same && relation.module !== primary) || !relation.linkField) return name;
+  const anchor = relation.from && all.find((other) => other.key === relation.from);
+  const source = anchor ? anchor.module : primary;
   // A module that points to itself can be joined both ways: "Parent Account" and the accounts below.
-  return relation.type === "parent"
-    ? display.getFieldLabel(primary, relation.linkField)
-    : `${name}, ${display.getFieldLabel(relation.module, relation.linkField)}`;
+  const label =
+    (!same && relation.module !== source) || !relation.linkField
+      ? name
+      : relation.type === "parent"
+        ? display.getFieldLabel(source, relation.linkField)
+        : `${name}, ${display.getFieldLabel(relation.module, relation.linkField)}`;
+  return anchor ? `${relationLabel(anchor, all, primary, display)} › ${label}` : label;
 }
 
 /** Local wall time without a zone, for spreadsheet cells. */
@@ -217,6 +227,15 @@ function wallTime(value: string, timeZone: string): string | null {
 }
 /** Executed reports carry all-day values as a plain day. */
 const isDay = (value: FieldValue) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+export const calendarQuarterLabel = (
+  key: string,
+  t: (key: MessageKey, values?: MessageValues) => string,
+) =>
+  t("reports.quarterLabel", {
+    year: key.slice(0, 4),
+    quarter: Math.ceil(Number(key.slice(5, 7)) / 3),
+  });
 
 export function createReportPresenter(
   result: Pick<ReportResult, "module" | "ownerNames" | "currency"> &
@@ -279,6 +298,7 @@ export function createReportPresenter(
     if (node.key === null) return t("reports.emptyGroup");
     if (grouping.field.masked && isMaskText(node.value)) return String(node.value);
     if (!grouping.unit) return cell(grouping.field, node.value) || node.key;
+    if (grouping.unit === "calendar_quarter") return calendarQuarterLabel(node.key, t);
     if (grouping.unit === "year" || grouping.unit === "quarter") {
       const fiscal = format.fiscalYear ?? CALENDAR_FISCAL_YEAR;
       return fiscalSpanLabel(fiscalSpanOf(fiscal, grouping.unit, node.key), fiscal, t);
@@ -311,17 +331,22 @@ export function createReportPresenter(
     aggregateLabel: (item: { field: FieldDefinition; function: ReportAggregateFunction }) =>
       t(`reports.aggregate.${item.function}`, { field: fieldLabel(item.field) }),
     /** Money keeps its currency; other numbers look like the same numbers in the rows. */
-    aggregateValue: (item: { field: FieldDefinition }, value: number | null) =>
+    aggregateValue: (
+      item: { field: FieldDefinition; function?: ReportAggregateFunction },
+      value: number | null,
+    ) =>
       value === null
         ? ""
-        : item.field.dataType === "currency" && result.currency
-          ? formatCurrency(value, result.currency, format)
-          : (valueText(
-              { ...item.field, dataType: "double" },
-              Number(value.toFixed(2)),
-              {},
-              format,
-            ) ?? ""),
+        : item.function === "unique"
+          ? formatNumber(value, format)
+          : item.field.dataType === "currency" && result.currency
+            ? formatCurrency(value, result.currency, format)
+            : (valueText(
+                { ...item.field, dataType: "double" },
+                Number(value.toFixed(2)),
+                {},
+                format,
+              ) ?? ""),
     cell,
     groupLabel,
   };
@@ -381,7 +406,7 @@ export function exportRows(
   }
   const blank = (count: number): null[] => Array.from({ length: count }, () => null);
   const aggregateNames = result.aggregates.map((item) =>
-    item.field.dataType === "currency" && result.currency
+    item.function !== "unique" && item.field.dataType === "currency" && result.currency
       ? `${presenter.aggregateLabel(item)} (${result.currency})`
       : presenter.aggregateLabel(item),
   );
@@ -391,7 +416,9 @@ export function exportRows(
     const measures = [words.recordCount, ...aggregateNames];
     const lead = Math.max(1, rowLevels.length);
     const figures = (item: MatrixLine["total"] | null): XlsxCell[] =>
-      item ? [item.count, ...item.aggregates] : [0, ...blank(measures.length - 1)];
+      item
+        ? [countToShow(item), ...item.aggregates]
+        : [0, ...result.aggregates.map((item) => (item.function === "unique" ? 0 : null))];
     const all = ({ cells: values, total }: MatrixLine) => [...values, total].flatMap(figures);
     return [
       ...columnLevels.map(
@@ -443,7 +470,7 @@ export function exportRows(
         cells: [
           ...names.slice(0, line.level + 1),
           ...(first === undefined ? [] : [words.subtotal, ...rest]),
-          line.node.count,
+          countToShow(line.node),
           ...line.node.aggregates,
         ],
         bold: true,
@@ -453,7 +480,7 @@ export function exportRows(
       cells: [
         words.total,
         ...blank(Math.max(0, levels.length + columns.length - 1)),
-        result.rowCount,
+        countToShow(result),
         ...result.totals,
       ],
       bold: true,

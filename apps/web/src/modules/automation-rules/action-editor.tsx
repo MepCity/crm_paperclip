@@ -9,6 +9,7 @@ import {
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ValueInput } from "@/components/records/criteria/value-input";
+import { NotifyTaskAssignee } from "@/components/records/form/notify-task-assignee";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -213,6 +214,10 @@ export function ActionFields({
               ...users.map(({ id, name }) => ({ id, label: name })),
             ]}
             onChange={(ownerId) => onChange({ ...action, ownerId: ownerId || null })}
+          />
+          <NotifyTaskAssignee
+            selected={action.notifyAssignee === true}
+            onChange={(notifyAssignee) => onChange({ ...action, notifyAssignee })}
           />
           <Labeled label={t("automation.description")}>
             <textarea

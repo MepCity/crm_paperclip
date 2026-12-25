@@ -30,6 +30,7 @@ const KIND_KEYS = {
   webform_submission: "feeds.bellWebformSubmission",
   journey_notification: "feeds.bellJourney",
   activity_reminder: "feeds.bellReminder",
+  task_assigned: "feeds.bellTaskAssigned",
   approval_assigned: "feeds.bellApprovalAssigned",
   review_assigned: "feeds.bellReviewAssigned",
   deal_registration: "feeds.bellRegistration",

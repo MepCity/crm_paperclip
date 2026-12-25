@@ -293,6 +293,8 @@ export interface RecordReader {
     module: ModuleApiName,
     query: {
       filters?: Criteria;
+      /** When supplied, apply this visible saved view as well as the filters. */
+      viewId?: string;
       fields: readonly string[];
       /** The first of them only, for a preview. */
       limit?: number;
@@ -624,6 +626,9 @@ export interface RecordWriteOptions {
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
+
+/** Search sort field that ranks matches by relevance, then Modified_Time desc, then id desc. */
+export const SEARCH_RELEVANCE_SORT_FIELD = "$relevance" as const;
 
 export interface SearchQuery {
   text: string;

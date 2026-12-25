@@ -1,8 +1,8 @@
 import { schema } from "@crm/db";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { addTestFields, fieldBase } from "../customization/test-fields";
-import { InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
+import { fence, InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
 import { createMailJobCatalog } from "../mail/outbox";
 import { createInMemoryMailRepository } from "../mail/repository";
@@ -25,9 +25,11 @@ import {
   createReminderHandler,
   createSeriesHandler,
   deleteFromHere,
+  deliverReminder,
   outboxReminderMail,
   reconcileActivities,
   seriesInfo,
+  taskReminderMail,
 } from "./index";
 
 const catalog = new JobCatalog(activityJobDefinitions);
@@ -163,6 +165,139 @@ describe("activity automation", () => {
       at("2026-12-19T07:00:00.000Z");
       await run();
       expect((await inbox()).map((item) => item.subject.title)).toEqual(["Moved"]);
+    });
+
+    it("queues one localized task email after a restart, and skips closed and deleted tasks", async () => {
+      const owner = await addTestMember(ctx, "member");
+      await withOrg(ctx, (tx) =>
+        tx.update(schema.users).set({ uiLanguage: "en" }).where(eq(schema.users.id, owner.user.id)),
+      );
+      const reminders = {
+        Remind_At: { ALARM: "FREQ=NONE;ACTION=EMAILANDPOPUP;TRIGGER=-P1D;TIME=09:00" },
+        Owner: owner.user.id,
+      };
+      const open = await task(reminders);
+      const closed = await task(reminders);
+      const deleted = await task(reminders);
+      const popup = await task({ ...reminders, Remind_At: REMIND });
+      await records.update("Tasks", closed.id, { Status: "Completed" });
+      await records.delete("Tasks", [deleted.id]);
+      const jobs = await withOrg(ctx, (tx) =>
+        tx
+          .select()
+          .from(schema.jobs)
+          .where(
+            and(
+              eq(schema.jobs.organizationId, ctx.orgId),
+              eq(schema.jobs.kind, "activity_reminder"),
+            ),
+          ),
+      );
+      expect(jobs).toHaveLength(4);
+      expect(jobs.every(({ runAt }) => runAt.toISOString() === "2026-12-09T06:00:00.000Z")).toBe(
+        true,
+      );
+      const sendMail = taskReminderMail(
+        (language) => ({ en: "Task reminder", tr: "Görev hatırlatması" })[language],
+      );
+      at("2026-12-09T06:00:00.000Z");
+      const payloads = jobs.map((job) =>
+        catalog.validate(job.kind, job.payloadVersion, job.payload),
+      );
+      const deliver = (recordId: string) =>
+        deliverReminder(
+          { ...deps, jobQueue: new PostgresJobQueue(catalog), sendMail },
+          ctx.orgId,
+          payloads.find((payload) => payload.recordId === recordId) ?? {},
+        );
+      expect((await Promise.all([deliver(open.id), deliver(open.id)])).sort()).toEqual([
+        "already_delivered",
+        "delivered",
+      ]);
+      expect(await deliver(open.id)).toBe("already_delivered");
+      expect(await deliver(closed.id)).toBe("superseded");
+      expect(await deliver(deleted.id)).toBe("superseded");
+      expect(await deliver(popup.id)).toBe("delivered");
+      const { rows } = await withOrg(ctx, (tx) =>
+        tx.execute(sql`
+        SELECT m.subject, m.to_list, b.body FROM mail_outbox o
+        JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+        JOIN mail_bodies b ON b.organization_id = m.organization_id AND b.mailbox_id = m.mailbox_id
+          AND b.ref = m.body_ref
+        JOIN jobs j ON j.organization_id = o.organization_id AND j.idempotency_key = o.id
+        WHERE o.organization_id = ${ctx.orgId} AND j.kind = 'mail_send' AND o.status = 'queued'`),
+      );
+      expect(rows).toEqual([
+        {
+          subject: "Task reminder",
+          to_list: [{ address: owner.user.email }],
+          body: expect.stringContaining(`/tab/Tasks/${open.id}`),
+        },
+      ]);
+      expect((await inbox(owner.user.id)).map(({ subject }) => subject.recordId).sort()).toEqual(
+        [open.id, popup.id].sort(),
+      );
+    });
+
+    it("queues email-only reminders and shows one pop-up after replay when the sender is unavailable", async () => {
+      const owner = await addTestMember(ctx, "member");
+      const saved = await task({
+        Owner: owner.user.id,
+        Remind_At: { ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=-P1D;TIME=09:00" },
+      });
+      const sendMail = taskReminderMail(() => "Task reminder");
+      async function work(queue: PostgresJobQueue, workerId: string) {
+        const jobs = await queue.claim({ workerId, limit: 100, leaseMs: MINUTE });
+        const job = jobs.find(
+          (job) => job.organizationId === ctx.orgId && job.payload.recordId === saved.id,
+        );
+        if (!job) throw new Error("Task reminder job was not claimed");
+        const lease = fence(job);
+        await createReminderHandler({ ...deps, jobQueue: queue, sendMail }).run({
+          organizationId: ctx.orgId,
+          job,
+          fence: lease,
+          signal: new AbortController().signal,
+          checkpoint: async () => {},
+        });
+        return lease;
+      }
+      async function expectOneDelivery() {
+        expect(await inbox(owner.user.id)).toMatchObject([
+          { kind: "activity_reminder", subject: { recordId: saved.id, emailNotSent: true } },
+        ]);
+        expect(await inbox()).toEqual([]);
+        const { rows } = await withOrg(ctx, (tx) =>
+          tx.execute(sql`
+          SELECT m.subject, m.to_list FROM mail_outbox o
+          JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+          WHERE o.organization_id = ${ctx.orgId}`),
+        );
+        expect(rows).toEqual([
+          { subject: "Task reminder", to_list: [{ address: owner.user.email }] },
+        ]);
+        const deliveries = await withOrg(ctx, (tx) =>
+          tx
+            .select()
+            .from(schema.activityReminders)
+            .where(eq(schema.activityReminders.organizationId, ctx.orgId)),
+        );
+        expect(deliveries).toMatchObject([{ emailOutcome: "queued", reason: "no_mail_account" }]);
+      }
+
+      at("2026-12-09T06:00:00.000Z");
+      const first = await work(deps.jobQueue as PostgresJobQueue, "first-worker");
+      await expectOneDelivery();
+
+      // The first worker stopped after committing the reminder without acknowledging its job.
+      const restarted = new PostgresJobQueue(catalog, () => now.getTime());
+      at("2026-12-09T06:01:01.000Z");
+      await restarted.recoverExpired(100);
+      at("2026-12-09T06:01:10.000Z");
+      const replay = await work(restarted, "restarted-worker");
+      expect(replay.id).toBe(first.id);
+      expect(await restarted.succeed(replay)).toBe(true);
+      await expectOneDelivery();
     });
 
     it("says that the email was not sent while no account can send", async () => {

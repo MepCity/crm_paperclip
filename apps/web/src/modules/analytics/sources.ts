@@ -85,7 +85,7 @@ export function sharedSource(
     readAll(module, query) {
       // Fields no component is known to need, such as the links of a report's related modules.
       const extra = query.fields.filter((name) => !fields.get(module)?.has(name)).sort();
-      const key = JSON.stringify([module, query.filters ?? null, extra]);
+      const key = JSON.stringify([module, query.viewId, query.filters, query.limit, extra]);
       const read =
         reads.get(key) ??
         getModule(module).then((metadata) => {

@@ -6,6 +6,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { ReportResult } from "./port";
 import type { MatrixLayout, MatrixLine, ReportPresenter } from "./present";
+import { countToShow, showsJoinedRows } from "./report-count";
 
 const cell = "border-r border-border px-3 py-2 last:border-r-0";
 
@@ -26,20 +27,22 @@ export function MatrixTable({
   const { rowLevels, columnLevels, headings, columns } = layout;
   const lead = Math.max(1, rowLevels.length);
   const measures = [
-    t(result.relations.length ? "reports.rowCount" : "reports.recordCount"),
+    t(showsJoinedRows(result) ? "reports.rowCount" : "reports.recordCount"),
     ...result.aggregates.map(presenter.aggregateLabel),
   ];
   const figures = (item: MatrixLine["total"] | null, key: string) =>
     measures.map((measure, index) => (
       <td key={`${key} ${measure}`} className={`${cell} text-right`}>
         {index === 0
-          ? formatNumber(item?.count ?? 0, format)
-          : (item &&
-              presenter.aggregateValue(
-                result.aggregates[index - 1] as (typeof result.aggregates)[number],
-                item.aggregates[index - 1] ?? null,
-              )) ||
-            EMPTY_FIELD_DISPLAY}
+          ? formatNumber(countToShow(item), format)
+          : presenter.aggregateValue(
+              result.aggregates[index - 1] as (typeof result.aggregates)[number],
+              item
+                ? (item.aggregates[index - 1] ?? null)
+                : result.aggregates[index - 1]?.function === "unique"
+                  ? 0
+                  : null,
+            ) || EMPTY_FIELD_DISPLAY}
       </td>
     ));
   const values = (line: MatrixLine) => (
@@ -128,7 +131,7 @@ export function MatrixTable({
           </tr>
         ))}
       </tbody>
-      {(grandTotal || !rowLevels.length) && result.rowCount > 0 && (
+      {(grandTotal || !rowLevels.length) && countToShow(result) > 0 && (
         <tfoot className="sticky bottom-0 bg-bg font-semibold">
           <tr>
             <th scope="row" colSpan={lead} className={cell}>

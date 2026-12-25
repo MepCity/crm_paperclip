@@ -90,23 +90,34 @@ describe("child module integration", () => {
       expect(await rows(service, module, field, id)).toEqual([]);
     }
   });
-  it("hides children from implicit and explicit global/advanced search and duplicate discovery", async () => {
+  it("keeps children out of implicit search and duplicate discovery; allows Notes only when named", async () => {
     const service = make();
     const contact = await parent(service, "Contacts");
-    await service.create("Notes", {
+    const deal = await parent(service, "Deals");
+    const note = await service.create("Notes", {
       Parent_Id: { module: "Contacts", id: contact.id },
       Note_Title: "Unique child needle",
     });
+    await service.create("Contact_Roles", {
+      Deal: { module: "Deals", id: deal.id },
+      Contact: { module: "Contacts", id: contact.id },
+      Contact_Role: "Purchasing",
+    });
+    expect(await service.search({ text: "Unique child needle" })).toEqual([]);
+    expect(await service.search({ text: "Purchasing", modules: ["Contact_Roles"] })).toEqual([]);
     for (const query of [
-      { text: "Unique child needle" },
       { text: "Unique child needle", modules: ["Notes", "Contact_Roles"] },
       {
         text: "Unique child needle",
         modules: ["Notes"],
         filters: { field: "Note_Title", comparator: "equal", value: "Unique child needle" },
       },
-    ] as const)
-      expect(await service.search(query)).toEqual([]);
+    ] as const) {
+      const groups = await service.search(query);
+      expect(groups).toHaveLength(1);
+      expect(groups[0]?.module).toBe("Notes");
+      expect(groups[0]?.records.map((row) => row.id)).toEqual([note.id]);
+    }
     for (const module of ["Notes", "Contact_Roles"]) {
       expect(supportedModules).not.toContain(module);
       expect(await service.findDuplicateGroups(module, ["id"])).toEqual([]);

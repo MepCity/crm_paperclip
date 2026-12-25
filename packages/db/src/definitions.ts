@@ -58,6 +58,7 @@ function project(family: DefinitionFamily, r: Record<string, unknown>): Definiti
     ...named,
     columns: r.columns as string[],
     criteria: r.criteria as ReportInput["criteria"],
+    ...(typeof r.quick_view_id === "string" ? { quickViewId: r.quick_view_id } : {}),
     grouping: (r.grouping ?? []) as ReportInput["grouping"],
     aggregates: r.aggregates as ReportInput["aggregates"],
     sort: r.sort as ReportInput["sort"],
@@ -138,7 +139,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
           if (family === "report_definitions") {
             const r = input as ReportInput;
             columns =
-              "name,description,module,columns,criteria,grouping,aggregates,sort,folder,related,created_by,updated_by";
+              "name,description,module,columns,criteria,grouping,aggregates,sort,folder,related,quick_view_id,created_by,updated_by";
             values = [
               r.name,
               r.description,
@@ -150,6 +151,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
               r.sort === null ? null : JSON.stringify(r.sort),
               r.folder,
               JSON.stringify(r.related ?? []),
+              r.quickViewId ?? null,
               ctx.userId,
               ctx.userId,
             ];
@@ -194,7 +196,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
     updateReport: (ctx, input, revision) =>
       run(ctx, async (tx) => {
         const result = await tx.query(
-          `update report_definitions set name=$4,description=$5,module=$6,columns=$7,criteria=$8,updated_by=$9,grouping=$10,aggregates=$11,sort=$12,folder=$13,related=$14,updated_at=now(),revision=revision+1 where organization_id=$1 and id=$2 and revision=$3 and deleted_at is null returning *`,
+          `update report_definitions set name=$4,description=$5,module=$6,columns=$7,criteria=$8,updated_by=$9,grouping=$10,aggregates=$11,sort=$12,folder=$13,related=$14,quick_view_id=$15,updated_at=now(),revision=revision+1 where organization_id=$1 and id=$2 and revision=$3 and deleted_at is null returning *`,
           [
             ctx.orgId,
             input.id,
@@ -210,6 +212,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
             input.sort === null ? null : JSON.stringify(input.sort),
             input.folder,
             JSON.stringify(input.related ?? []),
+            input.quickViewId ?? null,
           ],
         );
         if (result.rows[0])

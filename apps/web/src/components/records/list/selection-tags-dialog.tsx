@@ -1,7 +1,7 @@
 "use client";
 
 import { foldCase } from "@crm/core/text";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import {
   type RecordTagResult,
@@ -56,14 +56,39 @@ function TagsDialog({
 }) {
   const t = useUiTranslations();
   const titleId = useId();
+  const warningTextId = useId();
+  const okRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (warning === null) return;
+    const frame = requestAnimationFrame(() => okRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [warning]);
+
+  function closeWarning() {
+    setWarning(null);
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (target?.isConnected) {
+      requestAnimationFrame(() => target.focus());
+    }
+  }
 
   async function submit() {
-    if (busy) return;
+    if (busy || warning !== null) return;
     const change = write();
-    setError(typeof change === "string" ? change : null);
-    if (typeof change === "string") return;
+    if (typeof change === "string") {
+      setError(null);
+      returnFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setWarning(change);
+      return;
+    }
+    setError(null);
     setBusy(true);
     try {
       for (const id of recordIds) {
@@ -84,48 +109,76 @@ function TagsDialog({
   }
 
   return (
-    <ModalOverlay
-      isOpen
-      onOpenChange={(open) => {
-        if (!open && !busy) onOpenChange(false);
-      }}
-      isKeyboardDismissDisabled={busy}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
-      <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
-        <AriaDialog aria-labelledby={titleId} className="outline-none" data-selection-tags-dialog>
-          <Heading slot="title" id={titleId} className="mb-4 text-2xl font-bold text-text-strong">
-            {title}
-          </Heading>
-          {children(busy)}
-          {error ? (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              {error}
+    <>
+      <ModalOverlay
+        isOpen
+        onOpenChange={(open) => {
+          if (!open && !busy && warning === null) onOpenChange(false);
+        }}
+        isKeyboardDismissDisabled={busy || warning !== null}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
+      >
+        <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
+          <AriaDialog aria-labelledby={titleId} className="outline-none" data-selection-tags-dialog>
+            <Heading slot="title" id={titleId} className="mb-4 text-2xl font-bold text-text-strong">
+              {title}
+            </Heading>
+            {children(busy)}
+            {error ? (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {error}
+              </p>
+            ) : null}
+            <div className="mt-5 flex items-center justify-end gap-3">
+              {footer ? <p className="me-auto text-sm text-text-muted">{footer}</p> : null}
+              <Button
+                variant="secondary"
+                size="sm"
+                isDisabled={busy}
+                onPress={() => onOpenChange(false)}
+              >
+                {t("common.actions.cancel")}
+              </Button>
+              <Button
+                size="sm"
+                variant={isRemoval ? "danger" : "primary"}
+                isDisabled={busy}
+                isPending={busy}
+                onPress={() => void submit()}
+              >
+                {confirmLabel ?? t("common.actions.save")}
+              </Button>
+            </div>
+          </AriaDialog>
+        </Modal>
+      </ModalOverlay>
+      <ModalOverlay
+        isOpen={warning !== null}
+        isDismissable
+        onOpenChange={(open) => {
+          if (!open) closeWarning();
+        }}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
+      >
+        <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
+          <AriaDialog
+            role="alertdialog"
+            aria-labelledby={warningTextId}
+            className="outline-none"
+            data-selection-tags-warning
+          >
+            <p id={warningTextId} className="mb-5 text-md text-text">
+              {warning}
             </p>
-          ) : null}
-          <div className="mt-5 flex items-center justify-end gap-3">
-            {footer ? <p className="me-auto text-sm text-text-muted">{footer}</p> : null}
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={busy}
-              onPress={() => onOpenChange(false)}
-            >
-              {t("common.actions.cancel")}
-            </Button>
-            <Button
-              size="sm"
-              variant={isRemoval ? "danger" : "primary"}
-              isDisabled={busy}
-              isPending={busy}
-              onPress={() => void submit()}
-            >
-              {confirmLabel ?? t("common.actions.save")}
-            </Button>
-          </div>
-        </AriaDialog>
-      </Modal>
-    </ModalOverlay>
+            <div className="flex justify-end">
+              <Button ref={okRef} size="sm" onPress={closeWarning}>
+                {t("recordUi.tags.gotIt")}
+              </Button>
+            </div>
+          </AriaDialog>
+        </Modal>
+      </ModalOverlay>
+    </>
   );
 }
 

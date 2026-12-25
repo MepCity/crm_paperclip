@@ -5,7 +5,7 @@ import type {
   ReportInput,
 } from "@crm/core/definitions";
 import type { ReportRelationOption } from "@crm/core/definitions/report-relations";
-import type { Criteria, FieldDefinition } from "@crm/core/records";
+import type { Criteria, FieldDefinition, ListView } from "@crm/core/records";
 import type { ReportSchedule, ReportScheduleInput } from "@crm/core/report-schedules";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -19,6 +19,8 @@ export interface ReportBuilderActions {
       users: readonly ValueUser[];
       /** The columns a new report over it starts with. */
       columns: readonly string[];
+      pluralLabel: string;
+      views: readonly Pick<ListView, "id" | "name" | "systemDefined" | "isDefault">[];
       /** Modules a report over this one can add. */
       relations: readonly ReportRelationOption[];
     }>
@@ -70,10 +72,18 @@ export interface ReportItemActions {
 }
 
 export function reportErrorKey(code: string): MessageKey {
+  if (code === "quick_view_unavailable") return "reports.notes.quickViewUnavailable";
   if (code === "conflict") return "reports.nameTaken";
   if (code === "forbidden") return "reports.forbidden";
   if (code === "not_found") return "modules.reports.notFound";
   return "reports.actionError";
+}
+
+/** Exporters can only download the result when its saved filter was applied. */
+export function checkedReportExport(result: DefinitionResult<ReportResult>) {
+  return result.ok && result.value.notes.includes("quickViewUnavailable")
+    ? ({ ok: false, error: { code: "quick_view_unavailable" } } as const)
+    : result;
 }
 
 export { REPORT_MODULES } from "@crm/core/definitions/report-relations";

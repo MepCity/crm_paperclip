@@ -103,6 +103,7 @@ import {
   isCalculated,
   MAX_SELECTED_RECORDS,
   RECORD_PAGE_SIZES,
+  SEARCH_RELEVANCE_SORT_FIELD,
   WHOLE_READ_PAGE_SIZE,
 } from "../contract";
 import { activeRules as activeCpqRules } from "../cpq/apply";
@@ -254,8 +255,10 @@ import {
   globalSearchFields,
   globalSearchMatcher,
   isDeferredMergeRejection,
+  noteSearchMatcher,
   pointsAtGroupMember,
   searchableText,
+  searchRelevanceScorer,
 } from "./discovery";
 import { filesOf, settledFiles } from "./files";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
@@ -5578,6 +5581,12 @@ export function createFixtureRecordService(
         throw new ValidationError({
           page: [errorText("positivePaging", "Choose positive integer paging values.")],
         });
+      const sort = query.sort ?? DEFAULT_LIST_SORT;
+      const byRelevance = sort.field === SEARCH_RELEVANCE_SORT_FIELD;
+      if (byRelevance && sort.order !== "desc")
+        throw new ValidationError({
+          sort: [errorText("unknownSort", "Unknown sort field or order.")],
+        });
       const groups = [];
       const acc = await accessFor();
       for (const module of new Set(
@@ -5587,7 +5596,8 @@ export function createFixtureRecordService(
           ),
       )) {
         const bundle = bundleFor(module);
-        if (bundle.childModule) continue;
+        // Notes are opt-in: omitted `modules` keeps top-level records only; explicit "Notes" searches notes.
+        if (bundle.childModule && !(module === "Notes" && query.modules !== undefined)) continue;
         // Global search spans modules, so the route gate cannot check them: a module the
         // profile cannot view contributes nothing (ADR 0017 §4.1, MEP-1468).
         if (acc && !acc.canView(module)) continue;
@@ -5603,25 +5613,37 @@ export function createFixtureRecordService(
         const targets = referenceModules;
         const now = clock();
         const { readRecord } = bundle;
-        const found = globalSearchMatcher(
-          globalSearchFields(
-            bundle.metadata.fields,
-            query.scope === "nameOrTags" ? bundle.displayNameField : undefined,
-            acc?.hiddenFields(module),
-          ),
-          query.text,
-          (value, field) => {
-            if (!isJsonObject(value) || typeof value.module !== "string") return "";
-            const id = String(value.id);
-            if (hiddenTarget(value.module, id, field.apiName)) return "";
-            const target = targets.get(value.module);
-            if (!target || (field.dataType !== "lookup" && !isMultiLookup(field)))
-              return searchableText(value);
-            return searchableText(target.getRecord(id)?.fields[target.displayNameField]);
-          },
-          readRecord && ((record) => readRecord(record, now, readSettings())),
-        );
-        const sort = query.sort ?? DEFAULT_LIST_SORT;
+        const hidden = acc?.hiddenFields(module);
+        const found =
+          module === "Notes"
+            ? noteSearchMatcher(
+                bundle.metadata.fields.filter(
+                  (field) =>
+                    (query.scope === "nameOrTags"
+                      ? field.apiName === "Note_Title"
+                      : field.apiName === "Note_Title" || field.apiName === "Note_Content") &&
+                    !hidden?.has(field.apiName),
+                ),
+                query.text,
+              )
+            : globalSearchMatcher(
+                globalSearchFields(
+                  bundle.metadata.fields,
+                  query.scope === "nameOrTags" ? bundle.displayNameField : undefined,
+                  hidden,
+                ),
+                query.text,
+                (value, field) => {
+                  if (!isJsonObject(value) || typeof value.module !== "string") return "";
+                  const id = String(value.id);
+                  if (hiddenTarget(value.module, id, field.apiName)) return "";
+                  const target = targets.get(value.module);
+                  if (!target || (field.dataType !== "lookup" && !isMultiLookup(field)))
+                    return searchableText(value);
+                  return searchableText(target.getRecord(id)?.fields[target.displayNameField]);
+                },
+                readRecord && ((record) => readRecord(record, now, readSettings())),
+              );
         const matched = await findRecords(
           module,
           { viewId: "", filters: query.filters },
@@ -5629,7 +5651,14 @@ export function createFixtureRecordService(
           now,
           found,
         );
-        const rows = await pageOf(module, matched, sort, { page, perPage }, fieldMap, now);
+        const nameField = module === "Notes" ? "Note_Title" : bundle.displayNameField;
+        const rows = byRelevance
+          ? matched.pageByRelevance(
+              searchRelevanceScorer(hidden?.has(nameField) ? undefined : nameField, query.text),
+              !hidden?.has("Modified_Time"),
+              { page, perPage },
+            )
+          : await pageOf(module, matched, sort, { page, perPage }, fieldMap, now);
         if (!matched.size) continue;
         groups.push({
           module,
@@ -5890,8 +5919,8 @@ export function createFixtureRecordService(
         await matchingParts(
           [...shown, order.field].filter((name) => name !== "id"),
           module,
-          { viewId: "", ...(query.filters ? { filters: query.filters } : {}) },
-          false,
+          { viewId: query.viewId ?? "", ...(query.filters ? { filters: query.filters } : {}) },
+          query.viewId !== undefined,
         )
       ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
       return sortRecords(rows, order, known)

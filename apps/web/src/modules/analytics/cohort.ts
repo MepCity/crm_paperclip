@@ -11,8 +11,9 @@ import {
   fiscalIndex,
   fiscalSpanOf,
 } from "@crm/core/format";
-import { amountOf, chartPoints } from "@/modules/reports/chart";
+import { amountOf, chartPoints, type PrimaryGroupCounter } from "@/modules/reports/chart";
 import type { ReportGroupNode } from "@/modules/reports/port";
+import { countToShow } from "@/modules/reports/report-count";
 import type { CohortColumn, CohortRow } from "./port";
 
 /** Whole periods from the one starting on `from` to the one starting on `to`. */
@@ -25,6 +26,7 @@ export function periodsBetween(
   if (unit === "day" || unit === "week" || unit === "fiscal_week")
     return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 / (unit === "day" ? 1 : 7));
   if (unit === "calendar_year") return Number(to.slice(0, 4)) - Number(from.slice(0, 4));
+  if (unit === "calendar_quarter") return periodsBetween(from, to, "quarter", CALENDAR_FISCAL_YEAR);
   const index = (day: string) =>
     unit === "month"
       ? Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))
@@ -50,6 +52,7 @@ export function cohortTable(
     /** Two dates by the same period stay calendar periods, as in a heat map. */
     calendar?: boolean;
     fiscalYear?: FiscalYearSettings | undefined;
+    countPrimary?: PrimaryGroupCounter | undefined;
   },
 ): {
   elapsed: ReportDateUnit | null;
@@ -64,7 +67,7 @@ export function cohortTable(
     !spec.calendar && grouping.unit !== undefined && grouping.unit === breakdown.unit
       ? grouping.unit
       : null;
-  const { points, rest } = chartPoints(rows, spec, spec.fiscalYear);
+  const { points, rest } = chartPoints(rows, spec, spec.fiscalYear, spec.countPrimary);
   const nodes = new Map(rows.map((node) => [node.key, node.groups]));
   const offsetOf = (row: string, column: string) =>
     periodsBetween(row, column, elapsed as ReportDateUnit, spec.fiscalYear);
@@ -91,20 +94,22 @@ export function cohortTable(
     rows: points.map((point) => {
       const cells = new Map(
         // Without a date of its own a row has no periods to count; its total still stands.
-        (elapsed && point.key === null ? [] : (nodes.get(point.key) ?? [])).map((cell) => [
-          elapsed && cell.key !== null ? String(offsetOf(point.key as string, cell.key)) : cell.key,
-          {
-            key: cell.key,
-            count: cell.count,
-            amount: amountOf(measure, cell.count, cell.aggregates),
-          },
-        ]),
+        (elapsed && point.key === null ? [] : (nodes.get(point.key) ?? [])).map((cell) => {
+          const key =
+            elapsed && cell.key !== null
+              ? String(offsetOf(point.key as string, cell.key))
+              : cell.key;
+          const count = countToShow(cell);
+          return [key, { key: cell.key, count, amount: amountOf(measure, count, cell.aggregates) }];
+        }),
       );
       return { ...point, cells: shown.map((column) => cells.get(column.key) ?? null) };
     }),
     totals: elapsed
       ? null
-      : across.slice(0, MAX_COLUMNS).map((node) => amountOf(measure, node.count, node.aggregates)),
+      : across
+          .slice(0, MAX_COLUMNS)
+          .map((node) => amountOf(measure, countToShow(node), node.aggregates)),
     hiddenColumns: columns.length - shown.length,
     rest,
   };
@@ -127,13 +132,14 @@ export function durationTable(
     grouping: ReportGroup;
     elapsed: DashboardElapsed;
     fiscalYear?: FiscalYearSettings | undefined;
+    countPrimary?: PrimaryGroupCounter | undefined;
   },
 ) {
   const { measure, against, metrics = [], elapsed } = spec;
   const byKey = (nodes: Nodes | undefined) => new Map(nodes?.map((node) => [node.key, node]));
   const amount = (of: DashboardMeasure, node: ReportGroupNode | undefined) =>
     node
-      ? amountOf(of, node.count, node.aggregates)
+      ? amountOf(of, countToShow(node), node.aggregates)
       : of.function === "count" || of.function === "sum"
         ? 0
         : null;
@@ -141,12 +147,18 @@ export function durationTable(
   const extra = groups.metrics.map(byKey);
   const { points, rest } = chartPoints(
     // Ordered by the number of the row, but listed even when that number counts nothing there.
-    groups.every.map((node) => {
+    groups.every.map(({ primaryCount, ...node }) => {
       const own = first?.get(node.key);
-      return { ...node, count: own?.count ?? 0, aggregates: own?.aggregates ?? [] };
+      return {
+        ...node,
+        count: own?.count ?? 0,
+        ...(primaryCount === undefined ? {} : { primaryCount: countToShow(own) }),
+        aggregates: own?.aggregates ?? [],
+      };
     }),
     spec,
     spec.fiscalYear,
+    spec.countPrimary,
   );
   const columns: CohortColumn[] = Array.from(
     { length: elapsed.last - elapsed.first + 1 },
@@ -166,7 +178,7 @@ export function durationTable(
         if (!own && !compared) return null;
         return {
           key,
-          count: own?.count ?? 0,
+          count: countToShow(own),
           amount: amount(measure, own),
           ...(against ? { against: amount(against.measure, compared) } : {}),
         };
@@ -182,7 +194,7 @@ export function durationTable(
     rows,
     totals: columns.map(({ key }) => amount(measure, totals.get(key))),
     hiddenColumns: 0,
-    unplaced: totals.get(null)?.count ?? 0,
+    unplaced: countToShow(totals.get(null)),
     rest,
   };
 }

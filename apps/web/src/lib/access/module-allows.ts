@@ -21,6 +21,12 @@ export function moduleAllows(
   flag: ModuleFlag,
 ): boolean {
   if (!permissions) return true;
+  if (module === "Notes") {
+    if (isShutModule(permissions, module)) return false;
+    const notes = permissions.features?.notes;
+    if (!notes) return true;
+    return flag in notes ? Boolean(notes[flag as keyof typeof notes]) : true;
+  }
   const entry = permissions.modules[module];
   return entry ? entry[flag] : !isMadeModule(module) && !isShutModule(permissions, module);
 }

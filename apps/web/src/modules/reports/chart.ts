@@ -2,11 +2,13 @@ import type { ReportChart, ReportMeasure } from "@crm/core/definitions";
 import type { FiscalYearSettings } from "@crm/core/format";
 import { nextPeriodStart } from "./engine";
 import type { ChartPoint, ReportGroupNode, ReportResult } from "./port";
+import { countToShow } from "./report-count";
 
 /** What decides which points a chart shows, for reports and for dashboards. */
 export type ChartShape = Pick<ReportChart, "measure" | "order" | "limit"> & {
   grouping: ReportChart["grouping"] | null;
 };
+export type PrimaryGroupCounter = (keys: ReadonlySet<string | null>) => number;
 
 export const amountOf = (
   measure: ReportMeasure,
@@ -40,7 +42,7 @@ function fillGaps(
         key,
         value: key,
         count: 0,
-        amount: method === "count" || method === "sum" ? 0 : null,
+        amount: method === "count" || method === "sum" || method === "unique" ? 0 : null,
       },
     );
   }
@@ -63,15 +65,19 @@ export function chartPoints(
   groups: readonly ReportGroupNode[],
   chart: ChartShape,
   fiscalYear?: FiscalYearSettings,
+  countPrimary?: PrimaryGroupCounter,
 ) {
   const all = ordered(
     fillGaps(
-      groups.map((group) => ({
-        key: group.key,
-        value: group.value,
-        count: group.count,
-        amount: amountOf(chart.measure, group.count, group.aggregates),
-      })),
+      groups.map((group) => {
+        const count = countToShow(group);
+        return {
+          key: group.key,
+          value: group.value,
+          count,
+          amount: amountOf(chart.measure, count, group.aggregates),
+        };
+      }),
       chart,
       fiscalYear,
     ),
@@ -79,14 +85,23 @@ export function chartPoints(
   );
   const points = chart.limit ? all.slice(0, chart.limit) : all;
   const hidden = all.slice(points.length);
-  const adds = ["count", "sum"].includes(chart.measure.function);
+  const primary = groups.some((group) => group.primaryCount !== undefined);
+  const distinct = hidden.length
+    ? countPrimary?.(new Set(hidden.map(({ key }) => key)))
+    : undefined;
+  const count = distinct ?? hidden.reduce((sum, point) => sum + point.count, 0);
   return {
     points,
     rest: hidden.length
       ? {
           groups: hidden.length,
-          count: hidden.reduce((sum, point) => sum + point.count, 0),
-          amount: adds ? rounded(hidden.map((point) => point.amount ?? 0)) : null,
+          count,
+          amount:
+            chart.measure.function === "count"
+              ? (distinct ?? (primary ? null : count))
+              : chart.measure.function === "sum" && !primary
+                ? rounded(hidden.map((point) => point.amount ?? 0))
+                : null,
         }
       : null,
   };

@@ -91,21 +91,33 @@ describe("list", () => {
   const show = (kiosks: ListedKiosk[]) =>
     render(<KioskList orgSlug="acme" kiosks={kiosks} members={[{ id: "u1", name: "Ada" }]} />);
 
-  it("invites to create the first kiosk with a name for programs of its own", async () => {
+  it("invites to create the first kiosk with an illustration, green Get Started button and focus return", async () => {
     actions.createKiosk.mockResolvedValue({
       ok: false,
       message: "Check the kiosk.",
       fields: { apiName: ["Already used."] },
     });
+    const user = userEvent.setup();
     show([]);
-    await userEvent.click(screen.getByRole("button", { name: "Get Started" }));
-    await userEvent.type(screen.getByLabelText("Kiosk Name *"), "Büyük müşteri");
+    const section = screen.getByRole("region", { name: "Kiosk Studio" });
+    expect(section.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    const begin = screen.getByRole("button", { name: "Get Started" });
+    expect(begin.className).toContain("bg-success!");
+
+    await user.click(begin);
+    expect(screen.getByRole("dialog", { name: "Create Kiosk" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(begin));
+
+    await user.click(begin);
+    await user.type(screen.getByLabelText("Kiosk Name *"), "Büyük müşteri");
     expect(screen.getByLabelText("Unified API Name *")).toHaveProperty("value", "Buyuk_musteri");
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText(/Already used/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
     actions.createKiosk.mockResolvedValue({ ok: true, value: "k9" });
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/kiosk/k9"));
     expect(actions.createKiosk).toHaveBeenLastCalledWith("acme", {
       name: "Büyük müşteri",

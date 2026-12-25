@@ -4,34 +4,40 @@ import type { AssignmentRule, ReadResult } from "../automation/types";
 import type { Criteria, FieldDefinition } from "../records/contract";
 import { validateCriteria } from "../records/fixture/query";
 import type { OrgContext } from "../tenancy/types";
-import { isReportDate, isReportGroupable, isReportNumber } from "./report-fields";
+import { canReportAggregate, isReportDate, isReportGroupable } from "./report-fields";
 import {
   isRelatedReportModule,
   linksTo,
   MAX_CHILD_RELATIONS,
   MAX_PARENT_RELATIONS,
+  MAX_RELATION_DEPTH,
+  MAX_REPORT_RELATIONS,
   relatedField,
+  relationDepth,
   relationFields,
   relationKey,
 } from "./report-relations";
 import {
   type AssignmentDefinitionPort,
-  COMPARED_DATE_UNITS,
   type DefinitionCode,
   type DefinitionDependencies,
   type DefinitionResult,
   MAX_REPORT_COLUMN_GROUPS,
   MAX_REPORT_GROUPS,
+  NUMERIC_REPORT_AGGREGATES,
   type OrganizationAddress,
   type OrganizationAddressPort,
   REPORT_AGGREGATES,
+  REPORT_CHART_DATE_UNITS,
   REPORT_CHART_ORDERS,
   REPORT_CHART_TYPES,
   REPORT_DATE_UNITS,
+  REPORT_GROUP_UNITS,
   type ReportChart,
   type ReportDefinition,
   type ReportDefinitionPort,
   type ReportInput,
+  type ReportRelation,
   readyReportId,
   readyReportKey,
 } from "./types";
@@ -59,6 +65,7 @@ const relationShape = z
     type: z.enum(["parent", "child", "subform"]),
     module: text.refine(isRelatedReportModule),
     link: text,
+    from: text.optional(),
     include: z.enum(["all", "matching"]),
   })
   .strict();
@@ -67,10 +74,11 @@ const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
     criteria: criteriaShape.nullable(),
+    quickViewId: text.optional(),
     grouping: z
       .array(
         reportGroupShape.extend({
-          unit: z.enum(COMPARED_DATE_UNITS).optional(),
+          unit: z.enum(REPORT_GROUP_UNITS).optional(),
           by: z.literal("summary").optional(),
           axis: z.literal("column").optional(),
         }),
@@ -91,24 +99,23 @@ const report = shell
     folder: folderShape,
     related: z
       .array(relationShape)
+      .max(MAX_REPORT_RELATIONS)
       .refine((list) => new Set(list.map(relationKey)).size === list.length)
-      .refine(
-        (list) =>
-          list.filter(({ type }) => type === "parent").length <= MAX_PARENT_RELATIONS &&
-          list.filter(({ type }) => type !== "parent").length <= MAX_CHILD_RELATIONS,
-      )
       .optional(),
   })
   .strict();
 export const reportMeasureShape = z.union([
   z.object({ function: z.literal("count") }).strict(),
-  z.object({ function: z.enum(REPORT_AGGREGATES), field: text }).strict(),
+  z.object({ function: z.enum(NUMERIC_REPORT_AGGREGATES), field: text }).strict(),
 ]);
 const chartShape = z
   .object({
     type: z.enum(REPORT_CHART_TYPES),
-    measure: reportMeasureShape,
-    grouping: reportGroupShape,
+    measure: z.union([
+      reportMeasureShape,
+      z.object({ function: z.literal("unique"), field: text }).strict(),
+    ]),
+    grouping: reportGroupShape.extend({ unit: z.enum(REPORT_CHART_DATE_UNITS).optional() }),
     order: z.enum(REPORT_CHART_ORDERS),
     limit: z.number().int().min(1).max(100).nullable(),
   })
@@ -173,18 +180,36 @@ export async function validateReportDefinition(
   };
   const own = await read(input.module);
   const fields = new Map<string, FieldDefinition>(own);
+  const earlier = new Map<string, ReportRelation>();
+  const moduleFields = new Map([[input.module, own]]);
+  const perSource = new Map<string | undefined, { parent: number; child: number }>();
   for (const relation of related) {
-    const known = await read(relation.module);
+    const key = relationKey(relation);
+    const source = relation.from ? earlier.get(relation.from) : undefined;
+    if (relationDepth(key) > MAX_RELATION_DEPTH || (relation.from && source?.type !== "child"))
+      reject("validation");
+    const sourceModule = source?.module ?? input.module;
+    const counts = perSource.get(relation.from) ?? { parent: 0, child: 0 };
+    const side = relation.type === "parent" ? "parent" : "child";
+    counts[side] += 1;
+    if (counts.parent > MAX_PARENT_RELATIONS || counts.child > MAX_CHILD_RELATIONS)
+      reject("validation");
+    perSource.set(relation.from, counts);
+    const known = moduleFields.get(relation.module) ?? (await read(relation.module));
+    moduleFields.set(relation.module, known);
     if (relation.type === "subform") {
       const rows = own.get(relation.link);
-      if (relation.module !== input.module || !rows?.subform) reject("validation");
+      if (source || relation.module !== input.module || !rows?.subform) reject("validation");
     } else {
       const [from, to] =
-        relation.type === "parent" ? [own, relation.module] : [known, input.module];
-      if (!linksTo(from.get(relation.link), to)) reject("validation");
+        relation.type === "parent"
+          ? [moduleFields.get(sourceModule), relation.module]
+          : [known, sourceModule];
+      if (!linksTo(from?.get(relation.link), to)) reject("validation");
     }
+    earlier.set(key, relation);
     for (const field of relationFields(relation, [...known.values()])) {
-      const joined = relatedField(relationKey(relation), field);
+      const joined = relatedField(key, field);
       fields.set(joined.apiName, joined);
     }
   }
@@ -210,7 +235,7 @@ export async function validateReportDefinition(
     reject("validation");
   for (const aggregate of input.aggregates) {
     const field = fields.get(aggregate.field);
-    if (!field || !isReportNumber(field)) reject("validation");
+    if (!field || !canReportAggregate(field, aggregate.function)) reject("validation");
   }
   if (input.sort && !fields.has(input.sort.field)) reject("validation");
   return { ...input, ...(related.length ? { related } : {}) } as ReportInput;

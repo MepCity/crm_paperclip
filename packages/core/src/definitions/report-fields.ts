@@ -1,5 +1,6 @@
 import type { FieldDefinition } from "../records/contract";
 import { splitPath } from "./report-relations";
+import type { ReportAggregateFunction } from "./types";
 
 const named = (field: FieldDefinition, ...names: string[]) =>
   names.includes(splitPath(field.apiName).field);
@@ -16,3 +17,19 @@ export const isReportGroupable = (field: FieldDefinition) =>
   !named(field, "id", "Participants") &&
   !field.acceptsJsonArray &&
   !NOT_GROUPED.includes(field.dataType);
+
+export function canReportAggregate(field: FieldDefinition, method: ReportAggregateFunction) {
+  if (method !== "unique") return isReportNumber(field);
+  return (
+    !field.masked &&
+    isReportGroupable(field) &&
+    ![
+      "ALARM",
+      "profileimage",
+      "multiselectpicklist",
+      "multiselectlookup",
+      "imageupload",
+      "fileupload",
+    ].includes(field.dataType)
+  );
+}

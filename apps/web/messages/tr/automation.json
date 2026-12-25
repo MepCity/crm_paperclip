@@ -137,6 +137,8 @@
   "dueIn": "Bitiş tarihi: kural çalıştıktan kaç gün sonra",
   "priority": "Öncelik",
   "taskStatus": "Görev durumu",
+  "notifyAssignee": "Devralanı Uyar",
+  "notifyAssigneeHint": "Görev atandığında görev sahibine bildirim gönderilir.",
   "taskOwner": "Görev sahibi",
   "recordOwner": "Kayıt sahibi",
   "triggerUser": "Değişikliği yapan kişi",

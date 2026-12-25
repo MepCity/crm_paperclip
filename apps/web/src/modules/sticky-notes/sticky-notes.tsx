@@ -2,7 +2,7 @@
 
 import { isAppError } from "@crm/core/errors";
 import { STICKY_NOTE_LIMITS } from "@crm/core/sticky-notes/model";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -10,7 +10,7 @@ import { Icons } from "@/components/ui/icon";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { STICKY_NOTES_EVENT, type StickyNotesRequest } from "./events";
-import { placeOfNew, type Room } from "./place";
+import { fit, layoutNotes, placeOfNew, type Room } from "./place";
 import { OFFERED_COLORS, StickyNoteCard } from "./sticky-note";
 import { type ShownNote, useStickyNotes } from "./use-sticky-notes";
 
@@ -18,7 +18,11 @@ const TITLE_LENGTH = 60;
 
 function roomNow(): Room {
   const bar = document.querySelector<HTMLElement>("[data-shell-utilities]")?.offsetHeight ?? 0;
-  return { width: window.innerWidth, height: window.innerHeight - bar };
+  const clientWidth = document.documentElement.clientWidth;
+  return {
+    width: clientWidth > 0 ? Math.min(window.innerWidth, clientWidth) : window.innerWidth,
+    height: window.innerHeight - bar,
+  };
 }
 
 /** The bottom-bar button, and the layer over the page with all notes of the person. */
@@ -143,6 +147,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   }, []);
 
   const pile = [...(notes ?? [])].sort((a, b) => a.z - b.z).map(({ id }) => id);
+  const boxes = useMemo(() => (room ? layoutNotes(notes ?? [], room) : null), [notes, room]);
   const unseen = (notes ?? []).filter(({ reminderSeen }) => !reminderSeen).length;
   return (
     <>
@@ -180,12 +185,13 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
               data-testid="sticky-notes"
               // The window of the reminders goes behind the layer.
               data-sticky-notes
-              className="fixed inset-0 z-[33] outline-none print:hidden"
+              className="fixed inset-x-0 top-0 z-[33] overflow-x-hidden overflow-y-auto outline-none print:hidden"
+              style={{ bottom: Math.max(0, window.innerHeight - room.height) }}
             >
               <button
                 type="button"
                 aria-label={t("stickyNotes.close")}
-                className="absolute inset-0 size-full cursor-default bg-overlay/50"
+                className="fixed inset-0 size-full cursor-default bg-overlay/50"
                 onClick={hide}
               />
               {state.failed && !notes ? (
@@ -203,6 +209,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
                 <StickyNoteCard
                   key={note.id}
                   note={note}
+                  box={boxes?.get(note.id) ?? fit(note, room)}
                   title={titleOf(note)}
                   room={room}
                   rank={pile.indexOf(note.id) + 1}
@@ -214,7 +221,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
               ))}
               <Button
                 variant="primary"
-                className="absolute right-6 size-12 min-w-0 rounded-full! p-0"
+                className="fixed right-6 size-12 min-w-0 rounded-full! p-0"
                 style={{ bottom: window.innerHeight - room.height + 24, zIndex: pile.length + 1 }}
                 aria-label={t("stickyNotes.create")}
                 isDisabled={notes === null}

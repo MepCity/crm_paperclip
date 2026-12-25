@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { mayHearOf } from "../access/team-people";
+import { notifyTaskAssignee, type TaskNoticeSubject } from "../activity-automation/task-notices";
 import { alarmValue } from "../activity-automation/values";
 import { rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
@@ -49,12 +50,14 @@ interface Step {
   webhook: WebhookSender;
   functions?: FunctionStarter;
   circuits?: CircuitStarter;
+  taskNoticeSubject?: TaskNoticeSubject;
   /** Notes that a call that cannot be repeated is about to leave. */
   beforeSend: () => Promise<void>;
 }
 
 /** What the actions that only write records need. */
-interface RecordActionStep extends Pick<Step, "ctx" | "record" | "deleted" | "timeZone" | "now"> {
+interface RecordActionStep
+  extends Pick<Step, "ctx" | "record" | "deleted" | "timeZone" | "now" | "taskNoticeSubject"> {
   run: Pick<StoredRun, "module" | "actorUserId">;
   records: Pick<Step["records"], "getModule" | "create" | "update">;
   /** The same task is made once for it. */
@@ -116,7 +119,7 @@ async function createTask(
     action.dueInDays === null
       ? null
       : new Date(shift(now.getTime(), action.dueInDays, action.dueUnit ?? "days", timeZone));
-  await records.create(
+  const task = await records.create(
     "Tasks",
     {
       Subject: (await filled(step, action.subject)).slice(0, 255),
@@ -138,7 +141,13 @@ async function createTask(
     },
     { idempotencyKey: step.key },
   );
-  return { state: "done" };
+  const owner = ownerOf(task);
+  if (!action.notifyAssignee || !owner) return { state: "done" };
+  return {
+    state: "done",
+    also: (tx) =>
+      notifyTaskAssignee(tx, step.ctx, run.actorUserId, owner, task.id, step.taskNoticeSubject),
+  };
 }
 
 async function addTags(step: Step, names: readonly string[]): Promise<StepResult> {
@@ -330,6 +339,7 @@ export function performRecordAction(
     module: string;
     record: RecordData;
     records: RecordActionStep["records"];
+    taskNoticeSubject?: TaskNoticeSubject;
     key: string;
     timeZone: string;
     now: Date;

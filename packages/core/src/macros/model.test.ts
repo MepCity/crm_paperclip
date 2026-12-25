@@ -37,3 +37,13 @@ it("needs a name, and people when it is shared with chosen ones", () => {
     takes([task], { visibility: "shared", shares: [{ type: "user", id: crypto.randomUUID() }] }),
   ).toBe(true);
 });
+
+it("keeps the optional assignment notification flag on a task", () => {
+  const legacy = macroInputSchema.parse({ name: "Follow up", actions: [task] });
+  expect(legacy.actions).toEqual([task]);
+  for (const notifyAssignee of [true, false]) {
+    const action = { ...task, notifyAssignee };
+    const saved = macroInputSchema.parse({ name: "Follow up", actions: [action] });
+    expect(saved.actions).toEqual([action]);
+  }
+});

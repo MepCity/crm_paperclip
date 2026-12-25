@@ -5,7 +5,7 @@ import type {
   ReportInput,
   ReportUserState,
 } from "@crm/core/definitions";
-import { isReportNumber } from "@crm/core/definitions/report-fields";
+import { canReportAggregate, isReportNumber } from "@crm/core/definitions/report-fields";
 import {
   criteriaFields,
   linksTo,
@@ -13,7 +13,7 @@ import {
   reportModules,
   splitPath,
 } from "@crm/core/definitions/report-relations";
-import { ForbiddenError } from "@crm/core/errors";
+import { ForbiddenError, NotFoundError } from "@crm/core/errors";
 import type { FiscalYearSettings } from "@crm/core/format";
 import { coverValue } from "@crm/core/masking/model";
 import {
@@ -29,8 +29,8 @@ import {
 } from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { runActivitySummary } from "./activity-summary";
-import { amountOf, chartPoints } from "./chart";
-import { computeReport } from "./engine";
+import { amountOf, chartPoints, type PrimaryGroupCounter } from "./chart";
+import { computeReport, periodKey } from "./engine";
 import {
   flatRows,
   joinPart,
@@ -57,6 +57,7 @@ import {
   readyTexts,
   systemFolderOf,
 } from "./ready-made";
+import { countToShow } from "./report-count";
 
 /** Rows sent to the screen. Counts, groups and totals always cover every record. */
 export const SCREEN_ROWS = 2000;
@@ -76,12 +77,18 @@ export interface ReportRunOptions {
   /** The first rows only, everything else counted over them. */
   preview?: boolean;
   chart?: ReportChart | null;
+  /** Records behind one calendar-quarter point of the stored chart. */
+  chartGroup?: { key: string | null };
   /** Who asks, for conditions on "the current user" of a related record. */
   userId?: string;
   /** Profile gate. A report over a module this person may not open does not run at all. */
   canViewModule?: (module: string) => boolean;
   /** Covers what the person may see as well, so that showing it is a step of its own (ADR 0053). */
   cover?: boolean;
+  /** Screen masking also applies to distinct counts on channels that show an unmasked value. */
+  masksUnique?: (module: string, field: string) => boolean;
+  /** Supplies a union count for server-side charts that combine several groups. */
+  onPrimaryGroupCounter?: (counter: PrimaryGroupCounter) => void;
 }
 
 /** What a report needs from the record service. */
@@ -92,6 +99,23 @@ const countLeaves = (nodes: ReportResult["groups"]): number =>
 const present = <T>(value: T | null | undefined): value is T =>
   value !== null && value !== undefined;
 
+function primaryGroupCounter({
+  records,
+  groups,
+}: ReturnType<typeof computeReport>): PrimaryGroupCounter {
+  return (keys) => {
+    const ids = new Set<string>();
+    for (const group of groups) {
+      if (!keys.has(group.key)) continue;
+      for (let index = group.start; index < group.start + group.count; index++) {
+        const record = records[index];
+        if (record) ids.add(record.id);
+      }
+    }
+    return ids.size;
+  };
+}
+
 /** Null without a chart, and when one of its fields is hidden: another field would mislead. */
 function chartFields(chart: ReportChart | null, visible: ReadonlyMap<string, FieldDefinition>) {
   if (!chart) return null;
@@ -99,6 +123,8 @@ function chartFields(chart: ReportChart | null, visible: ReadonlyMap<string, Fie
   const by = visible.get(grouping.field);
   const field = measure.function === "count" ? null : visible.get(measure.field);
   if (!by || field === undefined) return null;
+  if (field && measure.function !== "count" && !canReportAggregate(field, measure.function))
+    return null;
   return {
     measure: { function: measure.function, field } satisfies MeasureInfo,
     grouping: { field: by, unit: grouping.unit ?? null, direction: grouping.direction },
@@ -121,14 +147,21 @@ export async function executeReport(
     const summary = { ...readyMade, activities: readyMade.activities };
     return { ...(await runActivitySummary(service, summary, options)), id: input.id ?? "" };
   }
-  const [metadata, ...joined] = await Promise.all([
-    service.getModule(input.module),
-    ...(input.related ?? []).map((relation) => service.getModule(relation.module)),
-  ]);
-  const own = new Map(metadata.fields.map((field) => [field.apiName, field]));
-  const parts = (input.related ?? []).map((relation, index) =>
-    joinPart(relation, joined[index]?.fields ?? []),
+  const metadataByModule = new Map(
+    await Promise.all(
+      reportModules(input).map(
+        async (module) => [module, await service.getModule(module)] as const,
+      ),
+    ),
   );
+  const metadata = metadataByModule.get(input.module);
+  const own = new Map(metadata?.fields.map((field) => [field.apiName, field]));
+  const parts = (input.related ?? []).map((relation) =>
+    joinPart(relation, metadataByModule.get(relation.module)?.fields ?? []),
+  );
+  const byKey = new Map(parts.map((part) => [part.key, part]));
+  const sourceFields = (from: string | undefined) => (from ? byKey.get(from)?.fields : own);
+  const distinctPrimary = parts.some(({ relation }) => relation.from !== undefined);
   const visible = new Map([
     ...own,
     ...parts.flatMap(({ key, fields }) =>
@@ -151,7 +184,20 @@ export async function executeReport(
   // A masked value can stand in a column. Grouping, adding up or sorting would tell more of it.
   const readable = new Map([...visible].filter(([, field]) => field.masked?.open !== false));
   const use = (name: string): FieldDefinition | null => (readable.has(name) ? see(name) : see(""));
-  const grouping = input.grouping.flatMap((group) => {
+  const countable = (name: string) => {
+    const { relation, field } = splitPath(name);
+    const part = relation ? byKey.get(relation) : undefined;
+    return !options.masksUnique?.(
+      part?.relation.module ?? input.module,
+      part?.relation.type === "subform" ? part.relation.link : field,
+    );
+  };
+  const quarter = options.chartGroup;
+  const chartField = options.chart?.grouping;
+  const quarterField = chartField?.unit === "calendar_quarter" && readable.get(chartField.field);
+  if (quarter && (!quarterField || quarterField.masked))
+    throw new ForbiddenError(undefined, "permission_denied");
+  const grouping = (quarter ? [] : input.grouping).flatMap((group) => {
     const field = use(group.field);
     return field
       ? [
@@ -167,21 +213,41 @@ export async function executeReport(
   });
   const aggregates = input.aggregates.flatMap((item) => {
     const field = use(item.field);
-    return field ? [{ field, function: item.function }] : [];
+    if (
+      field &&
+      canReportAggregate(field, item.function) &&
+      (item.function !== "unique" || countable(item.field))
+    )
+      return [{ field, function: item.function }];
+    notes.add("hiddenFields");
+    return [];
   });
-  const chart = chartFields(options.chart ?? null, readable);
+  const measure = options.chart?.measure;
+  const chart =
+    measure?.function === "unique" && !countable(measure.field)
+      ? null
+      : chartFields(options.chart ?? null, readable);
   const sortField = input.sort ? use(input.sort.field) : null;
   // Filtering by a hidden field would reveal its values, so such a report shows nothing.
   // So would joining by a hidden link.
   const hiddenFilter =
     criteriaFields(input.criteria).some((name) => !readable.has(name)) ||
-    parts.some(({ relation, fields }) =>
-      relation.type === "subform"
-        ? !own.get(relation.link)?.subform
-        : relation.type === "parent"
-          ? !linksTo(own.get(relation.link), relation.module)
-          : !linksTo(fields.get(relation.link), input.module),
-    );
+    parts.some(({ relation, fields }) => {
+      const anchor = relation.from ? byKey.get(relation.from) : undefined;
+      if (relation.from && anchor?.relation.type !== "child") return true;
+      if (relation.type === "subform")
+        return !own.get(relation.link)?.subform || own.get(relation.link)?.masked?.open === false;
+      const link = (relation.type === "parent" ? sourceFields(relation.from) : fields)?.get(
+        relation.link,
+      );
+      return (
+        link?.masked?.open === false ||
+        !linksTo(
+          link,
+          relation.type === "parent" ? relation.module : (anchor?.relation.module ?? input.module),
+        )
+      );
+    });
   if (hiddenFilter) notes.add("hiddenFilter");
   if (readyMade?.untracked.length) notes.add("untracked");
 
@@ -193,6 +259,7 @@ export async function executeReport(
         ...grouping.map((group) => group.field),
         ...aggregates.map((item) => item.field),
         sortField,
+        quarter && quarterField ? quarterField : null,
         chart?.grouping.field,
         chart?.measure.field,
       ]
@@ -242,6 +309,7 @@ export async function executeReport(
           ? [...own.keys()]
           : [...new Set([...paths, ...(own.has("All_day") ? ["All_day"] : [])])],
         ...(input.criteria ? { filters: input.criteria } : {}),
+        ...(input.quickViewId ? { viewId: input.quickViewId } : {}),
         ...first,
       });
       return (keep ? all.filter(keep) : all).map(withPlainDays);
@@ -261,29 +329,45 @@ export async function executeReport(
     // A lowest or highest value stays the same however often it stands there.
     const numbers = [...aggregates, ...(chart ? [chart.measure] : [])]
       .filter((item) => item.function === "sum" || item.function === "average")
-      .flatMap((item) => item.field?.apiName ?? []);
+      .flatMap((item) => {
+        const path = item.field?.apiName;
+        return path && (!distinctPrimary || splitPath(path).relation !== null) ? [path] : [];
+      });
     if (repeatsNumbers(rows, parts, numbers)) notes.add("repeated");
     return flatRows(rows, parts, paths);
   };
   const order =
     sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null;
-  const all = await read();
-  const isCut = options.preview === true && all.length > PREVIEW_ROWS;
+  const all = await read().catch((error) => {
+    if (!input.quickViewId || !(error instanceof NotFoundError)) throw error;
+    notes.add("quickViewUnavailable");
+    return [];
+  });
+  const matching =
+    quarter && quarterField
+      ? all.filter(
+          (record) =>
+            periodKey(record.fields[quarterField.apiName], "calendar_quarter", timeZone) ===
+            quarter.key,
+        )
+      : all;
+  const isCut = options.preview === true && matching.length > PREVIEW_ROWS;
   const found = isCut
     ? computeReport({
-        records: all,
+        records: matching,
         grouping: [],
         aggregates: [],
         sort: order,
         ownerNames,
         timeZone,
       }).records.slice(0, PREVIEW_ROWS)
-    : all;
+    : matching;
   const common = {
     records: found,
     ownerNames,
     timeZone,
     fiscalYear: options.fiscalYear,
+    distinctPrimary,
     amount: (record: RecordData, path: string) => {
       const value = record.fields[path];
       return moneyPaths.has(path) && typeof value === "number"
@@ -291,12 +375,14 @@ export async function executeReport(
         : value;
     },
   };
-  const { records, groups, totals } = computeReport({
+  const computed = computeReport({
     ...common,
     grouping,
     aggregates,
     sort: order,
   });
+  const { records, groups, totals, primaryCount } = computed;
+  if (distinctPrimary) options.onPrimaryGroupCounter?.(primaryGroupCounter(computed));
   const rowLevels = grouping.filter(({ axis }) => !axis);
   const columnLevels = grouping.slice(rowLevels.length);
   const groupsOf = (levels: typeof grouping) =>
@@ -333,9 +419,18 @@ export async function executeReport(
     return {
       measure,
       grouping: { field: group.field, unit: group.unit },
-      ...chartPoints(drawn.groups, options.chart, options.fiscalYear),
-      amount: amountOf(options.chart.measure, found.length, drawn.totals),
-      currency: await homeCurrency([field]),
+      ...chartPoints(
+        drawn.groups,
+        options.chart,
+        options.fiscalYear,
+        distinctPrimary ? primaryGroupCounter(drawn) : undefined,
+      ),
+      amount: amountOf(
+        options.chart.measure,
+        countToShow({ primaryCount: drawn.primaryCount, rowCount: drawn.records.length }),
+        drawn.totals,
+      ),
+      currency: method === "unique" ? null : await homeCurrency([field]),
     };
   };
   const covers = (field: FieldDefinition | null | undefined) =>
@@ -368,10 +463,11 @@ export async function executeReport(
     });
   const sideNames = new Map<string, Map<string | null, string>>();
   const covered = [...columns, ...grouping].some(({ field }) => covers(field));
-  const drawing = options.chart ? await draw() : null;
+  const drawing =
+    options.chart && !quarter && !notes.has("quickViewUnavailable") ? await draw() : null;
   const shownNumbers = [
     ...columns.map((column) => column.field),
-    ...aggregates.map((a) => a.field),
+    ...aggregates.filter((a) => a.function !== "unique").map((a) => a.field),
   ];
   return {
     id: input.id ?? "",
@@ -382,7 +478,10 @@ export async function executeReport(
       key,
       type: relation.type,
       module: relation.module,
-      linkField: (relation.type === "child" ? fields : own).get(relation.link) ?? null,
+      ...(relation.from ? { from: relation.from } : {}),
+      linkField:
+        (relation.type === "child" ? fields : sourceFields(relation.from))?.get(relation.link) ??
+        null,
     })),
     systemReport: Boolean(readyMade),
     ...(readyMade?.mailOnly ? { fixed: true } : {}),
@@ -406,6 +505,7 @@ export async function executeReport(
         : {}),
     })),
     rowCount: records.length,
+    ...(primaryCount === undefined ? {} : { primaryCount }),
     groups: covered ? coverGroups(groups) : groups,
     ...(sideBySide
       ? {
@@ -425,26 +525,27 @@ export async function executeReport(
     currency: await homeCurrency(shownNumbers),
     timeZone,
     notes: [...notes],
-    chart: options.chart
-      ? {
-          definition: options.chart,
-          drawing:
-            drawing && covers(drawing.grouping.field)
-              ? {
-                  ...drawing,
-                  points: drawing.points.map((point, index) => ({
-                    ...point,
-                    ...(point.key === null
-                      ? {}
-                      : {
-                          key: `masked:${index}`,
-                          value: shown(drawing.grouping.field, point.value),
-                        }),
-                  })),
-                }
-              : drawing,
-        }
-      : null,
+    chart:
+      options.chart && !quarter && !notes.has("quickViewUnavailable")
+        ? {
+            definition: options.chart,
+            drawing:
+              drawing && covers(drawing.grouping.field)
+                ? {
+                    ...drawing,
+                    points: drawing.points.map((point, index) => ({
+                      ...point,
+                      ...(point.key === null
+                        ? {}
+                        : {
+                            key: `masked:${index}`,
+                            value: shown(drawing.grouping.field, point.value),
+                          }),
+                    })),
+                  }
+                : drawing,
+          }
+        : null,
     ...(covered ? { covered } : {}),
     updatedAt: now.toISOString(),
   };

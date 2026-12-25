@@ -283,6 +283,9 @@ it("makes a macro on a page of its own, with the defaults of a task, and shares 
   expect(chosen("Status")).toBe("In Progress");
   expect(chosen("Priority")).toBe("Normal");
   expect(chosen("Assign To")).toBe("Record Owner");
+  const notify = within(task).getByRole<HTMLInputElement>("checkbox", { name: "Notify Assignee" });
+  expect(notify.checked).toBe(false);
+  await user.click(notify);
   await user.click(within(task).getByRole("button", { name: "Add" }));
   expect(within(task).getByRole("alert").textContent).toBe("Enter a subject for each task.");
   await user.type(within(task).getByRole("textbox", { name: /^Subject/ }), "Call");
@@ -321,6 +324,7 @@ it("makes a macro on a page of its own, with the defaults of a task, and shares 
         priority: "Normal",
         status: "In Progress",
         ownerId: null,
+        notifyAssignee: true,
         description: "",
       },
     ],

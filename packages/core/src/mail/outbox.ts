@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { resolveAllowedType } from "../attachments/file-policy";
 import { isDatabaseFailure } from "../database-failure";
@@ -12,6 +13,7 @@ import {
   type JobQueue,
 } from "../jobs";
 import { isOptedOut, isRestricted, recordRestrictions } from "../records/restrictions";
+import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
@@ -194,7 +196,14 @@ const assertMayReceive = async (
   });
 };
 
-export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
+const SYSTEM_NOTICE_MAILBOX = "system-notices";
+// System notices have their own transport. A personal mailbox sender cannot send them.
+const systemNoticeTransport: { sender?: MailSender } = {};
+
+export function createMailOutbox(
+  context: OrgContext,
+  options: Pick<OutboxOptions, "repository" | "queue"> & Partial<OutboxOptions>,
+) {
   const ctx = { ...context };
   const repo: MailRepository = options.repository;
   async function ownConnectedMailbox(mailboxId: string): Promise<MailboxAccount> {
@@ -352,6 +361,33 @@ export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
   }
 
   return {
+    /** Internal mail uses the durable outbox even when there is no personal mailbox. */
+    async queueSystemNotice(
+      address: string,
+      subject: string,
+      body: string,
+    ): Promise<"queued" | "queued_without_sender"> {
+      const key = randomUUID();
+      const message = composeMailSchema.parse({
+        idempotencyKey: key,
+        mailboxId: SYSTEM_NOTICE_MAILBOX,
+        from: { address: "notifications@crm.invalid" },
+        to: [{ address }],
+        subject,
+        summary: subject,
+        bodyRef: key,
+      });
+      await assertMayReceive(ctx, message);
+      await withOrg(ctx, async (tx) => {
+        await tx.execute(sql`INSERT INTO mail_mailboxes
+          (organization_id, id, status, sync_window_days, folders)
+          VALUES (${ctx.orgId}, ${SYSTEM_NOTICE_MAILBOX}, 'disconnected', 30, ARRAY['draft'])
+          ON CONFLICT DO NOTHING`);
+        await store(message, { body }, undefined);
+      });
+      return systemNoticeTransport.sender ? "queued" : "queued_without_sender";
+    },
+
     /**
      * Validate, write the message, its text and the outbox intent, and enqueue `mail.send`: all of it
      * or, in durable storage, none. Replay-safe by key. `content` is what `bodyRef` stands for,
@@ -488,8 +524,21 @@ export function createMailSendHandler(options: OutboxOptions) {
   async function load(c: Ctx) {
     // Tenant always comes from the job row, never from the payload.
     const item = await repo.findOutboxItem(c.organizationId, c.job.payload.outboxId ?? "");
-    const box = item && (await repo.findMailbox(c.organizationId, item.mailboxId));
-    return box && { item, box };
+    if (!item) return undefined;
+    if (item.mailboxId === SYSTEM_NOTICE_MAILBOX) {
+      const { sender } = systemNoticeTransport;
+      if (sender) return { item, sender, ownerUserId: null };
+      await move(c, item.id, ["queued"], "failed", "not_connected");
+      return undefined;
+    }
+    const box = await repo.findMailbox(c.organizationId, item.mailboxId);
+    return (
+      box && {
+        item,
+        sender: box.status === "connected" ? options.sender : undefined,
+        ownerUserId: box.ownerUserId,
+      }
+    );
   }
   const move = (
     c: Pick<Ctx, "organizationId">,
@@ -534,7 +583,7 @@ export function createMailSendHandler(options: OutboxOptions) {
     async isCurrent(c: Ctx): Promise<boolean> {
       const row = await load(c);
       if (!row) return false;
-      if (row.box.status === "connected") return true;
+      if (row.sender) return true;
       await move(c, row.item.id, ["queued"], "cancelled", MAILBOX_DISCONNECTED);
       return false;
     },
@@ -542,7 +591,7 @@ export function createMailSendHandler(options: OutboxOptions) {
       const row = await load(c);
       const draft = row && (await repo.findMessage(c.organizationId, row.item.messageId));
       if (!draft) throw new JobExecutionError({ code: "resource_missing", retryable: false });
-      const { item, box } = row;
+      const { item, sender, ownerUserId } = row;
       if (item.status === "sent" || item.status === "cancelled") return;
       if (
         item.status === "sending" ||
@@ -555,7 +604,7 @@ export function createMailSendHandler(options: OutboxOptions) {
       if (item.status === "failed") {
         throw new JobExecutionError({ code: "permanent", retryable: false });
       }
-      if (box.status !== "connected") {
+      if (!sender) {
         await move(c, item.id, ["queued"], "cancelled", MAILBOX_DISCONNECTED);
         return;
       }
@@ -590,7 +639,7 @@ export function createMailSendHandler(options: OutboxOptions) {
       );
       const request: MailSendRequest = {
         organizationId: c.organizationId,
-        mailboxId: box.id,
+        mailboxId: item.mailboxId,
         idempotencyKey: item.id,
         message: {
           subject: draft.subject,
@@ -603,7 +652,7 @@ export function createMailSendHandler(options: OutboxOptions) {
         },
         attachments,
       };
-      const prepared = await options.sender.prepare?.(request, c.signal).catch(
+      const prepared = await sender.prepare?.(request, c.signal).catch(
         (cause: unknown): MailRejected => ({
           status: "rejected",
           reason: "not_sent",
@@ -629,7 +678,7 @@ export function createMailSendHandler(options: OutboxOptions) {
       if (!sending) return;
       let result: Awaited<ReturnType<MailSender["send"]>>;
       try {
-        result = await (prepared ? prepared.send() : options.sender.send(request, c.signal));
+        result = await (prepared ? prepared.send() : sender.send(request, c.signal));
       } catch {
         result = { status: "unknown" };
       }
@@ -649,11 +698,11 @@ export function createMailSendHandler(options: OutboxOptions) {
         throw new JobExecutionError({ code: "delivery_unknown", retryable: false });
       }
       const sent = await settleSent(c, item, draft, result.providerMessageId);
-      if (!sent) return;
+      if (!sent || !ownerUserId) return;
       await createMailService(
         {
           orgId: c.organizationId,
-          userId: box.ownerUserId,
+          userId: ownerUserId,
           orgSlug: "",
           orgName: "",
           role: "member",

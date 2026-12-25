@@ -1002,3 +1002,78 @@ export function firstRecords(
     .slice(0, count)
     .map(({ record }) => record);
 }
+
+function modifiedTimestamp(record: RecordData, readable: boolean): number | null {
+  if (!readable) return null;
+  const raw = record.fields.Modified_Time;
+  if (typeof raw !== "string" || !raw) return null;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function compareRelevanceTie(
+  aRecord: RecordData,
+  aTime: number | null,
+  bRecord: RecordData,
+  bTime: number | null,
+): number {
+  if (aTime === null) return bTime === null ? compareDecimal(bRecord.id, aRecord.id) : 1;
+  if (bTime === null) return -1;
+  if (aTime !== bTime) return bTime - aTime;
+  return compareDecimal(bRecord.id, aRecord.id);
+}
+
+/** Orders records by relevance score desc, Modified_Time desc (nulls last), then id desc. */
+export function sortByRelevance(
+  records: readonly RecordData[],
+  scoreOf: (record: RecordData) => number,
+  modifiedTimeReadable: boolean,
+): RecordData[] {
+  return records
+    .map((record) => ({
+      record,
+      score: scoreOf(record),
+      time: modifiedTimestamp(record, modifiedTimeReadable),
+    }))
+    .sort((a, b) => b.score - a.score || compareRelevanceTie(a.record, a.time, b.record, b.time))
+    .map(({ record }) => record);
+}
+
+/**
+ * Top-k relevance selection for paged search. Uses a bounded buffer like `firstRecords` so
+ * 100k matched rows avoid sorting the full set and skip Modified_Time parsing whenever a row's
+ * score already trails the current k-th cutoff.
+ */
+export function firstByRelevance(
+  records: readonly RecordData[],
+  scoreOf: (record: RecordData) => number,
+  modifiedTimeReadable: boolean,
+  count: number,
+): RecordData[] {
+  if (count <= 0) return [];
+  if (count > MAX_PICKED || records.length <= count * 4)
+    return sortByRelevance(records, scoreOf, modifiedTimeReadable).slice(0, count);
+  type Row = { record: RecordData; score: number; time: number | null };
+  const inOrder = (a: Row, b: Row) =>
+    b.score - a.score || compareRelevanceTie(a.record, a.time, b.record, b.time);
+  let kept: Row[] = [];
+  let last: Row | undefined;
+  for (const record of records) {
+    const score = scoreOf(record);
+    if (last && score < last.score) continue;
+    const time = modifiedTimestamp(record, modifiedTimeReadable);
+    if (
+      last &&
+      score === last.score &&
+      compareRelevanceTie(record, time, last.record, last.time) >= 0
+    )
+      continue;
+    if (kept.push({ record, score, time }) < count * 2) continue;
+    kept = kept.sort(inOrder).slice(0, count);
+    last = kept[count - 1];
+  }
+  return kept
+    .sort(inOrder)
+    .slice(0, count)
+    .map(({ record }) => record);
+}

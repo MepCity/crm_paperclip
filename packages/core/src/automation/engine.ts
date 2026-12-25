@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
+import type { TaskNoticeSubject } from "../activity-automation/task-notices";
 import { isUuid, rowsOf } from "../approvals/shared";
 import { moduleInstalled } from "../apps";
 import type { CircuitStarter } from "../circuits/service";
@@ -46,6 +47,7 @@ import { sendWebhook, type WebhookSender } from "./webhook";
 
 export interface AutomationEngineOptions {
   records: RuleRecordsFactory;
+  taskNoticeSubject?: TaskNoticeSubject;
   /** Where scheduled actions and date rules wait; the application shares one with all its work. */
   jobQueue?: JobQueue;
   webhook?: WebhookSender;
@@ -969,6 +971,7 @@ export class AutomationEngine {
               webhook: this.options.webhook ?? sendWebhook,
               functions: this.options.functions,
               circuits: this.options.circuits,
+              taskNoticeSubject: this.options.taskNoticeSubject,
               beforeSend: () => {
                 step.state = "started";
                 return save();

@@ -1,4 +1,4 @@
-import { getOrganizationTimeZone, memberContext, type OrgContext } from "@crm/core";
+import { getOrganizationTimeZone, memberContext, type OrgContext, withOrg } from "@crm/core";
 import { performRecordAction } from "@crm/core/automation";
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { JobHandler } from "@crm/core/jobs";
@@ -14,6 +14,7 @@ import {
 } from "@crm/core/macros";
 import type { RecordData } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
+import { taskNoticeSubject } from "@/server/automation/task-notice-messages";
 import { sortOut } from "@/server/mass-mail/service";
 import { isRefusedMessage, openTemplateWriter } from "@/server/mass-mail/writer";
 import { isOpen, type MacroPlan, macros, planMacro } from "./service";
@@ -155,14 +156,16 @@ async function perform(
   index: number,
   action: MacroRecordAction,
 ): Promise<MacroResult> {
-  const { reason } = await performRecordAction(ctx, action, {
+  const { reason, also } = await performRecordAction(ctx, action, {
     module: run.module,
     record,
     records,
     key: `macro:${run.id}:${position}:${index}`,
     timeZone,
+    taskNoticeSubject,
     now: new Date(),
   });
+  if (also) await withOrg(ctx, also);
   return reason === "already_set" ? { state: "done", reason } : { state: "done" };
 }
 
@@ -183,7 +186,8 @@ async function runOnRecord(bench: Bench, row: MacroRunRecord): Promise<boolean> 
   const results: Results = {};
   let record = recordId ? await visible(records, run.module, recordId) : null;
   const updates: { index: number; action: MacroRecordAction }[] = [];
-  const tasks: { index: number; action: MacroRecordAction }[] = [];
+  const tasks: { index: number; action: Extract<MacroRecordAction, { kind: "create_task" }> }[] =
+    [];
   for (const [index, action] of run.actions.entries()) {
     if (row.results[index]) continue;
     const problem = record ? plan.problems[index] : "not_visible";
@@ -203,7 +207,15 @@ async function runOnRecord(bench: Bench, row: MacroRunRecord): Promise<boolean> 
     for (const { index, action } of tasks) {
       const about = record;
       if (!about) results[index] = refused("not_visible");
-      else
+      else if (action.notifyAssignee) {
+        // Creation commits before the notice. Both operations are safe to replay by task.
+        try {
+          results[index] = await perform(bench, position, about, index, action);
+        } catch (error) {
+          if (!isAppError(error)) throw error;
+          results[index] = refused(macroRefusal(error));
+        }
+      } else
         results[index] = await once(records, [`macro:${run.id}:${position}:${index}`], () =>
           perform(bench, position, about, index, action),
         );

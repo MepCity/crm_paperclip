@@ -23,11 +23,12 @@ import {
   exportRows,
   SHOWN_EXPORT_ROWS,
 } from "./present";
-import { type ReportItemActions, reportErrorKey } from "./report-actions";
+import { checkedReportExport, type ReportItemActions, reportErrorKey } from "./report-actions";
 import { ReportChartCard, ReportChartDialog } from "./report-chart";
+import { countToShow, showsJoinedRows } from "./report-count";
 import { useReportFields } from "./report-fields";
 import { ReportFilter } from "./report-filter";
-import { reportPath, reportTitle } from "./report-paths";
+import { reportPath, reportQuarterPath, reportTitle } from "./report-paths";
 import { ReportScheduleDialog } from "./report-schedule-dialog";
 import { ReportTable, useReportPresenter } from "./report-table";
 import { relativeUpdate } from "./updated";
@@ -126,23 +127,30 @@ export function ReportResultScreen({
     ).then((done) => done && setCharting(null));
   const save = (fileFormat: ExportFormat, layout: ExportLayout) =>
     perform(
-      () => actions.export(item.id, filter),
+      async () => checkedReportExport(await actions.export(item.id, filter)),
       (value) => {
+        const chained = value.primaryCount !== undefined;
         // A matrix holds figures, not records.
         if (layout === "shown" && !value.matrix && value.rowCount > SHOWN_EXPORT_ROWS) {
           const count = formatNumber(SHOWN_EXPORT_ROWS, format);
-          setMessage({ error: true, text: t("reports.exportTooLarge", { count }) });
+          setMessage({
+            error: true,
+            text: t(chained ? "reports.joinedExportTooLarge" : "reports.exportTooLarge", { count }),
+          });
           return;
         }
         const words = {
-          recordCount: t(value.relations.length ? "reports.rowCount" : "reports.recordCount"),
+          recordCount: t(showsJoinedRows(value) ? "reports.rowCount" : "reports.recordCount"),
           subtotal: t("reports.subtotal"),
           total: t("reports.grandTotal"),
         };
         download(exportFile(name, fileFormat, exportRows(value, presenter, layout, words), format));
         if (value.rows.length < value.rowCount) {
           const count = formatNumber(value.rows.length, format);
-          setMessage({ error: false, text: t("reports.exportCut", { count }) });
+          setMessage({
+            error: false,
+            text: t(chained ? "reports.joinedExportCut" : "reports.exportCut", { count }),
+          });
         }
       },
     );
@@ -265,8 +273,8 @@ export function ReportResultScreen({
           />
         )}
         <p>
-          {t(result.relations.length ? "reports.rows" : "reports.records", {
-            count: formatNumber(result.rowCount, format),
+          {t(showsJoinedRows(result) ? "reports.rows" : "reports.records", {
+            count: formatNumber(countToShow(result), format),
           })}
         </p>
         {result.aggregates.map((aggregate, index) => (
@@ -314,6 +322,12 @@ export function ReportResultScreen({
           result={result}
           canEdit={item.canChart}
           busy={busy}
+          link={
+            result.chart.drawing?.grouping.unit === "calendar_quarter" &&
+            !result.chart.drawing.grouping.field.masked
+              ? ({ group }) => reportQuarterPath(orgSlug, item.id, group ?? null, filter)
+              : null
+          }
           onEdit={openChart}
           onRemove={() => {
             setMessage(null);

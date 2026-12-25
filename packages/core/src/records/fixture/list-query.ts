@@ -14,7 +14,13 @@ import {
 import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD, isSystemFieldId } from "../currencies";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { isRestrictedId } from "../restricted";
-import { firstRecords, isCriteriaToken, type NameKey, sortRecords } from "./query";
+import {
+  firstByRelevance,
+  firstRecords,
+  isCriteriaToken,
+  type NameKey,
+  sortRecords,
+} from "./query";
 import type { FixtureReferenceModule } from "./references";
 import { indexedRows } from "./versioned-map";
 
@@ -452,6 +458,19 @@ export class FoundRecords {
       const own = parts ? (record as SortedPart).stored : record;
       return this.read?.(own) ?? own;
     });
+  }
+
+  /** One page ordered by relevance score desc, Modified_Time desc, id desc; reads only the page. */
+  pageByRelevance(
+    scoreOf: (record: RecordData) => number,
+    modifiedTimeReadable: boolean,
+    { page, perPage }: Pick<ListQuery, "page" | "perPage">,
+  ): RecordData[] {
+    const [start, end] = [(page - 1) * perPage, page * perPage];
+    const source = this.shown ?? this.rows;
+    const records = firstByRelevance(source, scoreOf, modifiedTimeReadable, end).slice(start);
+    if (this.shown) return records;
+    return records.map((record) => this.read?.(record) ?? record);
   }
 }
 

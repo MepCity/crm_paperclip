@@ -7,6 +7,17 @@ export function reportPath(orgSlug: string, id?: string) {
   return id ? `${root}/${encodeURIComponent(id)}` : root;
 }
 
+export function reportQuarterPath(
+  orgSlug: string,
+  id: string,
+  key: string | null,
+  filter: Criteria | null,
+) {
+  const params = new URLSearchParams(key === null ? { empty: "1" } : { quarter: key });
+  if (filter) params.set("filter", JSON.stringify(filter));
+  return `${reportPath(orgSlug, id)}/records?${params}`;
+}
+
 /** Ready-made reports are named in the interface language; saved ones keep their own name. */
 export const reportTitle = (
   item: Pick<ReportListItem, "id" | "name" | "ready">,
@@ -49,3 +60,5 @@ export function storedTexts<T extends { name: string; description: string }>(
 /** The folder of a listed report as it is stored. */
 export const storedFolder = (item: Pick<ReportListItem, "folder" | "systemFolder">) =>
   item.systemFolder ? systemFolderKey(item.systemFolder) : item.folder;
+
+import type { Criteria } from "@crm/core/records";
