@@ -298,7 +298,11 @@ function useCategoryPicker(
   };
 }
 
-export function ColumnsPanel({ state, onClose }: PanelProps) {
+export function ColumnsPanel({
+  state,
+  onClose,
+  joinedPart = false,
+}: PanelProps & { joinedPart?: boolean }) {
   const t = useUiTranslations();
   const [columns, setColumns] = useState(state.draft.columns);
   const chosen = new Set(columns);
@@ -314,9 +318,12 @@ export function ColumnsPanel({ state, onClose }: PanelProps) {
       sources={state.sources}
       labelOf={state.labelOf}
       hint={full ? t("reports.builder.atMost", { count: MAX_COLUMNS }) : undefined}
-      action={categories.action}
-      reportColumns={categories.shown}
-      changed={(columns !== state.draft.columns || categories.changed) && columns.length > 0}
+      action={joinedPart ? undefined : categories.action}
+      reportColumns={joinedPart ? undefined : categories.shown}
+      changed={
+        (columns !== state.draft.columns || categories.changed) &&
+        (joinedPart || columns.length > 0)
+      }
       onClear={columns.length ? () => setColumns([]) : null}
       onDone={() => {
         state.update({ ...categories.patch, columns });
@@ -359,12 +366,17 @@ export function GroupsPanel({
   axis,
   accepts,
   onClose,
-}: PanelProps & { axis: "row" | "column"; accepts: (field: FieldDefinition) => boolean }) {
+  shared = false,
+}: PanelProps & {
+  shared?: boolean;
+  axis: "row" | "column";
+  accepts: (field: FieldDefinition) => boolean;
+}) {
   const t = useUiTranslations();
   const before = useMemo(() => levelsOf(state.draft.grouping, axis), [state.draft.grouping, axis]);
   const [levels, setLevels] = useState(before);
   const other = levelsOf(state.draft.grouping, axis === "row" ? "column" : "row");
-  const limit = axis === "row" ? MAX_REPORT_GROUPS : MAX_REPORT_COLUMN_GROUPS;
+  const limit = shared ? 1 : axis === "row" ? MAX_REPORT_GROUPS : MAX_REPORT_COLUMN_GROUPS;
   const full = levels.length >= limit;
   const categories = useCategoryPicker(
     state,
@@ -385,10 +397,10 @@ export function GroupsPanel({
       accepts={accepts}
       labelOf={state.labelOf}
       hint={t("reports.builder.atMost", { count: limit })}
-      action={categories.action}
-      reportColumns={categories.shown}
-      changed={levels !== before || categories.changed}
-      onClear={levels.length ? () => setLevels([]) : null}
+      action={shared ? undefined : categories.action}
+      reportColumns={shared ? undefined : categories.shown}
+      changed={(levels !== before || categories.changed) && (!shared || levels.length === 1)}
+      onClear={!shared && levels.length ? () => setLevels([]) : null}
       onDone={() => {
         state.update({
           ...categories.patch,
@@ -407,11 +419,13 @@ export function GroupsPanel({
               label={name}
               isSelected={level !== undefined}
               // A field groups the rows or the columns, never both.
-              isDisabled={!level && (full || other.some((item) => item.field === field.apiName))}
+              isDisabled={
+                !level && ((full && !shared) || other.some((item) => item.field === field.apiName))
+              }
               onChange={(checked) =>
                 setLevels(
                   checked
-                    ? [...levels, levelOn(field, axis)]
+                    ? [...(shared ? [] : levels), levelOn(field, axis)]
                     : levels.filter((item) => item !== level),
                 )
               }

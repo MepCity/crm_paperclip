@@ -129,7 +129,7 @@ export function ReportResultScreen({
     perform(
       async () => checkedReportExport(await actions.export(item.id, filter)),
       (value) => {
-        const chained = value.primaryCount !== undefined;
+        const chained = value.primaryCount !== undefined || Boolean(value.joined);
         // A matrix holds figures, not records.
         if (layout === "shown" && !value.matrix && value.rowCount > SHOWN_EXPORT_ROWS) {
           const count = formatNumber(SHOWN_EXPORT_ROWS, format);
@@ -140,13 +140,16 @@ export function ReportResultScreen({
           return;
         }
         const words = {
-          recordCount: t(showsJoinedRows(value) ? "reports.rowCount" : "reports.recordCount"),
+          recordCount: t(
+            value.joined || showsJoinedRows(value) ? "reports.rowCount" : "reports.recordCount",
+          ),
           subtotal: t("reports.subtotal"),
           total: t("reports.grandTotal"),
         };
         download(exportFile(name, fileFormat, exportRows(value, presenter, layout, words), format));
-        if (value.rows.length < value.rowCount) {
-          const count = formatNumber(value.rows.length, format);
+        const shown = value.joined?.detailCount ?? value.rows.length;
+        if (shown < value.rowCount) {
+          const count = formatNumber(shown, format);
           setMessage({
             error: false,
             text: t(chained ? "reports.joinedExportCut" : "reports.exportCut", { count }),
@@ -263,7 +266,7 @@ export function ReportResultScreen({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-3 py-3">
-        {!result.fixed && (
+        {!result.fixed && !result.joined && (
           <ReportFilter
             module={result.module}
             fields={fields}
@@ -273,9 +276,16 @@ export function ReportResultScreen({
           />
         )}
         <p>
-          {t(result.relations.length ? "modules.definitionWrites.total" : "reports.records", {
-            count: formatNumber(reportRowCount(result), format),
-          })}
+          {t(
+            result.joined
+              ? "reports.rows"
+              : result.relations.length
+                ? "modules.definitionWrites.total"
+                : "reports.records",
+            {
+              count: formatNumber(reportRowCount(result), format),
+            },
+          )}
         </p>
         {result.aggregates.map((aggregate, index) => (
           <p key={`${aggregate.function} ${aggregate.field.apiName}`}>
@@ -301,12 +311,12 @@ export function ReportResultScreen({
             {t(`recordUi.masking.${uncovered ? "hideReport" : "showReport"}`)}
           </Button>
         )}
-        {item.canChart && !result.chart && (
+        {item.canChart && !result.joined && !result.chart && (
           <Button variant="secondary" isDisabled={busy} onPress={openChart}>
             <Icons.barChart className="size-4" aria-hidden /> {t("reports.chart.create")}
           </Button>
         )}
-        {result.groups.length > 0 && !result.matrix && (
+        {(result.groups.length > 0 || Boolean(result.joined?.groups.length)) && !result.matrix && (
           <button
             type="button"
             aria-pressed={details}

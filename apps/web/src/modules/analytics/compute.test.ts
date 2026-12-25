@@ -293,6 +293,19 @@ describe("dashboard numbers", () => {
     expect(await run(kpi)).toMatchObject({ state: "unavailable", reason: "reportMissing" });
     const moved = async () => ({ module: "Leads", criteria: null });
     expect(await run(kpi, { report: moved })).toMatchObject({ reason: "reportMissing" });
+    const part = {
+      ...(await report()),
+      name: "Pipeline",
+      columns: ["Amount"],
+      aggregates: [],
+      sort: null,
+    };
+    const joined = async () => ({
+      module: "Deals",
+      criteria: null,
+      joined: [part, { ...part, name: "Comparison" }],
+    });
+    expect(await run(kpi, { report: joined })).toMatchObject({ reason: "reportMissing" });
   });
 
   it("never answers with fields or modules the viewer may not see", async () => {

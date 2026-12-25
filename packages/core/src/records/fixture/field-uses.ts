@@ -262,9 +262,16 @@ async function tableUses(
   for (const row of reports) {
     const report = { ...row, ...unpackReportColumns(row.columns) };
     if (values) {
-      const relations = (report.related ?? []) as readonly ReportRelation[];
-      const sources = new Map(relations.map((item) => [relationKey(item), item.module]));
-      if (mentions([report.criteria, chartOf.get(report.id)], report.module, sources))
+      const filters = report.joined ?? [report];
+      const usesValue = filters.some((part) => {
+        const relations = (part.related ?? []) as readonly ReportRelation[];
+        const sources = new Map(relations.map((item) => [relationKey(item), item.module]));
+        return mentions(part.criteria, part.module, sources);
+      });
+      const chartSources = new Map(
+        (report.related ?? []).map((item) => [relationKey(item), item.module]),
+      );
+      if (usesValue || mentions(chartOf.get(report.id), report.module, chartSources))
         uses.push({ kind: "report", name: report.name, owners: reportModules(report) });
       continue;
     }

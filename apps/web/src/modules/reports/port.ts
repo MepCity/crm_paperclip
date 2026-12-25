@@ -34,6 +34,7 @@ export interface ReportListItem {
   canClone: boolean;
   /** Create, change or remove the chart. */
   canChart: boolean;
+  joined?: boolean;
   /** A ready-made report the list leaves out unless somebody marked it. */
   offList?: boolean;
   /** Has a schedule (the "Scheduled" folder). */
@@ -141,12 +142,27 @@ export interface ReportChartResult {
 }
 
 /** Values, not text: the screen and the exports format them for the person's own settings. */
+export interface JoinedReportResult {
+  parts: readonly (ReportResult | null)[];
+  groups: readonly JoinedReportGroup[];
+  detailCount: number;
+}
+
+export interface JoinedReportGroup {
+  key: string | null;
+  value: FieldValue;
+  parts: readonly (ReportGroupNode | null)[];
+  count: number;
+  shown: number;
+}
+
 export interface ReportResult extends Pick<ReportInput, "name" | "description" | "module"> {
   id: string;
   relations: readonly ReportRelationInfo[];
   systemReport: boolean;
   /** Not read from the records of `module`: nothing to filter, and a row is no record. */
   fixed?: boolean;
+  joined?: JoinedReportResult;
   columns: readonly ReportColumn[];
   grouping: readonly ReportGrouping[];
   aggregates: readonly (Omit<ReportAggregate, "field"> & { field: FieldDefinition })[];

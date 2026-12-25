@@ -11,7 +11,7 @@ import {
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
-import type { ReportGrouping, ReportGroupNode } from "./port";
+import type { JoinedReportGroup, ReportGrouping, ReportGroupNode, ReportResult } from "./port";
 
 export interface EngineInput {
   records: readonly RecordData[];
@@ -334,4 +334,96 @@ export function computeReport(input: EngineInput): {
     totals: summarize(entries),
     ...(input.distinctPrimary ? { primaryCount: primaryCount(entries) } : {}),
   };
+}
+
+/** Merge the shared keys while keeping each report's independently computed counts and summaries. */
+export function alignReportGroups(
+  parts: readonly (ReportResult | null)[],
+  grouping: ReportGrouping | undefined,
+  direction: "asc" | "desc",
+  limit: number,
+  coveredGroups: readonly (readonly ReportGroupNode[] | undefined)[],
+) {
+  const groups = new Map<
+    string | null,
+    {
+      order: Pick<ReportGroupNode, "key" | "value">;
+      covered: boolean;
+      group: JoinedReportGroup;
+    }
+  >();
+  for (const [index, part] of parts.entries()) {
+    if (!part?.rowCount) continue;
+    const nodes = part.groups.length
+      ? part.groups
+      : [
+          {
+            key: null,
+            value: null,
+            start: 0,
+            count: part.rowCount,
+            aggregates: part.totals,
+            groups: [],
+          },
+        ];
+    for (const [position, node] of nodes.entries()) {
+      // Align by the original key. Only the public node goes into the result.
+      const original = coveredGroups[index]?.[position];
+      const order = original ?? node;
+      const found = groups.get(order.key)?.group;
+      const slots = [...(found?.parts ?? parts.map(() => null))];
+      slots[index] = node;
+      groups.set(order.key, {
+        order,
+        covered: Boolean(original && order.key !== null),
+        group: {
+          key: node.key,
+          value: node.value,
+          parts: slots,
+          count: Math.max(found?.count ?? 0, node.count),
+          shown: 0,
+        },
+      });
+    }
+  }
+  const ordered = [...groups.values()];
+  if (grouping) {
+    const owners = parts.find((part) => part)?.ownerNames ?? {};
+    ordered.sort(({ order: a }, { order: b }) => {
+      if (a.key === null) return 1;
+      if (b.key === null) return -1;
+      const keys = a.key < b.key ? -1 : 1;
+      const order = grouping.unit
+        ? keys
+        : compare(grouping.field, a.value, b.value, owners) || keys;
+      return direction === "asc" ? order : -order;
+    });
+  }
+  let detailCount = 0;
+  const result = ordered.map(({ group, covered }, index) => {
+    const available = Math.max(
+      ...group.parts.map((node, index) =>
+        node ? Math.max(0, Math.min(node.count, (parts[index]?.rows.length ?? 0) - node.start)) : 0,
+      ),
+    );
+    const shown = Math.min(available, limit - detailCount);
+    detailCount += shown;
+    return { ...group, shown, key: covered ? `masked:${index}` : group.key };
+  });
+  return {
+    groups: result,
+    detailCount,
+    rowCount: result.reduce((count, group) => count + group.count, 0),
+  };
+}
+
+/** Missing rows occupy blank cells in their own report band. */
+export function joinedDetailRow(
+  group: JoinedReportGroup,
+  parts: readonly (ReportResult | null)[],
+  offset: number,
+) {
+  return group.parts.map((node, index) =>
+    node && offset < node.count ? (parts[index]?.rows[node.start + offset] ?? null) : null,
+  );
 }

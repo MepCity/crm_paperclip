@@ -1,4 +1,25 @@
 {
+  "joined": {
+    "title": "Birleşik Rapor",
+    "prompt": "Birden fazla raporu birlikte görüntülemek ister misiniz?",
+    "create": "Birleşik Rapor Oluştur",
+    "description": "Bir Birleşik Rapor oluşturarak bir defada birden fazla rapor görüntüleyin.",
+    "slot": "Rapor {count}",
+    "placeholder": "--Rapor Seç--",
+    "add": "Rapor Ekle",
+    "limit": "En fazla 3 rapor ekleyebilirsiniz",
+    "categoryNote": "Not: Birleştirilmiş raporda kategori sütunları desteklenmiyor. Bu sütunlar görüntülenemez.",
+    "edit": "Birleşik Raporu Düzenle",
+    "change": "Değiştir",
+    "untitled": "Başlıksız Birleşik Rapor",
+    "partHeading": "Rapor {count} / {name}",
+    "rename": "Raporu {count} Yeniden Adlandır",
+    "partName": "Rapor Adı",
+    "move": "Rapor {count} konumunu değiştir",
+    "remove": "Rapor {count} kaldır",
+    "protectedFilter": "Bu filtre düzenleyemediğiniz alanları kullanıyor.",
+    "band": "Rapor {count} - {name}"
+  },
   "folders": {
     "outreach": "E-posta Raporları",
     "meeting": "Toplantı Raporları",

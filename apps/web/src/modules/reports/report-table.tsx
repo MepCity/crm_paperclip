@@ -13,8 +13,9 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { JoinedReportTable } from "./joined-report-table";
 import type { ReportResult } from "./port";
-import { createReportPresenter, matrixLayout, reportLines } from "./present";
+import { createReportPresenter, matrixLayout, reportLines, tableColumns } from "./present";
 import { countToShow, reportRowCount } from "./report-count";
 import { MatrixTable } from "./report-matrix";
 
@@ -26,30 +27,6 @@ export function useReportPresenter(result: ReportResult) {
     () => createReportPresenter(result, t, display, format),
     [result, t, display, format],
   );
-}
-
-/**
- * Summaries stand below the column they add up. A summary of a field that is no column gets an
- * column of its own.
- */
-function tableColumns(result: ReportResult) {
-  const { columns } = result;
-  const shown = new Set(columns.map((column) => column.field?.apiName));
-  const missing = new Map(
-    result.aggregates
-      .filter((item) => !shown.has(item.field.apiName))
-      .map(({ field }) => [field.apiName, field]),
-  );
-  const extra = [...missing.values()].map((field) => ({ label: field.apiName, field }));
-  return {
-    columns,
-    extra,
-    summariesAt: [...columns, ...extra].map((column) =>
-      result.aggregates.flatMap((item, index) =>
-        item.field.apiName === column.field?.apiName ? [index] : [],
-      ),
-    ),
-  };
 }
 
 function SortMenu({
@@ -88,18 +65,7 @@ function SortMenu({
   );
 }
 
-/** Notes, groups with their summaries, rows and the grand total of one result. */
-export function ReportTable({
-  result,
-  details = true,
-  subtotals = true,
-  grandTotal = true,
-  wrap = true,
-  sort,
-  onSort,
-  rowHref,
-  countPrimary = false,
-}: {
+type ReportTableProps = {
   result: ReportResult;
   details?: boolean;
   subtotals?: boolean;
@@ -114,7 +80,25 @@ export function ReportTable({
   rowHref?: (id: string) => string;
   /** Dashboard record views keep the count of the component they came from. */
   countPrimary?: boolean;
-}) {
+};
+
+/** Notes, groups with their summaries, rows and the grand total of one result. */
+export function ReportTable(props: ReportTableProps) {
+  if (props.result.joined) return <JoinedReportTable {...props} joined={props.result.joined} />;
+  return <SingleReportTable {...props} />;
+}
+
+function SingleReportTable({
+  result,
+  details = true,
+  subtotals = true,
+  grandTotal = true,
+  wrap = true,
+  sort,
+  onSort,
+  rowHref,
+  countPrimary = false,
+}: ReportTableProps) {
   const t = useUiTranslations();
   const format = useFormat();
   const presenter = useReportPresenter(result);

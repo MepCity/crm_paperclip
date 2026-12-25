@@ -7,7 +7,10 @@ import { jobQueue } from "@/server/automation/queue";
 /** The report schedules of every organization; runs go through the application's job queue. */
 export const reportSchedules = createReportScheduleStore({ jobQueue });
 
-/** False while the report is in the bin. An answer that cannot be read is an error, not a no. */
+/**
+ * A schedule belongs to its saved report, including a joined report as a whole.
+ * The current job records delivery status without executing a definition.
+ */
 export async function isReportOpen(ctx: OrgContext, reportId: string): Promise<boolean> {
   const found = await (await definitionPorts()).reports.get(ctx, reportId);
   // "unavailable" is what the definition store says when its database fails; the run waits then.

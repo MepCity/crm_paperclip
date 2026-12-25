@@ -42,7 +42,7 @@ import {
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { runActivitySummary } from "./activity-summary";
 import { amountOf, chartPoints, type PrimaryGroupCounter } from "./chart";
-import { computeReport, periodKey, summarizeReport } from "./engine";
+import { alignReportGroups, computeReport, periodKey, summarizeReport } from "./engine";
 import {
   flatRows,
   joinPart,
@@ -151,6 +151,21 @@ export async function executeReport(
   input: ReportInput & { id?: string },
   options: ReportRunOptions = {},
   readyMade?: Pick<ReadyMadeReport, "input" | "untracked" | "keep" | "mailOnly" | "activities">,
+): Promise<ReportResult> {
+  if (input.joined) {
+    if (readyMade || options.chart || options.chartGroup)
+      throw new ForbiddenError(undefined, "permission_denied");
+    return executeJoinedReport(service, input, options, input.joined);
+  }
+  return executeSingleReport(service, input, options, readyMade);
+}
+
+async function executeSingleReport(
+  service: ReportSource,
+  input: ReportInput & { id?: string },
+  options: ReportRunOptions,
+  readyMade?: Pick<ReadyMadeReport, "input" | "untracked" | "keep" | "mailOnly" | "activities">,
+  onCoveredGroups?: (groups: ReportResult["groups"]) => void,
 ): Promise<ReportResult> {
   if (reportModules(input).some((module) => options.canViewModule?.(module) === false))
     throw new ForbiddenError(undefined, "permission_denied");
@@ -543,6 +558,7 @@ export async function executeReport(
       };
     });
   const sideNames = new Map<string, Map<string | null, string>>();
+  if (covers(grouping[0]?.field)) onCoveredGroups?.(groups);
   const covered = [...columns, ...grouping].some(({ field }) => covers(field));
   const drawing =
     options.chart && !quarter && !notes.has("quickViewUnavailable") ? await draw() : null;
@@ -656,6 +672,74 @@ const folderOf = (folder: string) => {
   const systemFolder = systemFolderOf(folder);
   return { folder: systemFolder ? "" : folder, systemFolder };
 };
+async function executeJoinedReport(
+  service: ReportSource,
+  input: ReportInput & { id?: string },
+  options: ReportRunOptions,
+  joined: NonNullable<ReportInput["joined"]>,
+): Promise<ReportResult> {
+  if (options.canViewModule?.(input.module) === false)
+    throw new ForbiddenError(undefined, "permission_denied");
+  const limit = options.limit ?? (options.preview ? PREVIEW_ROWS : SCREEN_ROWS);
+  const coveredGroups: (ReportResult["groups"] | undefined)[] = [];
+  const parts = await Promise.all(
+    joined.map(async ({ sourceId: _, ...part }, index) => {
+      try {
+        return await executeSingleReport(
+          service,
+          {
+            ...part,
+            description: "",
+            folder: "",
+            grouping: input.grouping,
+          },
+          { ...options, limit },
+          undefined,
+          (groups) => {
+            coveredGroups[index] = groups;
+          },
+        );
+      } catch (error) {
+        if (!(error instanceof ForbiddenError)) throw error;
+        return null;
+      }
+    }),
+  );
+  const first = parts.find((part) => part !== null);
+  const grouping = first?.grouping ?? [];
+  const { groups, detailCount, rowCount } = alignReportGroups(
+    parts,
+    grouping[0],
+    input.grouping[0]?.direction ?? "asc",
+    limit,
+    coveredGroups,
+  );
+  return {
+    id: input.id ?? "",
+    name: input.name,
+    description: input.description,
+    module: input.module,
+    joined: { parts, groups, detailCount },
+    relations: [],
+    columns: [],
+    grouping,
+    aggregates: [],
+    rows: [],
+    rowCount,
+    groups: [],
+    totals: [],
+    chart: null,
+    systemReport: false,
+    currency: null,
+    notes: [...new Set(parts.flatMap((part) => part?.notes ?? []))],
+    ownerNames: first?.ownerNames ?? {},
+    timeZone: first?.timeZone ?? options.timeZone ?? DEFAULT_FORMAT.timeZone,
+    updatedAt: first?.updatedAt ?? (options.now?.() ?? new Date()).toISOString(),
+    covered: parts.some((part) => part?.covered),
+    preview: options.preview === true,
+  };
+}
+
 /** The list as one person sees it, with their favourites and last views. */
 export function listItems(
   saved: readonly ReportDefinition[],
@@ -669,7 +753,8 @@ export function listItems(
   /** Whether what a ready-made report needs is there. */
   has: (need: NonNullable<ReadyMadeReport["needs"]>) => boolean = () => false,
 ): ReportListItem[] {
-  const open = (report: ReportInput) => reportModules(report).every(canViewModule);
+  const open = (report: ReportInput) =>
+    report.joined ? canViewModule(report.module) : reportModules(report).every(canViewModule);
   const stateOf = new Map(states.map((state) => [state.reportId, state]));
   const personal = (id: string) => ({
     favorite: stateOf.get(id)?.favorite ?? false,
@@ -690,8 +775,12 @@ export function listItems(
     canManage: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
     canEdit: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
     canClone: viewer.canManage && !removed,
+    ...(definition.joined ? { joined: true } : {}),
     canChart:
-      !removed && viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
+      !definition.joined &&
+      !removed &&
+      viewer.canManage &&
+      (viewer.admin || definition.createdBy === viewer.userId),
   });
   const changes = new Map(changed.map((change) => [change.definition.readyId, change]));
   const manages = viewer.canManage && viewer.admin;

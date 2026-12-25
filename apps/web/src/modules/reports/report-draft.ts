@@ -92,11 +92,13 @@ export function useReportDraft(
   module: string,
   actions: ReportBuilderActions,
   initial: ReportInput | undefined,
+  joinedPart = false,
 ) {
   const display = useMetadataDisplayAdapter();
   const t = useUiTranslations();
   const { timeZone } = useFormat();
   const offered = useOffered();
+  const [recordNameField, setRecordNameField] = useState("id");
   const [ownFields, setOwnFields] = useState<readonly FieldDefinition[]>([]);
   const [options, setOptions] = useState<Record<string, readonly ReportRelationOption[]>>({});
   const [views, setViews] = useState<readonly { id: string; label: string }[]>([]);
@@ -140,11 +142,15 @@ export function useReportDraft(
     Promise.all([module, ...joined].map((name) => actions.fields(name)))
       .then((results) => {
         if (!active) return;
-        const wrong = results.find((result) => !result.ok);
+        const wrong = results.find(
+          (result, index) =>
+            !result.ok && (!joinedPart || index === 0 || result.error.code !== "forbidden"),
+        );
         if (wrong && !wrong.ok) return failed(wrong.error.code);
-        const [own, ...others] = results.flatMap((result) => (result.ok ? [result.value] : []));
+        const [own, ...others] = results.map((result) => (result.ok ? result.value : undefined));
         if (!own) return failed(FAILED);
         setOwnFields(own.fields);
+        setRecordNameField(own.recordNameField ?? "id");
         setOptions(
           Object.fromEntries(
             [module, ...joined].map((name, index) => [
@@ -173,7 +179,7 @@ export function useReportDraft(
     return () => {
       active = false;
     };
-  }, [actions, module, reload]);
+  }, [actions, module, reload, joinedPart]);
 
   function update(patch: Partial<ReportDraft>) {
     setError(null);
@@ -371,6 +377,7 @@ export function useReportDraft(
     error,
     retry: () => setReload((count) => count + 1),
     sources,
+    recordNameField,
     fields,
     categoryFields,
     categoryOptions,

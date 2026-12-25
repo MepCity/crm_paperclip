@@ -85,7 +85,7 @@ const relationShape = z
   })
   .strict();
 const folderShape = z.string().trim().max(100);
-const report = shell
+const singleReport = shell
   .extend({
     columns: z.array(text).min(1).max(100),
     categories: z.array(reportCategoryShape).max(MAX_REPORT_CATEGORY_COLUMNS).optional(),
@@ -120,6 +120,22 @@ const report = shell
       .optional(),
   })
   .strict();
+const part = singleReport
+  .omit({ description: true, folder: true, categories: true, grouping: true })
+  .extend({ columns: z.array(text).max(100), sourceId: text.optional() })
+  .strict();
+const joinedReport = singleReport
+  .omit({ categories: true, quickViewId: true, related: true })
+  .extend({
+    columns: z.tuple([]),
+    criteria: z.null(),
+    grouping: z.tuple([reportGroupShape]),
+    aggregates: z.tuple([]),
+    sort: z.null(),
+    joined: z.array(part).min(2).max(3),
+  })
+  .strict();
+const report = z.union([singleReport, joinedReport]);
 export const reportMeasureShape = z.union([
   z.object({ function: z.literal("count") }).strict(),
   z.object({ function: z.enum(NUMERIC_REPORT_AGGREGATES), field: text }).strict(),
@@ -180,8 +196,30 @@ export async function validateReportDefinition(
   customization: DefinitionDependencies["customization"],
   ctx: OrgContext,
   raw: unknown,
-) {
-  const { related = [], categories = [], ...input } = parse(report, raw);
+): Promise<ReportInput> {
+  const parsed = parse(report, raw) as ReportInput;
+  if (parsed.joined) {
+    const [shared] = parsed.grouping;
+    const sourceIds = parsed.joined.flatMap(({ sourceId }) => (sourceId ? [sourceId] : []));
+    if (!shared || isCategoryPath(shared.field) || new Set(sourceIds).size !== sourceIds.length)
+      reject("validation");
+    const { joined, ...input } = parsed;
+    await validateReportDefinition(customization, ctx, { ...input, columns: [shared.field] });
+    await Promise.all(
+      joined.map(({ sourceId: _, ...part }) => {
+        if (part.module !== input.module) reject("validation");
+        return validateReportDefinition(customization, ctx, {
+          ...part,
+          columns: part.columns.length ? part.columns : [shared.field],
+          description: "",
+          folder: "",
+          grouping: [],
+        });
+      }),
+    );
+    return parsed;
+  }
+  const { related = [], categories = [], ...input } = parsed;
   const closed = await customization.closedModules?.(ctx);
   const read = async (module: string) => {
     if (closed?.has(module)) reject("validation");
@@ -284,9 +322,10 @@ export async function validateReportDefinition(
 export async function validateReportChart(
   customization: DefinitionDependencies["customization"],
   ctx: OrgContext,
-  source: Pick<ReportInput, "module" | "related" | "categories">,
+  source: Pick<ReportInput, "module" | "related" | "categories" | "joined">,
   raw: unknown,
 ): Promise<ReportChart> {
+  if (source.joined) reject("validation");
   const chart = parse(chartShape, raw) as ReportChart;
   await validateReportDefinition(customization, ctx, {
     name: "chart",
@@ -445,6 +484,7 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
           return repo.updateReport(ctx, { ...known, folder }, known.revision);
         }
         const input = await validateReport(ctx, change.input);
+        if (input.joined) reject("validation");
         if (change.expectedRevision !== (known?.revision ?? 0)) reject("conflict");
         const saved = known
           ? await repo.updateReport(ctx, { ...input, id: known.id }, known.revision)

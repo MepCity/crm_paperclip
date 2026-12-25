@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FieldDefinition, FieldValue } from "../records/contract";
+import type { JoinedReportPart } from "./types";
 
 export const MAX_REPORT_CATEGORY_COLUMNS = 20;
 export const MAX_REPORT_CATEGORIES = 50;
@@ -123,21 +124,30 @@ export function categoryValue(column: ReportCategory): (value: FieldValue | unde
 }
 
 /** The columns JSON array also holds report-local column definitions, keyed by their paths. */
-type StoredColumns = readonly (string | { category: ReportCategory })[];
+type StoredColumns = readonly (
+  | string
+  | { category: ReportCategory }
+  | { joined: readonly JoinedReportPart[] }
+)[];
 export const packReportColumns = ({
   columns,
   categories,
+  joined,
 }: {
   columns: readonly string[];
   categories?: readonly ReportCategory[] | undefined;
-}): StoredColumns => [...columns, ...(categories ?? []).map((category) => ({ category }))];
+  joined?: readonly JoinedReportPart[] | undefined;
+}): StoredColumns =>
+  joined ? [{ joined }] : [...columns, ...(categories ?? []).map((category) => ({ category }))];
 
 export function unpackReportColumns(stored: StoredColumns) {
   const columns: string[] = [];
   const categories: ReportCategory[] = [];
+  let joined: readonly JoinedReportPart[] | undefined;
   for (const item of stored) {
     if (typeof item === "string") columns.push(item);
+    else if ("joined" in item) joined = item.joined;
     else categories.push(item.category);
   }
-  return { columns, ...(categories.length ? { categories } : {}) };
+  return { columns, ...(categories.length ? { categories } : {}), ...(joined ? { joined } : {}) };
 }

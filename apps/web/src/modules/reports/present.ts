@@ -21,6 +21,7 @@ import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { fiscalSpanLabel } from "@/lib/fiscal-labels";
 import { valueText } from "@/lib/records/value-text";
 import { metricOf } from "./activity-summary";
+import { joinedDetailRow } from "./engine";
 import type {
   ReportColumn,
   ReportGrouping,
@@ -30,6 +31,30 @@ import type {
   ReportRow,
 } from "./port";
 import { reportRowCount } from "./report-count";
+
+/**
+ * Summaries stand below the column they add up. A summary of a field that is no column gets an
+ * column of its own.
+ */
+export function tableColumns(result: ReportResult) {
+  const { columns } = result;
+  const shown = new Set(columns.map((column) => column.field?.apiName));
+  const missing = new Map(
+    result.aggregates
+      .filter((item) => !shown.has(item.field.apiName))
+      .map(({ field }) => [field.apiName, field]),
+  );
+  const extra = [...missing.values()].map((field) => ({ label: field.apiName, field }));
+  return {
+    columns,
+    extra,
+    summariesAt: [...columns, ...extra].map((column) =>
+      result.aggregates.flatMap((item, index) =>
+        item.field.apiName === column.field?.apiName ? [index] : [],
+      ),
+    ),
+  };
+}
 
 /** A group that begins on a line and covers `span` lines, its subtotal included. */
 export interface OpenGroup {
@@ -237,7 +262,7 @@ export const calendarQuarterLabel = (
     quarter: Math.ceil(Number(key.slice(5, 7)) / 3),
   });
 
-export function createReportPresenter(
+function reportPresenter(
   result: Pick<ReportResult, "module" | "ownerNames" | "currency"> &
     Partial<Pick<ReportResult, "relations">>,
   t: (key: MessageKey, values?: MessageValues) => string,
@@ -320,6 +345,8 @@ export function createReportPresenter(
   }
 
   const presenter = {
+    bandLabel: (name: string, count: number) =>
+      t("reports.joined.band", { name, count }).toLocaleUpperCase(display.language),
     fieldLabel,
     isRelated: (field: FieldDefinition) => locate(field).relation !== undefined,
     columnLabel: (column: ReportColumn) =>
@@ -357,12 +384,158 @@ export function createReportPresenter(
   };
   return presenter;
 }
+export function createReportPresenter(...args: Parameters<typeof reportPresenter>) {
+  const [, t, display, format] = args;
+  return {
+    ...reportPresenter(...args),
+    forPart: (part: ReportResult) => reportPresenter(part, t, display, format),
+  };
+}
 export type ReportPresenter = ReturnType<typeof createReportPresenter>;
+
+export function joinedBands(
+  parts: NonNullable<ReportResult["joined"]>["parts"],
+  presenter: ReportPresenter,
+) {
+  return parts.flatMap((part, index) => {
+    if (!part) return [];
+    const { columns, extra, summariesAt } = tableColumns(part);
+    return [
+      {
+        part,
+        index,
+        columns,
+        extra,
+        summariesAt,
+        columnKeys: [...columns, ...extra].map(({ field, label }) => field?.apiName ?? label),
+        presenter: presenter.forPart(part),
+        label: presenter.bandLabel(part.name, index + 1),
+      },
+    ];
+  });
+}
 
 export type ExportFormat = "xlsx" | "csv";
 /** `shown`: groups, subtotals and total like the screen. `details`: one plain line per record. */
 export type ExportLayout = "shown" | "details";
 export const SHOWN_EXPORT_ROWS = 2000;
+
+function typedReportCell(
+  result: ReportResult,
+  presenter: Pick<ReportPresenter, "cell">,
+  field: FieldDefinition | null,
+  value: FieldValue,
+  currency?: string | null,
+): XlsxCell {
+  if (!field || value === null || value === undefined || value === "") return null;
+  // As a bare number it would be taken for the currency of the column and added up with it.
+  if (currency && currency !== result.currency) return presenter.cell(field, value, currency);
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && field.dataType === "date") return { date: value };
+  if (typeof value === "string" && field.dataType === "datetime") {
+    if (isDay(value)) return { date: value };
+    const time = wallTime(value, result.timeZone);
+    return time ? { date: time } : value;
+  }
+  const text = presenter.cell(field, value);
+  return isReportNumber(field) && /^-?\d{1,15}$/.test(String(value)) ? Number(value) : text;
+}
+
+function joinedExportRows(
+  result: ReportResult,
+  joined: NonNullable<ReportResult["joined"]>,
+  presenter: ReportPresenter,
+  layout: ExportLayout,
+  words: { recordCount: string; subtotal: string; total: string },
+): XlsxRow[] {
+  const bands = joinedBands(joined.parts, presenter);
+  const grouping = result.grouping[0];
+  const headers: XlsxRow[] = [
+    {
+      bold: true,
+      cells: [
+        null,
+        ...bands.flatMap(({ label, columns, extra }) => [
+          label,
+          ...Array<null>(columns.length + extra.length).fill(null),
+        ]),
+      ],
+    },
+    {
+      bold: true,
+      cells: [
+        grouping ? presenter.groupingLabel(grouping) : null,
+        ...bands.flatMap((band) => [
+          ...[...band.columns, ...band.extra].map(band.presenter.columnLabel),
+          words.recordCount,
+        ]),
+      ],
+    },
+  ];
+  const totals = (group: (typeof joined.groups)[number] | null) =>
+    bands.flatMap((band): XlsxCell[] => {
+      const node = group?.parts[band.index];
+      const values = group ? (node?.aggregates ?? []) : band.part.totals;
+      return [
+        ...band.summariesAt.map((indexes): XlsxCell => {
+          if (indexes.length <= 1) return values[indexes[0] ?? -1] ?? null;
+          return (
+            indexes
+              .flatMap((index) => {
+                const item = band.part.aggregates[index];
+                const value = values[index];
+                return item && value != null
+                  ? [
+                      `${band.presenter.aggregateLabel(item)} ${band.presenter.aggregateValue(item, value)}`,
+                    ]
+                  : [];
+              })
+              .join("\n") || null
+          );
+        }),
+        group ? (node?.count ?? 0) : band.part.rowCount,
+      ];
+    });
+  const rows = [...headers];
+  for (const group of joined.groups) {
+    const label = grouping ? presenter.groupLabel(grouping, group) : null;
+    for (let index = 0; index < group.shown; index++) {
+      const detail = joinedDetailRow(group, joined.parts, index);
+      rows.push({
+        cells: [
+          layout === "details" || index === 0 ? label : null,
+          ...bands.flatMap((band): XlsxCell[] => {
+            const row = detail[band.index];
+            return [
+              ...band.columns.map(({ field }, col) =>
+                typedReportCell(
+                  band.part,
+                  band.presenter,
+                  field,
+                  row?.values[col] ?? null,
+                  row?.currencies?.[col],
+                ),
+              ),
+              ...band.extra.map(({ label }) => row?.uniqueRecords?.[label] ?? null),
+              null,
+            ];
+          }),
+        ],
+      });
+    }
+    if (layout === "shown")
+      rows.push({
+        bold: true,
+        cells: [
+          !group.shown && label ? `${label} — ${words.subtotal}` : words.subtotal,
+          ...totals(group),
+        ],
+      });
+  }
+  if (layout === "shown" && bands.length)
+    rows.push({ bold: true, cells: [words.total, ...totals(null)] });
+  return rows;
+}
 
 /** Typed cells of the file; CSV writes the same cells as text. */
 export function exportRows(
@@ -371,29 +544,18 @@ export function exportRows(
   layout: ExportLayout,
   words: { recordCount: string; subtotal: string; total: string },
 ): XlsxRow[] {
-  const typed = (
-    field: FieldDefinition | null,
-    value: FieldValue,
-    currency?: string | null,
-  ): XlsxCell => {
-    if (!field || value === null || value === undefined || value === "") return null;
-    // As a bare number it would be taken for the currency of the column and added up with it.
-    if (currency && currency !== result.currency) return presenter.cell(field, value, currency);
-    if (typeof value === "number") return value;
-    if (typeof value === "string" && field.dataType === "date") return { date: value };
-    if (typeof value === "string" && field.dataType === "datetime") {
-      if (isDay(value)) return { date: value };
-      const time = wallTime(value, result.timeZone);
-      return time ? { date: time } : value;
-    }
-    const text = presenter.cell(field, value);
-    return isReportNumber(field) && /^-?\d{1,15}$/.test(String(value)) ? Number(value) : text;
-  };
+  if (result.joined) return joinedExportRows(result, result.joined, presenter, layout, words);
   const columns = result.columns.map(presenter.columnLabel);
   const recordCounts = result.aggregates.filter(({ field }) => recordCountModule(field.apiName));
   const cells = (row: ReportRow) =>
     row.values.map((value, index) =>
-      typed(result.columns[index]?.field ?? null, value, row.currencies?.[index]),
+      typedReportCell(
+        result,
+        presenter,
+        result.columns[index]?.field ?? null,
+        value,
+        row.currencies?.[index],
+      ),
     );
   const countNames = recordCounts.map(presenter.aggregateLabel);
   const levels = result.grouping.map(presenter.groupingLabel);

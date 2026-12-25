@@ -443,7 +443,7 @@ export async function reportSources(ctx: OrgContext): Promise<ReportSourceOption
   const access = await dashboardAccess(ctx);
   if (!access.canUseReports) return [];
   return unwrap(await (await definitionPorts()).reports.list(ctx))
-    .filter((report) => reportModules(report).every(access.canViewModule))
+    .filter((report) => !report.joined && reportModules(report).every(access.canViewModule))
     .map(({ id, name, module }) => ({ id, name, module }))
     .sort((a, b) => compareText(a.name, b.name));
 }

@@ -14,6 +14,8 @@ import type { OrgContext } from "../tenancy/types";
 import { createDefinitionPorts } from "./service";
 import type { DefinitionDependencies, DefinitionMetadata } from "./types";
 
+export { openReportFilter, sealReportFilter } from "./report-filter-seal";
+
 type TenantDatabase = Awaited<ReturnType<typeof createTenantDatabase>>;
 let shared: Promise<TenantDatabase> | undefined;
 
