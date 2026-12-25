@@ -164,8 +164,10 @@ export async function runReportInput(
   ctx: OrgContext,
   input: ReportInput & { id?: string },
   limit?: number,
+  preview = false,
 ): Promise<ReportResult> {
-  return executeReport(getRecordService(ctx), input, await runOptions(ctx, limit));
+  const options = await runOptions(ctx, limit);
+  return executeReport(getRecordService(ctx), input, preview ? { ...options, preview } : options);
 }
 
 const inputOf = (stored: ReportInput): ReportInput => {

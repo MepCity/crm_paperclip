@@ -17,6 +17,8 @@ export const apiKeys = {
   module: (orgSlug: string, module: string) => [...root(orgSlug), "module", module] as const,
   moduleProjection: (orgSlug: string, module: string) =>
     [...apiKeys.module(orgSlug, module), "projection"] as const,
+  macros: (orgSlug: string, module: string) =>
+    [...apiKeys.module(orgSlug, module), "macros"] as const,
   views: (orgSlug: string, module: string) =>
     [...apiKeys.module(orgSlug, module), "views"] as const,
   view: (orgSlug: string, module: string, viewId: string) =>

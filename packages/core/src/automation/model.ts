@@ -150,6 +150,16 @@ export const actionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("create_task"),
     subject: text(255),
     dueInDays: z.number().int().min(-365).max(365).nullable(),
+    /** What `dueInDays` counts; days when absent. */
+    dueUnit: z.enum(["days", "months"]).optional(),
+    /** A reminder this many days before the due date, at a time of the organization. */
+    remind: z
+      .object({
+        daysBefore: z.number().int().min(0).max(365),
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+        by: z.enum(["POPUP", "EMAIL", "EMAILANDPOPUP"]),
+      })
+      .optional(),
     priority: z.string().max(120).nullable(),
     status: z.string().max(120).nullable(),
     /** Null gives the task to the record's owner. */

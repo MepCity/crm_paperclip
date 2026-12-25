@@ -92,6 +92,16 @@ export async function addOrganizationAddress(
   }
 }
 
+/** What a new report starts with: the columns of the module's usual list. */
+function firstColumns(
+  fields: readonly { apiName: string }[],
+  views: readonly { isDefault?: boolean; columns: readonly string[] }[],
+): string[] {
+  const known = new Set(fields.map(({ apiName }) => apiName));
+  const usual = views.find(({ isDefault }) => isDefault) ?? views[0];
+  return (usual?.columns ?? []).filter((name) => known.has(name));
+}
+
 /** Fields and people for the report builder. */
 export async function reportFields(orgSlug: string, module: string) {
   const ctx = await requireOrgContext(orgSlug);
@@ -110,8 +120,10 @@ export async function reportFields(orgSlug: string, module: string) {
     const { getRecordService } = await import("@/lib/records");
     const { listMembers } = await import("@crm/core");
     const { reportRelations } = await import("./reports");
-    const [metadata, members, relations] = await Promise.all([
-      getRecordService(ctx).getModule(module),
+    const service = getRecordService(ctx);
+    const [metadata, views, members, relations] = await Promise.all([
+      service.getModule(module),
+      service.listViews(module).catch(() => []),
       listMembers(ctx),
       reportRelations(ctx, module),
     ]);
@@ -119,6 +131,7 @@ export async function reportFields(orgSlug: string, module: string) {
       ok: true as const,
       value: {
         fields: metadata.fields,
+        columns: firstColumns(metadata.fields, views),
         relations,
         users: members.map((member) => ({ id: member.userId, name: member.name })),
       },
@@ -131,6 +144,8 @@ export async function reportFields(orgSlug: string, module: string) {
 export async function runReport(
   orgSlug: string,
   input: ReportInput,
+  /** The first rows only, for the preview beside the builder. */
+  preview = false,
 ): Promise<DefinitionResult<ReportResult>> {
   const ctx = await requireOrgContext(orgSlug);
   // The caller picks the module, so the profile must also view it (ADR 0017 §4.1, MEP-1516).
@@ -150,7 +165,10 @@ export async function runReport(
     const { validateReportDefinition } = await import("@crm/core/definitions");
     const { runReportInput } = await import("./reports");
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
-    return { ok: true as const, value: await runReportInput(ctx, validated) };
+    return {
+      ok: true as const,
+      value: await runReportInput(ctx, validated, undefined, preview === true),
+    };
   } catch (error) {
     return { ok: false, error: { code: definitionError(error) } };
   }

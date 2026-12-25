@@ -14,6 +14,9 @@ import {
   MenuGroup,
   MenuItem,
   MenuTrigger,
+  Submenu,
+  SubmenuRows,
+  SubmenuTrigger,
 } from "@/components/ui/menu";
 import { useUiLanguage } from "@/i18n/client-provider";
 import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
@@ -53,6 +56,8 @@ export interface RecordHeaderProps {
   );
   commands?: readonly RecordCommand[];
   menuGroups?: readonly RecordMenuGroup[];
+  /** The "…" menu opens: time to read what its submenus list. */
+  onMenuOpen?: () => void;
   moreLabel: string;
   previousLabel: string;
   nextLabel: string;
@@ -91,6 +96,7 @@ export function RecordHeader({
   back,
   commands = [],
   menuGroups = [],
+  onMenuOpen,
   moreLabel,
   previousLabel,
   nextLabel,
@@ -341,7 +347,7 @@ export function RecordHeader({
           );
         })}
         {groups.length > 0 && (
-          <MenuTrigger>
+          <MenuTrigger onOpenChange={(open) => open && onMenuOpen?.()}>
             <Button variant="recordSecondary" size="actions" aria-label={moreLabel}>
               <Icons.ellipsis aria-hidden className="h-4 w-4" />
             </Button>
@@ -354,21 +360,35 @@ export function RecordHeader({
                 <Fragment key={group.id}>
                   {index > 0 && <MenuDivider />}
                   <MenuGroup>
-                    {group.items.map((item) => (
-                      <MenuItem
-                        key={item.id}
-                        id={item.id}
-                        appearance="record"
-                        onAction={item.onAction}
-                        isDisabled={item.isDisabled}
-                        laterModule={item.laterModule}
-                        unavailableReason={item.unavailableReason}
-                      >
-                        <span className="block whitespace-nowrap" title={item.label}>
-                          {item.label}
-                        </span>
-                      </MenuItem>
-                    ))}
+                    {group.items.map((item) =>
+                      item.submenu ? (
+                        <SubmenuTrigger key={item.id}>
+                          <MenuItem id={item.id} appearance="record" textValue={item.label}>
+                            <span className="min-w-0 flex-1 whitespace-nowrap" title={item.label}>
+                              {item.label}
+                            </span>
+                            <Icons.chevronRight aria-hidden className="h-3 w-3 shrink-0" />
+                          </MenuItem>
+                          <Submenu ariaLabel={item.label} placement="left top">
+                            <SubmenuRows rows={item.submenu} />
+                          </Submenu>
+                        </SubmenuTrigger>
+                      ) : (
+                        <MenuItem
+                          key={item.id}
+                          id={item.id}
+                          appearance="record"
+                          onAction={item.onAction}
+                          isDisabled={item.isDisabled}
+                          laterModule={item.laterModule}
+                          unavailableReason={item.unavailableReason}
+                        >
+                          <span className="block whitespace-nowrap" title={item.label}>
+                            {item.label}
+                          </span>
+                        </MenuItem>
+                      ),
+                    )}
                   </MenuGroup>
                 </Fragment>
               ))}

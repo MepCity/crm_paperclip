@@ -17,6 +17,8 @@ export interface ReportBuilderActions {
     DefinitionResult<{
       fields: readonly FieldDefinition[];
       users: readonly ValueUser[];
+      /** The columns a new report over it starts with. */
+      columns: readonly string[];
       /** Modules a report over this one can add. */
       relations: readonly ReportRelationOption[];
     }>
@@ -25,7 +27,8 @@ export interface ReportBuilderActions {
     input: ReportInput,
     options: { idempotencyKey: string } | { id: string; expectedRevision: number },
   ): Promise<DefinitionResult<ReportDefinition>>;
-  run(input: ReportInput): Promise<DefinitionResult<ReportResult>>;
+  /** With `preview` the first rows only, everything else counted over them. */
+  run(input: ReportInput, preview?: boolean): Promise<DefinitionResult<ReportResult>>;
 }
 
 /** What the list and the report itself can do with a stored report. */

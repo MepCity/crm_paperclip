@@ -130,6 +130,11 @@
     }
   },
   "fields": {
+    "Deal": "Satış Fırsatı",
+    "Contact": "Kişi",
+    "Campaign": "Kampanya",
+    "Lead": "Müşteri Adayı",
+    "Role_Name": "Rol Adı",
     "Record_Image": "Müşteri Adayı Resmi",
     "Lead_Image": "Müşteri Adayı Resmi",
     "Owner": "Kayıt Sahibi",

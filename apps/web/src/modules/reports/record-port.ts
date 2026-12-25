@@ -31,12 +31,20 @@ import { DEFAULT_FORMAT } from "@/lib/locale";
 import { runActivitySummary } from "./activity-summary";
 import { amountOf, chartPoints } from "./chart";
 import { computeReport } from "./engine";
-import { flatRows, joinPart, readJoinedRows, repeatsNumbers, withPlainDays } from "./join";
+import {
+  flatRows,
+  joinPart,
+  readJoinedRows,
+  repeatsNumbers,
+  splitCriteria,
+  withPlainDays,
+} from "./join";
 import type {
   MeasureInfo,
   ReportChartResult,
   ReportColumn,
   ReportListItem,
+  ReportMatrix,
   ReportNote,
   ReportResult,
 } from "./port";
@@ -53,6 +61,10 @@ import {
 /** Rows sent to the screen. Counts, groups and totals always cover every record. */
 export const SCREEN_ROWS = 2000;
 export const EXPORT_ROWS = 50_000;
+/** Rows of the preview beside the builder. */
+export const PREVIEW_ROWS = 20;
+/** Groups a matrix shows side by side. */
+export const MAX_MATRIX_COLUMNS = 200;
 
 export interface ReportRunOptions {
   now?: () => Date;
@@ -61,6 +73,8 @@ export interface ReportRunOptions {
   fiscalYear?: FiscalYearSettings | undefined;
   ownerNames?: ReadonlyMap<string, string>;
   limit?: number;
+  /** The first rows only, everything else counted over them. */
+  preview?: boolean;
   chart?: ReportChart | null;
   /** Who asks, for conditions on "the current user" of a related record. */
   userId?: string;
@@ -73,6 +87,8 @@ export interface ReportRunOptions {
 /** What a report needs from the record service. */
 export type ReportSource = Pick<RecordService, "getModule" | "getHomeCurrency"> & RecordReader;
 
+const countLeaves = (nodes: ReportResult["groups"]): number =>
+  nodes.reduce((sum, node) => sum + (node.groups.length ? countLeaves(node.groups) : 1), 0);
 const present = <T>(value: T | null | undefined): value is T =>
   value !== null && value !== undefined;
 
@@ -138,7 +154,15 @@ export async function executeReport(
   const grouping = input.grouping.flatMap((group) => {
     const field = use(group.field);
     return field
-      ? [{ field, unit: group.unit ?? null, direction: group.direction, by: group.by }]
+      ? [
+          {
+            field,
+            unit: group.unit ?? null,
+            direction: group.direction,
+            by: group.by,
+            axis: group.axis,
+          },
+        ]
       : [];
   });
   const aggregates = input.aggregates.flatMap((item) => {
@@ -201,6 +225,15 @@ export async function executeReport(
   const keep = readyMade?.keep;
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
+  // Rows a condition or a missing partner may drop, or an order may move, are only known to the end.
+  const { rows: rowConditions } = splitCriteria(input.criteria);
+  const first =
+    options.preview &&
+    !sortField &&
+    !rowConditions.length &&
+    parts.every(({ relation }) => relation.include === "all")
+      ? { limit: PREVIEW_ROWS + 1 }
+      : {};
   const read = async () => {
     if (hiddenFilter || readyMade?.mailOnly) return [];
     if (!parts.length) {
@@ -209,12 +242,21 @@ export async function executeReport(
           ? [...own.keys()]
           : [...new Set([...paths, ...(own.has("All_day") ? ["All_day"] : [])])],
         ...(input.criteria ? { filters: input.criteria } : {}),
+        ...first,
       });
       return (keep ? all.filter(keep) : all).map(withPlainDays);
     }
     const { fiscalYear } = options;
     const runtime = { userId: options.userId ?? "", now, timeZone, fiscalYear };
-    const { rows, tooMany } = await readJoinedRows(service, input, parts, own, paths, runtime);
+    const { rows, tooMany } = await readJoinedRows(
+      service,
+      input,
+      parts,
+      own,
+      paths,
+      runtime,
+      first,
+    );
     if (tooMany) notes.add("tooManyRows");
     // A lowest or highest value stays the same however often it stands there.
     const numbers = [...aggregates, ...(chart ? [chart.measure] : [])]
@@ -223,7 +265,20 @@ export async function executeReport(
     if (repeatsNumbers(rows, parts, numbers)) notes.add("repeated");
     return flatRows(rows, parts, paths);
   };
-  const found = await read();
+  const order =
+    sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null;
+  const all = await read();
+  const isCut = options.preview === true && all.length > PREVIEW_ROWS;
+  const found = isCut
+    ? computeReport({
+        records: all,
+        grouping: [],
+        aggregates: [],
+        sort: order,
+        ownerNames,
+        timeZone,
+      }).records.slice(0, PREVIEW_ROWS)
+    : all;
   const common = {
     records: found,
     ownerNames,
@@ -240,8 +295,27 @@ export async function executeReport(
     ...common,
     grouping,
     aggregates,
-    sort: sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null,
+    sort: order,
   });
+  const rowLevels = grouping.filter(({ axis }) => !axis);
+  const columnLevels = grouping.slice(rowLevels.length);
+  const groupsOf = (levels: typeof grouping) =>
+    computeReport({ ...common, grouping: levels, aggregates, sort: null }).groups;
+  const matrix = (): ReportMatrix | null => {
+    if (!columnLevels.length) return null;
+    const side = groupsOf(columnLevels);
+    if (countLeaves(side) > MAX_MATRIX_COLUMNS) {
+      notes.add("tooManyColumns");
+      return null;
+    }
+    return {
+      columns: side,
+      subtotals: rowLevels
+        .slice(0, -1)
+        .map((_, level) => groupsOf([...rowLevels.slice(0, level + 1), ...columnLevels])),
+    };
+  };
+  const sideBySide = matrix();
   const homeCurrency = async (fields: readonly (FieldDefinition | null)[]) =>
     fields.some((field) => field?.dataType === "currency" && isReportNumber(field))
       ? (await service.getHomeCurrency()).isoCode
@@ -269,14 +343,30 @@ export async function executeReport(
   const shown = (field: FieldDefinition | null, value: FieldValue) =>
     field && covers(field) ? coverValue(field, value) : value;
   /** The group of a masked value is named by its mask, and its key says nothing more. */
-  const coverGroups = (nodes: ReportResult["groups"], depth = 0): ReportResult["groups"] =>
-    nodes.map((node, index) => ({
-      ...node,
-      ...(covers(grouping[depth]?.field) && node.key !== null
-        ? { key: `masked:${index}`, value: shown(grouping[depth]?.field ?? null, node.value) }
-        : {}),
-      groups: coverGroups(node.groups, depth + 1),
-    }));
+  const coverGroups = (
+    nodes: ReportResult["groups"],
+    levels: typeof grouping = grouping,
+    depth = 0,
+  ): ReportResult["groups"] =>
+    nodes.map((node, index) => {
+      const level = levels[depth];
+      const name = () => {
+        // The cells of a matrix find their heading by this key, so it is the same in every row.
+        if (level?.axis !== "column") return `masked:${index}`;
+        const known = sideNames.get(level.field.apiName) ?? new Map<string | null, string>();
+        sideNames.set(level.field.apiName, known);
+        if (!known.has(node.key)) known.set(node.key, `masked:${known.size}`);
+        return known.get(node.key) as string;
+      };
+      return {
+        ...node,
+        ...(covers(level?.field) && node.key !== null
+          ? { key: name(), value: shown(level?.field ?? null, node.value) }
+          : {}),
+        groups: coverGroups(node.groups, levels, depth + 1),
+      };
+    });
+  const sideNames = new Map<string, Map<string | null, string>>();
   const covered = [...columns, ...grouping].some(({ field }) => covers(field));
   const drawing = options.chart ? await draw() : null;
   const shownNumbers = [
@@ -297,7 +387,7 @@ export async function executeReport(
     systemReport: Boolean(readyMade),
     ...(readyMade?.mailOnly ? { fixed: true } : {}),
     columns: [...columns, ...(readyMade?.untracked ?? []).map((label) => ({ label, field: null }))],
-    grouping: grouping.map(({ field, unit }) => ({ field, unit })),
+    grouping: grouping.map(({ field, unit, axis }) => ({ field, unit, ...(axis ? { axis } : {}) })),
     aggregates,
     rows: records.slice(0, options.limit ?? SCREEN_ROWS).map((record) => ({
       id: record.id,
@@ -317,6 +407,19 @@ export async function executeReport(
     })),
     rowCount: records.length,
     groups: covered ? coverGroups(groups) : groups,
+    ...(sideBySide
+      ? {
+          matrix: covered
+            ? {
+                columns: coverGroups(sideBySide.columns, columnLevels),
+                subtotals: sideBySide.subtotals.map((nodes, level) =>
+                  coverGroups(nodes, [...rowLevels.slice(0, level + 1), ...columnLevels]),
+                ),
+              }
+            : sideBySide,
+        }
+      : {}),
+    ...(isCut ? { preview: true } : {}),
     totals,
     ownerNames,
     currency: await homeCurrency(shownNumbers),

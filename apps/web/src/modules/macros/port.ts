@@ -23,7 +23,12 @@ export function createMacroPort(
   const run = (id: string) => `${BASE}/runs/${encodeURIComponent(id)}`;
   const data = async <T>(answer: Promise<unknown>) => ((await answer) as { data: T }).data;
   return {
-    list: () => call(`${BASE}${ofModule}`) as Promise<{ data: ShownMacro[]; canCreate: boolean }>,
+    list: () =>
+      call(`${BASE}${ofModule}`) as Promise<{
+        data: ShownMacro[];
+        canCreate: boolean;
+        hasRuns: boolean;
+      }>,
     get: (id: string) => data<MacroDetail>(call(one(id))),
     choices: () => data<MacroChoices>(call(`${BASE}/choices${ofModule}`)),
     create: (input: MacroInput) =>

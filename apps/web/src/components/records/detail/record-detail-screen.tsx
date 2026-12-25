@@ -120,6 +120,7 @@ import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feed
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
+import { useMacroMenu } from "@/modules/macros/use-macro-menu";
 import { RegistrationReview } from "@/modules/partner-programs/registration-review";
 import { arrangeLists } from "@/modules/record-page-table";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
@@ -247,7 +248,14 @@ export function RecordDetailScreen({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
-  const [macrosOpen, setMacrosOpen] = useState(false);
+  const [macroId, setMacroId] = useState<string | null>(null);
+  const [menuOpened, setMenuOpened] = useState(false);
+  const macroRows = useMacroMenu({
+    orgSlug,
+    module: moduleApiName,
+    isNeeded: menuOpened,
+    onRun: setMacroId,
+  });
   const [mergeOpen, setMergeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
   const [headerDialog, setHeaderDialog] = useState<((close: () => void) => ReactNode) | null>(null);
@@ -1124,13 +1132,14 @@ export function RecordDetailScreen({
           onSent={() => toast({ variant: "success", title: t("modules.emails.sendSuccess") })}
         />
       ) : null}
-      {macrosOpen ? (
+      {macroId ? (
         <MacroDialog
           orgSlug={orgSlug}
           module={moduleApiName}
           recordIds={[recordId]}
+          show={{ macro: macroId }}
           onDone={() => void recordQuery.refetch()}
-          onClose={() => setMacrosOpen(false)}
+          onClose={() => setMacroId(null)}
         />
       ) : null}
       {mergeOpen ? (
@@ -1229,6 +1238,7 @@ export function RecordDetailScreen({
                   onPress: () => customButtons.press(button, { recordIds: [recordId] }),
                 })),
               )}
+            onMenuOpen={() => setMenuOpened(true)}
             menuGroups={[
               ...moreMenuGroups,
               ...madeMacroGroup,
@@ -1253,7 +1263,7 @@ export function RecordDetailScreen({
                     ? { onAction: () => downloadIcs([record], "meeting.ics") }
                     : {}),
                   ...(item.id === "run-macro"
-                    ? { laterModule: undefined, onAction: () => setMacrosOpen(true) }
+                    ? { laterModule: undefined, submenu: macroRows(title) }
                     : {}),
                 })),
               }))

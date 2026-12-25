@@ -266,6 +266,29 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
       );
       expect(unwrap(await p.reports.get(context, created.id))).toMatchObject(changed);
     });
+    it("stores the column groups of a matrix after its row groups", async () => {
+      const p = createDefinitionPorts(await setup());
+      const row = { field: "Lead_Source", direction: "asc" as const };
+      const column = { field: "Lead_Status", direction: "asc" as const, axis: "column" as const };
+      const time = { field: "Created_Time", direction: "asc" as const };
+      const save = (grouping: ReportInput["grouping"], idempotencyKey: string) =>
+        p.reports.create(
+          context,
+          { ...reportInput, name: idempotencyKey, grouping },
+          { idempotencyKey },
+        );
+      const grouping = [row, { ...time, unit: "fiscal_week" as const }, column];
+      const created = unwrap(await save(grouping, "matrix"));
+      expect(unwrap(await p.reports.get(context, created.id)).grouping).toEqual(grouping);
+      const refused = { ok: false, error: { code: "validation" } };
+      expect(await save([column, row], "order")).toEqual(refused);
+      expect(
+        await save(
+          ["Lead_Status", "Industry", "Rating"].map((field) => ({ ...column, field })),
+          "many",
+        ),
+      ).toEqual(refused);
+    });
     it("stores the related modules and lets their fields be used everywhere", async () => {
       const p = createDefinitionPorts(await setup());
       const input: ReportInput = {

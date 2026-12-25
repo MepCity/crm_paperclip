@@ -132,13 +132,16 @@ export function newRow(draft: CriteriaDraft): CriteriaRow {
   };
 }
 
-/** Older reports store an exact instant; the editor compares by its day in the zone. */
-const dayOfInstant = (value: CriteriaValue | undefined, timeZone: string): CriteriaValue =>
+const isInstant = (value: unknown): value is string =>
   typeof value === "string" &&
   /^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
-  Number.isFinite(Date.parse(value))
-    ? zonedDay(new Date(value), timeZone)
-    : (value ?? null);
+  Number.isFinite(Date.parse(value));
+/** Older reports store an exact instant; the editor compares by its day in the zone. */
+const dayOfInstant = (value: CriteriaValue | undefined, timeZone: string): CriteriaValue =>
+  isInstant(value) ? zonedDay(new Date(value), timeZone) : (value ?? null);
+/** Such criteria are no longer accepted as they are stored, only with the day. */
+export const holdsInstant = (criteria: Criteria | null) =>
+  criteriaRows(criteria).some(({ value }) => [value].flat().some(isInstant));
 
 /** One stored criterion as an editable row. */
 export function rowFromLeaf(

@@ -79,6 +79,7 @@ import {
 } from "@/modules/custom-actions/placed-buttons";
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
+import { useMacroMenu } from "@/modules/macros/use-macro-menu";
 import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -501,7 +502,13 @@ function ModuleListScreenLoaded({
   const [cadenceWindow, setCadenceWindow] = useState<"enroll" | "unenroll" | null>(null);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
-  const [macrosOpen, setMacrosOpen] = useState(false);
+  const [macroId, setMacroId] = useState<string | null>(null);
+  const macroRows = useMacroMenu({
+    orgSlug,
+    module: config.module,
+    isNeeded: selectedIds.length > 0,
+    onRun: setMacroId,
+  });
   const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
@@ -1455,7 +1462,8 @@ function ModuleListScreenLoaded({
     hasMacros(config.module) && {
       id: "run-macro",
       label: t("records.chrome.runMacro"),
-      onAction: () => setMacrosOpen(true),
+      submenu: macroRows(pluralLabel),
+      onAction: () => {},
     },
     !isActivity &&
       allow.createTask && {
@@ -1915,12 +1923,13 @@ function ModuleListScreenLoaded({
           }}
         />
       ) : null}
-      {macrosOpen ? (
+      {macroId ? (
         <MacroDialog
           orgSlug={orgSlug}
           module={config.module}
           recordIds={actionIds}
-          onClose={() => setMacrosOpen(false)}
+          show={{ macro: macroId }}
+          onClose={() => setMacroId(null)}
         />
       ) : null}
       {massMailOpen ? (

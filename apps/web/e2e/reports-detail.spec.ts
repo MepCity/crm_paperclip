@@ -145,9 +145,11 @@ test("the reports over orders, vendors, accounts and contacts open, and a copy k
   await page.getByRole("link", { name: "Key Accounts (copy)", exact: true }).click();
   await expect(groups.first()).toHaveText(most);
   await page.goto(`${page.url()}/edit`);
-  const order = page.getByRole("combobox", { name: "Group level 1 order" });
+  const order = page.getByRole("combobox", { name: "Row group 1 order" });
   await expect(order).toHaveValue("summary desc");
   await order.selectOption("Ascending");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(report.getByRole("heading", { name: "Key Accounts (copy)" })).toBeVisible();
   await expect(groups.first()).not.toHaveText(most);
 });

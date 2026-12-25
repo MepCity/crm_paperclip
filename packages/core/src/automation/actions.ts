@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { mayHearOf } from "../access/team-people";
+import { alarmValue } from "../activity-automation/values";
 import { rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
 import { outgoingFields } from "../compliance/limits";
@@ -114,13 +115,22 @@ async function createTask(
   const due =
     action.dueInDays === null
       ? null
-      : new Date(shift(now.getTime(), action.dueInDays, "days", timeZone));
+      : new Date(shift(now.getTime(), action.dueInDays, action.dueUnit ?? "days", timeZone));
   await records.create(
     "Tasks",
     {
       Subject: (await filled(step, action.subject)).slice(0, 255),
       Owner: action.ownerId ?? ownerOf(record) ?? run.actorUserId,
       ...(due ? { Due_Date: zonedDay(due, timeZone) } : {}),
+      ...(due && action.remind
+        ? {
+            Remind_At: alarmValue({
+              frequency: "NONE",
+              action: action.remind.by,
+              trigger: { kind: "days", days: action.remind.daysBefore, time: action.remind.time },
+            }),
+          }
+        : {}),
       ...(action.priority ? { Priority: action.priority } : {}),
       ...(action.status ? { Status: action.status } : {}),
       ...(action.description ? { Description: await filled(step, action.description) } : {}),

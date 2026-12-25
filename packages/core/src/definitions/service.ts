@@ -16,9 +16,11 @@ import {
 } from "./report-relations";
 import {
   type AssignmentDefinitionPort,
+  COMPARED_DATE_UNITS,
   type DefinitionCode,
   type DefinitionDependencies,
   type DefinitionResult,
+  MAX_REPORT_COLUMN_GROUPS,
   MAX_REPORT_GROUPS,
   type OrganizationAddress,
   type OrganizationAddressPort,
@@ -66,8 +68,21 @@ const report = shell
     columns: z.array(text).min(1).max(100),
     criteria: criteriaShape.nullable(),
     grouping: z
-      .array(reportGroupShape.extend({ by: z.literal("summary").optional() }))
-      .max(MAX_REPORT_GROUPS),
+      .array(
+        reportGroupShape.extend({
+          unit: z.enum(COMPARED_DATE_UNITS).optional(),
+          by: z.literal("summary").optional(),
+          axis: z.literal("column").optional(),
+        }),
+      )
+      .refine((levels) => {
+        const rows = levels.filter(({ axis }) => !axis).length;
+        return (
+          rows <= MAX_REPORT_GROUPS &&
+          levels.length - rows <= MAX_REPORT_COLUMN_GROUPS &&
+          levels.slice(0, rows).every(({ axis }) => !axis)
+        );
+      }),
     aggregates: z
       .array(z.object({ field: text, function: z.enum(REPORT_AGGREGATES) }).strict())
       .max(20)

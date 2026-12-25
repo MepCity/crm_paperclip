@@ -130,6 +130,11 @@
     }
   },
   "fields": {
+    "Deal": "Deal",
+    "Contact": "Contact",
+    "Campaign": "Campaign",
+    "Lead": "Lead",
+    "Role_Name": "Role Name",
     "Record_Image": "Lead Image",
     "Lead_Image": "Lead Image",
     "Owner": "Owner",
