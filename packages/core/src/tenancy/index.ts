@@ -48,6 +48,7 @@ import {
   tokenInput,
   uuidInput,
 } from "./validation";
+import { leaveShifts } from "./work-calendar";
 
 export {
   type FiscalYearRecord,
@@ -808,6 +809,7 @@ export async function removeMember(
     await preserveAdmin(tx, ctx, target.role);
     await bumpAccessVersion(tx, ctx.orgId);
     const mail = await leaveMail(tx, ctx.orgId, values.userId);
+    await leaveShifts(tx, ctx.orgId, values.userId);
     await tx
       .delete(schema.memberships)
       .where(
