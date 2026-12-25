@@ -13,6 +13,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { AuthResult } from "@/lib/auth-client";
+import { useScriptsReady } from "@/lib/use-scripts-ready";
 import type { Translate } from "./validation";
 
 /** Checks one value; answers in the language it is asked in. */
@@ -56,6 +57,7 @@ export function AuthForm({
   children: (field: (name: string) => FieldState) => ReactNode;
 }) {
   const t = useUiTranslations();
+  const ready = useScriptsReady();
   const form = useRef<HTMLFormElement>(null);
   const sending = useRef(false);
   const [isSending, setSending] = useState(false);
@@ -148,7 +150,13 @@ export function AuthForm({
         </Alert>
       )}
       {children(field)}
-      <Button type="submit" isPending={busy} className="auth-submit" data-testid={submitTestId}>
+      <Button
+        type="submit"
+        isPending={busy}
+        isDisabled={!ready}
+        className="auth-submit"
+        data-testid={submitTestId}
+      >
         {submitLabel}
       </Button>
     </form>
