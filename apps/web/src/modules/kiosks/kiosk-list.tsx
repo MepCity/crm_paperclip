@@ -3,7 +3,7 @@
 import type { KioskRow } from "@crm/core/kiosks";
 import { type KioskUse, kioskStatus } from "@crm/core/kiosks/model";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -27,6 +27,125 @@ export type ListedKiosk = Omit<KioskRow, "draft" | "published" | "uses"> & {
   uses: readonly KioskUse[];
 };
 
+/** Original schematic drawing of guided screens, a decision branch and an action step. */
+function KioskStudioIllustration() {
+  return (
+    <svg
+      width="280"
+      height="200"
+      viewBox="0 0 280 200"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="h-auto w-full max-w-[280px] shrink-0 select-none"
+    >
+      <rect
+        x="8"
+        y="8"
+        width="264"
+        height="184"
+        rx="14"
+        fill="var(--color-illustration-paper)"
+        stroke="var(--color-illustration-line)"
+        strokeWidth="1.5"
+      />
+      {/* Connecting flow lines */}
+      <path
+        d="M98 76 H124"
+        stroke="var(--color-illustration-quiet)"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <path
+        d="M150 56 V48 C150 44 153 42 157 42 H178"
+        stroke="var(--color-illustration-quiet)"
+        strokeWidth="1.75"
+        strokeDasharray="4 3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M150 96 V136 C150 140 153 142 157 142 H178"
+        stroke="var(--color-illustration-quiet)"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+
+      {/* First guided screen card */}
+      <rect
+        x="26"
+        y="40"
+        width="72"
+        height="72"
+        rx="8"
+        fill="var(--color-surface)"
+        stroke="var(--color-illustration-line)"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="26"
+        y="40"
+        width="72"
+        height="16"
+        rx="8"
+        fill="var(--color-primary)"
+        fillOpacity="0.14"
+      />
+      <rect x="34" y="46" width="32" height="4" rx="2" fill="var(--color-primary)" />
+      <rect x="34" y="64" width="56" height="8" rx="3" fill="var(--color-illustration-fill)" />
+      <rect x="34" y="78" width="44" height="6" rx="3" fill="var(--color-illustration-fill)" />
+      <rect x="64" y="94" width="26" height="10" rx="4" fill="var(--color-primary)" />
+
+      {/* Decision diamond */}
+      <path
+        d="M150 54 L172 76 L150 98 L128 76 Z"
+        fill="var(--color-surface)"
+        stroke="var(--color-illustration-ink)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="150" cy="76" r="4" fill="var(--color-primary)" />
+
+      {/* Upper action card (completed) */}
+      <rect
+        x="178"
+        y="24"
+        width="76"
+        height="48"
+        rx="8"
+        fill="var(--color-surface)"
+        stroke="var(--color-success)"
+        strokeWidth="1.5"
+      />
+      <circle cx="196" cy="48" r="9" fill="var(--color-success)" fillOpacity="0.16" />
+      <path
+        d="M192 48 L195 51 L201 44"
+        stroke="var(--color-success)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="211" y="41" width="33" height="5" rx="2.5" fill="var(--color-illustration-ink)" />
+      <rect x="211" y="50" width="25" height="4" rx="2" fill="var(--color-illustration-quiet)" />
+
+      {/* Lower follow-up screen card */}
+      <rect
+        x="178"
+        y="112"
+        width="76"
+        height="58"
+        rx="8"
+        fill="var(--color-surface)"
+        stroke="var(--color-illustration-line)"
+        strokeWidth="1.5"
+      />
+      <rect x="188" y="124" width="44" height="5" rx="2.5" fill="var(--color-illustration-ink)" />
+      <rect x="188" y="135" width="56" height="6" rx="3" fill="var(--color-illustration-fill)" />
+      <rect x="188" y="146" width="38" height="6" rx="3" fill="var(--color-illustration-fill)" />
+      <rect x="218" y="156" width="26" height="8" rx="4" fill="var(--color-success)" />
+    </svg>
+  );
+}
+
 export function KioskList({
   orgSlug,
   kiosks,
@@ -41,6 +160,7 @@ export function KioskList({
 }) {
   const t = useUiTranslations();
   const router = useRouter();
+  const createTriggerRef = useRef<HTMLButtonElement>(null);
   const [creating, setCreating] = useState(createFor !== undefined);
   const [deleting, setDeleting] = useState<ListedKiosk | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,17 +186,35 @@ export function KioskList({
   }
 
   const dialog = creating && (
-    <CreateDialog orgSlug={orgSlug} initialModule={createFor} onClose={() => setCreating(false)} />
+    <CreateDialog
+      orgSlug={orgSlug}
+      initialModule={createFor}
+      onClose={() => {
+        setCreating(false);
+        requestAnimationFrame(() => createTriggerRef.current?.focus());
+      }}
+    />
   );
   if (!kiosks.length)
     return (
       <section
         aria-label={t("kiosks.title")}
-        className="flex flex-col items-center gap-4 rounded-lg border border-border bg-surface p-16 text-center shadow-xs"
+        className="flex min-h-[24rem] items-center justify-center rounded-lg border border-border bg-surface p-8 shadow-xs md:p-16"
       >
-        <h2 className="text-xl font-semibold text-text">{t("kiosks.title")}</h2>
-        <p className="max-w-2xl text-md text-text-muted">{t("kiosks.intro")}</p>
-        <Button onPress={() => setCreating(true)}>{t("kiosks.begin")}</Button>
+        <div className="flex w-full max-w-4xl flex-col items-center gap-8 md:flex-row md:items-center md:gap-12">
+          <KioskStudioIllustration />
+          <div className="flex max-w-xl flex-col items-start gap-4 text-left">
+            <h2 className="text-2xl font-semibold text-text-strong">{t("kiosks.title")}</h2>
+            <p className="text-md leading-relaxed text-text-muted">{t("kiosks.intro")}</p>
+            <Button
+              ref={createTriggerRef}
+              className="bg-none! bg-success! text-success-text! data-hovered:bg-success-hover! data-pressed:bg-success-pressed!"
+              onPress={() => setCreating(true)}
+            >
+              {t("kiosks.begin")}
+            </Button>
+          </div>
+        </div>
         {dialog}
       </section>
     );
@@ -90,7 +228,9 @@ export function KioskList({
           <h2 className="text-xl font-semibold text-text">{t("kiosks.title")}</h2>
           <p className="text-md text-text-muted">{t("kiosks.intro")}</p>
         </div>
-        <Button onPress={() => setCreating(true)}>{t("kiosks.create")}</Button>
+        <Button ref={createTriggerRef} onPress={() => setCreating(true)}>
+          {t("kiosks.create")}
+        </Button>
       </div>
       {problem && !deleting && <Alert variant="danger">{problem}</Alert>}
       <p role="status" className="text-sm text-text">

@@ -38,9 +38,14 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
     const dialog = page.getByRole("dialog", { name: "Sharing Lead" });
     const share = dialog.getByRole("button", { name: "Share", exact: true });
     await expect(share).toBeDisabled();
-    await dialog.getByRole("button", { name: /^Add members/ }).click();
-    await page.getByRole("option", { name: "Standard Manager" }).click();
-    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "Add members", exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "Add members" });
+    await picker
+      .getByRole("list", { name: "Available" })
+      .getByRole("button", { name: "Standard Manager" })
+      .click();
+    await picker.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(picker).toHaveCount(0);
     await dialog.getByLabel("Permission", { exact: true }).selectOption({ label: "Read Only" });
     await share.click();
     await expect(dialog).toHaveCount(0);
@@ -58,8 +63,10 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
     await expect(other.locator("[data-view-pill]")).toHaveText("Leads Shared to Me");
     await expect(other.getByRole("link", { name: NAME })).toBeVisible();
 
-    // More rights, then none.
+    // More rights, then none: already-shared records open Sharing Information first.
     await openDialog();
+    const summary = page.getByRole("dialog", { name: "Sharing Information" });
+    await summary.getByRole("button", { name: "View Summary", exact: true }).click();
     const manage = page.getByRole("dialog", { name: "Manage Sharing" });
     await manage.getByLabel("Access of Standard Manager").selectOption({ label: "Read/Write" });
     await manage.getByRole("button", { name: "Done", exact: true }).click();
@@ -68,6 +75,7 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
     await expect(theirs.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
 
     await openDialog();
+    await summary.getByRole("button", { name: "View Summary", exact: true }).click();
     await manage.getByRole("button", { name: "Revoke Sharing" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Revoke Sharing" }).click();
     await expect(header.getByRole("img", { name: "Shared with some" })).toHaveCount(0);
