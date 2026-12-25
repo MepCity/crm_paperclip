@@ -18,7 +18,7 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   await expect(text).toBeFocused();
   await page.keyboard.type("Call Şükrü");
   const note = page.getByRole("group", { name: "Sticky note: Call Şükrü" });
-  await note.getByRole("button", { name: "Background Color" }).click();
+  await note.getByRole("button", { name: "Background Color", exact: true }).click();
   await page.getByRole("button", { name: "Green" }).click();
   await expect(note).toHaveAttribute("data-color", "green");
 
