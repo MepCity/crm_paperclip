@@ -1,7 +1,9 @@
+import type { ClientPermissions } from "@crm/core/access";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PermissionsProvider } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { leadsScreenDefinition } from "@/modules/leads/definition";
@@ -203,6 +205,32 @@ describe("AdvancedSearchScreen", () => {
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
       "Modified Time",
     ]);
+  });
+
+  it("neither offers nor searches a module that is closed to the person", async () => {
+    const service = createTestService();
+    const searchSpy = vi.spyOn(service, "search");
+    const modules = {
+      Leads: { view: false },
+      Campaigns: { view: false },
+      Contacts: { view: true },
+    };
+    render(
+      <PermissionsProvider permissions={{ modules } as unknown as ClientPermissions}>
+        <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+          <AdvancedSearchScreen initialQuery="Sample" />
+        </ApiProvider>
+      </PermissionsProvider>,
+    );
+    await waitFor(() => expect(searchSpy).toHaveBeenCalled());
+    const asked = searchSpy.mock.calls[0]?.[0].modules;
+    expect(asked).toContain("Contacts");
+    expect(asked).not.toContain("Leads");
+    expect(asked).not.toContain("Campaigns");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByRole("checkbox", { name: "Contacts" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Leads" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Campaigns" })).toBeNull();
   });
 
   it("says that nothing was found", async () => {

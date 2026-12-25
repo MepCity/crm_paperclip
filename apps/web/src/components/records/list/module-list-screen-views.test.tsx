@@ -1,4 +1,4 @@
-import { buildAccessSnapshot, standardPermissions } from "@crm/core/access";
+import { buildAccessSnapshot, standardPermissions, toClientPermissions } from "@crm/core/access";
 import type {
   ListViewSummary,
   ModuleApiName,
@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { PermissionsProvider } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
@@ -133,6 +134,44 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Toplu Güncelleştir" }));
     await user.click(dialog.getByText("Bir alan seç"));
     expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
+  });
+
+  it("offers campaigns only to those who may add members to one", async () => {
+    const user = userEvent.setup();
+    const service = createClientRecordService(createFixtureRecordService({ ...ctx, orgId }), {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    for (const may of [true, false]) {
+      const permissions = structuredClone(standardPermissions());
+      const { Campaigns } = permissions.modules;
+      if (Campaigns) permissions.modules.Campaigns = { ...Campaigns, create: may };
+      const snapshot = buildAccessSnapshot({
+        orgId,
+        userId: ctx.userId,
+        version: 1,
+        profile: { id: "p", name: "P", kind: "standard", permissions },
+        fieldRows: [],
+        roles: [{ id: "sales", name: "Satış", parentRoleId: null, shareWithPeers: false }],
+        members: [{ userId: ctx.userId, roleId: "sales", profileId: "p" }],
+        groupMembers: [],
+        defaults: [],
+        rules: [],
+      });
+      render(
+        <PermissionsProvider permissions={toClientPermissions(snapshot, ["Leads", "Campaigns"])}>
+          <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
+        </PermissionsProvider>,
+        { wrapper: wrapper(service) },
+      );
+      const table = await screen.findByRole("table", { name: "Records" });
+      await user.click(within(table).getAllByRole("checkbox")[1] as HTMLElement);
+      await user.click(await screen.findByRole("button", { name: "Actions" }));
+      expect(await screen.findByRole("menuitem", { name: "Create Task" })).toBeTruthy();
+      expect(screen.queryAllByRole("menuitem", { name: "Add to Campaigns" })).toHaveLength(
+        may ? 1 : 0,
+      );
+      cleanup();
+    }
   });
 
   it("lists the views of a group by name", async () => {

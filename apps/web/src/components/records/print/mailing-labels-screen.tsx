@@ -33,8 +33,8 @@ export function MailingLabelsScreen({
   const metadata = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const ownerNames = useUserNames();
-  const printed = usePrintedList(orgSlug, definition, viewId);
   const [ids, setIds] = useState<readonly string[] | null | undefined>(undefined);
+  const printed = usePrintedList(orgSlug, definition, viewId, ids);
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
   const [typed, setTyped] = useState<string | null>(null);
 
@@ -43,9 +43,8 @@ export function MailingLabelsScreen({
     [orgSlug, definition.apiName],
   );
 
-  if (!printed || ids === undefined) return <div className="print-page" aria-hidden="true" />;
+  if (!printed) return <div className="print-page" aria-hidden="true" />;
   const { linkField } = definition.list;
-  const records = printed.records.filter(({ id }) => !ids || ids.includes(id));
   const inches = Number((typed ?? "").trim().replace(",", "."));
   const fits = inches > 0 && inches <= MAX_HEIGHT;
   return (
@@ -61,7 +60,7 @@ export function MailingLabelsScreen({
         </Button>
       </PrintToolbar>
       <div className="print-page__labels">
-        {records.map((record) => (
+        {printed.records.map((record) => (
           <div
             key={record.id}
             className="print-page__mailing-label"

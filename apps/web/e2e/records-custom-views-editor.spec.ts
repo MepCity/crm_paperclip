@@ -95,8 +95,15 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
   const manage = page.getByRole("region", { name: "Manage Custom View" });
   await expect(manage.getByRole("link", { name: "VIP contacts" })).toBeVisible();
   await manage.getByRole("button", { name: "Back" }).click();
+  // However late the views are read again, the list opened next does not ask for the deleted one
+  // (the fixture fails on a response that was not found).
+  await page.route(/settings\/custom_views\?module=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
   await command("VIP contacts", "Delete View");
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete View" }).click();
   await expect(page).not.toHaveURL(shared);
-  await expect(pill).not.toHaveText("VIP contacts");
+  await expect(pill).toHaveText("All Contacts");
+  await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
 });

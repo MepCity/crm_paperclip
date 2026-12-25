@@ -68,9 +68,10 @@ export function EnrollCadenceDialog({
     setSearch("");
     setError(null);
     setLoading(true);
-    fetchCadences(orgSlug, { module, status: "active" })
+    // Records stay enrolled in a cadence that was turned off, and can still be taken out of it.
+    fetchCadences(orgSlug, { module, status: mode === "enroll" ? "active" : "all" })
       .then((items) => {
-        if (active) setCadences(items);
+        if (active) setCadences(items.filter(({ status }) => status !== "draft"));
       })
       .catch((failure) => {
         if (active)
@@ -86,7 +87,7 @@ export function EnrollCadenceDialog({
     return () => {
       active = false;
     };
-  }, [isOpen, orgSlug, module]);
+  }, [isOpen, orgSlug, module, mode]);
 
   async function enroll(): Promise<number> {
     const [only] = recordIds;
@@ -98,18 +99,31 @@ export function EnrollCadenceDialog({
       recordModule: module,
       recordIds: [...recordIds],
     });
+    if (!enrolled.length) throw new Error(t("setup.cadences.enroll.alreadyEnrolled"));
     return enrolled.length;
   }
 
   async function unenroll(): Promise<number> {
     let count = 0;
-    for (const id of recordIds) {
-      const runs = await fetchRecordCadences(orgSlug, module, id);
-      for (const run of runs) {
-        if (run.cadenceId !== chosen || !RUNNING.has(run.status)) continue;
-        await unenrollRecord(orgSlug, run.id);
-        count += 1;
+    const failures: Error[] = [];
+    // A record that may not be changed does not keep the others in; a retry finds only the rest.
+    for (const id of recordIds)
+      try {
+        const runs = await fetchRecordCadences(orgSlug, module, id);
+        for (const run of runs) {
+          if (run.cadenceId !== chosen || !RUNNING.has(run.status)) continue;
+          await unenrollRecord(orgSlug, run.id);
+          count += 1;
+        }
+      } catch (failure) {
+        failures.push(failure instanceof Error ? failure : new Error(String(failure)));
       }
+    const [first] = failures;
+    if (first && recordIds.length === 1) throw first;
+    if (first) {
+      void queryClient.invalidateQueries({ queryKey: ["record-cadences"] });
+      const counts = { count: failures.length, total: recordIds.length };
+      throw new Error(`${t("records.bulk.failed", counts)} ${first.message}`);
     }
     if (count === 0) throw new Error(t("setup.cadences.enroll.notEnrolled"));
     return count;

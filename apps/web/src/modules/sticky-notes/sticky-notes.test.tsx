@@ -98,6 +98,13 @@ test("shows all notes in a layer over the page, makes them small and closes besi
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Sticky Notes" }));
 });
 
+test("takes the focus when it opens, so the way to the notes does not lead behind it", async () => {
+  await layer();
+  expect(document.activeElement).toBe(screen.getByTestId("sticky-notes"));
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close the notes" }));
+});
+
 test("offers four colours and the tools in the order of the reference", async () => {
   await layer();
   const note = await screen.findByRole("group", { name: "Sticky note: Call Ada" });

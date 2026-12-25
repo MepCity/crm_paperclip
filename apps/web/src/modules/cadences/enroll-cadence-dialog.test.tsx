@@ -12,10 +12,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./api");
 vi.mock("@/lib/api/client/hooks", () => ({ useUserNames: () => ({ u1: "Synthetic Maker" }) }));
 
-const cadence = (id: string, name: string) =>
+const cadence = (id: string, name: string, status = "active") =>
   ({
     id,
     name,
+    status,
     module: "Leads",
     createdAt: "2026-11-10T00:00:00Z",
     createdBy: "u1",
@@ -78,6 +79,47 @@ it("takes only running records out of the chosen cadence", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Unenroll" }));
   await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ enrolledCount: 1 }));
   expect(vi.mocked(unenrollRecord).mock.calls).toEqual([["demo", "r1"]]);
+});
+
+it("takes records out of a cadence that was turned off, but not into it", async () => {
+  vi.mocked(fetchCadences).mockImplementation(async (_org, filters) =>
+    [
+      cadence("c1", "First"),
+      cadence("c3", "Turned off", "inactive"),
+      cadence("c4", "Never published", "draft"),
+    ].filter(({ status }) => filters?.status === "all" || status === filters?.status),
+  );
+  show("unenroll");
+  expect(await screen.findByRole("radio", { name: "Turned off" })).toBeDefined();
+  expect(screen.queryByRole("radio", { name: "Never published" })).toBeNull();
+  cleanup();
+  show("enroll");
+  await screen.findByRole("radio", { name: "First" });
+  expect(screen.queryByRole("radio", { name: "Turned off" })).toBeNull();
+});
+
+it("goes on after a record that may not be changed and says how many failed", async () => {
+  vi.mocked(fetchRecordCadences).mockImplementation(async (_org, _module, id) => [
+    run(`r-${id}`, "c1", "active"),
+  ]);
+  vi.mocked(unenrollRecord).mockRejectedValueOnce(new Error("Not allowed."));
+  const onSuccess = show("unenroll");
+  await userEvent.click(await screen.findByRole("radio", { name: "First" }));
+  await userEvent.click(screen.getByRole("button", { name: "Unenroll" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "1 of 2 records failed. The others were saved. Not allowed.",
+  );
+  expect(vi.mocked(unenrollRecord).mock.calls.map(([, id]) => id)).toEqual(["r-a", "r-b"]);
+  expect(onSuccess).not.toHaveBeenCalled();
+});
+
+it("does not report records as enrolled that were enrolled before", async () => {
+  vi.mocked(enrollRecords).mockResolvedValue({ enrolled: [], skippedCount: 2 });
+  const onSuccess = show("enroll");
+  await userEvent.click(await screen.findByRole("radio", { name: "First" }));
+  await userEvent.click(screen.getByRole("button", { name: "Enroll" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("already enrolled");
+  expect(onSuccess).not.toHaveBeenCalled();
 });
 
 it("says so when no record is in the cadence", async () => {
