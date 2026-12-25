@@ -377,6 +377,53 @@ it("changes a macro: its template by folder, its fields and its tasks", async ()
   );
 });
 
+it("saves a stored macro as it was, and asks before changes are dropped", async () => {
+  const input = {
+    actions: [
+      { kind: "email" as const, templateId: "gone" },
+      { kind: "field_update" as const, field: "Secret", value: "x" },
+      {
+        kind: "create_task" as const,
+        subject: "Call",
+        dueInDays: -3,
+        remind: { daysBefore: 5, time: "08:30", by: "POPUP" as const },
+        priority: "Removed",
+        status: null,
+        ownerId: "left",
+        description: "Two\nlines",
+      },
+    ],
+    visibility: "shared" as const,
+    shares: [{ type: "role" as const, id: "r9", name: "Sales" }],
+  };
+  const { port, user } = show((props) => <MacroEditScreen {...props} id="m1" />, {
+    get: vi.fn(async () => ({ ...detail, description: "About", input })),
+  });
+  const name = await screen.findByRole("textbox", { name: "Name" });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(push).toHaveBeenCalledOnce());
+  expect(port.update).toHaveBeenCalledWith("m1", {
+    name: "Follow up",
+    description: "About",
+    ...input,
+    shares: [{ type: "role", id: "r9" }],
+  });
+  cleanup();
+  push.mockReset();
+  show((props) => <MacroEditScreen {...props} id="m1" />, {
+    get: vi.fn(async () => ({ ...detail, input })),
+  });
+  expect(name.isConnected).toBe(false);
+  await user.type(await screen.findByRole("textbox", { name: "Name" }), " 2");
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  await user.click(cancel);
+  await user.click(await screen.findByRole("button", { name: "Stay Here" }));
+  expect(push).not.toHaveBeenCalled();
+  await user.click(cancel);
+  await user.click(await screen.findByRole("button", { name: "Yes, Leave Page" }));
+  await waitFor(() => expect(push).toHaveBeenCalledOnce());
+});
+
 it("lists the macros by who made them, and one's runs, and lets a reader change nothing", async () => {
   const { user } = show(
     (props) => <MacroManageScreen {...props} />,

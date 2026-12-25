@@ -615,7 +615,7 @@ describe("the builder", () => {
     cleanup();
     open(stored);
     expect(
-      await screen.findByRole("button", { name: /^Move Stage \(Deals\)/ }, { timeout: 8000 }),
+      await screen.findByRole("button", { name: /^Move Stage \(Deals\).*arrow/ }, { timeout: 8000 }),
     ).toBeTruthy();
     await picture();
     await user.click(await screen.findByRole("button", { name: "Remove Deals" }));

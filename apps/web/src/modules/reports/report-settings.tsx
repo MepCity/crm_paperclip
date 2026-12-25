@@ -102,6 +102,7 @@ function OrderedRows<T>({
               type="button"
               data-handle
               aria-label={t("reports.moveFolder", { name: name(item) })}
+              aria-keyshortcuts="ArrowUp ArrowDown"
               className="cursor-grab rounded-sm p-1 text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               onKeyDown={(event) => {
                 const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -114,6 +115,26 @@ function OrderedRows<T>({
               <GripVertical className="size-4" aria-hidden />
             </button>
             <span className="min-w-0 flex-1 truncate">{name(item)}</span>
+            {/* A finger scrolls the page instead of dragging the row. */}
+            <span className="hidden shrink-0 pointer-coarse:flex">
+              {([-1, 1] as const).map((step) => (
+                <Button
+                  key={step}
+                  variant="icon"
+                  aria-label={t(step < 0 ? "reports.builder.moveUp" : "reports.builder.moveDown", {
+                    name: name(item),
+                  })}
+                  isDisabled={!items[index + step]}
+                  onPress={() => move(index, index + step)}
+                >
+                  {step < 0 ? (
+                    <Icons.chevronUp className="size-4" aria-hidden />
+                  ) : (
+                    <Icons.chevronDown className="size-4" aria-hidden />
+                  )}
+                </Button>
+              ))}
+            </span>
           </div>
           {children?.(item, index)}
         </li>

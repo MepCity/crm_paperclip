@@ -11,6 +11,11 @@ import {
 import type { ModuleApiName } from "@crm/core/records";
 import { useCallback, useEffect, useState } from "react";
 import { ValueInput } from "@/components/records/criteria/value-input";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
@@ -90,6 +95,8 @@ export function MacroForm({
   const [shares, setShares] = useState<readonly MacroShare[]>(
     (macro?.input?.shares ?? []).map(({ type, id }) => ({ type, id })),
   );
+  const [changed] = useChanged([name, description, templateId, updates, tasks, visibility, shares]);
+  const unsaved = useUnsavedChanges(changed);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [pending, setPending] = useState(false);
   /** The key of the task in the window; "new" makes one. */
@@ -139,8 +146,10 @@ export function MacroForm({
       shares: visibility === "shared" ? [...shares] : [],
     };
     try {
-      if (macro) await port.update(macro.id, input);
-      onSaved(macro ? macro.id : (await port.create(input)).id);
+      const id = macro?.id ?? (await port.create(input)).id;
+      if (macro) await port.update(id, input);
+      await unsaved.settle();
+      onSaved(id);
     } catch (failure) {
       const fields = failure instanceof ValidationError ? failure.fieldErrors : {};
       const said = Object.entries(fields).flatMap(([at, messages]) => {
@@ -164,7 +173,7 @@ export function MacroForm({
       title={t(macro ? "macros.form.editTitle" : "macros.form.createTitle")}
       actions={
         <>
-          <Button variant="secondary" isDisabled={pending} onPress={onCancel}>
+          <Button variant="secondary" isDisabled={pending} onPress={() => leaveOpenForms(onCancel)}>
             {t("common.actions.cancel")}
           </Button>
           <Button isPending={pending} isDisabled={!choices} onPress={() => void save()}>
@@ -414,6 +423,7 @@ export function MacroForm({
           }}
         />
       ) : null}
+      {unsaved.dialog}
     </MacroPageFrame>
   );
 }

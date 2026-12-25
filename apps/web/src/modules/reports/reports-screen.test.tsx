@@ -12,6 +12,7 @@ import {
 } from "@/lib/definitions/reports";
 import { FormatProvider } from "@/lib/format-context";
 import { resetPreferenceStoreForTests } from "@/lib/preferences";
+import { deliveredReport, isCloneable, READY_MADE_REPORTS } from "./ready-made";
 import { ReportEditScreen } from "./report-edit-screen";
 import { ReportResultScreen } from "./report-result-screen";
 import { ReportsScreen } from "./reports-screen";
@@ -648,6 +649,100 @@ describe("report builder", () => {
   });
 });
 
+describe("a report nobody changed", () => {
+  const open = (definition: Parameters<typeof ReportEditScreen>[0]["definition"]) =>
+    render(
+      <LanguageProvider language="tr">
+        <ReportEditScreen
+          orgSlug="org"
+          definition={definition}
+          folders={[]}
+          actions={builderActions}
+        />
+      </LanguageProvider>,
+    );
+  const own = (name: string, fields: Record<string, unknown>) => ({ [name]: fields });
+  const deals = { type: "child", module: "Deals", link: "Account_Name", include: "matching" };
+  const kinds: Record<string, Record<string, unknown>> = {
+    ...own("a time frame, a person and a list of days", {
+      criteria: {
+        groupOperator: "or",
+        group: [
+          {
+            field: "Closing_Date",
+            comparator: "equal",
+            value: { token: "PERIOD", name: "CURRENT_FQ" },
+          },
+          { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } },
+          { field: "Closing_Date", comparator: "between", value: ["2026-01-01", "2026-02-01"] },
+        ],
+      },
+    }),
+    ...own("a single condition inside a group", {
+      criteria: {
+        groupOperator: "or",
+        group: [{ field: "Stage", comparator: "is_empty", value: null }],
+      },
+    }),
+    ...own("three levels, an order by summary and many summaries", {
+      columns: ["Amount", "Deal_Name", "Closing_Date"],
+      grouping: [
+        { field: "Stage", direction: "desc", by: "summary" },
+        { field: "Closing_Date", direction: "desc", unit: "week" },
+        { field: "Owner", direction: "asc" },
+      ],
+      aggregates: ["min", "max", "average", "sum"].map((name) => ({
+        field: "Amount",
+        function: name,
+      })),
+      sort: { field: "Modified_Time", direction: "desc" },
+      folder: "Benim klasörüm",
+      description: "Satır  sonu ",
+    }),
+    ...own("a condition across modules", {
+      module: "Accounts",
+      columns: ["Account_Name", "Deals<Account_Name.Amount"],
+      criteria: {
+        groupOperator: "or",
+        group: [
+          { field: "Deals<Account_Name.Stage", comparator: "equal", value: "Closed Won" },
+          { field: "Account_Name", comparator: "contains", value: "RT" },
+        ],
+      },
+      grouping: [{ field: "Deals<Account_Name.Closing_Date", direction: "asc", unit: "year" }],
+      aggregates: [{ field: "Deals<Account_Name.Amount", function: "sum" }],
+      related: [deals],
+    }),
+  };
+
+  it.each(Object.entries(kinds))("is stored as it was: %s", async (_, input) => {
+    const definition = await saveReport(input);
+    const before = await saved(definition.id);
+    open(definition);
+    await (await saveAs(userEvent.setup(), undefined, "tr")).confirm();
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(await saved(definition.id)).toEqual(before);
+  });
+
+  it("is stored as it was: every ready-made one", async () => {
+    const wrong: string[] = [];
+    for (const report of READY_MADE_REPORTS.filter((item) => isCloneable(item) && !item.needs)) {
+      const before = deliveredReport(report);
+      open({ ...before, id: report.id, revision: 0 });
+      try {
+        await (await saveAs(userEvent.setup(), undefined, "tr")).confirm();
+        await waitFor(() => expect(assign).toHaveBeenCalled());
+        expect(await saved(report.id)).toEqual(before);
+      } catch (error) {
+        wrong.push(`${report.id}: ${String(error).slice(0, 300)}`);
+      }
+      assign.mockReset();
+      cleanup();
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
+});
+
 describe("the editor", () => {
   const edit = async (input: Record<string, unknown> = {}, actions = builderActions) => {
     const definition = await saveReport(input);
@@ -725,10 +820,12 @@ describe("the editor", () => {
     await deal("a", 10, "Qualification");
     await deal("b", 32, "Qualification");
     const { user } = await edit({ grouping: [], aggregates: [] });
-    const handle = await screen.findByRole("button", { name: /^Move Deal Name/ });
+    const handle = await screen.findByRole("button", { name: /^Move Deal Name.*arrow/ });
     handle.focus();
     await user.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Move Deal Name/ }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /^Move Deal Name.*arrow/ }),
+    );
     await user.click(await screen.findByRole("button", { name: "Sort by Deal Name" }));
     await user.click(await screen.findByRole("menuitem", { name: "Descending" }));
     const preview = screen.getByRole("region", { name: "Preview" });
@@ -738,6 +835,25 @@ describe("the editor", () => {
       expect(first?.textContent).toContain("RT b");
       expect(first?.textContent?.startsWith("RT b")).toBe(false);
     });
+  });
+
+  it("moves a column without dragging or a keyboard", async () => {
+    const { user, definition } = await edit();
+    await user.click(await screen.findByRole("button", { name: "Move Amount up" }));
+    expect(screen.getByRole("button", { name: "Move Amount up" })).toHaveProperty("disabled", true);
+    await (await saveAs(user)).confirm();
+    await waitFor(async () =>
+      expect((await saved(definition.id)).columns).toEqual(["Amount", "Deal_Name"]),
+    );
+  });
+
+  it("warns before a reload or a link drops changes, and not without any", async () => {
+    const { user } = await edit();
+    const order = await screen.findByRole("combobox", { name: "Row group 1 order" });
+    const reload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(reload()).toBe(true);
+    await user.selectOptions(order, "Descending");
+    expect(reload()).toBe(false);
   });
 
   it("asks before it drops changes, and leaves at once without any", async () => {
@@ -753,7 +869,7 @@ describe("the editor", () => {
     expect(assign).not.toHaveBeenCalled();
     await user.click(cancel);
     await user.click(await screen.findByRole("button", { name: "Yes" }));
-    expect(assign).toHaveBeenCalled();
+    await waitFor(() => expect(assign).toHaveBeenCalled());
   });
 });
 

@@ -2,8 +2,8 @@
 
 import type { ReportDefinition, ReportInput } from "@crm/core/definitions";
 import { useRef, useState } from "react";
+import { leaveOpenForms, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -38,12 +38,13 @@ export function ReportBuilder({
   const state = useReportDraft(module, actions, initial);
   const [step, setStep] = useState<Step>(initial ? "edit" : "modules");
   const [panel, setPanel] = useState<OpenPanel | null>(null);
-  const [dialog, setDialog] = useState<"save" | "leave" | "filter" | null>(null);
+  const [dialog, setDialog] = useState<"save" | "filter" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Repeating the same save after a lost answer must not create a second report. */
   const lastSave = useRef<{ content: string; key: string } | null>(null);
   const { draft } = state;
+  const unsaved = useUnsavedChanges(state.changed || (!initial && step !== "modules"), "discard");
   const title = draft.name || t("reports.builder.untitled");
   const primary = display.getModulePlural(module);
 
@@ -67,16 +68,16 @@ export function ReportBuilder({
           ? { id: initial.id, expectedRevision: initial.revision }
           : { idempotencyKey: lastSave.current.key },
       );
-      if (result.ok) onSaved(result.value);
-      else setError(result.error.code);
+      if (!result.ok) return setError(result.error.code);
+      await unsaved.settle();
+      onSaved(result.value);
     } catch {
       setError(FAILED);
     } finally {
       setBusy(false);
     }
   }
-  const cancel = () =>
-    state.changed || (!initial && step !== "modules") ? setDialog("leave") : onCancel();
+  const cancel = () => leaveOpenForms(() => void unsaved.settle().then(onCancel));
   const isOpen = panel !== null;
   return (
     <section
@@ -196,15 +197,7 @@ export function ReportBuilder({
           onClose={() => !busy && setDialog(null)}
         />
       )}
-      <ConfirmDialog
-        isOpen={dialog === "leave"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        title={t("reports.builder.leaveTitle")}
-        message={t("reports.builder.leaveText")}
-        confirmLabel={t("reports.yes")}
-        cancelLabel={t("reports.no")}
-        onConfirm={onCancel}
-      />
+      {unsaved.dialog}
     </section>
   );
 }

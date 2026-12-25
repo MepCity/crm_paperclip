@@ -107,6 +107,8 @@
     "removeRelated": "{name} modülünü kaldır",
     "parent": "Üst Modül",
     "child": "Alt Modül",
+    "moveUp": "{name} öğesini yukarı taşı",
+    "moveDown": "{name} öğesini aşağı taşı",
     "untitled": "Başlıksız Rapor",
     "subtitle": "{name} & {count} İlgili Modüller",
     "chooseRelated": "İlişkili Modülleri Seçin",
@@ -170,8 +172,6 @@
     "saveTitle": "Raporu Kaydet",
     "chooseFolder": "Dizin Seç",
     "createFolder": "+ Klasör Oluştur",
-    "leaveTitle": "Değişiklikler atılsın mı?",
-    "leaveText": "Kaydedilmemiş değişiklikler kaybolacaktır.",
     "searchPrimary": "Birincil Modül Ara"
   },
   "readyMade": {

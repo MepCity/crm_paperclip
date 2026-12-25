@@ -107,6 +107,8 @@
     "removeRelated": "Remove {name}",
     "parent": "Parent Module",
     "child": "Child Module",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
     "untitled": "Untitled Report",
     "subtitle": "{name} & {count, plural, one {# Related Module} other {# Related Modules}}",
     "chooseRelated": "Select Related Modules",
@@ -170,8 +172,6 @@
     "saveTitle": "Save Report",
     "chooseFolder": "Select Folder",
     "createFolder": "+ Create Folder",
-    "leaveTitle": "Discard changes?",
-    "leaveText": "Unsaved changes will be lost.",
     "searchPrimary": "Search Primary Module"
   },
   "readyMade": {

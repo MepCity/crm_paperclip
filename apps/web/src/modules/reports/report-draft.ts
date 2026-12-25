@@ -27,6 +27,7 @@ import {
   criteriaFromDraft,
   draftFromCriteria,
   EMPTY_CRITERIA,
+  holdsInstant,
   isDraftComplete,
 } from "@/components/records/criteria/criteria-draft";
 import type { ValueUser } from "@/components/records/criteria/value-input";
@@ -101,6 +102,11 @@ export function useReportDraft(
     related: initial?.related ?? [],
   }));
   const [changed, setChanged] = useState(false);
+  const stored = initial?.criteria ?? null;
+  const [asOpened] = useState(draft.criteria);
+  /** Untouched conditions go back as they came, also those the editor would write differently. */
+  const keepsCriteria =
+    draft.criteria === null || (draft.criteria === asOpened && !holdsInstant(stored));
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly retries the same read.
   useEffect(() => {
@@ -226,7 +232,7 @@ export function useReportDraft(
       sort: draft.sort && stays(draft.sort.field) ? draft.sort : null,
       criteria: kept
         ? { ...kept, rows: kept.rows.filter((row) => stays(row.field)) }
-        : criteriaFields(initial?.criteria ?? null).every(stays)
+        : criteriaFields(stored).every(stays)
           ? null
           : EMPTY_CRITERIA,
     });
@@ -260,7 +266,7 @@ export function useReportDraft(
     description: draft.description,
     folder: draft.folder.trim(),
     columns: draft.columns,
-    criteria: draft.criteria ? criteriaFromDraft(draft.criteria) : (initial?.criteria ?? null),
+    criteria: keepsCriteria || !draft.criteria ? stored : criteriaFromDraft(draft.criteria),
     grouping: draft.grouping,
     aggregates: draft.aggregates,
     sort: draft.sort,
@@ -289,7 +295,7 @@ export function useReportDraft(
     complete:
       status === "ready" &&
       draft.columns.length > 0 &&
-      (!draft.criteria || isDraftComplete(draft.criteria, fields)),
+      (keepsCriteria || !draft.criteria || isDraftComplete(draft.criteria, fields)),
   };
 }
 export type ReportDraftState = ReturnType<typeof useReportDraft>;
