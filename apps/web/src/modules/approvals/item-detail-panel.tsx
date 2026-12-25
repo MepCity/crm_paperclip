@@ -20,7 +20,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
 import { approvalComment } from "./comment";
 import { errorText } from "./error-text";
@@ -33,7 +33,7 @@ const OPEN_STATUSES = new Set<RequestStatus>([
   "in_review",
   "waiting_rereview",
 ]);
-const recordTab = (module: string) => resolveModuleScreenByApiName(module)?.tab ?? module;
+const recordTab = (module: string) => moduleEntry(module)?.tab ?? module;
 
 interface ItemDetailPanelProps {
   orgSlug: string;

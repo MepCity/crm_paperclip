@@ -3,6 +3,7 @@
 import type { Criteria, ListQuery, RecordData } from "@crm/core/records";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
+import { listTogether } from "@/lib/api/client/list-together";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
@@ -50,7 +51,7 @@ export function useBoardCards({
   const results = useQueries({
     queries: requests.map((request) => ({
       queryKey: apiKeys.list(orgSlug, module, request.query),
-      queryFn: () => service.list(module, request.query),
+      queryFn: () => listTogether(service, module, request.query),
       enabled,
     })),
   });

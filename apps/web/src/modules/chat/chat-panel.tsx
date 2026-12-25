@@ -32,7 +32,7 @@ export type ContactCategory = "frequents" | "recent";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-interface ChatPanelProps {
+export interface ChatPanelProps {
   destination: ChatDestination;
   user: { name: string; initials: string };
   dataSource: ChatDataSource;

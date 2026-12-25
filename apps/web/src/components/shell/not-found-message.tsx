@@ -9,7 +9,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { usePermissions } from "@/lib/access";
 import { isShutModule } from "@/lib/access/module-allows";
 import { moduleListDefaultPath, recycleBinPath } from "@/lib/crm-paths";
-import { resolveModuleScreen } from "@/modules/registry";
+import { moduleEntryByTab } from "@/modules/directory";
 
 /** The list of the module a record address belongs to; null when the address names no module. */
 function useModuleListLink(): { href: string; plural: string } | null {
@@ -18,7 +18,7 @@ function useModuleListLink(): { href: string; plural: string } | null {
   const permissions = usePermissions();
   const [, crm, orgSlug, tab, moduleTab, ...rest] = (usePathname() ?? "").split("/");
   if (crm !== "crm" || !orgSlug || tab !== "tab" || rest.length === 0) return null;
-  const screen = moduleTab ? resolveModuleScreen(moduleTab) : undefined;
+  const screen = moduleTab ? moduleEntryByTab(moduleTab) : undefined;
   if (!screen || (isMadeModule(screen.apiName) && !names?.[screen.apiName])) return null;
   if (isShutModule(permissions, screen.apiName)) return null;
   const href = moduleListDefaultPath(decodeURIComponent(orgSlug), screen.tab);

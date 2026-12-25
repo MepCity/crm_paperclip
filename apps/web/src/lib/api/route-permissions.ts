@@ -112,6 +112,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "POST /crm/v9/settings/kanban_views": manageViews,
   "PUT /crm/v9/settings/kanban_views/{viewId}": manageViews,
   "POST /crm/v2.2/{module}/bulk": record("view"),
+  "POST /crm/v2.2/{module}/actions/lists": record("view"),
   "POST /crm/v2.2/{module}/actions/grouped_counts": record("view"),
   "POST /crm/v2.2/{module}/actions/count": record("view"),
   "GET /crm/v2.2/{module}/{recordId}": record("view"),

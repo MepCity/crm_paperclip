@@ -1,7 +1,7 @@
 import type { ModuleRecordReference, RecordData } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { referenceModuleSuffix } from "@/modules/tasks/tasks-detail-sections";
 
 function whoRef(record: RecordData): Partial<ModuleRecordReference> | undefined {
@@ -26,7 +26,7 @@ export function callsRecordHeaderIdentity(
   const ref = whoRef(record);
   const subject = typeof record.fields.Subject === "string" ? record.fields.Subject : "";
   const link = callsHeaderTitleLink(record);
-  const tab = link ? (resolveModuleScreenByApiName(link.module)?.tab ?? link.module) : undefined;
+  const tab = link ? (moduleEntry(link.module)?.tab ?? link.module) : undefined;
   return {
     title: ref?.name ?? subject,
     hasPortrait: false,

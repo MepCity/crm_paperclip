@@ -5,7 +5,7 @@ import { DisplayProvider } from "@/components/display/display-provider";
 import { wordStyle } from "@/components/display/display-words";
 import { ToastProvider } from "@/components/ui/toast";
 import { translator } from "@/i18n/catalogs";
-import { LanguageProvider } from "@/i18n/client-provider";
+import { PageLanguage } from "@/i18n/language";
 import { displayAttributes, isPersonalPage } from "@/lib/display/model";
 import { pageLanguage } from "@/lib/page-language";
 import { REQUESTED_PATH_HEADER } from "@/lib/requested-path";
@@ -40,11 +40,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {...(personal ? { style: wordStyle(words) as CSSProperties } : {})}
     >
       <body>
-        <LanguageProvider language={language}>
+        <PageLanguage language={language}>
           <DisplayProvider userId={user?.id ?? null} initial={settings} words={words}>
             <ToastProvider>{children}</ToastProvider>
           </DisplayProvider>
-        </LanguageProvider>
+        </PageLanguage>
       </body>
     </html>
   );

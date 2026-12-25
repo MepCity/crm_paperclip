@@ -33,7 +33,7 @@ import { requireOrgContext, requireUser } from "@/lib/session";
 import { getTeamspaces } from "@/lib/teamspaces";
 import { getUiComponents } from "@/lib/ui-components";
 import { getWebTabs } from "@/lib/web-tabs";
-import { getModuleScreens } from "@/modules/registry";
+import { getModuleEntries } from "@/modules/directory";
 import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { ComponentWindow } from "@/modules/ui-builder/open-component";
 import { WebTabsProvider } from "@/modules/web-tabs/links-context";
@@ -66,7 +66,7 @@ export default async function OrganizationLayout({
   // ADR 0017 §8: one payload per navigation, built from the cached access snapshot.
   const snapshot = await getAccessSnapshot(org);
   const permissions = toClientPermissions(snapshot, [
-    ...getModuleScreens()
+    ...getModuleEntries()
       .map((screen) => screen.apiName)
       .filter((name) => isCatalogueModule(catalogueNameOf(name))),
     ...allMade.map((module) => module.apiName),

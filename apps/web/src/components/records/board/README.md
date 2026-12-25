@@ -18,7 +18,8 @@ keyboard access. The optional icon link uses the shared `laterModule` behavior.
 rules of its own (Deals by stage), else `ModuleBoard`, which draws a saved Kanban view
 by any picklist. `useSelectedKanbanView` remembers the chosen view per person and
 module, `KanbanToolbar` chooses and changes the views, and `useBoardCards` loads the
-cards of each column page by page with the conditions of the list. Records without a
+cards of each column page by page with the conditions of the list; `listTogether` makes one
+request of the columns that are read at the same moment. Records without a
 value stand in the "Unaccounted" column. Without a saved view the settings open first;
 cancelling them returns to the table. `cards[].locked` keeps a card in place,
 `onShowMore` draws the control for the next cards, `selection` adds the checkboxes of

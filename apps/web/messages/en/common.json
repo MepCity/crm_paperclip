@@ -31,6 +31,8 @@
   "errorShort": "Something went wrong.",
   "errorHeading": "An error occurred",
   "unexpectedError": "An unexpected error occurred.",
+  "windowNotLoaded": "This window could not be opened.",
+  "windowNotLoadedHint": "Check your connection and try again. What you typed on the page is still there. If the window still does not open, save your work and reload the page.",
   "formLoadError": "Unable to load the form.",
   "formLoading": "Loading...",
   "customViews": {

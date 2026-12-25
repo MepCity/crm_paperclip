@@ -1,7 +1,7 @@
 import type { OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { getModuleEntries } from "@/modules/directory";
 import type { HomeChoices } from "@/modules/home/port";
-import { getModuleScreens } from "@/modules/registry";
 import { permissionAllows } from "./access/route-permission";
 import { findDashboard, listDashboards } from "./dashboards/dashboards";
 import { listReportItems } from "./definitions/reports";
@@ -16,7 +16,7 @@ export async function homeChoices(ctx: OrgContext): Promise<HomeChoices> {
   const mayOpen = (feature: "analytics" | "reports") =>
     permissionAllows(snapshot, { feature, action: "view" });
   const names = [
-    ...getModuleScreens().map(({ apiName }) => apiName as string),
+    ...getModuleEntries().map(({ apiName }) => apiName as string),
     ...(await getMadeModules(ctx).list()).map(({ apiName }) => apiName),
   ].filter((module) => permissionAllows(snapshot, { module, action: "view" }));
   const [dashboards, modules, reports, kiosks] = await Promise.all([

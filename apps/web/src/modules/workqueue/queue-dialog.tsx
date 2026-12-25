@@ -34,7 +34,7 @@ import { useModule, useUsers, useViews } from "@/lib/api/client/hooks";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import { useFormat } from "@/lib/format-context";
 import { useModuleScreens } from "@/lib/made-modules-context";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { QueueWindow, SaveButtons, useSaving } from "./queue-window";
 import { isSuggestedAdded, suggestedAsQueue, suggestedQueues } from "./suggested";
 
@@ -91,7 +91,7 @@ export function QueueDialog({
       id: screen.apiName,
       label: display.getModulePlural(screen.apiName, screen.pluralLabel),
     }));
-  const english = resolveModuleScreenByApiName(module)?.pluralLabel ?? module;
+  const english = moduleEntry(module)?.pluralLabel ?? module;
   const plural = display.getModulePlural(module, english);
   const nameOf = (view: ViewSummary) => builtInViewLabel(view, english, plural, t);
   const chosen = views.data?.find((view) => view.id === viewId);

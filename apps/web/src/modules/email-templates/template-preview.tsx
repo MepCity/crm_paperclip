@@ -2,7 +2,7 @@
 
 import type { ModuleApiName } from "@crm/core/records";
 import { useEffect, useState } from "react";
-import { SelectRecordDialog } from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";

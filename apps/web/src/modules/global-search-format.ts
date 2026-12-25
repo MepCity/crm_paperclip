@@ -3,7 +3,7 @@ import type { ModuleScreenDefinition } from "./types";
 
 export function formatModuleSearchSecondaryLine(
   record: RecordData,
-  definition?: ModuleScreenDefinition,
+  definition?: Pick<ModuleScreenDefinition, "search">,
 ): string | null {
   const keys = definition?.search?.secondaryFields;
   if (!keys?.length) return null;

@@ -6,13 +6,13 @@ import type {
   RecordService,
 } from "@crm/core/records";
 import { lookupTargetModules } from "@crm/core/records";
-import { resolveModuleScreenByApiName } from "./registry";
+import { moduleEntry } from "./directory";
 
 type CreatePrefillService = Pick<RecordService, "getModule" | "get">;
 
 /** A lookup reference shows the target record's own name column, read back from the service. */
 function referenceDisplayName(module: ModuleApiName, fields: RecordData["fields"]): string {
-  const linkField = resolveModuleScreenByApiName(module)?.list.linkField;
+  const linkField = moduleEntry(module)?.list.linkField;
   const value = linkField ? fields[linkField] : undefined;
   return typeof value === "string" ? value : "";
 }

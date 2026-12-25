@@ -5,7 +5,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { usePermissions } from "@/lib/access";
 import { useMadeModules } from "@/lib/made-modules-context";
-import { getModuleScreens } from "@/modules/registry";
+import { getModuleEntries } from "@/modules/directory";
 
 /** Modules a shortcut can lead to: those the person may open, by their shown names. */
 export function useTabNames(): ReadonlyMap<string, string> {
@@ -14,7 +14,7 @@ export function useTabNames(): ReadonlyMap<string, string> {
   const made = useMadeModules();
   const opens = (name: string) => permissions?.modules[name]?.view !== false;
   return new Map([
-    ...getModuleScreens()
+    ...getModuleEntries()
       .filter(({ apiName }) => opens(apiName))
       .map(
         ({ apiName, pluralLabel }) =>

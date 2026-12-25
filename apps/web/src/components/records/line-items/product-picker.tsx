@@ -5,10 +5,8 @@ import type { ProductForLine } from "@crm/core/records/line-items";
 import { sameText } from "@crm/core/text";
 import { useEffect, useId, useRef, useState } from "react";
 import { QuickCreateDialog } from "@/components/records/form/quick-create-dialog";
-import {
-  SelectRecordDialog,
-  type SelectRecordDialogProps,
-} from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
+import type { SelectRecordDialogProps } from "@/components/records/form/select-record-dialog";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
