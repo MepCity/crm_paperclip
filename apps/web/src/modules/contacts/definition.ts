@@ -1,7 +1,6 @@
 import { Icons } from "@/components/ui/icon";
 import { englishCrm } from "../leads/crm-i18n";
 import type { ModuleScreenDefinition } from "../types";
-import { ContactRecordScreen } from "./contact-record-screen";
 import {
   buildContactsBusinessCardFields,
   buildContactsDetailSections,
@@ -49,7 +48,6 @@ export const contactsScreenDefinition: ModuleScreenDefinition = {
   },
   detail: {
     ...contactsDetailTexts(englishCrm),
-    Screen: ContactRecordScreen,
     header: contactsRecordHeaderIdentity,
     businessCard: buildContactsBusinessCardFields,
     sections: buildContactsDetailSections,

@@ -13,7 +13,7 @@ import {
   type StageChangeFormValues,
   StageChangeSubmitError,
 } from "./types";
-import "./stage-change-dialog.css";
+import "@/components/parts.css";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";

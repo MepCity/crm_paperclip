@@ -10,7 +10,7 @@ import { saveBlob } from "@/lib/save-blob";
 import { DialogFrame } from "@/modules/documents/document-dialogs";
 import { formatFileSize } from "../notes/note-attachments";
 import { useFileContent } from "./record-files-context";
-import "./files.css";
+import "@/components/parts.css";
 
 const isImage = (file: RecordFile) => IMAGE_TYPES.includes(file.type);
 

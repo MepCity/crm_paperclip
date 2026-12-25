@@ -23,7 +23,7 @@ import {
   parseNumber,
   ruleLocks,
 } from "./line-item-model";
-import "./line-items.css";
+import "@/components/parts.css";
 import { AddGuided } from "./add-guided";
 import { formatMoney } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";

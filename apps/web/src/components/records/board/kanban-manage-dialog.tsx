@@ -15,7 +15,7 @@ import {
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import "./kanban-settings-dialog.css";
+import "@/components/parts.css";
 
 export interface KanbanManageDialogProps {
   open: boolean;

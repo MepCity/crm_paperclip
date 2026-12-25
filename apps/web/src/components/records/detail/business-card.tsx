@@ -2,7 +2,7 @@
 
 import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
-import "./detail-cards.css";
+import "@/components/parts.css";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { DetailFieldRow } from "./detail-field-row";
 

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import type { FieldDefinition, FieldValue, JsonValue, RecordInput } from "../contract";
 import { isJsonObject } from "../json";
@@ -45,7 +44,9 @@ export function normalizedRows(
     ) as SubformRow;
     if (isBlankRow(kept)) return [];
     const own = typeof id === "string" && id.length > 0 && id.length <= 50 && !ids.has(id);
-    const rowId = own ? id : randomUUID();
+    // The global one: this file comes to the browser with the conditions, and `node:crypto` would
+    // bring 130 KB of stand-ins along.
+    const rowId = own ? id : crypto.randomUUID();
     ids.add(rowId);
     return [{ id: rowId, ...kept }];
   });

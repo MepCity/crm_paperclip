@@ -8,7 +8,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectItem } from "@/components/ui/select";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./list-chrome.css";
+import "@/components/parts.css";
 
 /** ListBox key for the None option; no field API name uses this spelling. */
 const NONE_KEY = "sort-none";

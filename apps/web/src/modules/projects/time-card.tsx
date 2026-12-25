@@ -20,7 +20,7 @@ import {
   useRefreshProject,
   useTimeLogs,
 } from "./use-plan";
-import "./plan.css";
+import "@/components/parts.css";
 
 const nameOf = (value: FieldValue | undefined) =>
   value && typeof value === "object" && "name" in value ? String(value.name ?? "") : "";

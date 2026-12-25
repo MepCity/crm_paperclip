@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./view-editor.css";
+import "@/components/parts.css";
 
 /** A page of its own for a tool of a list: the way back, the title or name, the buttons, the content. */
 export function EditorPage({

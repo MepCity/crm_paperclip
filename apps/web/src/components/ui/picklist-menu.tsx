@@ -15,7 +15,7 @@ import {
   TextField,
 } from "react-aria-components";
 import { Icons } from "./icon";
-import "./picklist-menu.css";
+import "@/components/parts.css";
 
 export interface PicklistOption {
   value: string | null;

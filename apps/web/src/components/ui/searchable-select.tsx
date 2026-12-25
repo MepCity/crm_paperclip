@@ -1,7 +1,7 @@
 "use client";
 
 import { searchKey } from "@crm/core/text";
-import "./record-input.css";
+import "@/components/parts.css";
 
 import { type ReactNode, useId, useState } from "react";
 import { Button, ListBox, type Selection } from "react-aria-components";

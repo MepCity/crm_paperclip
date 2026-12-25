@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./form.css";
+import "@/components/parts.css";
 
 export type FormRowColumn = "left" | "right" | "full";
 

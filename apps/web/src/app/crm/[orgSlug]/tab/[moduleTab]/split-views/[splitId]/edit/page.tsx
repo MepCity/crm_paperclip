@@ -1,4 +1,2 @@
-export {
-  modulePageMetadata as generateMetadata,
-  moduleSplitEditPage as default,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleSplitEditPage as default } from "@/modules/routes/views";

@@ -14,7 +14,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";
 import { PrintToolbar } from "./print-toolbar";
-import "./print-page.css";
+import "@/components/parts.css";
 
 function PrintedValue(props: FieldValueViewProps) {
   return props.field.subform ? (

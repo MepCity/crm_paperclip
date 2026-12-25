@@ -18,7 +18,7 @@ import {
 } from "@crm/core/wizards/model";
 import { useMemo, useRef, useState } from "react";
 import { type FormRules, normalizeFormValue } from "@/components/records/form/form-model";
-import type { WizardUse } from "@/server/wizards";
+import type { WizardUse } from "@/server/wizard-use";
 import { wizardFormFields } from "./fields";
 
 type Values = Readonly<Record<string, FieldValue | undefined>>;

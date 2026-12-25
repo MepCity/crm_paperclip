@@ -1,7 +1,7 @@
 "use client";
 
 import { searchKey } from "@crm/core/text";
-import "./filter-control.css";
+import "@/components/parts.css";
 import { useId, useState } from "react";
 import { Button, Header, ListBox, ListBoxItem, ListBoxSection } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";

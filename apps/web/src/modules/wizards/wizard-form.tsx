@@ -28,7 +28,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { controlClass } from "@/modules/automation-rules/controls";
-import type { WizardUse } from "@/server/wizards";
+import type { WizardUse } from "@/server/wizard-use";
 import { buttonStyle } from "./draft";
 import type { WizardForm } from "./use-wizard-form";
 

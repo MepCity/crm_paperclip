@@ -116,7 +116,7 @@ import { SavedFilterList, SaveFilterControl } from "./saved-filters";
 import { SelectionBar } from "./selection-bar";
 import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
-import "./module-list-page.css";
+import "@/components/parts.css";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import { moduleAllows } from "@/lib/access/module-allows";
 import {

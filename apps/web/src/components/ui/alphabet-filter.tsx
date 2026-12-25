@@ -1,6 +1,6 @@
 "use client";
 
-import "./alphabet-filter.css";
+import "@/components/parts.css";
 import { useState } from "react";
 import { Button, ListBox, ListBoxItem } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";

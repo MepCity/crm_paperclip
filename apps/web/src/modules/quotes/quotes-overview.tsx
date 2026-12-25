@@ -16,7 +16,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordCount, useRecordSummary, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
-import "./quotes-overview.css";
+import "@/components/parts.css";
 
 // Every page reads the list settings of a module; the drawing comes with the opened strip only.
 const ComponentView = lazy(async () => ({

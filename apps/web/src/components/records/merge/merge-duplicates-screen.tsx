@@ -42,7 +42,7 @@ import {
 } from "./merge-criteria";
 import { buildMergeSources, defaultFieldChoices, fieldValueKey } from "./merge-field-selection";
 import { MergeMatchingTable } from "./merge-matching-table";
-import "./merge-duplicates.css";
+import "@/components/parts.css";
 
 const LIST_PAGE_SIZE = 30;
 const MAX_SELECTED = 3;

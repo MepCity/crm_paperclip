@@ -11,8 +11,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { FieldValueView } from "../detail/field-value";
 import { EMPTY_FIELD_DISPLAY } from "../field-format";
-import "../line-items/line-items.css";
-import "./subform.css";
+import "@/components/parts.css";
 
 const NUMBERS: ReadonlySet<string> = new Set(["integer", "double", "currency"]);
 

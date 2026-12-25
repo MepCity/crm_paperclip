@@ -12,7 +12,7 @@ import { validateRecordForm } from "../form/form-validation";
 import { OwnerThresholdNotice } from "../form/owner-threshold-notice";
 import { useDayOnly } from "./all-day-context";
 import { useInlineEdit } from "./inline-edit-context";
-import "./inline-field-editor.css";
+import "@/components/parts.css";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { useUiTranslations } from "@/i18n/client-provider";
 

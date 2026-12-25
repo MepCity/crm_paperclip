@@ -21,7 +21,7 @@ import {
   type HierarchyContactNode,
   type HierarchyTree,
 } from "./contact-hierarchy-tree";
-import "./contact-hierarchy-modal.css";
+import "@/components/parts.css";
 import { UiText } from "@/lib/records/ui-text";
 
 const MAX_PAGES = 5;

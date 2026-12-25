@@ -6,7 +6,7 @@ import { Icons } from "@/components/ui/icon";
 import { PicklistMenu } from "@/components/ui/picklist-menu";
 import { useStepTrack } from "../use-step-track";
 import type { StageBarLabels, StageBarStage, StageKind } from "./types";
-import "./stage-bar.css";
+import "@/components/parts.css";
 
 export interface StageBarProps {
   stages: readonly StageBarStage[];

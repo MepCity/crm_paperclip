@@ -1,5 +1,5 @@
 import { Icons } from "@/components/ui/icon";
-import "./detail-cards.css";
+import "@/components/parts.css";
 
 export interface LastUpdateLabelProps {
   text: string;

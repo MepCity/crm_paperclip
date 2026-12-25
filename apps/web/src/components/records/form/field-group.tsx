@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useId } from "react";
-import "./form.css";
+import "@/components/parts.css";
 
 export interface FieldGroupProps {
   name: string;

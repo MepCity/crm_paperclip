@@ -17,7 +17,7 @@ import {
 } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
 
-/** Built on first use: the shared cards import the registry, which imports this file. */
+/** Built on first use. */
 export const salesOrdersScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Sales_Orders",

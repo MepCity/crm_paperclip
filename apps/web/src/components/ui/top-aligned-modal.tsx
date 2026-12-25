@@ -8,7 +8,7 @@ import {
   ModalOverlay,
   type ModalOverlayProps,
 } from "react-aria-components";
-import "./top-aligned-modal.css";
+import "@/components/parts.css";
 
 export interface TopAlignedModalProps {
   isOpen: boolean;

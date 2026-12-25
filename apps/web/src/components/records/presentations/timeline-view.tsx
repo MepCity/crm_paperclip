@@ -34,7 +34,7 @@ import {
 } from "./timeline-scale";
 import { type TimelineSettings, TimelineSettingsDialog } from "./timeline-settings-dialog";
 import { useSavedSettings } from "./use-saved-settings";
-import "./timeline-view.css";
+import "@/components/parts.css";
 
 const STATE_COLORS = {
   completed: "var(--color-success)",

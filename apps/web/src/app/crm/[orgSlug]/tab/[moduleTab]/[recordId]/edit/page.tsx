@@ -1,4 +1,2 @@
-export {
-  moduleEditPage as default,
-  modulePageMetadata as generateMetadata,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleEditPage as default } from "@/modules/routes/form";

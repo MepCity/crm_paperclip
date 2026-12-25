@@ -16,6 +16,8 @@ const SHOW_WAIT_MS = 200;
 export function lateWindow<Props extends object>(
   load: () => Promise<ComponentType<Props>>,
   leave: (props: Props) => void,
+  /** What the message is about: a window over the page, or the page itself. */
+  what: "window" | "page" = "window",
 ) {
   let ready: ComponentType<Props> | undefined;
   const fetchCode = async () => {
@@ -55,8 +57,8 @@ export function lateWindow<Props extends object>(
       return (
         <ConfirmDialog
           isOpen
-          title={t("common.windowNotLoaded")}
-          message={t("common.windowNotLoadedHint")}
+          title={t(`common.${what}NotLoaded`)}
+          message={t(`common.${what}NotLoadedHint`)}
           confirmLabel={t("common.actions.retry")}
           cancelLabel={t("common.actions.close")}
           onConfirm={fetchCode}

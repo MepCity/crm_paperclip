@@ -10,7 +10,7 @@ import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { useFormat } from "@/lib/format-context";
 import type { NoteListItem } from "./note-list";
-import "./notes.css";
+import "@/components/parts.css";
 
 export interface NoteRowProps {
   item: NoteListItem;

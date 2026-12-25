@@ -1,6 +1,6 @@
 "use client";
 
-import "./activity-filter-editor.css";
+import "@/components/parts.css";
 
 import type { ActivityDueRange, ActivityFilterValue } from "@crm/core/records";
 import { Radio, RadioGroup } from "react-aria-components";

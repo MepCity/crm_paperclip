@@ -1,4 +1,2 @@
-export {
-  modulePageMetadata as generateMetadata,
-  moduleViewsManagePage as default,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleViewsManagePage as default } from "@/modules/routes/views";

@@ -10,7 +10,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { PrintToolbar } from "./print-toolbar";
 import { usePrintedList } from "./use-printed-list";
-import "./print-page.css";
+import "@/components/parts.css";
 
 /** Interim rule: the current view's records (one page) as a table of the view's columns. */
 export function ListPrintScreen({

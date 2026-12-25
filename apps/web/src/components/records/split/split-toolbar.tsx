@@ -18,7 +18,7 @@ import { useOrgSlug } from "@/lib/api/client/provider";
 import { moduleSplitViewCreatePath, moduleSplitViewEditPath } from "@/lib/crm-paths";
 import { useSplitFailureText } from "./split-failure";
 import { useSplitViews } from "./use-split-views";
-import "@/components/records/views/view-editor.css";
+import "@/components/parts.css";
 
 const CREATE = "__create__";
 const MANAGE = "__manage__";

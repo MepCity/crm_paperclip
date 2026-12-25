@@ -7,7 +7,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import type { DetailSection } from "./details-card";
-import "../line-items/line-items.css";
+import "@/components/parts.css";
 
 function PriceRanges({ title, ranges }: { title: string; ranges: readonly PriceRange[] }) {
   const t = useUiTranslations();

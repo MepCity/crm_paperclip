@@ -1,7 +1,6 @@
 "use client";
 
-import "./record-input.css";
-import "./filter-control.css";
+import "@/components/parts.css";
 
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import {

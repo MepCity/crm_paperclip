@@ -13,7 +13,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import "./kanban-settings-dialog.css";
+import "@/components/parts.css";
 
 /** Matches the Kanban service input until the service contract reaches main. */
 export interface KanbanViewInput {

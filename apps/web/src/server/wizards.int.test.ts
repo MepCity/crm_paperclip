@@ -17,7 +17,8 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { getAutomationRules } from "@/lib/automation";
 import { getRecordService } from "@/lib/records";
-import { getWizards, loadWizardUse, saveWizardDraft, submitWizard } from "./wizards";
+import { loadWizardUse } from "./wizard-use";
+import { getWizards, saveWizardDraft, submitWizard } from "./wizards";
 
 const web = {
   rows: [{ field: "Lead_Source", comparator: "equal", value: "Advertisement" }],

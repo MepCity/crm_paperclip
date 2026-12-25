@@ -7,7 +7,7 @@ import { Link } from "@/components/ui/link";
 import { english } from "@/i18n/catalogs";
 import { useRecordLabel } from "@/i18n/record-labels";
 import type { ParentActivityCategory, ParentActivityRow } from "@/lib/records/parent-activities";
-import "./activity-categories-card-body.css";
+import "@/components/parts.css";
 
 export type { ParentActivityCategory, ParentActivityRow };
 

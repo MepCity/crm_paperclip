@@ -1,0 +1,66 @@
+import { signUpNewUser } from "./support/auth";
+import { createOrganization } from "./support/org";
+import { expect, test } from "./support/test";
+
+const CODE = /\/_next\/static\/chunks\/[^/]+\.js/;
+
+test("a click from a list or a record waits for no code", async ({ page }) => {
+  await signUpNewUser(page);
+  const { slug } = await createOrganization(page);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (CODE.test(request.url())) asked.push(request.url());
+  });
+  const settled = async () => {
+    await page.waitForLoadState("networkidle");
+    asked.length = 0;
+  };
+  const list = `/crm/${slug}/tab/Contacts/list`;
+  const row = page.locator("tbody a[href*='/tab/Contacts/']").first();
+  const cards = page.locator("[id^='related-list']").first();
+  const form = page.locator("main form").first();
+
+  await page.goto(list);
+  await expect(row).toBeVisible();
+  await settled();
+  await row.click();
+  await expect(cards).toBeVisible();
+  expect(asked, "from the list to a record").toEqual([]);
+
+  // Opened on its own, a record knows less of its module than one that a list led to.
+  await page.reload();
+  await expect(cards).toBeVisible();
+  await settled();
+  await page.getByRole("link", { name: "Edit", exact: true }).first().click();
+  await expect(form).toBeVisible();
+  expect(asked, "from a record to its form").toEqual([]);
+
+  await page.goto(list);
+  await expect(row).toBeVisible();
+  await settled();
+  await page.getByRole("link", { name: "Create Contact", exact: true }).click();
+  await expect(form).toBeVisible();
+  expect(asked, "from the list to a new record").toEqual([]);
+});
+
+test("a page whose code did not come offers to try again", async ({ page, pageErrors }) => {
+  await signUpNewUser(page);
+  const { slug } = await createOrganization(page);
+  // Who saves data gets the code of a page when it opens, so here it is still missing.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "connection", { value: { saveData: true } }),
+  );
+  await page.goto(`/crm/${slug}/tab/Contacts/list`);
+  const row = page.locator("tbody a[href*='/tab/Contacts/']").first();
+  await expect(row).toBeVisible();
+  await page.route(CODE, (route) => route.abort());
+  await row.click();
+  const message = page.getByRole("alertdialog", { name: "This page could not be opened." });
+  await expect(message).toBeVisible();
+  await page.unroute(CODE);
+  await message.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("[id^='related-list']").first()).toBeVisible();
+  // The files that were kept from coming, as the browser tells of them.
+  const kept = pageErrors.filter((error) => !error.includes("net::ERR_FAILED"));
+  pageErrors.splice(0, pageErrors.length, ...kept);
+});

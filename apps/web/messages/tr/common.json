@@ -33,6 +33,8 @@
   "unexpectedError": "Beklenmeyen bir hata oluştu.",
   "windowNotLoaded": "Bu pencere açılamadı.",
   "windowNotLoadedHint": "Bağlantınızı denetleyip yeniden deneyin. Sayfaya yazdıklarınız duruyor. Pencere yine açılmazsa çalışmanızı kaydedip sayfayı yenileyin.",
+  "pageNotLoaded": "Bu sayfa açılamadı.",
+  "pageNotLoadedHint": "Bağlantınızı denetleyip yeniden deneyin. Sayfa yine açılmazsa sayfayı yenileyin.",
   "formLoadError": "Form yüklenemedi.",
   "formLoading": "Yükleniyor...",
   "customViews": {

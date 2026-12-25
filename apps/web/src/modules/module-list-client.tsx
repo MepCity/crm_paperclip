@@ -4,7 +4,7 @@ import type { WorkCalendar } from "@crm/core";
 import { useMemo } from "react";
 import { readTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { ModuleListScreen } from "@/components/records/list/module-list-screen";
-import { useModule, useUsers } from "@/lib/api/client/hooks";
+import { useModule, useUsers, useViews } from "@/lib/api/client/hooks";
 import {
   moduleCreatePath,
   moduleListCustomPath,
@@ -46,6 +46,8 @@ export function ModuleListClient({
   );
   const listConfig = definition.list;
   const module = useModule(definition.apiName);
+  // The list asks for its views once it is drawn; asked here they come with the fields, not after.
+  useViews(definition.apiName);
   const users = useUsers();
   const orgFormat = useFormat();
   const config = useMemo(() => {

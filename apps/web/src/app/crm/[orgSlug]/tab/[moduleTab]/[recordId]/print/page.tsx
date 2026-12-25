@@ -1,4 +1,2 @@
-export {
-  modulePageMetadata as generateMetadata,
-  moduleRecordPrintPage as default,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleRecordPrintPage as default } from "@/modules/routes/print";

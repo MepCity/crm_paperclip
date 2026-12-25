@@ -20,7 +20,7 @@ import {
   moduleListDefaultPath,
 } from "@/lib/crm-paths";
 import { useWithMadeModules } from "@/lib/made-modules-context";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { createImportFields } from "@/modules/settings-modules/import-fields";
 import { ExportStart } from "./export/export-start";
 import { ExportLauncher } from "./export-launcher";
@@ -31,14 +31,13 @@ import { ImportWizard } from "./import/import-wizard";
 import type { ImportWizardClient, NewImportField } from "./import/types";
 
 function moduleListPath(orgSlug: string, module: TransferModule): string {
-  return moduleListDefaultPath(orgSlug, resolveModuleScreenByApiName(module)?.tab ?? module);
+  return moduleListDefaultPath(orgSlug, moduleEntry(module)?.tab ?? module);
 }
 
 /** Plural module name in the interface language. */
 function useModuleLabel(): (module: TransferModule) => string {
   const adapter = useMetadataDisplayAdapter();
-  return (module) =>
-    adapter.getModulePlural(module, resolveModuleScreenByApiName(module)?.pluralLabel);
+  return (module) => adapter.getModulePlural(module, moduleEntry(module)?.pluralLabel);
 }
 
 export function ImportPageTitle({ module }: { module: TransferModule }) {

@@ -15,4 +15,5 @@ export {
   WizardService,
   type WizardServiceOptions,
   type WizardSubmission,
+  wizardDrafts,
 } from "./service";
