@@ -65,6 +65,12 @@ for (const module of modules) {
     await list.getByRole("button", { name: "Tags", exact: true }).click();
     await page.getByRole("menuitem", { name: "Add Tags", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add Tags" });
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    const warning = page.getByRole("alertdialog", { name: "Please select at least one Tag" });
+    await expect(warning).toBeVisible();
+    await warning.getByRole("button", { name: "OK, Got it", exact: true }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("combobox").fill("Selection tag");
     await dialog.getByRole("combobox").press("Enter");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();

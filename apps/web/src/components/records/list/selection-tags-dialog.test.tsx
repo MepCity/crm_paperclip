@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -6,8 +6,10 @@ import {
   removeRecordTagsAction,
   saveRecordTagsAction,
 } from "@/app/crm/[orgSlug]/tags/actions";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/app/crm/[orgSlug]/tags/actions", () => ({
   readTagCatalogueAction: vi.fn(),
   removeRecordTagsAction: vi.fn(),
@@ -25,17 +27,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function setup(module: string) {
+function setup(module: string, language: "en" | "tr" = "en") {
   const onOpenChange = vi.fn();
   const onSuccess = vi.fn();
   render(
-    <SelectionTagsDialog
-      orgSlug="synthetic"
-      module={module}
-      recordIds={["r1", "r2"]}
-      onOpenChange={onOpenChange}
-      onSuccess={onSuccess}
-    />,
+    <LanguageProvider language={language}>
+      <SelectionTagsDialog
+        orgSlug="synthetic"
+        module={module}
+        recordIds={["r1", "r2"]}
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+      />
+    </LanguageProvider>,
   );
   return { user: userEvent.setup(), onOpenChange, onSuccess };
 }
@@ -61,14 +65,39 @@ it("shows the error and stays open when saving fails", async () => {
   expect(onSuccess).not.toHaveBeenCalled();
 });
 
-it("puts the tags in the place of the present ones when that is ticked, and asks for one", async () => {
+it("opens a separate warning dialog when no tag is chosen, keeps state on close, and saves overwrite", async () => {
   vi.mocked(saveRecordTagsAction).mockResolvedValue({ status: "success", tags: [], catalogue: [] });
-  const { user, onSuccess } = setup("Leads");
-  await user.click(screen.getByRole("button", { name: "Save" }));
-  expect(screen.getByRole("alert").textContent).toBe("Please select at least one Tag");
+  const { user, onOpenChange, onSuccess } = setup("Leads");
+  const overwrite = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: /Overwrite existing Tags/,
+  });
+  await user.click(overwrite);
+  expect(overwrite.checked).toBe(true);
+
+  const save = screen.getByRole("button", { name: "Save" });
+  await user.click(save);
+  const warning = await screen.findByRole("alertdialog", {
+    name: "Please select at least one Tag",
+  });
+  const okButton = within(warning).getByRole("button", { name: "OK, Got it" });
+  await waitFor(() => expect(document.activeElement).toBe(okButton));
+
+  await user.click(okButton);
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(overwrite.checked).toBe(true);
+  await waitFor(() => expect(document.activeElement).toBe(save));
+
+  // Escape dismisses only the warning dialog and preserves the tag dialog.
+  await user.click(save);
+  await screen.findByRole("alertdialog", { name: "Please select at least one Tag" });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(overwrite.checked).toBe(true);
+
   await user.type(screen.getByRole("combobox", { name: "Enter Tags" }), "Alpha,Beta{Enter}");
-  await user.click(screen.getByRole("checkbox", { name: /Overwrite existing Tags/ }));
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(save);
   await waitFor(() => expect(onSuccess).toHaveBeenCalled());
   expect(saveRecordTagsAction).toHaveBeenLastCalledWith(
     "synthetic",
@@ -79,30 +108,49 @@ it("puts the tags in the place of the present ones when that is ticked, and asks
   );
 });
 
-it("takes the chosen tags off every selected record", async () => {
+it("speaks Turkish in the missing-tag warning dialog", async () => {
+  const { user } = setup("Leads", "tr");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  const warning = await screen.findByRole("alertdialog", {
+    name: "Lütfen en az bir Etiket seçin",
+  });
+  await user.click(within(warning).getByRole("button", { name: "Tamam, Anladım" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+});
+
+it("takes the chosen tags off every selected record and warns in a separate dialog when none chosen", async () => {
   vi.mocked(removeRecordTagsAction).mockResolvedValue({
     status: "success",
     tags: [],
     catalogue: [],
   });
   const user = userEvent.setup();
+  const onOpenChange = vi.fn();
   const onSuccess = vi.fn();
   render(
-    <RemoveTagsDialog
-      orgSlug="synthetic"
-      module="Leads"
-      recordIds={["r1", "r2"]}
-      tags={[
-        { id: "t1", name: "Alpha" },
-        { id: "t2", name: "Beta" },
-      ]}
-      onOpenChange={() => {}}
-      onSuccess={onSuccess}
-    />,
+    <LanguageProvider language="en">
+      <RemoveTagsDialog
+        orgSlug="synthetic"
+        module="Leads"
+        recordIds={["r1", "r2"]}
+        tags={[
+          { id: "t1", name: "Alpha" },
+          { id: "t2", name: "Beta" },
+        ]}
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+      />
+    </LanguageProvider>,
   );
   const remove = screen.getByRole("button", { name: "Yes, Remove" });
   await user.click(remove);
-  expect(screen.getByRole("alert").textContent).toBe("Please select at least one Tag");
+  const warning = await screen.findByRole("alertdialog", {
+    name: "Please select at least one Tag",
+  });
+  await user.click(within(warning).getByRole("button", { name: "OK, Got it" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(onOpenChange).not.toHaveBeenCalled();
+
   await user.type(screen.getByRole("combobox", { name: "Enter Tags" }), "bet");
   await user.click(screen.getByRole("option", { name: "Beta" }));
   await user.click(remove);

@@ -57,6 +57,7 @@ const HANDLE =
 
 export function StickyNoteCard({
   note,
+  box,
   title,
   room,
   rank,
@@ -66,6 +67,7 @@ export function StickyNoteCard({
   onDelete,
 }: {
   note: ShownNote;
+  box: Box;
   title: string;
   room: Room;
   /** Its place in the pile, from 1. */
@@ -79,53 +81,62 @@ export function StickyNoteCard({
   const t = useUiTranslations();
   const format = useFormat();
   const editor = useRef<StickyEditorHandle>(null);
-  const from = useRef<{ x: number; y: number; box: Box } | null>(null);
+  const from = useRef<{ x: number; y: number; box: Box; last: Box | null } | null>(null);
+  const [liveBox, setLiveBox] = useState<Box | null>(null);
   const [asking, setAsking] = useState(false);
   const hints = useId();
-  const box = fit(note, room);
   const { id } = note;
+  const shown = liveBox ?? box;
 
   useEffect(() => {
     if (focus) editor.current?.focus();
   }, [focus]);
 
   const drag = (kind: "move" | "resize") => {
-    const to = (x: number, y: number, start: Box) => {
-      const next =
-        kind === "move"
-          ? fit({ ...start, x: start.x + x, y: start.y + y }, room)
-          : fit(
-              {
-                ...start,
-                width: Math.min(start.width + x, room.width - start.x),
-                height: Math.min(start.height + y, room.height - start.y),
-              },
-              room,
-            );
+    const compute = (x: number, y: number, start: Box) =>
+      kind === "move"
+        ? fit({ ...start, x: start.x + x, y: start.y + y }, room)
+        : fit(
+            {
+              ...start,
+              width: Math.min(start.width + x, room.width - start.x),
+              height: Math.min(start.height + y, room.height - start.y),
+            },
+            room,
+          );
+    const save = (next: Box) => {
       // The size it has in a small window is not the one it was given.
       state.change(id, kind === "move" ? { x: next.x, y: next.y } : next);
     };
     return {
       onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
         if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        from.current = { x: event.clientX, y: event.clientY, box };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        from.current = { x: event.clientX, y: event.clientY, box: shown, last: null };
+        setLiveBox(shown);
       },
       onPointerMove: (event: PointerEvent) => {
         const start = from.current;
-        if (start) to(event.clientX - start.x, event.clientY - start.y, start.box);
+        if (!start) return;
+        const next = compute(event.clientX - start.x, event.clientY - start.y, start.box);
+        start.last = next;
+        setLiveBox(next);
       },
       onPointerUp: () => {
+        const finished = from.current;
         from.current = null;
+        setLiveBox(null);
+        if (finished?.last) save(finished.last);
       },
       onPointerCancel: () => {
         from.current = null;
+        setLiveBox(null);
       },
       onKeyDown: (event: React.KeyboardEvent) => {
         const by = step(event.key, event.shiftKey);
         if (!by) return;
         event.preventDefault();
-        to(by.x, by.y, box);
+        save(compute(by.x, by.y, shown));
       },
     };
   };
@@ -152,10 +163,10 @@ export function StickyNoteCard({
       data-color={note.color}
       className="pointer-events-auto absolute flex flex-col rounded-md border border-border shadow-lg"
       style={{
-        left: box.x,
-        top: box.y,
-        width: box.width,
-        height: note.minimized ? BAR_HEIGHT : box.height,
+        left: shown.x,
+        top: shown.y,
+        width: shown.width,
+        height: note.minimized ? BAR_HEIGHT : shown.height,
         zIndex: rank,
         backgroundColor: NOTE_FILL[note.color],
       }}

@@ -265,3 +265,110 @@ test("does not ask about a text of its own whose answer was lost", async () => {
   expect(changes()[1]).toEqual(["a", { body: "<p>Mine</p>", revision: 2 }]);
   expect(screen.queryByRole("button", { name: "Use the other one" })).toBeNull();
 });
+
+test("keeps deliberate overlap unchanged in a wide window", async () => {
+  stored = [
+    note("a", "First", { x: 100, y: 100, width: 300, height: 260, z: 1 }),
+    note("b", "Second", { x: 180, y: 140, width: 300, height: 260, z: 2 }),
+  ];
+  vi.stubGlobal("innerWidth", 1280);
+  vi.stubGlobal("innerHeight", 720);
+  await layer();
+  const cards = await screen.findAllByTestId("sticky-note");
+  expect(
+    cards.map((card) => ({
+      x: Number.parseFloat(card.style.left),
+      y: Number.parseFloat(card.style.top),
+      width: Number.parseFloat(card.style.width),
+      height: Number.parseFloat(card.style.height),
+    })),
+  ).toEqual([
+    { x: 100, y: 100, width: 300, height: 260 },
+    { x: 180, y: 140, width: 300, height: 260 },
+  ]);
+  expect(changes()).toEqual([]);
+  vi.unstubAllGlobals();
+});
+
+test("lays out notes without overlap at 360 and 768 px without saving, and follows pointer during drag and resize", async () => {
+  const initial = [
+    note("n1", "First", { x: 24, y: 24, width: 300, height: 260, z: 1 }),
+    note("n2", "Second", { x: 348, y: 24, width: 300, height: 260, z: 2 }),
+    note("n3", "Third", { x: 672, y: 24, width: 300, height: 260, z: 3 }),
+  ];
+  stored = initial.map((item) => ({ ...item }));
+
+  for (const [width, height] of [
+    [360, 640],
+    [768, 720],
+    [1280, 720],
+  ] as const) {
+    vi.stubGlobal("innerWidth", width);
+    vi.stubGlobal("innerHeight", height);
+    await layer();
+    const cards = await screen.findAllByTestId("sticky-note");
+    expect(cards).toHaveLength(3);
+    const rects = cards.map((card) => ({
+      x: Number.parseFloat(card.style.left),
+      y: Number.parseFloat(card.style.top),
+      width: Number.parseFloat(card.style.width),
+      height: Number.parseFloat(card.style.height),
+    }));
+    for (const rect of rects) {
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(width);
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(height);
+    }
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        const a = rects[i];
+        const b = rects[j];
+        if (!a || !b) continue;
+        const overlap =
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height;
+        expect(overlap).toBe(false);
+      }
+    }
+    if (width === 1280) {
+      expect(rects.map(({ x, y }) => ({ x, y }))).toEqual([
+        { x: 24, y: 24 },
+        { x: 348, y: 24 },
+        { x: 672, y: 24 },
+      ]);
+    }
+    cleanup();
+  }
+
+  expect(changes()).toEqual([]);
+  expect(stored.map(({ x, y, width, height }) => ({ x, y, width, height }))).toEqual(
+    initial.map(({ x, y, width, height }) => ({ x, y, width, height })),
+  );
+
+  // Dragging and resizing a note in a narrow window follows the pointer without snapping back.
+  vi.stubGlobal("innerWidth", 360);
+  vi.stubGlobal("innerHeight", 640);
+  await layer();
+  const firstCard = await screen.findByRole("group", { name: "Sticky note: First" });
+  const resizeHandle = within(firstCard).getByRole("button", { name: "Resize note" });
+  const startWidth = Number.parseFloat(firstCard.style.width);
+  const startHeight = Number.parseFloat(firstCard.style.height);
+  fireEvent.pointerDown(resizeHandle, { button: 0, pointerId: 2, clientX: 200, clientY: 200 });
+  fireEvent.pointerMove(resizeHandle, { pointerId: 2, clientX: 220, clientY: 240 });
+  expect(Number.parseFloat(firstCard.style.width)).toBe(startWidth + 20);
+  expect(Number.parseFloat(firstCard.style.height)).toBe(startHeight + 40);
+  fireEvent.pointerUp(resizeHandle, { pointerId: 2 });
+
+  const startLeft = Number.parseFloat(firstCard.style.left);
+  const startTop = Number.parseFloat(firstCard.style.top);
+  const moveHandle = within(firstCard).getByRole("button", { name: "Move note" });
+  fireEvent.pointerDown(moveHandle, { button: 0, pointerId: 1, clientX: 20, clientY: 20 });
+  fireEvent.pointerMove(moveHandle, { pointerId: 1, clientX: 40, clientY: 100 });
+  expect(Number.parseFloat(firstCard.style.left)).toBe(startLeft + 20);
+  expect(Number.parseFloat(firstCard.style.top)).toBe(startTop + 80);
+  fireEvent.pointerUp(moveHandle, { pointerId: 1 });
+  vi.unstubAllGlobals();
+});

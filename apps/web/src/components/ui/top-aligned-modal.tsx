@@ -14,6 +14,7 @@ export interface TopAlignedModalProps {
   isOpen: boolean;
   onOpenChange?: ModalOverlayProps["onOpenChange"];
   isDismissable?: boolean;
+  isKeyboardDismissDisabled?: boolean;
   panelClassName?: string;
   panelStyle?: CSSProperties;
   "aria-labelledby"?: string;
@@ -24,6 +25,7 @@ export function TopAlignedModal({
   isOpen,
   onOpenChange,
   isDismissable = false,
+  isKeyboardDismissDisabled = false,
   panelClassName,
   panelStyle,
   "aria-labelledby": ariaLabelledBy,
@@ -33,6 +35,7 @@ export function TopAlignedModal({
     <ModalOverlay
       isOpen={isOpen}
       isDismissable={isDismissable}
+      isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       onOpenChange={onOpenChange}
       className="top-aligned-modal-overlay fixed inset-0 z-50 outline-none"
     >

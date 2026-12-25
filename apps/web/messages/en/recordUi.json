@@ -73,6 +73,7 @@
     "separate": "Use commas to separate tags",
     "enterOne": "Please select at least one Tag",
     "chooseOne": "Please select at least one Tag",
+    "gotIt": "OK, Got it",
     "added": "All Tags added successfully",
     "removed": "Tag(s) removed successfully",
     "removeText": "The above Tag(s) will be removed from the selected records.",
