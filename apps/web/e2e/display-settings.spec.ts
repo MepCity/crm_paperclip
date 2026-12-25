@@ -191,6 +191,12 @@ test("notes and commands are readable at night, and their keys live beside the s
     headers,
     data: { mode: "night", textSize: "largest", shortcuts: true },
   });
+  // White is not offered any more; a note that has it keeps it.
+  const old = await page.request.post("/crm/v2.2/sticky_notes", {
+    headers: { ...headers, "X-CRM-ORG": org.slug },
+    data: { color: "white", x: 700, y: 80, width: 300, height: 240 },
+  });
+  expect(old.ok()).toBe(true);
   await page.goto(`/crm/${org.slug}/tab/Leads/list`);
 
   // Keys of the pages first, keys of the command window after them.
@@ -209,14 +215,16 @@ test("notes and commands are readable at night, and their keys live beside the s
   await expect(commands).toBeHidden();
 
   await page.getByRole("button", { name: "Sticky Notes" }).click();
+  const layer = page.getByTestId("sticky-notes");
+  await expect(layer.locator("[data-color=white]")).toBeVisible();
   await page.getByRole("button", { name: "Create New Sticky Note" }).click();
-  await expect(page.getByRole("textbox", { name: "Text of the note" })).toBeFocused();
+  await expect(page.locator("[role=textbox]:focus")).toHaveAccessibleName("Text of the note");
   // While a note is written, letters are only letters.
   await page.keyboard.type("cc zt");
   await expect(commands).toBeHidden();
   const note = page.getByRole("group", { name: "Sticky note: cc zt" });
-  for (const color of ["Yellow", "Pink", "White"]) {
-    await note.getByRole("button", { name: "Note color" }).click();
+  for (const color of ["Pink", "Green", "Blue", "Yellow"]) {
+    await note.getByRole("button", { name: "Background Color", exact: true }).click();
     await page.getByRole("button", { name: color, exact: true }).click();
     await expect(note).toHaveAttribute("data-color", color.toLowerCase());
     await expectNoA11yViolations(page, { include: ["[data-testid=sticky-notes]"] });
