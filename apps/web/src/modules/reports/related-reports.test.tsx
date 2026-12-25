@@ -1,6 +1,7 @@
 import { addTestFields } from "@crm/core/customization/test-fields";
 import type { ReportInput, ReportRelation } from "@crm/core/definitions";
-import { relationKey } from "@crm/core/definitions/report-relations";
+import { categoryPath } from "@crm/core/definitions/report-categories";
+import { recordCountPath, relationKey } from "@crm/core/definitions/report-relations";
 import type { RecordInput } from "@crm/core/records";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,7 +11,12 @@ import { PageTitleContext } from "@/components/shell/page-title";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { listComponentRecords, runComponents } from "@/lib/dashboards/dashboards";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
-import { listReportItems, runStoredReport } from "@/lib/definitions/reports";
+import {
+  editableReportInput,
+  listReportItems,
+  runStoredReport,
+  storedInput,
+} from "@/lib/definitions/reports";
 import { RecordsScreen } from "@/modules/analytics/records-screen";
 import type { ReportResult } from "./port";
 import { ReportEditScreen } from "./report-edit-screen";
@@ -350,6 +356,7 @@ it("shows the distinct primary record count on dashboard drill-down", async () =
     </LanguageProvider>,
   );
   expect(screen.getByText("Records: 1")).toBeTruthy();
+  expect(screen.getByText("Grand Total (1)")).toBeTruthy();
   const cut = await runStoredReport(backend().context(), id, { limit: 1 });
   if (!cut) throw new Error("Report missing");
   cleanup();
@@ -359,7 +366,7 @@ it("shows the distinct primary record count on dashboard drill-down", async () =
     </LanguageProvider>,
   );
   expect(
-    screen.getByText("Detail rows are limited (1 shown). Report record count (1)."),
+    screen.getByText("Detail rows are limited (1 shown). Report record count (2)."),
   ).toBeTruthy();
 });
 
@@ -521,7 +528,7 @@ describe("rows over related modules", () => {
     expect(values(matching)).toEqual(values(all).slice(0, 2));
   });
 
-  it("adds a repeated amount once per row and says so, but not the amounts of the children", async () => {
+  it("adds each record once when joins repeat parent and child amounts", async () => {
     const one = await account("One", { Annual_Revenue: 1000 });
     await account("Two", { Annual_Revenue: 5 });
     await deal("a", one, 0.1);
@@ -530,7 +537,7 @@ describe("rows over related modules", () => {
     expect(own.totals).toEqual([0.3]);
     expect(own.notes).toEqual([]);
     const repeated = await run({ aggregates: [{ field: "Annual_Revenue", function: "sum" }] });
-    expect(repeated.totals).toEqual([2005]);
+    expect(repeated.totals).toEqual([1005]);
     expect(repeated.notes).toEqual(["repeated"]);
     // The highest value is the same however many rows hold it.
     const highest = await run({ aggregates: [{ field: "Annual_Revenue", function: "max" }] });
@@ -542,7 +549,7 @@ describe("rows over related modules", () => {
       related: [deals, contacts],
       aggregates: [{ field: `${DEALS}.Amount`, function: "sum" }],
     });
-    expect(both).toMatchObject({ rowCount: 5, totals: [0.6], notes: ["repeated"] });
+    expect(both).toMatchObject({ rowCount: 5, totals: [0.3], notes: ["repeated"] });
   });
 
   it("groups, filters and sorts by the fields of a parent, with an OR over both modules", async () => {
@@ -886,7 +893,7 @@ describe("a person with limited access", () => {
 });
 
 describe("the builder", () => {
-  it("offers the nested module controls, calendar quarter and unique text counts in the editor", async () => {
+  it("offers the nested module controls, calendar quarter and distinct module counts in the editor", async () => {
     const definition = await save();
     render(
       <LanguageProvider language="en">
@@ -920,7 +927,8 @@ describe("the builder", () => {
     await user.selectOptions(period, "calendar_quarter");
     await user.click(screen.getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: "Edit Aggregate Columns" }));
-    await user.click(screen.getByRole("checkbox", { name: "Unique count of Account Name" }));
+    expect(screen.queryByRole("checkbox", { name: "Unique count of Account Name" })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Unique count of Accounts" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await user.click(
@@ -935,7 +943,7 @@ describe("the builder", () => {
           { from: DEALS, type: "parent", module: "Contacts", link: "Contact_Name", include: "all" },
         ],
         grouping: [{ field: `${DEALS}.Closing_Date`, unit: "calendar_quarter", axis: "column" }],
-        aggregates: [{ field: "Account_Name", function: "unique" }],
+        aggregates: [{ field: recordCountPath("Accounts"), function: "unique" }],
       },
     });
   });
@@ -1073,7 +1081,7 @@ describe("the builder", () => {
     };
     await show("tr");
     expect(screen.getByRole("columnheader", { name: "Tutar (Satış Fırsatları)" })).toBeTruthy();
-    expect(screen.getByText("Satır: 2")).toBeTruthy();
+    expect(screen.getByText("Toplam Kayıtlar: 2")).toBeTruthy();
     await show("en");
     expect(screen.getByRole("columnheader", { name: "Deal Name (Deals)" })).toBeTruthy();
     const files: Blob[] = [];
@@ -1099,3 +1107,185 @@ describe("the builder", () => {
 });
 
 import type { DashboardComponent } from "@crm/core/dashboards/types";
+
+it("creates and manages picklist categories from row groups, then saves and hides their restricted source", async () => {
+  backend().signInAs("member");
+  const accountId = await account("Categories");
+  await deal("First category", accountId, 10);
+  await deal("Second category", accountId, 20, { Stage: "Needs Analysis" });
+  const definition = await save();
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="en">
+      <ReportEditScreen orgSlug="org" definition={definition} folders={[]} actions={actions} />
+    </LanguageProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Edit Row Groups" }));
+  await user.click(screen.getByRole("button", { name: "New Category Column" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "New Category Column" }));
+  await user.click(dialog.getByRole("button", { name: /Select Source Column/ }));
+  await user.click(await screen.findByRole("option", { name: "Stage (Deals)" }));
+  await user.type(dialog.getByPlaceholderText("Example: Age Category"), "Stage bucket");
+  await user.click(dialog.getByRole("button", { name: "Next" }));
+  expect(dialog.getByText("No categories have been created yet")).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Create Category" }));
+  const picker = within(await screen.findByRole("dialog", { name: "Create Category" }));
+  await user.type(picker.getByPlaceholderText("Enter category name"), "Open");
+  await user.type(picker.getByRole("searchbox"), "qualif");
+  await user.click(picker.getByRole("checkbox", { name: "Qualification" }));
+  await user.click(picker.getByRole("button", { name: "Done" }));
+  expect(await dialog.findByText("Open")).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: /Remaining uncategorized values/ }));
+  const remaining = within(await screen.findByRole("dialog", { name: /Uncategorized/ }));
+  await user.click(remaining.getByRole("checkbox", { name: "Needs Analysis" }));
+  expect(remaining.getByRole("status").textContent).toBe("1 Values Selected.");
+  await user.click(remaining.getByRole("button", { name: "Move to" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Open" }));
+  expect(remaining.queryByRole("checkbox", { name: "Needs Analysis" })).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: /Uncategorized/ })).toBeNull();
+  await user.click(
+    await dialog.findByRole("checkbox", { name: "Show blank values as a separate category" }),
+  );
+  await user.click(dialog.getByRole("button", { name: "Done" }));
+  expect(dialog.getByText("Default category name is required.")).toBeTruthy();
+  expect(dialog.getByText("Category name is required.")).toBeTruthy();
+  await user.type(dialog.getByPlaceholderText("Enter default category name"), "Other");
+  await user.type(dialog.getByPlaceholderText("Enter category name for blank values"), "Blank");
+  await user.click(dialog.getByRole("button", { name: "Done" }));
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Stage bucket" }).checked).toBe(
+    true,
+  );
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(screen.getByRole("button", { name: "Edit Columns" }));
+  await user.click(screen.getByRole("checkbox", { name: "Stage bucket" }));
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(assign).toHaveBeenCalled());
+  const saved = await backend().ports.reports.get(backend().context(), definition.id);
+  if (!saved.ok || !saved.value.categories?.[0]) throw new Error("Missing saved category");
+  const category = saved.value.categories[0];
+  const path = categoryPath(category);
+  expect(saved.value.columns).toContain(path);
+  expect(saved.value.grouping).toEqual([{ field: path, direction: "asc" }]);
+  expect(category).toMatchObject({
+    categories: [{ name: "Open", values: ["Qualification", "Needs Analysis"] }],
+  });
+  expect(await items.export(definition.id)).toMatchObject({
+    ok: true,
+    value: {
+      groups: [{ key: "0", count: 2 }],
+      rows: [{ values: expect.arrayContaining(["0"]) }, { values: expect.arrayContaining(["0"]) }],
+    },
+  });
+  cleanup();
+  render(
+    <LanguageProvider language="en">
+      <ReportEditScreen orgSlug="org" definition={saved.value} folders={[]} actions={actions} />
+    </LanguageProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Edit Row Groups" }));
+  await user.click(screen.getByRole("button", { name: "Actions for Stage bucket" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Manage" }));
+  expect(await screen.findByRole("dialog", { name: "New Category Column" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Actions for Stage bucket" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByText("Stage bucket")).toBeNull());
+
+  backend().hiddenFields.add("Deals.Stage");
+  backend().signInAs("member");
+  expect(await items.refresh(definition.id)).toMatchObject({
+    ok: true,
+    value: { grouping: [], notes: ["hiddenFields"] },
+  });
+  expect(
+    await actions.run({
+      ...base,
+      categories: [category],
+      columns: [path],
+    }),
+  ).toEqual({ ok: false, error: { code: "forbidden" } });
+  expect(
+    await actions.save(
+      {
+        ...base,
+        categories: [category],
+        columns: [path],
+      },
+      { idempotencyKey: "restricted-category" },
+    ),
+  ).toEqual({ ok: false, error: { code: "forbidden" } });
+  const stored = await storedInput(backend().context(), definition.id);
+  if (!stored) throw new Error("Missing report");
+  const redacted = await editableReportInput(backend().context(), stored.input);
+  expect(redacted.categories).toEqual([]);
+  expect(redacted.columns).not.toContain(path);
+  expect(
+    await actions.save(
+      { ...redacted, description: "Updated without access to the source" },
+      { id: definition.id, expectedRevision: stored.revision },
+    ),
+  ).toMatchObject({ ok: true, value: { categories: [], grouping: [] } });
+  expect((await storedInput(backend().context(), definition.id))?.input.categories).toEqual([
+    category,
+  ]);
+  backend().hiddenFields.delete("Deals.Stage");
+  const current = await storedInput(backend().context(), definition.id);
+  if (!current) throw new Error("Missing report after update");
+  expect(
+    await actions.save(base, { id: definition.id, expectedRevision: current.revision }),
+  ).toMatchObject({ ok: true });
+  expect((await storedInput(backend().context(), definition.id))?.input).not.toHaveProperty(
+    "categories",
+  );
+});
+
+it("validates numeric category boundaries in the Turkish column picker", async () => {
+  const definition = await save();
+  render(
+    <LanguageProvider language="tr">
+      <ReportEditScreen orgSlug="org" definition={definition} folders={[]} actions={actions} />
+    </LanguageProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Düzenle: Sütunlar" }));
+  await user.click(screen.getByRole("button", { name: "Yeni Kategori Sütun" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Yeni Kategori Sütun" }));
+  await user.click(dialog.getByRole("button", { name: /Kaynak Sütununu Seçin/ }));
+  await user.click(await screen.findByRole("option", { name: "Tutar (Satış Fırsatları)" }));
+  await user.type(dialog.getByPlaceholderText("Örnek: Yaş Kategorisi"), "Tutar Grubu");
+  await user.click(dialog.getByRole("button", { name: "Sonraki" }));
+
+  await user.click(dialog.getByRole("button", { name: "Aralık ayarları" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Düşük Aralık Ekle" }));
+  await user.type(dialog.getByPlaceholderText("Düşük Aralık"), "Düşük");
+  await user.type(dialog.getByPlaceholderText("Orta Aralık"), "Orta");
+  await user.type(dialog.getByPlaceholderText("Yüksek Aralık"), "Yüksek");
+  const [start, highStart] = dialog.getAllByRole<HTMLInputElement>("textbox", {
+    name: "Aralık Başlangıcı (≥)",
+  });
+  const [lowEnd, middleEnd] = dialog.getAllByRole<HTMLInputElement>("textbox", {
+    name: "Aralık Bitişi (<)",
+  });
+  if (!start || !highStart || !lowEnd || !middleEnd) throw new Error("Missing range inputs");
+  await user.type(start, "0");
+  await user.type(lowEnd, "10");
+  await user.type(middleEnd, "100");
+  expect(highStart.disabled).toBe(true);
+  expect(highStart.value).toBe("100");
+
+  await user.type(dialog.getByPlaceholderText("Varsayılan kategori adını girin"), "Diğer");
+  await user.click(dialog.getByRole("button", { name: "Bitti" }));
+  expect(dialog.getByRole("alert").textContent).toBe(
+    "Aralık başlangıcı bitişinden küçük olmalı ve aralıklar çakışmamalıdır.",
+  );
+  await user.clear(lowEnd);
+  await user.type(lowEnd, "0");
+  await user.click(dialog.getByRole("button", { name: "Bitti" }));
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Tutar Grubu" }).checked).toBe(
+    true,
+  );
+});

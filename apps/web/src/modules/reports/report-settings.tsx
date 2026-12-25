@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReportLevel } from "@crm/core/definitions";
-import { canReportAggregate, isReportGroupable } from "@crm/core/definitions/report-fields";
+import { isCategoryPath } from "@crm/core/definitions/report-categories";
+import { isReportGroupable } from "@crm/core/definitions/report-fields";
 import { compareText } from "@crm/core/text";
 import { GripVertical } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import { ColumnsPanel, GroupsPanel, levelsOf, SummariesPanel } from "./report-fi
 
 export type OpenPanel = "columns" | "row" | "column" | "summaries";
 
-function Section({
+export function Section({
   title,
   empty,
   edit,
@@ -50,18 +51,24 @@ function Section({
 }
 
 /** Rows that change their place with the mouse or the arrow keys. */
-function OrderedRows<T>({
+export function OrderedRows<T>({
   items,
   itemKey,
   name,
   onChange,
   children,
+  reorder = true,
+  renderItem,
+  handleLabel,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
   name: (item: T) => string;
   onChange: (items: readonly T[]) => void;
   children?: (item: T, index: number) => ReactNode;
+  reorder?: boolean;
+  renderItem?: (item: T, index: number) => ReactNode;
+  handleLabel?: (item: T, index: number) => string;
 }) {
   const t = useUiTranslations();
   const [dragged, setDragged] = useState<number | null>(null);
@@ -83,7 +90,7 @@ function OrderedRows<T>({
       {items.map((item, index) => (
         <li
           key={itemKey(item)}
-          draggable
+          draggable={reorder}
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = "move";
             setDragged(index);
@@ -98,43 +105,56 @@ function OrderedRows<T>({
           className={`rounded-md border border-border px-2 py-1 ${dragged === index ? "opacity-50" : ""}`}
         >
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-handle
-              aria-label={t("reports.moveFolder", { name: name(item) })}
-              aria-keyshortcuts="ArrowUp ArrowDown"
-              className="cursor-grab rounded-sm p-1 text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              onKeyDown={(event) => {
-                const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-                if (!step || !items[index + step]) return;
-                event.preventDefault();
-                focus.current = index + step;
-                move(index, index + step);
-              }}
-            >
-              <GripVertical className="size-4" aria-hidden />
-            </button>
-            <span className="min-w-0 flex-1 truncate">{name(item)}</span>
+            {reorder && (
+              <button
+                type="button"
+                data-handle
+                aria-label={
+                  handleLabel?.(item, index) ?? t("reports.moveFolder", { name: name(item) })
+                }
+                aria-keyshortcuts="ArrowUp ArrowDown"
+                className="cursor-grab rounded-sm p-1 text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                onKeyDown={(event) => {
+                  const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+                  if (!step || !items[index + step]) return;
+                  event.preventDefault();
+                  focus.current = index + step;
+                  move(index, index + step);
+                }}
+              >
+                <GripVertical className="size-4" aria-hidden />
+              </button>
+            )}
+            {renderItem ? (
+              renderItem(item, index)
+            ) : (
+              <span className="min-w-0 flex-1 truncate">{name(item)}</span>
+            )}
             {/* A finger scrolls the page instead of dragging the row. */}
-            <span className="hidden shrink-0 pointer-coarse:flex">
-              {([-1, 1] as const).map((step) => (
-                <Button
-                  key={step}
-                  variant="icon"
-                  aria-label={t(step < 0 ? "reports.builder.moveUp" : "reports.builder.moveDown", {
-                    name: name(item),
-                  })}
-                  isDisabled={!items[index + step]}
-                  onPress={() => move(index, index + step)}
-                >
-                  {step < 0 ? (
-                    <Icons.chevronUp className="size-4" aria-hidden />
-                  ) : (
-                    <Icons.chevronDown className="size-4" aria-hidden />
-                  )}
-                </Button>
-              ))}
-            </span>
+            {reorder && (
+              <span className="hidden shrink-0 pointer-coarse:flex">
+                {([-1, 1] as const).map((step) => (
+                  <Button
+                    key={step}
+                    variant="icon"
+                    aria-label={t(
+                      step < 0 ? "reports.builder.moveUp" : "reports.builder.moveDown",
+                      {
+                        name: name(item),
+                      },
+                    )}
+                    isDisabled={!items[index + step]}
+                    onPress={() => move(index, index + step)}
+                  >
+                    {step < 0 ? (
+                      <Icons.chevronUp className="size-4" aria-hidden />
+                    ) : (
+                      <Icons.chevronDown className="size-4" aria-hidden />
+                    )}
+                  </Button>
+                ))}
+              </span>
+            )}
           </div>
           {children?.(item, index)}
         </li>
@@ -148,10 +168,14 @@ export function ReportSettings({
   state,
   panel,
   onPanel,
+  joinedPart = false,
+  sealedFilter = false,
 }: {
   state: ReportDraftState;
   panel: OpenPanel | null;
   onPanel: (panel: OpenPanel | null) => void;
+  joinedPart?: boolean;
+  sealedFilter?: boolean;
 }) {
   const t = useUiTranslations();
   const [filtering, setFiltering] = useState(false);
@@ -168,7 +192,8 @@ export function ReportSettings({
     label: t("reports.builder.editSection", { name: title }),
     open: () => onPanel(id),
   });
-  if (panel === "columns") return <ColumnsPanel state={state} onClose={close} />;
+  if (panel === "columns")
+    return <ColumnsPanel state={state} onClose={close} joinedPart={joinedPart} />;
   if (panel === "summaries") return <SummariesPanel state={state} onClose={close} />;
   if (panel)
     return (
@@ -201,28 +226,30 @@ export function ReportSettings({
           }
           onChange={put}
         >
-          {(level, index) => (
-            <select
-              className={`${controlClass} mt-1 mb-1 ml-8`}
-              aria-label={t(`reports.builder.${axis}Order`, { count: index + 1 })}
-              value={`${level.by ?? "value"} ${level.direction}`}
-              onChange={({ target }) => {
-                const [by, order] = target.value.split(" ");
-                const { by: _, ...plain } = level;
-                const next: ReportLevel = {
-                  ...plain,
-                  direction: order === "desc" ? "desc" : "asc",
-                  ...(by === "summary" ? { by } : {}),
-                };
-                put(levels.map((item) => (item === level ? next : item)));
-              }}
-            >
-              <option value="value asc">{t("reports.builder.asc")}</option>
-              <option value="value desc">{t("reports.builder.desc")}</option>
-              <option value="summary desc">{t("reports.builder.highestFirst")}</option>
-              <option value="summary asc">{t("reports.builder.lowestFirst")}</option>
-            </select>
-          )}
+          {(level, index) =>
+            !isCategoryPath(level.field) && (
+              <select
+                className={`${controlClass} mt-1 mb-1 ml-8`}
+                aria-label={t(`reports.builder.${axis}Order`, { count: index + 1 })}
+                value={`${level.by ?? "value"} ${level.direction}`}
+                onChange={({ target }) => {
+                  const [by, order] = target.value.split(" ");
+                  const { by: _, ...plain } = level;
+                  const next: ReportLevel = {
+                    ...plain,
+                    direction: order === "desc" ? "desc" : "asc",
+                    ...(by === "summary" ? { by } : {}),
+                  };
+                  put(levels.map((item) => (item === level ? next : item)));
+                }}
+              >
+                <option value="value asc">{t("reports.builder.asc")}</option>
+                <option value="value desc">{t("reports.builder.desc")}</option>
+                <option value="summary desc">{t("reports.builder.highestFirst")}</option>
+                <option value="summary asc">{t("reports.builder.lowestFirst")}</option>
+              </select>
+            )
+          }
         </OrderedRows>
       </Section>
     );
@@ -255,17 +282,12 @@ export function ReportSettings({
               onChange={(next) => update({ columns: next })}
             />
           </Section>
-          {groups("row", rows)}
-          {groups("column", columns)}
+          {!joinedPart && groups("row", rows)}
+          {!joinedPart && groups("column", columns)}
           <Section
             title={summariesTitle}
             empty={draft.aggregates.length ? null : t("reports.builder.noColumn")}
-            edit={{
-              ...edit("summaries", summariesTitle),
-              isDisabled: !fields.some(
-                (field) => canReportAggregate(field, "sum") || canReportAggregate(field, "unique"),
-              ),
-            }}
+            edit={edit("summaries", summariesTitle)}
           >
             <OrderedRows
               items={draft.aggregates}
@@ -274,58 +296,67 @@ export function ReportSettings({
               onChange={(aggregates) => update({ aggregates })}
             />
           </Section>
-          <Section title={t("reports.builder.sort")} empty={null}>
-            <div className="flex flex-wrap gap-2">
-              <select
-                className={`${controlClass} min-w-0 flex-1`}
-                aria-label={t("reports.builder.sort")}
-                value={draft.sort?.field ?? ""}
-                onChange={({ target }) =>
-                  update({
-                    sort: target.value
-                      ? { field: target.value, direction: draft.sort?.direction ?? "asc" }
-                      : null,
-                  })
-                }
-              >
-                <option value="">{t("reports.builder.none")}</option>
-                {[...fields]
-                  .sort((a, b) => compareText(labelOf(a), labelOf(b)))
-                  .map((field) => (
-                    <option key={field.apiName} value={field.apiName}>
-                      {labelOf(field)}
-                    </option>
-                  ))}
-              </select>
-              {draft.sort && (
+          {!joinedPart && (
+            <Section title={t("reports.builder.sort")} empty={null}>
+              <div className="flex flex-wrap gap-2">
                 <select
-                  className={controlClass}
-                  aria-label={t("reports.builder.sortDirection")}
-                  value={draft.sort.direction}
+                  className={`${controlClass} min-w-0 flex-1`}
+                  aria-label={t("reports.builder.sort")}
+                  value={draft.sort?.field ?? ""}
                   onChange={({ target }) =>
-                    draft.sort &&
                     update({
-                      sort: {
-                        ...draft.sort,
-                        direction: target.value === "desc" ? "desc" : "asc",
-                      },
+                      sort: target.value
+                        ? { field: target.value, direction: draft.sort?.direction ?? "asc" }
+                        : null,
                     })
                   }
                 >
-                  <option value="asc">{t("reports.builder.asc")}</option>
-                  <option value="desc">{t("reports.builder.desc")}</option>
+                  <option value="">{t("reports.builder.none")}</option>
+                  {[...fields]
+                    .sort((a, b) => compareText(labelOf(a), labelOf(b)))
+                    .map((field) => (
+                      <option key={field.apiName} value={field.apiName}>
+                        {labelOf(field)}
+                      </option>
+                    ))}
                 </select>
-              )}
-            </div>
-          </Section>
+                {draft.sort && (
+                  <select
+                    className={controlClass}
+                    aria-label={t("reports.builder.sortDirection")}
+                    value={draft.sort.direction}
+                    onChange={({ target }) =>
+                      draft.sort &&
+                      update({
+                        sort: {
+                          ...draft.sort,
+                          direction: target.value === "desc" ? "desc" : "asc",
+                        },
+                      })
+                    }
+                  >
+                    <option value="asc">{t("reports.builder.asc")}</option>
+                    <option value="desc">{t("reports.builder.desc")}</option>
+                  </select>
+                )}
+              </div>
+            </Section>
+          )}
         </TabPanel>
         <TabPanel id="filters">
           <Section
             title={filtersTitle}
-            empty={criteria || selectedView ? null : t("reports.builder.noFilter")}
+            empty={
+              sealedFilter
+                ? t("reports.joined.protectedFilter")
+                : criteria || selectedView
+                  ? null
+                  : t("reports.builder.noFilter")
+            }
             edit={{
               label: t("reports.builder.editSection", { name: filtersTitle }),
               open: () => setFiltering(true),
+              isDisabled: sealedFilter,
             }}
           >
             {selectedView && (
@@ -345,7 +376,13 @@ export function ReportSettings({
           </Section>
         </TabPanel>
       </Tabs>
-      {filtering && <ReportConditionsDialog state={state} onClose={() => setFiltering(false)} />}
+      {filtering && (
+        <ReportConditionsDialog
+          state={state}
+          onClose={() => setFiltering(false)}
+          joinedPart={joinedPart}
+        />
+      )}
     </>
   );
 }

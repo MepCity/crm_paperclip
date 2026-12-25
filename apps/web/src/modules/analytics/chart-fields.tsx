@@ -2,11 +2,11 @@
 
 import type { ReportDateUnit, ReportGroup, ReportMeasure } from "@crm/core/definitions";
 import {
-  canReportAggregate,
   isReportDate,
   isReportGroupable,
   isReportNumber,
 } from "@crm/core/definitions/report-fields";
+import { recordCountModule } from "@crm/core/definitions/report-relations";
 import type { ReportChartOrder } from "@crm/core/definitions/types";
 import type { FieldDefinition } from "@crm/core/records";
 import { compareText } from "@crm/core/text";
@@ -73,19 +73,23 @@ export function MeasureFields({
   label,
   measure,
   averages = true,
-  unique = false,
+  moduleCounts = false,
   onChange,
 }: FieldsProps & {
   measure: ReportMeasure;
   /** False where an average would mean nothing. */
   averages?: boolean;
-  unique?: boolean;
+  moduleCounts?: boolean;
   onChange(measure: ReportMeasure): void;
 }) {
   const t = useUiTranslations();
   const { byLabel, options } = useFieldChoices(module, fields);
   const numeric = byLabel(isReportNumber);
-  const distinct = unique ? byLabel((field) => canReportAggregate(field, "unique")) : [];
+  const distinct = byLabel(
+    ({ apiName }) =>
+      (moduleCounts && Boolean(recordCountModule(apiName))) ||
+      (measure.function === "unique" && apiName === measure.field),
+  );
   const choices = (name: ReportMeasure["function"]) => (name === "unique" ? distinct : numeric);
   const named = (name: string) => (label ? `${label}: ${name}` : name);
   return (

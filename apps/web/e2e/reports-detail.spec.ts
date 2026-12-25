@@ -36,10 +36,10 @@ test("chart field selects fit beside or above the preview at each viewport width
   await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-56`);
   await page.getByRole("button", { name: "Create Chart" }).click();
   const dialog = page.getByRole("dialog", { name: "Create Chart" });
-  await dialog.getByRole("combobox", { name: "Calculation" }).selectOption("unique");
+  await dialog.getByRole("combobox", { name: "Calculation" }).selectOption("sum");
   const measure = dialog.getByRole("combobox", { name: "Field to calculate" });
   const grouping = dialog.getByRole("combobox", { name: "Grouping", exact: true });
-  await measure.selectOption("Account_Name");
+  await measure.selectOption("Annual_Revenue");
   await grouping.selectOption("Created_Time");
   const preview = dialog.getByRole("region", { name: "Chart preview" });
   for (const width of [1440, 768, 390]) {

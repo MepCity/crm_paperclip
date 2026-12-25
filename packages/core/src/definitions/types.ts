@@ -2,6 +2,7 @@ import type { AssignmentRule, AutomationPort } from "../automation/types";
 import type { CustomizationPort } from "../customization/types";
 import type { Criteria } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
+import type { ReportCategory } from "./report-categories";
 import type { ReportRelation } from "./report-relations";
 
 export type { ReportRelation } from "./report-relations";
@@ -85,11 +86,24 @@ export interface ReportChart {
   /** The first groups only; null shows all of them. */
   limit: number | null;
 }
+export interface JoinedReportPart
+  extends Pick<
+    ReportInput,
+    "name" | "module" | "columns" | "criteria" | "aggregates" | "sort" | "related" | "quickViewId"
+  > {
+  /** Identifies a selection in the editor. Execution never looks up the source. */
+  sourceId?: string;
+  /** Editor transport only. Replaced with criteria before validating or storing the definition. */
+  sealedCriteria?: string;
+}
+
 export interface ReportInput {
   name: string;
   description: string;
   module: string;
   columns: readonly string[];
+  categories?: readonly ReportCategory[];
+  joined?: readonly JoinedReportPart[];
   criteria: Criteria | null;
   /** Saved list view of the primary module, evaluated with the reader's access. */
   quickViewId?: string;

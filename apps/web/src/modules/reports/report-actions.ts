@@ -1,5 +1,6 @@
 import type {
   DefinitionResult,
+  JoinedReportPart,
   ReportChart,
   ReportDefinition,
   ReportInput,
@@ -17,6 +18,7 @@ export interface ReportBuilderActions {
     DefinitionResult<{
       fields: readonly FieldDefinition[];
       users: readonly ValueUser[];
+      recordNameField?: string;
       /** The columns a new report over it starts with. */
       columns: readonly string[];
       pluralLabel: string;
@@ -25,6 +27,10 @@ export interface ReportBuilderActions {
       relations: readonly ReportRelationOption[];
     }>
   >;
+  joinedSources?(
+    module: string,
+  ): Promise<DefinitionResult<readonly { id: string; name: string }[]>>;
+  joinedSource?(module: string, id: string): Promise<DefinitionResult<JoinedReportPart>>;
   save(
     input: ReportInput,
     options: { idempotencyKey: string } | { id: string; expectedRevision: number },

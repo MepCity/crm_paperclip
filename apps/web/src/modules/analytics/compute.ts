@@ -63,7 +63,10 @@ export interface ComputeOptions {
   /** Null when the report is gone. */
   report(
     id: string,
-  ): Promise<Pick<ReportInput, "module" | "criteria" | "related" | "quickViewId"> | null>;
+  ): Promise<Pick<
+    ReportInput,
+    "module" | "criteria" | "related" | "quickViewId" | "joined"
+  > | null>;
   userId?: string;
   /** Names of the roles, and the role of every person. */
   roles?(): Promise<{ names: ReadonlyMap<string, string>; of: ReadonlyMap<string, string> }>;
@@ -157,7 +160,7 @@ async function withReport(
   if (!component.reportId) return fiscalWeeks(component);
   const report = await options.report(component.reportId);
   // A report moved to another module no longer fits the measure and grouping.
-  if (!report || report.module !== component.module) return null;
+  if (!report || report.joined || report.module !== component.module) return null;
   return {
     ...fiscalWeeks(component),
     criteria: allOf(report.criteria, component.criteria),

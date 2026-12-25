@@ -20,6 +20,8 @@ export interface ModuleSettingsUse {
 const reportsOf = (orgId: string, module: string) => sql`
   organization_id = ${orgId} AND deleted_at IS NULL AND (module = ${module}
     OR jsonb_path_exists(related, '$.** ? (@.module == $module)',
+      jsonb_build_object('module', ${module}::text))
+    OR jsonb_path_exists(columns, '$[*].joined[*].related[*] ? (@.module == $module)',
       jsonb_build_object('module', ${module}::text)))`;
 
 export async function settingsUse(ctx: OrgContext, module: string): Promise<ModuleSettingsUse> {

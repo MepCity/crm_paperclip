@@ -114,6 +114,25 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
     await page.getByRole("button", { name: "Clear all" }).click();
     for (const name of ["Deal Name", "Amount"]) await tick(name);
   });
+  await test.step("create a number category column in the column picker", async () => {
+    await panel("Columns", async () => {
+      await page.getByRole("button", { name: "New Category Column" }).click();
+      const dialog = page.getByRole("dialog", { name: "New Category Column" });
+      await dialog.getByRole("button", { name: /Select Source Column/ }).click();
+      await page.getByRole("option", { name: "Amount", exact: true }).click();
+      await dialog.getByPlaceholder("Example: Age Category").fill("Amount band");
+      await dialog.getByRole("button", { name: "Next" }).click();
+      await dialog.getByPlaceholder("Middle Range").fill("Medium");
+      await dialog.getByPlaceholder("High Range").fill("High");
+      await dialog.getByRole("textbox", { name: "Range Start (≥)" }).first().fill("0");
+      await dialog.getByRole("textbox", { name: "Range End (<)" }).fill("5000");
+      await expect(dialog.getByRole("textbox", { name: "Range Start (≥)" }).last()).toBeDisabled();
+      await dialog.getByPlaceholder("Enter default category name").fill("Other");
+      await dialog.getByRole("button", { name: "Done" }).click();
+      await expect(page.getByRole("checkbox", { name: "Amount band" })).toBeChecked();
+    });
+    await expect(page.getByRole("columnheader", { name: "Amount band" })).toBeVisible();
+  });
   await panel("Row Groups", async () => {
     await tick("Stage");
     await tick("Closing Date");

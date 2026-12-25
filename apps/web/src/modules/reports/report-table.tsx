@@ -2,6 +2,7 @@
 
 import type { ReportSort } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
+import { recordCountModule } from "@crm/core/definitions/report-relations";
 import { formatNumber } from "@crm/core/format";
 import { type ReactNode, useMemo } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
@@ -12,9 +13,10 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { JoinedReportTable } from "./joined-report-table";
 import type { ReportResult } from "./port";
-import { createReportPresenter, matrixLayout, reportLines } from "./present";
-import { countToShow } from "./report-count";
+import { createReportPresenter, matrixLayout, reportLines, tableColumns } from "./present";
+import { countToShow, reportRowCount } from "./report-count";
 import { MatrixTable } from "./report-matrix";
 
 export function useReportPresenter(result: ReportResult) {
@@ -25,30 +27,6 @@ export function useReportPresenter(result: ReportResult) {
     () => createReportPresenter(result, t, display, format),
     [result, t, display, format],
   );
-}
-
-/**
- * Summaries stand below the column they add up. A summary of a field that is no column gets an
- * empty column of its own.
- */
-function tableColumns(result: ReportResult) {
-  const { columns } = result;
-  const shown = new Set(columns.map((column) => column.field?.apiName));
-  const missing = new Map(
-    result.aggregates
-      .filter((item) => !shown.has(item.field.apiName))
-      .map(({ field }) => [field.apiName, field]),
-  );
-  const extra = [...missing.values()].map((field) => ({ label: field.apiName, field }));
-  return {
-    columns,
-    extra,
-    summariesAt: [...columns, ...extra].map((column) =>
-      result.aggregates.flatMap((item, index) =>
-        item.field.apiName === column.field?.apiName ? [index] : [],
-      ),
-    ),
-  };
 }
 
 function SortMenu({
@@ -87,17 +65,7 @@ function SortMenu({
   );
 }
 
-/** Notes, groups with their summaries, rows and the grand total of one result. */
-export function ReportTable({
-  result,
-  details = true,
-  subtotals = true,
-  grandTotal = true,
-  wrap = true,
-  sort,
-  onSort,
-  rowHref,
-}: {
+type ReportTableProps = {
   result: ReportResult;
   details?: boolean;
   subtotals?: boolean;
@@ -110,7 +78,27 @@ export function ReportTable({
   onSort?: (sort: ReportSort) => void;
   /** Turns the first cell of a row into a link to its record. */
   rowHref?: (id: string) => string;
-}) {
+  /** Dashboard record views keep the count of the component they came from. */
+  countPrimary?: boolean;
+};
+
+/** Notes, groups with their summaries, rows and the grand total of one result. */
+export function ReportTable(props: ReportTableProps) {
+  if (props.result.joined) return <JoinedReportTable {...props} joined={props.result.joined} />;
+  return <SingleReportTable {...props} />;
+}
+
+function SingleReportTable({
+  result,
+  details = true,
+  subtotals = true,
+  grandTotal = true,
+  wrap = true,
+  sort,
+  onSort,
+  rowHref,
+  countPrimary = false,
+}: ReportTableProps) {
   const t = useUiTranslations();
   const format = useFormat();
   const presenter = useReportPresenter(result);
@@ -121,6 +109,7 @@ export function ReportTable({
     [result, details, subtotals],
   );
   const matrix = useMemo(() => matrixLayout(result, subtotals), [result, subtotals]);
+  const countRows = countPrimary ? countToShow : reportRowCount;
   const count = (value: number) => formatNumber(value, format);
   const untracked = result.columns
     .filter((column) => !column.field)
@@ -131,12 +120,14 @@ export function ReportTable({
       const item = result.aggregates[index] as (typeof result.aggregates)[number];
       return (
         <span key={item.function} className="block whitespace-nowrap">
-          <span className="font-normal text-text-muted">
-            {item.function === "unique"
-              ? presenter.aggregateLabel(item)
-              : t(`reports.function.${item.function}`)}
-            :{" "}
-          </span>
+          {!recordCountModule(item.field.apiName) && (
+            <span className="font-normal text-text-muted">
+              {item.function === "unique"
+                ? presenter.aggregateLabel(item)
+                : t(`reports.function.${item.function}`)}
+              :{" "}
+            </span>
+          )}
           {presenter.aggregateValue(item, values[index] ?? null) || EMPTY_FIELD_DISPLAY}
         </span>
       );
@@ -216,7 +207,7 @@ export function ReportTable({
                         : undefined
                     }
                   >
-                    {onSort && column.field ? (
+                    {onSort && column.field && !recordCountModule(column.field.apiName) ? (
                       <span className="flex items-center justify-between gap-1">
                         {presenter.columnLabel(column)}
                         <SortMenu
@@ -253,7 +244,7 @@ export function ReportTable({
                       className="border-r border-border bg-surface px-3 py-3 align-top font-semibold"
                     >
                       {presenter.groupLabel(grouping, node)}{" "}
-                      {t("reports.groupCount", { count: count(countToShow(node)) })}
+                      {t("reports.groupCount", { count: count(countRows(node)) })}
                     </th>
                   ))}
                   {line.type === "subtotal"
@@ -281,16 +272,19 @@ export function ReportTable({
                             !field || isReportNumber(field) ? "text-right" : "",
                           );
                         }),
-                        ...extra.map((column) => cellOf(column.label, null, "")),
+                        ...extra.map(({ label }) => {
+                          const value = line.row.uniqueRecords?.[label];
+                          return cellOf(label, value == null ? null : count(value), "text-right");
+                        }),
                       ]}
                 </tr>
               ))}
             </tbody>
-            {grandTotal && countToShow(result) > 0 && (
+            {grandTotal && countRows(result) > 0 && (
               <tfoot className="sticky bottom-0 bg-bg font-semibold">
                 <tr>
                   {totalCells(
-                    `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(countToShow(result)) })}`,
+                    `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(countRows(result)) })}`,
                     result.totals,
                     levels.length,
                   )}
@@ -299,7 +293,7 @@ export function ReportTable({
             )}
           </table>
         )}
-        {countToShow(result) === 0 && (
+        {countRows(result) === 0 && (
           <p className="py-12 text-center text-text-muted">{t("modules.reports.noDataFound")}</p>
         )}
       </div>
@@ -307,7 +301,7 @@ export function ReportTable({
         <p className="px-3 py-3 text-text-muted">
           {t(result.primaryCount === undefined ? "reports.rowsCut" : "reports.joinedRowsCut", {
             shown: count(result.rows.length),
-            count: count(countToShow(result)),
+            count: count(countRows(result)),
           })}
         </p>
       )}

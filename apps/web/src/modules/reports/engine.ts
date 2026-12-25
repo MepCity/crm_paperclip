@@ -1,5 +1,6 @@
 import type { ReportAggregateFunction, ReportDateUnit } from "@crm/core/definitions";
-import { splitPath } from "@crm/core/definitions/report-relations";
+import { isCategoryPath } from "@crm/core/definitions/report-categories";
+import { recordCountModule } from "@crm/core/definitions/report-relations";
 import {
   CALENDAR_FISCAL_YEAR,
   type FiscalYearSettings,
@@ -10,7 +11,7 @@ import {
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
-import type { ReportGrouping, ReportGroupNode } from "./port";
+import type { JoinedReportGroup, ReportGrouping, ReportGroupNode, ReportResult } from "./port";
 
 export interface EngineInput {
   records: readonly RecordData[];
@@ -26,6 +27,9 @@ export interface EngineInput {
   amount?: (record: RecordData, path: string) => FieldValue | undefined;
   /** Detail rows can repeat the primary record when traversing a chain. */
   distinctPrimary?: boolean;
+  /** Identity of the visible record supplying a field, or null for an empty join. */
+  recordId?: (record: RecordData, path: string) => string | null;
+  moduleIds?: (record: RecordData, module: string) => readonly string[];
 }
 
 const isEmpty = (value: FieldValue | undefined) =>
@@ -187,6 +191,38 @@ export function aggregate(
   return method === "sum" ? sum : sum / numbers.length;
 }
 
+export function summarizeReport(
+  records: readonly RecordData[],
+  {
+    aggregates,
+    recordId,
+    moduleIds,
+    amount,
+  }: Pick<EngineInput, "aggregates" | "recordId" | "moduleIds" | "amount">,
+) {
+  return aggregates.map(({ field, function: method }) => {
+    const path = field.apiName;
+    const module = recordCountModule(path);
+    const seen = new Set<string>();
+    if (method === "unique" && module) {
+      for (const record of records)
+        for (const id of moduleIds?.(record, module) ?? []) seen.add(id);
+      return seen.size;
+    }
+    const idOf = method === "sum" || method === "average" ? recordId : undefined;
+    const values = [];
+    for (const record of records) {
+      if (idOf) {
+        const id = idOf(record, path);
+        if (id === null || seen.has(id)) continue;
+        seen.add(id);
+      }
+      values.push(method !== "unique" && amount ? amount(record, path) : record.fields[path]);
+    }
+    return aggregate(values, method);
+  });
+}
+
 /** Orders the records, forms the groups and adds up. Every record lands in exactly one group. */
 export function computeReport(input: EngineInput): {
   records: readonly RecordData[];
@@ -202,29 +238,11 @@ export function computeReport(input: EngineInput): {
       groupKey(group, record.fields[group.field.apiName], timeZone, input.fiscalYear),
     ),
   }));
-  const fromPrimary = aggregates.map(
-    ({ field, function: method }) =>
-      input.distinctPrimary &&
-      (method === "sum" || method === "average") &&
-      splitPath(field.apiName).relation === null,
-  );
-  const deduplicate = fromPrimary.some(Boolean);
-  const summarize = (rows: readonly { record: RecordData }[]) => {
-    const records = rows.map(({ record }) => record);
-    const primary = deduplicate
-      ? [...new Map(records.map((record) => [record.id, record])).values()]
-      : records;
-    return aggregates.map(({ field, function: method }, index) =>
-      aggregate(
-        (fromPrimary[index] ? primary : records).map((record) =>
-          method !== "unique" && input.amount
-            ? input.amount(record, field.apiName)
-            : record.fields[field.apiName],
-        ),
-        method,
-      ),
+  const summarize = (rows: readonly { record: RecordData }[]) =>
+    summarizeReport(
+      rows.map(({ record }) => record),
+      input,
     );
-  };
   const primaryCount = (rows: readonly { record: RecordData }[]) =>
     new Set(rows.map(({ record }) => record.id)).size;
   /** Per level and record, what its group is ordered by; only for levels ordered by a summary. */
@@ -260,6 +278,8 @@ export function computeReport(input: EngineInput): {
       // Records without a value come last in either direction.
       if (left.key === null) return 1;
       if (right.key === null) return -1;
+      if (isCategoryPath(group.field.apiName))
+        return compare(group.field, left.value, right.value, ownerNames);
       const rank = ranks[level];
       if (rank) {
         const [one, other] = [rank.get(a.index) ?? null, rank.get(b.index) ?? null];
@@ -314,4 +334,96 @@ export function computeReport(input: EngineInput): {
     totals: summarize(entries),
     ...(input.distinctPrimary ? { primaryCount: primaryCount(entries) } : {}),
   };
+}
+
+/** Merge the shared keys while keeping each report's independently computed counts and summaries. */
+export function alignReportGroups(
+  parts: readonly (ReportResult | null)[],
+  grouping: ReportGrouping | undefined,
+  direction: "asc" | "desc",
+  limit: number,
+  coveredGroups: readonly (readonly ReportGroupNode[] | undefined)[],
+) {
+  const groups = new Map<
+    string | null,
+    {
+      order: Pick<ReportGroupNode, "key" | "value">;
+      covered: boolean;
+      group: JoinedReportGroup;
+    }
+  >();
+  for (const [index, part] of parts.entries()) {
+    if (!part?.rowCount) continue;
+    const nodes = part.groups.length
+      ? part.groups
+      : [
+          {
+            key: null,
+            value: null,
+            start: 0,
+            count: part.rowCount,
+            aggregates: part.totals,
+            groups: [],
+          },
+        ];
+    for (const [position, node] of nodes.entries()) {
+      // Align by the original key. Only the public node goes into the result.
+      const original = coveredGroups[index]?.[position];
+      const order = original ?? node;
+      const found = groups.get(order.key)?.group;
+      const slots = [...(found?.parts ?? parts.map(() => null))];
+      slots[index] = node;
+      groups.set(order.key, {
+        order,
+        covered: Boolean(original && order.key !== null),
+        group: {
+          key: node.key,
+          value: node.value,
+          parts: slots,
+          count: Math.max(found?.count ?? 0, node.count),
+          shown: 0,
+        },
+      });
+    }
+  }
+  const ordered = [...groups.values()];
+  if (grouping) {
+    const owners = parts.find((part) => part)?.ownerNames ?? {};
+    ordered.sort(({ order: a }, { order: b }) => {
+      if (a.key === null) return 1;
+      if (b.key === null) return -1;
+      const keys = a.key < b.key ? -1 : 1;
+      const order = grouping.unit
+        ? keys
+        : compare(grouping.field, a.value, b.value, owners) || keys;
+      return direction === "asc" ? order : -order;
+    });
+  }
+  let detailCount = 0;
+  const result = ordered.map(({ group, covered }, index) => {
+    const available = Math.max(
+      ...group.parts.map((node, index) =>
+        node ? Math.max(0, Math.min(node.count, (parts[index]?.rows.length ?? 0) - node.start)) : 0,
+      ),
+    );
+    const shown = Math.min(available, limit - detailCount);
+    detailCount += shown;
+    return { ...group, shown, key: covered ? `masked:${index}` : group.key };
+  });
+  return {
+    groups: result,
+    detailCount,
+    rowCount: result.reduce((count, group) => count + group.count, 0),
+  };
+}
+
+/** Missing rows occupy blank cells in their own report band. */
+export function joinedDetailRow(
+  group: JoinedReportGroup,
+  parts: readonly (ReportResult | null)[],
+  offset: number,
+) {
+  return group.parts.map((node, index) =>
+    node && offset < node.count ? (parts[index]?.rows[node.start + offset] ?? null) : null,
+  );
 }

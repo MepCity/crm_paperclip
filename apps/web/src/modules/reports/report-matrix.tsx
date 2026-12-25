@@ -6,7 +6,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { ReportResult } from "./port";
 import type { MatrixLayout, MatrixLine, ReportPresenter } from "./present";
-import { countToShow, showsJoinedRows } from "./report-count";
+import { reportRowCount, showsJoinedRows } from "./report-count";
 
 const cell = "border-r border-border px-3 py-2 last:border-r-0";
 
@@ -34,7 +34,7 @@ export function MatrixTable({
     measures.map((measure, index) => (
       <td key={`${key} ${measure}`} className={`${cell} text-right`}>
         {index === 0
-          ? formatNumber(countToShow(item), format)
+          ? formatNumber(reportRowCount(item), format)
           : presenter.aggregateValue(
               result.aggregates[index - 1] as (typeof result.aggregates)[number],
               item
@@ -131,7 +131,7 @@ export function MatrixTable({
           </tr>
         ))}
       </tbody>
-      {(grandTotal || !rowLevels.length) && countToShow(result) > 0 && (
+      {(grandTotal || !rowLevels.length) && reportRowCount(result) > 0 && (
         <tfoot className="sticky bottom-0 bg-bg font-semibold">
           <tr>
             <th scope="row" colSpan={lead} className={cell}>

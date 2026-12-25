@@ -4,10 +4,12 @@ import {
   deleteReport,
   exportReport,
   favoriteReport,
+  listJoinedReportSources,
   listReports,
   markReportViewed,
   moveReport,
   previewReportChart,
+  readJoinedReportSource,
   refreshReport,
   reportFields,
   restoreReport,
@@ -39,6 +41,8 @@ export const reportItemActions = (orgSlug: string): ReportItemActions => ({
 
 export const reportBuilderActions = (orgSlug: string): ReportBuilderActions => ({
   fields: reportFields.bind(null, orgSlug),
+  joinedSources: listJoinedReportSources.bind(null, orgSlug),
+  joinedSource: readJoinedReportSource.bind(null, orgSlug),
   run: runReport.bind(null, orgSlug),
   save: saveReport.bind(null, orgSlug),
 });

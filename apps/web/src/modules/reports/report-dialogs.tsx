@@ -24,8 +24,10 @@ const FIRST_ROW: CriteriaDraft = { ...EMPTY_CRITERIA, rows: [newRow(EMPTY_CRITER
 export function ReportConditionsDialog({
   state,
   onClose,
+  joinedPart = false,
 }: {
   state: ReportDraftState;
+  joinedPart?: boolean;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
@@ -40,22 +42,24 @@ export function ReportConditionsDialog({
   const missingView = viewId && !state.views.some(({ id }) => id === viewId);
   return (
     <DialogFrame title={t("reports.builder.addFilter")} wide onClose={onClose}>
-      <label className="block space-y-1">
-        <span className="block font-semibold">{t("reports.builder.quickViewFilter")}</span>
-        <select
-          className={`${controlClass} max-w-full`}
-          value={viewId}
-          onChange={(event) => setViewId(event.target.value)}
-        >
-          <option value="">{t("reports.builder.none")}</option>
-          {missingView && <option value={viewId}>{t("reports.builder.viewUnavailable")}</option>}
-          {state.views.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!joinedPart && (
+        <label className="block space-y-1">
+          <span className="block font-semibold">{t("reports.builder.quickViewFilter")}</span>
+          <select
+            className={`${controlClass} max-w-full`}
+            value={viewId}
+            onChange={(event) => setViewId(event.target.value)}
+          >
+            <option value="">{t("reports.builder.none")}</option>
+            {missingView && <option value={viewId}>{t("reports.builder.viewUnavailable")}</option>}
+            {state.views.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="space-y-1">
         <h3 className="font-semibold">{t("reports.builder.advancedFilter")}</h3>
         <p className="text-text-muted">{t("reports.builder.advancedFilterHint")}</p>

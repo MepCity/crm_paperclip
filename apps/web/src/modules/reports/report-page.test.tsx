@@ -1,3 +1,4 @@
+import { toClientPermissions } from "@crm/core/access";
 import type { ReportChart, ReportInput } from "@crm/core/definitions";
 import { DOTTED_DAY_FIRST_FORMAT } from "@crm/core/format";
 import type { Criteria, RecordInput } from "@crm/core/records";
@@ -5,9 +6,16 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { PermissionsProvider } from "@/lib/access/permissions";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
-import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
+import {
+  listReportItems,
+  reportAccess,
+  runStoredReport,
+  storedInput,
+} from "@/lib/definitions/reports";
 import { FormatProvider } from "@/lib/format-context";
+import { ReportBuilder } from "./report-builder";
 import { ReportResultScreen } from "./report-result-screen";
 import { createReportBackend, type ReportBackend } from "./test-backend";
 
@@ -386,5 +394,196 @@ describe("menu of a report", () => {
     backend().feature.export = false;
     await open(id);
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+});
+
+describe("joined report builder", () => {
+  it("filters candidates, reorders them by keyboard, and edits parts and the shared group", async () => {
+    const firstId = await save({ name: "First pipeline" });
+    const secondId = await save({ name: "Second pipeline" });
+    const thirdId = await save({ name: "Third pipeline" });
+    await save({
+      name: "Accounts report",
+      module: "Accounts",
+      columns: ["Account_Name"],
+      criteria: null,
+      grouping: [],
+      aggregates: [],
+    });
+    const first = await storedInput(backend().context(), firstId);
+    if (!first) throw new Error("Report missing");
+    const actions = reportBuilderActions("org");
+    const saved = vi.fn();
+    render(
+      <LanguageProvider language="en">
+        <ReportBuilder
+          module="Deals"
+          initial={{ ...first.input, id: firstId, revision: first.revision }}
+          folders={["Deal reports"]}
+          actions={actions}
+          onSaved={saved}
+          onCancel={() => undefined}
+        />
+      </LanguageProvider>,
+    );
+    const user = userEvent.setup();
+    const entry = screen.getByRole("button", { name: "Joined Report" });
+    await user.click(await screen.findByRole("button", { name: "Edit Columns" }));
+    expect(entry).toHaveProperty("disabled", true);
+    await user.click(
+      within(screen.getByRole("region", { name: "Columns" })).getByRole("button", {
+        name: "Cancel",
+      }),
+    );
+    await user.click(entry);
+
+    const create = within(screen.getByRole("dialog", { name: "Create Joined Report" }));
+    const select = create.getByRole("combobox", { name: "Report 2" });
+    const done = create.getByRole("button", { name: "Done" });
+    expect(done).toHaveProperty("disabled", true);
+    await create.findByRole("option", { name: "Second pipeline" });
+    expect(create.queryByRole("option", { name: "First pipeline" })).toBeNull();
+    expect(create.queryByRole("option", { name: "Accounts report" })).toBeNull();
+    await user.selectOptions(select, secondId);
+    await user.click(create.getByRole("button", { name: "Add Report" }));
+    const third = create.getByRole("combobox", { name: "Report 3" });
+    expect(within(third).queryByRole("option", { name: "Second pipeline" })).toBeNull();
+    await user.selectOptions(third, thirdId);
+    const handle = create.getByRole("button", { name: "Move Report 3" });
+    handle.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(create.getByRole("combobox", { name: "Report 2" })).toHaveProperty("value", thirdId);
+    await user.click(done);
+
+    expect(screen.getByRole("heading", { name: "Untitled Joined Report" })).toBeTruthy();
+    expect(
+      screen.getByText("Deal Name", { selector: "section[aria-label='Row Groups'] span" }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Edit Joined Report" }));
+    const edit = within(screen.getByRole("dialog", { name: "Edit Joined Report" }));
+    expect(edit.getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
+    expect(edit.getAllByRole("button", { name: "Change" })).toHaveLength(3);
+    await user.click(edit.getByRole("button", { name: "Remove Report 3" }));
+    await user.click(edit.getByRole("button", { name: "Done" }));
+
+    await user.click(screen.getByRole("button", { name: "Rename Report 2" }));
+    const rename = within(screen.getByRole("dialog", { name: "Rename Report 2" }));
+    await user.clear(rename.getByRole("textbox", { name: "Report Name" }));
+    await user.type(rename.getByRole("textbox", { name: "Report Name" }), "Local title");
+    await user.click(rename.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Report 2 / Local title" }));
+    const second = within(
+      screen
+        .getByRole("button", { name: "Report 2 / Local title" })
+        .closest("section") as HTMLElement,
+    );
+    await user.click(await second.findByRole("tab", { name: "Filters" }));
+    await user.click(second.getByRole("button", { name: "Edit Filters" }));
+    const filter = within(screen.getByRole("dialog", { name: "Add Filter" }));
+    expect(filter.queryByText("Quick View Filter")).toBeNull();
+    await user.click(filter.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: "Edit Row Groups" }));
+    expect(screen.queryByRole("button", { name: "New Category Column" })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Stage" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      screen.getByText("Stage", { selector: "section[aria-label='Row Groups'] span" }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("columnheader", { name: "REPORT 2 - LOCAL TITLE" })).toBeTruthy(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const saveDialog = within(screen.getByRole("dialog", { name: "Save Report" }));
+    await user.clear(saveDialog.getByRole("textbox", { name: "Report Name" }));
+    await user.type(saveDialog.getByRole("textbox", { name: "Report Name" }), "Combined pipelines");
+    await user.click(saveDialog.getByRole("button", { name: /^Folder/ }));
+    await user.click(screen.getByRole("option", { name: "Deal reports" }));
+    await user.click(saveDialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    const id = saved.mock.calls[0]?.[0].id;
+    const reopened = await storedInput(backend().context(), id);
+    expect(reopened?.input.joined?.map(({ name, sourceId }) => [name, sourceId])).toEqual([
+      ["First pipeline", firstId],
+      ["Local title", thirdId],
+    ]);
+    expect(reopened?.input.grouping).toEqual([{ field: "Stage", direction: "asc" }]);
+    expect((await storedInput(backend().context(), thirdId))?.input.name).toBe("Third pipeline");
+    const candidates = await actions.joinedSources?.("Deals");
+    expect(candidates?.ok && candidates.value.map(({ id }) => id).sort()).toEqual(
+      [firstId, secondId, thirdId].sort(),
+    );
+  });
+
+  it("offers no joined entry to a person who cannot create reports", async () => {
+    const id = await save();
+    const initial = await storedInput(backend().context(), id);
+    if (!initial) throw new Error("Report missing");
+    backend().feature.manage = false;
+    backend().signInAs("member");
+    const permissions = toClientPermissions(await backend().snapshot(), ["Deals"]);
+    const actions = reportBuilderActions("org");
+    render(
+      <LanguageProvider language="en">
+        <PermissionsProvider permissions={permissions}>
+          <ReportBuilder
+            module="Deals"
+            initial={{ ...initial.input, id, revision: initial.revision }}
+            actions={actions}
+            onSaved={() => undefined}
+            onCancel={() => undefined}
+          />
+        </PermissionsProvider>
+      </LanguageProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Joined Report" })).toBeNull();
+    expect(await actions.joinedSources?.("Deals")).toMatchObject({ error: { code: "forbidden" } });
+  });
+
+  it("keeps hidden source criteria in the snapshot without exposing its values", async () => {
+    vi.stubEnv("APP_SECRET", "a fixture secret for the joined report filter");
+    vi.stubEnv("APP_URL", "https://crm.example.test");
+    vi.stubEnv("DATABASE_URL", "postgres://test.invalid/fixture");
+    try {
+      const id = await save({
+        name: "Filtered report",
+        criteria: { field: "Amount", comparator: "equal", value: 990001 },
+      });
+      const actions = reportBuilderActions("org");
+      backend().hiddenFields.add("Deals.Amount");
+      backend().signInAs("member");
+      const picked = await actions.joinedSource?.("Deals", id);
+      if (!picked?.ok) throw new Error("Source missing");
+      expect(picked.value.criteria).toBeNull();
+      expect(picked.value.sealedCriteria).toBeTruthy();
+      expect(JSON.stringify(picked.value)).not.toContain("990001");
+      const { sealedCriteria: _, sourceId: __, ...visible } = picked.value;
+      const visiblePart = { ...visible, name: "Visible", columns: ["Deal_Name"], aggregates: [] };
+      const input: ReportInput = {
+        name: "Combined",
+        module: "Deals",
+        folder: "",
+        description: "",
+        columns: [],
+        aggregates: [],
+        criteria: null,
+        sort: null,
+        grouping: [{ field: "Deal_Name", direction: "asc" }],
+        joined: [{ ...picked.value, columns: ["Deal_Name"], aggregates: [] }, visiblePart],
+      };
+      const result = await actions.save(input, { idempotencyKey: crypto.randomUUID() });
+      if (!result.ok) throw new Error(result.error.code);
+      const reopened = await storedInput(backend().context(), result.value.id);
+      expect(reopened?.input.joined?.[0]?.criteria).toMatchObject({
+        field: "Amount",
+        value: 990001,
+      });
+      expect(reopened?.input.joined?.[0]?.sealedCriteria).toBeUndefined();
+      const run = await actions.run(input);
+      expect(run.ok && run.value.notes).toContain("hiddenFilter");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

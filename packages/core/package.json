@@ -255,6 +255,7 @@
     "./records/heavy-reads": "./src/records/heavy-reads.ts",
     "./records/merged-references": "./src/records/merged-references.ts",
     "./definitions/memory": "./src/definitions/memory.ts",
+    "./definitions/report-categories": "./src/definitions/report-categories.ts",
     "./definitions/report-fields": "./src/definitions/report-fields.ts",
     "./definitions/types": "./src/definitions/types.ts",
     "./definitions/report-relations": "./src/definitions/report-relations.ts",

@@ -286,7 +286,7 @@ describe("report list", () => {
     expect(files).toHaveLength(0);
   });
 
-  it("exports a chained report from the list with the distinct record count heading and total", async () => {
+  it("exports a chained report from the list with the record count heading and the rows as total", async () => {
     const service = backend().records();
     const account = await service.create("Accounts", { Account_Name: "Export chain" });
     const deal = await service.create("Deals", {
@@ -324,7 +324,7 @@ describe("report list", () => {
     const sheet = await files[0]?.blob.text();
     expect(sheet).toContain("Record Count");
     expect(sheet).not.toContain("Row Count");
-    expect(sheet).toMatch(/Grand Total<\/t><\/is><\/c><c[^>]+><v>1<\/v>/);
+    expect(sheet).toMatch(/Grand Total<\/t><\/is><\/c><c[^>]+><v>2<\/v>/);
   });
 
   it("lists folders in Turkish alphabetical order", async () => {

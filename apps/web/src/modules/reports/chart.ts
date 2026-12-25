@@ -1,4 +1,5 @@
 import type { ReportChart, ReportMeasure } from "@crm/core/definitions";
+import { recordCountModule } from "@crm/core/definitions/report-relations";
 import type { FiscalYearSettings } from "@crm/core/format";
 import { nextPeriodStart } from "./engine";
 import type { ChartPoint, ReportGroupNode, ReportResult } from "./port";
@@ -66,6 +67,7 @@ export function chartPoints(
   chart: ChartShape,
   fiscalYear?: FiscalYearSettings,
   countPrimary?: PrimaryGroupCounter,
+  summarizeRest?: (keys: ReadonlySet<string | null>) => number | null,
 ) {
   const all = ordered(
     fillGaps(
@@ -86,9 +88,8 @@ export function chartPoints(
   const points = chart.limit ? all.slice(0, chart.limit) : all;
   const hidden = all.slice(points.length);
   const primary = groups.some((group) => group.primaryCount !== undefined);
-  const distinct = hidden.length
-    ? countPrimary?.(new Set(hidden.map(({ key }) => key)))
-    : undefined;
+  const hiddenKeys = new Set(hidden.map(({ key }) => key));
+  const distinct = hidden.length ? countPrimary?.(hiddenKeys) : undefined;
   const count = distinct ?? hidden.reduce((sum, point) => sum + point.count, 0);
   return {
     points,
@@ -96,8 +97,9 @@ export function chartPoints(
       ? {
           groups: hidden.length,
           count,
-          amount:
-            chart.measure.function === "count"
+          amount: summarizeRest
+            ? summarizeRest(hiddenKeys)
+            : chart.measure.function === "count"
               ? (distinct ?? (primary ? null : count))
               : chart.measure.function === "sum" && !primary
                 ? rounded(hidden.map((point) => point.amount ?? 0))
@@ -112,7 +114,9 @@ export function suggestedChart(
   result: Pick<ReportResult, "grouping" | "aggregates">,
 ): Omit<ReportChart, "grouping"> & { grouping: ReportChart["grouping"] | null } {
   const [first] = result.grouping;
-  const [summary] = result.aggregates;
+  const summary = result.aggregates.find(
+    ({ field, function: method }) => method !== "unique" || recordCountModule(field.apiName),
+  );
   return {
     type: "column",
     measure: summary

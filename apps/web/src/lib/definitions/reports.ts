@@ -3,12 +3,16 @@ import { getAccessSnapshot } from "@crm/core/access";
 import { recordSettingChanges } from "@crm/core/audit-log";
 import {
   type DefinitionResult,
+  type JoinedReportPart,
   type ReportChart,
   type ReportInput,
   validateReportChart,
   validateReportDefinition,
 } from "@crm/core/definitions";
+import { categoryField, categoryPath } from "@crm/core/definitions/report-categories";
+import { recordCountField, reportCategoryKind } from "@crm/core/definitions/report-fields";
 import {
+  criteriaFields,
   isRelatedReportModule,
   REPORT_JOIN_LINKS,
   REPORT_MODULES,
@@ -19,7 +23,9 @@ import {
   relationOptions,
   reportFieldNames,
   reportModules,
+  splitPath,
 } from "@crm/core/definitions/report-relations";
+import { openReportFilter, sealReportFilter } from "@crm/core/definitions/runtime";
 import { ForbiddenError } from "@crm/core/errors";
 import { coveringMasks } from "@crm/core/masking";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
@@ -144,6 +150,7 @@ export async function mayStoreReport(
         return false;
     }
   }
+  if (!(await mayUseReportCategories(ctx, input))) return false;
   const seen = new Set<string>();
   for (const module of modules)
     for (const { apiName } of (await service.getModule(module)).fields)
@@ -191,11 +198,13 @@ export async function runReportInput(
 
 const inputOf = (stored: ReportInput): ReportInput => {
   const { name, description, module, columns, criteria, grouping, aggregates } = stored;
-  const { sort, folder, related, quickViewId } = stored;
+  const { sort, folder, related, quickViewId, categories, joined } = stored;
   return {
     ...{ name, description, module, columns, criteria, grouping, aggregates, sort, folder },
     ...(related ? { related } : {}),
     ...(quickViewId ? { quickViewId } : {}),
+    ...(categories ? { categories } : {}),
+    ...(joined ? { joined } : {}),
   };
 };
 /** The definition of a ready-made or saved report; null when there is none. */
@@ -223,7 +232,16 @@ export async function storedInput(
   throw new Error("Reports unavailable");
 }
 
-/** Null when there is no such report; ForbiddenError when one of its modules is closed to this person. */
+/** Saved definitions offered by the joined-report picker. */
+export async function joinedSources(ctx: OrgContext, module: string) {
+  const [{ reports }, access] = await Promise.all([definitionPorts(), reportAccess(ctx)]);
+  return unwrap(await reports.list(ctx)).filter(
+    (input) =>
+      input.module === module && !input.joined && reportModules(input).every(access.canViewModule),
+  );
+}
+
+/** A missing report returns null. Joined reports apply module access independently to each part. */
 export async function runStoredReport(
   ctx: OrgContext,
   id: string,
@@ -245,8 +263,12 @@ export async function runStoredReport(
 ): Promise<ReportResult | null> {
   const stored = await storedInput(ctx, id);
   if (!stored) return null;
-  const drawn =
-    chart === undefined ? unwrap(await (await definitionPorts()).reports.chart(ctx, id)) : chart;
+  if (stored.input.joined && (filter || chart || chartGroup)) return null;
+  const drawn = stored.input.joined
+    ? null
+    : chart === undefined
+      ? unwrap(await (await definitionPorts()).reports.chart(ctx, id))
+      : chart;
   if (chartGroup && drawn?.grouping.unit !== "calendar_quarter") return null;
   if (uncovered)
     // Before the values leave, so that nothing is shown without a trace.
@@ -273,25 +295,155 @@ export async function runStoredReport(
 }
 
 /** Every field of the report's modules this person may see, named as the report names it. */
+async function readableReportFields(
+  ctx: OrgContext,
+  input: Pick<ReportInput, "module" | "related">,
+  requireAll = true,
+) {
+  const { canViewModule } = await reportAccess(ctx);
+  if (requireAll && !reportModules(input).every(canViewModule))
+    throw new ForbiddenError(undefined, "permission_denied");
+  const service = getRecordService(ctx);
+  const [own, ...related] = await Promise.all([
+    canViewModule(input.module)
+      ? service.getModule(input.module).then((module) => module.fields)
+      : [],
+    ...(input.related ?? [])
+      .filter(({ module }) => canViewModule(module))
+      .map(async (relation) =>
+        relationFields(relation, (await service.getModule(relation.module)).fields).map((field) =>
+          relatedField(relationKey(relation), field),
+        ),
+      ),
+  ]);
+  return [...(own ?? []), ...related.flat()];
+}
+
+function visibleCategories(input: ReportInput, fields: readonly FieldDefinition[]) {
+  const byName = new Map(fields.map((field) => [field.apiName, field]));
+  return (input.categories ?? []).flatMap((category) => {
+    const source = byName.get(category.source);
+    return source && reportCategoryKind(source) === category.kind ? [{ category, source }] : [];
+  });
+}
+
+export async function mayUseReportCategories(ctx: OrgContext, input: ReportInput) {
+  if (!input.categories?.length) return true;
+  return (
+    visibleCategories(input, await readableReportFields(ctx, input)).length ===
+    input.categories.length
+  );
+}
+
+export async function editableJoinedPart(ctx: OrgContext, part: JoinedReportPart) {
+  const names = criteriaFields(part.criteria);
+  if (!names.length) return part;
+  const fields = await readableReportFields(ctx, part, false);
+  const visible = new Set(fields.filter((field) => !field.masked).map(({ apiName }) => apiName));
+  return names.every((name) => visible.has(name))
+    ? part
+    : { ...part, criteria: null, sealedCriteria: sealReportFilter(ctx, part) };
+}
+
+/** Only authenticated editor snapshots may carry criteria the writer cannot read. */
+export function openJoinedFilters(ctx: OrgContext, input: ReportInput) {
+  if (!input?.joined) return input;
+  if (!Array.isArray(input.joined) || input.joined.length < 2 || input.joined.length > 3)
+    throw { definitionCode: "validation" };
+  return {
+    ...input,
+    joined: input.joined.map((part) => {
+      if (!part || typeof part !== "object") throw { definitionCode: "validation" };
+      const { sealedCriteria, ...plain } = part;
+      if (sealedCriteria === undefined) return plain;
+      if (
+        typeof sealedCriteria !== "string" ||
+        plain.criteria !== null ||
+        plain.module !== input.module
+      )
+        throw { definitionCode: "validation" };
+      return { ...plain, criteria: openReportFilter(ctx, part, sealedCriteria) };
+    }),
+  };
+}
+
+/** Category definitions contain their source's values and follow its access in the editor too. */
+export async function editableReportInput<T extends ReportInput>(
+  ctx: OrgContext,
+  input: T,
+): Promise<T> {
+  if (input.joined)
+    return {
+      ...input,
+      joined: await Promise.all(input.joined.map((part) => editableJoinedPart(ctx, part))),
+    };
+  if (!input.categories?.length) return input;
+  const categories = visibleCategories(input, await readableReportFields(ctx, input, false)).map(
+    ({ category }) => category,
+  );
+  const visible = new Set(categories.map(categoryPath));
+  const hidden = new Set(input.categories.map(categoryPath).filter((path) => !visible.has(path)));
+  return {
+    ...input,
+    categories,
+    columns: input.columns.filter((path) => !hidden.has(path)),
+    grouping: input.grouping.filter(({ field }) => !hidden.has(field)),
+    sort: input.sort && !hidden.has(input.sort.field) ? input.sort : null,
+  };
+}
+
+/** Preserve definitions that were withheld from the editor, along with where they were used. */
+export async function preserveHiddenCategories(
+  ctx: OrgContext,
+  input: ReportInput,
+  id: string,
+): Promise<ReportInput> {
+  const before = (await storedInput(ctx, id))?.input;
+  if (!before?.categories?.length || before.module !== input.module) return input;
+  const relations = new Set((input.related ?? []).map(relationKey));
+  const editable = await editableReportInput(ctx, before);
+  const known = new Set((editable.categories ?? []).map(categoryPath));
+  const missing = before.categories.filter((category) => {
+    const { relation } = splitPath(category.source);
+    return (relation === null || relations.has(relation)) && !known.has(categoryPath(category));
+  });
+  if (!missing.length) return input;
+  const hidden = new Set(missing.map(categoryPath));
+  const keep = <T>(original: readonly T[], next: readonly T[], pathOf: (item: T) => string) => {
+    const together = [...next];
+    for (const [index, item] of original.entries()) {
+      if (hidden.has(pathOf(item))) together.splice(index, 0, item);
+    }
+    return together;
+  };
+  const rows = keep(
+    before.grouping.filter(({ axis }) => !axis),
+    input.grouping.filter(({ axis }) => !axis),
+    ({ field }) => field,
+  );
+  return {
+    ...input,
+    categories: keep(before.categories, input.categories ?? [], categoryPath),
+    columns: keep(before.columns, input.columns, (path) => path),
+    grouping: [...rows, ...input.grouping.filter(({ axis }) => axis)],
+    sort: input.sort ?? (before.sort && hidden.has(before.sort.field) ? before.sort : null),
+  };
+}
+
 export async function readReportFields(
   ctx: OrgContext,
   id: string,
 ): Promise<FieldDefinition[] | null> {
   const input = (await storedInput(ctx, id))?.input;
-  if (!input) return null;
-  const { canViewModule } = await reportAccess(ctx);
-  if (!reportModules(input).every(canViewModule))
-    throw new ForbiddenError(undefined, "permission_denied");
-  const service = getRecordService(ctx);
-  const [own, ...related] = await Promise.all([
-    service.getModule(input.module).then((module) => module.fields),
-    ...(input.related ?? []).map(async (relation) =>
-      relationFields(relation, (await service.getModule(relation.module)).fields).map((field) =>
-        relatedField(relationKey(relation), field),
-      ),
+  if (!input || input.joined) return null;
+  const fields = await readableReportFields(ctx, input);
+  return [
+    ...fields,
+    ...visibleCategories(input, fields).map(({ category, source }) =>
+      categoryField(category, source),
     ),
-  ]);
-  return [...(own ?? []), ...related.flat()];
+    ...reportModules(input).map(recordCountField),
+  ];
 }
 
 /** Whether the chart fits the report: known fields, a number to add up, a date to group by. */
@@ -318,6 +470,7 @@ export async function storeChart(
 ): Promise<DefinitionResult<null>> {
   const stored = await storedInput(ctx, id);
   if (!stored) return { ok: false, error: { code: "not_found" } };
+  if (stored.input.joined) return { ok: false, error: { code: "validation" } };
   if (chart && stored.readyMade && isFixed(stored.readyMade))
     return { ok: false, error: { code: "validation" } };
   if (chart) {
@@ -340,6 +493,7 @@ export async function isFilterFor(ctx: OrgContext, id: string, filter: Criteria)
   const input = (await storedInput(ctx, id))?.input;
   // The missing report is reported by the run itself.
   if (!input) return true;
+  if (input.joined) return false;
   try {
     const { criteria } = await validateReportDefinition(definitionMetadata(), ctx, {
       name: "filter",

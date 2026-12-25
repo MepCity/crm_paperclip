@@ -57,20 +57,41 @@ export async function saveReport(
     return forbidden;
   try {
     const { reports } = await definitionPorts();
-    const { mayStoreReport } = await import("./reports");
+    const { editableReportInput, mayStoreReport, openJoinedFilters, preserveHiddenCategories } =
+      await import("./reports");
     const { validateReportDefinition } = await import("@crm/core/definitions");
     // The rules below read the input, so its shape comes first.
-    const valid = await validateReportDefinition(definitionMetadata(), ctx, input);
-    if (!(await mayStoreReport(ctx, valid, "id" in options ? options.id : undefined)))
+    const valid = await validateReportDefinition(
+      definitionMetadata(),
+      ctx,
+      openJoinedFilters(ctx, input),
+    );
+    const accessInput = valid.joined
+      ? {
+          ...valid,
+          joined: valid.joined.map((part, index) =>
+            input.joined?.[index]?.sealedCriteria ? { ...part, criteria: null } : part,
+          ),
+        }
+      : valid;
+    if (!(await mayStoreReport(ctx, accessInput, "id" in options ? options.id : undefined)))
       return forbidden;
-    if (!("id" in options)) return await reports.create(ctx, input, options);
+    if (!("id" in options)) {
+      const created = await reports.create(ctx, valid, options);
+      return created.ok
+        ? { ok: true, value: await editableReportInput(ctx, created.value) }
+        : created;
+    }
     const { id, expectedRevision } = options;
     const ready = await readyMade(id);
-    if (!ready) return await reports.update(ctx, { ...input, id }, { expectedRevision });
     // Only what stored conditions can express: the rest of such a report would be lost.
-    if (!ready.cloneable || valid.module !== ready.builtIn.module)
+    if (ready && (!ready.cloneable || valid.module !== ready.builtIn.module || valid.joined))
       return { ok: false, error: { code: "validation" } };
-    return await reports.changeReady(ctx, ready, { input, expectedRevision });
+    const next = await preserveHiddenCategories(ctx, valid, id);
+    const saved = ready
+      ? await reports.changeReady(ctx, ready, { input: next, expectedRevision })
+      : await reports.update(ctx, { ...next, id }, { expectedRevision });
+    return saved.ok ? { ok: true, value: await editableReportInput(ctx, saved.value) } : saved;
   } catch (error) {
     return { ok: false, error: { code: definitionError(error) } };
   }
@@ -120,6 +141,7 @@ export async function reportFields(orgSlug: string, module: string) {
     const { getRecordService } = await import("@/lib/records");
     const { listMembers } = await import("@crm/core");
     const { reportRelations } = await import("./reports");
+    const { nameFields } = await import("@/server/record-name");
     const service = getRecordService(ctx);
     const [metadata, views, members, relations] = await Promise.all([
       service.getModule(module),
@@ -131,6 +153,10 @@ export async function reportFields(orgSlug: string, module: string) {
       ok: true as const,
       value: {
         fields: metadata.fields,
+        recordNameField:
+          nameFields(module).find((name) =>
+            metadata.fields.some(({ apiName }) => apiName === name),
+          ) ?? "id",
         columns: firstColumns(metadata.fields, views),
         pluralLabel: metadata.pluralLabel,
         views: views.map(({ id, name, systemDefined, isDefault }) => ({
@@ -170,8 +196,13 @@ export async function runReport(
     return forbidden;
   try {
     const { validateReportDefinition } = await import("@crm/core/definitions");
-    const { runReportInput } = await import("./reports");
-    const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
+    const { mayUseReportCategories, openJoinedFilters, runReportInput } = await import("./reports");
+    const validated = await validateReportDefinition(
+      definitionMetadata(),
+      ctx,
+      openJoinedFilters(ctx, input),
+    );
+    if (!(await mayUseReportCategories(ctx, validated))) return forbidden;
     return {
       ok: true as const,
       value: await runReportInput(ctx, validated, undefined, preview === true),
@@ -209,6 +240,49 @@ export async function listReports(
     async (ctx) => {
       const { listReportItems } = await import("./reports");
       return { ok: true, value: await listReportItems(ctx) };
+    },
+  );
+}
+
+const JOINED_SOURCE = {
+  allOf: [
+    { feature: "reports", action: "view" },
+    { feature: "reports", action: "manage" },
+  ],
+} as const;
+
+/** Only normal saved reports that the creator can open are offered as sources. */
+export async function listJoinedReportSources(orgSlug: string, module: string) {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, JOINED_SOURCE),
+    async (ctx) => {
+      const { joinedSources } = await import("./reports");
+      const sources = await joinedSources(ctx, module);
+      return { ok: true, value: sources.map(({ id, name }) => ({ id, name })) };
+    },
+  );
+}
+
+export async function readJoinedReportSource(orgSlug: string, module: string, id: string) {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, JOINED_SOURCE),
+    async (ctx, reports) => {
+      const { editableJoinedPart, reportAccess } = await import("./reports");
+      const { reportModules } = await import("@crm/core/definitions/report-relations");
+      const { snapshotReport } = await import("@/modules/reports/joined-definition");
+      const found = await reports.get(ctx, id);
+      if (!found.ok) return found;
+      const input = found.value;
+      const access = await reportAccess(ctx);
+      if (
+        input.joined ||
+        input.module !== module ||
+        !reportModules(input).every(access.canViewModule)
+      )
+        return forbidden;
+      return { ok: true, value: await editableJoinedPart(ctx, snapshotReport(input, id)) };
     },
   );
 }
@@ -358,7 +432,12 @@ export async function restoreReport(
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
     async (ctx, reports) => {
       const ready = await readyMade(id);
-      return ready ? reports.changeReady(ctx, ready, { deleted: false }) : reports.restore(ctx, id);
+      const restored = ready
+        ? await reports.changeReady(ctx, ready, { deleted: false })
+        : await reports.restore(ctx, id);
+      if (!restored.ok) return restored;
+      const { editableReportInput } = await import("./reports");
+      return { ok: true, value: await editableReportInput(ctx, restored.value) };
     },
   );
 }
@@ -390,7 +469,9 @@ export async function cloneReport(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
     async (ctx, reports) => {
-      const { mayStoreReport, storeChart, storedInput } = await import("./reports");
+      const { editableReportInput, mayStoreReport, storeChart, storedInput } = await import(
+        "./reports"
+      );
       if ((await readyMade(id))?.cloneable === false)
         return { ok: false, error: { code: "validation" } };
       const source = await storedInput(ctx, id);
@@ -410,7 +491,8 @@ export async function cloneReport(
           // The copy is there either way; a chart that cannot come along is left out.
           if (chart.ok && chart.value) await storeChart(ctx, result.value.id, chart.value);
         }
-        if (result.ok || result.error.code !== "conflict" || count >= 20) return result;
+        if (result.ok) return { ok: true, value: await editableReportInput(ctx, result.value) };
+        if (result.error.code !== "conflict" || count >= 20) return result;
       }
     },
   );

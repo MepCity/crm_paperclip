@@ -163,7 +163,9 @@ export function ReportsScreen({
       if (!found.ok) return found;
       const result = found.value;
       const words = {
-        recordCount: t(showsJoinedRows(result) ? "reports.rowCount" : "reports.recordCount"),
+        recordCount: t(
+          result.joined || showsJoinedRows(result) ? "reports.rowCount" : "reports.recordCount",
+        ),
         subtotal: t("reports.subtotal"),
         total: t("reports.grandTotal"),
       };

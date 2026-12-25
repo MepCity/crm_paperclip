@@ -5,10 +5,22 @@ import type {
   ReportInput,
   ReportUserState,
 } from "@crm/core/definitions";
-import { canReportAggregate, isReportNumber } from "@crm/core/definitions/report-fields";
+import {
+  categoryField,
+  categoryPath,
+  categoryValue,
+  isCategoryPath,
+} from "@crm/core/definitions/report-categories";
+import {
+  canReportAggregate,
+  isReportNumber,
+  recordCountField,
+  reportCategoryKind,
+} from "@crm/core/definitions/report-fields";
 import {
   criteriaFields,
   linksTo,
+  recordCountModule,
   relatedField,
   reportModules,
   splitPath,
@@ -30,7 +42,7 @@ import {
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { runActivitySummary } from "./activity-summary";
 import { amountOf, chartPoints, type PrimaryGroupCounter } from "./chart";
-import { computeReport, periodKey } from "./engine";
+import { alignReportGroups, computeReport, periodKey, summarizeReport } from "./engine";
 import {
   flatRows,
   joinPart,
@@ -57,7 +69,6 @@ import {
   readyTexts,
   systemFolderOf,
 } from "./ready-made";
-import { countToShow } from "./report-count";
 
 /** Rows sent to the screen. Counts, groups and totals always cover every record. */
 export const SCREEN_ROWS = 2000;
@@ -141,6 +152,21 @@ export async function executeReport(
   options: ReportRunOptions = {},
   readyMade?: Pick<ReadyMadeReport, "input" | "untracked" | "keep" | "mailOnly" | "activities">,
 ): Promise<ReportResult> {
+  if (input.joined) {
+    if (readyMade || options.chart || options.chartGroup)
+      throw new ForbiddenError(undefined, "permission_denied");
+    return executeJoinedReport(service, input, options, input.joined);
+  }
+  return executeSingleReport(service, input, options, readyMade);
+}
+
+async function executeSingleReport(
+  service: ReportSource,
+  input: ReportInput & { id?: string },
+  options: ReportRunOptions,
+  readyMade?: Pick<ReadyMadeReport, "input" | "untracked" | "keep" | "mailOnly" | "activities">,
+  onCoveredGroups?: (groups: ReportResult["groups"]) => void,
+): Promise<ReportResult> {
   if (reportModules(input).some((module) => options.canViewModule?.(module) === false))
     throw new ForbiddenError(undefined, "permission_denied");
   if (readyMade?.activities) {
@@ -171,6 +197,23 @@ export async function executeReport(
       }),
     ),
   ]);
+  const categoryPaths = new Map(
+    (input.categories ?? []).flatMap((category) => {
+      const source = visible.get(category.source);
+      if (!source || reportCategoryKind(source) !== category.kind) return [];
+      const field = categoryField(category, source);
+      visible.set(field.apiName, field);
+      return [
+        [categoryPath(category), { source: category.source, value: categoryValue(category) }],
+      ];
+    }),
+  );
+  const countFields = new Map(
+    reportModules(input).map((module) => {
+      const field = recordCountField(module);
+      return [field.apiName, field];
+    }),
+  );
   const notes = new Set<ReportNote>();
   const see = (name: string): FieldDefinition | null => {
     const field = visible.get(name) ?? null;
@@ -185,6 +228,7 @@ export async function executeReport(
   const readable = new Map([...visible].filter(([, field]) => field.masked?.open !== false));
   const use = (name: string): FieldDefinition | null => (readable.has(name) ? see(name) : see(""));
   const countable = (name: string) => {
+    if (recordCountModule(name)) return true;
     const { relation, field } = splitPath(name);
     const part = relation ? byKey.get(relation) : undefined;
     return !options.masksUnique?.(
@@ -197,7 +241,8 @@ export async function executeReport(
   const quarterField = chartField?.unit === "calendar_quarter" && readable.get(chartField.field);
   if (quarter && (!quarterField || quarterField.masked))
     throw new ForbiddenError(undefined, "permission_denied");
-  const grouping = (quarter ? [] : input.grouping).flatMap((group) => {
+  const grouping = input.grouping.flatMap((group) => {
+    if (quarter && !isCategoryPath(group.field)) return [];
     const field = use(group.field);
     return field
       ? [
@@ -212,7 +257,7 @@ export async function executeReport(
       : [];
   });
   const aggregates = input.aggregates.flatMap((item) => {
-    const field = use(item.field);
+    const field = countFields.get(item.field) ?? use(item.field);
     if (
       field &&
       canReportAggregate(field, item.function) &&
@@ -226,7 +271,7 @@ export async function executeReport(
   const chart =
     measure?.function === "unique" && !countable(measure.field)
       ? null
-      : chartFields(options.chart ?? null, readable);
+      : chartFields(options.chart ?? null, new Map([...readable, ...countFields]));
   const sortField = input.sort ? use(input.sort.field) : null;
   // Filtering by a hidden field would reveal its values, so such a report shows nothing.
   // So would joining by a hidden link.
@@ -264,7 +309,10 @@ export async function executeReport(
         chart?.measure.field,
       ]
         .filter(present)
-        .map((field) => field.apiName),
+        .flatMap(({ apiName }) => {
+          if (countFields.has(apiName)) return [];
+          return [categoryPaths.get(apiName)?.source ?? apiName];
+        }),
     ),
   ];
   // Amounts are read with the currency and rate of the record they stand in.
@@ -289,6 +337,13 @@ export async function executeReport(
     [CURRENCY_FIELD]: record.fields[beside(path, CURRENCY_FIELD)] ?? null,
     [EXCHANGE_RATE_FIELD]: record.fields[beside(path, EXCHANGE_RATE_FIELD)] ?? null,
   });
+  /** Totals and number ranges compare money of any currency in the home currency. */
+  const inHomeCurrency = (record: RecordData, path: string) => {
+    const value = record.fields[path];
+    return moneyPaths.has(path) && typeof value === "number"
+      ? homeAmount(moneyOf(record, path), value)
+      : value;
+  };
   const keep = readyMade?.keep;
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
@@ -301,6 +356,23 @@ export async function executeReport(
     parts.every(({ relation }) => relation.include === "all")
       ? { limit: PREVIEW_ROWS + 1 }
       : {};
+  let identities: ReturnType<typeof flatRows>["identities"] | undefined;
+  const partIndexes = new Map(parts.map(({ key }, index) => [key, index + 1]));
+  const moduleIndexes = new Map<string, number[]>([[input.module, [0]]]);
+  for (const [index, { relation }] of parts.entries()) {
+    if (relation.type === "subform") continue;
+    const indexes = moduleIndexes.get(relation.module) ?? [];
+    indexes.push(index + 1);
+    moduleIndexes.set(relation.module, indexes);
+  }
+  const moduleIds = (record: RecordData, module: string) => {
+    const row = identities?.get(record);
+    if (!row) return module === input.module ? [record.id] : [];
+    return (moduleIndexes.get(module) ?? []).flatMap((index) => {
+      const id = row[index]?.id;
+      return id === undefined ? [] : [id];
+    });
+  };
   const read = async () => {
     if (hiddenFilter || readyMade?.mailOnly) return [];
     if (!parts.length) {
@@ -329,20 +401,30 @@ export async function executeReport(
     // A lowest or highest value stays the same however often it stands there.
     const numbers = [...aggregates, ...(chart ? [chart.measure] : [])]
       .filter((item) => item.function === "sum" || item.function === "average")
-      .flatMap((item) => {
-        const path = item.field?.apiName;
-        return path && (!distinctPrimary || splitPath(path).relation !== null) ? [path] : [];
-      });
+      .flatMap(({ field }) => (field ? [field.apiName] : []));
     if (repeatsNumbers(rows, parts, numbers)) notes.add("repeated");
-    return flatRows(rows, parts, paths);
+    const flattened = flatRows(rows, parts, paths);
+    identities = flattened.identities;
+    return flattened.records;
   };
   const order =
     sortField && input.sort ? { field: sortField, direction: input.sort.direction } : null;
-  const all = await read().catch((error) => {
+  const raw = await read().catch((error) => {
     if (!input.quickViewId || !(error instanceof NotFoundError)) throw error;
     notes.add("quickViewUnavailable");
     return [];
   });
+  const all = categoryPaths.size
+    ? raw.map((record) => {
+        const fields = { ...record.fields };
+        for (const [path, category] of categoryPaths)
+          fields[path] = category.value(inHomeCurrency(record, category.source));
+        const derived = { ...record, fields };
+        const row = identities?.get(record);
+        if (row) identities?.set(derived, row);
+        return derived;
+      })
+    : raw;
   const matching =
     quarter && quarterField
       ? all.filter(
@@ -368,12 +450,14 @@ export async function executeReport(
     timeZone,
     fiscalYear: options.fiscalYear,
     distinctPrimary,
-    amount: (record: RecordData, path: string) => {
-      const value = record.fields[path];
-      return moneyPaths.has(path) && typeof value === "number"
-        ? homeAmount(moneyOf(record, path), value)
-        : value;
+    moduleIds,
+    recordId: (record: RecordData, path: string) => {
+      const { relation } = splitPath(path);
+      if (relation === null) return record.id;
+      const index = partIndexes.get(relation);
+      return index === undefined ? null : (identities?.get(record)?.[index]?.id ?? null);
     },
+    amount: inHomeCurrency,
   };
   const computed = computeReport({
     ...common,
@@ -407,13 +491,16 @@ export async function executeReport(
       ? (await service.getHomeCurrency()).isoCode
       : null;
   const draw = async (): Promise<ReportChartResult["drawing"]> => {
-    if (!chart || !options.chart) return null;
+    const definition = options.chart;
+    if (!chart || !definition) return null;
     const { measure, grouping: group } = chart;
     const { function: method, field } = measure;
+    const measures = method === "count" || !field ? [] : [{ field, function: method }];
     const drawn = computeReport({
       ...common,
+      distinctPrimary: false,
       grouping: [group],
-      aggregates: method === "count" || !field ? [] : [{ field, function: method }],
+      aggregates: measures,
       sort: null,
     });
     return {
@@ -421,15 +508,26 @@ export async function executeReport(
       grouping: { field: group.field, unit: group.unit },
       ...chartPoints(
         drawn.groups,
-        options.chart,
+        definition,
         options.fiscalYear,
-        distinctPrimary ? primaryGroupCounter(drawn) : undefined,
+        undefined,
+        method === "count" ||
+          method === "sum" ||
+          method === "average" ||
+          (field && recordCountModule(field.apiName))
+          ? (keys) => {
+              const selected = drawn.groups.flatMap(({ key, start, count }) =>
+                keys.has(key) ? drawn.records.slice(start, start + count) : [],
+              );
+              return amountOf(
+                definition.measure,
+                selected.length,
+                summarizeReport(selected, { ...common, aggregates: measures }),
+              );
+            }
+          : undefined,
       ),
-      amount: amountOf(
-        options.chart.measure,
-        countToShow({ primaryCount: drawn.primaryCount, rowCount: drawn.records.length }),
-        drawn.totals,
-      ),
+      amount: amountOf(definition.measure, drawn.records.length, drawn.totals),
       currency: method === "unique" ? null : await homeCurrency([field]),
     };
   };
@@ -462,9 +560,14 @@ export async function executeReport(
       };
     });
   const sideNames = new Map<string, Map<string | null, string>>();
+  if (covers(grouping[0]?.field)) onCoveredGroups?.(groups);
   const covered = [...columns, ...grouping].some(({ field }) => covers(field));
   const drawing =
     options.chart && !quarter && !notes.has("quickViewUnavailable") ? await draw() : null;
+  const counts = aggregates.flatMap(({ field }) => {
+    const module = recordCountModule(field.apiName);
+    return module ? [{ path: field.apiName, module }] : [];
+  });
   const shownNumbers = [
     ...columns.map((column) => column.field),
     ...aggregates.filter((a) => a.function !== "unique").map((a) => a.field),
@@ -494,6 +597,16 @@ export async function executeReport(
         ...columns.map(({ field }) => shown(field, record.fields[field?.apiName ?? ""] ?? null)),
         ...(readyMade?.untracked ?? []).map(() => null),
       ],
+      ...(counts.length
+        ? {
+            uniqueRecords: Object.fromEntries(
+              counts.map(
+                ({ path, module }) =>
+                  [path, moduleIds(record, module).length > 0 ? 1 : null] as const,
+              ),
+            ),
+          }
+        : {}),
       ...(moneyPaths.size
         ? {
             currencies: columns.map(({ field }) =>
@@ -561,6 +674,74 @@ const folderOf = (folder: string) => {
   const systemFolder = systemFolderOf(folder);
   return { folder: systemFolder ? "" : folder, systemFolder };
 };
+async function executeJoinedReport(
+  service: ReportSource,
+  input: ReportInput & { id?: string },
+  options: ReportRunOptions,
+  joined: NonNullable<ReportInput["joined"]>,
+): Promise<ReportResult> {
+  if (options.canViewModule?.(input.module) === false)
+    throw new ForbiddenError(undefined, "permission_denied");
+  const limit = options.limit ?? (options.preview ? PREVIEW_ROWS : SCREEN_ROWS);
+  const coveredGroups: (ReportResult["groups"] | undefined)[] = [];
+  const parts = await Promise.all(
+    joined.map(async ({ sourceId: _, ...part }, index) => {
+      try {
+        return await executeSingleReport(
+          service,
+          {
+            ...part,
+            description: "",
+            folder: "",
+            grouping: input.grouping,
+          },
+          { ...options, limit },
+          undefined,
+          (groups) => {
+            coveredGroups[index] = groups;
+          },
+        );
+      } catch (error) {
+        if (!(error instanceof ForbiddenError)) throw error;
+        return null;
+      }
+    }),
+  );
+  const first = parts.find((part) => part !== null);
+  const grouping = first?.grouping ?? [];
+  const { groups, detailCount, rowCount } = alignReportGroups(
+    parts,
+    grouping[0],
+    input.grouping[0]?.direction ?? "asc",
+    limit,
+    coveredGroups,
+  );
+  return {
+    id: input.id ?? "",
+    name: input.name,
+    description: input.description,
+    module: input.module,
+    joined: { parts, groups, detailCount },
+    relations: [],
+    columns: [],
+    grouping,
+    aggregates: [],
+    rows: [],
+    rowCount,
+    groups: [],
+    totals: [],
+    chart: null,
+    systemReport: false,
+    currency: null,
+    notes: [...new Set(parts.flatMap((part) => part?.notes ?? []))],
+    ownerNames: first?.ownerNames ?? {},
+    timeZone: first?.timeZone ?? options.timeZone ?? DEFAULT_FORMAT.timeZone,
+    updatedAt: first?.updatedAt ?? (options.now?.() ?? new Date()).toISOString(),
+    covered: parts.some((part) => part?.covered),
+    preview: options.preview === true,
+  };
+}
+
 /** The list as one person sees it, with their favourites and last views. */
 export function listItems(
   saved: readonly ReportDefinition[],
@@ -574,7 +755,8 @@ export function listItems(
   /** Whether what a ready-made report needs is there. */
   has: (need: NonNullable<ReadyMadeReport["needs"]>) => boolean = () => false,
 ): ReportListItem[] {
-  const open = (report: ReportInput) => reportModules(report).every(canViewModule);
+  const open = (report: ReportInput) =>
+    report.joined ? canViewModule(report.module) : reportModules(report).every(canViewModule);
   const stateOf = new Map(states.map((state) => [state.reportId, state]));
   const personal = (id: string) => ({
     favorite: stateOf.get(id)?.favorite ?? false,
@@ -595,8 +777,12 @@ export function listItems(
     canManage: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
     canEdit: viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
     canClone: viewer.canManage && !removed,
+    ...(definition.joined ? { joined: true } : {}),
     canChart:
-      !removed && viewer.canManage && (viewer.admin || definition.createdBy === viewer.userId),
+      !definition.joined &&
+      !removed &&
+      viewer.canManage &&
+      (viewer.admin || definition.createdBy === viewer.userId),
   });
   const changes = new Map(changed.map((change) => [change.definition.readyId, change]));
   const manages = viewer.canManage && viewer.admin;

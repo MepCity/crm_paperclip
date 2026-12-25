@@ -34,6 +34,7 @@ export interface ReportListItem {
   canClone: boolean;
   /** Create, change or remove the chart. */
   canChart: boolean;
+  joined?: boolean;
   /** A ready-made report the list leaves out unless somebody marked it. */
   offList?: boolean;
   /** Has a schedule (the "Scheduled" folder). */
@@ -49,6 +50,8 @@ export interface ReportColumn {
 export interface ReportRow {
   id: string;
   values: readonly FieldValue[];
+  /** Detail values of distinct record columns, keyed by their report paths. */
+  uniqueRecords?: Readonly<Record<string, 1 | null>>;
   /** Currency of each amount, for records that have one; null stands for the home currency. */
   currencies?: readonly (string | null)[];
 }
@@ -86,7 +89,7 @@ export type ReportNote =
   | "hiddenFields"
   | "hiddenFilter"
   | "quickViewUnavailable"
-  /** A number of one record stands on several rows and is added once per row. */
+  /** A number of one record stands on several rows and contributes once per group and in the grand total. */
   | "repeated"
   /** The related records multiply to more rows than a report can hold; none is shown. */
   | "tooManyRows"
@@ -139,12 +142,27 @@ export interface ReportChartResult {
 }
 
 /** Values, not text: the screen and the exports format them for the person's own settings. */
+export interface JoinedReportResult {
+  parts: readonly (ReportResult | null)[];
+  groups: readonly JoinedReportGroup[];
+  detailCount: number;
+}
+
+export interface JoinedReportGroup {
+  key: string | null;
+  value: FieldValue;
+  parts: readonly (ReportGroupNode | null)[];
+  count: number;
+  shown: number;
+}
+
 export interface ReportResult extends Pick<ReportInput, "name" | "description" | "module"> {
   id: string;
   relations: readonly ReportRelationInfo[];
   systemReport: boolean;
   /** Not read from the records of `module`: nothing to filter, and a row is no record. */
   fixed?: boolean;
+  joined?: JoinedReportResult;
   columns: readonly ReportColumn[];
   grouping: readonly ReportGrouping[];
   aggregates: readonly (Omit<ReportAggregate, "field"> & { field: FieldDefinition })[];

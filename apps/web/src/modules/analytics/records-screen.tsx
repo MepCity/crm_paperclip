@@ -46,6 +46,7 @@ export function RecordsScreen({
       </p>
       <ReportTable
         result={result}
+        countPrimary
         {...(screen ? { rowHref: (id: string) => moduleRecordPath(orgSlug, screen.tab, id) } : {})}
       />
     </section>

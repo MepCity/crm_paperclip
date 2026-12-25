@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { type ReportInput, validateReportDefinition } from "@crm/core/definitions";
-import { reportFieldNames } from "@crm/core/definitions/report-relations";
+import { categoryPath, type ReportCategory } from "@crm/core/definitions/report-categories";
+import {
+  recordCountPath,
+  relationKey,
+  reportFieldNames,
+} from "@crm/core/definitions/report-relations";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { CurrencyService } from "@crm/core/records/currency-service";
@@ -849,6 +854,34 @@ it("shows each amount in its own currency and adds them up in the home currency"
   ]);
   expect(result.totals).toEqual([550]);
   expect(result.currency).toBe("TRY");
+  // A number range reads the converted amount too: 10 dollars at 40 are 400.
+  const band: ReportCategory = {
+    id: randomUUID(),
+    name: "Band",
+    source: "Amount",
+    kind: "number",
+    ranges: [
+      { name: "Low", start: null, end: 75 },
+      { name: "High", start: 75, end: null },
+    ],
+    defaultName: "Other",
+    blankName: null,
+  };
+  const banded = await executeReport(
+    scoped,
+    {
+      ...base,
+      columns: ["Deal_Name", categoryPath(band)],
+      categories: [band],
+      sort: { field: "Deal_Name", direction: "asc" },
+    },
+    options,
+  );
+  expect(banded.rows.map(({ values }) => values)).toEqual([
+    ["Report test dollar", "1"],
+    ["Report test later dollar", "0"],
+    ["Report test lira", "1"],
+  ]);
   // The chart needs neither a column nor a summary of the amount for the same conversion.
   const { chart } = await executeReport(
     scoped,
@@ -871,4 +904,399 @@ it("shows each amount in its own currency and adds them up in the home currency"
     ["Report test lira", 100],
   ]);
   expect(chart?.drawing?.rest).toEqual({ groups: 1, count: 1, amount: 50 });
+});
+
+it("deduplicates joined records by id in matrix groups, chart rest, drill-down and CSV", async () => {
+  const test = setup();
+  const account = await test.create("Accounts", { Account_Name: TAG });
+  await test.create("Accounts", { Account_Name: `${TAG} empty` });
+  const deals = { type: "child", module: "Deals", link: "Account_Name", include: "all" } as const;
+  const notes = {
+    type: "child",
+    module: "Notes",
+    link: "Parent_Id",
+    include: "all",
+    from: relationKey(deals),
+  } as const;
+  const amount = `${relationKey(deals)}.Amount`;
+  const title = `${relationKey(notes)}.Note_Title`;
+  const stage = `${relationKey(deals)}.Stage`;
+  const unique = recordCountPath("Deals");
+  const addDeal = async (name: string, titles: string[], visible = true) => {
+    const deal = await test.create(
+      "Deals",
+      {
+        Deal_Name: name,
+        Account_Name: { module: "Accounts", id: account.id },
+        Closing_Date: "2026-03-01",
+        Stage: "Qualification",
+        Amount: visible ? 250_000 : 900_000,
+      },
+      visible,
+    );
+    for (const title of titles)
+      await test.create("Notes", {
+        Note_Title: title,
+        Note_Content: title,
+        Parent_Id: { module: "Deals", id: deal.id },
+      });
+  };
+  await addDeal("One", ["A", "B", "C"]);
+  await addDeal("Two", ["C"]);
+  await addDeal("Restricted", ["D"], false);
+  const input = {
+    module: "Accounts",
+    columns: ["Account_Name", title],
+    criteria: { field: "Account_Name", comparator: "starts_with", value: TAG },
+    related: [deals, notes],
+    grouping: [
+      { field: stage, direction: "asc" },
+      { field: title, direction: "asc", axis: "column" },
+    ],
+    aggregates: [
+      { field: amount, function: "sum" },
+      { field: amount, function: "average" },
+      { field: unique, function: "unique" },
+      { field: recordCountPath("Notes"), function: "unique" },
+    ],
+  } as const;
+  const chart = {
+    type: "column",
+    grouping: { field: title, direction: "asc" },
+    measure: { field: amount, function: "sum" },
+    order: "group",
+    limit: 1,
+  } as const;
+  const result = await test.run(input, { chart });
+  expect(result).toMatchObject({
+    rowCount: 5,
+    totals: [500_000, 250_000, 2, 4],
+    notes: ["repeated"],
+  });
+  expect(result.groups[0]).toMatchObject({ count: 4, aggregates: [500_000, 250_000, 2, 4] });
+  expect(result.matrix?.columns.find(({ key }) => key === "C")?.aggregates).toEqual([
+    500_000, 250_000, 2, 2,
+  ]);
+  expect(result.chart?.drawing).toMatchObject({
+    amount: 500_000,
+    points: [{ key: "A", count: 1, amount: 250_000 }],
+    rest: { count: 4, amount: 500_000 },
+  });
+  const drill = await test.run(input, {
+    chart: {
+      ...chart,
+      grouping: {
+        field: `${relationKey(deals)}.Closing_Date`,
+        direction: "asc",
+        unit: "calendar_quarter",
+      },
+      measure: { field: unique, function: "unique" },
+    },
+    chartGroup: { key: "2026-01-01" },
+  });
+  expect(drill).toMatchObject({ rowCount: 4, totals: [500_000, 250_000, 2, 4] });
+  expect(drill.rows.map((row) => row.uniqueRecords?.[unique])).toEqual([1, 1, 1, 1]);
+  expect(result.rows.at(-1)?.uniqueRecords?.[unique]).toBeNull();
+  const t = translator("tr");
+  const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+  const presenter = createReportPresenter(result, t, createMetadataDisplayAdapter(t, "tr"), format);
+  const rows = exportRows(result, presenter, "shown", {
+    recordCount: "Count",
+    subtotal: "Subtotal",
+    total: "Total",
+  });
+  expect(rows.at(-1)?.cells.slice(-5)).toEqual([5, 500_000, 250_000, 2, 4]);
+  expect(await exportFile("Chain", "csv", rows, format).blob.text()).toContain(
+    "Benzersiz Satış Fırsatları sayısı",
+  );
+});
+
+it("computes category values and their configured order in preview and export and omits an unreadable source", async () => {
+  const test = setup();
+  const categories: ReportCategory[] = [
+    {
+      id: randomUUID(),
+      name: "Value band",
+      source: "Amount",
+      kind: "number",
+      ranges: [
+        { name: "Z low", start: null, end: 10 },
+        { name: "Middle", start: 10, end: 20 },
+        { name: "A high", start: 20, end: null },
+      ],
+      defaultName: "Other",
+      blankName: "Blank",
+    },
+    {
+      id: randomUUID(),
+      name: "Stage band",
+      source: "Stage",
+      kind: "picklist",
+      categories: [{ name: "Open", values: ["Qualification", "Retired option"] }],
+      defaultName: "Other stage",
+      blankName: null,
+    },
+  ];
+  const columns = categories.map(categoryPath);
+  await test.deal("one", { Amount: 9 });
+  await test.deal("middle", { Amount: 10, Stage: "Needs Analysis" });
+  await test.deal("high", { Amount: 20 });
+  await test.deal("blank", {});
+  const input = {
+    columns: ["Deal_Name", ...columns],
+    categories,
+    grouping: [{ field: columns[0] as string, direction: "asc" }],
+  } as const;
+  const result = await test.run(input, { preview: true });
+  expect(result.groups.map(({ key }) => key)).toEqual(["0", "1", "2", "4"]);
+  expect(result.rows.map(({ values }) => values.slice(1))).toEqual([
+    ["0", "0"],
+    ["1", "1"],
+    ["2", "0"],
+    ["4", "0"],
+  ]);
+  const t = translator("en");
+  const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+  const presenter = createReportPresenter(result, t, createMetadataDisplayAdapter(t, "en"), format);
+  const rows = exportRows(result, presenter, "details", {
+    recordCount: "Count",
+    subtotal: "Subtotal",
+    total: "Total",
+  });
+  expect(rows.map(({ cells }) => cells.slice(-2))).toEqual([
+    ["Value band", "Stage band"],
+    ["Z low", "Open"],
+    ["Middle", "Other stage"],
+    ["A high", "Open"],
+    ["Blank", "Open"],
+  ]);
+  const denied = await test.run(input, {}, without(test.scoped, "Amount"));
+  expect(denied.columns.map(({ label }) => label)).toEqual(["Deal Name", "Stage band"]);
+  expect(denied.grouping).toEqual([]);
+  expect(denied.notes).toContain("hiddenFields");
+});
+
+it("rejects invalid category sources, overlapping ranges, oversized names and unsupported uses", async () => {
+  const backend = createReportBackend();
+  const category = {
+    id: randomUUID(),
+    kind: "number",
+    source: "Amount",
+    name: "Price band",
+    ranges: [
+      { name: "Lower", start: 0, end: 100 },
+      { name: "Upper", start: 100, end: null },
+    ],
+    defaultName: "Other",
+    blankName: null,
+  } as const;
+  const path = categoryPath(category);
+  const input = {
+    ...base,
+    categories: [category],
+    columns: [...base.columns, path],
+    grouping: [{ field: path, direction: "asc" }],
+  };
+  const check = (draft: unknown) =>
+    validateReportDefinition(backend.customization, backend.context(), draft);
+  await expect(check(input)).resolves.toMatchObject({ categories: [category] });
+  for (const change of [
+    { source: "Deal_Name" },
+    { source: "Missing" },
+    { name: "x".repeat(101) },
+    { ranges: [category.ranges[0], { ...category.ranges[1], start: 99 }] },
+    { ranges: [{ name: "Invalid", start: 100, end: 100 }] },
+  ]) {
+    await expect(check({ ...input, categories: [{ ...category, ...change }] })).rejects.toEqual({
+      definitionCode: "validation",
+    });
+  }
+  await expect(
+    check({ ...input, grouping: [{ ...input.grouping[0], axis: "column" }] }),
+  ).rejects.toEqual({ definitionCode: "validation" });
+  await expect(
+    check({ ...input, aggregates: [{ field: recordCountPath("Accounts"), function: "unique" }] }),
+  ).rejects.toEqual({ definitionCode: "validation" });
+});
+
+describe("joined reports", () => {
+  const f = (value: string) => ({ field: "Deal_Name", comparator: "starts_with" as const, value });
+  const part = (name: string, prefix: string) => ({
+    name,
+    module: "Deals",
+    columns: ["Deal_Name", "Amount"],
+    criteria: f(`${TAG} ${prefix}`),
+    aggregates: [{ field: "Amount", function: "sum" as const }],
+    sort: { field: "Deal_Name", direction: "asc" as const },
+  });
+
+  it("reads parts in parallel and aligns the union of groups, with independent subtotals", async () => {
+    const { deal, run, scoped } = setup();
+    await deal("A 1", { Stage: "Qualification", Amount: 2 });
+    await deal("A 2", { Stage: "Qualification", Amount: 5 });
+    await deal("B 1", { Stage: "Qualification", Amount: 11 });
+    await deal("B 2", { Stage: "Closed Won", Amount: 20 });
+    await deal("A private", { Stage: "Closed Won", Amount: 1000 }, false);
+    const started: (() => void)[] = [];
+    const result = await run(
+      {
+        columns: [],
+        grouping: [{ field: "Stage", direction: "asc" }],
+        criteria: null,
+        joined: [part("izleme", "A"), part("ikinci", "B")],
+      },
+      {},
+      {
+        ...scoped,
+        async readAll(module, query) {
+          await new Promise<void>((resolve) => {
+            started.push(resolve);
+            if (started.length === 2) for (const go of started) go();
+          });
+          return scoped.readAll(module, query);
+        },
+      },
+    );
+    expect(started).toHaveLength(2);
+    expect(result.rowCount).toBe(3);
+    expect(result.joined?.parts.map((entry) => entry?.totals)).toEqual([[7], [31]]);
+    expect(
+      result.joined?.groups.map((group) => [
+        group.value,
+        group.count,
+        group.parts.map((p) => p?.aggregates),
+      ]),
+    ).toEqual([
+      ["Qualification", 2, [[7], [11]]],
+      ["Closed Won", 1, [undefined, [20]]],
+    ]);
+    const t = translator("tr");
+    const presenter = createReportPresenter(
+      result,
+      t,
+      createMetadataDisplayAdapter(t, "tr"),
+      DOTTED_DAY_FIRST_FORMAT,
+    );
+    const words = { recordCount: "Satır Sayısı", subtotal: "Ara Toplam", total: "Genel Toplam" };
+    const rows = exportRows(result, presenter, "shown", words).map(({ cells }) => cells);
+    expect(rows[0]).toEqual([null, "RAPOR 1 - İZLEME", null, null, "RAPOR 2 - İKİNCİ", null, null]);
+    expect(rows[3]).toEqual([null, `${TAG} A 2`, 5, null, null, null, null]);
+    expect(rows[4]).toEqual(["Ara Toplam", null, 7, 2, null, 11, 1]);
+    expect(rows.at(-1)).toEqual(["Genel Toplam", null, 7, 2, null, 31, 2]);
+    expect(rows.flat().join(" ")).not.toContain("private");
+    const csv = exportFile(
+      "Joined",
+      "csv",
+      exportRows(result, presenter, "shown", words),
+      DOTTED_DAY_FIRST_FORMAT,
+    );
+    expect((await csv.blob.text()).split("\r\n")[0]).toContain("RAPOR 2 - İKİNCİ");
+  });
+
+  it("aligns a covered group by its value without exposing the value or matching by mask position", async () => {
+    const backend = createReportBackend();
+    const ctx = backend.context();
+    await backend
+      .records()
+      .create("Accounts", { Account_Name: "Combined only first", Phone: "5550101" });
+    await backend
+      .records()
+      .create("Accounts", { Account_Name: "Combined shared", Phone: "5550102" });
+    const source = createFixtureRecordService(ctx, {
+      access: async () => ({
+        ...(await backend.snapshot()),
+        masks: new Map([
+          [
+            "Accounts",
+            new Map([["Phone", { type: "phone", style: "full", count: null, open: true }]]),
+          ],
+        ]),
+      }),
+    });
+    const makePart = (name: string, prefix: string) => ({
+      name,
+      module: "Accounts",
+      columns: ["Account_Name"],
+      aggregates: [],
+      sort: null,
+      criteria: { field: "Account_Name", comparator: "starts_with" as const, value: prefix },
+    });
+    const result = await executeReport(
+      source,
+      {
+        ...base,
+        module: "Accounts",
+        columns: [],
+        criteria: null,
+        grouping: [{ field: "Phone", direction: "asc" }],
+        joined: [makePart("First", "Combined"), makePart("Second", "Combined shared")],
+      },
+      { cover: true },
+    );
+    expect(result.covered).toBe(true);
+    expect(
+      result.joined?.groups.map(({ key, parts }) => [
+        key,
+        ...parts.map((part) => part?.count ?? 0),
+      ]),
+    ).toEqual([
+      ["masked:0", 1, 0],
+      ["masked:1", 1, 1],
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/555010[12]/);
+  });
+
+  it("limits aligned details while keeping group and grand totals for each part", async () => {
+    const { deal, run } = setup();
+    await deal("A 1", { Amount: 2 });
+    await deal("A 2", { Amount: 5 });
+    await deal("B 1", { Amount: 11 });
+    const input = {
+      columns: [],
+      grouping: [{ field: "Deal_Name", direction: "desc" as const }],
+      criteria: null,
+      joined: [part("First", "A"), part("Second", "B")],
+    };
+    const result = await run(input, { limit: 1 });
+    expect(result.joined?.groups.map(({ key, count, shown }) => [key, count, shown])).toEqual([
+      [`${TAG} B 1`, 1, 1],
+      [`${TAG} A 2`, 1, 0],
+      [`${TAG} A 1`, 1, 0],
+    ]);
+    expect(result.joined?.detailCount).toBe(1);
+    expect(result.joined?.parts.map((entry) => entry?.totals)).toEqual([[7], [11]]);
+  });
+
+  it("validates a shared primary row group and rejects unsupported part definitions", async () => {
+    const { ctx } = setup();
+    const { customization } = createReportBackend();
+    const first = { ...part("First", "A"), sourceId: "one" };
+    const second = { ...part("Second", "B"), sourceId: "two" };
+    const joined: ReportInput = {
+      ...base,
+      columns: [],
+      criteria: null,
+      grouping: [{ field: "Stage", direction: "asc" }],
+      joined: [first, second],
+    };
+    const validate = (input: unknown) => validateReportDefinition(customization, ctx, input);
+    await expect(validate(joined)).resolves.toEqual(joined);
+    for (const parts of [
+      [first],
+      [first, second, second, second],
+      [first, { ...second, sourceId: first.sourceId }],
+      [first, { ...second, module: "Accounts" }],
+      [first, { ...second, grouping: joined.grouping }],
+      [first, { ...second, chart: null }],
+      [first, { ...second, joined: [first, second] }],
+      [first, { ...second, columns: [categoryPath({ id: randomUUID() })] }],
+    ]) {
+      await expect(validate({ ...joined, joined: parts })).rejects.toMatchObject({
+        definitionCode: "validation",
+      });
+    }
+    await expect(validate({ ...joined, grouping: [] })).rejects.toMatchObject({
+      definitionCode: "validation",
+    });
+  });
 });

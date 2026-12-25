@@ -23,7 +23,7 @@ const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Events: ["Event_Title", "Subject"],
 };
 
-const nameFields = (module: string): readonly string[] =>
+export const nameFields = (module: string): readonly string[] =>
   NAME_FIELDS[module] ?? [isMadeModule(module) ? MADE_NAME_FIELD : "Subject"];
 
 /** The field in which people type the name of a record. */

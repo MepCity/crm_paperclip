@@ -44,14 +44,14 @@ export function ReportEditScreen({
         save: (input, options) =>
           actions.save(
             {
-              ...storedTexts(definition.id, input, t),
+              ...("id" in options ? storedTexts(definition.id, input, t) : input),
               folder: folderOfName(input.folder, t),
             },
             options,
           ),
       }}
       onCancel={() => window.location.assign(reportPath(orgSlug, definition.id))}
-      onSaved={() => window.location.assign(reportPath(orgSlug, definition.id))}
+      onSaved={(report) => window.location.assign(reportPath(orgSlug, report.readyId ?? report.id))}
     />
   );
 }

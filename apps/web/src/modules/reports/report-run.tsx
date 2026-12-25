@@ -12,7 +12,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { ReportResult } from "./port";
 import type { ReportBuilderActions } from "./report-actions";
-import { countToShow, showsJoinedRows } from "./report-count";
+import { reportRowCount } from "./report-count";
 import { FAILED, type ReportDraftState } from "./report-draft";
 import { ReportTable } from "./report-table";
 
@@ -116,8 +116,8 @@ export function ReportRun({
       <div className="flex min-h-9 items-center gap-4">
         {!preview && result && (
           <p className="font-semibold">
-            {t(showsJoinedRows(result) ? "reports.rows" : "modules.definitionWrites.total", {
-              count: formatNumber(countToShow(result), format),
+            {t("modules.definitionWrites.total", {
+              count: formatNumber(reportRowCount(result), format),
             })}
           </p>
         )}
