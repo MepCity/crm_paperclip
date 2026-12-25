@@ -69,7 +69,13 @@ test("the layout of the organization brings the common styles, and no page needs
   const styles = (entry: string) =>
     waysTo(reachedCode(entry).all, (path) => path.endsWith(".css")).map((way) => way.split(" ")[0]);
   expect(styles("app/crm/[orgSlug]/layout.tsx")).toEqual(["components/parts.css"]);
-  for (const late of ["pages/list.tsx", "pages/form.tsx", "record-pages.tsx", "registry.ts"])
+  const files = readdirSync(join(SOURCE, "modules"), { recursive: true, encoding: "utf8" });
+  // Code that comes with `import()` is not followed, so each of its files is named here.
+  const fetched = files.filter((path) =>
+    /^(pages|routes)\/[^.]+\.tsx$|^[^/]+\/record-page\.tsx$/.test(path),
+  );
+  expect(fetched.length).toBeGreaterThan(15);
+  for (const late of [...fetched, "module-record-detail.tsx", "made/screens.tsx", "registry.ts"])
     expect([
       late,
       ...styles(`modules/${late}`).filter((path) => path !== "components/parts.css"),
@@ -93,4 +99,25 @@ test("styles that are in the common file are not imported a second time", () => 
         .map((file) => `${path} -> ${file}`),
     );
   expect(again).toEqual([]);
+});
+
+test("every file of styles is in the common file or imported by the code that needs it", () => {
+  const files = readdirSync(SOURCE, { recursive: true, encoding: "utf8" });
+  const imported = new Set(
+    files
+      .filter((path) => /\.(tsx?|css)$/.test(path) && !/\.test\.tsx?$/.test(path))
+      .flatMap((path) =>
+        [
+          ...readFileSync(join(SOURCE, path), "utf8").matchAll(
+            /^(?:@import|import) "([^"]+\.css)";/gm,
+          ),
+        ].map(([, name = ""]) =>
+          name.startsWith("@/") ? join(SOURCE, name.slice(2)) : join(SOURCE, path, "..", name),
+        ),
+      ),
+  );
+  expect(imported.size).toBeGreaterThan(40);
+  expect(
+    files.filter((path) => path.endsWith(".css") && !imported.has(join(SOURCE, path))),
+  ).toEqual([]);
 });

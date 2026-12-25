@@ -2,10 +2,10 @@
 
 import { isMadeModule } from "@crm/core/records/made-modules";
 import dynamic from "next/dynamic";
-import type { ComponentType, ReactNode } from "react";
-import { definitionProvider, orTryAgain } from "./page-definition";
+import type { ReactNode } from "react";
+import { definitionProvider, type LatePage, orTryAgain } from "./page-definition";
 
-type Screens = ComponentType<{ children?: ReactNode }>;
+type Screens = LatePage<{ children?: ReactNode }>;
 
 /**
  * The screens of each module, fetched for the module a page shows and for no other. The server
@@ -169,10 +169,18 @@ const MadeScreens = dynamic(() =>
   orTryAgain(() => import("./made/screens").then((code) => code.MadeScreens)),
 );
 
-/** The screens of a module for the page inside. */
-export function ScreensOf({ module, children }: { module: string; children: ReactNode }) {
-  if (isMadeModule(module)) return <MadeScreens module={module}>{children}</MadeScreens>;
+/** The screens of a module for the page inside; with `ahead` only their code is fetched. */
+export function ScreensOf(
+  props: { module: string } & ({ children: ReactNode; ahead?: undefined } | { ahead: true }),
+) {
+  const { module } = props;
+  if (isMadeModule(module))
+    return props.ahead ? (
+      <MadeScreens ahead />
+    ) : (
+      <MadeScreens module={module}>{props.children}</MadeScreens>
+    );
   const Screens = screens[module];
   if (!Screens) throw new Error(`No screens for ${module}.`);
-  return <Screens>{children}</Screens>;
+  return props.ahead ? <Screens ahead /> : <Screens>{props.children}</Screens>;
 }

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ScreensOf } from "./module-pages";
 import { orTryAgain, usePageDefinition } from "./page-definition";
@@ -50,6 +50,29 @@ test("the page of every registered module gets the definition of that module", a
     expect(asText(given)).toBe(asText(resolveModuleScreenByApiName(module)));
     cleanup();
   }
+});
+
+test("ahead of its time a page is only fetched, not drawn", async () => {
+  const drawn = vi.fn(() => null);
+  const load = vi.fn(async () => drawn);
+  const Page = await orTryAgain<{ children?: ReactNode }>(load);
+  const { container, rerender } = render(<Page ahead />);
+  expect(load).toHaveBeenCalledOnce();
+  expect(drawn).not.toHaveBeenCalled();
+  rerender(<Page />);
+  expect(drawn).toHaveBeenCalled();
+  expect(container.innerHTML).toBe("");
+});
+
+test("a page whose code did not come ahead of its time says so only when it opens", async () => {
+  const Page = await orTryAgain(async () => {
+    throw new Error("offline");
+  });
+  const { rerender } = render(<Page ahead />);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  rerender(<Page />);
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
 test("a module without screens is refused", () => {
