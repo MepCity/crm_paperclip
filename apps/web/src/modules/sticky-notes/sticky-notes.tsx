@@ -31,6 +31,9 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   const [focus, setFocus] = useState<{ id: string; count: number } | null>(null);
   const [asked, setAsked] = useState<ShownNote | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const layer = useRef<HTMLElement>(null);
+  /** The layer takes the focus when it opens: what lies behind it is not next. */
+  const [entered, setEntered] = useState(0);
   const making = useRef(false);
 
   useEffect(() => {
@@ -39,6 +42,10 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
+
+  useEffect(() => {
+    if (entered) layer.current?.focus();
+  }, [entered]);
 
   const titleOf = (note: Pick<ShownNote, "text">) => {
     // Without the sign of a list, which may stand alone in front of nothing.
@@ -53,6 +60,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   );
   const reveal = () => {
     setOpen(true);
+    setEntered((count) => count + 1);
     void state.refresh();
   };
   const hide = () => {
@@ -166,11 +174,13 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
         ? createPortal(
             // Above the page and its menu bar, below the bottom bar, the chat and every window.
             <section
+              ref={layer}
+              tabIndex={-1}
               aria-label={t("stickyNotes.title")}
               data-testid="sticky-notes"
               // The window of the reminders goes behind the layer.
               data-sticky-notes
-              className="fixed inset-0 z-[33] print:hidden"
+              className="fixed inset-0 z-[33] outline-none print:hidden"
             >
               <button
                 type="button"
