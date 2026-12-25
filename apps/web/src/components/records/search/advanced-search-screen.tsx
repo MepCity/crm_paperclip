@@ -18,6 +18,7 @@ import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { AdvancedSearchCard } from "./advanced-search-card";
 import { AdvancedSearchFilterPanel } from "./advanced-search-filter-panel";
+import { AdvancedSearchNotesCard } from "./advanced-search-notes-card";
 import {
   DEFAULT_PAGE_SIZE,
   getDocumentedModuleFilterItems,
@@ -157,8 +158,11 @@ export function AdvancedSearchScreen({
   const adapter = useMetadataDisplayAdapter();
 
   const documentedItems = useMemo(
-    () => getDocumentedModuleFilterItems(moduleDefinitions),
-    [moduleDefinitions],
+    () =>
+      getDocumentedModuleFilterItems(moduleDefinitions).filter(({ moduleApiName }) =>
+        moduleAllows(permissions, moduleApiName, "view"),
+      ),
+    [moduleDefinitions, permissions],
   );
 
   const registeredModules = useMemo(
@@ -389,9 +393,11 @@ export function AdvancedSearchScreen({
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg overflow-y-auto">
       {/* Prefetch metadata & views for all registered modules */}
-      {registeredModules.map((mod) => (
-        <ModulePrefetcher key={mod} module={mod} />
-      ))}
+      {registeredModules
+        .filter((mod) => mod !== "Notes")
+        .map((mod) => (
+          <ModulePrefetcher key={mod} module={mod} />
+        ))}
 
       <header className="flex h-14 shrink-0 items-center gap-6 border-b border-border bg-surface px-6">
         <h1 className="text-lg font-bold tracking-tight text-text-strong">
@@ -495,6 +501,26 @@ export function AdvancedSearchScreen({
           {!isLoading &&
             submittedQuery.trim().length >= 3 &&
             searchGroups.map((group) => {
+              if (group.module === "Notes") {
+                const moduleLabel = adapter.getModulePlural(
+                  group.module,
+                  documentedItems.find((m) => m.moduleApiName === group.module)?.label ??
+                    group.module,
+                );
+                return (
+                  <AdvancedSearchNotesCard
+                    key={group.module}
+                    moduleLabel={moduleLabel}
+                    total={group.total}
+                    records={group.records}
+                    page={cardPages[group.module] ?? 1}
+                    perPage={DEFAULT_PAGE_SIZE}
+                    ownerNames={ownerNames}
+                    onPageChange={(newPage) => handleCardPageChange(group.module, newPage)}
+                    orgSlug={orgSlug}
+                  />
+                );
+              }
               const definition =
                 resolveModuleScreenByApiName(group.module, givenDefinitions) ??
                 resolveModuleScreenByApiName(group.module);

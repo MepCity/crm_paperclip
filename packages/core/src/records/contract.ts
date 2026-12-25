@@ -625,6 +625,9 @@ export interface RecordWriteOptions {
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
 
+/** Search sort field that ranks matches by relevance, then Modified_Time desc, then id desc. */
+export const SEARCH_RELEVANCE_SORT_FIELD = "$relevance" as const;
+
 export interface SearchQuery {
   text: string;
   /** Only the record name field; tags arrive with Module 6. */

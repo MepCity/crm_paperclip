@@ -4,6 +4,7 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "../../errors";
+import { htmlToPlainText } from "../../mail/html-text";
 import { foldCase, hasWordStart, searchKey, searchTerms } from "../../text";
 import type { DuplicateGroup, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
@@ -57,18 +58,85 @@ const FIELD_BREAK = "\0";
 const storedKeys = new Map<string, WeakMap<RecordData, string>>();
 
 /** Reads the search key of a stored row over `names`, computed once per row. */
-export function storedSearchKeys(names: readonly string[]): (record: RecordData) => string {
-  const list = names.join();
+export function storedSearchKeys(
+  names: readonly string[],
+  textOf?: (name: string, value: FieldValue | undefined) => string,
+  cacheTag?: string,
+): (record: RecordData) => string {
+  const list = cacheTag ? `${cacheTag}:${names.join()}` : names.join();
   const known = storedKeys.get(list) ?? new WeakMap<RecordData, string>();
   storedKeys.set(list, known);
   return (record) => {
     let key = known.get(record);
     if (key === undefined) {
-      const texts = names.map((name) => searchableText(record.fields[name])).filter(Boolean);
+      const texts = names
+        .map((name) =>
+          textOf ? textOf(name, record.fields[name]) : searchableText(record.fields[name]),
+        )
+        .filter(Boolean);
       key = searchKey(texts.join(FIELD_BREAK));
       known.set(record, key);
     }
     return key;
+  };
+}
+
+const MULTI_SPACE = /\s{2,}/g;
+const EDGE_OR_MULTI_SPACE = /^\s|\s$|\s{2}/;
+
+function normalizeRelevanceKey(key: string): string {
+  return EDGE_OR_MULTI_SPACE.test(key) ? key.trim().replace(MULTI_SPACE, " ") : key;
+}
+
+/**
+ * Scores a stored record against `text` using the same Turkish/accent folding as search:
+ * 4 = exact name match, 3 = name starts with text, 2 = word in name starts with text,
+ * 1 = name contains text, 0 = match in another field (or hidden/empty name).
+ * Reuses the per-row WeakMap key cache so scoring 100k matched rows avoids re-folding strings.
+ */
+export function searchRelevanceScorer(
+  nameField: string | undefined,
+  text: string,
+): (record: RecordData) => number {
+  const needle = normalizeRelevanceKey(searchKey(text));
+  if (!nameField || !needle) return () => 0;
+  const nameKeyOf = storedSearchKeys([nameField]);
+  return (record) => {
+    const raw = nameKeyOf(record);
+    if (!raw) return 0;
+    const nameKey = normalizeRelevanceKey(raw);
+    if (!nameKey) return 0;
+    if (nameKey === needle) return 4;
+    if (nameKey.startsWith(needle)) return 3;
+    if (hasWordStart(nameKey, needle)) return 2;
+    if (nameKey.includes(needle)) return 1;
+    return 0;
+  };
+}
+
+/**
+ * Global search over notes: searches only visible title/content fields and strips note HTML
+ * before folding so markup tags and attributes never produce false matches.
+ */
+export function noteSearchMatcher(
+  fields: readonly FieldDefinition[],
+  text: string,
+): (record: RecordData) => boolean {
+  const terms = searchTerms(text);
+  const names = fields.map((field) => field.apiName);
+  if (!names.length) return () => false;
+  // Caches stripped plain-text keys per stored note row so repeated queries do not re-parse HTML.
+  const keyOf = storedSearchKeys(
+    names,
+    (name, value) =>
+      name === "Note_Content" && typeof value === "string"
+        ? htmlToPlainText(value)
+        : searchableText(value),
+    "notes",
+  );
+  return (record) => {
+    const key = keyOf(record);
+    return terms.every((term) => hasWordStart(key, term));
   };
 }
 
