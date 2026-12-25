@@ -12,7 +12,13 @@ import {
 import { schemaGate } from "@crm/core/schema-gate";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { fromProgram } from "@/lib/access/channel";
-import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-permission";
+import {
+  assertRoutePermission,
+  isExemptPermission,
+  type PermissionRequest,
+  type PermissionSpec,
+  resolveSpec,
+} from "@/lib/access/route-permission";
 import { watchSettingRequest } from "@/server/audit-log/record";
 import { maintenanceResponse } from "@/server/maintenance";
 import { readSavedLanguage } from "@/server/personal-settings/language";
@@ -32,6 +38,17 @@ type ApiHandler<Params extends Record<string, string>> = (
 ) => Promise<unknown>;
 
 const NO_STORE = { "Cache-Control": "no-store" };
+
+/** The profile gate for a request whose signed-in organization context is already resolved. */
+export async function assertApiPermission(
+  ctx: OrgContext,
+  spec: PermissionSpec,
+  request: PermissionRequest,
+): Promise<void> {
+  const resolved = resolveSpec(spec, request);
+  if (!isExemptPermission(resolved))
+    assertRoutePermission(await getAccessSnapshot(ctx), resolved, request);
+}
 
 /**
  * Wraps a `/crm/v…` route handler.
@@ -86,16 +103,7 @@ export function apiRoute<Params extends Record<string, string>>(
         });
       const query = readQuery(request);
       // Profile gate (ADR 0017 §7.1): declared per entry point, runs before the handler.
-      const spec = options.permission;
-      const resolved =
-        typeof spec === "function" ? spec({ params, query, method: request.method }) : spec;
-      if (!("public" in resolved) && !("memberOnly" in resolved)) {
-        assertRoutePermission(await getAccessSnapshot(ctx), resolved, {
-          params,
-          query,
-          method: request.method,
-        });
-      }
+      await assertApiPermission(ctx, options.permission, { params, query, method: request.method });
       const noteSetting = await watchSettingRequest(request, ctx, params, query);
       const answer = (reader: OrgContext) => handler({ ctx: reader, request, params, query });
       // The order a person chose for names is for their screens; a program gets the stored names.

@@ -25,6 +25,7 @@ import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type RecordAccess, recordAllows, useModulePermission } from "@/lib/access";
+import { usePageRenderTime } from "@/lib/api/client/page-hydration";
 import { recordFormat } from "@/lib/records/record-format";
 import { usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { useLiftedMasks } from "../masked-values";
@@ -763,13 +764,14 @@ function SummaryRibbon({
   format: FormatOptions;
   href: RecordTableProps["activityHref"];
 }) {
+  const renderedAt = usePageRenderTime();
   if (!summary) return null;
   const date = summary.date;
   return (
     <div className="py-(--size-list-row-pad) pe-2">
       <ActivityRibbon
         kind={summary.kind}
-        due={activityDue(summary, format)}
+        due={activityDue(summary, format, new Date(renderedAt ?? Date.now()))}
         href={href?.(summary)}
         dateText={formatDate(date && date.length !== 10 ? new Date(date) : date, format) || null}
       />

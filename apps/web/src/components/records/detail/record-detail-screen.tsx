@@ -60,7 +60,8 @@ import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { toast } from "@/components/ui/toast";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { translator } from "@/i18n/catalogs";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
@@ -79,11 +80,13 @@ import {
   useUsers,
   useViews,
 } from "@/lib/api/client/hooks";
+import { usePageRenderTime } from "@/lib/api/client/page-hydration";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId, usePreference } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
+import { recordNavigationQuery } from "@/lib/records/list-page-query";
 import { recordFormat } from "@/lib/records/record-format";
 import {
   type RecordListContext,
@@ -145,8 +148,6 @@ import { RecordTimelineHistory } from "./timeline/record-timeline-history";
 import { useRememberRecord } from "./use-remember-record";
 import { useUsedLists } from "./use-used-lists";
 
-const FALLBACK_LIST_PAGE_SIZE = 30;
-
 // Activity modules whose lists show numeric dates; their details match.
 const NUMERIC_DATE_MODULES = new Set(["Events", "Calls", "Tasks"]);
 
@@ -190,11 +191,11 @@ export type RecordDetailScreenProps = {
 function useModuleListContext(
   orgSlug: string,
   moduleApiName: ModuleApiName,
-): RecordListContext | null {
+): RecordListContext | null | undefined {
   return useSyncExternalStore(
     (listener) => subscribeRecordListContext(orgSlug, moduleApiName, listener),
     () => readRecordListContext(orgSlug, moduleApiName),
-    () => null,
+    () => undefined,
   );
 }
 
@@ -223,13 +224,15 @@ export function RecordDetailScreen({
   recordId,
   paths,
   definition,
-  now = new Date(),
+  now: suppliedNow,
   buildRelatedLists,
   linkedContactSummaryPath,
   buildDetailSlots,
   saveRecord: saveRecordOverride,
 }: RecordDetailScreenProps) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
+  const renderedAt = usePageRenderTime();
   const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
   const baseFormat = useFormat();
@@ -300,18 +303,14 @@ export function RecordDetailScreen({
   }, [viewsQuery.data]);
 
   const fallbackListQuery = useMemo((): ListQuery | null => {
-    if (listContext) return null;
+    if (listContext !== null) return null;
     if (!fallbackViewId) return null;
-    return { viewId: fallbackViewId, page: 1, perPage: FALLBACK_LIST_PAGE_SIZE };
+    return recordNavigationQuery(fallbackViewId);
   }, [fallbackViewId, listContext]);
 
   const fallbackList = useRecordList(
     moduleApiName,
-    fallbackListQuery ?? {
-      viewId: fallbackViewId ?? "pending",
-      page: 1,
-      perPage: FALLBACK_LIST_PAGE_SIZE,
-    },
+    fallbackListQuery ?? recordNavigationQuery("pending"),
     { enabled: fallbackListQuery !== null },
   );
 
@@ -472,12 +471,7 @@ export function RecordDetailScreen({
     rules.deleteMessage === `Are you sure you want to delete this ${definition.singularLabel}?`;
 
   const loading =
-    moduleQuery.isLoading ||
-    recordQuery.isLoading ||
-    usersQuery.isLoading ||
-    canvas.loading ||
-    (viewsQueryEnabled && viewsQuery.isLoading) ||
-    (!listContext && fallbackListQuery !== null && fallbackList.isLoading && !fallbackList.data);
+    moduleQuery.isLoading || recordQuery.isLoading || usersQuery.isLoading || canvas.loading;
 
   if (loading) return <RecordLoadingShell definition={definition} />;
 
@@ -524,7 +518,11 @@ export function RecordDetailScreen({
     currencySymbol: homeCurrencyQuery.data?.symbol,
     format: orgFormat,
   });
-  const lastUpdate = rules.lastUpdate(record, now, orgFormat);
+  const lastUpdate = rules.lastUpdate(
+    record,
+    suppliedNow ?? new Date(renderedAt ?? Date.now()),
+    orgFormat,
+  );
   const { hidden: hiddenByRules } = recordLayoutState(module, displayRecord.fields, {
     userId: currentUserId,
     timeZone: baseFormat.timeZone,
@@ -1184,6 +1182,7 @@ export function RecordDetailScreen({
               ? rules.buildHeaderCommands(displayRecord, {
                   editHref: paths.edit(orgSlug, definition.tab, recordId),
                   orgSlug,
+                  text: translator(language),
                   save: persistRecord,
                   navigate: (href) => router.push(href),
                   confirm: (request) => {

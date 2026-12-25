@@ -12,7 +12,6 @@ import type {
   ListView,
   ListViewSummary,
   ModuleApiName,
-  ModuleMetadata,
   ModuleReadProjection,
   ModuleViewsChange,
   OfferedFlow,
@@ -72,9 +71,7 @@ import type {
   WireBulkResponse,
   WireCountResponse,
   WireCurrenciesResponse,
-  WireField,
   WireFieldsResponse,
-  WireLayout,
   WireLayoutsResponse,
   WireModuleResponse,
   WireRecordResponse,
@@ -104,6 +101,7 @@ export type ModuleSettings = Omit<ModuleReadProjection, "views">;
 
 export type ClientRecordService = RecordService & {
   invalidate?(module: ModuleApiName): void;
+  seedModule?(settings: ModuleSettings): void;
   /** Lists that differ in their filters only, read with one request. */
   listTogether?(module: ModuleApiName, queries: readonly ListQuery[]): Promise<ListResult[]>;
   getModuleProjection?(module: ModuleApiName): Promise<ModuleSettings>;
@@ -234,29 +232,16 @@ export class ModuleMetadataLoadError extends UnexpectedApiError {
 
 type RevisionResponse<T> = T & { revision: string };
 
-type ModuleWireBundle = {
-  revision: string;
-  module: WireModuleResponse["modules"][number];
-  fields: readonly WireField[];
-  layout: WireLayout;
-};
-
 type ModuleLoadState = {
-  revision: string | null;
-  inflight: Promise<ModuleWireBundle> | null;
+  settings?: ModuleSettings;
+  inflight?: Promise<ModuleSettings>;
 };
-
-function metadataFromWire(bundle: ModuleWireBundle): ModuleMetadata {
-  // Decode surface flags, column placement and business-card selection together.
-  return decodeModule(bundle.module, [...bundle.fields], bundle.layout);
-}
 
 export function createHttpRecordService({
   orgSlug,
   fetch: fetchImpl = (path, options) => apiFetch(orgSlug, path, options),
 }: HttpRecordServiceOptions): HttpRecordService {
   const moduleState = new Map<ModuleApiName, ModuleLoadState>();
-  const bundles = new Map<ModuleApiName, Map<string, ModuleWireBundle>>();
   const viewReads = new Map<string, Promise<ListView>>();
   /** A read that began before a change may carry the old view, so nobody may join it afterwards. */
   const viewChange = async <T>(change: Promise<T>): Promise<T> => {
@@ -269,7 +254,6 @@ export function createHttpRecordService({
 
   function invalidate(module: ModuleApiName): void {
     moduleState.delete(module);
-    bundles.delete(module);
   }
 
   const request = (
@@ -291,19 +275,10 @@ export function createHttpRecordService({
       throw error;
     });
 
-  function moduleLoadState(module: ModuleApiName): ModuleLoadState {
-    let state = moduleState.get(module);
-    if (!state) {
-      state = { revision: null, inflight: null };
-      moduleState.set(module, state);
-    }
-    return state;
-  }
-
-  async function loadModuleWire(module: ModuleApiName): Promise<ModuleWireBundle> {
-    const state = moduleLoadState(module);
-    const cached = state.revision ? bundles.get(module)?.get(state.revision) : undefined;
-    if (cached) return cached;
+  async function loadModuleMetadata(module: ModuleApiName): Promise<ModuleSettings> {
+    const state = moduleState.get(module) ?? {};
+    moduleState.set(module, state);
+    if (state.settings) return state.settings;
     if (state.inflight) return state.inflight;
 
     state.inflight = (async () => {
@@ -317,8 +292,8 @@ export function createHttpRecordService({
             `${fieldsPath}${queryString({ module })}`,
           ) as Promise<RevisionResponse<WireFieldsResponse> | null>,
           request(
-            `${layoutsPath}${queryString({ module })}`,
-          ) as Promise<RevisionResponse<WireLayoutsResponse> | null>,
+            `${layoutsPath}${queryString({ module, layout_fields: "names" })}`,
+          ) as Promise<WireLayoutsResponse<{ api_name: string }> | null>,
         ]);
         const revision = moduleBody.revision;
         if (
@@ -333,32 +308,34 @@ export function createHttpRecordService({
         const fields = fieldsBody?.fields ?? [];
         const layout = layoutsBody?.layouts?.[0];
         if (!layout) throw new Error("Module layout is missing from the API response.");
-        return {
-          revision,
-          module: requiredWire(moduleBody.modules[0], "Module"),
+        const metadata = decodeModule(
+          requiredWire(moduleBody.modules[0], "Module"),
           fields,
           layout,
+        );
+        return {
+          ...metadata,
+          revision,
+          layoutId: layout.id,
+          fields: fields.map((field) => ({
+            ...decodeField(field),
+            id: field.id,
+            custom: field.custom_field,
+          })),
         };
       }
       throw new Error("Unable to load module metadata.");
     })()
-      .then((bundle) => {
-        if (moduleState.get(module) !== state) return loadModuleWire(module);
-        state.revision = bundle.revision;
-        bundles.set(module, new Map([[bundle.revision, bundle]]));
-        state.inflight = null;
-        return bundle;
+      .then((settings) => {
+        if (moduleState.get(module) !== state) return loadModuleMetadata(module);
+        state.settings = settings;
+        return settings;
       })
-      .catch((error) => {
-        state.inflight = null;
-        throw error;
+      .finally(() => {
+        delete state.inflight;
       });
 
     return state.inflight;
-  }
-
-  async function loadModuleMetadata(module: ModuleApiName): Promise<ModuleMetadata> {
-    return metadataFromWire(await loadModuleWire(module));
   }
 
   /** The page of a list as it was answered; without a body nothing was found. */
@@ -400,6 +377,10 @@ export function createHttpRecordService({
 
   const service: HttpRecordService = {
     invalidate,
+    seedModule(settings) {
+      // An older in-flight read cannot replace the snapshot the page now uses.
+      moduleState.set(settings.apiName, { settings });
+    },
     async search(query) {
       return (await request(operationPath(operations.search), {
         method: operations.search.method,
@@ -571,22 +552,7 @@ export function createHttpRecordService({
       return decodeCurrency(requiredWire(currencies[0], "Currency"));
     },
     getModule: loadModuleMetadata,
-
-    async getModuleProjection(module: ModuleApiName): Promise<ModuleSettings> {
-      const bundle = await loadModuleWire(module);
-      const metadata = metadataFromWire(bundle);
-      const fields = bundle.fields.map((field) => ({
-        ...decodeField(field),
-        id: field.id,
-        custom: field.custom_field,
-      }));
-      return {
-        ...metadata,
-        revision: bundle.revision,
-        layoutId: bundle.layout.id,
-        fields,
-      };
-    },
+    getModuleProjection: loadModuleMetadata,
 
     async listViews(module: ModuleApiName): Promise<readonly ListView[]> {
       const summaries = await service.listViewSummaries(module);

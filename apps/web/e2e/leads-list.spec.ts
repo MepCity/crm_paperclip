@@ -10,6 +10,7 @@ import {
   moduleTagsPath,
 } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
+import { openHydratedList } from "./support/own-browser-navigation";
 import { isShellBackgroundRequest } from "./support/shell-requests";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
@@ -39,30 +40,6 @@ const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
     path: /^\/crm\/v2\.2\/client_code\/scripts$/,
     queryNames: ["module", "page"],
   },
-  { method: "GET", path: /^\/crm\/v2\.2\/settings\/modules\/Leads$/, queryNames: [] },
-  { method: "GET", path: /^\/crm\/v2\.2\/settings\/fields$/, queryNames: ["module"] },
-  { method: "GET", path: /^\/crm\/v2\.1\/settings\/layouts$/, queryNames: ["module"] },
-  {
-    method: "GET",
-    path: /^\/crm\/v9\/settings\/custom_views$/,
-    queryNames: ["module", "page", "per_page"],
-  },
-  {
-    method: "GET",
-    path: /^\/crm\/v9\/settings\/custom_views\/[^/]+$/,
-    queryNames: ["module"],
-  },
-  {
-    method: "POST",
-    path: /^\/crm\/v2\.2\/Leads\/bulk$/,
-    queryNames: ["cvid", "page", "per_page", "fields"],
-  },
-  {
-    method: "POST",
-    path: /^\/crm\/v2\.2\/Leads\/actions\/count$/,
-    queryNames: ["cvid"],
-  },
-  { method: "GET", path: /^\/crm\/v9\/users$/, queryNames: ["type", "page", "per_page"] },
   // Waiting web form submissions: the list says how many wait, which only the server knows.
   {
     method: "GET",
@@ -338,15 +315,6 @@ type UnfilteredLeadRow = {
   Created_Time: string | null;
 };
 
-function captureNextBulkSearchParams(page: import("@playwright/test").Page) {
-  return page
-    .waitForRequest((request) => {
-      const parsed = parseCrmRequest(request.url(), request.method());
-      return parsed?.method === "POST" && parsed.pathname.endsWith("/Leads/bulk");
-    })
-    .then((request) => new URL(request.url()).searchParams);
-}
-
 /** New organizations read their days in this zone. */
 const ORGANIZATION_ZONE = DEFAULT_ORGANIZATION_TIME_ZONE;
 
@@ -372,19 +340,13 @@ function firstPageFilterExpectations(
 async function fetchUnfilteredLeadCatalog(
   page: import("@playwright/test").Page,
   orgSlug: string,
-  bulkSearchParams: URLSearchParams,
+  perPage: number,
 ): Promise<UnfilteredLeadRow[]> {
-  const bulkParams = new URLSearchParams(bulkSearchParams);
-  const cvid = bulkParams.get("cvid");
-  if (!cvid) throw new Error("Expected cvid on bulk request.");
-  const perPage = bulkParams.get("per_page") ?? "30";
-  bulkParams.set("per_page", perPage);
-  const existingFields = bulkParams.get("fields")?.split(",").filter(Boolean) ?? [];
-  const fields = [
-    ...new Set([...existingFields, "Full_Name", "Company", "Lead_Source", "Created_Time"]),
-  ];
-  bulkParams.set("fields", fields.join(","));
-  bulkParams.delete("page");
+  const bulkParams = new URLSearchParams({
+    cvid: "all-leads",
+    per_page: String(perPage),
+    fields: "Full_Name,Company,Lead_Source,Created_Time",
+  });
   return page.evaluate(
     async ({ org, bulkQueryBase }) => {
       const headers = {
@@ -1124,16 +1086,16 @@ test.describe("Leads list page", () => {
         body: JSON.stringify({ count: 0 }),
       });
     });
-    const initialBulkQuery = { current: "" };
-    page.on("request", (request) => {
-      const parsed = parseCrmRequest(request.url(), request.method());
-      if (parsed?.method === "POST" && parsed.pathname.endsWith("/Leads/bulk")) {
-        initialBulkQuery.current = new URL(request.url()).searchParams.toString();
-      }
-    });
     const urlBefore = moduleListDefaultPath(org.slug, LEADS_MODULE);
-    await page.goto(urlBefore);
+    await openHydratedList(page, urlBefore);
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
+    await expect(page.locator("table tbody tr")).toHaveCount(30);
+    const refresh = page.getByRole("button", { name: "Refresh Custom View" });
+    const firstRefresh = leadsBulkResponse(page, { cvid: "all-leads", page: "1", per_page: "30" });
+    await refresh.click();
+    const firstAnswer = await firstRefresh;
+    expect(firstAnswer.ok()).toBe(true);
+    await page.waitForLoadState("networkidle");
     const refreshSeen: CrmRequest[] = [];
     const onRefreshRequest = (request: import("@playwright/test").Request) => {
       const parsed = parseCrmRequest(request.url(), request.method());
@@ -1141,7 +1103,7 @@ test.describe("Leads list page", () => {
     };
     serveEmptyBulk = true;
     page.on("request", onRefreshRequest);
-    await page.getByRole("button", { name: "Refresh Custom View" }).click();
+    await refresh.click();
     await expect(page.getByText(/No Leads found\./)).toBeVisible();
     page.off("request", onRefreshRequest);
     const afterRefresh = new URL(page.url());
@@ -1158,11 +1120,15 @@ test.describe("Leads list page", () => {
     expect(countRefresh).toHaveLength(1);
     const refreshedBulk = bulkRefresh[0];
     if (!refreshedBulk) throw new Error("Expected bulk refresh request.");
-    expect(refreshedBulk.searchParams.toString()).toBe(initialBulkQuery.current);
+    expect(refreshedBulk.searchParams.toString()).toBe(
+      new URL(firstAnswer.url()).searchParams.toString(),
+    );
     expect(refreshSeen.some((item) => isSettingsOrUsersRequest(item))).toBe(false);
   });
 
-  test("records ADR list data requests only", async ({ page }) => {
+  test("hydrates the initial list and uses the bulk API for in-place pagination", async ({
+    page,
+  }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     const seen: CrmRequest[] = [];
@@ -1170,8 +1136,10 @@ test.describe("Leads list page", () => {
       const parsed = parseCrmRequest(request.url(), request.method());
       if (parsed && !isShellBackgroundRequest(parsed)) seen.push(parsed);
     });
-    await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
+    await openHydratedList(page, moduleListDefaultPath(org.slug, LEADS_MODULE));
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
+    await expect(page.locator("table tbody tr")).toHaveCount(30);
+    await page.waitForLoadState("networkidle");
     assertListDataRequests(seen);
     // The tab is there now: opening the list again writes nothing.
     seen.length = 0;
@@ -1232,15 +1200,13 @@ test.describe("Leads list page", () => {
     test.setTimeout(180_000);
     await signUpNewUser(page);
     const org = await createOrganization(page);
-    const bulkSearchParamsPromise = captureNextBulkSearchParams(page);
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
-    const bulkSearchParams = await bulkSearchParamsPromise;
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     const baselineIds = await recordIdsInTable(page);
     const initialRows = await page.locator("table tbody tr").count();
     const initialTotal = await page.locator("[data-part=total-value]").innerText();
-    const perPage = Number(bulkSearchParams.get("per_page") ?? "30");
-    const unfilteredCatalog = await fetchUnfilteredLeadCatalog(page, org.slug, bulkSearchParams);
+    const perPage = 30;
+    const unfilteredCatalog = await fetchUnfilteredLeadCatalog(page, org.slug, perPage);
     const sampleCompany = (
       await page.locator("table tbody tr").first().locator("[data-part=column]").nth(1).innerText()
     ).trim();
@@ -1400,9 +1366,7 @@ test.describe("Leads list page", () => {
     test.setTimeout(180_000);
     await signUpNewUser(page);
     const org = await createOrganization(page);
-    const bulkSearchParamsPromise = captureNextBulkSearchParams(page);
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
-    await bulkSearchParamsPromise;
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     const baselineIds = await recordIdsInTable(page);
     const initialRows = await page.locator("table tbody tr").count();
@@ -1475,9 +1439,7 @@ test.describe("Leads list page", () => {
     test.setTimeout(180_000);
     await signUpNewUser(page);
     const org = await createOrganization(page);
-    const bulkSearchParamsPromise = captureNextBulkSearchParams(page);
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
-    await bulkSearchParamsPromise;
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     const baselineIds = await recordIdsInTable(page);
     const initialRows = await page.locator("table tbody tr").count();
@@ -1558,15 +1520,13 @@ test.describe("Leads list page", () => {
     test.setTimeout(180_000);
     await signUpNewUser(page);
     const org = await createOrganization(page);
-    const bulkSearchParamsPromise = captureNextBulkSearchParams(page);
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
-    const bulkSearchParams = await bulkSearchParamsPromise;
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     await expect(alphabetControl(page)).toHaveText("All");
     const baselineIds = await recordIdsInTable(page);
     const initialTotal = Number(await page.locator("[data-part=total-value]").innerText());
-    const perPage = Number(bulkSearchParams.get("per_page") ?? "30");
-    const catalog = await fetchUnfilteredLeadCatalog(page, org.slug, bulkSearchParams);
+    const perPage = 30;
+    const catalog = await fetchUnfilteredLeadCatalog(page, org.slug, perPage);
 
     let lastBulkBody: unknown;
     let lastCountBody: unknown;

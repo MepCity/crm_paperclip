@@ -14,6 +14,7 @@ export const apiKeys = {
   importJob: (orgSlug: string, id: string) => [...root(orgSlug), "imports", id] as const,
   exports: (orgSlug: string) => [...root(orgSlug), "exports"] as const,
   users: (orgSlug: string) => [...root(orgSlug), "users"] as const,
+  recordCanvas: (orgSlug: string, module: string) => ["canvas", orgSlug, "record", module] as const,
   module: (orgSlug: string, module: string) => [...root(orgSlug), "module", module] as const,
   moduleProjection: (orgSlug: string, module: string) =>
     [...apiKeys.module(orgSlug, module), "projection"] as const,

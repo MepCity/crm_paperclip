@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { decodeError, encodeError } from "@/lib/api/wire/errors";
 import type { Operation, OperationDeps } from "@/lib/api/wire/operations";
 import { operationPath, operations } from "@/lib/api/wire/operations";
+import type { WireLayoutsResponse } from "@/lib/api/wire/types";
 import type { ApiFetchOptions } from "./fetch";
 import { createHttpRecordService } from "./http-record-service";
 
@@ -175,7 +176,7 @@ describe("http record service requests", () => {
     expectPath(logEntry(log, 1), operations.fields, { module });
     expectQueryKeys(logEntry(log, 1), ["module"]);
     expectPath(logEntry(log, 2), operations.layouts, { module });
-    expectQueryKeys(logEntry(log, 2), ["module"]);
+    expectQueryKeys(logEntry(log, 2), ["layout_fields", "module"]);
 
     log.length = 0;
     const summaries = await service.listViewSummaries(module);
@@ -437,7 +438,7 @@ describe("http record service requests", () => {
     expectPath(logEntry(log, 0), operations.views, { module });
   });
 
-  it("shares one module metadata load across concurrent port calls", async () => {
+  it("shares the field dictionary and compact layout across record and form reads", async () => {
     const log: RecordedRequest[] = [];
     const probe = createTrackedService((entry) => log.push(entry));
     const module = "Leads";
@@ -451,15 +452,39 @@ describe("http record service requests", () => {
 
     log.length = 0;
     const service = createTrackedService((entry) => log.push(entry));
-    await Promise.all([
+    const [metadata, projection] = await Promise.all([
       service.getModule(module),
+      service.getModuleProjection(module),
       service.list(module, { viewId, page: 1, perPage: 10, fields: ["Last_Name"] }),
       service.get(module, recordId),
     ]);
 
     expect(entriesForOperation(log, operations.module, { module })).toHaveLength(1);
     expect(entriesForOperation(log, operations.fields, { module })).toHaveLength(1);
-    expect(entriesForOperation(log, operations.layouts, { module })).toHaveLength(1);
+    const layouts = entriesForOperation(log, operations.layouts, { module });
+    expect(layouts).toHaveLength(1);
+    expectQueryKeys(logEntry(layouts, 0), ["layout_fields", "module"]);
+    expect(projection.layout).toEqual(metadata.layout);
+
+    const path = `${operations.layouts.path}?module=${module}`;
+    const operationDeps = deps();
+    const full = (await operationApiFetch(operationDeps, path)) as WireLayoutsResponse;
+    const compact = (await operationApiFetch(
+      operationDeps,
+      `${path}&layout_fields=names`,
+    )) as WireLayoutsResponse<{ api_name: string }>;
+    expect(full.layouts[0]?.sections[0]?.fields[0]).toHaveProperty("field_label");
+    expect(compact).toEqual({
+      ...full,
+      layouts: full.layouts.map((layout) => ({
+        ...layout,
+        sections: layout.sections.map((section) => ({
+          ...section,
+          fields: section.fields.map(({ api_name }) => ({ api_name })),
+        })),
+      })),
+    });
+    expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(full).length / 2);
   });
 
   it("does not cache module metadata after a failed load", async () => {

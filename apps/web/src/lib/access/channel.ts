@@ -15,5 +15,5 @@ export async function channelAccess(ctx: OrgContext, own?: WayOut): Promise<Acce
  * because browsers leave the header out there. A program that sends it on purpose acts for the
  * same signed-in person, who sees the fields on the screen: it is no barrier against that person.
  */
-export const fromProgram = (request: Request): boolean =>
+export const fromProgram = (request: Pick<Request, "headers">): boolean =>
   request.headers.get("Sec-Fetch-Site") !== "same-origin";

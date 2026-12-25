@@ -53,7 +53,10 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
     recordNavigation: true,
     // A call to come: Reschedule Call with the other two in its arrow. Once its time has passed,
     // Mark as Completed takes that place. Other states have no such button; Edit is in More.
-    buildHeaderCommands: (record, { editHref, save, navigate, confirm }) => {
+    buildHeaderCommands: (
+      record,
+      { editHref, save, navigate, confirm, text = documentLanguageText },
+    ) => {
       if (!isCallScheduled(record)) return [];
       const move = {
         id: "reschedule-call",
@@ -69,24 +72,24 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
       return [
         {
           id: first.id,
-          label: documentLanguageText(first.text),
+          label: text(first.text),
           variant: "primary" as const,
           href: `${editHref}?intent=${first.intent}`,
-          splitLabel: documentLanguageText("work.calls.rescheduleOptions"),
+          splitLabel: text("work.calls.rescheduleOptions"),
           splitMenu: [
             {
               id: second.id,
-              label: documentLanguageText(second.text),
+              label: text(second.text),
               onAction: () => navigate(`${editHref}?intent=${second.intent}`),
             },
             {
               id: "cancel-call",
-              label: documentLanguageText("work.calls.cancel"),
+              label: text("work.calls.cancel"),
               onAction: () =>
                 confirm({
-                  title: documentLanguageText("work.calls.cancel"),
-                  message: documentLanguageText("work.calls.cancelConfirmMessage"),
-                  confirmLabel: documentLanguageText("work.calls.cancel"),
+                  title: text("work.calls.cancel"),
+                  message: text("work.calls.cancelConfirmMessage"),
+                  confirmLabel: text("work.calls.cancel"),
                   onConfirm: () => save({ Outgoing_Call_Status: CALLS_FORM_CANCELLED_STATUS }),
                 }),
             },

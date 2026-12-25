@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -22,6 +23,9 @@ vi.mock("next/navigation", () => ({
 }));
 const records = vi.hoisted(() => ({
   get: vi.fn(),
+  getPageRecords: vi.fn(),
+  getModule: vi.fn(),
+  getModuleProjection: vi.fn(),
   getView: vi.fn(),
   listViews: vi.fn(),
   count: vi.fn(),
@@ -30,7 +34,20 @@ vi.mock("@crm/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getWorkCalendar: async () => ({ hours: null, holidays: [] }),
 }));
-vi.mock("@/lib/records", () => ({ getRecordService: () => records }));
+vi.mock("@crm/core/access", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getAccessSnapshot: async () => ({ profileKind: "administrator" }),
+}));
+vi.mock("@crm/core/records/view-states", () => ({
+  viewUserStates: { list: async () => [] },
+}));
+vi.mock("@/lib/customization", () => ({
+  getCustomizationService: () => ({ prepare: async () => ({ capabilities: () => ({}) }) }),
+}));
+vi.mock("@/lib/records", () => ({
+  getRecordService: () => records,
+  getPageRecords: records.getPageRecords,
+}));
 vi.mock("@/server/translations/names", () => ({ shownTranslations: async () => null }));
 vi.mock("@/lib/session", () => ({
   requireOrgContext: async () => ({ userId: "route-author" }),
@@ -41,9 +58,13 @@ vi.mock("@crm/core/records/fixture/metadata-projection", async (importOriginal) 
   ...(await importOriginal<object>()),
   fixtureCustomizationPort: () => ({ open: async () => {}, moduleNames: () => moduleNames.value }),
 }));
-const browserLanguage = vi.hoisted(() => ({ value: "en" }));
+const browser = vi.hoisted(() => ({ language: "en", fetchSite: "same-origin" as string | null }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "accept-language": browserLanguage.value }),
+  headers: async () =>
+    new Headers({
+      "accept-language": browser.language,
+      ...(browser.fetchSite ? { "sec-fetch-site": browser.fetchSite } : {}),
+    }),
   cookies: async () => new Map(),
 }));
 vi.mock("@/components/shell/page-title", () => ({
@@ -126,8 +147,23 @@ vi.mock("./module-form-client", () => ({
   ),
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks();
+  browser.fetchSite = "same-origin";
+  records.getPageRecords.mockReturnValue(records);
+  const baseline = createFixtureRecordService({
+    orgId: "module-route",
+    orgSlug: "sample-org",
+    orgName: "Samples",
+    userId: "route-author",
+    role: "admin",
+  });
+  const projection = await baseline.getModuleProjection("Leads");
+  records.getModule.mockResolvedValue(projection);
+  records.getModuleProjection.mockResolvedValue({
+    ...projection,
+    views: projection.views.map((view) => ({ ...view, id: "custom-sample" })),
+  });
   records.listViews.mockResolvedValue([
     { id: "other-samples", isDefault: false },
     { id: "all-samples", isDefault: true },
@@ -211,6 +247,15 @@ test("a bare module address opens the default view", async () => {
   expect(records.count).toHaveBeenCalledWith("Specimens", { viewId: "all-samples" });
 });
 
+test("a bare module address carries list parameters through its default-view redirect", async () => {
+  await expect(
+    moduleIndexPage({
+      params: params(),
+      searchParams: Promise.resolve({ page: "2", sort_by: "Company", filter: "sample-key" }),
+    }),
+  ).rejects.toThrow(`${DEFAULT_LIST}?page=2&sort_by=Company&filter=sample-key`);
+});
+
 test("a module without records opens its begin page, which leaves once records exist", async () => {
   records.count.mockResolvedValue(0);
   await expect(moduleIndexPage({ params: params() })).rejects.toThrow(
@@ -249,6 +294,27 @@ test("a forbidden module is left to the client access message", async () => {
     "REDIRECT /crm/sample-org/tab/SampleTab/list",
   );
 });
+
+test("a failed server record read still renders the client route", async () => {
+  records.get.mockRejectedValueOnce(new Error("Read failed"));
+  render(await moduleDetailPage({ params: params({ recordId: "sample-record" }) }));
+  expect(await screen.findByText("Specimens:detail:sample-record:no ribbon")).toBeTruthy();
+});
+
+test.each([null, "none", "same-site"])(
+  "does not send a Lead's outbound-restricted email in HTML for fetch site %s",
+  async (fetchSite) => {
+    browser.fetchSite = fetchSite;
+    const email = "restricted@example.test";
+    records.get.mockResolvedValue({ id: "lead-1", fields: { Email: email } });
+    const tree = await moduleDetailPage({
+      params: params({ moduleTab: "Leads", recordId: "lead-1" }),
+    });
+    expect(records.get).toHaveBeenCalledWith("Leads", "lead-1");
+    expect(records.getPageRecords).not.toHaveBeenCalled();
+    expect(JSON.stringify(tree)).not.toContain(email);
+  },
+);
 
 test("a renamed module names its browser tab", async () => {
   moduleNames.value = [["Leads", { singularLabel: "Enquiry", pluralLabel: "Enquiries" }]];

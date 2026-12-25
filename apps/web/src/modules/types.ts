@@ -20,6 +20,7 @@ import type { FilterGroup } from "@/components/records/list/filter-panel";
 import type { ModuleListScreenConfig } from "@/components/records/list/module-list-screen";
 import type { Icon } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
+import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 
 export type RelatedListControlType = "button" | "split-button" | "select" | "icon-button";
 
@@ -268,6 +269,7 @@ export interface ModuleScreenDefinition {
         save: (input: RecordInput) => Promise<void>;
         navigate: (href: string) => void;
         confirm: (request: HeaderConfirmRequest) => void;
+        text?: (key: MessageKey, values?: MessageValues) => string;
         /** Opens a window of the module's own; it gets what closes it. */
         dialog?: (content: (close: () => void) => ReactNode) => void;
         /** Makes the target document; resolves to its id. */

@@ -3,6 +3,8 @@
 import type { CanvasView } from "@crm/core/canvas/model";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/client/fetch";
+import { usePageRefetchOnMount } from "@/lib/api/client/page-hydration";
+import { apiKeys } from "@/lib/api/client/query-keys";
 import { usePreference } from "@/lib/preferences";
 
 export interface RecordCanvas {
@@ -16,7 +18,8 @@ export interface RecordCanvas {
 
 export function useRecordCanvas(orgSlug: string, module: string): RecordCanvas {
   const query = useQuery({
-    queryKey: ["canvas", orgSlug, "record", module],
+    queryKey: apiKeys.recordCanvas(orgSlug, module),
+    refetchOnMount: usePageRefetchOnMount(),
     queryFn: async () =>
       (
         (await apiFetch(orgSlug, `/crm/v2.2/canvas/record/${module}`)) as {

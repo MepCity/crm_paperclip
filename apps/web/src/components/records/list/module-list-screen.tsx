@@ -26,9 +26,8 @@ import type {
   ViewUserStateChange,
 } from "@crm/core/records";
 import { MAX_SAVED_FILTERS } from "@crm/core/records";
-import { activityRules, isActivityParent } from "@crm/core/records/activities";
+import { activityRules } from "@crm/core/records/activities";
 import { DEAL_TEAM_FIELD } from "@crm/core/records/deal-team";
-import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
 import { territoryFieldIn } from "@crm/core/records/territories";
@@ -65,6 +64,13 @@ import {
   panelFiltersToCriteria,
 } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
+import {
+  isFixedView,
+  landingViewId,
+  listColumnNames,
+  listFieldDependencies,
+  listPageQuery,
+} from "@/lib/records/list-page-query";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
@@ -132,7 +138,6 @@ import {
   useView,
   useViews,
 } from "@/lib/api/client/hooks";
-import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import {
   moduleCreatePath,
   moduleDeduplicatePath,
@@ -163,7 +168,6 @@ import {
   LIST_PER_PAGE_DEFAULT,
   type ListPerPage,
   type ListSearchState,
-  listQueryFromSearchState,
   parseListSearchParams,
   searchParamsFromListState,
   withSavedSort,
@@ -339,15 +343,6 @@ function ListNotFound() {
   );
 }
 
-/** The user's own default, else the view used last, else the module's ready-made default. */
-function landingViewId(views: readonly ViewSummary[]): string | null {
-  const view =
-    views.find((candidate) => candidate.userDefault) ??
-    lastUsedViews(views)[0] ??
-    views.find((candidate) => candidate.isDefault);
-  return view?.id ?? null;
-}
-
 // biome-ignore format: preserve line numbers
 export function ModuleListScreen({
   orgSlug,
@@ -421,10 +416,7 @@ function ModuleListScreenLoaded({
   const changeViewState = useChangeViewState(config.module);
   const changeModuleViews = useChangeModuleViews(config.module);
   const viewSummary = viewsQuery.data?.find((item) => item.id === viewId);
-  // Whoever a locked view is shared with sees it as it is.
-  const viewFixed = Boolean(
-    (viewSummary?.details?.locked && !viewSummary.editable) || viewSummary?.readyLock?.binds,
-  );
+  const viewFixed = isFixedView(viewSummary);
   // The order a person chose stays with the view until they take it off.
   const userSort = viewFixed ? null : viewSummary?.userSort;
   const savedSort = userSort ? `${userSort.field}:${userSort.order}` : "";
@@ -591,16 +583,10 @@ function ModuleListScreenLoaded({
     editable: presentation === "table",
     onOpen: openView,
   });
-  const columnApiNames = useMemo(() => {
-    const ofView = view?.columns ?? [];
-    if (!savedColumns || viewFixed) return ofView;
-    const fields = moduleQuery.data?.fields;
-    if (!fields) return [];
-    // A field that is gone, or closed to the person by now, would make the server refuse the list.
-    const known = new Set(fields.map(({ apiName }) => apiName));
-    const left = savedColumns.filter((name) => known.has(name));
-    return left.length ? left : ofView;
-  }, [savedColumns, view?.columns, viewFixed, moduleQuery.data?.fields]);
+  const columnApiNames = useMemo(
+    () => listColumnNames(view, savedColumns, viewFixed, moduleQuery.data?.fields),
+    [savedColumns, view, viewFixed, moduleQuery.data?.fields],
+  );
   const sortFields = useMemo(() => {
     const fields = moduleQuery.data?.fields ?? [];
     const shown = new Map(fields.map((field) => [field.apiName, field]));
@@ -650,50 +636,7 @@ function ModuleListScreenLoaded({
       ]),
     [appliedCriteria, config.linkField, applied.letter, applied.territories, territoryField],
   );
-  // Read for the mark of locked rows; it is no column.
-  const lockable = isLockable(moduleQuery.data?.fields ?? []);
-  const dependencies = useMemo(() => {
-    const names = new Set(moduleQuery.data?.fields.map(({ apiName }) => apiName));
-    return moduleQuery.data?.fieldDependencies?.filter(({ parent }) => names.has(parent));
-  }, [moduleQuery.data]);
-  const listQuery = useMemo(() => {
-    if (columnApiNames.length === 0) return null;
-    // Row presentation may need a field that is not a visible column.
-    const queryFields = [
-      ...new Set([
-        ...columnApiNames,
-        ...(config.allDayField ? [config.allDayField] : []),
-        ...(lockable ? [LOCK_FIELD] : []),
-        // What the mass update may offer depends on these.
-        ...(dependencies?.map(({ parent }) => parent) ?? []),
-        ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
-      ]),
-    ];
-    const base = listQueryFromSearchState(viewId, queryFields, searchState, eligibleSortFields);
-    return {
-      ...base,
-      ...(listCriteria ? { filters: listCriteria } : {}),
-      ...(applied.activity ? { activityFilter: applied.activity } : {}),
-      ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
-      ...(applied.system ? { systemFilters: applied.system } : {}),
-      ...(applied.related ? { relatedModules: applied.related } : {}),
-      ...(isActivityParent(config.module) ? { includeActivitySummary: true } : {}),
-    };
-  }, [
-    applied,
-    columnApiNames,
-    config.allDayField,
-    config.module,
-    lockable,
-    dependencies,
-    config.linkField,
-    listCanvas.active,
-    listCanvas.fields,
-    eligibleSortFields,
-    listCriteria,
-    searchState,
-    viewId,
-  ]);
+  const dependencies = useMemo(() => listFieldDependencies(moduleQuery.data), [moduleQuery.data]);
 
   const countQuery = useMemo(
     () => ({
@@ -707,6 +650,30 @@ function ModuleListScreenLoaded({
     [
       applied,
       listCriteria,
+      viewId,
+    ],
+  );
+  const listQuery = useMemo(
+    () =>
+      listPageQuery({
+        viewId,
+        columns: columnApiNames,
+        metadata: moduleQuery.data,
+        config,
+        state: searchState,
+        eligibleSortFields,
+        canvasFields: listCanvas.active ? [config.linkField, ...listCanvas.fields] : [],
+        restrictions: countQuery,
+      }),
+    [
+      columnApiNames,
+      config,
+      countQuery,
+      eligibleSortFields,
+      listCanvas.active,
+      listCanvas.fields,
+      moduleQuery.data,
+      searchState,
       viewId,
     ],
   );

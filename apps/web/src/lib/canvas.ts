@@ -81,3 +81,5 @@ export const getCanvas = (): CanvasService =>
     fieldNames: async (ctx, module) =>
       (await whole(ctx, module)).fields.map((field) => field.apiName),
   }));
+
+export const recordDesignPermission = { module: "$module", action: "view" } as const;

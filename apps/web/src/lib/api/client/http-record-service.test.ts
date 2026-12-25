@@ -91,7 +91,7 @@ function metadataResponse(path: string): Response | undefined {
     });
   if (path === "/crm/v2.2/settings/fields?module=Leads")
     return json({ revision: "baseline:1", fields });
-  if (path === "/crm/v2.1/settings/layouts?module=Leads")
+  if (path === "/crm/v2.1/settings/layouts?module=Leads&layout_fields=names")
     return json({
       revision: "baseline:1",
       layouts: [
@@ -170,7 +170,7 @@ describe("HTTP record service", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expectRequest("/crm/v2.2/settings/modules/Leads");
     expectRequest("/crm/v2.2/settings/fields?module=Leads");
-    expectRequest("/crm/v2.1/settings/layouts?module=Leads");
+    expectRequest("/crm/v2.1/settings/layouts?module=Leads&layout_fields=names");
   });
 
   it("reads the settings of a module without asking for its views", async () => {

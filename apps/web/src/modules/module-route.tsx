@@ -1,6 +1,8 @@
 import type { OrgContext } from "@crm/core";
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
+import type { DehydratedState } from "@tanstack/react-query";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { RecordDeletedMessage } from "@/components/shell/not-found-message";
@@ -9,8 +11,10 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
 import { shownModuleNames } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
+import { fromProgram } from "@/lib/access/channel";
 import { requireOwnModule } from "@/lib/access/own-module";
-import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
+import { PageHydration } from "@/lib/api/client/page-hydration";
+import { moduleListCustomPath, moduleTabPath, withSearchParams } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
@@ -115,10 +119,12 @@ export async function readModuleEntry(props: RouteProps) {
 /** `/tab/<Module>` opens the default view, or the begin page of a module without records. */
 export async function moduleIndexPage(props: RouteProps): Promise<never> {
   const { orgSlug, tab, viewId, empty } = await readModuleEntry(props);
-  if (!viewId) redirect(moduleTabPath(orgSlug, tab, "list"));
-  redirect(
-    empty ? moduleTabPath(orgSlug, tab, "begin") : moduleListCustomPath(orgSlug, tab, viewId),
-  );
+  const query = routeSearchParams(await props.searchParams);
+  if (!viewId) redirect(withSearchParams(moduleTabPath(orgSlug, tab, "list"), query));
+  const path = empty
+    ? moduleTabPath(orgSlug, tab, "begin")
+    : moduleListCustomPath(orgSlug, tab, viewId);
+  redirect(withSearchParams(path, query));
 }
 
 /** What a page of a module knows once it may be drawn. */
@@ -127,6 +133,14 @@ export interface ModulePage {
   module: ModuleEntry;
   context: OrgContext;
   query: Record<string, string | string[] | undefined>;
+}
+
+export function routeSearchParams(query: ModulePage["query"] = {}) {
+  const params = new URLSearchParams();
+  for (const [key, values] of Object.entries(query))
+    for (const value of typeof values === "string" ? [values] : (values ?? []))
+      params.append(key, value);
+  return params;
 }
 
 /**
@@ -138,36 +152,55 @@ export async function renderModuleRoute(
   props: RouteProps,
   kind: ModuleRouteKind,
   draw: (page: ModulePage) => ReactNode | Promise<ReactNode>,
+  prefetch?: (page: ModulePage) => Promise<DehydratedState | undefined>,
 ) {
   const route = await props.params;
   const { definition: module, context } = await requireModulePage(route);
   const { recordId, viewId } = route;
-  if (recordId) {
-    const deleted = await requireRecord(() =>
-      getRecordService(context).get(module.apiName, recordId),
-    );
-    if (deleted)
-      return (
-        <div className="p-6 text-text">
-          <PageTitle title={module.pageTitle} />
-          <RecordDeletedMessage restorable={deleted.restorable} />
-        </div>
-      );
+  const page = { route, module, context, query: (await props.searchParams) ?? {} };
+  const readAhead = prefetch && !fromProgram({ headers: await headers() }) ? prefetch : undefined;
+  let state: DehydratedState | undefined;
+  let deleted: RecordDeletedError | undefined;
+  if (readAhead) {
+    try {
+      state = await readAhead(page);
+    } catch (error) {
+      if (error instanceof RecordDeletedError) deleted = error;
+      else if (error instanceof NotFoundError) notFound();
+      // A refused or failed read goes through the existing client load and error handling.
+    }
+  } else if (recordId) {
+    deleted = await requireRecord(() => getRecordService(context).get(module.apiName, recordId));
   }
-  if (viewId)
+  if (deleted)
+    return (
+      <div className="p-6 text-text">
+        <PageTitle title={module.pageTitle} />
+        <RecordDeletedMessage restorable={deleted.restorable} />
+      </div>
+    );
+  if (viewId && !readAhead)
     await requireExisting(() => getRecordService(context).getView(module.apiName, viewId));
-  const page = await draw({ route, module, context, query: (await props.searchParams) ?? {} });
+  const screen = (
+    <ModuleRouteClient
+      module={module.apiName}
+      kind={kind}
+      orgSlug={route.orgSlug}
+      recordId={recordId}
+    >
+      {await draw(page)}
+    </ModuleRouteClient>
+  );
   return (
     <>
       <PageTitle title={module.pageTitle} />
-      <ModuleRouteClient
-        module={module.apiName}
-        kind={kind}
-        orgSlug={route.orgSlug}
-        recordId={recordId}
-      >
-        {page}
-      </ModuleRouteClient>
+      {state?.queries.length ? (
+        <PageHydration state={state} renderedAt={Date.now()}>
+          {screen}
+        </PageHydration>
+      ) : (
+        screen
+      )}
     </>
   );
 }

@@ -1,8 +1,16 @@
-import { cloneProfile, getProfile, listProfiles, updateProfile } from "@crm/core/access";
+import {
+  cloneProfile,
+  getProfile,
+  listProfiles,
+  putFieldPermissions,
+  updateProfile,
+} from "@crm/core/access";
+import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
+import { createPageRecordService } from "@/lib/api/page-record-service";
 import { getRecordService } from "@/lib/records";
-import { encodeInput } from "./codec";
+import { decodeRecord, encodeInput } from "./codec";
 import { type Operation, operationPath, operations } from "./operations";
 
 /** ADR 0017 §11.4: real route handlers — allowed 2xx, profile-denied 403, invisible record 404. */
@@ -37,7 +45,7 @@ describe("record route matrix (ADR 0017 §11.4)", () => {
   async function call(
     name: HandlerName,
     as: { headers: Headers } | Member,
-    options: { module: string; recordId?: string; body?: unknown },
+    options: { module: string; recordId?: string; body?: unknown; browser?: boolean },
   ) {
     const op = operations[name as keyof typeof operations] as Operation;
     const route = (await handlers[name]()) as unknown as Record<
@@ -51,6 +59,7 @@ describe("record route matrix (ADR 0017 §11.4)", () => {
     const headers = new Headers(as.headers);
     headers.set("Origin", origin);
     headers.set("X-CRM-ORG", org.org.slug);
+    if (options.browser) headers.set("Sec-Fetch-Site", "same-origin");
     return route[op.method]?.(
       new Request(url, {
         method: op.method,
@@ -144,5 +153,101 @@ describe("record route matrix (ADR 0017 §11.4)", () => {
     ];
     await expect(service.delete("Leads", ids)).rejects.toMatchObject({ code: "permission_denied" });
     await expect(service.delete("Leads", [ids[0] ?? ""])).resolves.toBeUndefined();
+  });
+
+  it("gives page reads the same projected data and record visibility as API reads", async () => {
+    const module = "Leads";
+    const own = await getRecordService(standard.ctx).create(module, {
+      Last_Name: "Page record",
+      Company: "Page company",
+    });
+    const hidden = await getRecordService(org.ctx).create(module, {
+      Last_Name: "Private record",
+      Company: "Private company",
+    });
+    const response = await call("record", standard, { module, recordId: own.id, browser: true });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    const page = createPageRecordService(standard.ctx);
+    const metadata = await page.getModule(module);
+    expect(await page.get(module, own.id)).toEqual(decodeRecord(body.data[0], metadata));
+    await expect(page.get(module, hidden.id)).rejects.toMatchObject({ code: "not_found" });
+    const query = { viewId: "all-leads", page: 1, perPage: 30, fields: ["Last_Name"] };
+    const list = await page.list(module, query);
+    expect(list.records.map(({ id }) => id)).toContain(own.id);
+    expect(list.records.map(({ id }) => id)).not.toContain(hidden.id);
+
+    const refused = createPageRecordService(denied.ctx);
+    await expect(refused.get(module, own.id)).rejects.toMatchObject({ code: "permission_denied" });
+    await expect(refused.list(module, query)).rejects.toMatchObject({ code: "permission_denied" });
+
+    const another = await createTestOrganization();
+    await expect(createPageRecordService(another.ctx).get(module, own.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("omits hidden fields and keeps masked values covered in page reads", async () => {
+    const module = "Leads";
+    const profiles = await listProfiles(org.ctx);
+    const source = profiles.find(({ kind }) => kind === "standard");
+    const adminProfile = profiles.find(({ kind }) => kind === "administrator");
+    if (!source || !adminProfile) throw new Error("Missing profiles");
+    const profile = await cloneProfile(org.ctx, {
+      sourceProfileId: source.id,
+      name: "Page access",
+    });
+    const reader = await addAccessTestMember(org.ctx, { profile: profile.id });
+    const record = await getRecordService(reader.ctx).create(module, {
+      Last_Name: "Field access",
+      Company: "Sample",
+      Email: "field@example.test",
+      Phone: "+10000000000",
+    });
+    await putFieldPermissions(org.ctx, {
+      profileId: profile.id,
+      module,
+      fields: [{ field: "Email", access: "hidden" }],
+    });
+    const { revision, exits, templates } = await maskingSettings(org.ctx);
+    const phoneMask = { style: "full" as const, count: null, profiles: [adminProfile.id] };
+    await saveMaskingSettings(
+      org.ctx,
+      {
+        enabled: true,
+        exits: { ...exits, api: "restrict" },
+        templates,
+        // Lead conversion copies Phone to both modules, which must carry the same mask.
+        fields: {
+          Leads: { Phone: phoneMask, Email: phoneMask },
+          Accounts: { Phone: phoneMask },
+          Contacts: { Phone: phoneMask, Email: phoneMask },
+        },
+      },
+      revision,
+    );
+
+    const page = createPageRecordService({ ...reader.ctx, accessVersion: undefined });
+    const metadata = await page.getModule(module);
+    expect(metadata.fields.some(({ apiName }) => apiName === "Email")).toBe(false);
+    expect(metadata.layout.some(({ fields }) => fields.includes("Email"))).toBe(false);
+    const actual = await page.get(module, record.id);
+    expect(actual.fields).not.toHaveProperty("Email");
+    expect(actual.fields.Phone).toBe("********");
+    const response = await call("record", reader, { module, recordId: record.id, browser: true });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(actual).toEqual(decodeRecord(body.data[0], metadata));
+
+    const ownBrowser = await call("record", org.admin, {
+      module,
+      recordId: record.id,
+      browser: true,
+    });
+    expect(ownBrowser.status).toBe(200);
+    expect((await ownBrowser.json()).data[0]).toHaveProperty("Email");
+    const outbound = await call("record", org.admin, { module, recordId: record.id });
+    expect(outbound.status).toBe(200);
+    expect((await outbound.json()).data[0]).not.toHaveProperty("Email");
   });
 });

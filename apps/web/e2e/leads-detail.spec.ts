@@ -24,10 +24,6 @@ const DETAIL_FROM_LIST_REQUESTS: readonly {
   path: RegExp;
   queryNames: readonly string[];
 }[] = [
-  { method: "GET", path: /^\/crm\/v2\.2\/Leads\/[^/]+$/, queryNames: [] },
-  { method: "GET", path: /^\/crm\/v9\/users$/, queryNames: ["type", "page", "per_page"] },
-  // The page design of the module, when an administrator made one.
-  { method: "GET", path: /^\/crm\/v2\.2\/canvas\/record\/Leads$/, queryNames: [] },
   // The kiosks an administrator placed on records of the module.
   { method: "GET", path: /^\/crm\/v2\.2\/kiosk_places$/, queryNames: ["module"] },
   { method: "GET", path: /^\/crm\/v2\.2\/ui_components$/, queryNames: ["module"] },
@@ -251,13 +247,19 @@ test.describe("Lead record detail page", () => {
     ignoreFailedResponses(pageErrors, [404]);
   });
 
-  test("loads the record through ADR get on navigation from list", async ({ page }) => {
+  test("hydrates the record on navigation from the list without repeating its GET", async ({
+    page,
+  }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     const listUrl = moduleListDefaultPath(org.slug, LEADS_MODULE);
     await page.goto(listUrl);
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     const link = page.locator("table tbody tr").first().getByRole("link").first();
+    const name = await link.innerText();
+    const href = await link.getAttribute("href");
+    if (!href) throw new Error("Expected record link href.");
+    const recordId = new URL(href, page.url()).pathname.split("/").at(-1);
     const seen: CrmRequest[] = [];
     const onRequest = (request: import("@playwright/test").Request) => {
       const parsed = parseCrmRequest(request.url(), request.method());
@@ -266,7 +268,22 @@ test.describe("Lead record detail page", () => {
     page.on("request", onRequest);
     await link.click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
+    await expect(
+      page.locator("[data-record-header]").getByRole("heading", { level: 1 }),
+    ).toHaveText(name);
+    await page.waitForLoadState("networkidle");
     page.off("request", onRequest);
+    expect(
+      seen.filter(
+        ({ method, pathname }) =>
+          method === "GET" &&
+          [
+            `/crm/v2.2/Leads/${recordId}`,
+            "/crm/v9/users",
+            "/crm/v2.2/canvas/record/Leads",
+          ].includes(pathname),
+      ),
+    ).toEqual([]);
     assertDetailFromListRequests(seen);
     expect(
       seen.some(

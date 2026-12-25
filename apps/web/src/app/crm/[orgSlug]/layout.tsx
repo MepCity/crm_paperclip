@@ -33,6 +33,7 @@ import { requireOrgContext, requireUser } from "@/lib/session";
 import { getTeamspaces } from "@/lib/teamspaces";
 import { getUiComponents } from "@/lib/ui-components";
 import { getWebTabs } from "@/lib/web-tabs";
+import { RememberListCanvas } from "@/modules/canvas/list/remember-choice";
 import { getModuleEntries } from "@/modules/directory";
 import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { ComponentWindow } from "@/modules/ui-builder/open-component";
@@ -153,6 +154,7 @@ export default async function OrganizationLayout({
                   }}
                 >
                   <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+                    <RememberListCanvas orgSlug={orgSlug} />
                     <ComponentWindow>{children}</ComponentWindow>
                   </PreferenceProvider>
                 </AppShell>

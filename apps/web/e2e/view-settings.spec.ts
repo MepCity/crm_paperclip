@@ -5,6 +5,7 @@ import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { LEADS_MODULE, moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
+import { createRecord } from "./support/records";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
 
@@ -112,38 +113,15 @@ test.describe("Leads list View Settings", () => {
   });
 
   test("Clip Text keeps one line and stays off after a reload", async ({ page }) => {
-    await page.route("**/crm/v2.2/Leads/bulk**", async (handler) => {
-      const requestUrl = new URL(handler.request().url());
-      const perPage = Number(requestUrl.searchParams.get("per_page") ?? "30");
-      await handler.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: [
-            {
-              id: "900000000000000001",
-              Full_Name: LONG_NAME,
-              Company: LONG_COMPANY,
-              Email: "wrap@example.org",
-              Phone: "000-001",
-              Lead_Source: null,
-              Owner: null,
-            },
-          ],
-          info: {
-            page: 1,
-            per_page: perPage,
-            count: 1,
-            more_records: false,
-            sort_by: "id",
-            sort_order: "desc",
-          },
-        }),
-      });
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
+    await createRecord(page, org.slug, LEADS_MODULE, {
+      Last_Name: LONG_NAME,
+      Company: LONG_COMPANY,
     });
-
-    await openList(page);
-    const row = page.locator("[data-part=row]").first();
+    await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
+    const row = page.locator("tbody [data-part=row]").filter({ hasText: LONG_COMPANY });
+    await expect(row).toHaveCount(1);
     // The name links, so the data columns start at index 1 with Company.
     const companyCell = row.locator("[data-part=column]").nth(1).locator("[data-part=value]");
     const valueCell = row.locator("[data-part=column]").first().locator("[data-part=value]");
@@ -158,7 +136,16 @@ test.describe("Leads list View Settings", () => {
       "aria-checked",
       "true",
     );
+    const saved = page.waitForResponse((response) => {
+      const request = response.request();
+      return (
+        request.method() === "PUT" &&
+        /\/settings\/custom_views\/[^/]+\/state$/.test(new URL(request.url()).pathname) &&
+        request.postDataJSON()?.settings?.wrap_text === false
+      );
+    });
     await viewMode.getByRole("menuitemradio", { name: "Clip Text" }).click();
+    expect((await saved).ok()).toBe(true);
     await expect(page.getByRole("menu", { name: "View Settings" })).toHaveCount(0);
 
     // Style first: these retry while React applies the new preference, then the box is stable.
@@ -175,12 +162,9 @@ test.describe("Leads list View Settings", () => {
     expect(clipped.text).toBe(LONG_COMPANY);
 
     await page.reload();
-    await expect(page.locator("[data-part=row]")).toHaveCount(1);
+    await expect(row).toHaveCount(1);
     await expect(companyCell).toHaveCSS("white-space", "nowrap");
-    const afterReload = requireBox(
-      await page.locator("[data-part=row]").first().boundingBox(),
-      "row after reload",
-    );
+    const afterReload = requireBox(await row.boundingBox(), "row after reload");
     expectEdge(afterReload.height, 36);
 
     const reopened = await openSubmenu(page, "View Mode");

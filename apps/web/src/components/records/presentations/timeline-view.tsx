@@ -20,6 +20,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { recordAllows, useModulePermission, useToolPermission } from "@/lib/access";
 import { useRecordList, useUpdateRecord } from "@/lib/api/client/hooks";
+import { usePageRenderTime } from "@/lib/api/client/page-hydration";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import {
@@ -105,7 +106,7 @@ export function TimelineView({
   const mayConfigure = useToolPermission("manageViews");
   const mayEdit = useModulePermission(module, "edit");
   const update = useUpdateRecord(module);
-  const today = zonedDay(Date.now(), format.timeZone);
+  const today = zonedDay(usePageRenderTime() ?? Date.now(), format.timeZone);
   const [settings, change] = useSavedSettings<TimelineSettings>(`list.timeline.${module}`, {
     ...defaultTimelineDates(fields),
     workingDaysOnly: false,

@@ -19,7 +19,7 @@ type Actions = Parameters<NonNullable<ModuleScreenDefinition["detail"]["buildHea
 
 export function appointmentCommands(
   record: RecordData,
-  { editHref, dialog }: Actions,
+  { editHref, dialog, text = documentLanguageText }: Actions,
 ): RecordCommand[] {
   const actions = appointmentActions(record);
   const over = actions.length === 0;
@@ -27,7 +27,7 @@ export function appointmentCommands(
     ...actions.map(
       (action): RecordCommand => ({
         id: `appointment-${action}`,
-        label: documentLanguageText(APPOINTMENT_ACTION_LABELS[action]),
+        label: text(APPOINTMENT_ACTION_LABELS[action]),
         variant: action === "complete" ? "primary" : "secondary",
         onPress: () =>
           dialog?.((close) => (

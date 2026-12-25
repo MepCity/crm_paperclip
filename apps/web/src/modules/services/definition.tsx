@@ -23,7 +23,7 @@ type Actions = Parameters<NonNullable<ModuleScreenDefinition["detail"]["buildHea
 
 /** Closing, retiring and bringing back are edits: they carry the id that hides without edit. */
 export function serviceCommands(record: RecordData, actions: Actions): RecordCommand[] {
-  const { editHref, save, confirm, dialog } = actions;
+  const { editHref, save, confirm, dialog, text = documentLanguageText } = actions;
   const status = record.fields.Status as ServiceStatus;
   const closed = Boolean(record.fields.Unavailable_Till) && status === "Temporarily Unavailable";
   const retired = Boolean(record.fields.Not_In_Use_From);
@@ -32,14 +32,14 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
       ? [
           {
             id: "reactivate",
-            label: documentLanguageText("commerce.booking.reactivate"),
+            label: text("commerce.booking.reactivate"),
             onAction: () =>
               confirm({
-                title: documentLanguageText("commerce.booking.reactivate"),
-                message: documentLanguageText("commerce.booking.reactivateText", {
+                title: text("commerce.booking.reactivate"),
+                message: text("commerce.booking.reactivateText", {
                   name: String(record.fields.Service_Name),
                 }),
-                confirmLabel: documentLanguageText("commerce.booking.reactivate"),
+                confirmLabel: text("commerce.booking.reactivate"),
                 onConfirm: () => save({ Unavailable_Till: null, Not_In_Use_From: null }),
               }),
           },
@@ -50,7 +50,7 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
       : [
           {
             id: "unavailable",
-            label: documentLanguageText("commerce.booking.unavailable"),
+            label: text("commerce.booking.unavailable"),
             onAction: () =>
               dialog?.((close) => <ServiceUnavailableDialog record={record} onClose={close} />),
           },
@@ -60,7 +60,7 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
       : [
           {
             id: "retire",
-            label: documentLanguageText("commerce.booking.retire"),
+            label: text("commerce.booking.retire"),
             onAction: () =>
               dialog?.((close) => <ServiceRetireDialog record={record} onClose={close} />),
           },
@@ -70,7 +70,7 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
     { id: "edit", label: english.common.actions.edit, variant: "secondary", href: editHref },
     {
       id: "service-state",
-      label: documentLanguageText("metadata.sections.Availability"),
+      label: text("metadata.sections.Availability"),
       variant: "secondary",
       menu: items,
     },

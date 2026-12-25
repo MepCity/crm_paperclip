@@ -692,9 +692,13 @@ export const operations = {
     revalidates: true,
     async run({ records }, input) {
       const metadata = await records.getModuleProjection(moduleOf(input));
-      return metadata.layout.length
-        ? ok({ layouts: [encodeLayout(metadata)], revision: metadata.revision })
-        : empty();
+      if (!metadata.layout.length) return empty();
+      // The screen reads the field dictionary separately and only needs section placement.
+      const layout =
+        input.query.layout_fields === "names"
+          ? encodeLayout(metadata, ({ apiName }) => ({ api_name: apiName }))
+          : encodeLayout(metadata);
+      return ok({ layouts: [layout], revision: metadata.revision });
     },
   },
   views: {

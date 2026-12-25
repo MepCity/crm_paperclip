@@ -13,7 +13,7 @@ import { errorLocalizer } from "./error-language";
 import { revalidated } from "./revalidated";
 import { operationPermission } from "./route-permissions";
 import { apiRoute, errorLanguage } from "./server";
-import type { Operation, OperationDeps } from "./wire/operations";
+import type { Operation, OperationDeps, OperationRequest } from "./wire/operations";
 
 /** What the operations of the API work with: everything has the rights of the signed-in person. */
 export const operationDeps = (ctx: OrgContext): OperationDeps => ({
@@ -49,12 +49,21 @@ export const operationDeps = (ctx: OrgContext): OperationDeps => ({
   },
 });
 
+/** Dispatches an authorized operation for either the API or a server-rendered page. */
+export function runOperation(
+  operation: Operation,
+  deps: () => OperationDeps,
+  input: OperationRequest,
+) {
+  if (input.params?.module?.toLowerCase() === "documents") throw new NotFoundError();
+  return operation.run(deps(), input);
+}
+
 /** Binds a wire operation to the authenticated, organization-scoped services. */
 export function operationRoute(operation: Operation) {
   return apiRoute(
     async (input) => {
-      if (input.params.module?.toLowerCase() === "documents") throw new NotFoundError();
-      const result = await operation.run(operationDeps(input.ctx), input);
+      const result = await runOperation(operation, () => operationDeps(input.ctx), input);
       if (operation.revalidates && result.status === 200)
         return revalidated(input.request, result.body);
       return result.status === 200 || result.status === 204

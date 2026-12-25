@@ -553,7 +553,17 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
     ...(metadata.linkedLists?.length ? { linked_lists: metadata.linkedLists } : {}),
   };
 }
-export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): WireLayout {
+type LayoutMetadata = ModuleMetadata & { layoutId?: string };
+
+export function encodeLayout(metadata: LayoutMetadata): WireLayout;
+export function encodeLayout<Field extends { api_name: string }>(
+  metadata: LayoutMetadata,
+  fieldForSection: (field: FieldDefinition) => Field,
+): WireLayout<Field>;
+export function encodeLayout(
+  metadata: LayoutMetadata,
+  fieldForSection: (field: FieldDefinition) => { api_name: string } = encodeField,
+): WireLayout<{ api_name: string }> {
   return {
     id: metadata.layoutId ?? baselineLayoutId(metadata.apiName),
     default: true,
@@ -564,7 +574,7 @@ export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): 
       fields: section.fields.map((name) => {
         const field = metadata.fields.find((candidate) => candidate.apiName === name);
         if (!field) throw new Error(`Layout field is absent from metadata: ${name}`);
-        return encodeField(field);
+        return fieldForSection(field);
       }),
     })),
     ...(metadata.validationRules?.length
@@ -643,7 +653,7 @@ const decodeValidationRule = (rule: WireValidationRule): ValidationRule => ({
 export function decodeModule(
   module: WireModule,
   fields: readonly WireField[],
-  layout: WireLayout,
+  layout: WireLayout<{ api_name: string }>,
 ): ModuleMetadata {
   return {
     ...(module.linked_lists?.length ? { linkedLists: module.linked_lists } : {}),

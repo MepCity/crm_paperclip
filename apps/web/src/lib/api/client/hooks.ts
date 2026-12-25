@@ -35,6 +35,7 @@ import { withTranslatedModule } from "@/i18n/name-translations";
 import { readDefaultViewId } from "./default-view";
 import type { ModuleSettings, OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
+import { usePageRefetchOnMount } from "./page-hydration";
 import { useClientRecordService, useOrgSlug } from "./provider";
 import {
   apiKeys,
@@ -74,6 +75,7 @@ export function useModule(module: ModuleApiName, options?: { enabled?: boolean }
   return useQuery<ModuleMetadata>({
     queryKey: apiKeys.module(orgSlug, module),
     queryFn: () => service.getModule(module),
+    refetchOnMount: usePageRefetchOnMount(),
     select,
     enabled: options?.enabled ?? true,
   });
@@ -103,6 +105,7 @@ export function useViews(module: ModuleApiName, options?: { enabled?: boolean })
   return useQuery({
     queryKey: apiKeys.views(orgSlug, module),
     queryFn: () => service.listViewSummaries(module),
+    refetchOnMount: usePageRefetchOnMount(),
     // Screen parts that mount one after another read the same list; every view change here
     // invalidates it, so a fresh answer is not asked for again on each mount.
     staleTime: VIEWS_FRESH_MS,
@@ -136,6 +139,7 @@ export function useView(module: ModuleApiName, viewId: string, options?: { enabl
   return useQuery({
     queryKey: apiKeys.view(orgSlug, module, viewId),
     queryFn: () => service.getView(module, viewId),
+    refetchOnMount: usePageRefetchOnMount(),
     enabled: Boolean(viewId) && (options?.enabled ?? true),
   });
 }
@@ -357,6 +361,7 @@ export function useRecordList(
   return useQuery({
     queryKey: apiKeys.list(orgSlug, module, query),
     queryFn: () => service.list(module, query),
+    refetchOnMount: usePageRefetchOnMount(),
     placeholderData: (previousData, previousQuery) => {
       if (previousQuery?.queryKey?.[1] !== orgSlug) return undefined;
       return previousData;
@@ -441,6 +446,7 @@ export function useRecordCount(
   return useQuery({
     queryKey: apiKeys.count(orgSlug, module, query),
     queryFn: () => service.count(module, query),
+    refetchOnMount: usePageRefetchOnMount(),
     ...options,
   });
 }
@@ -465,6 +471,7 @@ export function useRecord(module: ModuleApiName, id: RecordId) {
   return useQuery<RecordData>({
     queryKey: apiKeys.record(orgSlug, module, id),
     queryFn: () => service.get(module, id),
+    refetchOnMount: usePageRefetchOnMount(),
     enabled: Boolean(id),
   });
 }
@@ -475,6 +482,7 @@ function useAllUsers<T>(select: (users: readonly OrgMember[]) => T) {
   return useQuery<readonly OrgMember[], Error, T>({
     queryKey: apiKeys.users(orgSlug),
     queryFn: () => service.listUsers(),
+    refetchOnMount: usePageRefetchOnMount(),
     select,
   });
 }

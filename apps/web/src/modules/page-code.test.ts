@@ -58,6 +58,19 @@ test("a record page brings no list page and no form page", () => {
   ).toEqual([]);
 });
 
+test("module pages keep the authenticated prefetch transport on the server", () => {
+  for (const page of [
+    "list/page.tsx",
+    "custom-view/[viewId]/list/page.tsx",
+    "[recordId]/page.tsx",
+  ]) {
+    const reached = code(page);
+    const transport = (path: string) => path === "lib/api/page-record-service.ts";
+    expect(waysTo(reached.all, transport)).toHaveLength(1);
+    expect(waysTo(reached.browser, transport)).toEqual([]);
+  }
+});
+
 test.each([...lists, "[recordId]/page.tsx", ...forms])(
   "%s brings no stand-in for the server",
   (page) => {

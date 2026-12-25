@@ -144,7 +144,7 @@ export type WireFieldDependency = {
   /** The child values come in the order listed. */
   ordered?: true;
 };
-export type WireLayout = {
+export type WireLayout<Field extends { api_name: string } = WireField> = {
   id: string;
   default: true;
   /** The active rules of the module, for the forms; absent without any. */
@@ -155,7 +155,7 @@ export type WireLayout = {
     display_label: string;
     column_count: number;
     columns: readonly (readonly string[])[];
-    fields: readonly WireField[];
+    fields: readonly Field[];
   }[];
 };
 export type WireView = {
@@ -227,7 +227,10 @@ export type WireModuleResponse = {
   capabilities?: { fields: boolean; layouts: boolean; module: boolean };
 };
 export type WireFieldsResponse = { revision: string; fields: readonly WireField[] };
-export type WireLayoutsResponse = { revision: string; layouts: readonly WireLayout[] };
+export type WireLayoutsResponse<Field extends { api_name: string } = WireField> = {
+  revision: string;
+  layouts: readonly WireLayout<Field>[];
+};
 export type WireViewsResponse = {
   custom_views: readonly WireViewSummary[];
   info: WirePageInfo & { default?: string; revision?: string };

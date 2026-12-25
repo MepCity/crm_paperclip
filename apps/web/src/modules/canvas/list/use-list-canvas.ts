@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, useMemo } from "react";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { usePreference } from "@/lib/preferences";
+import { listCanvasPreference } from "./choice-cookie";
+import { useRememberCanvasChoice } from "./remember-choice";
 
 export interface ListCanvas {
   /** The designs that are switched on for this module. */
@@ -34,7 +36,8 @@ export function useListCanvas(
   /** Off while the list is shown in another way. */
   shown: boolean,
 ): Omit<ListCanvas, "choose"> {
-  const [chosen, save] = usePreference(`list.canvas.${module}`, "");
+  const [chosen, save] = usePreference(listCanvasPreference(module), "");
+  const remember = useRememberCanvasChoice(orgSlug);
   const query = useQuery({
     queryKey: ["canvas", orgSlug, "lists", module],
     queryFn: async () =>
@@ -52,7 +55,10 @@ export function useListCanvas(
     pending: shown && chosen !== "" && query.isLoading,
     gone: shown && chosen !== "" && query.isSuccess && !active,
     fields,
-    save,
+    save(design) {
+      save(design);
+      remember({ module, design });
+    },
     settingsHref: `/crm/${orgSlug}/settings/canvas?tab=list`,
   };
 }
