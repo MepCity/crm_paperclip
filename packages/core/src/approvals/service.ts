@@ -8,6 +8,7 @@ import {
   ConflictError,
   errorText,
   ForbiddenError,
+  isAppError,
   NotFoundError,
   RecordLockedForApprovalError,
   ValidationError,
@@ -18,12 +19,14 @@ import {
   type NotificationService,
 } from "../notifications";
 import { decodeCursor, encodeCursor } from "../notifications/service";
+import { createRecordAccessChecker } from "../records/access-policy";
 import type {
   ModuleMetadataReader,
   ModuleReadProjection,
   RecordService,
 } from "../records/contract";
 import { derivedId } from "../records/derived-id";
+import { concealed } from "../records/fixture/unseen-errors";
 import {
   type RecordMoves,
   type RecordSet,
@@ -671,12 +674,26 @@ export class ApprovalService {
     } catch (error) {
       // A record deleted while its request was open leaves nothing to update.
       if (error instanceof NotFoundError) return;
+      // The system wrote, but a person reads the refusal: it names no field hidden from them.
+      const hidden = createRecordAccessChecker(await getAccessSnapshot(ctx)).absentFields(
+        request.module,
+      );
+      const shown = concealed(error, (name) => !hidden.has(name));
+      if (!isAppError(shown) || shown.code !== "validation") throw shown;
       // Say what is wrong instead of blaming the decision: only the process can be corrected.
-      if (error instanceof ValidationError)
-        throw new ConflictError(
-          `The field update of this process no longer fits the record (${Object.keys(error.fieldErrors).join(", ")}). Ask an administrator to correct the process.`,
-        );
-      throw error;
+      const fields = Object.keys((shown as ValidationError).fieldErrors).join(", ");
+      throw new ConflictError(
+        fields
+          ? errorText(
+              "approvalUpdateRefused",
+              `The field update of this process no longer fits the record (${fields}). Ask an administrator to correct the process.`,
+              { fields },
+            )
+          : errorText(
+              "approvalUpdateUnseen",
+              "The field update of this process no longer fits the record. Ask an administrator to correct the process.",
+            ),
+      );
     }
   }
 

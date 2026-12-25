@@ -30,6 +30,7 @@ async function setup() {
   const outsider = await addTestMember(admin, "member");
   const updates: { module: string; id: string; input: Record<string, unknown> }[] = [];
   const records = new Map<string, RecordData>();
+  let refusal: Error | undefined;
   // Real module metadata, so process setup is validated like in the application.
   const metadata = createFixtureRecordService(admin, { system: true });
   const systemRecords: SystemRecords = {
@@ -39,6 +40,7 @@ async function setup() {
       return record;
     },
     update: async (module, id, input) => {
+      if (refusal) throw refusal;
       updates.push({ module, id, input });
       const record = records.get(`${module}:${id}`);
       if (!record) throw new NotFoundError();
@@ -72,6 +74,10 @@ async function setup() {
     outsider: outsider.ctx,
     service,
     updates,
+    /** What the record answers to the next updates. */
+    refuse: (error: Error) => {
+      refusal = error;
+    },
     deal,
     write,
   };
@@ -572,6 +578,52 @@ describe("approval submission and decisions", () => {
     expect(detail.request.status).toBe("recalled");
     expect(detail.permissions.canRecall).toBe(false);
     await s.service.assertEditable(s.b, "Deals", ["1"], "update");
+  });
+
+  it("names no field that is hidden from the approver when the update is refused", async () => {
+    const s = await setup();
+    const { ctx: approver } = await addAccessTestMember(s.admin);
+    const standard = (await access.listProfiles(s.admin)).find(({ kind }) => kind === "standard");
+    const profile = await access.cloneProfile(s.admin, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Approvers",
+    });
+    await access.putFieldPermissions(s.admin, {
+      profileId: profile.id,
+      module: "Deals",
+      fields: [{ field: "Next_Step", access: "hidden" }],
+    });
+    const { ctx: blind } = await addAccessTestMember(s.admin, { profile: profile.id });
+    await makeProcess(s, {
+      steps: oneStep([approver.userId, blind.userId]),
+      onApprove: [{ kind: "field_update", field: "Stage", value: "Closed Won" }],
+    });
+    await s.write(s.b, s.deal("1"));
+    const { id } = await onlyRequest(s, approver);
+    const refusal = async (ctx: OrgContext, error: Error) => {
+      s.refuse(error);
+      const { message, messageKey, messageValues } = await s.service
+        .decide(ctx, id, "approve")
+        .then(
+          () => ({}) as never,
+          (thrown) => thrown,
+        );
+      return { message, messageKey, messageValues };
+    };
+    const both = new ValidationError({ Next_Step: ["Required."], Stage: ["Required."] });
+    expect(await refusal(approver, both)).toMatchObject({
+      messageKey: "approvalUpdateRefused",
+      messageValues: { fields: "Next_Step, Stage" },
+    });
+    const some = await refusal(blind, both);
+    expect(some.messageValues).toEqual({ fields: "Stage" });
+    expect(some.message).not.toContain("Next_Step");
+    const one = await refusal(blind, new ValidationError({ Next_Step: ["Required."] }));
+    expect(one.messageKey).toBe("approvalUpdateUnseen");
+    const taken = new ConflictError("Next Step is already in use.", "Next_Step");
+    expect(await refusal(approver, taken)).toMatchObject({ message: taken.message });
+    expect((await refusal(blind, taken)).messageKey).toBe("unseenFieldRefused");
+    expect((await onlyRequest(s, blind)).id).toBe(id);
   });
 
   it("keeps a step with no approvers pending and never applies the on-approve update", async () => {
