@@ -96,6 +96,30 @@
   background: var(--color-bg);
 }
 
+.print-page__labels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 16px;
+}
+
+.print-page__mailing-label {
+  overflow: hidden;
+  padding: 12px 16px;
+  border: 1px dashed var(--color-border);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+.print-page__mailing-label:only-child {
+  grid-column: 1 / -1;
+}
+
+.print-page__mailing-label strong {
+  display: block;
+}
+
 @media print {
   /* Only the document prints: the application around it takes no room and cuts nothing off. */
   body:has(.print-page) *:not(:has(.print-page), .print-page, .print-page *) {

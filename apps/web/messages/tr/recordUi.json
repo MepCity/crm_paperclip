@@ -71,8 +71,13 @@
     "deleteMessage": "“{name}” silinsin ve tüm kayıtlardan kaldırılsın mı?",
     "overwrite": "Seçili kayıtlarda yukarıdaki Etiketlerle varolan Etiketlerin üzerine yazın.",
     "separate": "Etiketleri virgüller kullanarak ayırın",
-    "enterOne": "En az bir etiket girin.",
-    "chooseOne": "En az bir etiket seçin."
+    "enterOne": "Lütfen en az bir Etiket seçin",
+    "chooseOne": "Lütfen en az bir Etiket seçin",
+    "added": "Tüm Etiketler başarıyla eklendi",
+    "removed": "Etiketler başarıyla kaldırıldı",
+    "removeText": "Yukarıdaki Etiketler seçili kayıtlardan kaldırılacak.",
+    "removeConfirm": "Evet, Kaldır",
+    "newTag": "Yeni Etiket {name}"
   },
   "recycleBin": {
     "loadFailed": "Geri Dönüşüm Kutusu yüklenemedi. Yeniden deneyin.",
@@ -385,7 +390,11 @@
   "campaigns": {
     "serviceUnavailable": "Kayıt hizmeti kullanılamıyor.",
     "updateStatusFailed": "Üye Durumu güncellenemedi.",
-    "addFailed": "Kampanya üyeleri eklenemedi."
+    "addFailed": "Kampanya üyeleri eklenemedi.",
+    "existing": "Mevcut",
+    "createNew": "Yeni Oluştur",
+    "assign": "Kampanya Ata",
+    "chooseStatus": "Üye Durumunu Seçin"
   },
   "history": {
     "approval": {

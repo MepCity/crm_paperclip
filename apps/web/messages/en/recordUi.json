@@ -71,8 +71,13 @@
     "deleteMessage": "Delete “{name}” and remove it from all records?",
     "overwrite": "Overwrite existing Tags with the above Tags in the selected records.",
     "separate": "Use commas to separate tags",
-    "enterOne": "Enter at least one tag.",
-    "chooseOne": "Choose at least one tag."
+    "enterOne": "Please select at least one Tag",
+    "chooseOne": "Please select at least one Tag",
+    "added": "All Tags added successfully",
+    "removed": "Tag(s) removed successfully",
+    "removeText": "The above Tag(s) will be removed from the selected records.",
+    "removeConfirm": "Yes, Remove",
+    "newTag": "New Tag {name}"
   },
   "recycleBin": {
     "loadFailed": "Unable to load the Recycle Bin. Try again.",
@@ -385,7 +390,11 @@
   "campaigns": {
     "serviceUnavailable": "Record service is unavailable.",
     "updateStatusFailed": "Unable to update Member Status.",
-    "addFailed": "Unable to add campaign members."
+    "addFailed": "Unable to add campaign members.",
+    "existing": "Existing",
+    "createNew": "Create New",
+    "assign": "Assign Campaign",
+    "chooseStatus": "Select Member Status"
   },
   "history": {
     "approval": {

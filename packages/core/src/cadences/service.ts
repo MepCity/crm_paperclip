@@ -294,6 +294,7 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
             draftVersionId: c.draftVersionId,
             publishedVersionId: c.publishedVersionId,
             createdAt: c.createdAt.toISOString(),
+            createdBy: c.createdBy,
             updatedAt: c.updatedAt.toISOString(),
           };
         });

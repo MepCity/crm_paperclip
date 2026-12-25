@@ -149,6 +149,7 @@ export interface CadenceSummary {
   draftVersionId: string | null;
   publishedVersionId: string | null;
   createdAt: string;
+  createdBy: string | null;
   updatedAt: string;
 }
 

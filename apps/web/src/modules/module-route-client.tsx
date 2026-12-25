@@ -2,13 +2,15 @@
 
 import type { WorkCalendar } from "@crm/core";
 import type { FieldValue } from "@crm/core/records";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { ComponentProps } from "react";
 import { DedupConflictRoute } from "@/components/records/deduplicate/dedup-conflict-route";
 import { DraftsPage } from "@/components/records/drafts/drafts-page";
 import type { MassTool } from "@/components/records/list/mass-tools";
 import { MassToolsPage } from "@/components/records/mass/mass-tools-page";
 import { MergeDuplicatesScreen } from "@/components/records/merge/merge-duplicates-screen";
 import { ListPrintScreen } from "@/components/records/print/list-print-screen";
+import { MailingLabelsScreen } from "@/components/records/print/mailing-labels-screen";
 import { RecordPrintScreen } from "@/components/records/print/record-print-screen";
 import { SplitViewPage } from "@/components/records/split/split-view-page";
 import { SubmissionsPage } from "@/components/records/submissions/submissions-page";
@@ -214,7 +216,7 @@ function ModuleRoute({
       />
     );
   if (kind === "print-list")
-    return <ListPrintScreen orgSlug={orgSlug} viewId={viewId} definition={definition} />;
+    return <PrintListRoute orgSlug={orgSlug} viewId={viewId} definition={definition} />;
   if (kind === "print" && recordId)
     return <RecordPrintScreen orgSlug={orgSlug} recordId={recordId} definition={definition} />;
   if (kind === "deduplicate")
@@ -248,4 +250,10 @@ function ModuleRoute({
       cloneSourceId={kind === "clone" ? recordId : undefined}
     />
   );
+}
+
+/** The table of a list, or the mailing labels of the records ticked in it. */
+function PrintListRoute(props: ComponentProps<typeof ListPrintScreen>) {
+  const labels = useSearchParams()?.get("labels") === "1";
+  return labels ? <MailingLabelsScreen {...props} /> : <ListPrintScreen {...props} />;
 }
