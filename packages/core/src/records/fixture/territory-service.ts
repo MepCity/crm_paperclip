@@ -440,9 +440,16 @@ export class TerritoryService {
   private async work(store: FixtureStore): Promise<void> {
     const run = store.territoryRun.get(RUN);
     if (!run || run.finishedAt) return;
-    const { orgId } = this.context;
+    const { orgId, fiscalYear } = this.context;
     const schema = store.schema ?? this.options.schema;
-    const records = createFixtureRecordService(systemOrgContext(orgId), {
+    // Locks and calculated fields of the records read days in the same zone as the rules.
+    const timeZone = activeTerritories(store)?.timeZone;
+    const system = {
+      ...systemOrgContext(orgId),
+      ...(timeZone ? { timeZone } : {}),
+      ...(fiscalYear ? { fiscalYear } : {}),
+    };
+    const records = createFixtureRecordService(system, {
       system: true,
       source: "automation",
       actorName: "Territories",

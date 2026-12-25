@@ -20,7 +20,12 @@ import { recordTerritories } from "../records/access-policy";
 import { listedAccess } from "../records/deal-team";
 import { createFixtureRecordService } from "../records/fixture";
 import { isOptedOut, isRestricted } from "../records/restrictions";
-import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
+import {
+  getOrganizationTimeZone,
+  organizationSystemContext,
+  systemOrgContext,
+  withOrg,
+} from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { callToMake, computeDueAt, dueDateAfter } from "./delays";
 import { evaluateExitRules } from "./exit-rules";
@@ -920,7 +925,7 @@ export function createCadenceStepHandler(deps: CadenceWorkerDeps) {
       }
       await c.checkpoint();
       try {
-        const result = await executeCadenceStep(systemOrgContext(c.organizationId), {
+        const result = await executeCadenceStep(await organizationSystemContext(c.organizationId), {
           enrollmentId,
           stepId,
           generation,
@@ -951,7 +956,7 @@ export function createCadenceSweepHandler(
     },
     async run(c: CadenceHandlerContext): Promise<void> {
       await c.checkpoint();
-      const ctx = systemOrgContext(c.organizationId);
+      const ctx = await organizationSystemContext(c.organizationId);
       await sweepAudienceCustomViews(ctx, deps);
       await sweepDueEnrollments(ctx, { deps, jobFence: c.fence });
     },

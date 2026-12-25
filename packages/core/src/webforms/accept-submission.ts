@@ -8,7 +8,7 @@ import { createJourneysService } from "../journeys";
 import type { RecordData } from "../records/contract";
 import { isJsonObject } from "../records/json";
 import type { RuleAssignment } from "../records/thresholds";
-import { systemOrgContext } from "../tenancy";
+import { organizationSystemContext } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import type { WebformAutomation } from "./ingestion";
 import type { Webform, WebformSettings } from "./types";
@@ -266,7 +266,7 @@ export async function finishAcceptedSubmission(
     // Journey trigger: webform_submitted
     try {
       const journeyService = createJourneysService();
-      await journeyService.handleWebformSubmitted(systemOrgContext(orgId, ownerId), {
+      await journeyService.handleWebformSubmitted(await organizationSystemContext(orgId, ownerId), {
         formId: form.id,
         recordModule: form.module,
         recordId: record.id,

@@ -1,4 +1,4 @@
-import { listMembers, systemOrgContext } from "@crm/core";
+import { listMembers, organizationSystemContext } from "@crm/core";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import {
   ActionLibrary,
@@ -139,8 +139,8 @@ export async function assignOwner(
 
 /** Automation of public web forms: owner assignment and rules, as the form's creator. */
 export const webformAutomation: WebformAutomation = {
-  assignOwner: (orgId, module, ruleId, fields) =>
-    assignOwner(systemOrgContext(orgId), module, ruleId, fields),
+  assignOwner: async (orgId, module, ruleId, fields) =>
+    assignOwner(await organizationSystemContext(orgId), module, ruleId, fields),
   observer: (ctx, userId, defer) =>
     getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
   async signal(orgId, { id, module, recordId }) {

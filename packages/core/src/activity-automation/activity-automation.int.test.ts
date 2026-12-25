@@ -1,14 +1,21 @@
 import { schema } from "@crm/db";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
 import { createMailJobCatalog } from "../mail/outbox";
 import { createInMemoryMailRepository } from "../mail/repository";
 import { NotificationService } from "../notifications";
-import type { FieldValue, RecordService } from "../records";
+import { type FieldValue, type RecordService, TODAY_DEFAULT } from "../records";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
-import { listMemberIds, type OrgContext, systemOrgContext, withOrg } from "../tenancy";
+import {
+  listMemberIds,
+  type OrgContext,
+  setOrganizationTimeZone,
+  systemOrgContext,
+  withOrg,
+} from "../tenancy";
 import { addTestMember, createTestOrganization } from "../testing";
 import {
   type ActivityAutomationDeps,
@@ -97,6 +104,21 @@ describe("activity automation", () => {
     };
     handlers = [createReminderHandler(deps), createSeriesHandler(deps)];
     records = recordsWith({ writeObserver: activityWriteObserver(ctx, deps) });
+  });
+
+  it("dates what it writes by the organization's own day, far from Istanbul", async () => {
+    await setOrganizationTimeZone(ctx, { timeZone: "America/Los_Angeles" });
+    await addTestFields(ctx, "Tasks", [
+      ...[{ ...fieldBase, apiName: "Made_On", label: "Made", dataType: "date" as const }].map(
+        (field) => ({ ...field, defaultValue: TODAY_DEFAULT }),
+      ),
+    ]);
+    // The evening of 1 December there, already the 2nd in Istanbul.
+    at("2026-12-02T05:00:00.000Z");
+    await task({ Made_On: null, Recurring_Activity: { RRULE: "FREQ=DAILY;INTERVAL=1;COUNT=3" } });
+    await run();
+    const made = (await titled("Tasks", "Write offer")).map(({ fields }) => fields.Made_On);
+    expect(made).toEqual([null, "2026-12-01", "2026-12-01"]);
   });
 
   describe("reminders", () => {

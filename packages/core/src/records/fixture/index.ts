@@ -3585,7 +3585,7 @@ export function createFixtureRecordService(
         tallies: state.tallies,
         mechanism: operation.mechanism,
         now: clock(),
-        calendar: { timeZone, weekStartsOn: DEFAULT_WEEK_START, fiscalYear },
+        calendar: { timeZone: orgTimeZone, weekStartsOn: DEFAULT_WEEK_START, fiscalYear },
       });
       return result;
     } catch (error) {

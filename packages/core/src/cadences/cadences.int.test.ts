@@ -1202,7 +1202,14 @@ describe("cadences backend integration", () => {
     expect(jobFence.organizationId).toBe(ctx.orgId);
 
     // Create cadence step handler and verify isCurrent
-    const handler = createCadenceStepHandler(makeCadenceDeps(records, { jobQueue: queue }));
+    const zones: unknown[] = [];
+    const recordServiceFor: CadenceWorkerDeps["recordServiceFor"] = (system) => {
+      zones.push(system.orgTimeZone);
+      return records;
+    };
+    const handler = createCadenceStepHandler(
+      makeCadenceDeps(records, { jobQueue: queue, recordServiceFor }),
+    );
     const isCurrent = await handler.isCurrent({
       organizationId: ctx.orgId,
       job: claimed,
@@ -1221,6 +1228,9 @@ describe("cadences backend integration", () => {
         if (!renewed) throw new Error("Fence lost");
       },
     });
+
+    // What the step writes is dated as the organization counts its days
+    expect(new Set(zones)).toEqual(new Set(["Europe/Istanbul"]));
 
     // Succeed job
     const succeeded = await queue.succeed(jobFence);

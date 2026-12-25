@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { FiscalYearInput } from "../format";
 import { addTestMember, createTestOrganization } from "../testing";
 import { getFiscalYear, saveFiscalYear } from "./fiscal-year";
-import { organizationSystemContext, requireOrgContext } from "./index";
+import { organizationSystemContext, requireOrgContext, setOrganizationTimeZone } from "./index";
 
 const NOW = new Date("2026-06-15T09:00:00Z");
 const CUSTOM: FiscalYearInput = {
@@ -34,7 +34,11 @@ it("is the calendar year until an administrator chooses one, for that organizati
     updatedAt: NOW.toISOString(),
   });
   expect(await getFiscalYear(ctx.orgId)).toEqual(saved);
-  expect((await organizationSystemContext(ctx.orgId)).fiscalYear).toEqual(saved.settings);
+  await setOrganizationTimeZone(ctx, { timeZone: "Pacific/Auckland" });
+  expect(await organizationSystemContext(ctx.orgId, ctx.userId)).toMatchObject({
+    ...{ userId: ctx.userId, fiscalYear: saved.settings },
+    ...{ timeZone: "Pacific/Auckland", orgTimeZone: "Pacific/Auckland" },
+  });
   expect((await getFiscalYear(other.orgId)).updatedAt).toBeNull();
 });
 

@@ -110,6 +110,7 @@ export {
 /**
  * Creates an internal system/worker OrgContext for background tasks and intake triggers (ADR 0013 §3).
  * Intended for internal workers that find instances or process background steps; never grants user rights.
+ * It knows no zone: whoever reads or writes records takes `organizationSystemContext`.
  */
 export function systemOrgContext(orgId: string, userId = ""): OrgContext {
   return {
@@ -121,19 +122,25 @@ export function systemOrgContext(orgId: string, userId = ""): OrgContext {
   };
 }
 
-/** A system context that reads days, quarters and years as the organization does. */
-export async function organizationSystemContext(orgId: string): Promise<OrgContext> {
-  const [row] = await getDb()
-    .select({
-      timeZone: schema.organizations.timeZone,
-      fiscalYear: schema.organizations.fiscalYear,
-    })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, orgId));
+/**
+ * A system context that reads days, quarters and years as the organization does. Safe inside an
+ * open unit of work: it asks on the connection of that one.
+ */
+export async function organizationSystemContext(orgId: string, userId = ""): Promise<OrgContext> {
+  const [row] = await withOrg(systemOrgContext(orgId), (tx) =>
+    tx
+      .select({
+        timeZone: schema.organizations.timeZone,
+        fiscalYear: schema.organizations.fiscalYear,
+      })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, orgId)),
+  );
   if (!row) throw missingOrg();
   return {
-    ...systemOrgContext(orgId),
+    ...systemOrgContext(orgId, userId),
     timeZone: row.timeZone,
+    orgTimeZone: row.timeZone,
     ...(row.fiscalYear ? { fiscalYear: row.fiscalYear } : {}),
   };
 }

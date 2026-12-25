@@ -68,7 +68,9 @@ export function historyRow(deal: RecordData, id: string): RecordData {
 }
 /** Days between two days or instants; an instant is on the day it has in `timeZone`. */
 export function calendarDays(from: string, to: string, timeZone = "UTC"): number {
-  const day = (value: string) =>
-    Date.parse(value.length > 10 ? zonedDay(new Date(value), timeZone) : value);
+  const day = (value: string) => {
+    const at = Date.parse(value);
+    return value.length > 10 && Number.isFinite(at) ? Date.parse(zonedDay(at, timeZone)) : at;
+  };
   return (day(to) - day(from)) / 86_400_000;
 }

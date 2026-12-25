@@ -1,4 +1,10 @@
-import { type OrgContext, parseEnv, readBoundedBody, systemOrgContext, withOrg } from "@crm/core";
+import {
+  type OrgContext,
+  organizationSystemContext,
+  parseEnv,
+  readBoundedBody,
+  withOrg,
+} from "@crm/core";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import { registrationObserver } from "@crm/core/partners";
 import {
@@ -141,8 +147,8 @@ export function getPortalData(): PortalDataService {
         registrationObserver(ctx, { portal: true }),
         incentives().observer(ctx),
       ),
-    assignOwner: (orgId, module, ruleId, fields) =>
-      assignOwner(systemOrgContext(orgId), module, ruleId, fields),
+    assignOwner: async (orgId, module, ruleId, fields) =>
+      assignOwner(await organizationSystemContext(orgId), module, ruleId, fields),
   });
   return data;
 }
