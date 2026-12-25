@@ -213,7 +213,7 @@ export function ReportChartDialog({
           {t(result.chart ? "reports.chart.edit" : "reports.chart.create")}
         </h2>
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-5">
-          <div className="space-y-4 lg:col-span-3">
+          <div className="min-w-0 space-y-4 lg:col-span-3">
             {fields.status === "error" ? (
               <p role="alert">
                 {t("reports.fieldsError")}{" "}
@@ -247,9 +247,9 @@ export function ReportChartDialog({
               </>
             )}
           </div>
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <select
-              className={`${controlClass} mb-4 block`}
+              className={`${controlClass} mb-4 block max-w-full`}
               aria-label={t("modules.observedFlows.chartType")}
               value={draft.type}
               onChange={(event) => update({ type: event.target.value as ReportChart["type"] })}

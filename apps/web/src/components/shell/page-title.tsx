@@ -1,14 +1,29 @@
 "use client";
 
 import { isMadeModule } from "@crm/core/records/made-modules";
-import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+} from "react";
 import { createPortal } from "react-dom";
 import { APP_NAME } from "@/app-info";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 
-export const PageTitleContext = createContext<((title: string) => void) | null>(null);
+type SetTitle = (title: string) => void;
+type Title = { text: string; loading: boolean };
+export const PageTitleContext = createContext<SetTitle | null>(null);
+
+const titlesByShell = new WeakMap<SetTitle, Set<Title>>();
+function activeTitle(registered: ReadonlySet<Title>) {
+  const titles = [...registered];
+  return titles.findLast((title) => !title.loading) ?? titles.at(-1);
+}
 
 /** Where the header leaves room beside the title; undefined outside the shell. */
 export const PageTitleSlotContext = createContext<HTMLElement | null | undefined>(undefined);
@@ -36,13 +51,28 @@ export function PageTitle({ title }: { title: string }) {
       : title;
   const setTitle = useContext(PageTitleContext);
   if (!setTitle) throw new Error("PageTitle must be rendered inside AppShell.");
+  const loading = title === english.shell.loading || title === t("shell.loading");
+  const entry = useMemo(() => ({ text: displayTitle, loading }), [displayTitle, loading]);
   useLayoutEffect(() => {
-    setTitle(displayTitle);
-  }, [displayTitle, setTitle]);
-  // Route metadata owns stable titles on navigations; this runs after the framework
-  // applies segment metadata so loading and error fallbacks still win.
+    const registered = titlesByShell.get(setTitle) ?? new Set<Title>();
+    titlesByShell.set(setTitle, registered);
+    registered.add(entry);
+    if (activeTitle(registered) === entry) setTitle(entry.text);
+    return () => {
+      const wasActive = activeTitle(registered) === entry;
+      registered.delete(entry);
+      const next = wasActive ? activeTitle(registered) : undefined;
+      if (next) {
+        setTitle(next.text);
+        document.title = `${next.text} | ${APP_NAME}`;
+      }
+    };
+  }, [entry, setTitle]);
+  // The framework may apply route metadata before this effect. Only the current title can replace it.
   useEffect(() => {
-    document.title = `${displayTitle} | ${APP_NAME}`;
-  }, [displayTitle]);
+    const registered = titlesByShell.get(setTitle);
+    if (registered && activeTitle(registered) === entry)
+      document.title = `${entry.text} | ${APP_NAME}`;
+  }, [entry, setTitle]);
   return null;
 }

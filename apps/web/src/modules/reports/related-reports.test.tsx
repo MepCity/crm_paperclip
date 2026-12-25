@@ -389,6 +389,51 @@ it("localizes the ready-made report's heading and page title on quarter drill-do
   expect(setTitle).toHaveBeenCalledWith(title);
 });
 
+it("shows the report's unique count and sum for the selected quarter in the drill-down footer", async () => {
+  const first = await account("First");
+  const second = await account("Second");
+  await deal("Previous quarter", second, 100);
+  await deal("April one", first, 10, { Closing_Date: "2026-04-01" });
+  await deal("April two", first, 20, { Closing_Date: "2026-04-01" });
+  const grouping = { field: "Closing_Date", unit: "calendar_quarter", direction: "asc" } as const;
+  const { id } = await save({
+    module: "Deals",
+    columns: ["Deal_Name", "Amount"],
+    related: [],
+    sort: null,
+    grouping: [{ ...grouping, axis: "column" }],
+    criteria: { field: "Deal_Name", comparator: "starts_with", value: "RT " },
+    aggregates: [
+      { field: "Amount", function: "sum" },
+      { field: "Account_Name", function: "unique" },
+    ],
+  });
+  expect(
+    await items.saveChart(id, {
+      type: "column",
+      grouping,
+      measure: { function: "count" },
+      order: "group",
+      limit: null,
+    }),
+  ).toEqual({ ok: true, value: null });
+  const page = await ReportRecordsPage({
+    params: Promise.resolve({ orgSlug: "org", reportId: id }),
+    searchParams: Promise.resolve({ quarter: "2026-04-01" }),
+  });
+  const { container } = render(
+    <LanguageProvider language="tr">
+      <PageTitleContext.Provider value={vi.fn()}>{page}</PageTitleContext.Provider>
+    </LanguageProvider>,
+  );
+  const footer = container.querySelector("tfoot");
+  if (!footer) throw new Error("Report footer is missing");
+  expect(
+    within(footer).getByRole("cell", { name: /^Benzersiz Firma Adı sayısı:\s*1$/ }),
+  ).toBeTruthy();
+  expect(within(footer).getByRole("cell", { name: /^Toplam:.*\b30\b/ })).toBeTruthy();
+});
+
 describe("rows of a subform", () => {
   const WORK = "Accounts<Work";
   const work: ReportRelation = { ...deals, type: "subform", module: "Accounts", link: "Work" };
