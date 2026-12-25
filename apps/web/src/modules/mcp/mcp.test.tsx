@@ -1,6 +1,7 @@
 import { MCP_SERVERS } from "@crm/core/mcp/catalogue";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isNavLinkAllowed, shellNav } from "@/components/shell/nav";
 import { catalog, english } from "@/i18n/catalogs";
@@ -157,12 +158,12 @@ describe("the menu", () => {
 });
 
 describe("the connected clients", () => {
+  const connection = {
+    ...{ id: "g1", clientName: "My tool", server: "crm-data-insights", canExecute: false },
+    ...{ connectedAt: "2026-12-24T10:00:00.000Z", lastUsedAt: null },
+  };
   it("are withdrawn after a question", async () => {
     const user = userEvent.setup();
-    const connection = {
-      ...{ id: "g1", clientName: "My tool", server: "crm-data-insights", canExecute: false },
-      ...{ connectedAt: "2026-12-24T10:00:00.000Z", lastUsedAt: null },
-    };
     render(<ConnectedClients orgSlug="acme" connections={[connection]} />);
     expect(screen.getByText("Not used")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Withdraw the access of My tool" }));
@@ -171,6 +172,14 @@ describe("the connected clients", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Withdraw" }),
     );
     await waitFor(() => expect(withdraw).toHaveBeenCalledWith("acme", "g1"));
+  });
+
+  it("cannot be pressed in the server's page, where the press would be lost", () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<ConnectedClients orgSlug="acme" connections={[connection]} />);
+    expect(page.querySelector("button")?.disabled).toBe(true);
+    render(<ConnectedClients orgSlug="acme" connections={[connection]} />);
+    expect(screen.getByRole("button", { name: /My tool/ })).toHaveProperty("disabled", false);
   });
 });
 

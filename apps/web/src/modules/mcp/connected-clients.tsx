@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { useScriptsReady } from "@/lib/use-scripts-ready";
 import { withdraw } from "./actions";
 
 /** The AI clients a person connected to this organization, each with a way to end it. */
@@ -19,6 +20,7 @@ export function ConnectedClients({
 }) {
   const t = useUiTranslations();
   const format = useFormat();
+  const ready = useScriptsReady();
   const [ending, setEnding] = useState<OwnConnection | null>(null);
   const [state, setState] = useState<{ busy?: boolean; problem?: string }>({});
   const end = async ({ id }: OwnConnection) => {
@@ -65,6 +67,8 @@ export function ConnectedClients({
                     <Button
                       variant="secondary"
                       size="sm"
+                      // A press before that would be lost without a word.
+                      isDisabled={!ready}
                       aria-label={t("mcp.connections.withdrawNamed", {
                         client: connection.clientName,
                       })}
