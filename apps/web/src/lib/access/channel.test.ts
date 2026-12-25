@@ -7,7 +7,7 @@ const { limitedAccess } = vi.hoisted(() => ({
 vi.mock("@crm/core/access", () => ({ getAccessSnapshot: async () => ({ userId: "u" }) }));
 vi.mock("@crm/core/compliance", () => ({ limitedAccess }));
 
-import { channelAccess, fromProgram } from "./channel";
+import { channelAccess, forOwnScreen, fromProgram } from "./channel";
 
 const ctx = {} as OrgContext;
 const request = (site?: string) =>
@@ -38,5 +38,33 @@ describe("fromProgram", () => {
       vi.stubEnv("APP_URL", address);
       expect(fromProgram(request())).toBe(true);
     }
+  });
+});
+
+describe("forOwnScreen", () => {
+  const opened = (headers: Record<string, string>) =>
+    forOwnScreen(new Request("http://localhost/x", { headers }));
+
+  it("knows a page opened from the address bar, a reload and a link elsewhere", () => {
+    for (const site of ["none", "same-origin", "cross-site"])
+      expect(
+        opened({
+          "Sec-Fetch-Site": site,
+          "Sec-Fetch-Mode": "navigate",
+          "Sec-Fetch-Dest": "document",
+        }),
+      ).toBe(true);
+  });
+
+  it("gives nothing ahead to a program, a frame or a browser without the headers", () => {
+    expect(opened({})).toBe(false);
+    expect(opened({ "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors" })).toBe(false);
+    expect(
+      opened({
+        "Sec-Fetch-Site": "cross-site",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Dest": "iframe",
+      }),
+    ).toBe(false);
   });
 });

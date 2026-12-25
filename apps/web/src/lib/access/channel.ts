@@ -17,3 +17,13 @@ export async function channelAccess(ctx: OrgContext, own?: WayOut): Promise<Acce
  */
 export const fromProgram = (request: Pick<Request, "headers">): boolean =>
   request.headers.get("Sec-Fetch-Site") !== "same-origin";
+
+/**
+ * Whether a page is drawn for a browser whose own requests will then count as the application's.
+ * Opening an address, a bookmark or a reload is a document navigation, whichever site it came
+ * from; browsers that leave these headers out get no data with the page.
+ */
+export const forOwnScreen = (request: Pick<Request, "headers">): boolean =>
+  !fromProgram(request) ||
+  (request.headers.get("Sec-Fetch-Mode") === "navigate" &&
+    request.headers.get("Sec-Fetch-Dest") === "document");

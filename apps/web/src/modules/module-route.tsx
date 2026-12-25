@@ -11,7 +11,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
 import { shownModuleNames } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
-import { fromProgram } from "@/lib/access/channel";
+import { forOwnScreen } from "@/lib/access/channel";
 import { requireOwnModule } from "@/lib/access/own-module";
 import { PageHydration } from "@/lib/api/client/page-hydration";
 import { moduleListCustomPath, moduleTabPath, withSearchParams } from "@/lib/crm-paths";
@@ -158,7 +158,7 @@ export async function renderModuleRoute(
   const { definition: module, context } = await requireModulePage(route);
   const { recordId, viewId } = route;
   const page = { route, module, context, query: (await props.searchParams) ?? {} };
-  const readAhead = prefetch && !fromProgram({ headers: await headers() }) ? prefetch : undefined;
+  const readAhead = prefetch && forOwnScreen({ headers: await headers() }) ? prefetch : undefined;
   let state: DehydratedState | undefined;
   let deleted: RecordDeletedError | undefined;
   if (readAhead) {
