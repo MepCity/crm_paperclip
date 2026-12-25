@@ -12,14 +12,14 @@ for (const module of ["Solutions", "Cases"] as const) {
     await page.getByRole("menuitem", { name: "Manage Tags", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Manage Tags" })).toBeVisible();
     await page.getByRole("button", { name: "New Tag", exact: true }).click();
-    await page.getByRole("textbox", { name: "Tag Name" }).fill("Inventory tag");
+    await page.getByPlaceholder("Enter Tags").fill("Inventory tag");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Tags used : 1 / 100")).toBeVisible();
     await page.getByRole("button", { name: "Rename tag Inventory tag" }).click();
     await page.getByRole("textbox", { name: "Tag Name" }).fill("Renamed inventory tag");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("button", { name: "Delete tag Renamed inventory tag" }).click();
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, delete", exact: true }).click();
     await expect(page.getByText("Tags used : 0 / 100")).toBeVisible();
   });
 }

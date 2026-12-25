@@ -1,21 +1,25 @@
-import { ValidationError } from "../../errors";
-import { compareText } from "../../text";
+import { errorText, ValidationError } from "../../errors";
+import { compareText, foldCase } from "../../text";
 
-// T1: interim, pending MEP-629. Trim names; NFC + lowercase defines uniqueness.
+// T1: interim, pending MEP-629. Trim names; Turkish-aware NFC case folding defines uniqueness.
 export const TAG_NAME_MAX_LENGTH = 50;
 export function tagName(value: string): string {
   const name = typeof value === "string" ? value.trim().normalize("NFC") : "";
   if (!name || [...name].length > TAG_NAME_MAX_LENGTH)
-    throw new ValidationError({ name: ["Enter a tag name of 1 to 50 characters."] });
+    throw new ValidationError({
+      name: [errorText("tagNameLength", "Enter a tag name of 1 to 50 characters.")],
+    });
   return name;
 }
-export const tagNameKey = (name: string): string => name.normalize("NFC").toLowerCase();
+export const tagNameKey = (name: string): string => foldCase(name);
 // T2 / R1: interim, pending MEP-629. Per-module catalogue capacity; no per-record cap.
 export const TAG_CATALOGUE_CAPACITY = 100;
 // T3: interim, pending MEP-629. No palette; optional RGB colour defaults to null.
 export function tagColor(value: string | null = null): string | null {
   if (value !== null && (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)))
-    throw new ValidationError({ color: ["Choose null or a #RRGGBB colour."] });
+    throw new ValidationError({
+      color: [errorText("tagColorInvalid", "Choose null or a #RRGGBB colour.")],
+    });
   return value;
 }
 // T6: interim, pending MEP-629. Set membership makes repeated additions idempotent.

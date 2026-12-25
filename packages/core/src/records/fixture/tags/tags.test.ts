@@ -292,4 +292,56 @@ describe("organization-bound fixture tags", () => {
     const tag = await member.createTag("Leads", { name: "Module writer" });
     expect(tag.createdBy).toBe("member");
   });
+
+  it("creates multiple tags atomically (all-or-nothing) and enforces Turkish-aware uniqueness", async () => {
+    const { tags } = setup();
+    const created = await tags.createTags("Leads", [
+      { name: "İstanbul", color: "#969696" },
+      { name: "Ilgaz", color: "#f17574" },
+    ]);
+    expect(created.map((t) => [t.name, t.color])).toEqual([
+      ["İstanbul", "#969696"],
+      ["Ilgaz", "#f17574"],
+    ]);
+
+    // Existing name (Turkish case-folded) rejects whole batch.
+    await expect(
+      tags.createTags("Leads", [{ name: "ValidNew" }, { name: "istanbul" }]),
+    ).rejects.toBeInstanceOf(ValidationError);
+    // Duplicate within batch rejects whole batch.
+    await expect(
+      tags.createTags("Leads", [{ name: "ValidNew" }, { name: "ILGAZ" }]),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      tags.createTags("Leads", [{ name: "Same" }, { name: "same" }]),
+    ).rejects.toBeInstanceOf(ValidationError);
+    // Overlength name rejects whole batch.
+    await expect(
+      tags.createTags("Leads", [{ name: "ValidNew" }, { name: "x".repeat(51) }]),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect((await tags.listTags("Leads")).map((t) => t.name)).toEqual(["Ilgaz", "İstanbul"]);
+
+    // Capacity overflow rejects whole batch.
+    const filler = Array.from({ length: 97 }, (_, index) => ({ name: `Fill ${index}` }));
+    await tags.createTags("Leads", filler);
+    expect(await tags.listTags("Leads")).toHaveLength(99);
+    await expect(
+      tags.createTags("Leads", [{ name: "Hundredth" }, { name: "Overflow" }]),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await tags.listTags("Leads")).toHaveLength(99);
+  });
+
+  it("counts live records carrying a tag and excludes deleted records", async () => {
+    const { records, tags } = setup();
+    const tag = await tags.createTag("Leads", { name: "Counted" });
+    expect(await tags.countTagRecords("Leads", tag.id)).toBe(0);
+    const a = await records.create("Leads", { Last_Name: "One", Company: "Co" });
+    const b = await records.create("Leads", { Last_Name: "Two", Company: "Co" });
+    await tags.addTags("Leads", a.id, [tag.id]);
+    await tags.addTags("Leads", b.id, [tag.id]);
+    expect(await tags.countTagRecords("Leads", tag.id)).toBe(2);
+    await records.delete("Leads", [a.id]);
+    expect(await tags.countTagRecords("Leads", tag.id)).toBe(1);
+    await expect(tags.countTagRecords("Leads", "missing")).rejects.toBeInstanceOf(NotFoundError);
+  });
 });

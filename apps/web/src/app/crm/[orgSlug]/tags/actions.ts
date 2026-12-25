@@ -1,18 +1,25 @@
 "use server";
 
+import { userNameMap } from "@crm/core";
+import { getAccessSnapshot } from "@crm/core/access";
 import type { Tag } from "@crm/core/records";
+import { foldCase } from "@crm/core/text";
 import { revalidatePath } from "next/cache";
+import { DEFAULT_TAG_COLOR } from "@/components/records/tags/tag-colors";
 import { requireActionPermission } from "@/lib/access/action-guard";
+import { permissionAllows } from "@/lib/access/route-permission";
 import { actionErrorState } from "@/lib/action-language";
 import { getTagService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { noteSettings } from "@/server/audit-log/record";
 
+const TAG_CATALOGUE_CAPACITY = 100;
+
 export type RecordTagResult =
   | { status: "success"; tags: readonly Tag[]; catalogue: readonly Tag[] }
   | { status: "error"; message: string; fieldErrors?: Record<string, string[]> };
 
-const nameKey = (name: string) => name.trim().normalize("NFC").toLowerCase();
+const nameKey = (name: string) => foldCase(name.trim());
 
 export async function readRecordTagsAction(
   orgSlug: string,
@@ -117,8 +124,14 @@ export async function readSelectionTagsAction(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export type CatalogueTag = Tag & { modifiedByName?: string };
+
 export type TagCatalogueResult =
-  | { status: "success"; tags: readonly Tag[]; capacity: number; canManage: boolean }
+  | { status: "success"; tags: readonly CatalogueTag[]; capacity: number; canManage: boolean }
+  | { status: "error"; message: string; fieldErrors?: Record<string, string[]> };
+
+export type TagCountResult =
+  | { status: "success"; count: number }
   | { status: "error"; message: string; fieldErrors?: Record<string, string[]> };
 
 export async function readTagCatalogueAction(
@@ -128,15 +141,37 @@ export async function readTagCatalogueAction(
   const ctx = await requireOrgContext(orgSlug);
   try {
     await requireActionPermission(ctx, { module, action: "view" });
-    const tags = await getTagService(ctx).listTags(module);
-    // ADR 0007 T2/T7: all four supported modules are writable for authenticated
-    // members in the current adapter; no administrator-only grant is inferred.
+    const [tags, snapshot] = await Promise.all([
+      getTagService(ctx).listTags(module),
+      getAccessSnapshot(ctx),
+    ]);
+    const names = tags.length ? await userNameMap(ctx) : new Map<string, string>();
     return {
       status: "success",
-      tags,
-      capacity: 100,
-      canManage: ["Leads", "Contacts", "Accounts", "Deals", "Cases", "Solutions"].includes(module),
+      tags: tags.map((tag) => ({
+        ...tag,
+        modifiedByName: names.get(tag.modifiedBy) ?? tag.modifiedBy,
+      })),
+      capacity: TAG_CATALOGUE_CAPACITY,
+      canManage: permissionAllows(snapshot, { configure: "$module" }, { params: { module } }),
     };
+  } catch (error) {
+    const state = await actionErrorState(error);
+    if (state.status !== "error") throw error;
+    return state;
+  }
+}
+
+export async function countTagRecordsAction(
+  orgSlug: string,
+  module: string,
+  tagId: string,
+): Promise<TagCountResult> {
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await requireActionPermission(ctx, { module, action: "view" });
+    const count = await getTagService(ctx).countTagRecords(module, tagId);
+    return { status: "success", count };
   } catch (error) {
     const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
@@ -149,29 +184,72 @@ export async function mutateTagCatalogueAction(
   module: string,
   mutation:
     | { kind: "create"; name: string }
+    | { kind: "createMany"; names: readonly string[] }
     | { kind: "rename"; id: string; name: string }
+    | { kind: "recolor"; id: string; color: string | null }
     | { kind: "delete"; id: string },
 ): Promise<TagCatalogueResult> {
   const ctx = await requireOrgContext(orgSlug);
   try {
     await requireActionPermission(ctx, { configure: "$module" }, { params: { module } });
     const service = getTagService(ctx);
-    // A deleted tag is named from the catalogue as it was.
-    const before = mutation.kind === "delete" ? await service.listTags(module) : [];
-    if (mutation.kind === "create") await service.createTag(module, { name: mutation.name });
-    else if (mutation.kind === "rename")
-      await service.renameTag(module, mutation.id, mutation.name);
-    else await service.deleteTag(module, mutation.id);
-    await noteSettings(ctx, {
-      area: "tags",
-      action: ({ create: "created", rename: "updated", delete: "deleted" } as const)[mutation.kind],
-      module,
-      targetId: mutation.kind === "create" ? null : mutation.id,
-      targetName:
-        mutation.kind === "delete"
-          ? before.find((tag) => tag.id === mutation.id)?.name
-          : mutation.name,
-    });
+    if (mutation.kind === "createMany") {
+      const created = await service.createTags(
+        module,
+        mutation.names.map((name) => ({ name, color: DEFAULT_TAG_COLOR })),
+      );
+      await noteSettings(
+        ctx,
+        ...created.map((tag) => ({
+          area: "tags" as const,
+          action: "created" as const,
+          module,
+          targetId: tag.id,
+          targetName: tag.name,
+        })),
+      );
+    } else if (mutation.kind === "create") {
+      const created = await service.createTag(module, {
+        name: mutation.name,
+        color: DEFAULT_TAG_COLOR,
+      });
+      await noteSettings(ctx, {
+        area: "tags",
+        action: "created",
+        module,
+        targetId: created.id,
+        targetName: created.name,
+      });
+    } else if (mutation.kind === "rename") {
+      const updated = await service.renameTag(module, mutation.id, mutation.name);
+      await noteSettings(ctx, {
+        area: "tags",
+        action: "updated",
+        module,
+        targetId: updated.id,
+        targetName: updated.name,
+      });
+    } else if (mutation.kind === "recolor") {
+      const updated = await service.recolorTag(module, mutation.id, mutation.color);
+      await noteSettings(ctx, {
+        area: "tags",
+        action: "updated",
+        module,
+        targetId: updated.id,
+        targetName: updated.name,
+      });
+    } else {
+      // A deleted tag is named from the catalogue as it was.
+      const before = await service.listTags(module);
+      await service.deleteTag(module, mutation.id);
+      await noteSettings(ctx, {
+        area: "tags",
+        action: "deleted",
+        module,
+        targetId: mutation.id,
+        targetName: before.find((tag) => tag.id === mutation.id)?.name,
+      });
+    }
     revalidatePath(`/crm/${orgSlug}/tab/${module}`, "layout");
     return await readTagCatalogueAction(orgSlug, module);
   } catch (error) {

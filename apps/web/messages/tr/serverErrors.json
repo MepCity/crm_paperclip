@@ -984,6 +984,13 @@
     "rejectReasonClosed": "Nedenlerden biri bu arada kapatıldı. Kaydı yeniden açın.",
     "trustedDomainRefused": "\"{host}\" güvenilir alanlar arasında değil. Bir yönetici onu Ayarlar > Güvenilir Alan sayfasında ekleyebilir.",
     "mergeClosedDeal": "Yalnız açık satış fırsatları birleştirilebilir.",
-    "mergeFixedField": "Bu değer her zaman ana kayıttan alınır."
+    "mergeFixedField": "Bu değer her zaman ana kayıttan alınır.",
+    "tagNameLength": "Etiket adı 1 ile 50 karakter arasında olmalıdır.",
+    "tagColorInvalid": "Renk yok veya #RRGGBB biçiminde geçerli bir renk seçin.",
+    "tagAlreadyExists": "“{name}” etiketi bu modülde zaten var.",
+    "tagDuplicateInBatch": "Yinelenen etiket adı: {name}.",
+    "tagCatalogueFull": "Modül başına en fazla {capacity} etiket eklenebilir.",
+    "tagCatalogueLimit": "Modül başına en fazla {capacity} etiket ekleyebilirsiniz. Kalan hak: {remaining}.",
+    "tagNotFound": "Etiket bulunamadı."
   }
 }

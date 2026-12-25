@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NotFoundError, ValidationError } from "../../../errors";
+import { errorText, NotFoundError, ValidationError } from "../../../errors";
 import type { OrgContext } from "../../../tenancy/types";
 import type { RecordData } from "../../contract";
 import type { Tag, TagService } from "../../tags";
@@ -22,6 +22,14 @@ interface Dependencies {
   atomic: <T>(module: string, write: () => T) => T | Promise<T>;
 }
 
+export interface FixtureTagService extends TagService {
+  countTagRecords(
+    module: string,
+    tagId: string,
+    isVisible?: (record: RecordData) => boolean,
+  ): Promise<number>;
+}
+
 export function recordTags(store: FixtureModuleStore, id: string): Tag[] {
   return [...(store.tagLinks?.get(id) ?? [])]
     .map((tagId) => store.tags?.get(tagId))
@@ -33,11 +41,11 @@ export function projectTags(store: FixtureModuleStore, record: RecordData): Reco
   if (!tags.length && record.fields.Tag === null) return record;
   return { ...record, fields: { ...record.fields, Tag: tags.length ? tags : null } };
 }
-export function fixtureTagService(deps: Dependencies): TagService {
+export function fixtureTagService(deps: Dependencies): FixtureTagService {
   const { ctx, now, moduleStore, assertModule, assertRecord, atomic } = deps;
   const getTag = (module: string, id: string): Tag => {
     const tag = moduleStore(module).tags?.get(id);
-    if (!tag) throw new NotFoundError("Tag not found.");
+    if (!tag) throw new NotFoundError(errorText("tagNotFound", "Tag not found."));
     return tag;
   };
   const validateName = (module: string, name: string, id?: string): string => {
@@ -47,7 +55,13 @@ export function fixtureTagService(deps: Dependencies): TagService {
         (tag) => tag.id !== id && tagNameKey(tag.name) === tagNameKey(normalized),
       )
     )
-      throw new ValidationError({ name: ["A tag with this name already exists."] });
+      throw new ValidationError({
+        name: [
+          errorText("tagAlreadyExists", "A tag with this name already exists: {name}.", {
+            name: normalized,
+          }),
+        ],
+      });
     return normalized;
   };
   const edit = (module: string, id: string, values: Partial<Pick<Tag, "name" | "color">>) => {
@@ -98,7 +112,13 @@ export function fixtureTagService(deps: Dependencies): TagService {
         const store = moduleStore(module);
         if ((store.tags?.size ?? 0) >= TAG_CATALOGUE_CAPACITY)
           throw new ValidationError(
-            { tags: ["The module tag catalogue is full."] },
+            {
+              tags: [
+                errorText("tagCatalogueFull", "The module tag catalogue is full.", {
+                  capacity: TAG_CATALOGUE_CAPACITY,
+                }),
+              ],
+            },
             undefined,
             "limit",
           );
@@ -115,6 +135,76 @@ export function fixtureTagService(deps: Dependencies): TagService {
         };
         store.tags = new Map(store.tags).set(tag.id, tag);
         return structuredClone(tag);
+      });
+    },
+    async createTags(module, inputs) {
+      await assertModule(module, true);
+      return atomic(module, () => {
+        if (!inputs.length)
+          throw new ValidationError({
+            name: [errorText("tagNameLength", "Enter a tag name of 1 to 50 characters.")],
+          });
+        const store = moduleStore(module);
+        const existing = new Set(
+          [...(store.tags?.values() ?? [])].map((tag) => tagNameKey(tag.name)),
+        );
+        const seen = new Set<string>();
+        const prepared: { name: string; color: string | null }[] = [];
+        for (const input of inputs) {
+          const name = tagName(input.name);
+          const key = tagNameKey(name);
+          if (seen.has(key))
+            throw new ValidationError({
+              name: [errorText("tagDuplicateInBatch", "Duplicate tag name: {name}.", { name })],
+            });
+          if (existing.has(key))
+            throw new ValidationError({
+              name: [
+                errorText("tagAlreadyExists", "A tag with this name already exists: {name}.", {
+                  name,
+                }),
+              ],
+            });
+          seen.add(key);
+          prepared.push({ name, color: tagColor(input.color) });
+        }
+        const currentCount = store.tags?.size ?? 0;
+        if (currentCount + prepared.length > TAG_CATALOGUE_CAPACITY)
+          throw new ValidationError(
+            {
+              tags: [
+                errorText(
+                  "tagCatalogueLimit",
+                  "You can have at most {capacity} tags per module. {remaining} remaining.",
+                  {
+                    capacity: TAG_CATALOGUE_CAPACITY,
+                    remaining: Math.max(0, TAG_CATALOGUE_CAPACITY - currentCount),
+                  },
+                ),
+              ],
+            },
+            undefined,
+            "limit",
+          );
+        const stamp = now().toISOString();
+        const nextTags = new Map(store.tags);
+        const created: Tag[] = [];
+        for (const item of prepared) {
+          const tag: Tag = {
+            id: randomUUID(),
+            module,
+            name: item.name,
+            color: item.color,
+            createdBy: ctx.userId,
+            createdAt: stamp,
+            modifiedBy: ctx.userId,
+            modifiedAt: stamp,
+          };
+          nextTags.set(tag.id, tag);
+          created.push(tag);
+        }
+        store.tags = nextTags;
+        return structuredClone(created);
       });
     },
     async renameTag(module, id, name) {
@@ -155,6 +245,20 @@ export function fixtureTagService(deps: Dependencies): TagService {
       await assertModule(module);
       assertRecord(module, recordId);
       return structuredClone(recordTags(moduleStore(module), recordId));
+    },
+    async countTagRecords(module, id, isVisible) {
+      await assertModule(module);
+      getTag(module, id);
+      const store = moduleStore(module);
+      let count = 0;
+      for (const [recordId, tagIds] of store.tagLinks ?? []) {
+        if (!tagIds.has(id)) continue;
+        const record = store.records.get(recordId);
+        if (!record) continue;
+        if (isVisible && !isVisible(record)) continue;
+        count += 1;
+      }
+      return count;
     },
   };
 }

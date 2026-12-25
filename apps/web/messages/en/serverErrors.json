@@ -984,6 +984,13 @@
     "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again.",
     "trustedDomainRefused": "\"{host}\" is not a trusted domain. An administrator can add it in Settings > Trusted Domain.",
     "mergeClosedDeal": "Only open deals can be merged.",
-    "mergeFixedField": "This value always comes from the master record."
+    "mergeFixedField": "This value always comes from the master record.",
+    "tagNameLength": "Enter a tag name of 1 to 50 characters.",
+    "tagColorInvalid": "Choose null or a #RRGGBB colour.",
+    "tagAlreadyExists": "A tag with this name already exists: {name}.",
+    "tagDuplicateInBatch": "Duplicate tag name: {name}.",
+    "tagCatalogueFull": "The module tag catalogue is full (maximum {capacity}).",
+    "tagCatalogueLimit": "You can have at most {capacity} tags per module. {remaining} remaining.",
+    "tagNotFound": "Tag not found."
   }
 }

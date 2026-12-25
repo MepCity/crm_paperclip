@@ -1032,12 +1032,14 @@ const FIXTURE_SERVICE_SHAPE = {
   tags: [
     "listTags",
     "createTag",
+    "createTags",
     "renameTag",
     "recolorTag",
     "deleteTag",
     "addTags",
     "removeTags",
     "listRecordTags",
+    "countTagRecords",
   ],
   links: ["list", "add", "remove", "connections", "connect", "disconnect"],
   recycleBin: ["list", "restore", "purge", "empty"],
@@ -5343,6 +5345,10 @@ export function createFixtureRecordService(
     // Tagging a record is a record write (ADR 0017 §7.3): invisible → 404, read-only → 403.
     tags: {
       ...tags,
+      async createTags(module, inputs) {
+        assertWebformCanMutate();
+        return tags.createTags(module, inputs);
+      },
       async addTags(module, recordId, ids) {
         assertWebformCanMutate();
         recordFor(module, recordId);
@@ -5363,6 +5369,23 @@ export function createFixtureRecordService(
         await assertRecordLevel(module, [recordId], "read");
         if ((await accessFor())?.hiddenFields(module).has("Tag")) return [];
         return tags.listRecordTags(module, recordId);
+      },
+      async countTagRecords(module, tagId) {
+        assertWebformCanRead();
+        const acc = await accessFor();
+        if (acc && !acc.canView(module)) throw new ForbiddenError(undefined, "permission_denied");
+        if (acc?.hiddenFields(module).has("Tag")) {
+          // Confirm the module and tag exist before reporting zero for a hidden field.
+          await tags.countTagRecords(module, tagId, () => false);
+          return 0;
+        }
+        return tags.countTagRecords(module, tagId, (record) => {
+          if (acc && !acc.visible(module, record.fields)) return false;
+          if (module === "Notes" && !noteParentVisible(record.fields)) return false;
+          if (module === "Attachments" && record.fields.$state !== "ready") return false;
+          if (options?.canReadRecord?.(module, record.id) === false) return false;
+          return true;
+        });
       },
     },
     links: {
