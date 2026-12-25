@@ -104,7 +104,7 @@ export function JoinedReportDialog({
         <span className="shrink-0 font-semibold">{label}</span>
         {choosing ? (
           <select
-            className={`${controlClass} min-w-0 flex-1`}
+            className={`${controlClass} min-w-32 flex-1`}
             aria-label={label}
             disabled={loading || busy}
             value={selected}
@@ -124,7 +124,7 @@ export function JoinedReportDialog({
           </select>
         ) : (
           <>
-            <span className="min-w-0 flex-1 break-words">{nameOf(row)}</span>
+            <span className="min-w-32 flex-1 break-words">{nameOf(row)}</span>
             {parts && (
               <Button
                 variant="ghost"
