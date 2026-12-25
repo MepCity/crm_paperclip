@@ -126,6 +126,19 @@ describe("assignment thresholds", () => {
     ]);
   });
 
+  it("reads the days of its exemption in the organization's zone, whoever gives", async () => {
+    // Still 10 March in Istanbul, already the 11th in Tokyo.
+    const { ctx, options, thresholds, records } = setup("2026-03-10T20:00:00Z");
+    await thresholds.save(threshold({ exemption: when("Created_Time", "equal", "2026-03-10") }));
+    const far = { ...ctx, timeZone: "Asia/Tokyo", orgTimeZone: calendar.timeZone };
+    await createFixtureRecordService(far, { system: true, ...options }).create("Leads", {
+      ...{ Last_Name: "A", Company: "C", Owner: "ann" },
+    });
+    expect(await records.assignmentPermit("Leads", "ann", calendar)).toMatchObject({
+      assigned: 0,
+    });
+  });
+
   it("counts what people already got when the threshold is made", async () => {
     const { clock, thresholds, give, records } = setup("2026-03-09T08:00:00Z");
     await records.create("Leads", { Last_Name: "Old", Company: "C", Owner: "ann" });

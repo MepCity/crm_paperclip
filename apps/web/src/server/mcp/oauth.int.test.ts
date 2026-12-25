@@ -6,6 +6,7 @@ import {
   createTestOrganization,
   resetAuthThrottleForTests,
 } from "@crm/core/testing";
+import { Pool } from "pg";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resource/mcp/[orgSlug]/[server]/route";
 import { answerAuthorization, readAuthorization } from "./authorize";
@@ -170,6 +171,48 @@ describe("the way from the consent to an answer", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       ...{ error: "access_denied", state: "a b", iss: appOrigin() },
     });
+  });
+
+  it("stores a bounded number of connections for one person and keeps nobody else out", async () => {
+    resetAuthThrottleForTests();
+    const other = await addAccessTestMember(ctx, { profile: "administrator" });
+    const errorOf = async (headers: Headers) => {
+      const answer = await read({}, headers);
+      if ("problem" in answer) throw new Error(answer.problem);
+      return new URL(await answerAuthorization(answer, true)).searchParams.get("error");
+    };
+    const errors: (string | null)[] = [];
+    for (let made = 0; made <= MCP_LIMITS.consent; made++)
+      errors.push(await errorOf(org.admin.headers));
+    expect(errors.slice(0, -1).every((error) => error === null)).toBe(true);
+    expect(errors.at(-1)).toBe("temporarily_unavailable");
+    expect(await errorOf(other.headers)).toBeNull();
+    resetAuthThrottleForTests();
+  });
+
+  it("stores nothing for strangers whose address nobody knows, and lets others through", async () => {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+    const stored = async () => {
+      const count = (table: string) =>
+        `(SELECT count(*) FROM ${table} WHERE organization_id = $1) AS ${table}`;
+      const text = `SELECT ${count("mcp_grants")}, ${count("mcp_tokens")}`;
+      return (await pool.query(text, [ctx.orgId])).rows[0];
+    };
+    const before = await stored();
+    for (let made = 0; made <= MCP_LIMITS.register; made++)
+      expect((await introduce({ client_name: "x", redirect_uris: [REDIRECT] })).status).toBe(201);
+    const unknown = `crmrefresh_${ctx.orgId.replaceAll("-", "")}_${"x".repeat(43)}`;
+    for (let sent = 0; sent <= MCP_LIMITS.token; sent++)
+      await token(
+        form({ grant_type: "refresh_token", refresh_token: unknown, client_id: clientId }),
+      );
+    await revoke(form({ token: unknown, client_id: clientId }));
+    expect(await stored()).toEqual(before);
+    await pool.end();
+    const { url, verifier } = await agree(true);
+    const code = url.searchParams.get("code") ?? "";
+    const common = { client_id: clientId, redirect_uri: REDIRECT, code, code_verifier: verifier };
+    expect((await token(form({ grant_type: "authorization_code", ...common }))).status).toBe(200);
   });
 
   it("opens the server until the client gives the token back", async () => {

@@ -491,7 +491,7 @@ are forbidden and these outcomes have not been observed:
   two-decimal rounding for currency and numeric amount fields.
 - Reopening a closed deal without additional validation.
 - Initial history creation and appending only when the stage actually changes.
-- History calendar-day differences use UTC dates, independent of elapsed hours.
+- History calendar-day differences use the dates of the organization's zone, independent of elapsed hours.
 
 DealHistory is a read-only module with the twelve exported fields. All public
 mutation methods reject it with ForbiddenError. Creating a deal adds its first

@@ -3,11 +3,13 @@ import { currentChannels } from "../access/channel";
 import { getAccessSnapshot, keptRecords } from "../access/context";
 import { closedTeamModules } from "../access/evaluate";
 import { mayHearOf } from "../access/team-people";
+import { zoneOf } from "../automation/database";
 import { outgoingFields } from "../compliance/limits";
 import {
   ConflictError,
   errorText,
   ForbiddenError,
+  isAppError,
   NotFoundError,
   RecordLockedForApprovalError,
   ValidationError,
@@ -18,12 +20,14 @@ import {
   type NotificationService,
 } from "../notifications";
 import { decodeCursor, encodeCursor } from "../notifications/service";
+import { createRecordAccessChecker, moduleViewAllowed } from "../records/access-policy";
 import type {
   ModuleMetadataReader,
   ModuleReadProjection,
   RecordService,
 } from "../records/contract";
 import { derivedId } from "../records/derived-id";
+import { concealed } from "../records/fixture/unseen-errors";
 import {
   type RecordMoves,
   type RecordSet,
@@ -333,6 +337,9 @@ export class ApprovalService {
   ): Promise<void> {
     const processes = await this.processes.activeProcesses(tx, ctx.orgId);
     const actionIds = events.flatMap((event) => submissionId(event) ?? []);
+    // What a process holds for is the same whoever saves, so its days are the organization's.
+    const timeZone =
+      ctx.orgTimeZone ?? (processes.length ? await zoneOf(tx, ctx.orgId) : undefined);
     const handled = new Set(
       rowsOf(
         await tx.execute(
@@ -374,7 +381,7 @@ export class ApprovalService {
           !decided.includes(candidate.id) &&
           (candidate.trigger === "create_or_edit" ||
             (candidate.trigger === "create") === (event.kind === "create")) &&
-          matchesCondition(event.record.fields, candidate.criteria, ctx.timeZone),
+          matchesCondition(event.record.fields, candidate.criteria, timeZone),
       );
       if (process) open.set(key, await this.submit(tx, ctx, process, event));
     }
@@ -671,12 +678,27 @@ export class ApprovalService {
     } catch (error) {
       // A record deleted while its request was open leaves nothing to update.
       if (error instanceof NotFoundError) return;
+      // The system wrote, but a person reads the refusal: it names no field hidden from them.
+      const snapshot = await getAccessSnapshot(ctx);
+      const hidden = createRecordAccessChecker(snapshot).absentFields(request.module);
+      // An approver may be asked about a record of a module their profile does not open.
+      const opens = moduleViewAllowed(snapshot, request.module);
+      const shown = concealed(error, (name) => opens && !hidden.has(name));
+      if (!isAppError(shown) || shown.code !== "validation") throw shown;
       // Say what is wrong instead of blaming the decision: only the process can be corrected.
-      if (error instanceof ValidationError)
-        throw new ConflictError(
-          `The field update of this process no longer fits the record (${Object.keys(error.fieldErrors).join(", ")}). Ask an administrator to correct the process.`,
-        );
-      throw error;
+      const fields = Object.keys((shown as ValidationError).fieldErrors).join(", ");
+      throw new ConflictError(
+        fields
+          ? errorText(
+              "approvalUpdateRefused",
+              `The field update of this process no longer fits the record (${fields}). Ask an administrator to correct the process.`,
+              { fields },
+            )
+          : errorText(
+              "approvalUpdateUnseen",
+              "The field update of this process no longer fits the record. Ask an administrator to correct the process.",
+            ),
+      );
     }
   }
 

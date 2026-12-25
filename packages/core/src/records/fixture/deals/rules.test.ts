@@ -210,7 +210,7 @@ describe("Deals stage rules", () => {
       (await service.update("Deals", deal.id, { Stage: "Closed Lost" })).fields.Reason_For_Loss__s,
     ).toBeNull();
   });
-  it("snapshots transitions, uses UTC calendar days, skips unchanged stages and cascades deletion", async () => {
+  it("snapshots transitions, uses the organization's calendar days, skips unchanged stages and cascades deletion", async () => {
     const { service, create, history, advance } = setup();
     const deal = await create({ Amount: 1000 });
     expect((await history(deal.id)).records).toHaveLength(1);
@@ -240,7 +240,8 @@ describe("Deals stage rules", () => {
       Probability: 10,
       Expected_Revenue: 100,
       Moved_To__s: "Needs Analysis",
-      Stage_Duration_Calendar_Days: 1,
+      // Another day by UTC, but the same one in the default zone of an organization.
+      Stage_Duration_Calendar_Days: 0,
     });
     advance("2026-01-17T12:00:00Z");
     const same = await service.update("Deals", deal.id, {

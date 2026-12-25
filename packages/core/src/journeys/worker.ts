@@ -20,7 +20,12 @@ import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
 import { isOptedOut, isRestricted } from "../records/restrictions";
 import type { WriteOrigin } from "../records/write-observer";
-import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
+import {
+  getOrganizationTimeZone,
+  organizationSystemContext,
+  systemOrgContext,
+  withOrg,
+} from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { instantOfWallTime } from "../time-zone";
 import { computeDueAt } from "./delays";
@@ -1352,14 +1357,17 @@ export function createJourneyTransitionHandler(deps: JourneysWorkerDeps) {
       }
       await c.checkpoint();
       try {
-        const result = await executeJourneyTransition(systemOrgContext(c.organizationId), {
-          instanceId,
-          transitionId,
-          eventId,
-          generation: gen,
-          jobFence: c.fence,
-          deps,
-        });
+        const result = await executeJourneyTransition(
+          await organizationSystemContext(c.organizationId),
+          {
+            instanceId,
+            transitionId,
+            eventId,
+            generation: gen,
+            jobFence: c.fence,
+            deps,
+          },
+        );
         if (result.status === "aborted" && result.reason === "fence_lease_lost") {
           throw new JobExecutionError({ code: "lease_expired", retryable: true });
         }
@@ -1421,15 +1429,18 @@ export function createJourneyActionHandler(deps: JourneysWorkerDeps) {
       const gen = Number(journeyGeneration);
       await c.checkpoint();
       try {
-        const result = await executeJourneyDueAction(systemOrgContext(c.organizationId), {
-          dueActionId,
-          instanceId,
-          stateId,
-          actionId,
-          generation: gen,
-          jobFence: c.fence,
-          deps,
-        });
+        const result = await executeJourneyDueAction(
+          await organizationSystemContext(c.organizationId),
+          {
+            dueActionId,
+            instanceId,
+            stateId,
+            actionId,
+            generation: gen,
+            jobFence: c.fence,
+            deps,
+          },
+        );
         if (result.status === "aborted" && result.reason === "fence_lease_lost") {
           throw new JobExecutionError({ code: "lease_expired", retryable: true });
         }
@@ -1450,7 +1461,7 @@ export function createJourneySweepHandler(deps?: JourneysWorkerDeps) {
     },
     async run(c: JourneyHandlerContext): Promise<void> {
       await c.checkpoint();
-      const ctx = systemOrgContext(c.organizationId);
+      const ctx = await organizationSystemContext(c.organizationId);
       await sweepDueJourneyActions(ctx, { deps, jobFence: c.fence });
     },
   };

@@ -15,6 +15,7 @@ import {
   redirectTarget,
   serverAudiences,
 } from "@crm/core/mcp";
+import { consentLimit } from "@crm/core/mcp/limits";
 import { appOrigin } from "./endpoint";
 
 /** What the consent page asks a person, once everything a client sent has been checked. */
@@ -114,6 +115,8 @@ export async function answerAuthorization(
   agreed: boolean,
 ): Promise<string> {
   if (!agreed) return answerAddress(redirectUri, state, { error: "access_denied" });
+  if (consentLimit(ctx))
+    return answerAddress(redirectUri, state, { error: "temporarily_unavailable" });
   const code = await grantCode(ctx, {
     server: server.name,
     client,

@@ -1196,7 +1196,11 @@ export function createFixtureRecordService(
     };
   };
   const bookingPreferences = () => state.booking.get("preferences") ?? DEFAULT_BOOKING_PREFERENCES;
-  const readSettings = () => ({ preferences: bookingPreferences(), timeZone });
+  const readSettings = () => ({
+    preferences: bookingPreferences(),
+    timeZone,
+    orgTimeZone,
+  });
   const territories = territoryEngine(
     state,
     (module) => bundleFor(module).metadata.fields,
@@ -2296,11 +2300,12 @@ export function createFixtureRecordService(
       return moduleNamesOf(state.made);
     },
     timeZone,
+    orgTimeZone,
     now: clock,
     taxes: taxList,
     cpq: () => ({
       rules: state.cpqRules,
-      runtime: { userId: ctx.userId, now: clock(), timeZone, fiscalYear },
+      runtime: { userId: ctx.userId, now: clock(), timeZone: orgTimeZone, fiscalYear },
       fields: (module) => bundleFor(module).metadata.fields,
     }),
     amountDecimals: () => currenciesOf(state.currencies).home.decimalPlaces,
@@ -3346,7 +3351,7 @@ export function createFixtureRecordService(
       fieldsOf: (module) =>
         new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field])),
       read: (module, record) => resolveRead(module, record, now, false),
-      runtime: { userId: ctx.userId, now, timeZone },
+      runtime: { userId: ctx.userId, now, timeZone: orgTimeZone },
     });
     state.blueprintRecords = records;
     return events;
@@ -3581,7 +3586,7 @@ export function createFixtureRecordService(
         tallies: state.tallies,
         mechanism: operation.mechanism,
         now: clock(),
-        calendar: { timeZone, weekStartsOn: DEFAULT_WEEK_START, fiscalYear },
+        calendar: { timeZone: orgTimeZone, weekStartsOn: DEFAULT_WEEK_START, fiscalYear },
       });
       return result;
     } catch (error) {
@@ -3657,7 +3662,8 @@ export function createFixtureRecordService(
     managed: (module) => bundleFor(module).managedFields,
     record: recordFor,
     read: (module, record, now) => resolveRead(module, record, now, false),
-    runtime: (now) => ({ userId: ctx.userId, now, timeZone, fiscalYear }),
+    // A lock holds for everybody, so its days are those of the organization.
+    runtime: (now) => ({ userId: ctx.userId, now, timeZone: orgTimeZone, fiscalYear }),
     access: accessFor,
     loaded: () => reader,
     assertLevel: (module, id, operation) => assertRecordLevel(module, [id], operation),
@@ -4601,7 +4607,9 @@ export function createFixtureRecordService(
         const stamp = clock().toISOString();
         const created = lead.fields.Created_Time;
         const conversionDays =
-          typeof created === "string" ? Math.max(0, calendarDays(created, stamp)) : null;
+          typeof created === "string"
+            ? Math.max(0, calendarDays(created, stamp, orgTimeZone))
+            : null;
         const refs: Record<string, FieldValue> = {};
         const ids: Record<string, string | null> = {};
         let account: FieldValue | undefined;

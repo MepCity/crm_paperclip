@@ -67,7 +67,9 @@ test.describe("Portals Setup Member Screens (ADR 0019a §6)", () => {
     await nameInput.fill("MepCity Customer Portal");
 
     const slugInput = page.locator('[data-testid="portal-slug-input"]');
-    await slugInput.fill("mepcity-portal");
+    // One address belongs to one portal of the whole installation.
+    const portalSlug = `portal-${org.slug}`;
+    await slugInput.fill(portalSlug);
 
     const savePortalBtn = page.locator(
       '[data-testid="save-portal-button"], [data-testid="portal-config-submit"]',
@@ -78,7 +80,7 @@ test.describe("Portals Setup Member Screens (ADR 0019a §6)", () => {
     const setupScreen = page.locator('[data-testid="portal-setup-screen"]');
     await expect(setupScreen).toBeVisible();
     await expect(page.getByText("MepCity Customer Portal")).toBeVisible();
-    await expect(page.getByText("/portal/mepcity-portal")).toBeVisible();
+    await expect(page.getByText(`/portal/${portalSlug}`)).toBeVisible();
 
     // Tabs exist
     await expect(page.locator('[data-testid="tab-user-types"]')).toBeVisible();

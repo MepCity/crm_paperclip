@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { recordSettingChanges } from "../audit-log/record-settings";
 import { ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { SortSpec } from "./contract";
@@ -86,15 +87,26 @@ export const viewUserStates: ViewUserStateRepository = {
         lockedReady: row.view_id === ALL_VIEWS ? lockedReady : [],
       }));
     }),
-  lockReady: (ctx, module, viewId, locked) =>
+  lockReady: (ctx, module, view, locked) =>
     withOrg(ctx, async (tx) => {
-      await tx.execute(
+      const { rowCount } = await tx.execute(
         locked
           ? sql`INSERT INTO locked_ready_views (organization_id, module, view_id)
-              VALUES (${ctx.orgId}, ${module}, ${viewId}) ON CONFLICT DO NOTHING`
+              VALUES (${ctx.orgId}, ${module}, ${view.id}) ON CONFLICT DO NOTHING`
           : sql`DELETE FROM locked_ready_views WHERE organization_id = ${ctx.orgId}
-              AND module = ${module} AND view_id = ${viewId}`,
+              AND module = ${module} AND view_id = ${view.id}`,
       );
+      // Locked twice is locked once.
+      if (!rowCount) return;
+      await recordSettingChanges(ctx, [
+        {
+          area: "list_views",
+          action: locked ? "locked" : "unlocked",
+          module,
+          targetId: view.id,
+          targetName: view.name,
+        },
+      ]);
     }),
   change: (ctx, module, viewId, change) =>
     withOrg(ctx, async (tx) => {

@@ -193,6 +193,8 @@
     "foreignLineTax": "{tax} bu ürünün vergilerinden biri değil.",
     "requiredField": "Bu alan zorunludur.",
     "unseenFieldMissing": "Görme yetkiniz olmayan zorunlu bir alan boş. CRM'i yöneten birinden yardım isteyin.",
+    "approvalUpdateRefused": "Bu sürecin alan güncellemesi artık kayda uymuyor ({fields}). Bir yöneticiden süreci düzeltmesini isteyin.",
+    "approvalUpdateUnseen": "Bu sürecin alan güncellemesi artık kayda uymuyor. Bir yöneticiden süreci düzeltmesini isteyin.",
     "unseenFieldRefused": "Görme yetkiniz olmayan bir alan buna izin vermiyor. CRM'i yöneten birinden yardım isteyin.",
     "taxLimit": "En fazla {max} vergi tanımlayabilirsiniz.",
     "taxName": "En fazla {max} karakterlik bir ad girin.",

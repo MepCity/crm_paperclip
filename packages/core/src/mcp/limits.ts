@@ -12,6 +12,8 @@ export const MCP_LIMITS = {
   authorize: 60,
   /** An office behind one address may have many people whose clients refresh together. */
   token: 300,
+  /** Consents of one person in an organization: each stores a connection that may never be used. */
+  consent: 30,
   /** Refreshes of one connection: a used token stays stored until it runs out. */
   connection: 60,
   /** Requests of one person to the servers of an organization, by all of their clients. */
@@ -36,6 +38,12 @@ export function visitLimit(
 /** The same for new tokens of a connection, wherever its client asks from. */
 export const connectionLimit = (grantId: string, now?: number) =>
   hitWithin(`mcp-connection:${grantId}`, MCP_LIMITS.connection, MINUTE_MS, now);
+
+/** The same for connections a person agrees to. It is theirs alone, so it keeps nobody else out. */
+export const consentLimit = (
+  { orgId, userId }: Pick<OrgContext, "orgId" | "userId">,
+  now?: number,
+) => hitWithin(`mcp-consent:${orgId}:${userId}`, MCP_LIMITS.consent, MINUTE_MS, now);
 
 /** The same for a request with a valid token. */
 export const callLimit = ({ orgId, userId }: Pick<OrgContext, "orgId" | "userId">, now?: number) =>

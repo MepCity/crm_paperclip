@@ -7,15 +7,16 @@ import { readyStore } from "../fixture/open-store";
 import type { PriceRuleInput } from "./model";
 import { CpqService } from "./service";
 
-const setup = (orgId: string = randomUUID()) => {
+const setup = (orgId: string = randomUUID(), zones = {}, now?: () => Date) => {
   const context = {
     orgId,
     orgSlug: "price-rules",
     orgName: "Synthetic organization",
     userId: "test-user",
     role: "admin" as const,
+    ...zones,
   };
-  const records = createFixtureRecordService(context);
+  const records = createFixtureRecordService(context, now ? { now } : {});
   const rules = new CpqService(context, "price");
   const product = async (Unit_Price: number | null, more = {}) => {
     const { id } = await records.create("Products", {
@@ -100,6 +101,29 @@ describe("price rules on product lines", () => {
     expect(rowsOf(await quote([line(one, { List_Price: 7 })]))).toMatchObject([{ List_Price: 7 }]);
     await expect(rules.reorder([c.rule.id])).rejects.toMatchObject({ name: "ConflictError" });
   });
+
+  it.each([
+    // Shortly after midnight in Istanbul, while the day before goes on by UTC.
+    ["Europe/Istanbul", "America/Los_Angeles", "2026-10-01T21:30:00Z", "2026-10-02"],
+    ["America/Los_Angeles", "Europe/Istanbul", "2026-10-02T06:30:00Z", "2026-10-01"],
+    // The night the clocks go forward.
+    ["Pacific/Auckland", "Europe/Istanbul", "2026-09-26T12:30:00Z", "2026-09-27"],
+  ])(
+    "reads the days of a product in %s, whoever saves",
+    async (orgTimeZone, timeZone, now, day) => {
+      const zones = { orgTimeZone, timeZone };
+      const { rules, product, quote } = setup(undefined, zones, () => new Date(now));
+      const one = await product(100);
+      const made = (value: string) => when("Product:Created_Time", "equal", value);
+      const price = async () =>
+        rowsOf(await quote([line(one, { List_Price: 100 })]))[0]?.List_Price;
+      for (const other of ["2026-09-26", "2026-10-01", "2026-10-02"].filter((item) => item !== day))
+        await rules.save(rule([{ ...direct(one.id, 50), criteria: made(other) }]));
+      expect(await price()).toBe(100);
+      await rules.save(rule([{ ...direct(one.id, 90), criteria: made(day) }]));
+      expect(await price()).toBe(90);
+    },
+  );
 
   it("asks about the line and its product, and goes on to the next rule out of range", async () => {
     const { rules, product, quote } = setup();

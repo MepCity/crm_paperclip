@@ -27,7 +27,7 @@ export const operationDeps = (ctx: OrgContext): OperationDeps => ({
     list: (module) => viewUserStates.list(ctx, module),
     change: (module, viewId, change) => viewUserStates.change(ctx, module, viewId, change),
     changeModule: (module, change) => viewUserStates.changeModule(ctx, module, change),
-    lockReady: (module, viewId, locked) => viewUserStates.lockReady(ctx, module, viewId, locked),
+    lockReady: (module, view, locked) => viewUserStates.lockReady(ctx, module, view, locked),
     mayLockReady: async () => (await getAccessSnapshot(ctx)).profileKind === "administrator",
   },
   shareSubjects: () => shareSubjects(ctx),

@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AuthResult } from "@/lib/auth-client";
 import { SignUpForm } from "./sign-up-form";
@@ -156,4 +157,12 @@ test("a new account starts in the language picked before signing up, and only th
   await fillValid(user);
   await user.click(screen.getByRole("button", { name: "Sign up" }));
   await waitFor(() => expect(auth.saveLanguage).toHaveBeenCalledWith("tr"));
+});
+
+test("the server's page cannot be sent before the scripts are ready", () => {
+  const page = document.createElement("div");
+  page.innerHTML = renderToString(<SignUpForm next="/" />);
+  expect(page.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(true);
+  render(<SignUpForm next="/" />);
+  expect(screen.getByRole("button", { name: "Sign up" }).hasAttribute("disabled")).toBe(false);
 });
