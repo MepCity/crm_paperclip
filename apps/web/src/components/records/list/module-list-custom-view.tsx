@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useDeleteView } from "@/lib/api/client/hooks";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
@@ -55,19 +56,19 @@ export function useViewActions({
   const queryClient = useQueryClient();
   const router = useRouter();
   const service = useClientRecordService();
+  const deleteView = useDeleteView(config.module);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleting = views.find((view) => view.id === deletingId);
   const remove = async (id: string) => {
     try {
-      await service.deleteView?.(config.module, id);
+      await deleteView(id);
     } catch {
       setDeleteError(t("common.customViews.errors.deleteFailed"));
       return;
     }
     setDeletingId(null);
     if (id === viewId) router.push(config.paths.defaultList(orgSlug, config.module));
-    void queryClient.invalidateQueries({ queryKey: apiKeys.views(orgSlug, config.module) });
     // The page that is being left still shows the view; asking for it again would only fail.
     void queryClient.invalidateQueries({
       queryKey: apiKeys.view(orgSlug, config.module, id),

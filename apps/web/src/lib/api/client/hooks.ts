@@ -111,6 +111,26 @@ export function useViews(module: ModuleApiName, options?: { enabled?: boolean })
   });
 }
 
+/**
+ * Deletes a view and takes it out of the known ones at once: a list opened next picks its view
+ * from them, and would ask for the deleted one.
+ */
+export function useDeleteView(module: ModuleApiName) {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  const queryClient = useQueryClient();
+  return async (id: string) => {
+    await service.deleteView?.(module, id);
+    const queryKey = apiKeys.views(orgSlug, module);
+    // An answer on its way may still name the view.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<readonly ViewSummary[]>(queryKey, (known) =>
+      known?.filter((view) => view.id !== id),
+    );
+    void queryClient.invalidateQueries({ queryKey });
+  };
+}
+
 export function useView(module: ModuleApiName, viewId: string, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
