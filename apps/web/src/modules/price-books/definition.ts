@@ -7,7 +7,7 @@ import { attachmentsList, notesList } from "../inventory/related-lists";
 import { linkedRecordsList } from "../linked-records-list";
 import type { ModuleScreenDefinition } from "../types";
 
-/** Built on first use: the shared cards import the registry, which imports this file. */
+/** Built on first use. */
 export const priceBooksScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Price_Books",

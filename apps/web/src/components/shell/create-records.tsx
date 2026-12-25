@@ -15,7 +15,7 @@ import { isShutModule, moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleTabPath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { appNav, type CreateRecordEntry, createRecordsNav, workspaceAt } from "./nav";
-import "./create-records.css";
+import "@/components/parts.css";
 
 /** Interim: case-insensitive substring on the label. No search term was observed in the reference. */
 function matchesEntry(entry: CreateRecordEntry, query: string): boolean {

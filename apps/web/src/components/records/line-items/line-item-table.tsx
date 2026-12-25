@@ -9,7 +9,7 @@ import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
 import { formatMoney } from "./money";
 import { LineRuleName, ProductRuleName } from "./rule-name";
-import "./line-items.css";
+import "@/components/parts.css";
 
 export interface LineItemTableProps {
   /** The document the lines belong to. */

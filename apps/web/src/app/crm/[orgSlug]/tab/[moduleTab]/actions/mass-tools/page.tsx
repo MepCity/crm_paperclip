@@ -1,4 +1,2 @@
-export {
-  moduleMassToolsPage as default,
-  modulePageMetadata as generateMetadata,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleMassToolsPage as default } from "@/modules/routes/views";

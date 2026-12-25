@@ -1,7 +1,7 @@
 "use client";
 
 import { foldCase } from "@crm/core/text";
-import "./filter-panel.css";
+import "@/components/parts.css";
 
 import type {
   ActivityFilterValue,

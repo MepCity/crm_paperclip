@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useRecordLabel } from "@/i18n/record-labels";
 import type { TimelineSubtab } from "./types";
-import "./timeline.css";
+import "@/components/parts.css";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface TimelineSurfaceProps {

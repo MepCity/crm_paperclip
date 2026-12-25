@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { SubformTable } from "../subform/subform-table";
-import "./detail-cards.css";
+import "@/components/parts.css";
 import { DetailFieldRow } from "./detail-field-row";
 
 export type DetailFieldEntry = {

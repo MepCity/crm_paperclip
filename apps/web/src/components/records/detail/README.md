@@ -18,7 +18,7 @@ and page placement live in MEP-144.
 | Status ribbon | `modules/leads/lead-status-ribbon-section.tsx` with `modules/leads/leads-status-ribbon.ts` (`Lead_Status` picklist stages, interim terminal groups, immediate update via `useUpdateRecord`) |
 
 The route `app/crm/[orgSlug]/tab/[moduleTab]/[recordId]/page.tsx` calls
-`requireOrgContext` and renders `ModuleRouteClient`, which resolves the screen definition and uses the shared detail screen.
+`requireOrgContext` and renders `modules/record-pages.tsx`, which brings the screen definition of that module only and uses the shared detail screen.
 `ApiProvider` comes from `app/crm/[orgSlug]/tab/layout.tsx`. Edit uses
 `moduleRecordEditPath` from `lib/crm-paths.ts`.
 

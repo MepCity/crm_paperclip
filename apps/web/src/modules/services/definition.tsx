@@ -77,7 +77,7 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
   ];
 }
 
-/** Built on first use: the shared cards import the registry, which imports this file. */
+/** Built on first use. */
 export const servicesScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Services__s",

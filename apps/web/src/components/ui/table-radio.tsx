@@ -1,7 +1,7 @@
 "use client";
 
 import { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "react-aria-components";
-import "./table-radio.css";
+import "@/components/parts.css";
 
 export function TableRadioGroup(props: RadioGroupProps) {
   return <RadioGroup {...props} />;

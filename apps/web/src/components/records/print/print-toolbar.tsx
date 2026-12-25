@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./print-page.css";
+import "@/components/parts.css";
 
 /** Lets the page paint once before the print window freezes it. */
 const PRINT_DELAY_MS = 300;

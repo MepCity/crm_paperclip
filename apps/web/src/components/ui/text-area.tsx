@@ -1,6 +1,6 @@
 "use client";
 
-import "./record-input.css";
+import "@/components/parts.css";
 
 import {
   TextArea as AriaTextArea,

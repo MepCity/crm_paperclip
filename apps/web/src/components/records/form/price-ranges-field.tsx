@@ -11,7 +11,7 @@ import type { UiLanguage } from "@/i18n/resolve-language";
 import { localizedFieldErrors } from "@/lib/api/error-language";
 import { useFormat } from "@/lib/format-context";
 import { newRowKey, numberText, parseNumber } from "../line-items";
-import "../line-items/line-items.css";
+import "@/components/parts.css";
 
 const COLUMNS = [
   ["From_Range", "commerce.priceBooks.from"],

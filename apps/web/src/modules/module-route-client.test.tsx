@@ -1,89 +1,69 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { leadsScreenDefinition } from "./leads/definition";
-import type { ModuleScreenDefinition } from "./types";
+import { PermissionsProvider } from "@/lib/access";
+import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
 
-const resolveModuleScreen = vi.fn<(tab: string) => ModuleScreenDefinition | undefined>();
-
-vi.mock("./registry", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./registry")>();
-  return {
-    ...original,
-    resolveModuleScreen: (tab: string) => resolveModuleScreen(tab),
-  };
-});
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-}));
 // Reads the lead; covered with real records in leads/lead-convert-choices.test.tsx.
 vi.mock("./leads/converted-lead-gate", () => ({
-  ConvertedLeadGate: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("./module-list-client", () => ({
-  ModuleListClient: () => <p>list</p>,
-}));
-vi.mock("./module-form-client", () => ({
-  ModuleFormClient: () => <p>form</p>,
-}));
-vi.mock("@/components/records/deduplicate/dedup-conflict-route", () => ({
-  DedupConflictRoute: () => <p>dedup</p>,
-}));
-vi.mock("@/components/records/merge/merge-duplicates-screen", () => ({
-  MergeDuplicatesScreen: () => <p>merge</p>,
-}));
-vi.mock("@/components/records/detail/record-detail-screen", () => ({
-  RecordDetailScreen: () => <p data-testid="shared-detail">shared-detail</p>,
+  ConvertedLeadGate: ({ leadId, children }: { leadId: string; children: ReactNode }) => (
+    <div data-testid="lead-gate">
+      {leadId}
+      {children}
+    </div>
+  ),
 }));
 
-import { ModuleRouteClient } from "./module-route-client";
+afterEach(cleanup);
 
-function CustomDetailScreen(_props: {
-  orgSlug: string;
-  recordId: string;
-  paths: unknown;
-  definition: ModuleScreenDefinition;
-}) {
-  return <p data-testid="custom-detail">custom-detail</p>;
+const all = { view: true, create: true, edit: true, convert: true, merge: true, print: true };
+const tools = { tags: true, manageViews: true };
+function show(
+  kind: ModuleRouteKind,
+  {
+    module = "Contacts",
+    flags = {},
+    allowed = {},
+  }: { module?: string; flags?: object; allowed?: object } = {},
+) {
+  const permissions = {
+    modules: { [module]: { ...all, ...flags } },
+    tools: { ...tools, ...allowed },
+  };
+  render(
+    <PermissionsProvider permissions={permissions as never}>
+      <ModuleRouteClient module={module} kind={kind} orgSlug="org" recordId="7">
+        <p>page</p>
+      </ModuleRouteClient>
+    </PermissionsProvider>,
+  );
+  return screen.queryByText("page") !== null;
 }
 
-afterEach(() => {
+test.each<[ModuleRouteKind, object, object]>([
+  ["list", { view: false }, {}],
+  ["detail", { view: false }, {}],
+  ["create", { create: false }, {}],
+  ["clone", { create: false }, {}],
+  ["edit", { edit: false }, {}],
+  ["merge", { merge: false }, {}],
+  ["print-list", { print: false }, {}],
+  ["tags", {}, { tags: false }],
+  ["view-create", {}, { manageViews: false }],
+  ["split-edit", {}, { manageViews: false }],
+])("%s stays shut without its right", (kind, flags, allowed) => {
+  expect(show(kind, { flags, allowed })).toBe(false);
   cleanup();
-  vi.clearAllMocks();
+  expect(show(kind)).toBe(true);
 });
 
-test("detail route renders module-specific Screen when the definition provides one", () => {
-  resolveModuleScreen.mockReturnValue({
-    ...leadsScreenDefinition,
-    detail: { ...leadsScreenDefinition.detail, Screen: CustomDetailScreen },
-  });
-  render(
-    <ModuleRouteClient
-      moduleTab="Leads"
-      kind="detail"
-      orgSlug="org"
-      recordId="rec-1"
-      currentUserId="user"
-    />,
-  );
-  expect(screen.getByTestId("custom-detail")).toBeTruthy();
-  expect(screen.queryByTestId("shared-detail")).toBeNull();
-});
-
-test("detail route uses shared RecordDetailScreen when Screen is omitted", () => {
-  resolveModuleScreen.mockReturnValue({
-    ...leadsScreenDefinition,
-    detail: { ...leadsScreenDefinition.detail, Screen: undefined },
-  });
-  render(
-    <ModuleRouteClient
-      moduleTab="Leads"
-      kind="detail"
-      orgSlug="org"
-      recordId="rec-1"
-      currentUserId="user"
-    />,
-  );
-  expect(screen.getByTestId("shared-detail")).toBeTruthy();
-  expect(screen.queryByTestId("custom-detail")).toBeNull();
+test("only the pages of one lead ask where a converted lead went", () => {
+  show("detail", { module: "Leads" });
+  expect(screen.getByTestId("lead-gate").textContent).toBe("7page");
+  cleanup();
+  show("merge", { module: "Leads" });
+  expect(screen.queryByTestId("lead-gate")).toBeNull();
+  cleanup();
+  show("detail");
+  expect(screen.queryByTestId("lead-gate")).toBeNull();
 });

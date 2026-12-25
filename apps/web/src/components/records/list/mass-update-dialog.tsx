@@ -23,7 +23,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMassUpdate } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
-import "./mass-update-dialog.css";
+import "@/components/parts.css";
 
 export interface MassUpdateDialogProps {
   isOpen: boolean;

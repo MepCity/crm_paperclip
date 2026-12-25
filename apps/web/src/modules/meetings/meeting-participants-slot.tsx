@@ -16,7 +16,7 @@ import {
   participantEntries,
   participantValue,
 } from "@/lib/records/meeting-participants";
-import { resolveModuleScreenByApiName } from "../registry";
+import { moduleEntry } from "../directory";
 import { meetingParticipants } from "./meeting-participants";
 import { MeetingsParticipantsCard } from "./meetings-participants-card";
 
@@ -53,7 +53,7 @@ export function MeetingParticipantsSlot({ record }: { record: RecordData }) {
               onChange={(next) => setModule(next ?? MEETING_PARTICIPANT_MODULES[0])}
               options={MEETING_PARTICIPANT_MODULES.map((m) => ({
                 value: m,
-                label: adapter.getModulePlural(m, resolveModuleScreenByApiName(m)?.pluralLabel),
+                label: adapter.getModulePlural(m, moduleEntry(m)?.pluralLabel),
               }))}
             />
             <div className="mt-4 flex justify-end gap-2">

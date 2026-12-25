@@ -19,10 +19,10 @@ import {
   readRecordCreatePrefill,
 } from "@/lib/records/record-create-prefill";
 import { readRecordListContext } from "@/lib/records/record-list-context";
-import type { WizardUse } from "@/server/wizards";
-import { resolveModuleScreenByApiName } from "./registry";
+import type { WizardUse } from "@/server/wizard-use";
+import { moduleEntry } from "./directory";
 import type { ModuleScreenDefinition } from "./types";
-import "./module-form-page.css";
+import "@/components/parts.css";
 
 export function ModuleFormClient({
   orgSlug,
@@ -107,18 +107,18 @@ export function ModuleFormClient({
             detail: (id, targetModule) => {
               if (returnTo && !recordId && !cloneSourceId && !targetModule) return returnTo;
               if (targetModule) {
-                const targetDef = resolveModuleScreenByApiName(targetModule);
+                const targetDef = moduleEntry(targetModule);
                 return moduleRecordPath(orgSlug, targetDef?.tab ?? targetModule, id);
               }
               return moduleRecordPath(orgSlug, definition.tab, id);
             },
             record: (targetModule, id) => {
-              const targetDef = resolveModuleScreenByApiName(targetModule);
+              const targetDef = moduleEntry(targetModule);
               return moduleRecordPath(orgSlug, targetDef?.tab ?? targetModule, id);
             },
             create: moduleCreatePath(orgSlug, definition.tab),
             createIn: (targetModule, params) => {
-              const targetDef = resolveModuleScreenByApiName(targetModule);
+              const targetDef = moduleEntry(targetModule);
               const query = new URLSearchParams(params).toString();
               return `${moduleCreatePath(orgSlug, targetDef?.tab ?? targetModule)}${query ? `?${query}` : ""}`;
             },

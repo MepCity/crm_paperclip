@@ -2,7 +2,7 @@
 
 import { type ReactElement, useCallback, useRef } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./note-color-picker.css";
+import "@/components/parts.css";
 
 /**
  * The 16 palette colours for Font Color / Font Background Color.

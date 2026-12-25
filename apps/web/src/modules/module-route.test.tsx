@@ -1,19 +1,13 @@
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import {
-  moduleBeginPage,
-  moduleClonePage,
-  moduleCreatePage,
-  moduleDetailPage,
-  moduleDraftsPage,
-  moduleEditPage,
-  moduleIndexPage,
-  moduleListPage,
-  modulePageMetadata,
-  moduleTagsPage,
-} from "./module-route";
+import { moduleIndexPage, modulePageMetadata } from "./module-route";
 import { resolveModuleScreen } from "./registry";
+import { moduleClonePage, moduleCreatePage, moduleEditPage } from "./routes/form";
+import { moduleBeginPage, moduleListPage } from "./routes/list";
+import { moduleDraftsPage, moduleTagsPage } from "./routes/more";
+import { moduleDetailPage } from "./routes/record";
 import type { ModuleScreenDefinition } from "./types";
 
 vi.mock("next/navigation", () => ({
@@ -55,31 +49,38 @@ vi.mock("next/headers", () => ({
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
-vi.mock("./registry", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./registry")>();
-  const base = original.getModuleScreens()[0];
-  if (!base) throw new Error("Missing shipped module.");
-  const fake: ModuleScreenDefinition = {
+// A module that only this test has: its names on the server, its screens in the browser.
+vi.mock("./directory", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./directory")>();
+  const sample = {
+    ...original.moduleEntryByTab("Leads"),
+    apiName: "Specimens",
+    tab: "SampleTab",
+    pageTitle: "Samples",
+    singularLabel: "Sample",
+    pluralLabel: "Samples",
+  };
+  return {
+    ...original,
+    moduleEntryByTab: (tab: string) =>
+      tab === "SampleTab" ? sample : original.moduleEntryByTab(tab),
+  };
+});
+vi.mock("./module-pages", async () => {
+  const { definitionProvider } = await import("./page-definition");
+  const { leadsScreenDefinition: base } = await import("./leads/definition");
+  const Screens = definitionProvider({
     ...base,
     apiName: "Specimens",
     tab: "SampleTab",
     pageTitle: "Samples",
     singularLabel: "Sample",
     pluralLabel: "Samples",
-    list: {
-      ...base.list,
-      module: "Specimens",
-      singularLabel: "Sample",
-      pluralLabel: "Samples",
-      createLabel: "Create Sample",
-      filterTitle: "Filter Samples by",
-    },
-    detail: { ...base.detail, statusRibbon: undefined, Screen: undefined },
-  };
-  const definitions = [...original.getModuleScreens(), fake];
+    list: { ...base.list, module: "Specimens", singularLabel: "Sample", pluralLabel: "Samples" },
+    detail: { ...base.detail, statusRibbon: undefined },
+  });
   return {
-    ...original,
-    resolveModuleScreen: (tab: string) => original.resolveModuleScreen(tab, definitions),
+    ScreensOf: ({ children }: { children: ReactNode }) => <Screens>{children}</Screens>,
   };
 });
 vi.mock("./module-list-client", () => ({
@@ -148,18 +149,18 @@ test.each([
 ])("resolves a test-only second module for route %#", async (page, extra, expected) => {
   render(await page({ params: params(extra) }));
   expect(screen.getByRole("heading", { name: "Samples" })).toBeTruthy();
-  expect(screen.getByText(expected)).toBeTruthy();
+  expect(await screen.findByText(expected)).toBeTruthy();
 });
 
 test("renders moduleTagsPage with Manage Tags and module badge", async () => {
   render(await moduleTagsPage({ params: params() }));
-  expect(screen.getByRole("heading", { name: "Manage Tags" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Manage Tags" })).toBeTruthy();
   expect(screen.getAllByText("Samples")).toHaveLength(2);
 });
 
 test("renders moduleDraftsPage with Drafts heading", async () => {
   render(await moduleDraftsPage({ params: params() }));
-  expect(screen.getByRole("heading", { name: "Drafts" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Drafts" })).toBeTruthy();
 });
 
 test("uses the registered title even when tab and API names differ", async () => {
@@ -216,7 +217,7 @@ test("a module without records opens its begin page, which leaves once records e
     "REDIRECT /crm/sample-org/tab/SampleTab/begin",
   );
   render(await moduleBeginPage({ params: params() }));
-  expect(screen.getByText("Specimens:list:default")).toBeTruthy();
+  expect(await screen.findByText("Specimens:list:default")).toBeTruthy();
   records.count.mockResolvedValue(1);
   await expect(moduleBeginPage({ params: params() })).rejects.toThrow(DEFAULT_LIST);
 });
@@ -243,7 +244,7 @@ test("a deleted record says so on every page of its address", async () => {
 test("a forbidden module is left to the client access message", async () => {
   for (const read of [records.get, records.listViews]) read.mockRejectedValue(new ForbiddenError());
   render(await moduleDetailPage({ params: params({ recordId: "hidden" }) }));
-  expect(screen.getByText("Specimens:detail:hidden:no ribbon")).toBeTruthy();
+  expect(await screen.findByText("Specimens:detail:hidden:no ribbon")).toBeTruthy();
   await expect(moduleIndexPage({ params: params() })).rejects.toThrow(
     "REDIRECT /crm/sample-org/tab/SampleTab/list",
   );

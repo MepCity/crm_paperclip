@@ -1,6 +1,6 @@
 "use client";
 
-import "./record-input.css";
+import "@/components/parts.css";
 import { parseDate } from "@internationalized/date";
 import { useEffect, useId, useRef, useState } from "react";
 import { Calendar, FieldError, Input, Label, Popover, TextField } from "react-aria-components";

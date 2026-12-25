@@ -62,7 +62,7 @@ import {
   WizardScreenBody,
   WizardSummary,
 } from "@/modules/wizards/wizard-form";
-import type { WizardUse } from "@/server/wizards";
+import type { WizardUse } from "@/server/wizard-use";
 import { formatFieldValue } from "../field-format";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { hasUploads } from "../files/uploading";

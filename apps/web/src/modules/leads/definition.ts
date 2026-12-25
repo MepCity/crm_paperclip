@@ -1,7 +1,6 @@
 import { Icons } from "@/components/ui/icon";
 import type { ModuleScreenDefinition } from "../types";
 import { englishCrm } from "./crm-i18n";
-import { LeadRecordScreen } from "./lead-record-screen";
 import { LeadStatusRibbonSection } from "./lead-status-ribbon-section";
 import { buildLeadsBusinessCardFields, buildLeadsDetailSections } from "./leads-detail-sections";
 import { leadsDetailTexts } from "./leads-detail-texts";
@@ -44,7 +43,6 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
   form: { rules: leadsFormRules, inventoryChrome: true },
   detail: {
     ...leadsDetailTexts(englishCrm),
-    Screen: LeadRecordScreen,
     header: leadsRecordHeaderIdentity,
     businessCard: buildLeadsBusinessCardFields,
     sections: buildLeadsDetailSections,

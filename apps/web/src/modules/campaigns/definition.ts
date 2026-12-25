@@ -7,7 +7,6 @@ import {
 } from "../accounts/accounts-timeline";
 import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
-import { CampaignRecordScreen } from "./campaign-record-screen";
 import {
   buildCampaignsBusinessCardFields,
   buildCampaignsDetailSections,
@@ -45,7 +44,6 @@ export const campaignsScreenDefinition: ModuleScreenDefinition = {
     inventoryFooterPinned: true,
   },
   detail: {
-    Screen: CampaignRecordScreen,
     header: campaignsRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,

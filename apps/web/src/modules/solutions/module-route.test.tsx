@@ -1,14 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import {
-  moduleClonePage,
-  moduleCreatePage,
-  moduleDetailPage,
-  moduleEditPage,
-  moduleListPage,
-  modulePageMetadata,
-} from "../module-route";
+import { modulePageMetadata } from "../module-route";
 import { resolveModuleScreen } from "../registry";
+import { moduleClonePage, moduleCreatePage, moduleEditPage } from "../routes/form";
+import { moduleListPage } from "../routes/list";
+import { moduleDetailPage } from "../routes/record";
 import type { ModuleScreenDefinition } from "../types";
 
 vi.mock("next/navigation", () => ({
@@ -30,10 +26,10 @@ vi.mock("next/headers", () => ({
   cookies: async () => new Map(),
 }));
 vi.mock("@/server/translations/names", () => ({ shownTranslations: async () => null }));
-vi.mock("@/server/wizards", () => ({
+vi.mock("@/server/wizard-use", () => ({
   loadWizardUse: async () => null,
-  loadWizardDrafts: async () => [],
 }));
+vi.mock("@/server/wizard-drafts", () => ({ loadWizardDrafts: async () => [] }));
 vi.mock("@/lib/session", () => ({
   getSession: async () => null,
   requireOrgContext: vi.fn(async () => ({ userId: "route-author" })),
@@ -41,15 +37,6 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
-vi.mock("../registry", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../registry")>();
-  const { solutionsScreenDefinition } = await import("./definition");
-  const definitions = [...original.getModuleScreens(), solutionsScreenDefinition];
-  return {
-    ...original,
-    resolveModuleScreen: (tab: string) => original.resolveModuleScreen(tab, definitions),
-  };
-});
 vi.mock("../module-list-client", () => ({
   ModuleListClient: ({
     definition,
@@ -107,7 +94,7 @@ test.each([
 ])("resolves a test-only Solutions module for route %#", async (page, extra, expected) => {
   render(await page({ params: params(extra) }));
   expect(screen.getByRole("heading", { name: "Solutions" })).toBeTruthy();
-  expect(screen.getByText(expected)).toBeTruthy();
+  expect(await screen.findByText(expected)).toBeTruthy();
 });
 
 test("uses the Solutions page title for test-only registration", async () => {

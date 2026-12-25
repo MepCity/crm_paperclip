@@ -21,8 +21,7 @@ import { SubformFilesProvider } from "../files/record-files-context";
 import { FieldInput, type FieldInputProps } from "../form/field-input";
 import { normalizeFormValue } from "../form/form-model";
 import { SelectRecordDialog } from "../form/record-picker";
-import "../line-items/line-items.css";
-import "./subform.css";
+import "@/components/parts.css";
 
 const newRow = (): SubformRow => ({ id: crypto.randomUUID() });
 

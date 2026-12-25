@@ -1,12 +1,8 @@
-import { getWorkCalendar, type OrgContext } from "@crm/core";
+import type { OrgContext } from "@crm/core";
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
-import { listMenuOf } from "@/components/records/list/list-menu";
-import { isMassTool } from "@/components/records/list/mass-tools";
-import { supportsPrint } from "@/components/records/print/print-modules";
-import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
+import type { ReactNode } from "react";
 import { RecordDeletedMessage } from "@/components/shell/not-found-message";
 import { PageTitle } from "@/components/shell/page-title";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -19,11 +15,8 @@ import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { shownTranslations } from "@/server/translations/names";
-import { loadWizardDrafts, loadWizardUse } from "@/server/wizards";
-import { resolveCreatePrefillParams } from "./create-prefill-params";
+import { type ModuleEntry, moduleEntryByTab } from "./directory";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
-import { resolveModuleScreen } from "./registry";
-import "@/components/records/list/module-list-page.css";
 
 export interface ModuleRouteParams {
   orgSlug: string;
@@ -33,20 +26,20 @@ export interface ModuleRouteParams {
   splitId?: string;
 }
 
-type RouteProps = {
+export type RouteProps = {
   params: Promise<ModuleRouteParams>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
-function requireModuleScreen(tab: string) {
-  const definition = resolveModuleScreen(tab);
+function requireModuleEntry(tab: string) {
+  const definition = moduleEntryByTab(tab);
   if (!definition) notFound();
   return definition;
 }
 
-/** The context of the page and the screens of its module, which the organization must have. */
+/** The context of the page and the names of its module, which the organization must have. */
 export async function requireModulePage({ orgSlug, moduleTab }: ModuleRouteParams) {
-  const definition = requireModuleScreen(moduleTab);
+  const definition = requireModuleEntry(moduleTab);
   const context = await requireOrgContext(orgSlug);
   await requireOwnModule(context, definition.apiName);
   return { definition, context };
@@ -103,7 +96,7 @@ async function requireRecord(read: () => Promise<unknown>) {
 }
 
 /** The view and record count a bare module address resolves to. */
-async function readModuleEntry(props: RouteProps) {
+export async function readModuleEntry(props: RouteProps) {
   const { orgSlug } = await props.params;
   const { definition, context } = await requireModulePage(await props.params);
   const records = getRecordService(context);
@@ -128,108 +121,53 @@ export async function moduleIndexPage(props: RouteProps): Promise<never> {
   );
 }
 
-/** The landing page of a module without records; it leaves once records exist. */
-export async function moduleBeginPage(props: RouteProps) {
-  const { orgSlug, tab, viewId, empty } = await readModuleEntry(props);
-  if (viewId && !empty) redirect(moduleListCustomPath(orgSlug, tab, viewId));
-  return renderModuleRoute(props, "begin");
+/** What a page of a module knows once it may be drawn. */
+export interface ModulePage {
+  route: ModuleRouteParams;
+  module: ModuleEntry;
+  context: OrgContext;
+  query: Record<string, string | string[] | undefined>;
 }
 
-async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
+/**
+ * Checks a page of a module and draws it. The page itself comes from the caller, one file in
+ * `routes/` for each kind: the browser fetches the client code of everything a page file reaches,
+ * so this file reaches none and never the registry (`page-code.test.ts`).
+ */
+export async function renderModuleRoute(
+  props: RouteProps,
+  kind: ModuleRouteKind,
+  draw: (page: ModulePage) => ReactNode | Promise<ReactNode>,
+) {
   const route = await props.params;
-  const definition = requireModuleScreen(route.moduleTab);
-  if ((kind === "detail" || kind === "merge" || kind === "convert") && route.recordId === "create")
-    notFound();
-  if (kind === "convert" && definition.apiName !== "Leads") notFound();
-  if (kind === "submissions" && !isWebformUsageSupported(definition.apiName)) notFound();
-  if ((kind === "print" || kind === "print-list") && !supportsPrint(definition.apiName)) notFound();
-  const printViewId =
-    kind === "print-list" && props.searchParams ? (await props.searchParams).viewId : undefined;
-  const { context } = await requireModulePage(route);
+  const { definition: module, context } = await requireModulePage(route);
   const { recordId, viewId } = route;
   if (recordId) {
     const deleted = await requireRecord(() =>
-      getRecordService(context).get(definition.apiName, recordId),
+      getRecordService(context).get(module.apiName, recordId),
     );
     if (deleted)
       return (
         <div className="p-6 text-text">
-          <PageTitle title={definition.pageTitle} />
+          <PageTitle title={module.pageTitle} />
           <RecordDeletedMessage restorable={deleted.restorable} />
         </div>
       );
   }
   if (viewId)
-    await requireExisting(() => getRecordService(context).getView(definition.apiName, viewId));
-  const createPrefill =
-    kind === "create" && props.searchParams
-      ? await resolveCreatePrefillParams(
-          getRecordService(context),
-          definition.apiName,
-          await props.searchParams,
-        )
-      : undefined;
-  const query = (await props.searchParams) ?? {};
-  const massTool = kind === "mass-tools" && isMassTool(query.type) ? query.type : undefined;
-  if (kind === "mass-tools" && !massTool) notFound();
-  const wizards =
-    kind === "create" || kind === "edit"
-      ? await loadWizardUse(context, definition.apiName, recordId, query)
-      : undefined;
-  // The menu of these lists has no Drafts row; one appears while the person has a draft.
-  const hasDrafts =
-    kind === "list" && !listMenuOf(definition.apiName).includes("drafts")
-      ? Boolean((await loadWizardDrafts(context, definition.apiName))?.length)
-      : false;
-  const client = (
-    <ModuleRouteClient
-      {...route}
-      viewId={typeof printViewId === "string" ? printViewId : route.viewId}
-      kind={kind}
-      massTool={massTool}
-      currentUserId={context.userId}
-      createPrefill={createPrefill}
-      wizards={wizards}
-      hasDrafts={hasDrafts}
-      drafts={kind === "drafts" ? await loadWizardDrafts(context, definition.apiName) : undefined}
-      workCalendar={
-        kind === "list" || kind === "begin" ? await getWorkCalendar(context.orgId) : undefined
-      }
-    />
-  );
+    await requireExisting(() => getRecordService(context).getView(module.apiName, viewId));
+  const page = await draw({ route, module, context, query: (await props.searchParams) ?? {} });
   return (
     <>
-      <PageTitle title={definition.pageTitle} />
-      {kind === "list" || kind === "begin" || kind === "deduplicate" || kind === "print-list" ? (
-        <Suspense fallback={<div className="module-list-page min-h-full" aria-hidden="true" />}>
-          {client}
-        </Suspense>
-      ) : (
-        client
-      )}
+      <PageTitle title={module.pageTitle} />
+      <ModuleRouteClient
+        module={module.apiName}
+        kind={kind}
+        orgSlug={route.orgSlug}
+        recordId={recordId}
+      >
+        {page}
+      </ModuleRouteClient>
     </>
   );
 }
-
-export const moduleListPage = (props: RouteProps) => renderModuleRoute(props, "list");
-export const moduleDetailPage = (props: RouteProps) => renderModuleRoute(props, "detail");
-export const moduleCreatePage = (props: RouteProps) => renderModuleRoute(props, "create");
-export const moduleEditPage = (props: RouteProps) => renderModuleRoute(props, "edit");
-export const moduleClonePage = (props: RouteProps) => renderModuleRoute(props, "clone");
-export const moduleConvertPage = (props: RouteProps) => renderModuleRoute(props, "convert");
-export const moduleMergePage = (props: RouteProps) => renderModuleRoute(props, "merge");
-export const moduleDeduplicatePage = (props: RouteProps) => renderModuleRoute(props, "deduplicate");
-export const moduleViewCreatePage = (props: RouteProps) => renderModuleRoute(props, "view-create");
-export const moduleViewEditPage = (props: RouteProps) => renderModuleRoute(props, "view-edit");
-export const moduleViewClonePage = (props: RouteProps) => renderModuleRoute(props, "view-clone");
-export const moduleViewsManagePage = (props: RouteProps) =>
-  renderModuleRoute(props, "views-manage");
-export const moduleMassToolsPage = (props: RouteProps) => renderModuleRoute(props, "mass-tools");
-export const moduleSplitCreatePage = (props: RouteProps) =>
-  renderModuleRoute(props, "split-create");
-export const moduleSplitEditPage = (props: RouteProps) => renderModuleRoute(props, "split-edit");
-export const moduleTagsPage = (props: RouteProps) => renderModuleRoute(props, "tags");
-export const moduleDraftsPage = (props: RouteProps) => renderModuleRoute(props, "drafts");
-export const moduleSubmissionsPage = (props: RouteProps) => renderModuleRoute(props, "submissions");
-export const moduleRecordPrintPage = (props: RouteProps) => renderModuleRoute(props, "print");
-export const moduleListPrintPage = (props: RouteProps) => renderModuleRoute(props, "print-list");

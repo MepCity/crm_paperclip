@@ -49,7 +49,7 @@ export function appointmentCommands(
   ];
 }
 
-/** Built on first use: the shared cards import the registry, which imports this file. */
+/** Built on first use. */
 export const appointmentsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Appointments__s",

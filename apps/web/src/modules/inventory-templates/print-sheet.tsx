@@ -10,7 +10,7 @@ import {
 } from "@crm/core/inventory-templates/print";
 import type { CSSProperties, ReactNode } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./print-sheet.css";
+import "@/components/parts.css";
 
 /** Where the browser finds an image of a document: `logo` or the id of an uploaded one. */
 export type ImageUrl = (source: string) => string;

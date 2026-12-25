@@ -25,7 +25,7 @@ import type { UiLanguage } from "@/i18n/resolve-language";
 import { CANVAS_ICON_VIEWS } from "./icons";
 import type { CanvasStore } from "./store";
 import { cssOf, pageCss, placeOf } from "./style";
-import "./canvas.css";
+import "@/components/parts.css";
 
 /** Draws the parts that show data. A page, a list row and the editor each bring their own. */
 export interface CanvasParts {

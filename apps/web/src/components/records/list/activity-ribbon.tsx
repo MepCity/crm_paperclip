@@ -1,7 +1,7 @@
 import type { ActivityKind } from "@crm/core/records";
 import type { ComponentType, SVGProps } from "react";
 import { Icons } from "@/components/ui/icon";
-import "./activity-ribbon.css";
+import "@/components/parts.css";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActivityDue } from "./activity-due";

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { claimOpeningFocus } from "@/components/ui/opening-focus";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useChangeOwner } from "@/lib/api/client/hooks";
-import "./change-owner-dialog.css";
+import "@/components/parts.css";
 
 export interface ChangeOwnerDialogProps {
   isOpen: boolean;

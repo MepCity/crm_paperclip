@@ -37,7 +37,7 @@ import { type CanvasParts, CanvasSheet, textIn } from "@/modules/canvas/render/v
 import { moduleEntry } from "@/modules/directory";
 import { type Ask, ComponentRun, type RunSnapshot } from "./component-run";
 import { askComponent } from "./run-api";
-import "./component-view.css";
+import "@/components/parts.css";
 
 const nothing = () => null;
 

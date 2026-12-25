@@ -22,7 +22,7 @@ import {
 import { PrintSheet } from "@/modules/inventory-templates/print-sheet";
 import { shownName } from "@/modules/inventory-templates/shown-name";
 import { PrintToolbar } from "./print-toolbar";
-import "./print-page.css";
+import "@/components/parts.css";
 
 const PDF_FAILED: MessageKey = "inventoryTemplates.print.failed";
 

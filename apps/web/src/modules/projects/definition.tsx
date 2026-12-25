@@ -8,7 +8,7 @@ import { CreateProjectDialog, SaveAsTemplateDialog } from "./template-dialogs";
 
 const { empty } = english.projects;
 
-/** Built on first use: the shared cards import the registry, which imports this file. */
+/** Built on first use. */
 export const projectsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Projects",

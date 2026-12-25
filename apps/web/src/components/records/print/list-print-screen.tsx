@@ -19,7 +19,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { readPrintListQuery } from "./print-list-handoff";
 import { PrintToolbar } from "./print-toolbar";
-import "./print-page.css";
+import "@/components/parts.css";
 
 const FALLBACK_PER_PAGE = 30;
 

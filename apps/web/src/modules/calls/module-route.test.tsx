@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { moduleListPage, modulePageMetadata } from "../module-route";
+import { modulePageMetadata } from "../module-route";
 import { resolveModuleScreen } from "../registry";
+import { moduleListPage } from "../routes/list";
 import type { ModuleScreenDefinition } from "../types";
 
 vi.mock("next/navigation", () => ({
@@ -30,15 +31,6 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
-vi.mock("../registry", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../registry")>();
-  const { callsScreenDefinition } = await import("./definition");
-  const definitions = [...original.getModuleScreens(), callsScreenDefinition];
-  return {
-    ...original,
-    resolveModuleScreen: (tab: string) => original.resolveModuleScreen(tab, definitions),
-  };
-});
 vi.mock("../module-list-client", () => ({
   ModuleListClient: ({
     definition,
@@ -64,7 +56,7 @@ test.each([
 ])("resolves a test-only Calls module for route %#", async (page, extra, expected) => {
   render(await page({ params: params(extra) }));
   expect(screen.getByRole("heading", { name: "Calls" })).toBeTruthy();
-  expect(screen.getByText(expected)).toBeTruthy();
+  expect(await screen.findByText(expected)).toBeTruthy();
 });
 
 test("uses the Calls page title for test-only registration", async () => {

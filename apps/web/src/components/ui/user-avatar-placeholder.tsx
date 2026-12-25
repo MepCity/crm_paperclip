@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { Icons } from "./icon";
-import "./user-avatar-placeholder.css";
+import "@/components/parts.css";
 
 export interface UserAvatarPlaceholderProps {
   size?: CSSProperties["width"];

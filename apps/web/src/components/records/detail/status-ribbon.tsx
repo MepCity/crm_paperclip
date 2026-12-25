@@ -9,7 +9,7 @@ import {
   type PicklistOption,
 } from "@/components/ui/picklist-menu";
 import { useStepTrack } from "./use-step-track";
-import "./status-ribbon.css";
+import "@/components/parts.css";
 
 const DOUBLE_CLICK_MS = 500;
 

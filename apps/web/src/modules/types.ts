@@ -229,7 +229,6 @@ export interface ModuleScreenDefinition {
     recordPickerChrome?: "observed";
   };
   detail: {
-    Screen?: ComponentType<ModuleRecordDetailScreenProps>;
     headerCurrency?: boolean;
     header: (
       record: RecordData,

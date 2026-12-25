@@ -35,6 +35,7 @@ ADR 0001 deferred two UI decisions: the headless component primitives and the UI
 ### 2. Styling
 
 - Tailwind CSS 4 utilities only. Colours, radii, spacing and type sizes come from the tokens in `tokens.css`, exposed as theme variables. Components contain no colour literals and no arbitrary values.
+- What utilities cannot say (measured forms, lists, record cards) is in style files next to their components. Those of lists, forms and record pages reach the browser as one file, `components/parts.css`: every blocking style file delays the first picture on a slow connection (`apps/web/src/modules/README.md`).
 - Variants are typed props (`variant`, `size`) mapped to class lists inside the component file. No CSS-in-JS and no variant library.
 - Interaction states are styled from React Aria's data attributes (`data-hovered`, `data-pressed`, `data-focus-visible`, `data-disabled`, `data-invalid`).
 - Tokens are CSS variables. The night and the theme colours give them other values without touching components ([ADR 0061](0061-look-and-accessibility.md)).

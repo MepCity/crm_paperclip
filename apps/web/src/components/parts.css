@@ -1,0 +1,50 @@
+/*
+ * The styles of everything lists, forms and record pages are made of, as one file. Nothing is drawn
+ * before the styles are there, and with a hundred milliseconds to the server some thirty small
+ * files cost a page more than the few kilobytes it does not use. A component imports this file
+ * instead of its own; the order is part of the look, so add new files at the end
+ * (`modules/page-code.test.ts`).
+ */
+@import "./ui/record-input.css";
+@import "./records/notes/note-color-picker.css";
+@import "./ui/top-aligned-modal.css";
+@import "./shell/create-records.css";
+@import "./ui/filter-control.css";
+@import "./records/files/files.css";
+@import "./records/detail/contact-hierarchy-modal.css";
+@import "./records/detail/detail-cards.css";
+@import "./records/detail/inline-field-editor.css";
+@import "./records/line-items/line-items.css";
+@import "./records/subform/subform.css";
+@import "./records/detail/timeline/timeline.css";
+@import "./ui/picklist-menu.css";
+@import "./records/detail/stage-bar/stage-bar.css";
+@import "./records/detail/stage-bar/stage-change-dialog.css";
+@import "./records/board/kanban-settings-dialog.css";
+@import "./records/board/record-board.css";
+@import "./records/detail/status-ribbon.css";
+@import "./records/detail/activity-categories-card-body.css";
+@import "../modules/canvas/render/canvas.css";
+@import "../modules/ui-builder/component-view.css";
+@import "../modules/inventory-templates/print-sheet.css";
+@import "./ui/user-avatar-placeholder.css";
+@import "./records/notes/notes.css";
+@import "./records/form/form.css";
+@import "./records/campaigns/add-to-campaigns-dialog.css";
+@import "./records/presentations/timeline-view.css";
+@import "../modules/projects/plan.css";
+@import "../modules/quotes/quotes-overview.css";
+@import "./ui/table-radio.css";
+@import "./records/form/select-user-dialog.css";
+@import "./records/list/change-owner-dialog.css";
+@import "./records/list/mass-update-dialog.css";
+@import "./ui/alphabet-filter.css";
+@import "./records/list/activity-ribbon.css";
+@import "./records/views/view-editor.css";
+@import "./records/merge/merge-duplicates.css";
+@import "./records/print/print-page.css";
+@import "../modules/module-form-page.css";
+@import "./records/list/filter-panel.css";
+@import "./records/list/activity-filter-editor.css";
+@import "./records/list/list-chrome.css";
+@import "./records/list/module-list-page.css";

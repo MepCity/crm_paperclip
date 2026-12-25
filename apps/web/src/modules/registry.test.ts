@@ -1,4 +1,4 @@
-import type { RecordData } from "@crm/core/records";
+import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { expect, test } from "vitest";
 import { accountsScreenDefinition } from "./accounts/definition";
 import { callsScreenDefinition } from "./calls/definition";
@@ -6,6 +6,7 @@ import { dealsScreenDefinition } from "./deals/definition";
 import { getModuleEntries, moduleEntry, moduleEntryByTab } from "./directory";
 import { leadsScreenDefinition } from "./leads/definition";
 import { meetingsScreenDefinition } from "./meetings/definition";
+import { pickerFilters } from "./picker-filters";
 import { productsScreenDefinition } from "./products/definition";
 import { getModuleScreens, resolveModuleScreen, resolveModuleScreenByApiName } from "./registry";
 import { tasksScreenDefinition } from "./tasks/definition";
@@ -87,4 +88,32 @@ test("the directory that every page reads says the same as the screens", () => {
   }
   expect(moduleEntry("Unknown")).toBeUndefined();
   expect(moduleEntryByTab("Unknown")).toBeUndefined();
+});
+
+test("the window that picks records filters like the list of the module", () => {
+  const fields: FieldDefinition[] = (
+    ["text", "picklist", "ownerlookup", "currency", "datetime", "boolean"] as const
+  ).map((dataType) => ({
+    apiName: `Any_${dataType}`,
+    label: `Any ${dataType}`,
+    dataType,
+    required: false,
+    readOnly: false,
+    massUpdate: true,
+    views: { create: true, edit: true, view: true, quickCreate: false },
+    unique: false,
+    picklist: [{ storedValue: "a", displayValue: "A" }],
+  }));
+  const users = [{ userId: "7", name: "Somebody", email: "somebody@example.test" }];
+  for (const screen of [...getModuleScreens(), resolveModuleScreenByApiName("CustomModule1")]) {
+    if (!screen) throw new Error("No screens for a made module.");
+    const filters = pickerFilters(screen.apiName);
+    const input = { fields, users, linkField: screen.list.linkField, currencyCode: "TRY" };
+    // As text, for a filter may hold functions of its own.
+    expect(JSON.stringify(filters?.buildFilterGroups(input))).toBe(
+      JSON.stringify(screen.buildFilterGroups(input)),
+    );
+    expect(filters?.linkFieldLabel, screen.apiName).toBe(screen.list.linkFieldLabel);
+  }
+  expect(pickerFilters("Unknown")).toBeUndefined();
 });

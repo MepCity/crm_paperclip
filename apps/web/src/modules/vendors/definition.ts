@@ -11,7 +11,7 @@ import {
 import type { ModuleScreenDefinition } from "../types";
 
 /** The record page was not observed; its lists follow the related modules of the list filter. */
-/** Built on first use: the shared cards import the registry, which imports this file. */
+/** Built on first use. */
 export const vendorsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Vendors",

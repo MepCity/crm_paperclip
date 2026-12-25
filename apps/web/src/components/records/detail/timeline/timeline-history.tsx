@@ -13,7 +13,7 @@ import {
   type TimelineHistoryFilterProps,
 } from "./timeline-history-filter";
 import type { TimelineEvent, TimelineHistoryFilterValue, TimelineTimePreset } from "./types";
-import "./timeline.css";
+import "@/components/parts.css";
 
 export interface TimelineHistoryProps extends TimelineHistoryFilterProps {
   heading: string;

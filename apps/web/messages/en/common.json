@@ -33,6 +33,8 @@
   "unexpectedError": "An unexpected error occurred.",
   "windowNotLoaded": "This window could not be opened.",
   "windowNotLoadedHint": "Check your connection and try again. What you typed on the page is still there. If the window still does not open, save your work and reload the page.",
+  "pageNotLoaded": "This page could not be opened.",
+  "pageNotLoadedHint": "Check your connection and try again. If the page still does not open, reload it.",
   "formLoadError": "Unable to load the form.",
   "formLoading": "Loading...",
   "customViews": {

@@ -5,7 +5,7 @@ import { useDisplay } from "@/components/display/display-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./form.css";
+import "@/components/parts.css";
 
 export interface RecordFormShellActionLabels {
   cancel: string;

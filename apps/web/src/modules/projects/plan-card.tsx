@@ -24,7 +24,7 @@ import {
   useProjectRights,
   useRefreshProject,
 } from "./use-plan";
-import "./plan.css";
+import "@/components/parts.css";
 
 export interface PlanViewProps {
   project: RecordData;

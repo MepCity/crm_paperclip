@@ -220,7 +220,7 @@ Today almost nothing is gated on the client; `role` reaches the UI only as `isAd
 - Forms/merge/dedupe/import/recycle bin: `components/records/form/*` (field visibility, owner picker `select-user-dialog.tsx`), `merge/`, `deduplicate/`, `transfer/`, `recycle-bin/`.
 - Settings: `.../settings/members/page.tsx:27` (`canManage`), `components/members/members-table.tsx`, `settings/modules/[module]/{fields,layouts}` (already server-gated for writes, UI not), other settings pages listed in 2.11.
 - Chat and mail UIs: `components/shell/chat-bottom-bar.tsx`, `modules/chat/*` (`chat-panel.tsx`, `member-picker-dialog.tsx`), `modules/emails/*`.
-- Module routing: `apps/web/src/modules/module-route.tsx`, `module-route-client.tsx`, `module-list-client.tsx` decide which module screen renders; this is where "no access to module" must render a denied state.
+- Module routing: `apps/web/src/modules/module-route.tsx`, `routes/`, `module-route-client.tsx`, `module-pages.tsx`, `module-list-client.tsx` decide which module screen renders; this is where "no access to module" must render a denied state.
 - Data source for the props: a new permissions payload alongside `OrgContext` (server) and a client hook (new); field flags can ride on the module metadata projection (`getModuleProjection`, `apps/web/src/lib/api/wire/customization.ts`).
 
 ## Findings to carry into ADR 0017

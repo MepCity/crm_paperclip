@@ -7,7 +7,7 @@ import { TableRadio, TableRadioGroup } from "@/components/ui/table-radio";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
-import "./select-user-dialog.css";
+import "@/components/parts.css";
 
 export interface SelectUserRecord {
   id: string;

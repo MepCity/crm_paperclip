@@ -35,7 +35,6 @@ test("exports a complete Deals module screen definition", () => {
     Lead_Source: "-None-",
   });
 
-  expect(dealsScreenDefinition.detail.Screen).toBeDefined();
   expect(dealsScreenDefinition.detail.relatedListRail?.organizeAriaLabel).toBe(
     "Organize Deal Details",
   );

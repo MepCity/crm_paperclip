@@ -6,7 +6,7 @@ import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "./record-board.css";
+import "@/components/parts.css";
 
 export interface BoardCard {
   id: string;

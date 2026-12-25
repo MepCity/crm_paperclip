@@ -1,4 +1,2 @@
-export {
-  modulePageMetadata as generateMetadata,
-  moduleTagsPage as default,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleTagsPage as default } from "@/modules/routes/more";

@@ -14,8 +14,7 @@ import {
 } from "@/lib/api/client/provider";
 import { FormErrorBanner } from "../form/form-error-banner";
 import { SelectRecordDialog } from "../form/record-picker";
-import "../form/form.css";
-import "./add-to-campaigns-dialog.css";
+import "@/components/parts.css";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useValueText } from "@/lib/api/client/value-text";
 

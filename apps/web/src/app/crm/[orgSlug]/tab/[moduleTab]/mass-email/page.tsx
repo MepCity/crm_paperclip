@@ -18,7 +18,7 @@ export default async function MassEmailPage({ params }: { params: Promise<Module
       <MassMailScreen
         orgSlug={route.orgSlug}
         module={definition.apiName}
-        plural={definition.list.pluralLabel}
+        plural={definition.pluralLabel}
       />
     </>
   );

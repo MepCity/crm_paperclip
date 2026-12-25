@@ -1,4 +1,2 @@
-export {
-  moduleBeginPage as default,
-  modulePageMetadata as generateMetadata,
-} from "@/modules/module-route";
+export { modulePageMetadata as generateMetadata } from "@/modules/module-route";
+export { moduleBeginPage as default } from "@/modules/routes/list";

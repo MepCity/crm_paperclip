@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import "./form.css";
+import "@/components/parts.css";
 
 export type FormSectionLayout = "single" | "two-column";
 

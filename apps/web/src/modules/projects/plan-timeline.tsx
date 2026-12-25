@@ -20,7 +20,7 @@ import {
   type TimelineUnit,
   timelineScale,
 } from "@/components/records/presentations/timeline-scale";
-import "@/components/records/presentations/timeline-view.css";
+import "@/components/parts.css";
 import { useSavedSettings } from "@/components/records/presentations/use-saved-settings";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";

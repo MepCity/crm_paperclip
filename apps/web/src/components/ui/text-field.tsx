@@ -1,6 +1,6 @@
 "use client";
 
-import "./record-input.css";
+import "@/components/parts.css";
 
 import type { ComponentProps, ReactNode } from "react";
 import {

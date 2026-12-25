@@ -18,7 +18,7 @@ import { uploadFile } from "@/lib/api/client/upload";
 import { FileLink } from "./file-list";
 import { rememberContent, useRecordFilesPlace } from "./record-files-context";
 import { isUploading, uploadingFile } from "./uploading";
-import "./files.css";
+import "@/components/parts.css";
 
 const IMAGE_ENDINGS = ".jpg,.jpeg,.png,.gif";
 

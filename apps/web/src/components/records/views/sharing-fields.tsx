@@ -13,7 +13,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
-import "./view-editor.css";
+import "@/components/parts.css";
 
 type Kind = "userIds" | "roleIds";
 type Subject = { kind: Kind; id: string; name: string };

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
-import "@/components/records/views/view-editor.css";
+import "@/components/parts.css";
 
 /** The server's reason in the reader's language, or a plain "could not be saved". */
 export function useFailureText(): (failure: unknown) => string {

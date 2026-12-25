@@ -112,7 +112,7 @@ import {
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
 import { RecordLinks } from "@/modules/custom-actions/record-links";
-import { resolveModuleLaterKey } from "@/modules/directory";
+import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -122,7 +122,6 @@ import { linkedFieldList } from "@/modules/linked-records-list";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { RegistrationReview } from "@/modules/partner-programs/registration-review";
 import { arrangeLists } from "@/modules/record-page-table";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
   HeaderConfirmRequest,
@@ -362,7 +361,7 @@ export function RecordDetailScreen({
           moduleApiName,
           list,
           own.length + index,
-          resolveModuleScreenByApiName(list.module)?.list.linkField ?? "id",
+          moduleEntry(list.module)?.list.linkField ?? "id",
         ),
       ),
       ...widgetLists,
@@ -822,7 +821,7 @@ export function RecordDetailScreen({
                 }))}
                 ownerNames={ownerNames}
                 recordPath={(targetModule, id) => {
-                  const targetDef = resolveModuleScreenByApiName(targetModule);
+                  const targetDef = moduleEntry(targetModule);
                   return paths.record(
                     orgSlug,
                     (targetDef?.tab ?? targetModule) as ModuleApiName,

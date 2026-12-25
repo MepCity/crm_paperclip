@@ -49,7 +49,8 @@ import { panelFiltersToCriteria } from "@/lib/records/filter-criteria";
 import type { AppliedFilter } from "@/lib/records/filter-operators";
 import { homeCurrencyCode, recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
+import { pickerFilters } from "@/modules/picker-filters";
 import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import "./select-record-dialog.css";
 
@@ -210,15 +211,16 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     setCriteria(undefined);
   };
 
-  const screenDef = resolveModuleScreenByApiName(module);
+  const entry = moduleEntry(module);
+  const listFilters = pickerFilters(module);
   const adapter = useMetadataDisplayAdapter();
   const singularLabel = adapter.getModuleSingular(
     module,
-    screenDef?.singularLabel ?? metadata?.singularLabel ?? module,
+    entry?.singularLabel ?? metadata?.singularLabel ?? module,
   );
   const pluralLabel = adapter.getModulePlural(
     module,
-    screenDef?.pluralLabel ?? metadata?.pluralLabel ?? module,
+    entry?.pluralLabel ?? metadata?.pluralLabel ?? module,
   );
   const dialogTitle = title ?? t("recordUi.picker.choose", { module: singularLabel });
 
@@ -305,7 +307,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   // Determine columns
   const linkField =
     nameField ??
-    screenDef?.list.linkField ??
+    entry?.list.linkField ??
     (metadata?.fields.some((f) => f.apiName === "Full_Name") ? "Full_Name" : "Name");
   useEffect(() => {
     if (!multiple) return;
@@ -333,7 +335,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   };
   const nameColLabel =
     labelOf(linkField) ??
-    screenDef?.list.linkFieldLabel ??
+    listFilters?.linkFieldLabel ??
     t("recordUi.picker.nameColumn", { module: singularLabel });
 
   const defaultColumnNames = (defaultView?.columns ?? [])
@@ -346,9 +348,9 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   }));
 
   const filterGroups =
-    observed && filterOpen && metadata && screenDef
+    observed && filterOpen && metadata && listFilters
       ? effectiveFilterGroups(
-          screenDef
+          listFilters
             .buildFilterGroups({
               fields: metadata.fields,
               users: Object.entries(ownerNames ?? {}).map(([userId, name]) => ({ userId, name })),
@@ -365,7 +367,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           items: group.items.filter((item) => item.editor && !item.editor.tagModule),
         }))
       : null;
-  const canFilter = observed && screenDef !== undefined && metadata !== null;
+  const canFilter = observed && listFilters !== undefined && metadata !== null;
   const columnMenu = (name: string, label: string) => (
     <MenuTrigger>
       <Button
@@ -756,7 +758,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             }}
             options={modules.map((m) => ({
               value: m,
-              label: adapter.getModulePlural(m, resolveModuleScreenByApiName(m)?.pluralLabel ?? m),
+              label: adapter.getModulePlural(m, moduleEntry(m)?.pluralLabel ?? m),
             }))}
           />
         </div>

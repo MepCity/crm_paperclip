@@ -1,14 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import {
-  moduleClonePage,
-  moduleCreatePage,
-  moduleDetailPage,
-  moduleEditPage,
-  moduleListPage,
-  modulePageMetadata,
-} from "../module-route";
+import { modulePageMetadata } from "../module-route";
 import { resolveModuleScreen } from "../registry";
+import { moduleClonePage, moduleCreatePage, moduleEditPage } from "../routes/form";
+import { moduleListPage } from "../routes/list";
+import { moduleDetailPage } from "../routes/record";
 import type { ModuleScreenDefinition } from "../types";
 
 vi.mock("next/navigation", () => ({
@@ -37,15 +33,6 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
-vi.mock("../registry", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../registry")>();
-  const { meetingsScreenDefinition } = await import("./definition");
-  const definitions = [...original.getModuleScreens(), meetingsScreenDefinition];
-  return {
-    ...original,
-    resolveModuleScreen: (tab: string) => original.resolveModuleScreen(tab, definitions),
-  };
-});
 vi.mock("../module-list-client", () => ({
   ModuleListClient: ({
     definition,
@@ -103,7 +90,7 @@ test.each([
 ])("resolves a test-only Meetings module for route %#", async (page, extra, expected) => {
   render(await page({ params: params(extra) }));
   expect(screen.getByRole("heading", { name: "Meetings" })).toBeTruthy();
-  expect(screen.getByText(expected)).toBeTruthy();
+  expect(await screen.findByText(expected)).toBeTruthy();
 });
 
 test("uses the Meetings page title for test-only registration", async () => {
