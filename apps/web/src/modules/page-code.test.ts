@@ -7,6 +7,9 @@ const code = (page: string) => reachedCode(`app/crm/[orgSlug]/tab/[moduleTab]/${
 const definition = /^modules\/(?!inventory\/)[^/]+\/definition\.tsx?$/;
 const forms = ["create/page.tsx", "[recordId]/edit/page.tsx", "[recordId]/clone/page.tsx"];
 const lists = ["list/page.tsx", "custom-view/[viewId]/list/page.tsx", "begin/page.tsx"];
+const prefetchGraph = { followDynamic: true, stopAtClient: true };
+const screenDefinition = (path: string) =>
+  path === "modules/registry.ts" || /^modules\/.*\/definition\.tsx?$/.test(path);
 
 test("the definitions this test looks for are where it looks", () => {
   const found = readdirSync(join(SOURCE, "modules"), { recursive: true, encoding: "utf8" });
@@ -69,6 +72,22 @@ test("module pages keep the authenticated prefetch transport on the server", () 
     expect(waysTo(reached.all, transport)).toHaveLength(1);
     expect(waysTo(reached.browser, transport)).toEqual([]);
   }
+});
+
+test.each(["list", "record"])("%s prefetch only reaches server and shared code", (kind) => {
+  const graph = reachedCode(`modules/routes/${kind}-prefetch.ts`, prefetchGraph);
+  expect(waysTo(graph.all, screenDefinition)).toEqual([]);
+  expect(waysTo(graph.all, (path) => graph.browser.has(join(SOURCE, path)))).toEqual([]);
+});
+
+test("the shared module route only reaches its own client boundaries", () => {
+  const graph = reachedCode("modules/module-route.tsx", prefetchGraph);
+  expect(waysTo(graph.all, screenDefinition)).toEqual([]);
+  expect(waysTo(graph.browser, () => true).sort()).toEqual([
+    "components/shell/not-found-message.tsx <- modules/module-route.tsx",
+    "components/shell/page-title.tsx <- modules/module-route.tsx",
+    "modules/module-route-client.tsx <- modules/module-route.tsx",
+  ]);
 });
 
 test.each([...lists, "[recordId]/page.tsx", ...forms])(

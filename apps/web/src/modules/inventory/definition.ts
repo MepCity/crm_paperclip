@@ -11,6 +11,7 @@ import {
   moduleRecordPath,
   moduleTab,
 } from "@/lib/crm-paths";
+import type { ListQueryConfig } from "@/lib/records/list-page-query";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
@@ -68,12 +69,9 @@ const NOT_INLINE: readonly string[] = [
 const CURRENCY = "TRY";
 
 export interface InventoryScreen {
-  apiName: InventoryModule;
+  list: ListQueryConfig & { module: InventoryModule };
   navigation: ModuleScreenDefinition["navigation"];
-  /** The field that names a record, and its label. */
-  title: { field: string; label: string };
   searchColumns: readonly string[];
-  sortFieldLabels: readonly string[];
   empty?: ModuleScreenDefinition["list"]["emptyState"];
   form: Omit<FormRules, "owner">;
   businessCard: readonly string[];
@@ -84,7 +82,6 @@ export interface InventoryScreen {
   /** Sections after those of the layout. */
   extraSections?: (record: RecordData) => DetailSection[];
   alwaysLands?: boolean;
-  presentations?: ModuleScreenDefinition["list"]["presentations"];
   quickCreate?: ModuleScreenDefinition["list"]["quickCreate"];
   createDialog?: ModuleScreenDefinition["list"]["createDialog"];
   relatedLists: readonly RelatedListDefinition[];
@@ -93,7 +90,8 @@ export interface InventoryScreen {
 
 /** Everything the four stock modules have in common; the shared screens do the rest. */
 export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreenDefinition {
-  const { apiName, title } = screen;
+  const { list } = screen;
+  const { module: apiName, linkField } = list;
   const { singular, plural } = isMadeModule(apiName)
     ? { singular: apiName, plural: madePluralLabel(apiName) }
     : english.metadata.modules[apiName];
@@ -107,9 +105,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
     pageTitle: plural,
     navigation: { group: "flat", ...screen.navigation },
     list: {
-      module: apiName,
-      linkField: title.field,
-      linkFieldLabel: title.label,
+      ...list,
       pluralLabel: plural,
       singularLabel: singular,
       createLabel: `Create ${singular}`,
@@ -117,13 +113,11 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       filterGroups: filterGroups({
         fields: [],
         users: [],
-        linkField: title.field,
+        linkField,
         currencyCode: CURRENCY,
       }),
-      sortFieldLabels: screen.sortFieldLabels,
       pinnedViews: [`All ${plural}`],
       ...(screen.empty ? { emptyState: screen.empty } : {}),
-      ...(screen.presentations ? { presentations: screen.presentations } : {}),
       ...(screen.alwaysLands ? { alwaysLands: true } : {}),
       badgeColumn: false,
       cellCurrencyCode: CURRENCY,
@@ -144,8 +138,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
     form: { rules: { owner: "Owner", initialFocus: "Owner", ...screen.form } },
     detail: {
       header: (record: RecordData) => ({
-        title:
-          typeof record.fields[title.field] === "string" ? String(record.fields[title.field]) : "",
+        title: typeof record.fields[linkField] === "string" ? String(record.fields[linkField]) : "",
         hasPortrait: false,
         recordNavigation: true,
       }),

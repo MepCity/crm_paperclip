@@ -9,26 +9,15 @@ import {
   relatedRecordsList,
 } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
+import { vendorsListConfig } from "./list-config";
 
 /** The record page was not observed; its lists follow the related modules of the list filter. */
 /** Built on first use. */
 export const vendorsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Vendors",
+    list: vendorsListConfig,
     navigation: { id: "vendors", icon: Icons.store },
-    title: { field: "Vendor_Name", label: english.metadata.fields.Vendor_Name },
     searchColumns: ["Vendor_Name", "Email", "Phone", "Owner"],
-    sortFieldLabels: [
-      "Category",
-      "Created Time",
-      "Email",
-      "GL Account",
-      "Modified Time",
-      "Phone",
-      "Vendor Name",
-      "Vendor Owner",
-      "Website",
-    ],
     empty: english.commerce.vendors,
     form: {
       fallbackColumns: {

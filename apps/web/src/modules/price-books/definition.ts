@@ -6,22 +6,14 @@ import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventor
 import { attachmentsList, notesList } from "../inventory/related-lists";
 import { linkedRecordsList } from "../linked-records-list";
 import type { ModuleScreenDefinition } from "../types";
+import { priceBooksListConfig } from "./list-config";
 
 /** Built on first use. */
 export const priceBooksScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Price_Books",
+    list: priceBooksListConfig,
     navigation: { id: "price-books", icon: Icons.bookOpen },
-    title: { field: "Price_Book_Name", label: english.metadata.fields.Price_Book_Name },
     searchColumns: ["Price_Book_Name", "Pricing_Model", "Owner"],
-    sortFieldLabels: [
-      "Active",
-      "Created Time",
-      "Modified Time",
-      "Price Book Name",
-      "Price Book Owner",
-      "Pricing Model",
-    ],
     empty: english.commerce.priceBooks,
     form: {
       fallbackColumns: {

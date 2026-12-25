@@ -178,6 +178,14 @@ export function moduleSubmissionsPath(orgSlug: string, moduleApiName: string): s
   return moduleTabPath(orgSlug, moduleApiName, "submissions");
 }
 
+export function routeSearchParams(query: Record<string, string | string[] | undefined> = {}) {
+  const params = new URLSearchParams();
+  for (const [key, values] of Object.entries(query))
+    for (const value of typeof values === "string" ? [values] : (values ?? []))
+      params.append(key, value);
+  return params;
+}
+
 export function withSearchParams(path: string, params: URLSearchParams): string {
   const query = params.toString();
   return query.length > 0 ? `${path}?${query}` : path;

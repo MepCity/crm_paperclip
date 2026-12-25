@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
-import { moduleListDefaultPath, moduleRecordPath } from "./support/crm-paths";
+import { moduleRecordPath, moduleTabPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -31,7 +31,21 @@ function mutationOf(method: string, pathname: string): string | null {
 
 // Same pattern as the *-detail specs: seeded record ids, list opened first.
 async function openListFirst(page: Page, orgSlug: string, moduleName: string) {
-  await page.goto(moduleListDefaultPath(orgSlug, moduleName));
+  // The module landing redirects to a named view, so its first opening saves it as last used.
+  const [saved] = await Promise.all([
+    page.waitForResponse((response) => {
+      const request = response.request();
+      const url = new URL(request.url());
+      return (
+        request.method() === "PUT" &&
+        /^\/crm\/v9\/settings\/custom_views\/[^/]+\/state$/.test(url.pathname) &&
+        url.searchParams.get("module") === moduleName &&
+        request.postDataJSON()?.used === true
+      );
+    }),
+    page.goto(moduleTabPath(orgSlug, moduleName)),
+  ]);
+  expect(saved.ok()).toBe(true);
   await expect(page.locator("[data-record-board], table[aria-label='Records']")).toBeVisible({
     timeout: 15_000,
   });

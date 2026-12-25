@@ -13,6 +13,7 @@ import {
 } from "./appointment-dialogs";
 import { AppointmentInformationDialog } from "./appointment-information-dialog";
 import { appointmentsFormRules } from "./form-rules";
+import { appointmentsListConfig } from "./list-config";
 import { rescheduleHistorySection } from "./reschedule-history";
 
 type Actions = Parameters<NonNullable<ModuleScreenDefinition["detail"]["buildHeaderCommands"]>>[1];
@@ -52,26 +53,14 @@ export function appointmentCommands(
 /** Built on first use. */
 export const appointmentsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Appointments__s",
+    list: appointmentsListConfig,
     navigation: { id: "appointments", icon: Icons.clock },
-    title: {
-      field: "Appointment_Name",
-      label: english.metadata.fields.Appointment_Name,
-    },
     searchColumns: [
       "Appointment_Name",
       "Service_Name",
       "Appointment_Start_Time",
       "Status",
       "Owner",
-    ],
-    sortFieldLabels: [
-      "Appointment Name",
-      "Created Time",
-      "End Time",
-      "Member",
-      "Modified Time",
-      "Start Time",
     ],
     empty: english.commerce.booking.appointments,
     alwaysLands: true,

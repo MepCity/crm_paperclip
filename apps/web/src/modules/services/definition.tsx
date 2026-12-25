@@ -8,10 +8,10 @@ import { documentLanguageText } from "../document-language-text";
 import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventory/definition";
 import { attachmentsList, notesList } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
+import { servicesListConfig } from "./list-config";
 import { ServiceRetireDialog, ServiceUnavailableDialog } from "./service-dialogs";
 import { DatesInput, DurationInput, TimingsInput } from "./service-inputs";
 
-const { fields } = english.metadata;
 const DAY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "Specific Date Range": ["Available_From", "Available_Till"],
   "Specific Date(s)": ["Available_Dates"],
@@ -80,20 +80,10 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
 /** Built on first use. */
 export const servicesScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Services__s",
+    list: servicesListConfig,
     navigation: { id: "services", icon: Icons.userRound },
-    title: { field: "Service_Name", label: fields.Service_Name },
     searchColumns: ["Service_Name", "Duration", "Price", "Status", "Owner"],
-    sortFieldLabels: [
-      "Created Time",
-      "Duration (Minutes)",
-      "Modified Time",
-      "Price",
-      "Service Name",
-      "Service Owner",
-    ],
     empty: english.commerce.booking.services,
-    presentations: ["table"],
     form: {
       inputs: {
         Duration: DurationInput,

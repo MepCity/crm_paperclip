@@ -6,7 +6,6 @@ import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
 import { PageHydration } from "@/lib/api/client/page-hydration";
 import { ConvertedLeadGate } from "./leads/converted-lead-gate";
-import { RecordPage } from "./record-pages";
 
 export type ModuleRouteKind =
   | "list"
@@ -100,11 +99,7 @@ export function ModuleRouteClient({
 }) {
   const screen = (
     <Permitted module={module} kind={kind}>
-      {kind === "detail" && recordId ? (
-        <RecordPage module={module} orgSlug={orgSlug} recordId={recordId} />
-      ) : (
-        children
-      )}
+      {children}
     </Permitted>
   );
   const checked =

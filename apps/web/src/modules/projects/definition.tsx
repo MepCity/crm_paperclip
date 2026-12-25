@@ -3,6 +3,7 @@ import { english } from "@/i18n/catalogs";
 import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventory/definition";
 import { activityLists, attachmentsList, notesList } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
+import { projectsListConfig } from "./list-config";
 import { planList, timeList } from "./related-lists";
 import { CreateProjectDialog, SaveAsTemplateDialog } from "./template-dialogs";
 
@@ -11,20 +12,9 @@ const { empty } = english.projects;
 /** Built on first use. */
 export const projectsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Projects",
+    list: projectsListConfig,
     navigation: { id: "projects", icon: Icons.projects },
-    title: { field: "Project_Name", label: english.metadata.fields.Project_Name },
     searchColumns: ["Project_Name", "Status", "Start_Date", "End_Date", "Owner"],
-    sortFieldLabels: [
-      "Created Time",
-      "End Date",
-      "Modified Time",
-      "Progress (%)",
-      "Project Name",
-      "Project Owner",
-      "Start Date",
-      "Status",
-    ],
     empty: {
       heading: empty.heading,
       text: empty.text,

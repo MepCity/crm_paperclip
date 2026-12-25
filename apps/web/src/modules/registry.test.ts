@@ -1,10 +1,12 @@
 import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { expect, test } from "vitest";
+import type { ListQueryConfig } from "@/lib/records/list-page-query";
 import { accountsScreenDefinition } from "./accounts/definition";
 import { callsScreenDefinition } from "./calls/definition";
 import { dealsScreenDefinition } from "./deals/definition";
 import { getModuleEntries, moduleEntry, moduleEntryByTab } from "./directory";
 import { leadsScreenDefinition } from "./leads/definition";
+import { listQueryConfig } from "./list-query-config";
 import { meetingsScreenDefinition } from "./meetings/definition";
 import { pickerFilters } from "./picker-filters";
 import { productsScreenDefinition } from "./products/definition";
@@ -116,4 +118,31 @@ test("the window that picks records filters like the list of the module", () => 
     expect(filters?.linkFieldLabel, screen.apiName).toBe(screen.list.linkFieldLabel);
   }
   expect(pickerFilters("Unknown")).toBeUndefined();
+});
+
+test("list prefetch uses the same query inputs as every module screen", () => {
+  const inputs = ({
+    module,
+    linkField,
+    linkFieldLabel,
+    sortFieldLabels,
+    presentations,
+    defaultPresentation,
+    allDayField,
+  }: ListQueryConfig) => ({
+    module,
+    linkField,
+    linkFieldLabel,
+    sortFieldLabels,
+    presentations,
+    defaultPresentation,
+    allDayField,
+  });
+  for (const screen of [...getModuleScreens(), resolveModuleScreenByApiName("CustomModule1")]) {
+    if (!screen) throw new Error("No screens for a made module.");
+    const config = listQueryConfig(screen.apiName);
+    if (!config) throw new Error(`Missing list query config for ${screen.apiName}`);
+    expect(inputs(config), screen.apiName).toEqual(inputs(screen.list));
+  }
+  expect(listQueryConfig("Unknown")).toBeUndefined();
 });

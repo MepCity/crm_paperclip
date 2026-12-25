@@ -10,27 +10,14 @@ import {
   notesList,
 } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
+import { purchaseOrdersListConfig } from "./list-config";
 
 /** Built on first use. */
 export const purchaseOrdersScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Purchase_Orders",
+    list: purchaseOrdersListConfig,
     navigation: { id: "purchase-orders", icon: Icons.clipboardList },
-    title: { field: "Subject", label: english.metadata.fields.Subject },
     searchColumns: ["Subject", "PO_Number", "Status", "Owner"],
-    sortFieldLabels: [
-      "Contact Name",
-      "Created Time",
-      "Due Date",
-      "Grand Total",
-      "Modified Time",
-      "PO Date",
-      "PO Number",
-      "Purchase Order Owner",
-      "Status",
-      "Subject",
-      "Vendor Name",
-    ],
     empty: english.commerce.purchaseOrders,
     form: {
       currencies: ["Sales_Commission", "Excise_Duty"],

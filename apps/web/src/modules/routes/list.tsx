@@ -2,16 +2,11 @@ import { getWorkCalendar } from "@crm/core";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { listMenuOf } from "@/components/records/list/list-menu";
-import { moduleListCustomPath, withSearchParams } from "@/lib/crm-paths";
+import { moduleListCustomPath, routeSearchParams, withSearchParams } from "@/lib/crm-paths";
 import { loadWizardDrafts } from "@/server/wizard-drafts";
 import { ListPage } from "../late-pages";
 import { ScreensOf } from "../module-pages";
-import {
-  type RouteProps,
-  readModuleEntry,
-  renderModuleRoute,
-  routeSearchParams,
-} from "../module-route";
+import { type RouteProps, readModuleEntry, renderModuleRoute } from "../module-route";
 import { prefetchModuleList } from "./list-prefetch";
 import { ListWait } from "./list-wait";
 

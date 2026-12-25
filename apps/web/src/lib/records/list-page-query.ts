@@ -3,12 +3,24 @@ import type {
   ListQuery,
   ListView,
   ListViewSummary,
+  ModuleApiName,
   ModuleMetadata,
 } from "@crm/core/records";
 import { isActivityParent } from "@crm/core/records/activities";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { lastUsedViews } from "@/components/records/list/view-tabs";
+import type { ListPresentation } from "@/components/records/presentations/presentation";
 import { type ListSearchState, listQueryFromSearchState } from "./list-search-params";
+import type { SortFieldLabelConfig } from "./sort-fields";
+
+export interface ListQueryConfig extends SortFieldLabelConfig {
+  module: ModuleApiName;
+  defaultPresentation?: ListPresentation;
+  /** Omitted offers all presentations. */
+  presentations?: readonly ListPresentation[];
+  /** Boolean field marking all-day rows. */
+  allDayField?: string;
+}
 
 /** The user's own default, else the view used last, else the module's ready-made default. */
 export function landingViewId(views: readonly ListViewSummary[]): string | null {
@@ -64,7 +76,7 @@ export function listPageQuery({
   viewId: string;
   columns: readonly string[];
   metadata: ModuleMetadata | undefined;
-  config: { module: string; allDayField?: string };
+  config: Pick<ListQueryConfig, "module" | "allDayField">;
   state: ListSearchState;
   eligibleSortFields: ReadonlySet<string>;
   canvasFields?: readonly string[];

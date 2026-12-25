@@ -1,12 +1,13 @@
 import { type AccessSnapshot, standardPermissions } from "@crm/core/access";
 import { formatDateTime } from "@crm/core/format";
-import type { OrgContext, RecordData, ViewUserState } from "@crm/core/records";
+import type { ListResult, OrgContext, RecordData, ViewUserState } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { useQueryClient } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+import { createPageTitleSlot, PageTitleSlotContext } from "@/components/shell/page-title";
 import { LanguageProvider } from "@/i18n/client-provider";
 import type { ApiFetchOptions } from "@/lib/api/client/fetch";
 import { useModule, useRecord } from "@/lib/api/client/hooks";
@@ -16,13 +17,14 @@ import { ApiProvider } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { createPageRecordService } from "@/lib/api/page-record-service";
 import { encodeField, encodeLayout, encodeModule } from "@/lib/api/wire/codec";
+import { moduleRecordPath, routeSearchParams } from "@/lib/crm-paths";
 import { FormatProvider, useFormat } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { NO_LIST_FILTER, writeListFilter } from "@/lib/records/list-filter-state";
 import { moduleEntry } from "../directory";
 import { leadsScreenDefinition } from "../leads/definition";
 import { ModuleListClient } from "../module-list-client";
-import { type ModulePage, routeSearchParams } from "../module-route";
+import type { ModulePage } from "../module-route";
 import { definitionProvider } from "../page-definition";
 import { ListPage } from "../pages/list";
 import { prefetchModuleList } from "./list-prefetch";
@@ -147,37 +149,66 @@ it("hydrates the addressed list, including its page and sort, without another li
   expect(browserCount).not.toHaveBeenCalled();
 });
 
-it("renders a single browser table from the list data carried by the document", async () => {
+it("renders one table with rows in the document and keeps that table during hydration", async () => {
   const { page } = fixture();
   const state = await prefetchModuleList(page);
   if (!state) throw new Error("Expected a prefetched list");
+  const snapshot = state.queries.find(({ queryKey }) => queryKey[4] === "list")?.state.data as
+    | ListResult
+    | undefined;
+  if (!snapshot?.records.length) throw new Error("Expected prefetched rows");
   const browser = createPageRecordService(context);
   const list = vi.spyOn(browser, "list");
   const Screens = definitionProvider(leadsScreenDefinition);
+  const slot = createPageTitleSlot();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => Response.json({})),
   );
   const tree = (
-    <ApiProvider orgSlug={context.orgSlug} service={browser}>
-      <PageHydration state={state} renderedAt={Date.now()}>
-        <Screens>
-          <ListPage orgSlug={context.orgSlug} />
-        </Screens>
-      </PageHydration>
-    </ApiProvider>
+    <PageTitleSlotContext.Provider value={slot}>
+      <div ref={slot.set} />
+      <ApiProvider orgSlug={context.orgSlug} service={browser}>
+        <PageHydration state={state} renderedAt={Date.now()}>
+          <Screens>
+            <ListPage orgSlug={context.orgSlug} />
+          </Screens>
+        </PageHydration>
+      </ApiProvider>
+    </PageTitleSlotContext.Provider>
   );
   const container = document.createElement("div");
   container.innerHTML = renderToString(tree);
-  expect(container.querySelectorAll("table")).toHaveLength(0);
+  const selector = 'table[aria-label="Records"]';
+  expect(container.querySelectorAll("table")).toHaveLength(1);
+  const table = container.querySelector(selector);
+  if (!table) throw new Error("Expected the Records table in server HTML");
+  expect(table.querySelectorAll("tbody tr")).toHaveLength(snapshot.records.length);
+  for (const { id } of snapshot.records) {
+    expect(
+      table.querySelector(`tbody a[href="${moduleRecordPath(context.orgSlug, name, id)}"]`),
+    ).not.toBeNull();
+  }
+  const added: Element[] = [];
+  const observer = new MutationObserver((mutations) => {
+    for (const { addedNodes } of mutations)
+      for (const node of addedNodes)
+        if (node instanceof Element) {
+          if (node.matches(selector)) added.push(node);
+          added.push(...node.querySelectorAll(selector));
+        }
+  });
+  observer.observe(container, { childList: true, subtree: true });
   const onRecoverableError = vi.fn();
-  const root = hydrateRoot(container, tree, { onRecoverableError });
+  const root = await act(async () => hydrateRoot(container, tree, { onRecoverableError }));
   try {
-    await act(async () => {});
-    expect(container.querySelectorAll('table[aria-label="Records"]')).toHaveLength(1);
+    expect(container.querySelectorAll("table")).toHaveLength(1);
+    expect(container.querySelector(selector)).toBe(table);
+    expect(added).toEqual([]);
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(list).not.toHaveBeenCalled();
   } finally {
+    observer.disconnect();
     act(() => root.unmount());
   }
 });

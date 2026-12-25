@@ -48,7 +48,7 @@ vi.mock("@/lib/records", () => ({
   getRecordService: () => records,
   getPageRecords: records.getPageRecords,
 }));
-vi.mock("@/server/translations/names", () => ({ shownTranslations: async () => null }));
+vi.mock("@/server/translations/shown-names", () => ({ shownTranslations: async () => null }));
 vi.mock("@/lib/session", () => ({
   requireOrgContext: async () => ({ userId: "route-author" }),
   getSession: async () => null,

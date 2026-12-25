@@ -7,6 +7,7 @@ import { apiKeys } from "@/lib/api/client/query-keys";
 import { dehydratePageQueries, pageReads } from "@/lib/api/page-prefetch";
 import { assertPageRead } from "@/lib/api/page-record-service";
 import { operations } from "@/lib/api/wire/operations";
+import { routeSearchParams } from "@/lib/crm-paths";
 import {
   isFixedView,
   landingViewId,
@@ -16,7 +17,8 @@ import {
 import { parseListSearchParams, withSavedSort } from "@/lib/records/list-search-params";
 import { resolveSortFieldLabels } from "@/lib/records/sort-fields";
 import { LIST_CANVAS_COOKIE, usesPlainTable } from "../canvas/list/choice-cookie";
-import { type ModulePage, routeSearchParams } from "../module-route";
+import { listQueryConfig } from "../list-query-config";
+import type { ModulePage } from "../module-route";
 
 export async function prefetchModuleList({ route, module, context, query }: ModulePage) {
   const params = routeSearchParams(query);
@@ -35,8 +37,7 @@ export async function prefetchModuleList({ route, module, context, query }: Modu
   )
     return undefined;
   try {
-    const { resolveModuleScreenByApiName } = await import("../registry");
-    const config = resolveModuleScreenByApiName(module.apiName)?.list;
+    const config = listQueryConfig(module.apiName);
     if (!config) return undefined;
     const views = await reads.views();
     const id = namedView?.id ?? landingViewId(views);

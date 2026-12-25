@@ -16,8 +16,11 @@ import {
   relatedRecordsList,
 } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
-
-const fields = english.metadata.fields;
+import {
+  dealRegistrationsListConfig,
+  partnerCompaniesListConfig,
+  partnerContactsListConfig,
+} from "./list-config";
 
 /** What a partner brought in, whether it is linked to the company or to one of its contacts. */
 const broughtIn = (link: string, order: number) => [
@@ -30,20 +33,9 @@ const broughtIn = (link: string, order: number) => [
 /** All three are built on first use, as the screens of Vendors are. */
 export const partnerCompaniesScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: PARTNER_COMPANIES,
+    list: partnerCompaniesListConfig,
     navigation: { id: "partner-companies", icon: Icons.network, group: "prm" },
-    title: { field: "Partner_Company_Name", label: fields.Partner_Company_Name },
     searchColumns: ["Partner_Company_Name", "Email", "Phone", "Owner"],
-    sortFieldLabels: [
-      "Created Time",
-      "Email",
-      "Modified Time",
-      "Partner Company Name",
-      "Partner Company Owner",
-      "Partner Status",
-      "Phone",
-      "Website",
-    ],
     empty: english.partners.empty.companies,
     form: {
       countries: [{ field: "Country", state: "State" }],
@@ -61,20 +53,9 @@ export const partnerCompaniesScreenDefinition = (): ModuleScreenDefinition =>
 
 export const partnerContactsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: PARTNER_CONTACTS,
+    list: partnerContactsListConfig,
     navigation: { id: "partner-contacts", icon: Icons.idCard, group: "prm" },
-    title: { field: "Full_Name", label: fields.Full_Name },
     searchColumns: ["Full_Name", PARTNER_FIELD, "Email", "Phone", "Owner"],
-    sortFieldLabels: [
-      "Created Time",
-      "Email",
-      "First Name",
-      "Last Name",
-      "Modified Time",
-      "Partner Contact Owner",
-      "Phone",
-      "Title",
-    ],
     empty: english.partners.empty.contacts,
     form: { omitted: [...INVENTORY_OMITTED_FIELDS, "Full_Name"] },
     notInline: ["Full_Name"],
@@ -88,19 +69,9 @@ export const partnerContactsScreenDefinition = (): ModuleScreenDefinition =>
 
 export const dealRegistrationsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: DEAL_REGISTRATIONS,
+    list: dealRegistrationsListConfig,
     navigation: { id: "deal-registrations", icon: Icons.fileCheck, group: "prm" },
-    title: { field: "Registration_Name", label: fields.Registration_Name },
     searchColumns: ["Registration_Name", PARTNER_FIELD, "Customer_Company", "Status", "Owner"],
-    sortFieldLabels: [
-      "Amount",
-      "Closing Date",
-      "Created Time",
-      "Customer Company",
-      "Modified Time",
-      "Registration Name",
-      "Status",
-    ],
     empty: english.partners.empty.registrations,
     form: { omitted: [...INVENTORY_OMITTED_FIELDS, ...REGISTRATION_DECISION_FIELDS] },
     notInline: REGISTRATION_DECISION_FIELDS,

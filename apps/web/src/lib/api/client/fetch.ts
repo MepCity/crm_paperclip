@@ -1,7 +1,7 @@
 import { isAppError } from "@crm/core/errors";
 import { BUSY_RETRY_SECONDS } from "@crm/core/records/heavy-reads";
 import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
-import { hasUnsavedWork } from "./unsaved-work";
+import { hasUnsavedWork } from "./unsaved-work-state";
 
 export const CRM_ORG_HEADER = "X-CRM-ORG";
 /** The profile refused a request: what the open page shows as allowed is out of date. */

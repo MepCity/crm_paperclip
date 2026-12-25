@@ -13,11 +13,16 @@ import { shownModuleNames } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
 import { forOwnScreen } from "@/lib/access/channel";
 import { requireOwnModule } from "@/lib/access/own-module";
-import { moduleListCustomPath, moduleTabPath, withSearchParams } from "@/lib/crm-paths";
+import {
+  moduleListCustomPath,
+  moduleTabPath,
+  routeSearchParams,
+  withSearchParams,
+} from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
-import { shownTranslations } from "@/server/translations/names";
+import { shownTranslations } from "@/server/translations/shown-names";
 import { type ModuleEntry, moduleEntryByTab } from "./directory";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
 
@@ -134,23 +139,14 @@ export interface ModulePage {
   query: Record<string, string | string[] | undefined>;
 }
 
-export function routeSearchParams(query: ModulePage["query"] = {}) {
-  const params = new URLSearchParams();
-  for (const [key, values] of Object.entries(query))
-    for (const value of typeof values === "string" ? [values] : (values ?? []))
-      params.append(key, value);
-  return params;
-}
-
 /**
- * Checks a page of a module and draws it. The page itself comes from the caller, one file in
- * `routes/` for each kind: the browser fetches the client code of everything a page file reaches,
- * so this file reaches none and never the registry (`page-code.test.ts`).
+ * Checks a page of a module and draws it. Each caller in `routes/` supplies its own screen.
+ * The browser loads the client code of everything a page reaches (`page-code.test.ts`).
  */
 export async function renderModuleRoute(
   props: RouteProps,
   kind: ModuleRouteKind,
-  draw: ((page: ModulePage) => ReactNode | Promise<ReactNode>) | undefined,
+  draw: (page: ModulePage) => ReactNode | Promise<ReactNode>,
   prefetch?: (page: ModulePage) => Promise<DehydratedState | undefined>,
 ) {
   const route = await props.params;
@@ -199,7 +195,7 @@ export async function renderModuleRoute(
         recordId={recordId}
         hydration={state ? { state, renderedAt: Date.now() } : undefined}
       >
-        {await draw?.(page)}
+        {await draw(page)}
       </ModuleRouteClient>
     </>
   );

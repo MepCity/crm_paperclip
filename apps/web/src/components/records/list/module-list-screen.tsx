@@ -66,6 +66,7 @@ import {
 import type { AppliedFilter } from "@/lib/records/filter-operators";
 import {
   isFixedView,
+  type ListQueryConfig,
   landingViewId,
   listColumnNames,
   listFieldDependencies,
@@ -226,11 +227,9 @@ export interface ListOverviewProps {
   allView: string | undefined;
 }
 
-export interface ModuleListScreenConfig {
+export interface ModuleListScreenConfig extends ListQueryConfig {
   /** Figures about the module that stand above the tabs of its views. */
   overview?: ComponentType<ListOverviewProps>;
-  module: ModuleApiName;
-  defaultPresentation?: ListPresentation;
   board?: (input: {
     records: readonly RecordData[];
     metadata: ModuleMetadata;
@@ -241,14 +240,11 @@ export interface ModuleListScreenConfig {
   /** A board with rules of its own; other modules show the shared Kanban board. */
   boardComponent?: React.ComponentType<ModuleListBoardProps>;
   boardToolbar?: ReactNode;
-  linkField: string;
   pluralLabel: string;
   singularLabel: string;
   createLabel: string;
   filterTitle: string;
   filterGroups: readonly FilterGroup[];
-  sortFieldLabels: readonly string[];
-  linkFieldLabel: string;
   paths: ModuleListPaths;
   pinnedViews?: readonly string[];
   /** Rows offer Call next to a phone number; it opens the Log a Call form. */
@@ -259,8 +255,6 @@ export interface ModuleListScreenConfig {
   badgeColumn?: boolean;
   /** Fields the Sheet presentation edits in place; omitted keeps the sheet read-only. */
   inlineEditable?: (field: FieldDefinition) => boolean;
-  /** Presentations of the module (see `ViewTypeSwitcher`); omitted offers all six. */
-  presentations?: readonly ListPresentation[];
   /** Measured Actions menu width in px (Activities rows 38-39). */
   actionsMenuWidth?: number;
   /** Activities-only list look (MEP-590 difference table); other modules keep the shared look. */
@@ -268,8 +262,6 @@ export interface ModuleListScreenConfig {
   /** Row hover tools in order (Activities rows 32-33); omitted draws ellipsis + note. */
   /** Meetings: draw the Related To module pictogram. */
   relatedToPictogram?: boolean;
-  /** Boolean field marking all-day rows (date-only Start/End cells). */
-  allDayField?: string;
   /** Row edit pencil links to the record edit page; leave off until the module has an edit form. */
   rowEditLink?: boolean;
   rowTools?: readonly ("edit" | "ellipsis" | "note")[];

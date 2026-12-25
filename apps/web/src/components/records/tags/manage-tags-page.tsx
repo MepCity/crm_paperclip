@@ -87,7 +87,7 @@ function PointedTagLabel({ name, color }: { name: string; color: string | null }
     >
       <span
         data-tag-label=""
-        className="inline-block max-w-full truncate rounded-l-sm py-0.5 pl-2.5 pr-4 text-xs font-medium leading-5"
+        className="inline-block max-w-full truncate rounded-l-sm py-0.5 pl-2.5 pr-4 text-xs font-semibold leading-5"
         style={{
           clipPath: POINTED_CLIP,
           backgroundColor: color ?? "var(--color-bg)",
@@ -698,7 +698,7 @@ export function ManageTagsPage({
                                 : t("recordUi.tags.showCount", { name: tag.name })
                             }
                             onClick={() => void loadCount(tag)}
-                            className={`inline-flex shrink-0 items-center rounded border border-border bg-surface px-1.5 py-0.5 text-xs font-medium transition-opacity hover:border-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                            className={`inline-flex shrink-0 items-center rounded border border-border bg-surface px-1.5 py-0.5 text-xs font-semibold transition-opacity hover:border-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                               loadedCount !== undefined
                                 ? "text-text opacity-100"
                                 : "text-text-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"

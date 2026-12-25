@@ -8,67 +8,19 @@ import {
   moduleTagsPath,
 } from "@/lib/crm-paths";
 import { accountsFilterGroups } from "./list-filters";
+import { accountsListQueryConfig } from "./list-query-config";
+
+export { ACCOUNTS_SORT_FIELD_LABELS } from "./list-query-config";
 
 export const ACCOUNTS_LIST_CURRENCY_CODE = "TRY";
 
-/** Interim: Sort By contents were not opened; use field dictionary labels like Leads and Contacts. */
-export const ACCOUNTS_SORT_FIELD_LABELS = [
-  "Account Name",
-  "Account Number",
-  "Account Owner",
-  "Account Site",
-  "Account Type",
-  "Annual Revenue",
-  "Billing Address - City",
-  "Billing Address - Country / Region",
-  "Billing Address - Flat / House No./ Building / Apartment Name",
-  "Billing Address - Latitude",
-  "Billing Address - Longitude",
-  "Billing Address - State / Province",
-  "Billing Address - Street Address",
-  "Billing Address - Zip / Postal Code",
-  "Change Log Time",
-  "Connected To",
-  "Created By",
-  "Created Time",
-  "Distance",
-  "Employees",
-  "Enrich Status",
-  "Fax",
-  "Industry",
-  "Last Activity Time",
-  "Last Enriched Time",
-  "Locked",
-  "Modified By",
-  "Modified Time",
-  "Ownership",
-  "Parent Account",
-  "Phone",
-  "Rating",
-  "Shipping Address - City",
-  "Shipping Address - Country / Region",
-  "Shipping Address - Flat / House No./ Building / Apartment Name",
-  "Shipping Address - Latitude",
-  "Shipping Address - Longitude",
-  "Shipping Address - State / Province",
-  "Shipping Address - Street Address",
-  "Shipping Address - Zip / Postal Code",
-  "SIC Code",
-  "Tag",
-  "Ticker Symbol",
-  "Website",
-] as const;
-
 export const accountsListPageConfig: ModuleListScreenConfig = {
-  module: "Accounts",
-  linkField: "Account_Name",
-  linkFieldLabel: "Account Name",
+  ...accountsListQueryConfig,
   pluralLabel: "Accounts",
   singularLabel: "Account",
   createLabel: "Create Account",
   filterTitle: "Filter Accounts by",
   filterGroups: accountsFilterGroups,
-  sortFieldLabels: ACCOUNTS_SORT_FIELD_LABELS,
   pinnedViews: ["All Accounts", "All Locked Accounts"],
   phoneCall: true,
   linkWebsite: true,

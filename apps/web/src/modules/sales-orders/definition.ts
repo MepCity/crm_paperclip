@@ -16,27 +16,14 @@ import {
   relatedRecordsList,
 } from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
+import { salesOrdersListConfig } from "./list-config";
 
 /** Built on first use. */
 export const salesOrdersScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
-    apiName: "Sales_Orders",
+    list: salesOrdersListConfig,
     navigation: { id: "sales-orders", icon: Icons.shoppingCart },
-    title: { field: "Subject", label: english.metadata.fields.Subject },
     searchColumns: ["Subject", "SO_Number", "Status", "Owner"],
-    sortFieldLabels: [
-      "Account Name",
-      "Contact Name",
-      "Created Time",
-      "Deal Name",
-      "Due Date",
-      "Grand Total",
-      "Modified Time",
-      "SO Number",
-      "Sales Order Owner",
-      "Status",
-      "Subject",
-    ],
     empty: english.commerce.salesOrders,
     form: {
       currencies: ["Sales_Commission", "Excise_Duty"],
