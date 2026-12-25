@@ -46,7 +46,10 @@ export function withPlainDays(record: RecordData): RecordData {
 }
 
 /** Conditions on the report's own module are answered by the record service, the rest per row. */
-function splitCriteria(criteria: Criteria | null): { own: Criteria | null; rows: Criteria[] } {
+export function splitCriteria(criteria: Criteria | null): {
+  own: Criteria | null;
+  rows: Criteria[];
+} {
   if (!criteria) return { own: null, rows: [] };
   const parts =
     "group" in criteria && criteria.groupOperator === "and" ? criteria.group : [criteria];
@@ -73,6 +76,8 @@ export async function readJoinedRows(
   /** Paths the result needs, besides those of the conditions. */
   paths: readonly string[],
   runtime: CriteriaRuntime,
+  /** The first records of the report's module only; nobody may be dropped then. */
+  first: { limit?: number } = {},
 ): Promise<{ rows: Row[]; tooMany: boolean }> {
   const { own, rows: conditions } = splitCriteria(report.criteria);
   const wanted = new Map<string | null, Set<string>>([[null, new Set()]]);
@@ -94,6 +99,7 @@ export async function readJoinedRows(
     service.readAll(report.module, {
       fields: [...(wanted.get(null) ?? [])],
       ...(own ? { filters: own } : {}),
+      ...first,
     }),
     ...parts.map(({ key, relation }) =>
       relation.type === "subform"

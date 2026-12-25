@@ -32,6 +32,14 @@ around them.
    note says so when one record's amount stands on several rows.
 7. **Limit.** Above 250,000 joined rows the report shows a note and no figures; a partial total
    would be wrong.
+8. **Matrix.** A level can carry `axis: "column"`; such levels (up to 2) follow the up to 3 row
+   levels in the stored grouping, so nothing else about a report changes and no type is stored: no
+   level makes a list, row levels a summary, column levels a matrix. The engine groups by all
+   levels as before. Headings and subtotals are groupings of their own over the same rows, because
+   averages cannot be added up. Above 200 columns the groups are listed below each other.
+9. **Preview.** The builder asks for the first 20 rows after each change. They are read alone when
+   no order, row condition or missing partner can change which ones they are; every figure covers
+   those rows only, and the screen says so. Only the answer to the newest question is shown.
 
 ## Consequences
 

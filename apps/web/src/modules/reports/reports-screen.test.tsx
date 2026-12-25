@@ -120,6 +120,40 @@ async function rowAction(user: ReturnType<typeof userEvent.setup>, name: string,
   await user.click(screen.getByRole("button", { name: `Report actions: ${name}` }));
   await user.click(await screen.findByRole("menuitem", { name: action }));
 }
+type User = ReturnType<typeof userEvent.setup>;
+/** Opens a panel of the editor, ticks what is named, and takes it over. */
+async function tick(user: User, section: string, ...names: string[]) {
+  await user.click(await screen.findByRole("button", { name: `Edit ${section}` }));
+  const panel = screen.getByRole("region", { name: section });
+  for (const name of names) await user.click(within(panel).getByRole("checkbox", { name }));
+  return panel;
+}
+const done = (user: User) => user.click(screen.getByRole("button", { name: "Done" }));
+/** "Save" of the page, then of the window that asks for the name. */
+async function saveAs(user: User, name?: string, language: "en" | "tr" = "en") {
+  const save = language === "en" ? "Save" : "Kaydet";
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: save })).toHaveProperty("disabled", false),
+  );
+  await user.click(screen.getByRole("button", { name: save }));
+  const dialog = await screen.findByRole("dialog");
+  if (name !== undefined) {
+    const field = within(dialog).getByRole("textbox", {
+      name: language === "en" ? /Report Name/ : /Rapor Adı/,
+    });
+    await user.clear(field);
+    await user.type(field, name);
+  }
+  return {
+    dialog,
+    confirm: () => user.click(within(dialog).getByRole("button", { name: save })),
+  };
+}
+async function openFilter(user: User) {
+  await user.click(await screen.findByRole("tab", { name: "Filters" }));
+  await user.click(screen.getByRole("button", { name: "Edit Filters" }));
+  return screen.findByRole("dialog", { name: "Add Filter" });
+}
 async function saveReport(input: Record<string, unknown> = {}) {
   const result = await builderActions.save(
     {
@@ -337,21 +371,18 @@ describe("report list", () => {
     };
     const before = (await listReportItems(ctx)).find((item) => item.id === id);
     let user = await open();
-    const title = (await screen.findByRole("textbox", { name: "Rapor Adı" })) as HTMLInputElement;
-    expect(title.value).not.toBe(before?.name);
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).not.toBe(before?.name);
     const [column] = (await runStoredReport(ctx, id))?.columns ?? [];
-    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    await (await saveAs(user, undefined, "tr")).confirm();
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/crm/org/tab/Reports/${id}`));
     const kept = (await listReportItems(ctx)).find((item) => item.id === id);
     expect(kept).toEqual(before);
     expect((await runStoredReport(ctx, id))?.columns[0]).toEqual(column);
 
     user = await open();
-    const name = await screen.findByRole("textbox", { name: "Rapor Adı" });
-    await user.clear(name);
-    await user.type(name, "Ziyaretler");
+    const renamed = await saveAs(user, "Ziyaretler", "tr");
     assign.mockReset();
-    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    await renamed.confirm();
     await waitFor(() => expect(assign).toHaveBeenCalled());
     backend().signInAs("member");
     await openList();
@@ -430,28 +461,36 @@ describe("report builder", () => {
     await user.click(await screen.findByRole("button", { name: /Select Primary Module/ }));
     await user.click(await screen.findByRole("option", { name: "Deals" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.type(await screen.findByRole("textbox", { name: "Report Name" }), "By stage");
-    await user.click(await screen.findByRole("checkbox", { name: "Deal Name" }));
-    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    // The columns of the usual list are there already.
+    const panel = await tick(user, "Columns");
+    expect(within(panel).getByRole("checkbox", { name: "Deal Name" })).toHaveProperty(
+      "checked",
+      true,
+    );
+    expect(screen.getByRole("button", { name: "Run" })).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search fields" }), "deal name");
+    await user.click(screen.getByRole("checkbox", { name: "Deal Name" }));
+    await done(user);
+    const filter = await openFilter(user);
     await user.selectOptions(screen.getByRole("combobox", { name: "Field 1" }), "Deal_Name");
     await user.selectOptions(screen.getByRole("combobox", { name: "Operator 1" }), "starts_with");
     await user.type(screen.getByRole("textbox", { name: "Value 1" }), "RT ");
-    await user.click(screen.getByRole("button", { name: "+ Add group level" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Group level 1" }), "Stage");
-    await user.click(screen.getByRole("button", { name: "+ Add group level" }));
+    await user.click(within(filter).getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("tab", { name: "Columns" }));
+    await tick(user, "Row Groups", "Stage", "Closing Date");
     await user.selectOptions(
-      screen.getByRole("combobox", { name: "Group level 2" }),
-      "Closing_Date",
-    );
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Group level 2 period" }),
+      screen.getByRole("combobox", { name: "Closing Date period" }),
       "quarter",
     );
-    await user.click(screen.getByRole("button", { name: "+ Add summary" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Summary 1 field" }), "Amount");
+    await done(user);
+    await tick(user, "Aggregate Columns", "Sum of Amount");
+    await done(user);
     await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Deal_Name");
     await user.click(screen.getByRole("button", { name: "Run" }));
     const preview = await screen.findByRole("region", { name: "Report results" });
+    await within(preview).findByRole("table");
     expect(within(preview).getByRole("rowheader", { name: "Qualification (2)" })).toBeTruthy();
     // The quarter's subtotal, the stage's below it, and the whole at the end.
     const sums = within(preview)
@@ -466,12 +505,18 @@ describe("report builder", () => {
       "142.00",
     ]);
     expect(sums.at(-1)).toContain("Grand Total (3)");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    const { dialog, confirm } = await saveAs(user, "By stage");
+    // A new report needs a folder.
+    expect(within(dialog).getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    await user.click(within(dialog).getByRole("button", { name: "+ Create Folder" }));
+    await user.type(within(dialog).getByRole("textbox", { name: /Folder/ }), "Mine");
+    await confirm();
     await waitFor(() => expect(assign).toHaveBeenCalled());
     const saved = await backend().ports.reports.list(backend().context());
     if (!saved.ok || !saved.value[0]) throw new Error("Not saved");
     expect(saved.value[0]).toMatchObject({
       name: "By stage",
+      folder: "Mine",
       columns: ["Deal_Name"],
       grouping: [
         { field: "Stage", direction: "asc" },
@@ -491,14 +536,18 @@ describe("report builder", () => {
         actions={builderActions}
       />,
     );
-    const quarter = await screen.findByRole("combobox", { name: "Group level 2 period" });
-    expect(quarter).toHaveProperty("value", "quarter");
     await user.selectOptions(
-      screen.getByRole("combobox", { name: "Group level 1 order" }),
+      await screen.findByRole("combobox", { name: "Row group 1 order" }),
       "Highest summary first",
     );
-    await user.click(screen.getByRole("button", { name: "Remove group level 2" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Edit Row Groups" }));
+    expect(screen.getByRole("combobox", { name: "Closing Date period" })).toHaveProperty(
+      "value",
+      "quarter",
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Closing Date" }));
+    await done(user);
+    await (await saveAs(user)).confirm();
     await waitFor(async () => {
       const now = await backend().ports.reports.get(backend().context(), saved.value[0]?.id ?? "");
       expect(now.ok && now.value.grouping).toEqual([
@@ -525,25 +574,26 @@ describe("report builder", () => {
       </FormatProvider>,
     );
     const user = userEvent.setup();
-    const run = await screen.findByRole("button", { name: "Run" });
-    await user.click(screen.getByRole("button", { name: "+ Add condition" }));
+    const filter = await openFilter(user);
+    const take = within(filter).getByRole("button", { name: "Save" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Field 1" }), "Amount");
     const amount = () => screen.getByRole("textbox", { name: "Value 1" });
     await user.type(amount(), "1.23.4");
-    expect(run).toHaveProperty("disabled", true);
+    expect(take).toHaveProperty("disabled", true);
     await user.clear(amount());
     await user.type(amount(), "2.500,50");
     await user.click(screen.getByRole("button", { name: "+ Add condition" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Field 2" }), "Created_Time");
     const day = () => screen.getByRole("textbox", { name: "Value 2" });
     await user.type(day(), "31.02.2026");
-    expect(run).toHaveProperty("disabled", true);
+    expect(take).toHaveProperty("disabled", true);
     await user.clear(day());
     const today = zonedDay(new Date(), "Europe/Istanbul");
     await user.type(day(), today.split("-").reverse().join("."));
-    await user.click(run);
+    await user.click(take);
+    await user.click(screen.getByRole("button", { name: "Run" }));
     const preview = await screen.findByRole("region", { name: "Report results" });
-    expect(within(preview).getByRole("cell", { name: "RT yes" })).toBeTruthy();
+    expect(await within(preview).findByRole("cell", { name: "RT yes" })).toBeTruthy();
     expect(within(preview).queryByRole("cell", { name: "RT no" })).toBeNull();
   });
 
@@ -570,11 +620,7 @@ describe("report builder", () => {
         actions={builderActions}
       />,
     );
-    await userEvent.type(await screen.findByRole("textbox", { name: "Report Name" }), " 2");
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await (await saveAs(userEvent.setup(), "Pipeline 2")).confirm();
     await waitFor(() => expect(assign).toHaveBeenCalled());
     const now = await backend().ports.reports.get(backend().context(), definition.id);
     expect(now.ok && now.value).toMatchObject({ name: "Pipeline 2", criteria });
@@ -596,12 +642,118 @@ describe("report builder", () => {
         actions={builderActions}
       />,
     );
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await (await saveAs(userEvent.setup())).confirm();
     expect((await screen.findByRole("alert")).textContent).toContain("Reload");
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("the editor", () => {
+  const edit = async (input: Record<string, unknown> = {}, actions = builderActions) => {
+    const definition = await saveReport(input);
+    render(
+      <ReportEditScreen
+        orgSlug="org"
+        definition={definition}
+        folders={["Mine"]}
+        actions={actions}
+      />,
+    );
+    return { user: userEvent.setup(), definition };
+  };
+
+  it("shows a matrix as soon as there are column groups, and stores them", async () => {
+    await deal("a", 10, "Qualification");
+    await deal("b", 32, "Qualification");
+    await deal("c", 100, "Closed Won");
+    const { user, definition } = await edit();
+    await tick(user, "Column Groups", "Account Name");
+    expect(screen.getByRole("checkbox", { name: "Stage" })).toHaveProperty("disabled", true);
+    await done(user);
+    const preview = await screen.findByRole("region", { name: "Preview" });
+    await within(preview).findByRole("row", { name: /^Account Name RT account/ });
+    const text = (name: RegExp) =>
+      within(within(preview).getByRole("row", { name }))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent);
+    expect(text(/^Qualification/).slice(-2)).toEqual(["2", expect.stringContaining("42.00")]);
+    expect(text(/^Grand Total/).slice(-2)).toEqual(["3", expect.stringContaining("142.00")]);
+    await (await saveAs(user)).confirm();
+    await waitFor(async () =>
+      expect((await saved(definition.id)).grouping).toEqual([
+        { field: "Stage", direction: "asc" },
+        { field: "Account_Name", direction: "asc", axis: "column" },
+      ]),
+    );
+  });
+
+  it("previews the first rows only, and all of them after Run", async () => {
+    for (let at = 0; at < 25; at++) await deal(`${at}`, 1, "Qualification");
+    const { user } = await edit();
+    const preview = await screen.findByRole("region", { name: "Preview" });
+    await within(preview).findByText("Grand Total (20)");
+    expect(within(preview).getByText(/limited number of rows/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    await screen.findByText("Grand Total (25)");
+    expect(screen.getByText("Total records: 25")).toBeTruthy();
+    expect(screen.queryByText(/limited number of rows/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("region", { name: "Preview" })).toBeTruthy();
+  });
+
+  it("shows only the answer to the newest question, however late an older one comes", async () => {
+    await deal("a", 10, "Qualification");
+    const waiting: (() => void)[] = [];
+    const run = vi.fn(async (...question: Parameters<typeof builderActions.run>) => {
+      const answer = await builderActions.run(...question);
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return answer;
+    });
+    const { user } = await edit({ grouping: [] }, { ...builderActions, run });
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    await tick(user, "Columns", "Stage");
+    await done(user);
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.();
+    await screen.findByRole("columnheader", { name: /^Stage/ });
+    waiting[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole("columnheader", { name: /^Stage/ })).toBeTruthy();
+  });
+
+  it("moves a column with the keyboard and orders the rows from a heading", async () => {
+    await deal("a", 10, "Qualification");
+    await deal("b", 32, "Qualification");
+    const { user } = await edit({ grouping: [], aggregates: [] });
+    const handle = await screen.findByRole("button", { name: /^Move Deal Name/ });
+    handle.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Move Deal Name/ }));
+    await user.click(await screen.findByRole("button", { name: "Sort by Deal Name" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Descending" }));
+    const preview = screen.getByRole("region", { name: "Preview" });
+    await waitFor(() => {
+      const [head, first] = within(preview).getAllByRole("row");
+      expect(within(head as HTMLElement).getAllByRole("columnheader")[1]?.ariaSort).toBeDefined();
+      expect(first?.textContent).toContain("RT b");
+      expect(first?.textContent?.startsWith("RT b")).toBe(false);
+    });
+  });
+
+  it("asks before it drops changes, and leaves at once without any", async () => {
+    const { user } = await edit({}, builderActions);
+    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Row group 1 order" }),
+      "Descending",
+    );
+    await user.click(cancel);
+    const question = await screen.findByRole("alertdialog", { name: "Discard changes?" });
+    await user.click(within(question).getByRole("button", { name: "No" }));
+    expect(assign).not.toHaveBeenCalled();
+    await user.click(cancel);
+    await user.click(await screen.findByRole("button", { name: "Yes" }));
+    expect(assign).toHaveBeenCalled();
   });
 });
 

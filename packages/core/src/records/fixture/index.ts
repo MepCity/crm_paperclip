@@ -5894,15 +5894,17 @@ export function createFixtureRecordService(
           false,
         )
       ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
-      return sortRecords(rows, order, known).map((record) => ({
-        id: record.id,
-        fields: Object.fromEntries(
-          shown.map((name) => [
-            name,
-            name === "id" ? record.id : copyValue(record.fields[name] ?? null),
-          ]),
-        ),
-      }));
+      return sortRecords(rows, order, known)
+        .slice(0, query.limit)
+        .map((record) => ({
+          id: record.id,
+          fields: Object.fromEntries(
+            shown.map((name) => [
+              name,
+              name === "id" ? record.id : copyValue(record.fields[name] ?? null),
+            ]),
+          ),
+        }));
     },
     async count(module, query) {
       assertWebformCanRead();

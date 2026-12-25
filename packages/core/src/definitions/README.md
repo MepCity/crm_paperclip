@@ -50,7 +50,8 @@ Each mutation changes one row in one family. Its only write lock is that row
 second family lock, calls a provider, or holds a transaction over metadata I/O.
 Report validation uses a fresh effective customization snapshot. Only active
 fields are accepted. Criteria follow the rules of record filters. A report has up
-to three group levels (a date or date-time field needs a period), sum, average,
+to three group levels, then up to two that stand side by side as the columns of a
+matrix (a date or date-time field needs a period), sum, average,
 minimum and maximum of number fields, one sort field and a folder name. Anything
 else, unknown payload properties included, returns validation; it is never
 silently discarded. Metadata is configuration validation, not

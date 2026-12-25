@@ -165,7 +165,7 @@ export function ReportsScreen({
         total: t("reports.grandTotal"),
       };
       const presenter = createReportPresenter(result, t, display, format);
-      const form = result.rowCount > SHOWN_EXPORT_ROWS ? "details" : "shown";
+      const form = !result.matrix && result.rowCount > SHOWN_EXPORT_ROWS ? "details" : "shown";
       download(exportFile(name, "xlsx", exportRows(result, presenter, form, words), format));
       return { ok: true };
     });

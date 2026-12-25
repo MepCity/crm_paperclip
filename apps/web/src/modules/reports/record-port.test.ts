@@ -1,15 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { type ReportInput, validateReportDefinition } from "@crm/core/definitions";
 import { reportFieldNames } from "@crm/core/definitions/report-relations";
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { CurrencyService } from "@crm/core/records/currency-service";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
+import { createMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import english from "../../../messages/en/reports.json";
 import turkish from "../../../messages/tr/reports.json";
 import type { ReportResult } from "./port";
+import { createReportPresenter, exportRows, matrixLayout } from "./present";
 import { currentReportId, isCloneable, READY_MADE_REPORTS } from "./ready-made";
-import { executeReport, type ReportRunOptions, type ReportSource } from "./record-port";
+import {
+  executeReport,
+  MAX_MATRIX_COLUMNS,
+  PREVIEW_ROWS,
+  type ReportRunOptions,
+  type ReportSource,
+} from "./record-port";
 import { createReportBackend } from "./test-backend";
 
 const TAG = "Report test";
@@ -102,6 +112,121 @@ function without(service: ReportSource, hidden: string): ReportSource {
 const firstColumn = (result: ReportResult) => result.rows.map((row) => row.values[0]);
 const outline = (result: ReportResult) =>
   result.groups.map((group) => [group.key, group.count, group.aggregates, group.groups.length]);
+
+describe("a matrix", () => {
+  const levels: ReportInput["grouping"] = [
+    { field: "Owner", direction: "asc" },
+    { field: "Stage", direction: "asc" },
+    { field: "Closing_Date", direction: "asc", unit: "year", axis: "column" },
+  ];
+  const aggregates: ReportInput["aggregates"] = [{ field: "Amount", function: "sum" }];
+  async function fill() {
+    const test = setup();
+    const { deal } = test;
+    await deal("a", { Amount: 1, Owner: "rep-one", Closing_Date: "2025-05-01" });
+    await deal("b", { Amount: 2, Owner: "rep-one", Stage: "Closed Won" });
+    await deal("c", { Amount: 4, Owner: "rep-one" });
+    await deal("d", { Amount: 8, Owner: "rep-two" });
+    await deal("hidden", { Amount: 16, Owner: "rep-two", Closing_Date: "2024-05-01" }, false);
+    return test;
+  }
+  const figures = (result: ReportResult, subtotals = true) => {
+    const layout = matrixLayout(result, subtotals);
+    if (!layout) throw new Error("No matrix");
+    return [...layout.lines, layout.total].map(({ subtotal, cells, total }) => [
+      subtotal,
+      ...cells.map((cell) => cell && [cell.count, cell.aggregates[0]]),
+      [total.count, total.aggregates[0]],
+    ]);
+  };
+
+  it("counts and adds up every cell, subtotal and total like a hand calculation", async () => {
+    const { run } = await fill();
+    const result = await run({ grouping: levels, aggregates });
+    // The year of the hidden record has no column.
+    expect(result.matrix?.columns.map(({ key }) => key)).toEqual(["2025-01-01", "2026-01-01"]);
+    expect(figures(result)).toEqual([
+      [null, null, [1, 8], [1, 8]],
+      [0, null, [1, 8], [1, 8]],
+      [null, [1, 1], [1, 4], [2, 5]],
+      [null, null, [1, 2], [1, 2]],
+      [0, [1, 1], [2, 6], [3, 7]],
+      [null, [1, 1], [3, 14], [4, 15]],
+    ]);
+    const lines = matrixLayout(result, false)?.lines ?? [];
+    expect(lines.map(({ opens }) => opens.map(({ span }) => span))).toEqual([[1, 1], [2, 1], [1]]);
+    expect(figures(await run({ grouping: levels.slice(2), aggregates }))).toEqual([
+      [null, [1, 1], [3, 14], [4, 15]],
+    ]);
+  });
+
+  it("is exported as it is shown", async () => {
+    const { run } = await fill();
+    const result = await run({ grouping: levels.slice(1), aggregates });
+    const display = createMetadataDisplayAdapter(translator("en"), "en");
+    const presenter = createReportPresenter(
+      result,
+      translator("en"),
+      display,
+      formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT),
+    );
+    const words = { recordCount: "Count", subtotal: "Subtotal", total: "Total" };
+    const rows = exportRows(result, presenter, "shown", words).map(({ cells }) => cells);
+    const [years, heads, ...body] = rows;
+    expect(years).toHaveLength(6);
+    expect(heads?.filter((cell) => cell === "Count")).toHaveLength(3);
+    expect(body).toEqual([
+      ["Qualification", 1, 1, 2, 12, 3, 13],
+      ["Closed Won", 0, null, 1, 2, 1, 2],
+      ["Total", 1, 1, 3, 14, 4, 15],
+    ]);
+  });
+
+  it("lists the groups below each other when there are too many columns", async () => {
+    const { ctx, run } = setup();
+    const result = await run(
+      {
+        criteria: null,
+        grouping: [{ field: "Deal_Name", direction: "asc", axis: "column" }],
+      },
+      {},
+      // With the sample records.
+      createFixtureRecordService(ctx),
+    );
+    expect(result.matrix).toBeUndefined();
+    expect(result.notes).toContain("tooManyColumns");
+    expect(result.groups.length).toBeGreaterThan(MAX_MATRIX_COLUMNS);
+  });
+});
+
+describe("a preview", () => {
+  it("reads the first rows only, and says so when there are more", async () => {
+    const { deal, run, scoped } = setup();
+    for (let at = 0; at < PREVIEW_ROWS + 5; at++)
+      await deal(String(at).padStart(2, "0"), { Amount: at });
+    const limits: unknown[] = [];
+    const reader: ReportSource = new Proxy(scoped, {
+      get(target, key) {
+        if (key === "readAll")
+          return (...query: Parameters<ReportSource["readAll"]>) => {
+            limits.push(query[1].limit);
+            return target.readAll(...query);
+          };
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const first = await run({}, { preview: true }, reader);
+    expect(first).toMatchObject({ rowCount: PREVIEW_ROWS, preview: true });
+    // In an order of the report the first rows are only known at the end.
+    const sort = { field: "Amount", direction: "desc" as const };
+    const sorted = await run({ sort }, { preview: true }, reader);
+    expect(sorted.rows[0]?.values[1]).toBe(PREVIEW_ROWS + 4);
+    expect(sorted.rows).toHaveLength(PREVIEW_ROWS);
+    expect(limits).toEqual([PREVIEW_ROWS + 1, undefined]);
+    expect((await run({}, {}, reader)).rowCount).toBe(PREVIEW_ROWS + 5);
+  });
+});
 
 describe("custom reports", () => {
   it("groups on two levels with sum, average, minimum and maximum like a hand calculation", async () => {

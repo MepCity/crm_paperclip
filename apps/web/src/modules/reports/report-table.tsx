@@ -1,15 +1,20 @@
 "use client";
 
+import type { ReportSort } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { formatNumber } from "@crm/core/format";
 import { type ReactNode, useMemo } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
+import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import type { ReportResult } from "./port";
-import { createReportPresenter, reportLines } from "./present";
+import { createReportPresenter, matrixLayout, reportLines } from "./present";
+import { MatrixTable } from "./report-matrix";
 
 export function useReportPresenter(result: ReportResult) {
   const t = useUiTranslations();
@@ -45,14 +50,63 @@ function tableColumns(result: ReportResult) {
   };
 }
 
+function SortMenu({
+  name,
+  field,
+  sort,
+  onSort,
+}: {
+  name: string;
+  field: string;
+  sort: ReportSort | null;
+  onSort: (sort: ReportSort) => void;
+}) {
+  const t = useUiTranslations();
+  const label = t("reports.builder.sortColumn", { name });
+  const active = sort?.field === field ? sort.direction : null;
+  return (
+    <MenuTrigger>
+      <Button variant="icon" aria-label={label} className="ml-1 align-middle">
+        {active === "asc" ? (
+          <Icons.columnSortAsc className="size-4" aria-hidden />
+        ) : active === "desc" ? (
+          <Icons.columnSortDesc className="size-4" aria-hidden />
+        ) : (
+          <Icons.chevronDown className="size-4" aria-hidden />
+        )}
+      </Button>
+      <Menu width="create" aria-label={label}>
+        {(["asc", "desc"] as const).map((direction) => (
+          <MenuItem key={direction} onAction={() => onSort({ field, direction })}>
+            {t(`reports.builder.${direction}`)}
+          </MenuItem>
+        ))}
+      </Menu>
+    </MenuTrigger>
+  );
+}
+
 /** Notes, groups with their summaries, rows and the grand total of one result. */
 export function ReportTable({
   result,
   details = true,
+  subtotals = true,
+  grandTotal = true,
+  wrap = true,
+  sort,
+  onSort,
   rowHref,
 }: {
   result: ReportResult;
   details?: boolean;
+  subtotals?: boolean;
+  grandTotal?: boolean;
+  /** Long texts continue on the next line. */
+  wrap?: boolean;
+  /** The order the rows stand in, for the arrows of the headings. */
+  sort?: ReportSort | null;
+  /** With it every column heading offers to order the rows. */
+  onSort?: (sort: ReportSort) => void;
   /** Turns the first cell of a row into a link to its record. */
   rowHref?: (id: string) => string;
 }) {
@@ -61,7 +115,11 @@ export function ReportTable({
   const presenter = useReportPresenter(result);
   const { columns, extra, summariesAt } = useMemo(() => tableColumns(result), [result]);
   const levels = result.groups.length ? result.grouping : [];
-  const lines = useMemo(() => reportLines(result, details), [result, details]);
+  const lines = useMemo(
+    () => reportLines(result, details, subtotals && result.aggregates.length > 0),
+    [result, details, subtotals],
+  );
+  const matrix = useMemo(() => matrixLayout(result, subtotals), [result, subtotals]);
   const count = (value: number) => formatNumber(value, format);
   const untracked = result.columns
     .filter((column) => !column.field)
@@ -115,103 +173,129 @@ export function ReportTable({
       <div
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide report scrolls with the keyboard
         tabIndex={0}
-        className="max-h-[calc(100dvh-14rem)] overflow-auto border border-border bg-surface"
+        className={`max-h-[calc(100dvh-14rem)] overflow-auto border border-border bg-surface ${
+          wrap ? "" : "whitespace-nowrap"
+        }`}
       >
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-border bg-bg">
-              {levels.map((grouping) => (
-                <th
-                  key={`group ${grouping.field.apiName}`}
-                  scope="col"
-                  className="border-r border-border px-3 py-2 font-semibold"
-                >
-                  {presenter.groupingLabel(grouping)}
-                </th>
-              ))}
-              {[...columns, ...extra].map((column) => (
-                <th
-                  key={column.field?.apiName ?? column.label}
-                  scope="col"
-                  className={`border-r border-border px-3 py-2 font-semibold last:border-r-0 ${
-                    !column.field || isReportNumber(column.field) ? "text-right" : ""
-                  }`}
-                >
-                  {presenter.columnLabel(column)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr
-                key={
-                  line.type === "row"
-                    ? `row ${line.index}`
-                    : `subtotal ${line.level} ${line.node.start}`
-                }
-                className={`border-b border-border ${
-                  line.type === "subtotal" ? "bg-surface-secondary/50 font-semibold" : ""
-                }`}
-              >
-                {line.opens.map(({ level, grouping, node, span }) => (
+        {matrix ? (
+          <MatrixTable
+            result={result}
+            layout={matrix}
+            presenter={presenter}
+            grandTotal={grandTotal}
+          />
+        ) : (
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-border bg-bg">
+                {levels.map((grouping) => (
                   <th
-                    key={`group ${level}`}
-                    scope="rowgroup"
-                    rowSpan={span}
-                    className="border-r border-border bg-surface px-3 py-3 align-top font-semibold"
+                    key={`group ${grouping.field.apiName}`}
+                    scope="col"
+                    className="border-r border-border px-3 py-2 font-semibold"
                   >
-                    {presenter.groupLabel(grouping, node)}{" "}
-                    {t("reports.groupCount", { count: count(node.count) })}
+                    {presenter.groupingLabel(grouping)}
                   </th>
                 ))}
-                {line.type === "subtotal"
-                  ? totalCells(
-                      // Without rows above it the line is the group itself.
-                      line.opens.some(({ level }) => level === line.level)
-                        ? ""
-                        : t("reports.subtotal"),
-                      line.node.aggregates,
-                      levels.length - line.level - 1,
-                    )
-                  : [
-                      ...line.row.values.map((value, index) => {
-                        const field = columns[index]?.field ?? null;
-                        const text =
-                          presenter.cell(field, value, line.row.currencies?.[index]) ||
-                          EMPTY_FIELD_DISPLAY;
-                        return cellOf(
-                          String(index),
-                          rowHref && index === 0 ? (
-                            <Link href={rowHref(line.row.id)}>{text}</Link>
-                          ) : (
-                            text
-                          ),
-                          !field || isReportNumber(field) ? "text-right" : "",
-                        );
-                      }),
-                      ...extra.map((column) => cellOf(column.label, null, "")),
-                    ]}
+                {[...columns, ...extra].map((column) => (
+                  <th
+                    key={column.field?.apiName ?? column.label}
+                    scope="col"
+                    className={`border-r border-border px-3 py-2 font-semibold last:border-r-0 ${
+                      !column.field || isReportNumber(column.field) ? "text-right" : ""
+                    }`}
+                    aria-sort={
+                      sort && column.field?.apiName === sort.field
+                        ? sort.direction === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
+                  >
+                    {presenter.columnLabel(column)}
+                    {onSort && column.field && (
+                      <SortMenu
+                        name={presenter.columnLabel(column)}
+                        field={column.field.apiName}
+                        sort={sort ?? null}
+                        onSort={onSort}
+                      />
+                    )}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-          {result.rowCount > 0 && (
-            <tfoot className="sticky bottom-0 bg-bg font-semibold">
-              <tr>
-                {totalCells(
-                  `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(result.rowCount) })}`,
-                  result.totals,
-                  levels.length,
-                )}
-              </tr>
-            </tfoot>
-          )}
-        </table>
+            </thead>
+            <tbody>
+              {lines.map((line) => (
+                <tr
+                  key={
+                    line.type === "row"
+                      ? `row ${line.index}`
+                      : `subtotal ${line.level} ${line.node.start}`
+                  }
+                  className={`border-b border-border ${
+                    line.type === "subtotal" ? "bg-surface-secondary/50 font-semibold" : ""
+                  }`}
+                >
+                  {line.opens.map(({ level, grouping, node, span }) => (
+                    <th
+                      key={`group ${level}`}
+                      scope="rowgroup"
+                      rowSpan={span}
+                      className="border-r border-border bg-surface px-3 py-3 align-top font-semibold"
+                    >
+                      {presenter.groupLabel(grouping, node)}{" "}
+                      {t("reports.groupCount", { count: count(node.count) })}
+                    </th>
+                  ))}
+                  {line.type === "subtotal"
+                    ? totalCells(
+                        // Without rows above it the line is the group itself.
+                        line.opens.some(({ level }) => level === line.level)
+                          ? ""
+                          : t("reports.subtotal"),
+                        line.node.aggregates,
+                        levels.length - line.level - 1,
+                      )
+                    : [
+                        ...line.row.values.map((value, index) => {
+                          const field = columns[index]?.field ?? null;
+                          const text =
+                            presenter.cell(field, value, line.row.currencies?.[index]) ||
+                            EMPTY_FIELD_DISPLAY;
+                          return cellOf(
+                            String(index),
+                            rowHref && index === 0 ? (
+                              <Link href={rowHref(line.row.id)}>{text}</Link>
+                            ) : (
+                              text
+                            ),
+                            !field || isReportNumber(field) ? "text-right" : "",
+                          );
+                        }),
+                        ...extra.map((column) => cellOf(column.label, null, "")),
+                      ]}
+                </tr>
+              ))}
+            </tbody>
+            {grandTotal && result.rowCount > 0 && (
+              <tfoot className="sticky bottom-0 bg-bg font-semibold">
+                <tr>
+                  {totalCells(
+                    `${t("reports.grandTotal")} ${t("reports.groupCount", { count: count(result.rowCount) })}`,
+                    result.totals,
+                    levels.length,
+                  )}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        )}
         {result.rowCount === 0 && (
           <p className="py-12 text-center text-text-muted">{t("modules.reports.noDataFound")}</p>
         )}
       </div>
-      {details && result.rows.length < result.rowCount && (
+      {details && !matrix && !result.preview && result.rows.length < result.rowCount && (
         <p className="px-3 py-3 text-text-muted">
           {t("reports.rowsCut", {
             shown: count(result.rows.length),

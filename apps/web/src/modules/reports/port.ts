@@ -56,6 +56,15 @@ export interface ReportRow {
 export interface ReportGrouping {
   field: FieldDefinition;
   unit: ReportDateUnit | null;
+  /** Its groups stand side by side; see `ReportMatrix`. */
+  axis?: "column";
+}
+/** What a matrix needs besides the groups: the figures of its headings and subtotals. */
+export interface ReportMatrix {
+  /** The groups of the column levels alone, over all records: headings and grand totals. */
+  columns: readonly ReportGroupNode[];
+  /** For each row level but the last: its groups, split by the column levels. */
+  subtotals: readonly (readonly ReportGroupNode[])[];
 }
 
 /** A group covers `rows.slice(start, start + count)` of the ordered rows. */
@@ -77,7 +86,9 @@ export type ReportNote =
   /** A number of one record stands on several rows and is added once per row. */
   | "repeated"
   /** The related records multiply to more rows than a report can hold; none is shown. */
-  | "tooManyRows";
+  | "tooManyRows"
+  /** More groups than a matrix can show side by side; they stand below each other. */
+  | "tooManyColumns";
 
 /** A module joined to the report's own; fields of it are named by `relatedPath(key, …)`. */
 export interface ReportRelationInfo {
@@ -137,6 +148,10 @@ export interface ReportResult extends Pick<ReportInput, "name" | "description" |
   rows: readonly ReportRow[];
   rowCount: number;
   groups: readonly ReportGroupNode[];
+  /** Present when some levels are columns, unless there are too many. */
+  matrix?: ReportMatrix;
+  /** Only the first rows were read or kept; nothing covers more than them. */
+  preview?: boolean;
   totals: readonly (number | null)[];
   ownerNames: Readonly<Record<string, string>>;
   /** The home currency: groups and totals are in it, rows unless they name their own. */
