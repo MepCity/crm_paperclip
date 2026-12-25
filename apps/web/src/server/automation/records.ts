@@ -1,5 +1,5 @@
 import { afterOrgTransaction, listMemberIds, type OrgContext } from "@crm/core";
-import type { ActivityAutomationDeps } from "@crm/core/activity-automation";
+import { type ActivityAutomationDeps, taskReminderMail } from "@crm/core/activity-automation";
 import { automatedOrigin } from "@crm/core/automation";
 import type { ActorRef, HistorySource, RecordService } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -9,6 +9,7 @@ import { getCustomizationCoordinator } from "@/lib/customization";
 import { incentives } from "@/server/incentives";
 import { outsideRecordFilters } from "@/server/record-filters";
 import { jobQueue } from "./queue";
+import { taskNoticeSubject } from "./task-notice-messages";
 
 /**
  * Records for automated work. It writes as the system under a name that history shows, and only
@@ -38,9 +39,9 @@ export function automationRecords(
   });
 }
 
-/** No `sendMail`: no mail account can send, so a reminder by email is recorded and pops up instead. */
 export const activityAutomation: ActivityAutomationDeps = {
   jobQueue,
+  sendMail: taskReminderMail(taskNoticeSubject),
   recordServiceFor: (ctx) =>
     automationRecords(ctx, {
       name: "Recurring activity",

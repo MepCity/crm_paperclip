@@ -4,6 +4,19 @@ import { outgoingFields } from "../compliance/limits";
 import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
+import { queueTaskNotice, type TaskNoticeSubject } from "./task-notices";
+
+/** Task reminders are internal notices for the current owner. */
+export function taskReminderMail(
+  subjectFor: TaskNoticeSubject,
+): NonNullable<ActivityAutomationDeps["sendMail"]> {
+  return async (ctx, { module, record, to }) => {
+    const owner = to[0]?.userId;
+    return module === "Tasks" && owner
+      ? queueTaskNotice(ctx, owner, record.id, "reminder", subjectFor)
+      : "not_sent";
+  };
+}
 
 /**
  * Reminders by email through the outbox every other message uses, from the mailbox of the

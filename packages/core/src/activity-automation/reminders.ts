@@ -26,8 +26,11 @@ export interface ActivityAutomationDeps {
   jobQueue: JobQueue;
   /** Acts as the system; history names the repeat rule as the author. */
   recordServiceFor: (ctx: OrgContext) => RecordService;
-  /** Hands a reminder to the mail outbox (`outboxReminderMail`). Omitted while no account can send. */
-  sendMail?: (ctx: OrgContext, mail: ReminderMail) => Promise<"queued" | "not_sent">;
+  /** Hands reminder email to the outbox. Without an adapter, the owner gets a pop-up. */
+  sendMail?: (
+    ctx: OrgContext,
+    mail: ReminderMail,
+  ) => Promise<"queued" | "queued_without_sender" | "not_sent">;
   now?: () => Date;
 }
 
@@ -155,10 +158,14 @@ export async function deliverReminder(
           idempotencyKey: jobKey("reminder", recordId, slot, dueRef),
         })) ?? "not_sent")
       : null;
+    const emailUnavailable = mail === "not_sent" || mail === "queued_without_sender";
     if (mail)
       await tx
         .update(schema.activityReminders)
-        .set({ emailOutcome: mail, reason: mail === "not_sent" ? "no_mail_account" : null })
+        .set({
+          emailOutcome: mail === "not_sent" ? "not_sent" : "queued",
+          reason: emailUnavailable ? "no_mail_account" : null,
+        })
         .where(
           and(
             eq(schema.activityReminders.organizationId, orgId),
@@ -166,7 +173,7 @@ export async function deliverReminder(
           ),
         );
     // While email cannot be sent the pop-up still arrives and says so; nobody misses the reminder.
-    const popup = to.filter(() => reminder.action !== "EMAIL" || mail === "not_sent");
+    const popup = to.filter(() => reminder.action !== "EMAIL" || emailUnavailable);
     const title = record.fields[TITLE_FIELDS[module] ?? ""];
     const starts = record.fields[START_FIELDS[module] ?? ""];
     await notifications.notify(tx, orgId, {
@@ -183,7 +190,7 @@ export async function deliverReminder(
               ? starts.slice(0, 10)
               : starts
             : null,
-        ...(mail === "not_sent" ? { emailNotSent: true } : {}),
+        ...(emailUnavailable ? { emailNotSent: true } : {}),
       },
     });
     // A repeating reminder continues from now: deliveries missed during downtime are not repeated.

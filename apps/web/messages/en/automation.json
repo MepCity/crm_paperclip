@@ -137,6 +137,8 @@
   "dueIn": "Due date: days after the rule runs",
   "priority": "Priority",
   "taskStatus": "Task status",
+  "notifyAssignee": "Notify Assignee",
+  "notifyAssigneeHint": "Notify the task owner when the task is assigned.",
   "taskOwner": "Task owner",
   "recordOwner": "Record owner",
   "triggerUser": "Person who made the change",

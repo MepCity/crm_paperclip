@@ -3,6 +3,7 @@
 import { REMINDER_ACTIONS } from "@crm/core/activity-automation/values";
 import type { MacroAction } from "@crm/core/macros/model";
 import { useState } from "react";
+import { NotifyTaskAssignee } from "@/components/records/form/notify-task-assignee";
 import { ReminderMailHint } from "@/components/records/form/reminder-mail-hint";
 import { TimeInput } from "@/components/records/form/time-input";
 import { Button } from "@/components/ui/button";
@@ -136,6 +137,10 @@ export function MacroTaskDialog({
           ]}
           onChange={(ownerId) => change({ ownerId: ownerId || null })}
         />
+        <NotifyTaskAssignee
+          selected={draft.notifyAssignee === true}
+          onChange={(notifyAssignee) => change({ notifyAssignee })}
+        />
         <Checkbox
           label={t("macros.task.reminder")}
           isSelected={remind !== undefined}
@@ -175,7 +180,7 @@ export function MacroTaskDialog({
                 onChange={(by) => change({ remind: { ...remind, by } })}
               />
             </div>
-            {remind.by === "POPUP" ? null : <ReminderMailHint />}
+            {remind.by === "POPUP" ? null : <ReminderMailHint task />}
           </>
         ) : null}
         <TextArea

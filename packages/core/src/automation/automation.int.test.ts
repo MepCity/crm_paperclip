@@ -22,6 +22,7 @@ import {
   saveHoliday,
   saveHolidayList,
   setOrganizationTimeZone,
+  withOrg,
 } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import {
@@ -92,6 +93,7 @@ async function setup() {
     const engine = new AutomationEngine({
       records: ruleRecords,
       webhook,
+      taskNoticeSubject: () => "Task assigned",
       now: () => clock,
       ...(ownZone ? {} : { timeZone: async () => IST }),
     });
@@ -314,6 +316,45 @@ describe("workflow rules", () => {
     const runs = await rules.runs(ctx, saved.id);
     expect(runs.map((run) => run.recordId).sort()).toEqual([a.id, b.id].sort());
     expect(runs.every((run) => run.trigger === "field" && run.status === "done")).toBe(true);
+  });
+
+  it("alerts only the assignee of a checked workflow task, excluding the acting user", async () => {
+    const { ctx, rules, lead } = await setup();
+    const owner = await addTestMember(ctx, "member");
+    const action = {
+      kind: "create_task",
+      subject: "Follow up",
+      dueInDays: null,
+      priority: null,
+      status: null,
+      ownerId: owner.user.id,
+      description: "",
+    } as const;
+    await rules.saveWorkflow(
+      ctx,
+      rule({
+        branches: only(
+          action,
+          { ...action, subject: "Opted out", notifyAssignee: false },
+          { ...action, subject: "Opted in", notifyAssignee: true, ownerId: null },
+          { ...action, subject: "Own task", ownerId: ctx.userId, notifyAssignee: true },
+        ),
+      }),
+    );
+    await lead({ Owner: owner.user.id });
+    const notices = getNotificationService();
+    const { items } = await notices.list(owner.ctx, { kind: "task_assigned" });
+    expect(items).toMatchObject([
+      { subject: { recordModule: "Tasks" }, actor: { id: ctx.userId } },
+    ]);
+    expect((await notices.list(ctx, { kind: "task_assigned" })).items).toEqual([]);
+    const { rows } = await withOrg(ctx, (tx) =>
+      tx.execute(sql`
+      SELECT m.subject, m.to_list FROM mail_outbox o
+      JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+      WHERE o.organization_id = ${ctx.orgId} AND o.status = 'queued'`),
+    );
+    expect(rows).toEqual([{ subject: "Task assigned", to_list: [{ address: owner.user.email }] }]);
   });
 
   it("creates the task, tags, owner and notification it promises", async () => {

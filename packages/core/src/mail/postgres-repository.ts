@@ -198,7 +198,7 @@ export function createPostgresMailRepository(): MailRepository {
       const [row] = await rowsOf(
         organizationId,
         sql`SELECT * FROM mail_mailboxes
-          WHERE organization_id = ${organizationId} AND id = ${mailboxId}`,
+          WHERE organization_id = ${organizationId} AND id = ${mailboxId} AND owner_user_id IS NOT NULL`,
       );
       return row && mailboxOf(row);
     },

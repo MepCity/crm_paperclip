@@ -164,6 +164,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
     status: z.string().max(120).nullable(),
     /** Null gives the task to the record's owner. */
     ownerId: id.nullable(),
+    notifyAssignee: z.boolean().optional(),
     description: z.string().max(4000),
   }),
   z.object({ kind: z.literal("add_tags"), tags: z.array(text(25)).min(1).max(10) }),

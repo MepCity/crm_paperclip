@@ -76,7 +76,7 @@ export class NotificationService {
           SELECT ${orgId}, m.user_id, ${input.kind}, ${input.actorUserId}, ${JSON.stringify(input.subject)}::jsonb,
             ${input.signalId ?? null}::uuid
           FROM memberships m WHERE m.organization_id = ${orgId} AND m.user_id = ${recipient}
-          ON CONFLICT (organization_id, signal_id, recipient_user_id) DO NOTHING`,
+          ON CONFLICT DO NOTHING`,
       );
       written += result.rowCount ?? 0;
     }

@@ -176,6 +176,11 @@ test("Create Task takes the due date as DD.MM.YYYY like the record forms", async
   expect(save.disabled).toBe(true);
   await userEvent.type(due, "27");
   expect(save.disabled).toBe(false);
+  await userEvent.click(screen.getByRole("switch", { name: "Reminder" }));
+  const email = screen.getByRole<HTMLInputElement>("checkbox", { name: "Remind by email" });
+  expect(email.checked).toBe(true);
+  await userEvent.click(email);
+  await userEvent.click(email);
   await userEvent.click(save);
   await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
   const view = (await records.listViews("Tasks")).find((item) => item.isDefault);
@@ -188,6 +193,7 @@ test("Create Task takes the due date as DD.MM.YYYY like the record forms", async
   expect(tasks.records.map(({ fields }) => fields)).toMatchObject([
     {
       Due_Date: "2027-02-15",
+      Remind_At: { ALARM: expect.stringContaining("ACTION=EMAILANDPOPUP;") },
       Description: "Synthetic words",
       Status: "Not Started",
       Priority: "High",

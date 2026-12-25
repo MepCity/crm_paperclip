@@ -21,7 +21,7 @@ export interface FormRowProps {
   children: ReactNode;
 }
 
-function FieldHint({ text }: { text: string }) {
+export function FieldHint({ text }: { text: string }) {
   const t = useUiTranslations();
   return (
     <TooltipTrigger>

@@ -17,9 +17,9 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type RecordWriteObserver } from "@crm/core/records/write-observer";
 import { signalWriteObserver } from "@crm/core/signals";
 import type { WebformAutomation } from "@crm/core/webforms";
-
 import { jobQueue } from "@/server/automation/queue";
 import { activityAutomation } from "@/server/automation/records";
+import { taskNoticeSubject } from "@/server/automation/task-notice-messages";
 import { incentives } from "@/server/incentives";
 import { assertUnlockedForRules, getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
@@ -81,6 +81,7 @@ function automation() {
   if (!shared.__crmAutomation) {
     const engine = new AutomationEngine({
       records: ruleRecords,
+      taskNoticeSubject,
       jobQueue,
       functions: {
         find: (orgId, id) => getFunctions().forRules(orgId, id),

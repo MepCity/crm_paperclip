@@ -154,6 +154,27 @@ it("makes a webhook with fixed values and shows what the server refused", async 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("saves a task action with assignee notification enabled", async () => {
+  const user = userEvent.setup();
+  show("tasks");
+  await user.click(screen.getByRole("button", { name: "Create Task" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Create Task" }));
+  await user.type(dialog.getByLabelText("Name"), "Follow up");
+  await user.selectOptions(dialog.getByLabelText("Module"), "Leads");
+  await user.type(await dialog.findByLabelText("Subject"), "Call back");
+  const notify = dialog.getByRole<HTMLInputElement>("checkbox", { name: "Notify Assignee" });
+  expect(notify.checked).toBe(false);
+  await user.click(notify);
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  expect(actions.saveAction).toHaveBeenCalledWith(
+    "acme",
+    expect.objectContaining({
+      action: expect.objectContaining({ kind: "create_task", notifyAssignee: true }),
+    }),
+    undefined,
+  );
+});
+
 it("takes an action out of a rule, in Turkish", async () => {
   const user = userEvent.setup();
   show("rules", "tr");
