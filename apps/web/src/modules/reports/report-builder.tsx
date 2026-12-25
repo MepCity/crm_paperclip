@@ -169,7 +169,7 @@ export function ReportBuilder({
       )}
       {state.status === "ready" && step === "modules" && <ReportModulesStep state={state} />}
       {state.status === "ready" && step === "edit" && (
-        <div className="grid flex-1 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
           <aside className="border-r border-border bg-surface">
             <ReportSettings state={state} panel={panel} onPanel={setPanel} />
           </aside>
