@@ -173,6 +173,19 @@ describe("HTTP record service", () => {
     expectRequest("/crm/v2.1/settings/layouts?module=Leads");
   });
 
+  it("reads the settings of a module without asking for its views", async () => {
+    const { service, fetchMock } = setup(() => {
+      throw new Error("Unexpected request");
+    });
+    const settings = await service.getModuleProjection("Leads");
+    expect(settings).toMatchObject({ revision: "baseline:1", layoutId: "layout-1" });
+    expect(settings.fields.map(({ id, custom }) => ({ id, custom }))).toContainEqual({
+      id: "field:Last_Name",
+      custom: false,
+    });
+    expect(settings).not.toHaveProperty("views");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
   it("retries a failed metadata load rather than caching the failure", async () => {
     const { service, fetchMock } = setup(() => json({}));
     fetchMock.mockResolvedValueOnce(json({ revision: "baseline:1", modules: [] }));

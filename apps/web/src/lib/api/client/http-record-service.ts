@@ -96,11 +96,17 @@ export type OrgMember = {
 
 export type ViewSummary = ListViewSummary;
 
+/**
+ * A module with what the settings know of its fields and layout. Its views are left out: the API
+ * gives each one separately, dozens of requests that no reader of the module needs.
+ */
+export type ModuleSettings = Omit<ModuleReadProjection, "views">;
+
 export type ClientRecordService = RecordService & {
   invalidate?(module: ModuleApiName): void;
   /** Lists that differ in their filters only, read with one request. */
   listTogether?(module: ModuleApiName, queries: readonly ListQuery[]): Promise<ListResult[]>;
-  getModuleProjection?(module: ModuleApiName): Promise<ModuleReadProjection>;
+  getModuleProjection?(module: ModuleApiName): Promise<ModuleSettings>;
   listViewSummaries(module: ModuleApiName): Promise<readonly ViewSummary[]>;
   listUsers(): Promise<readonly OrgMember[]>;
   /** The user's own favourite, default and last use; absent where nothing can keep them. */
@@ -132,7 +138,7 @@ export type ClientRecordService = RecordService & {
 
 export type HttpRecordService = ClientRecordService & {
   invalidate(module: ModuleApiName): void;
-  getModuleProjection(module: ModuleApiName): Promise<ModuleReadProjection>;
+  getModuleProjection(module: ModuleApiName): Promise<ModuleSettings>;
   listHistory(
     module: ModuleApiName,
     recordId: RecordId,
@@ -566,7 +572,7 @@ export function createHttpRecordService({
     },
     getModule: loadModuleMetadata,
 
-    async getModuleProjection(module: ModuleApiName): Promise<ModuleReadProjection> {
+    async getModuleProjection(module: ModuleApiName): Promise<ModuleSettings> {
       const bundle = await loadModuleWire(module);
       const metadata = metadataFromWire(bundle);
       const fields = bundle.fields.map((field) => ({
@@ -579,7 +585,6 @@ export function createHttpRecordService({
         revision: bundle.revision,
         layoutId: bundle.layout.id,
         fields,
-        views: await service.listViews(module),
       };
     },
 
