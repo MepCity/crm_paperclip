@@ -19,15 +19,32 @@ export interface DocumentedModuleFilterSpec {
 }
 
 export const DOCUMENTED_MODULE_FILTER_SPECS: readonly DocumentedModuleFilterSpec[] = [
+  { id: "S-31.4", moduleApiName: "Leads", label: english.metadata.modules.Leads.plural },
   { id: "S-31.1", moduleApiName: "Contacts", label: english.metadata.modules.Contacts.plural },
   { id: "S-31.2", moduleApiName: "Accounts", label: english.metadata.modules.Accounts.plural },
-  { id: "S-31.3", moduleApiName: "Tasks", label: english.metadata.modules.Tasks.plural },
-  { id: "S-31.4", moduleApiName: "Leads", label: english.metadata.modules.Leads.plural },
   { id: "S-31.5", moduleApiName: "Deals", label: english.metadata.modules.Deals.plural },
+  { id: "S-31.3", moduleApiName: "Tasks", label: english.metadata.modules.Tasks.plural },
   { id: "S-31.6", moduleApiName: "Events", label: english.metadata.modules.Meetings.plural },
   { id: "S-31.7", moduleApiName: "Calls", label: english.metadata.modules.Calls.plural },
   { id: "S-31.8", moduleApiName: "Products", label: english.metadata.modules.Products.plural },
 ];
+
+/** The other modules in the order of the reference; modules it does not have come after them. */
+const FURTHER_MODULES: readonly string[] = [
+  "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
+  "Invoices",
+  "Campaigns",
+  "Vendors",
+  "Price_Books",
+  "Cases",
+  "Solutions",
+  "Services",
+  "Appointments__s",
+];
+const placeOf = (name: string) =>
+  FURTHER_MODULES.includes(name) ? FURTHER_MODULES.indexOf(name) : FURTHER_MODULES.length;
 
 export function getDocumentedModuleFilterItems(
   definitions: readonly ModuleScreenDefinition[] = moduleScreens,
@@ -56,6 +73,7 @@ export function getDocumentedModuleFilterItems(
     }
   }
 
+  extraItems.sort((one, other) => placeOf(one.moduleApiName) - placeOf(other.moduleApiName));
   return [...documented, ...extraItems];
 }
 
@@ -76,18 +94,6 @@ export interface SystemFilterField {
 
 export const SYSTEM_FILTER_FIELDS: readonly SystemFilterField[] = [
   {
-    id: "S-32.1",
-    apiName: "Created_By",
-    ...keyed("recordUi.search.createdBy"),
-    dataType: "ownerlookup",
-  },
-  {
-    id: "S-32.2",
-    apiName: "Created_Time",
-    ...keyed("recordUi.search.createdDate"),
-    dataType: "datetime",
-  },
-  {
     id: "S-32.3",
     apiName: "Modified_Time",
     ...keyed("recordUi.search.modifiedDate"),
@@ -100,6 +106,18 @@ export const SYSTEM_FILTER_FIELDS: readonly SystemFilterField[] = [
     dataType: "ownerlookup",
   },
   { id: "S-32.5", apiName: "Owner", ...keyed("recordUi.search.ownedBy"), dataType: "ownerlookup" },
+  {
+    id: "S-32.1",
+    apiName: "Created_By",
+    ...keyed("recordUi.search.createdBy"),
+    dataType: "ownerlookup",
+  },
+  {
+    id: "S-32.2",
+    apiName: "Created_Time",
+    ...keyed("recordUi.search.createdDate"),
+    dataType: "datetime",
+  },
 ];
 
 export interface SortOptionItem {
@@ -115,29 +133,6 @@ export const SORT_OPTIONS: readonly SortOptionItem[] = [
     ...keyed("recordUi.search.modifiedTime"),
     sort: { field: "Modified_Time", order: "desc" },
   },
-  {
-    id: "Created_Time",
-    ...keyed("recordUi.search.createdTime"),
-    sort: { field: "Created_Time", order: "desc" },
-  },
-  { id: "Owner", ...keyed("recordUi.search.owner"), sort: { field: "Owner", order: "asc" } },
-  {
-    id: "Created_By",
-    ...keyed("recordUi.search.createdBy"),
-    sort: { field: "Created_By", order: "asc" },
-  },
-  {
-    id: "Modified_By",
-    ...keyed("recordUi.search.modifiedBy"),
-    sort: { field: "Modified_By", order: "asc" },
-  },
-];
-
-export const NOTES_CARD_COLUMNS = [
-  { id: "S-25.Notes.1", ...keyed("recordUi.search.noteOwner") },
-  { id: "S-25.Notes.2", ...keyed("recordUi.search.noteTitle") },
-  { id: "S-25.Notes.3", ...keyed("recordUi.search.noteContent") },
-  { id: "S-25.Notes.4", ...keyed("recordUi.search.createdTime") },
 ];
 
 export const DEFAULT_PAGE_SIZE = 10;

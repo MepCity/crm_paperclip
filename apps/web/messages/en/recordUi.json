@@ -338,11 +338,6 @@
     "modifiedBy": "Modified By",
     "ownedBy": "Owned By",
     "modifiedTime": "Modified Time",
-    "createdTime": "Created Time",
-    "owner": "Owner",
-    "noteOwner": "Note Owner",
-    "noteTitle": "Note Title",
-    "noteContent": "Note Content",
     "filterPanel": "Search filter panel",
     "modules": "Modules",
     "searchModules": "Search modules",
@@ -354,7 +349,8 @@
     "previousPage": "Previous {module} page",
     "nextPage": "Next {module} page",
     "recordsTable": "{module} records table",
-    "manageColumns": "Manage {module} columns"
+    "manageColumns": "Manage {module} columns",
+    "empty": "No Records Found"
   },
   "detail": {
     "detailsCard": "Details card",

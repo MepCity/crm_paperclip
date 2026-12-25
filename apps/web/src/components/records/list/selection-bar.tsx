@@ -225,7 +225,9 @@ function BarMenu({ items }: { items: readonly MenuAction[] }) {
               textValue={item.label}
               className="h-(--size-list-selection-menu-row-height)"
             >
-              <span className="min-w-0 flex-1">{item.label}</span>
+              <span className="min-w-0 flex-1 truncate" title={item.label}>
+                {item.label}
+              </span>
               <Icons.chevronRight aria-hidden className="h-3 w-3 shrink-0" />
             </MenuItem>
             <Submenu ariaLabel={item.label}>

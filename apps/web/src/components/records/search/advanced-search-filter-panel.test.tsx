@@ -83,6 +83,14 @@ describe("AdvancedSearchFilterPanel", () => {
     expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
   });
 
+  it("offers its buttons only once something is ticked", async () => {
+    renderPanel({ appliedModules: [] });
+    expect(screen.queryByRole("button", { name: "Apply Filter" })).toBeNull();
+    await userEvent.click(getCheckbox("Leads"));
+    expect(screen.getByRole("button", { name: "Apply Filter" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+  });
+
   it("filters module list with module search input", async () => {
     const user = userEvent.setup();
     renderPanel();
@@ -305,7 +313,6 @@ describe("AdvancedSearchFilterPanel", () => {
           value: ["user-1"],
         },
       },
-      registeredModules: ["Leads", "Contacts", "Accounts"],
     });
 
     const ownedByCheckbox = getCheckbox("Owned By");
@@ -319,10 +326,8 @@ describe("AdvancedSearchFilterPanel", () => {
     expect(ownedByCheckbox.checked).toBe(false);
     expect(queryOperatorButton("Owned By")).toBeNull();
 
-    // Modules should be reset to default (registeredModules)
-    expect(getCheckbox("Leads").checked).toBe(true);
-    expect(getCheckbox("Contacts").checked).toBe(true);
-    expect(getCheckbox("Accounts").checked).toBe(true);
+    // No module is ticked, which stands for all of them
+    expect(getCheckbox("Deals").checked).toBe(false);
   });
 
   it("synchronizes state when applied props change", () => {

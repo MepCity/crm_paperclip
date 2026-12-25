@@ -17,7 +17,6 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { OrgMember } from "@/lib/api/client/http-record-service";
 import { type PanelFilterInput, panelFiltersToCriteria } from "@/lib/records/filter-criteria";
-import { moduleScreens } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { getDocumentedModuleFilterItems, SYSTEM_FILTER_FIELDS } from "./constants";
 
@@ -33,7 +32,6 @@ export interface AdvancedSearchFilterPanelProps {
   }) => void;
   onClear: () => void;
   users: readonly OrgMember[];
-  registeredModules?: readonly ModuleApiName[];
   moduleDefinitions?: readonly ModuleScreenDefinition[];
 }
 
@@ -44,7 +42,6 @@ export function AdvancedSearchFilterPanel({
   onApply,
   onClear,
   users,
-  registeredModules,
   moduleDefinitions,
 }: AdvancedSearchFilterPanelProps) {
   const [draftModules, setDraftModules] = useState<ModuleApiName[]>(() => [...appliedModules]);
@@ -93,14 +90,6 @@ export function AdvancedSearchFilterPanel({
   const filteredModules = moduleQuery
     ? documentedItems.filter((item) => foldCase(item.label).includes(moduleQuery))
     : documentedItems;
-
-  const defaultModules = useMemo(
-    () =>
-      registeredModules ??
-      moduleDefinitions?.map((d) => d.apiName) ??
-      moduleScreens.map((d) => d.apiName),
-    [registeredModules, moduleDefinitions],
-  );
 
   const fieldDefinitions = useMemo<Record<string, FilterEditorDefinition>>(() => {
     const res: Record<string, FilterEditorDefinition> = {};
@@ -172,7 +161,7 @@ export function AdvancedSearchFilterPanel({
   function handleClear() {
     setSelectedFieldApiNames([]);
     setDrafts({});
-    setDraftModules([...defaultModules]);
+    setDraftModules([]);
     onClear();
   }
 
@@ -249,15 +238,21 @@ export function AdvancedSearchFilterPanel({
         </div>
       </div>
 
-      {/* Footer Actions */}
-      <div className="flex items-center gap-2 pt-3 border-t border-border mt-auto">
-        <Button variant="primary" size="sm" onPress={handleApply}>
-          {t("records.filter.apply")}
-        </Button>
-        <Button variant="secondary" size="sm" onPress={handleClear}>
-          {t("records.filter.clear")}
-        </Button>
-      </div>
+      {/* Something ticked now, or ticked before and still in effect */}
+      {draftModules.length +
+        selectedFieldApiNames.length +
+        appliedModules.length +
+        (appliedSelectedFields?.length ?? 0) >
+      0 ? (
+        <div className="flex items-center gap-2 pt-3 border-t border-border mt-auto">
+          <Button variant="primary" size="sm" onPress={handleApply}>
+            {t("records.filter.apply")}
+          </Button>
+          <Button variant="secondary" size="sm" onPress={handleClear}>
+            {t("records.filter.clear")}
+          </Button>
+        </div>
+      ) : null}
     </aside>
   );
 }

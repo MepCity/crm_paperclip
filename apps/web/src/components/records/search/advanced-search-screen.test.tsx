@@ -74,7 +74,7 @@ describe("AdvancedSearchScreen", () => {
     expect(searchSpy).not.toHaveBeenCalled();
   });
 
-  it("renders search results across Leads, Contacts, Accounts cards, with Notes card and S-46 link", async () => {
+  it("renders search results across Leads, Contacts, Accounts cards, with the S-46 link", async () => {
     renderSearch();
 
     // Verify Leads and Contacts cards appear
@@ -86,10 +86,6 @@ describe("AdvancedSearchScreen", () => {
     // Verify module count badges S-23.Leads and S-23.Contacts
     expect(screen.getByTestId("module-count-Leads")).toBeTruthy();
     expect(screen.getByTestId("module-count-Contacts")).toBeTruthy();
-
-    // Verify Notes card (M6) is drawn with count 0 and empty body
-    expect(screen.getByRole("region", { name: "Notes search results" })).toBeTruthy();
-    expect(screen.getByTestId("module-count-Notes").textContent).toContain("0");
 
     // Verify S-46 Cross-application search link
     const crossAppSearch = screen.getByRole("link", { name: "Search across applications" });
@@ -182,114 +178,36 @@ describe("AdvancedSearchScreen", () => {
     await user.click(screen.getByRole("button", { name: "Filter" }));
     const filterPanel = screen.getByRole("complementary", { name: "Search filter panel" });
 
-    // Uncheck Leads in the panel
     const leadsCb = within(filterPanel).getByRole("checkbox", { name: "Leads" });
+    expect((leadsCb as HTMLInputElement).checked).toBe(false);
+    searchSpy.mockClear();
     await user.click(leadsCb);
+    expect(searchSpy).not.toHaveBeenCalled();
 
-    searchSpy.mockClear();
+    await user.click(within(filterPanel).getByRole("button", { name: "Apply Filter" }));
+    await waitFor(() => expect(searchSpy.mock.calls.at(-1)?.[0].modules).toEqual(["Leads"]));
 
-    // Change sort before applying filter
-    const sortSelect = screen.getByRole("button", { name: /Sort By/ });
-    await user.click(sortSelect);
-    const createdTimeOption = await screen.findByRole("option", { name: "Created Time" });
-    await user.click(createdTimeOption);
-
-    // The sort triggered search should still include every shipped module (all 7)
-    await waitFor(() => {
-      expect(searchSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          modules: expect.arrayContaining([
-            "Contacts",
-            "Accounts",
-            "Tasks",
-            "Leads",
-            "Deals",
-            "Events",
-            "Calls",
-          ]),
-          sort: { field: "Created_Time", order: "desc" },
-        }),
-      );
-    });
-
-    searchSpy.mockClear();
-
-    // Now click Apply Filter
-    const applyBtn = within(filterPanel).getByRole("button", { name: "Apply Filter" });
-    await user.click(applyBtn);
-
-    await waitFor(() => {
-      expect(searchSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          modules: expect.arrayContaining([
-            "Contacts",
-            "Accounts",
-            "Tasks",
-            "Deals",
-            "Events",
-            "Calls",
-          ]),
-        }),
-      );
-    });
-    const applied = searchSpy.mock.calls.at(-1)?.[0].modules ?? [];
-    expect(applied).not.toContain("Leads");
+    // Clear closes the panel and searches every module again.
+    await user.click(within(filterPanel).getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("complementary", { name: "Search filter panel" })).toBeNull();
+    await waitFor(() =>
+      expect(searchSpy.mock.calls.at(-1)?.[0].modules).toEqual(
+        expect.arrayContaining(["Contacts", "Accounts", "Tasks", "Leads", "Deals", "Events"]),
+      ),
+    );
   });
 
-  it("sends empty array when all modules are deselected and shows no records", async () => {
-    const user = userEvent.setup();
-    const service = createTestService();
-    const searchSpy = vi.spyOn(service, "search");
+  it("sorts by the time of the last change, the one order there is", async () => {
+    renderSearch();
+    await userEvent.click(screen.getByRole("button", { name: /Sort By/ }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Modified Time",
+    ]);
+  });
 
-    renderSearch(service, "Sample");
-
-    await waitFor(() => {
-      expect(screen.getByRole("region", { name: "Leads search results" })).toBeTruthy();
-    });
-
-    // Open filter panel
-    await user.click(screen.getByRole("button", { name: "Filter" }));
-    const filterPanel = screen.getByRole("complementary", { name: "Search filter panel" });
-
-    // Deselect all working modules
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Contacts" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Accounts" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Tasks" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Leads" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Deals" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Meetings" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Calls" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Campaigns" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Cases" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Solutions" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Products" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Quotes" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Invoices" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Vendors" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Price Books" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Projects" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Sales Orders" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Purchase Orders" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Services" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Appointments" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Partner Companies" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Partner Contacts" }));
-    await user.click(within(filterPanel).getByRole("checkbox", { name: "Deal Registrations" }));
-
-    searchSpy.mockClear();
-    await user.click(within(filterPanel).getByRole("button", { name: "Apply Filter" }));
-
-    await waitFor(() => {
-      expect(searchSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          modules: [],
-        }),
-      );
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText("No records found.")).toBeTruthy();
-    });
+  it("says that nothing was found", async () => {
+    renderSearch(createTestService(), "zzqqxx");
+    expect(await screen.findByText("No Records Found")).toBeTruthy();
   });
 
   it("handles field filtering and sends criteria in search filters", async () => {
@@ -445,13 +363,6 @@ describe("AdvancedSearchScreen", () => {
     const firstCallBtn = callButtons[0];
     expect(firstCallBtn).toBeDefined();
     expect(firstCallBtn?.getAttribute("data-later-module")).toBeNull();
-
-    // Check Notes card controls
-    const prevNotesBtn = screen.getByRole("button", { name: "Previous Notes page" });
-    expect(prevNotesBtn.getAttribute("data-later-module")).toBe("M6");
-
-    const manageNotesBtn = screen.getByRole("button", { name: "Manage Notes columns" });
-    expect(manageNotesBtn.getAttribute("data-later-module")).toBe("M6");
   });
 
   it("preserves filter panel drafts across open/close and sends identical criteria on re-apply", async () => {
@@ -547,7 +458,9 @@ describe("AdvancedSearchScreen", () => {
       );
     });
 
-    // Verify checkbox is now unchecked
+    // The panel closed; its checkbox is unticked when it opens again
+    await user.click(filterToggle);
+    filterPanel = screen.getByRole("complementary", { name: "Search filter panel" });
     expect(
       (within(filterPanel).getByRole("checkbox", { name: "Created By" }) as HTMLInputElement)
         .checked,

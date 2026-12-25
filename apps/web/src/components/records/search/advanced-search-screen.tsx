@@ -14,7 +14,7 @@ import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { useModuleScreens } from "@/lib/made-modules-context";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
-import { AdvancedSearchCard, NotesSearchCard } from "./advanced-search-card";
+import { AdvancedSearchCard } from "./advanced-search-card";
 import { AdvancedSearchFilterPanel } from "./advanced-search-filter-panel";
 import {
   DEFAULT_PAGE_SIZE,
@@ -162,12 +162,12 @@ export function AdvancedSearchScreen({
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const [selectedSortId, setSelectedSortId] = useState<string>("Modified_Time");
 
-  // Selected modules in filter
+  // The ticked modules; none means all of them.
   const [appliedModules, setAppliedModules] = useState<ModuleApiName[]>(() => {
     if (initialModule && registeredModules.includes(initialModule)) {
       return [initialModule];
     }
-    return [...registeredModules];
+    return [];
   });
 
   // Applied field criteria
@@ -223,7 +223,7 @@ export function AdvancedSearchScreen({
       try {
         const results = await service.search({
           text: trimmed,
-          modules: modules,
+          modules: modules.length > 0 ? modules : registeredModules,
           filters: criteria,
           sort: sortSpec,
           perPage: DEFAULT_PAGE_SIZE,
@@ -245,7 +245,7 @@ export function AdvancedSearchScreen({
         setIsLoading(false);
       }
     },
-    [service, activeSortSpec],
+    [service, activeSortSpec, registeredModules],
   );
 
   // Trigger search on mount if initial query >= 3
@@ -339,9 +339,7 @@ export function AdvancedSearchScreen({
 
     // Compute active filter names for summary
     const names: string[] = [];
-    if (modules.length < registeredModules.length) {
-      names.push(...modules.map((module) => adapter.getModulePlural(module)));
-    }
+    names.push(...modules.map((module) => adapter.getModulePlural(module)));
     if (criteria) {
       if ("field" in criteria && criteria.field) {
         const field = SYSTEM_FILTER_FIELDS.find((f) => f.apiName === criteria.field);
@@ -361,12 +359,13 @@ export function AdvancedSearchScreen({
   }
 
   function handleFilterClear() {
-    setAppliedModules([...registeredModules]);
+    setIsFilterPanelOpen(false);
+    setAppliedModules([]);
     setAppliedCriteria(undefined);
     setAppliedFilterNames([]);
     setAppliedSelectedFields([]);
     setAppliedDrafts({});
-    void performSearch(submittedQuery, [...registeredModules], undefined, activeSortSpec);
+    void performSearch(submittedQuery, [], undefined, activeSortSpec);
   }
 
   const filterSummary = useMemo(() => {
@@ -385,14 +384,13 @@ export function AdvancedSearchScreen({
         <ModulePrefetcher key={mod} module={mod} />
       ))}
 
-      {/* Top Header Bar (Dark) */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 bg-rail-surface px-6 text-rail-item-active-text shadow-md">
-        <h1 className="text-lg font-bold tracking-tight text-rail-item-active-text">
+      <header className="flex h-14 shrink-0 items-center gap-6 border-b border-border bg-surface px-6">
+        <h1 className="text-lg font-bold tracking-tight text-text-strong">
           {t("records.chrome.search")}
         </h1>
 
         {/* S-19: Advanced Query Field */}
-        <div className="flex flex-1 max-w-2xl items-center">
+        <div className="flex max-w-xl flex-1 items-center">
           <input
             type="text"
             aria-label={t("records.list.searchRecords")}
@@ -404,17 +402,17 @@ export function AdvancedSearchScreen({
                 handleQuerySubmit();
               }
             }}
-            className="w-full rounded bg-surface px-3 py-1.5 text-sm text-text outline-none shadow-inner placeholder:text-text-placeholder focus:ring-2 focus:ring-primary"
+            className="w-full rounded border border-border bg-surface px-3 py-1.5 text-sm text-text outline-none placeholder:text-text-placeholder focus:ring-2 focus:ring-primary"
           />
         </div>
 
         {/* S-20: Close Icon Button */}
-        <div>
+        <div className="ml-auto">
           <button
             type="button"
             aria-label={t("common.actions.close")}
             onClick={handleClose}
-            className="flex size-8 items-center justify-center rounded-full bg-white/10 text-rail-item-active-text transition-colors hover:bg-white/20"
+            className="flex size-8 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover"
           >
             <Icons.close className="size-4" />
           </button>
@@ -471,7 +469,6 @@ export function AdvancedSearchScreen({
             onApply={handleFilterApply}
             onClear={handleFilterClear}
             users={users.data ?? []}
-            registeredModules={registeredModules}
             moduleDefinitions={moduleDefinitions}
           />
         )}
@@ -479,8 +476,9 @@ export function AdvancedSearchScreen({
         {/* Results Area */}
         <div className="flex min-w-0 flex-1 flex-col">
           {!isLoading && submittedQuery.trim().length >= 3 && searchGroups.length === 0 && (
-            <div className="border border-panel-border bg-surface py-6 text-center text-sm text-text-muted">
-              {t("records.lookup.noResults")}
+            <div className="flex flex-col items-center gap-3 rounded-md border border-panel-border bg-surface py-16 text-md text-text-muted">
+              <Icons.package aria-hidden className="size-16 opacity-40" strokeWidth={1} />
+              {t("recordUi.search.empty")}
             </div>
           )}
 
@@ -518,9 +516,6 @@ export function AdvancedSearchScreen({
                 />
               );
             })}
-
-          {/* Notes Card: rendered below results if search has run */}
-          {!isLoading && submittedQuery.trim().length >= 3 && <NotesSearchCard />}
 
           {/* S-46: Cross-application search link */}
           {!isLoading && submittedQuery.trim().length >= 3 && (
