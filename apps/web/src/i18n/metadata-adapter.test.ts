@@ -259,3 +259,16 @@ it("words the person of an activity as the reference does", () => {
   const en = createMetadataDisplayAdapter(translator("en"), "en");
   expect(en.getFieldLabel("Tasks", name)).toBe("Contact Name");
 });
+
+it("names the fields that join two records in Turkish", () => {
+  const { getFieldLabel } = createMetadataDisplayAdapter(translator("tr"), "tr");
+  const name = (module: string, apiName: string, label = apiName) =>
+    getFieldLabel(module, { apiName, label });
+  expect([
+    name("Contact_Roles", "Deal"),
+    name("Contact_Roles", "Contact"),
+    name("Contact_Roles", "Contact_Role", "Role Name"),
+    name("Campaign_Members", "Campaign"),
+    name("Campaign_Members", "Lead"),
+  ]).toEqual(["Satış Fırsatı", "Kişi", "Rol Adı", "Kampanya", "Müşteri Adayı"]);
+});
