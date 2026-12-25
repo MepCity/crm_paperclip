@@ -49,13 +49,17 @@ function parts(value: string): Map<string, string> {
 }
 
 /** Reads one stored alarm; null for a value of another shape, which never reminds anyone. */
-export function parseAlarm(value: unknown): Alarm | null {
+export function parseAlarm(value: unknown, allowUnfinished = false): Alarm | null {
   const raw = text(value, "ALARM");
   if (!raw) return null;
   const map = parts(raw);
   const action = (map.get("ACTION") ?? "POPUP").toUpperCase().replace(/[^A-Z]/g, "");
   const frequency = (map.get("FREQ") ?? "NONE").toUpperCase();
-  const trigger = parseTrigger(map.get("TRIGGER") ?? "", map.get("TIME"));
+  const rawTrigger = map.get("TRIGGER") ?? "";
+  const trigger =
+    allowUnfinished && rawTrigger === "DATE-TIME:"
+      ? ({ kind: "at", instant: "" } as const)
+      : parseTrigger(rawTrigger, map.get("TIME"));
   if (!trigger) return null;
   return {
     trigger,

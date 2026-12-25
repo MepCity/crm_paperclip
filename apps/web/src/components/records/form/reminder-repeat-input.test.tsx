@@ -49,6 +49,19 @@ function setup(
 }
 
 describe("ReminderInput", () => {
+  test("adds and removes email without moving an existing reminder", async () => {
+    const { user, last, choose } = setup(ReminderInput, {
+      ALARM: "FREQ=DAILY;ACTION=POPUP;TRIGGER=-P2D;TIME=14:30",
+    });
+    const email = screen.getByRole<HTMLInputElement>("checkbox", { name: "Remind by email" });
+    expect(email.checked).toBe(false);
+    await user.click(email);
+    expect(last()).toEqual({ ALARM: "FREQ=DAILY;ACTION=EMAILANDPOPUP;TRIGGER=-P2D;TIME=14:30" });
+    await choose("^Remind", "On a chosen date");
+    await user.click(email);
+    expect(last()).toEqual({ ALARM: "FREQ=DAILY;ACTION=POPUP;TRIGGER=DATE-TIME:" });
+  });
+
   test("stores the day, the time, the repetition and the way of notifying", async () => {
     const { user, last, choose } = setup(ReminderInput);
     await user.click(screen.getByRole("switch", { name: "Example" }));
@@ -67,7 +80,7 @@ describe("ReminderInput", () => {
     expect(last()).toBeNull();
   });
 
-  test("starts by email on the due day at the coming quarter hour, and says email is not sent", async () => {
+  test("starts by email on the due day at the coming quarter hour, and explains the pop-up fallback", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T09:05:30Z") });
     try {
       const { user, last } = setup(ReminderInput, null, "2026-12-24");
@@ -77,7 +90,7 @@ describe("ReminderInput", () => {
       expect(new Date(stored.split("DATE-TIME:")[1] ?? "").toISOString()).toBe(
         "2026-12-24T09:15:00.000Z",
       );
-      expect(screen.getByText(/No mail account is connected/)).toBeTruthy();
+      expect(screen.getByText(/queued for email and also appears as a pop-up/)).toBeTruthy();
       expect(screen.getByRole("button", { name: /Repeat reminder/ })).toBeTruthy();
       cleanup();
       // Due today: the coming quarter hour itself, also just before midnight.

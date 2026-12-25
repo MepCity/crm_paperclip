@@ -13,6 +13,15 @@ vi.mock("@/lib/api/client/fetch", () => ({
       : {
           items: [
             {
+              id: "task-assigned",
+              kind: "task_assigned",
+              actor: null,
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: { recordModule: "Tasks", recordId: "11" },
+            },
+            {
               id: "n1",
               kind: "activity_reminder",
               actor: null,
@@ -107,6 +116,12 @@ test("a reminder names the activity and its day and says that no email was sent"
   const item = await screen.findByRole("button", { name: /Reminder: Write offer/ });
   expect(item.textContent).toContain("2026");
   expect(item.textContent).toContain("The email was not sent");
+});
+
+test("the bell identifies an assigned task", async () => {
+  render(<NotificationBell orgSlug="org" />);
+  await userEvent.click(screen.getByRole("button", { name: "Signals" }));
+  expect(await screen.findByRole("button", { name: "A task was assigned to you" })).toBeTruthy();
 });
 
 test("approval and review notifications are sentences, never their internal kind", async () => {

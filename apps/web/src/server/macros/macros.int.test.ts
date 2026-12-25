@@ -13,6 +13,7 @@ import type { MailSendRequest } from "@crm/core/mail/outbox";
 import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { NO_MASKING } from "@crm/core/masking/model";
 import { MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
+import { getNotificationService } from "@crm/core/notifications";
 import type { RecordData, RecordInput } from "@crm/core/records";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createSandbox } from "@crm/core/sandbox";
@@ -260,10 +261,14 @@ describe("running a macro", () => {
 
   it("goes on after a crash without doing anything twice", async () => {
     const { ctx, templateId } = await setup();
+    const owner = await addAccessTestMember(ctx);
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE users SET ui_language = 'tr' WHERE id = ${owner.ctx.userId}`),
+    );
     const id = await make(ctx, [
       { kind: "email", templateId },
       set("Designation", "Ankara"),
-      task("Bir"),
+      task("Bir", { ownerId: owner.ctx.userId, notifyAssignee: true }),
       task("Iki"),
     ]);
     const ids: string[] = [];
@@ -298,6 +303,21 @@ describe("running a macro", () => {
     await macros.recover(ctx.orgId);
     await work(ctx);
     expect(await tasksOf(ctx)).toHaveLength(8);
+    const { items } = await getNotificationService().list(owner.ctx, { kind: "task_assigned" });
+    expect(items).toHaveLength(4);
+    expect(new Set(items.map(({ subject }) => subject.recordId)).size).toBe(4);
+    const { rows } = await withOrg(ctx, (tx) =>
+      tx.execute(sql`
+      SELECT m.subject, m.to_list FROM mail_outbox o
+      JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+      WHERE o.organization_id = ${ctx.orgId} AND o.mailbox_id = 'system-notices'`),
+    );
+    expect(rows).toEqual(
+      Array.from({ length: 4 }, () => ({
+        subject: "Size bir görev atandı.",
+        to_list: [{ address: owner.user.email }],
+      })),
+    );
   });
 
   it("counts the due date of a task in months, and sets its reminder", async () => {

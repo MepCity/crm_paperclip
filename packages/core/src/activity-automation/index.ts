@@ -7,7 +7,7 @@ import { type ActivityAutomationDeps, scheduleReminders } from "./reminders";
 import { isSeriesModule, knownOccurrences, syncSeries } from "./series";
 import { repeatRule, repeatSeries } from "./values";
 
-export { outboxReminderMail } from "./mail";
+export { outboxReminderMail, taskReminderMail } from "./mail";
 export { type ActivityAutomationDeps, createReminderHandler, deliverReminder } from "./reminders";
 export {
   applyToUpcoming,
@@ -17,6 +17,7 @@ export {
   topUpSeries,
   UPCOMING_OCCURRENCES,
 } from "./series";
+export type { TaskNoticeSubject } from "./task-notices";
 export * from "./types";
 
 const ALL_VIEWS = {
