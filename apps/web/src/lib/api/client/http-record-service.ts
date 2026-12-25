@@ -379,7 +379,7 @@ export function createHttpRecordService({
     invalidate,
     seedModule(settings) {
       // An older in-flight read cannot replace the snapshot the page now uses.
-      moduleState.set(settings.apiName, { settings });
+      moduleState.set(settings.apiName, { settings: structuredClone(settings) });
     },
     async search(query) {
       return (await request(operationPath(operations.search), {
@@ -551,8 +551,12 @@ export function createHttpRecordService({
       if (!Array.isArray(currencies)) invalid("currencies");
       return decodeCurrency(requiredWire(currencies[0], "Currency"));
     },
-    getModule: loadModuleMetadata,
-    getModuleProjection: loadModuleMetadata,
+    async getModule(module) {
+      return structuredClone(await loadModuleMetadata(module));
+    },
+    async getModuleProjection(module) {
+      return structuredClone(await loadModuleMetadata(module));
+    },
 
     async listViews(module: ModuleApiName): Promise<readonly ListView[]> {
       const summaries = await service.listViewSummaries(module);

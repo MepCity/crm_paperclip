@@ -1,9 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { apiKeys } from "@/lib/api/client/query-keys";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ moduleTab: "Contacts" }) }));
+vi.mock("@/lib/api/client/provider", async (original) => ({
+  ...(await original<object>()),
+  useOptionalOrgSlug: () => "org",
+}));
 
 const asked: string[] = [];
 const files = {
@@ -94,6 +99,24 @@ test("the quiet before the first request is not taken for a page that is ready",
   await act(() => vi.advanceTimersByTimeAsync(200));
   vi.useRealTimers();
   await vi.waitFor(() => expect(asked).toContain("record page of contacts"));
+});
+
+test("a hydrated list starts warming its module without waiting for a browser read", async () => {
+  const queryKey = apiKeys.list("org", "Contacts", {
+    viewId: "all-contacts",
+    page: 1,
+    perPage: 30,
+  });
+  client.setQueryData(queryKey, { records: [] });
+  const browserRead = vi.fn(async () => ({ records: [] }));
+  function List() {
+    useQuery({ queryKey, queryFn: browserRead, staleTime: Number.POSITIVE_INFINITY });
+    return null;
+  }
+  show(<List />);
+  await act(() => vi.advanceTimersByTimeAsync(400));
+  expect(await all()).toEqual(next);
+  expect(browserRead).not.toHaveBeenCalled();
 });
 
 test.each([

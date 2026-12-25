@@ -1,9 +1,19 @@
 "use client";
 
-import { useIsFetching } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
-import { Suspense, startTransition, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { apiKeys } from "@/lib/api/client/query-keys";
 import { moduleEntryByTab } from "./directory";
 import { ScreensOf } from "./module-pages";
 import { orTryAgain } from "./page-definition";
@@ -69,6 +79,8 @@ function CodeAhead({ code }: { code: Code }) {
   );
 }
 
+const noPageData = () => false;
+
 /**
  * From a list people open records and forms, from a record its form and the list. The code of
  * those comes once the page has its data, so the click does not wait for it. That of another
@@ -77,6 +89,24 @@ function CodeAhead({ code }: { code: Code }) {
 export function PagesAhead() {
   const tab = String(useParams<{ moduleTab?: string }>()?.moduleTab ?? "");
   const module = moduleEntryByTab(tab)?.apiName;
+  const orgSlug = useOptionalOrgSlug();
+  const cache = useQueryClient().getQueryCache();
+  const subscribe = useCallback((changed: () => void) => cache.subscribe(changed), [cache]);
+  const hasPageData = useSyncExternalStore(
+    subscribe,
+    () =>
+      Boolean(
+        orgSlug &&
+          module &&
+          cache.findAll({
+            queryKey: apiKeys.module(orgSlug, module),
+            type: "active",
+            predicate: ({ queryKey, state }) =>
+              (queryKey[4] === "list" || queryKey[4] === "record") && state.status === "success",
+          }).length,
+      ),
+    noPageData,
+  );
   const [loaded, setLoaded] = useState(false);
   const [wanted, setWanted] = useState<readonly Code[]>([]);
   const quiet = useIsFetching() === 0;
@@ -100,10 +130,10 @@ export function PagesAhead() {
             withMore(known, [`screens ${module}`, `record ${module}`, "form", "list"]),
           ),
         ),
-      quiet && asked.current ? QUIET_MS : READY_AFTER_MS,
+      hasPageData || (quiet && asked.current) ? QUIET_MS : READY_AFTER_MS,
     );
     return () => clearTimeout(timer);
-  }, [module, loaded, quiet]);
+  }, [module, loaded, quiet, hasPageData]);
 
   useEffect(() => {
     const signed = ({ target }: Event) => {

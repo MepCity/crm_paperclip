@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
@@ -217,7 +217,7 @@ export function RecordPageFrame({
   }, []);
 
   // Reserve the measured gap above a visible footer even when its rows wrap.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scroller = scrollRef.current;
     const button = scrollTopRef.current;
     if (!scroller || !button || !scrolled) return;
@@ -238,6 +238,8 @@ export function RecordPageFrame({
     const observer = new ResizeObserver(place);
     observer.observe(scroller);
     observer.observe(footer);
+    const panel = footer.closest("[role=tabpanel]");
+    if (panel) observer.observe(panel);
     return () => {
       scroller.removeEventListener("scroll", place);
       observer.disconnect();

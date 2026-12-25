@@ -255,8 +255,10 @@ test.describe("Lead record detail page", () => {
     const listUrl = moduleListDefaultPath(org.slug, LEADS_MODULE);
     await page.goto(listUrl);
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
-    const link = page.locator("table tbody tr").first().getByRole("link").first();
+    const row = page.getByRole("table", { name: "Records" }).locator("tbody tr").first();
+    const link = row.getByRole("link").first();
     const name = await link.innerText();
+    const company = (await row.locator("[data-part=column]").nth(1).innerText()).trim();
     const href = await link.getAttribute("href");
     if (!href) throw new Error("Expected record link href.");
     const recordId = new URL(href, page.url()).pathname.split("/").at(-1);
@@ -268,9 +270,9 @@ test.describe("Lead record detail page", () => {
     page.on("request", onRequest);
     await link.click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
-    await expect(
-      page.locator("[data-record-header]").getByRole("heading", { level: 1 }),
-    ).toHaveText(name);
+    const heading = page.locator("[data-record-header]").getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(`${name}-${company}`);
+    await expect(heading).toHaveAccessibleName(`${name} - ${company}`);
     await page.waitForLoadState("networkidle");
     page.off("request", onRequest);
     expect(

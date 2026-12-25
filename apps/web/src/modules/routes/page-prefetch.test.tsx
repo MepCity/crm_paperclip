@@ -23,6 +23,8 @@ import { moduleEntry } from "../directory";
 import { leadsScreenDefinition } from "../leads/definition";
 import { ModuleListClient } from "../module-list-client";
 import { type ModulePage, routeSearchParams } from "../module-route";
+import { definitionProvider } from "../page-definition";
+import { ListPage } from "../pages/list";
 import { prefetchModuleList } from "./list-prefetch";
 import { prefetchModuleRecord } from "./record-prefetch";
 
@@ -143,6 +145,41 @@ it("hydrates the addressed list, including its page and sort, without another li
   expect(await screen.findByRole("table", { name: "Records" })).toBeTruthy();
   expect(browserList).not.toHaveBeenCalled();
   expect(browserCount).not.toHaveBeenCalled();
+});
+
+it("renders a single browser table from the list data carried by the document", async () => {
+  const { page } = fixture();
+  const state = await prefetchModuleList(page);
+  if (!state) throw new Error("Expected a prefetched list");
+  const browser = createPageRecordService(context);
+  const list = vi.spyOn(browser, "list");
+  const Screens = definitionProvider(leadsScreenDefinition);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({})),
+  );
+  const tree = (
+    <ApiProvider orgSlug={context.orgSlug} service={browser}>
+      <PageHydration state={state} renderedAt={Date.now()}>
+        <Screens>
+          <ListPage orgSlug={context.orgSlug} />
+        </Screens>
+      </PageHydration>
+    </ApiProvider>
+  );
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(tree);
+  expect(container.querySelectorAll("table")).toHaveLength(0);
+  const onRecoverableError = vi.fn();
+  const root = hydrateRoot(container, tree, { onRecoverableError });
+  try {
+    await act(async () => {});
+    expect(container.querySelectorAll('table[aria-label="Records"]')).toHaveLength(1);
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+  }
 });
 
 it("leaves a browser-session filter to the client list read", async () => {
@@ -308,7 +345,7 @@ it.each([-15_000, 15_000])(
   },
 );
 
-it("refetches a record on invalidation and on a later mount under the same snapshot", async () => {
+it("shares a hydrated record with a late subscriber and refetches on invalidation and remount", async () => {
   const { page, record } = await recordFixture();
   const state = await prefetchModuleRecord(page);
   if (!state) throw new Error("Expected a prefetched record");
@@ -320,14 +357,19 @@ it("refetches a record on invalidation and on a later mount under the same snaps
     return <RecordProbe id={record.id} />;
   }
   const renderedAt = Date.now();
-  const tree = (shown: boolean) => (
+  const tree = (shown: boolean, detail = false) => (
     <ApiProvider orgSlug={context.orgSlug} service={browser}>
       <PageHydration state={state} renderedAt={renderedAt}>
         {shown ? <Probe /> : null}
+        {detail ? <RecordProbe id={record.id} /> : null}
       </PageHydration>
     </ApiProvider>
   );
   const view = render(tree(true));
+  await act(async () => {});
+  expect(get).not.toHaveBeenCalled();
+  view.rerender(tree(true, true));
+  expect(screen.getAllByText(/^Hydration /)).toHaveLength(2);
   await act(async () => {});
   expect(get).not.toHaveBeenCalled();
   await act(async () => {
@@ -335,6 +377,7 @@ it("refetches a record on invalidation and on a later mount under the same snaps
   });
   expect(get).toHaveBeenCalledTimes(1);
   view.rerender(tree(false));
+  await act(async () => {});
   view.rerender(tree(true));
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 });

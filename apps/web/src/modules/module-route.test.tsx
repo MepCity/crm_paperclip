@@ -1,9 +1,9 @@
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { moduleIndexPage, modulePageMetadata } from "./module-route";
+import { moduleIndexPage, modulePageMetadata, renderModuleRoute } from "./module-route";
 import { resolveModuleScreen } from "./registry";
 import { moduleClonePage, moduleCreatePage, moduleEditPage } from "./routes/form";
 import { moduleBeginPage, moduleListPage } from "./routes/list";
@@ -58,12 +58,17 @@ vi.mock("@crm/core/records/fixture/metadata-projection", async (importOriginal) 
   ...(await importOriginal<object>()),
   fixtureCustomizationPort: () => ({ open: async () => {}, moduleNames: () => moduleNames.value }),
 }));
-const browser = vi.hoisted(() => ({ language: "en", fetchSite: "same-origin" as string | null }));
+const browser = vi.hoisted(() => ({
+  language: "en",
+  fetchSite: "same-origin" as string | null,
+  flight: false,
+}));
 vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({
       "accept-language": browser.language,
       ...(browser.fetchSite ? { "sec-fetch-site": browser.fetchSite } : {}),
+      ...(browser.flight ? { rsc: "1" } : {}),
     }),
   cookies: async () => new Map(),
 }));
@@ -150,6 +155,7 @@ vi.mock("./module-form-client", () => ({
 beforeEach(async () => {
   vi.resetAllMocks();
   browser.fetchSite = "same-origin";
+  browser.flight = false;
   records.getPageRecords.mockReturnValue(records);
   const baseline = createFixtureRecordService({
     orgId: "module-route",
@@ -299,6 +305,26 @@ test("a failed server record read still renders the client route", async () => {
   records.get.mockRejectedValueOnce(new Error("Read failed"));
   render(await moduleDetailPage({ params: params({ recordId: "sample-record" }) }));
   expect(await screen.findByText("Specimens:detail:sample-record:no ribbon")).toBeTruthy();
+});
+
+test("a navigation can show the shell while the list data is still being read", async () => {
+  browser.flight = true;
+  let finish: () => void = () => {};
+  const pending = new Promise<undefined>((resolve) => {
+    finish = () => resolve(undefined);
+  });
+  const tree = await renderModuleRoute(
+    { params: params() },
+    "list",
+    () => <p>Client list</p>,
+    () => pending,
+  );
+  const { container } = await act(async () => render(tree));
+  expect(screen.getByRole("heading", { name: "Samples" })).toBeTruthy();
+  expect(container.querySelector(".module-list-page[aria-hidden=true]")).not.toBeNull();
+  expect(screen.queryByText("Client list")).toBeNull();
+  await act(async () => finish());
+  expect(await screen.findByText("Client list")).toBeTruthy();
 });
 
 test.each([null, "none", "same-site"])(

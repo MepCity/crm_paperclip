@@ -13,7 +13,6 @@ import { shownModuleNames } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
 import { forOwnScreen } from "@/lib/access/channel";
 import { requireOwnModule } from "@/lib/access/own-module";
-import { PageHydration } from "@/lib/api/client/page-hydration";
 import { moduleListCustomPath, moduleTabPath, withSearchParams } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -151,19 +150,28 @@ export function routeSearchParams(query: ModulePage["query"] = {}) {
 export async function renderModuleRoute(
   props: RouteProps,
   kind: ModuleRouteKind,
-  draw: (page: ModulePage) => ReactNode | Promise<ReactNode>,
+  draw: ((page: ModulePage) => ReactNode | Promise<ReactNode>) | undefined,
   prefetch?: (page: ModulePage) => Promise<DehydratedState | undefined>,
 ) {
   const route = await props.params;
   const { definition: module, context } = await requireModulePage(route);
   const { recordId, viewId } = route;
   const page = { route, module, context, query: (await props.searchParams) ?? {} };
-  const readAhead = prefetch && forOwnScreen({ headers: await headers() }) ? prefetch : undefined;
-  let state: DehydratedState | undefined;
+  const request = prefetch ? { headers: await headers() } : undefined;
+  const readAhead = request && forOwnScreen(request) ? prefetch : undefined;
+  let state: DehydratedState | Promise<DehydratedState | undefined> | undefined;
   let deleted: RecordDeletedError | undefined;
   if (readAhead) {
     try {
-      state = await readAhead(page);
+      if (request?.headers.get("rsc") === "1") {
+        // Keep real 404s before the first byte. The client can show the route shell
+        // while the remaining data comes over the same Flight response.
+        if (recordId) await getRecordService(context).get(module.apiName, recordId);
+        if (viewId) await getRecordService(context).getView(module.apiName, viewId);
+        state = readAhead(page).catch(() => undefined);
+      } else {
+        state = await readAhead(page);
+      }
     } catch (error) {
       if (error instanceof RecordDeletedError) deleted = error;
       else if (error instanceof NotFoundError) notFound();
@@ -181,26 +189,18 @@ export async function renderModuleRoute(
     );
   if (viewId && !readAhead)
     await requireExisting(() => getRecordService(context).getView(module.apiName, viewId));
-  const screen = (
-    <ModuleRouteClient
-      module={module.apiName}
-      kind={kind}
-      orgSlug={route.orgSlug}
-      recordId={recordId}
-    >
-      {await draw(page)}
-    </ModuleRouteClient>
-  );
   return (
     <>
       <PageTitle title={module.pageTitle} />
-      {state?.queries.length ? (
-        <PageHydration state={state} renderedAt={Date.now()}>
-          {screen}
-        </PageHydration>
-      ) : (
-        screen
-      )}
+      <ModuleRouteClient
+        module={module.apiName}
+        kind={kind}
+        orgSlug={route.orgSlug}
+        recordId={recordId}
+        hydration={state ? { state, renderedAt: Date.now() } : undefined}
+      >
+        {await draw?.(page)}
+      </ModuleRouteClient>
     </>
   );
 }
