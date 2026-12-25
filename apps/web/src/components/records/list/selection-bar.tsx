@@ -138,7 +138,7 @@ export function SelectionBar({
 
   return (
     <div
-      className="flex h-(--size-list-toolbar-height) items-center gap-(--size-list-selection-strip-gap)"
+      className="flex h-(--size-list-toolbar-height) items-center gap-(--size-list-selection-strip-gap) ps-3"
       data-selection-bar
     >
       <div
