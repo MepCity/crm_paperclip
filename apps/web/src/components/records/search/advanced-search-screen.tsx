@@ -9,6 +9,8 @@ import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { useModule, useUserNames, useUsers, useView, useViews } from "@/lib/api/client/hooks";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { useModuleScreens } from "@/lib/made-modules-context";
@@ -140,7 +142,14 @@ export function AdvancedSearchScreen({
   moduleDefinitions: givenDefinitions,
 }: AdvancedSearchScreenProps) {
   const ownDefinitions = useModuleScreens();
-  const moduleDefinitions = givenDefinitions ?? ownDefinitions;
+  const permissions = usePermissions();
+  const moduleDefinitions = useMemo(
+    () =>
+      (givenDefinitions ?? ownDefinitions).filter(({ apiName }) =>
+        moduleAllows(permissions, apiName, "view"),
+      ),
+    [givenDefinitions, ownDefinitions, permissions],
+  );
   const router = useRouter();
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();

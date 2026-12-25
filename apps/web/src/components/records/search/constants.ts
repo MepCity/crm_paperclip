@@ -53,13 +53,17 @@ const placeOf = (name: string) =>
 export function getDocumentedModuleFilterItems(
   definitions: readonly Pick<ModuleEntry, "apiName" | "pluralLabel">[] = getModuleEntries(),
 ): readonly DocumentedModuleFilterItem[] {
-  const documented = DOCUMENTED_MODULE_FILTER_SPECS.map((item) => {
+  const documented = DOCUMENTED_MODULE_FILTER_SPECS.flatMap((item) => {
     const isRegistered = isModuleRegistered(item.moduleApiName, definitions);
-    return {
-      ...item,
-      isRegistered,
-      laterModule: isRegistered ? undefined : resolveModuleLaterKey(item.label),
-    };
+    // A module there is that was not given is closed to the person, who does not hear of it.
+    if (!isRegistered && isModuleRegistered(item.moduleApiName, getModuleEntries())) return [];
+    return [
+      {
+        ...item,
+        isRegistered,
+        laterModule: isRegistered ? undefined : resolveModuleLaterKey(item.label),
+      },
+    ];
   });
 
   const documentedApiNames = new Set<string>(
