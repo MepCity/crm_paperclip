@@ -16,19 +16,16 @@ test("Advanced Search Results page renders cards, filters, columns dialog and na
   const searchInput = page.getByRole("textbox", { name: "Search records" });
   await expect(searchInput).toHaveValue("Sample");
 
-  // Verify Leads, Contacts, and Notes cards
+  // Verify Leads and Contacts cards
   const leadsCard = page.getByRole("region", { name: "Leads search results" });
   const contactsCard = page.getByRole("region", { name: "Contacts search results" });
-  const notesCard = page.getByRole("region", { name: "Notes search results" });
 
   await expect(leadsCard).toBeVisible();
   await expect(contactsCard).toBeVisible();
-  await expect(notesCard).toBeVisible();
 
   // Verify module count badges
   await expect(page.getByTestId("module-count-Leads")).toBeVisible();
   await expect(page.getByTestId("module-count-Contacts")).toBeVisible();
-  await expect(page.getByTestId("module-count-Notes")).toHaveText("0");
 
   // Verify S-46 Cross-application search link carries laterModule P3
   const crossApp = page.getByRole("link", { name: "Search across applications" });
@@ -44,12 +41,12 @@ test("Advanced Search Results page renders cards, filters, columns dialog and na
   // Registered CRM and activity modules are active; Products is registered too.
   const accountsCheckbox = filterPanel.getByRole("checkbox", { name: "Accounts" });
   await expect(accountsCheckbox).toBeVisible();
-  await expect(accountsCheckbox).toBeChecked();
+  await expect(accountsCheckbox).not.toBeChecked();
 
   for (const name of ["Tasks", "Meetings", "Calls"]) {
     const checkbox = filterPanel.getByRole("checkbox", { name, exact: true });
     await expect(checkbox).toHaveCount(1);
-    await expect(checkbox).toBeChecked();
+    await expect(checkbox).not.toBeChecked();
     await expect(checkbox).not.toHaveAttribute("data-later-module");
   }
   await expect(filterPanel.getByRole("checkbox", { name: "Products" })).not.toHaveAttribute(
@@ -97,14 +94,14 @@ test("Tasks, Meetings and Calls module filters are enabled; later-module product
   const tasksCheckbox = filterPanel.getByRole("checkbox", { name: "Tasks" });
   await expect(tasksCheckbox).toBeVisible();
   await expect(tasksCheckbox).not.toHaveAttribute("data-later-module", /.+/);
-  await expect(tasksCheckbox).toBeChecked();
+  await expect(tasksCheckbox).not.toBeChecked();
 
-  // Meetings and Calls are registered on this branch: they are active and checked.
+  // Meetings and Calls are registered on this branch: they are active, and unticked like every module.
   for (const name of ["Meetings", "Calls"]) {
     const cb = filterPanel.getByRole("checkbox", { name });
     await expect(cb).toBeVisible();
     await expect(cb).not.toHaveAttribute("data-later-module", /.+/);
-    await expect(cb).toBeChecked();
+    await expect(cb).not.toBeChecked();
   }
 
   // Products is registered: active, not a later module
@@ -148,7 +145,7 @@ test("Meetings module filter (S-31.6) is enabled and lists a matching meeting", 
   await expect(meetingsCheckbox).toBeVisible();
   // S-31.6: Meetings is registered — no laterModule badge.
   await expect(meetingsCheckbox).not.toHaveAttribute("data-later-module", /.+/);
-  await expect(meetingsCheckbox).toBeChecked();
+  await expect(meetingsCheckbox).not.toBeChecked();
 });
 
 test("Calls module filter (S-31.7) is enabled and lists a matching call", async ({ page }) => {
@@ -180,5 +177,5 @@ test("Calls module filter (S-31.7) is enabled and lists a matching call", async 
   await expect(callsCheckbox).toBeVisible();
   // S-31.7: Calls is registered — no laterModule badge.
   await expect(callsCheckbox).not.toHaveAttribute("data-later-module", /.+/);
-  await expect(callsCheckbox).toBeChecked();
+  await expect(callsCheckbox).not.toBeChecked();
 });

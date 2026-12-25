@@ -75,26 +75,25 @@ const add = async (user: ReturnType<typeof userEvent.setup>, ...names: string[])
   await user.keyboard("{Escape}");
 };
 
-it("shares with the chosen people, each with a level and the related lists", async () => {
+it("shares with the chosen people at one level, with the related lists", async () => {
   const user = userEvent.setup();
   show();
-  expect(await screen.findByRole("heading", { name: "Share Lead" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Sharing Lead" })).toBeTruthy();
   const save = await screen.findByRole<HTMLButtonElement>("button", { name: "Share" });
   expect(save.disabled).toBe(true);
   await add(user, "Ada", "Sales");
-  await user.selectOptions(screen.getByLabelText("Access of Ada"), "Read Only");
-  await user.click(screen.getByRole("checkbox", { name: "Related lists for Ada" }));
-  await user.click(screen.getByRole("checkbox", { name: "Notify the new members" }));
+  await user.selectOptions(screen.getByLabelText("Permission"), "Read Only");
+  await user.click(screen.getByRole("checkbox", { name: "With related list" }));
   await user.click(save);
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(requests.find(({ method }) => method === "PUT")?.body).toEqual({
-    notify: false,
+    notify: true,
     share: {
       type: "private",
       revision: null,
       members: [
         { kind: "user", id: "u1", level: "read", related: true },
-        { kind: "role", id: "r1", level: "read_write_delete", related: false },
+        { kind: "role", id: "r1", level: "read", related: true },
       ],
     },
   });
@@ -104,12 +103,10 @@ it("changes, removes and revokes what is shared, and says who shared it", async 
   const user = userEvent.setup();
   answer = { ...ANSWER, type: "private", share: SHARE };
   show();
-  expect(await screen.findByRole("heading", { name: "Manage Sharing: Lead" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Manage Sharing" })).toBeTruthy();
   expect(screen.getByText(/shared by Bora/)).toBeTruthy();
-  // Nobody new, so nobody to notify.
-  expect(screen.queryByRole("checkbox", { name: "Notify the new members" })).toBeNull();
   await user.selectOptions(screen.getByLabelText("Access of Ada"), "Read/Write");
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(requests.find(({ method }) => method === "PUT")?.body).toMatchObject({
     share: {
@@ -144,7 +141,8 @@ it("holds the limits, and stays open with the reason of a refusal", async () => 
   await add(user, ...Array.from({ length: 10 }, (_, index) => `Extra ${index}`), "Ada");
   const save = screen.getByRole<HTMLButtonElement>("button", { name: "Share" });
   expect(save.disabled).toBe(true);
-  await user.click(screen.getByRole("button", { name: "Remove Extra 3" }));
+  expect(screen.getByText("At most 10 users, 5 roles and 5 groups.")).toBeTruthy();
+  await add(user, "Extra 3");
   expect(save.disabled).toBe(false);
   refuse = Response.json(
     {
@@ -162,7 +160,7 @@ it("holds the limits, and stays open with the reason of a refusal", async () => 
 
 it("speaks Turkish and says why a record cannot be shared", async () => {
   show("tr");
-  expect(await screen.findByRole("heading", { name: "Lead Paylaş" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Lead Paylaşılıyor" })).toBeTruthy();
   expect(await screen.findByRole("button", { name: /^Üye ekle/ })).toBeTruthy();
   cleanup();
   answer = { ...ANSWER, refusal: "open", people: null };

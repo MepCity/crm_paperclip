@@ -10,6 +10,7 @@ import type {
   RecordId,
 } from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
+import { compareText } from "@crm/core/text";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
 import { normalizeFormValue } from "@/components/records/form/form-model";
@@ -18,6 +19,7 @@ import { useValidationTexts } from "@/components/records/form/use-validation-tex
 import { Button } from "@/components/ui/button";
 import { claimOpeningFocus } from "@/components/ui/opening-focus";
 import { RecordChoice } from "@/components/ui/record-choice";
+import { toast } from "@/components/ui/toast";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMassUpdate } from "@/lib/api/client/hooks";
@@ -36,12 +38,6 @@ export interface MassUpdateDialogProps {
   dependencies?: ModuleMetadata["fieldDependencies"] | undefined;
   users?: readonly OwnerOption[];
   onSuccess: () => void;
-}
-
-function isEmptyValue(field: FieldDefinition, value: FieldValue | undefined): boolean {
-  if (field.dataType === "boolean") return false;
-  const normalized = normalizeFormValue(field, value);
-  return normalized === null;
 }
 
 export function MassUpdateDialog({
@@ -99,10 +95,9 @@ export function MassUpdateDialog({
 
   const fieldOptions = useMemo(
     () =>
-      fields.map((field) => ({
-        value: field.apiName,
-        label: field.label,
-      })),
+      fields
+        .map((field) => ({ value: field.apiName, label: field.label }))
+        .sort((a, b) => compareText(a.label, b.label)),
     [fields],
   );
 
@@ -112,10 +107,6 @@ export function MassUpdateDialog({
   async function submit() {
     if (!selectedField || busy) return;
     setGeneralError(null);
-    if (isEmptyValue(selectedField, value)) {
-      setFieldError(t("records.form.fieldRequired", { field: selectedField.label }));
-      return;
-    }
     const invalid = validateRecordForm(
       [selectedField],
       { [selectedField.apiName]: value },
@@ -137,6 +128,7 @@ export function MassUpdateDialog({
     try {
       await massUpdate.mutateAsync({ ids: recordIds, input: payload });
       onOpenChange(false);
+      toast({ variant: "success", title: t("records.list.massUpdated") });
       onSuccess();
     } catch (error) {
       if (error instanceof ValidationError) {
@@ -201,6 +193,8 @@ export function MassUpdateDialog({
                 })),
               ]}
               mutedEmpty
+              searchable
+              searchLabel={t("records.chrome.search")}
             />
           </div>
           <div className="mass-update-value-cell">

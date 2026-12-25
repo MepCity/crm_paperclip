@@ -71,8 +71,13 @@
     "deleteMessage": "“{name}” silinsin ve tüm kayıtlardan kaldırılsın mı?",
     "overwrite": "Seçili kayıtlarda yukarıdaki Etiketlerle varolan Etiketlerin üzerine yazın.",
     "separate": "Etiketleri virgüller kullanarak ayırın",
-    "enterOne": "En az bir etiket girin.",
-    "chooseOne": "En az bir etiket seçin."
+    "enterOne": "Lütfen en az bir Etiket seçin",
+    "chooseOne": "Lütfen en az bir Etiket seçin",
+    "added": "Tüm Etiketler başarıyla eklendi",
+    "removed": "Etiketler başarıyla kaldırıldı",
+    "removeText": "Yukarıdaki Etiketler seçili kayıtlardan kaldırılacak.",
+    "removeConfirm": "Evet, Kaldır",
+    "newTag": "Yeni Etiket {name}"
   },
   "recycleBin": {
     "loadFailed": "Geri Dönüşüm Kutusu yüklenemedi. Yeniden deneyin.",
@@ -329,15 +334,10 @@
   "search": {
     "createdBy": "Oluşturan",
     "createdDate": "Oluşturma Tarihi",
-    "modifiedDate": "Değiştirilme Tarihi",
-    "modifiedBy": "Düzenleyen",
-    "ownedBy": "Sahibi",
-    "modifiedTime": "Düzenleme Tarihi",
-    "createdTime": "Oluşturma Zamanı",
-    "owner": "Kayıt Sahibi",
-    "noteOwner": "Not Sahibi",
-    "noteTitle": "Not Başlığı",
-    "noteContent": "Not İçeriği",
+    "modifiedDate": "Değişiklik Tarihi",
+    "modifiedBy": "Değiştiren",
+    "ownedBy": "Kayıt Sahibi",
+    "modifiedTime": "Değiştirme Zamanı",
     "filterPanel": "Arama filtresi paneli",
     "modules": "Modüller",
     "searchModules": "Modülleri ara",
@@ -349,7 +349,8 @@
     "previousPage": "Önceki {module} sayfası",
     "nextPage": "Sonraki {module} sayfası",
     "recordsTable": "{module} kayıtları tablosu",
-    "manageColumns": "{module} sütunlarını yönet"
+    "manageColumns": "{module} sütunlarını yönet",
+    "empty": "Kayıt Bulunamadı"
   },
   "detail": {
     "detailsCard": "Ayrıntılar kartı",
@@ -385,7 +386,11 @@
   "campaigns": {
     "serviceUnavailable": "Kayıt hizmeti kullanılamıyor.",
     "updateStatusFailed": "Üye Durumu güncellenemedi.",
-    "addFailed": "Kampanya üyeleri eklenemedi."
+    "addFailed": "Kampanya üyeleri eklenemedi.",
+    "existing": "Mevcut",
+    "createNew": "Yeni Oluştur",
+    "assign": "Kampanya Ata",
+    "chooseStatus": "Üye Durumunu Seçin"
   },
   "history": {
     "approval": {

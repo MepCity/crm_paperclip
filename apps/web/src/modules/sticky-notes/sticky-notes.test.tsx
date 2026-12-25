@@ -74,32 +74,72 @@ const changes = () =>
     .mock.calls.filter(([, , init]) => init?.method === "PATCH")
     .map(([, path, init]) => [path.split("/")[4], init?.body]);
 
-test("shows the notes over the page, keeps minimised ones in the list and opens them", async () => {
-  const user = userEvent.setup();
+const layer = async () => {
   render(<StickyNotesTool orgSlug="o" />);
-  expect(await screen.findByRole("group", { name: "Sticky note: Call Ada" })).toBeTruthy();
-  expect(screen.queryByRole("group", { name: "Sticky note: Buy tea" })).toBeNull();
-  const button = screen.getByRole("button", { name: "Sticky Notes" });
-  await user.click(screen.getByRole("button", { name: "Minimise note" }));
-  expect(screen.queryByTestId("sticky-note")).toBeNull();
-  expect(document.activeElement).toBe(button);
+  await userEvent.click(screen.getByRole("button", { name: "Sticky Notes" }));
+};
+
+test("shows all notes in a layer over the page, makes them small and closes beside them", async () => {
+  const user = userEvent.setup();
+  await layer();
+  const open = await screen.findByRole("group", { name: "Sticky note: Call Ada" });
+  // The one that was made small shows its first words and can be made large again.
+  const small = screen.getByRole("group", { name: "Sticky note: Buy tea" });
+  expect(within(small).queryByRole("textbox")).toBeNull();
+  await user.click(within(open).getByRole("button", { name: "Minimize" }));
+  expect(within(open).queryByRole("textbox")).toBeNull();
   expect(changes()).toEqual([["a", expect.objectContaining({ minimized: true })]]);
-  await user.click(button);
-  await user.click(await screen.findByRole("button", { name: "Show note: Buy tea" }));
-  const shown = await screen.findByRole("group", { name: "Sticky note: Buy tea" });
-  expect(document.activeElement).toBe(within(shown).getByRole("textbox"));
+  await user.click(within(small).getByRole("button", { name: "Restore" }));
+  expect(within(small).getByRole("textbox")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.getAllByTestId("sticky-note")).toHaveLength(2);
+  await user.click(screen.getByRole("button", { name: "Close the notes" }));
+  expect(screen.queryByTestId("sticky-note")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Sticky Notes" }));
+});
+
+test("takes the focus when it opens, so the way to the notes does not lead behind it", async () => {
+  await layer();
+  expect(document.activeElement).toBe(screen.getByTestId("sticky-notes"));
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close the notes" }));
+});
+
+test("offers four colours and the tools in the order of the reference", async () => {
+  await layer();
+  const note = await screen.findByRole("group", { name: "Sticky note: Call Ada" });
+  expect(
+    within(within(note).getByRole("toolbar"))
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual([
+    "Font Size",
+    "Bold",
+    "Italic",
+    "Underline",
+    "Strikethrough",
+    "Font Color",
+    "Font Background Color",
+    "Bullet List",
+    "Numbered List",
+  ]);
+  await userEvent.click(within(note).getByRole("button", { name: "Background Color" }));
+  for (const name of ["Yellow", "Pink", "Green", "Blue"])
+    expect(screen.getByRole("button", { name })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Orange" })).toBeNull();
 });
 
 test("saves the text by itself, and moves and resizes with the arrow keys", async () => {
-  render(<StickyNotesTool orgSlug="o" />);
+  await layer();
   const text = await screen.findByRole("textbox", { name: "Text of the note" });
   text.innerHTML = "<p>Call Ada at nine</p>";
   fireEvent.input(text);
   await waitFor(() =>
     expect(changes()).toEqual([["a", { body: expect.stringContaining("at nine"), revision: 1 }]]),
   );
-  fireEvent.keyDown(screen.getByRole("button", { name: "Move note" }), { key: "ArrowRight" });
-  fireEvent.keyDown(screen.getByRole("button", { name: "Resize note" }), {
+  const card = within(text.closest("[data-testid=sticky-note]") as HTMLElement);
+  fireEvent.keyDown(card.getByRole("button", { name: "Move note" }), { key: "ArrowRight" });
+  fireEvent.keyDown(card.getByRole("button", { name: "Resize note" }), {
     key: "ArrowDown",
     shiftKey: true,
   });
@@ -109,12 +149,18 @@ test("saves the text by itself, and moves and resizes with the arrow keys", asyn
 
 test("asks before it deletes a note with words, and gives the focus back", async () => {
   const user = userEvent.setup();
-  render(<StickyNotesTool orgSlug="o" />);
-  await user.click(await screen.findByRole("button", { name: "Delete note" }));
-  const question = await screen.findByRole("alertdialog", { name: "Delete this note?" });
+  await layer();
+  await user.click(
+    await screen
+      .findAllByRole("button", { name: "Delete" })
+      .then(([first]) => first as HTMLElement),
+  );
+  const question = await screen.findByRole("alertdialog", {
+    name: "Are you sure you want to delete the sticky note?",
+  });
   expect(question.textContent).toContain("Call Ada");
-  await user.click(within(question).getByRole("button", { name: "Delete" }));
-  await waitFor(() => expect(screen.queryByTestId("sticky-note")).toBeNull());
+  await user.click(within(question).getByRole("button", { name: "Yes" }));
+  await waitFor(() => expect(screen.getAllByTestId("sticky-note")).toHaveLength(1));
   expect(stored.map(({ id }) => id)).toEqual(["b"]);
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Sticky Notes" })),
@@ -123,7 +169,7 @@ test("asks before it deletes a note with words, and gives the focus back", async
 
 test("lets the person choose when another window changed the same note", async () => {
   const user = userEvent.setup();
-  render(<StickyNotesTool orgSlug="o" />);
+  await layer();
   const text = await screen.findByRole("textbox", { name: "Text of the note" });
   stored = [note("a", "From the other window", { revision: 5 })];
   vi.mocked(apiFetch).mockRejectedValueOnce(new ConflictError("Changed."));
@@ -141,22 +187,25 @@ test("lets the person choose when another window changed the same note", async (
 test("marks a reminder that was not looked at, and creates notes for the command window", async () => {
   stored = [note("a", "Call Ada", { reminderSeen: false, minimized: true })];
   render(<StickyNotesTool orgSlug="o" />);
-  expect(await screen.findByRole("button", { name: "Sticky Notes, 1 reminder" })).toBeTruthy();
+  const button = await screen.findByRole("button", { name: "Sticky Notes, 1 reminder" });
   act(() => askStickyNotes({ action: "create" }));
   const made = await screen.findByRole("group", { name: "Sticky note: Empty note" });
   await waitFor(() => expect(document.activeElement).toBe(within(made).getByRole("textbox")));
+  await userEvent.click(screen.getByRole("button", { name: "Close the notes" }));
+  expect(button.getAttribute("aria-label")).toBe("Sticky Notes");
   // At most twenty.
   cleanup();
   stored = Array.from({ length: 20 }, (_, index) => note(`n${index}`, "x", { minimized: true }));
-  render(<StickyNotesTool orgSlug="o" />);
-  await waitFor(() => expect(apiFetch).toHaveBeenCalled());
-  await userEvent.click(screen.getByRole("button", { name: "Sticky Notes" }));
-  const create = await screen.findByRole("button", { name: "Create New Sticky Note" });
-  await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(true));
+  await layer();
+  await waitFor(() => expect(screen.getAllByTestId("sticky-note")).toHaveLength(20));
+  await userEvent.click(screen.getByRole("button", { name: "Create New Sticky Note" }));
+  expect(
+    vi.mocked(apiFetch).mock.calls.filter(([, , init]) => init?.method === "POST"),
+  ).toHaveLength(1);
 });
 
 test("an answer that was asked for before a change does not take the change back", async () => {
-  render(<StickyNotesTool orgSlug="o" />);
+  await layer();
   const text = await screen.findByRole("textbox", { name: "Text of the note" });
   // The window gets the focus: the notes are read again, slowly.
   const old = stored;
@@ -180,7 +229,7 @@ test("an answer that was asked for before a change does not take the change back
 });
 
 test("says so and tries again when the other text of a conflict cannot be read", async () => {
-  render(<StickyNotesTool orgSlug="o" />);
+  await layer();
   const text = await screen.findByRole("textbox", { name: "Text of the note" });
   vi.mocked(apiFetch)
     .mockRejectedValueOnce(new ConflictError("Changed."))
@@ -195,7 +244,7 @@ test("says so and tries again when the other text of a conflict cannot be read",
 test("a note moved in a small window keeps its size for the large one", async () => {
   stored = [note("a", "Wide", { width: 1_100, height: 700 })];
   vi.stubGlobal("innerWidth", 375);
-  render(<StickyNotesTool orgSlug="o" />);
+  await layer();
   fireEvent.keyDown(await screen.findByRole("button", { name: "Move note" }), {
     key: "ArrowDown",
   });
@@ -205,7 +254,7 @@ test("a note moved in a small window keeps its size for the large one", async ()
 });
 
 test("does not ask about a text of its own whose answer was lost", async () => {
-  render(<StickyNotesTool orgSlug="o" />);
+  await layer();
   const text = await screen.findByRole("textbox", { name: "Text of the note" });
   // The first save arrived, but its answer did not: the next try finds the text already there.
   stored = [note("a", "Mine", { revision: 2 })];

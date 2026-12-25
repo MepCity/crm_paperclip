@@ -35,13 +35,13 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
       await page.getByRole("menuitem", { name: "Share", exact: true }).click();
     };
     await openDialog();
-    const dialog = page.getByRole("dialog", { name: "Share Lead" });
+    const dialog = page.getByRole("dialog", { name: "Sharing Lead" });
     const share = dialog.getByRole("button", { name: "Share", exact: true });
     await expect(share).toBeDisabled();
     await dialog.getByRole("button", { name: /^Add members/ }).click();
     await page.getByRole("option", { name: "Standard Manager" }).click();
     await page.keyboard.press("Escape");
-    await dialog.getByLabel("Access of Standard Manager").selectOption({ label: "Read Only" });
+    await dialog.getByLabel("Permission", { exact: true }).selectOption({ label: "Read Only" });
     await share.click();
     await expect(dialog).toHaveCount(0);
     await expect(header.getByRole("img", { name: "Shared with some" })).toBeVisible();
@@ -60,9 +60,9 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
 
     // More rights, then none.
     await openDialog();
-    const manage = page.getByRole("dialog", { name: "Manage Sharing: Lead" });
+    const manage = page.getByRole("dialog", { name: "Manage Sharing" });
     await manage.getByLabel("Access of Standard Manager").selectOption({ label: "Read/Write" });
-    await manage.getByRole("button", { name: "Save", exact: true }).click();
+    await manage.getByRole("button", { name: "Done", exact: true }).click();
     await expect(manage).toHaveCount(0);
     await other.goto(path);
     await expect(theirs.getByRole("link", { name: "Edit", exact: true })).toBeVisible();

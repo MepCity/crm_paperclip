@@ -194,15 +194,19 @@
     "enroll": {
       "loadFailed": "Failed to load cadences",
       "enrollFailed": "Enrollment failed",
-      "title": "Enroll to Cadence",
-      "introOne": "Enroll 1 {singular} into an active cadence.",
       "loading": "Loading cadences...",
-      "noneAvailable": "No active cadences available for {module}.",
-      "select": "Select Cadence",
-      "activeEnrollments": "Active enrollments: {count}",
-      "enrolling": "Enrolling...",
-      "introMany": "Enroll {count} {plural} into an active cadence.",
-      "enroll": "Enroll"
+      "enroll": "Enroll",
+      "chooseTitle": "Select Cadences",
+      "unenroll": "Unenroll",
+      "name": "Cadence Name",
+      "modules": "Modules",
+      "createdOn": "Created Date",
+      "createdBy": "Created By",
+      "none": "No Cadences found.",
+      "enrolled": "Records enrolled successfully",
+      "unenrolled": "Records unenrolled successfully",
+      "alreadyEnrolled": "The selected records are already enrolled in this Cadence.",
+      "notEnrolled": "None of the selected records is enrolled in this Cadence."
     }
   },
   "campaigns": {

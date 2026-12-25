@@ -162,3 +162,26 @@ test("buttons are as wide as their text and those without room move into the men
   expect(onMassUpdate).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();
 });
+
+test("an action with a submenu opens it instead of acting", async () => {
+  const user = userEvent.setup();
+  const onEnroll = vi.fn();
+  render(
+    <SelectionBar
+      selectedCount={1}
+      onClear={() => {}}
+      actions={[
+        {
+          id: "cadences",
+          label: "Cadences",
+          onAction: () => {},
+          submenu: [{ id: "enroll", label: "Enroll", onAction: onEnroll }],
+        },
+      ]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.keyboard("{ArrowDown}{ArrowRight}");
+  await user.click(await screen.findByRole("menuitem", { name: "Enroll" }));
+  expect(onEnroll).toHaveBeenCalledTimes(1);
+});

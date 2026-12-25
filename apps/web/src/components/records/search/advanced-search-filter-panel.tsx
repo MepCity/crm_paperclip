@@ -15,9 +15,11 @@ import type { MultiSelectOption } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import type { OrgMember } from "@/lib/api/client/http-record-service";
 import { type PanelFilterInput, panelFiltersToCriteria } from "@/lib/records/filter-criteria";
-import { getModuleEntries, type ModuleEntry } from "@/modules/directory";
+import type { ModuleEntry } from "@/modules/directory";
 import { getDocumentedModuleFilterItems, SYSTEM_FILTER_FIELDS } from "./constants";
 
 export interface AdvancedSearchFilterPanelProps {
@@ -32,7 +34,6 @@ export interface AdvancedSearchFilterPanelProps {
   }) => void;
   onClear: () => void;
   users: readonly OrgMember[];
-  registeredModules?: readonly ModuleApiName[];
   moduleDefinitions?: readonly ModuleEntry[];
 }
 
@@ -43,7 +44,6 @@ export function AdvancedSearchFilterPanel({
   onApply,
   onClear,
   users,
-  registeredModules,
   moduleDefinitions,
 }: AdvancedSearchFilterPanelProps) {
   const [draftModules, setDraftModules] = useState<ModuleApiName[]>(() => [...appliedModules]);
@@ -79,9 +79,14 @@ export function AdvancedSearchFilterPanel({
 
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
+  const permissions = usePermissions();
   const baseItems = useMemo(
-    () => getDocumentedModuleFilterItems(moduleDefinitions),
-    [moduleDefinitions],
+    // A module that is closed to the person is not a later one: they do not hear of it.
+    () =>
+      getDocumentedModuleFilterItems(moduleDefinitions).filter(({ moduleApiName }) =>
+        moduleAllows(permissions, moduleApiName, "view"),
+      ),
+    [moduleDefinitions, permissions],
   );
   const documentedItems = baseItems.map((item) => ({
     ...item,
@@ -92,14 +97,6 @@ export function AdvancedSearchFilterPanel({
   const filteredModules = moduleQuery
     ? documentedItems.filter((item) => foldCase(item.label).includes(moduleQuery))
     : documentedItems;
-
-  const defaultModules = useMemo(
-    () =>
-      registeredModules ??
-      moduleDefinitions?.map((d) => d.apiName) ??
-      getModuleEntries().map((d) => d.apiName),
-    [registeredModules, moduleDefinitions],
-  );
 
   const fieldDefinitions = useMemo<Record<string, FilterEditorDefinition>>(() => {
     const res: Record<string, FilterEditorDefinition> = {};
@@ -171,7 +168,7 @@ export function AdvancedSearchFilterPanel({
   function handleClear() {
     setSelectedFieldApiNames([]);
     setDrafts({});
-    setDraftModules([...defaultModules]);
+    setDraftModules([]);
     onClear();
   }
 
@@ -192,7 +189,7 @@ export function AdvancedSearchFilterPanel({
           className="mb-3 w-full"
         />
 
-        <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+        <div className="mt-3 flex max-h-56 flex-col gap-2 overflow-y-auto py-0.5 pr-1">
           {filteredModules.map((item) => {
             if (item.isRegistered) {
               const isChecked = draftModules.includes(item.moduleApiName);
@@ -248,15 +245,21 @@ export function AdvancedSearchFilterPanel({
         </div>
       </div>
 
-      {/* Footer Actions */}
-      <div className="flex items-center gap-2 pt-3 border-t border-border mt-auto">
-        <Button variant="primary" size="sm" onPress={handleApply}>
-          {t("records.filter.apply")}
-        </Button>
-        <Button variant="secondary" size="sm" onPress={handleClear}>
-          {t("records.filter.clear")}
-        </Button>
-      </div>
+      {/* Something ticked now, or ticked before and still in effect */}
+      {draftModules.length +
+        selectedFieldApiNames.length +
+        appliedModules.length +
+        (appliedSelectedFields?.length ?? 0) >
+      0 ? (
+        <div className="flex items-center gap-2 pt-3 border-t border-border mt-auto">
+          <Button variant="primary" size="sm" onPress={handleApply}>
+            {t("records.filter.apply")}
+          </Button>
+          <Button variant="secondary" size="sm" onPress={handleClear}>
+            {t("records.filter.clear")}
+          </Button>
+        </div>
+      ) : null}
     </aside>
   );
 }

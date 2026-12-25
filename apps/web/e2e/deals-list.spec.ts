@@ -340,7 +340,7 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
   // Change Owner & Delete dialogs
   for (const [action, role, title] of [
     ["Change Owner", "dialog", "Change Owner"],
-    ["Delete", "alertdialog", "Delete Deal"],
+    ["Delete", "alertdialog", "Are you sure you want to delete the selected records?"],
   ] as const) {
     await list.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: action, exact: true }).click();

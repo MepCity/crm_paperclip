@@ -111,7 +111,7 @@ export function RemindersWindow({
       data-testid="reminders-window"
       data-page-chrome=""
       // Minimised it lies in the utility strip: above it, it would cover the buttons of page footers.
-      className={`fixed z-50 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden ${
+      className={`fixed z-50 [body:has([data-sticky-notes])_&]:z-[32] flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden ${
         minimised
           ? "right-56 bottom-0"
           : "right-4 bottom-[calc(var(--size-utility-strip-height)+0.5rem)] w-96 rounded-md border border-border bg-surface shadow-lg"

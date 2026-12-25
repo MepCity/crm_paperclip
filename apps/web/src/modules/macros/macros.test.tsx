@@ -295,7 +295,7 @@ it("lets a reader run but neither change nor create, in Turkish", async () => {
     expect(screen.queryByRole("button", { name })).toBeNull();
   await user.click(screen.getByRole("button", { name: /kayıt: 2/ }));
   await screen.findByText("Bu modülü artık açamıyorsunuz.");
-  screen.getByText("Alan güncelle: Kayıt kilitli");
+  screen.getByText("Alan Güncelle: Kayıt kilitli");
 });
 
 it("deletes after a question", async () => {

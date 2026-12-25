@@ -39,8 +39,12 @@ import { readSelectionTagsAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
 import { ModuleBoard } from "@/components/records/board/module-board";
 import { RecordBoard, type RecordBoardProps } from "@/components/records/board/record-board";
+import { AssignCampaignDialog } from "@/components/records/campaigns/assign-campaign-dialog";
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
-import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
+import {
+  writeLabelRecords,
+  writePrintListQuery,
+} from "@/components/records/print/print-list-handoff";
 import { supportsPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
 import { AssignTerritoriesDialog } from "@/components/records/territories/assign-territories-dialog";
@@ -76,7 +80,6 @@ import {
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
-import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
   chosenPresentation,
@@ -114,6 +117,7 @@ import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
 import "@/components/parts.css";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import {
   useChangeModuleViews,
   useChangeViewState,
@@ -489,12 +493,12 @@ function ModuleListScreenLoaded({
   const [dedupOpen, setDedupOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
-  const [campaignsOpen, setCampaignsOpen] = useState(false);
+  const [campaignWindow, setCampaignWindow] = useState<"existing" | "new" | null>(null);
   // The records chosen when the dialog was opened: the selection may be reset while it loads.
   const [basisIds, setBasisIds] = useState<string[] | null>(null);
   const [mergeIds, setMergeIds] = useState<string[] | null>(null);
   const privacyModule = usePrivacyModule(orgSlug, config.module);
-  const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
+  const [cadenceWindow, setCadenceWindow] = useState<"enroll" | "unenroll" | null>(null);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
   const [macrosOpen, setMacrosOpen] = useState(false);
@@ -1166,6 +1170,15 @@ function ModuleListScreenLoaded({
     router.push(moduleListPrintPath(orgSlug, config.module, viewId));
   }
 
+  /** The labels have a tab of their own, which takes over what this one keeps for it. */
+  function openMailingLabels() {
+    if (!listQuery) return;
+    writePrintListQuery(orgSlug, config.module, { ...listQuery, fields: columnApiNames });
+    writeLabelRecords(orgSlug, config.module, pageSelectedIds);
+    const path = moduleListPrintPath(orgSlug, config.module, viewId);
+    window.open(`${path}${path.includes("?") ? "&" : "?"}labels=1`, "_blank");
+  }
+
   function openToolbarAction(action: string) {
     // The module-wide cleanup works on the whole module, so it never needs a row selection.
     if (action === "deduplicate") {
@@ -1299,6 +1312,8 @@ function ModuleListScreenLoaded({
         moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false),
     convert: flags ? flags.convert : true,
     createTask: permissions?.modules.Tasks?.create ?? true,
+    // Membership is written with the right to create in Campaigns.
+    addToCampaigns: moduleAllows(permissions, "Campaigns", "create"),
   };
   const toolbarActionAllowed = (id: string) =>
     (id !== "export" || allow.export) &&
@@ -1465,14 +1480,44 @@ function ModuleListScreenLoaded({
       allow.enrollCadence && {
         id: "cadences",
         label: t("metadata.relatedLists.cadences"),
-        onAction: () => setEnrollCadenceOpen(true),
+        onAction: () => {},
+        submenu: [
+          {
+            id: "enroll-cadence",
+            label: t("setup.cadences.enroll.enroll"),
+            onAction: onSelection(() => setCadenceWindow("enroll")),
+          },
+          {
+            id: "unenroll-cadence",
+            label: t("setup.cadences.enroll.unenroll"),
+            onAction: onSelection(() => setCadenceWindow("unenroll")),
+          },
+        ],
       },
-    isPerson && {
+    isPerson &&
+      allow.addToCampaigns && {
       id: "add-to-campaigns",
       label: t("records.chrome.addCampaigns"),
-      onAction: () => setCampaignsOpen(true),
+      onAction: () => {},
+      submenu: [
+        {
+          id: "existing-campaign",
+          label: t("recordUi.campaigns.existing"),
+          onAction: onSelection(() => setCampaignWindow("existing")),
+        },
+        {
+          id: "new-campaign",
+          label: t("recordUi.campaigns.createNew"),
+          onAction: onSelection(() => setCampaignWindow("new")),
+        },
+      ],
     },
-    isPerson && notAvailable("print-mailing-labels", t("recordUi.list.printMailingLabels")),
+    isPerson &&
+      allow.print && {
+        id: "print-mailing-labels",
+        label: t("recordUi.list.printMailingLabels"),
+        onAction: openMailingLabels,
+      },
     notAvailable("print-using-canvas", t("records.chrome.printCanvas")),
     isMergeModule(config.module) &&
       allow.print && {
@@ -1923,10 +1968,11 @@ function ModuleListScreenLoaded({
           }}
         />
       ) : null}
-      {enrollCadenceOpen && ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) ? (
+      {cadenceWindow && ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) ? (
         <EnrollCadenceDialog
           isOpen
-          onOpenChange={setEnrollCadenceOpen}
+          mode={cadenceWindow}
+          onOpenChange={() => setCadenceWindow(null)}
           orgSlug={orgSlug}
           module={config.module as "Leads" | "Contacts" | "Accounts" | "Deals"}
           recordIds={actionIds}
@@ -1944,15 +1990,16 @@ function ModuleListScreenLoaded({
           onOpenChange={setExportOpen}
         />
       ) : null}
-      {campaignsOpen && campaignsModule ? (
-        <AddToCampaignsDialog
+      {campaignWindow && campaignsModule ? (
+        <AssignCampaignDialog
+          start={campaignWindow}
           module={campaignsModule}
           recordIds={actionIds}
           onDone={() => {
-            setCampaignsOpen(false);
+            setCampaignWindow(null);
             clearSelection();
           }}
-          onCancel={() => setCampaignsOpen(false)}
+          onCancel={() => setCampaignWindow(null)}
         />
       ) : null}
       {dedupOpen && moduleQuery.data ? (

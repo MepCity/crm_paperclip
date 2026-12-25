@@ -15,7 +15,6 @@ import type { ModuleScreenDefinition } from "@/modules/types";
 import { formatFieldValue } from "../field-format";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
-import { NOTES_CARD_COLUMNS } from "./constants";
 
 export interface AdvancedSearchCardProps {
   module: ModuleApiName;
@@ -71,7 +70,7 @@ export function AdvancedSearchCard({
   return (
     <section
       aria-label={t("recordUi.search.results", { module: moduleLabel })}
-      className="mb-4 overflow-hidden rounded-md border border-panel-border bg-surface shadow-xs"
+      className="mb-4 shrink-0 overflow-hidden rounded-md border border-panel-border bg-surface shadow-xs"
     >
       {/* Card Header */}
       <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
@@ -375,86 +374,6 @@ export function AdvancedSearchCard({
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-/** Notes Card (M6): header drawn with count 0, empty table body */
-export function NotesSearchCard() {
-  const t = useUiTranslations();
-  const notes = t("metadata.relatedLists.notes");
-  return (
-    <section
-      aria-label={t("recordUi.search.results", { module: notes })}
-      className="mb-4 overflow-hidden rounded-md border border-panel-border bg-surface shadow-xs"
-    >
-      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <h3 className="text-base font-semibold text-text">{notes}</h3>
-          <span
-            data-testid="module-count-Notes"
-            className="inline-flex items-center justify-center rounded-full border border-border bg-surface-hover px-2 py-0.5 text-xs font-semibold text-text-muted"
-          >
-            0
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-text-muted">0 - 0</span>
-          <Button
-            variant="icon"
-            size="compact"
-            aria-label={t("recordUi.search.previousPage", { module: notes })}
-            laterModule="M6"
-            className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
-          >
-            <Icons.chevronLeft className="size-4" />
-          </Button>
-          <Button
-            variant="icon"
-            size="compact"
-            aria-label={t("recordUi.search.nextPage", { module: notes })}
-            laterModule="M6"
-            className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
-          >
-            <Icons.chevronRight className="size-4" />
-          </Button>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table
-          className="w-full border-collapse text-left text-sm"
-          aria-label={t("recordUi.search.recordsTable", { module: notes })}
-        >
-          <thead>
-            <tr className="border-b border-border bg-surface-hover text-xs font-semibold text-text-muted">
-              <th scope="col" className="w-8 px-2 py-2" />
-              {NOTES_CARD_COLUMNS.map((col) => (
-                <th
-                  key={col.id}
-                  scope="col"
-                  className="px-3 py-2 text-text-muted font-semibold whitespace-nowrap"
-                >
-                  {t(col.labelKey)}
-                </th>
-              ))}
-              <th scope="col" className="w-10 px-2 py-2 text-right">
-                <Button
-                  variant="icon"
-                  size="compact"
-                  aria-label={t("recordUi.search.manageColumns", { module: notes })}
-                  laterModule="M6"
-                  className="inline-flex size-6 items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text"
-                >
-                  <Icons.columns className="size-3.5" />
-                </Button>
-              </th>
-            </tr>
-          </thead>
-          <tbody />
         </table>
       </div>
     </section>

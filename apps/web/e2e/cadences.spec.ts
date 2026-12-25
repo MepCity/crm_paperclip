@@ -157,10 +157,11 @@ test("cadences: C1 empty list → C1a/C1b filter menus → C2 create dialog → 
   await enrollItem.click();
 
   // 13. Enroll dialog opens, shows active cadence, click Enroll
-  const enrollDialog = page.getByRole("dialog", { name: "Enroll to Cadence" });
+  const enrollDialog = page.getByRole("dialog", { name: "Select Cadences" });
   await expect(enrollDialog).toBeVisible();
-  const enrollBtn = enrollDialog.getByRole("button", { name: "Enroll" });
-  await expect(enrollBtn).toBeEnabled();
+  const enrollBtn = enrollDialog.getByRole("button", { name: "Enroll", exact: true });
+  await expect(enrollBtn).toBeDisabled();
+  await enrollDialog.getByRole("radio", { name: "Inbound Lead Nurturing" }).check();
   await enrollBtn.click();
   await expect(enrollDialog).toBeHidden();
 

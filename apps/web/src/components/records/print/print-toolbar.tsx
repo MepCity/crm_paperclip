@@ -13,12 +13,15 @@ export function PrintToolbar({
   title,
   moduleLabel,
   file,
+  onClose,
   children,
 }: {
   title: string;
   moduleLabel: string;
   /** For documents the server writes as a file: `?pdf=1` downloads it and Print prints it. */
   file?: { download: () => void; print: () => void };
+  /** For a page with a tab of its own, which has nothing to go back to. */
+  onClose?: () => void;
   /** More actions, before Print. */
   children?: ReactNode;
 }) {
@@ -50,7 +53,7 @@ export function PrintToolbar({
         <Button variant="primary" onPress={() => (file ? file.print() : window.print())}>
           {t("recordUi.print.print")}
         </Button>
-        <Button variant="secondary" onPress={() => router.back()}>
+        <Button variant="secondary" onPress={() => (onClose ? onClose() : router.back())}>
           {t("common.actions.close")}
         </Button>
       </div>

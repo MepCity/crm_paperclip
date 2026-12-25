@@ -29,3 +29,23 @@ export function readPrintListQuery(
     return null;
   }
 }
+
+/** Which records of the handed over page get a mailing label. */
+export function writeLabelRecords(orgSlug: string, module: ModuleApiName, ids: readonly string[]) {
+  try {
+    window.sessionStorage.setItem(`${key(orgSlug, module)}:labels`, JSON.stringify(ids));
+  } catch {
+    // Storage unavailable: the page has a label for every record of the view.
+  }
+}
+
+export function readLabelRecords(orgSlug: string, module: ModuleApiName): readonly string[] | null {
+  try {
+    const ids: unknown = JSON.parse(
+      window.sessionStorage.getItem(`${key(orgSlug, module)}:labels`) ?? "null",
+    );
+    return Array.isArray(ids) ? ids.map(String) : null;
+  } catch {
+    return null;
+  }
+}
