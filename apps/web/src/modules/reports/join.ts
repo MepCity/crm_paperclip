@@ -25,6 +25,7 @@ export interface JoinPart {
 }
 /** The record of the report's module, then one per relation; null: no related record. */
 type Row = readonly (RecordData | null)[];
+type Match = readonly [index: number, record: RecordData];
 
 const NOTHING: RecordData = { id: "", fields: {} };
 const idOf = (value: FieldValue | undefined, module: string): string | null => {
@@ -70,7 +71,7 @@ export function splitCriteria(criteria: Criteria | null): {
  */
 export async function readJoinedRows(
   service: ReportSource,
-  report: Pick<ReportInput, "module" | "criteria">,
+  report: Pick<ReportInput, "module" | "criteria" | "quickViewId">,
   parts: readonly JoinPart[],
   ownFields: ReadonlyMap<string, FieldDefinition>,
   /** Paths the result needs, besides those of the conditions. */
@@ -88,8 +89,9 @@ export async function readJoinedRows(
     ]);
     wanted.set(key, names);
     if (fields.has("All_day")) names.add("All_day");
-    if (relation.type !== "child") wanted.get(null)?.add(relation.link);
   }
+  for (const { relation } of parts)
+    if (relation.type !== "child") wanted.get(relation.from ?? null)?.add(relation.link);
   if (ownFields.has("All_day")) wanted.get(null)?.add("All_day");
   for (const path of [...paths, ...conditions.flatMap(criteriaFields)]) {
     const { relation, field } = splitPath(path);
@@ -99,6 +101,7 @@ export async function readJoinedRows(
     service.readAll(report.module, {
       fields: [...(wanted.get(null) ?? [])],
       ...(own ? { filters: own } : {}),
+      ...(report.quickViewId ? { viewId: report.quickViewId } : {}),
       ...first,
     }),
     ...parts.map(({ key, relation }) =>
@@ -107,60 +110,93 @@ export async function readJoinedRows(
         : service.readAll(relation.module, { fields: [...(wanted.get(key) ?? [])] }),
     ),
   ]);
-  const lookups = parts.map(({ relation }, index) => {
+  const place = new Map(parts.map(({ key }, index) => [key, index + 1]));
+  const anchors = parts.map(({ relation }) => (relation.from ? place.get(relation.from) : 0));
+  const lookup = ({ relation }: JoinPart, index: number) => {
     if (relation.type === "subform")
-      return (record: RecordData): readonly (RecordData | null)[] => {
-        const rows = subformRows(record.fields[relation.link]);
-        if (!rows.length) return relation.include === "all" ? [null] : [];
-        return rows.map((fields) => ({ id: record.id, fields }));
-      };
+      return (record: RecordData) =>
+        subformRows(record.fields[relation.link]).map((fields) => ({ id: record.id, fields }));
     const found = new Map<string, RecordData[]>();
     const links = REPORT_JOIN_LINKS[relation.module] ?? [];
+    const anchor = anchors[index] ?? 0;
+    const source = parts[anchor - 1]?.relation.module ?? report.module;
     for (const record of related[index] ?? []) {
       const id =
-        relation.type === "parent" ? record.id : idOf(record.fields[relation.link], report.module);
+        relation.type === "parent" ? record.id : idOf(record.fields[relation.link], source);
       if (id === null || links.some((name) => isRestricted(record.fields[name]))) continue;
       const list = found.get(id);
       if (list) list.push(record);
       else found.set(id, [record]);
     }
-    return (record: RecordData): readonly (RecordData | null)[] => {
+    return (record: RecordData): readonly RecordData[] => {
       const id =
         relation.type === "parent"
           ? idOf(record.fields[relation.link], relation.module)
           : record.id;
-      return (id !== null && found.get(id)) || (relation.include === "all" ? [null] : []);
+      return (id !== null && found.get(id)) || [];
     };
-  });
-  const place = new Map(parts.map(({ key }, index) => [key, index]));
+  };
+  const branches = new Map<
+    number,
+    { index: number; include: ReportRelation["include"]; lookup: ReturnType<typeof lookup> }[]
+  >();
+  for (const [index, part] of parts.entries()) {
+    const anchor = anchors[index];
+    if (anchor === undefined || anchor > index) return { rows: [], tooMany: false };
+    const children = branches.get(anchor) ?? [];
+    children.push({
+      index: index + 1,
+      include: part.relation.include,
+      lookup: lookup(part, index),
+    });
+    branches.set(anchor, children);
+  }
+  // Each edge applies its own inclusion after its branch has matched. An inclusive edge keeps
+  // its source when every candidate was removed by an exclusive edge further down.
+  const expand = (source: RecordData, anchor: number): Match[][] | null => {
+    let combinations: Match[][] = [[]];
+    for (const branch of branches.get(anchor) ?? []) {
+      const candidates: Match[][] = [];
+      for (const record of branch.lookup(source)) {
+        const descendants = expand(record, branch.index);
+        if (!descendants || candidates.length + descendants.length > MAX_JOINED_ROWS) return null;
+        for (const suffix of descendants) candidates.push([[branch.index, record], ...suffix]);
+      }
+      if (!candidates.length) {
+        if (branch.include === "matching") return [];
+        continue;
+      }
+      if (combinations.length * candidates.length > MAX_JOINED_ROWS) return null;
+      combinations = combinations.flatMap((prefix) =>
+        candidates.map((suffix) => [...prefix, ...suffix]),
+      );
+    }
+    return combinations;
+  };
   const holds = (row: Row, criteria: Criteria): boolean => {
     if ("group" in criteria)
       return criteria.groupOperator === "and"
         ? criteria.group.every((child) => holds(row, child))
         : criteria.group.some((child) => holds(row, child));
     const { relation, field } = splitPath(criteria.field);
-    const index = relation === null ? -1 : (place.get(relation) ?? -1);
+    const index = relation === null ? 0 : (place.get(relation) ?? 0);
     return matches(
-      row[index + 1] ?? NOTHING,
+      row[index] ?? NOTHING,
       { ...criteria, field },
       runtime,
-      parts[index]?.fields ?? ownFields,
+      parts[index - 1]?.fields ?? ownFields,
     );
   };
   const rows: Row[] = [];
   for (const record of primary) {
-    let combinations: Row[] = [[record]];
-    for (const find of lookups) {
-      const next = find(record);
-      if (combinations.length * next.length > MAX_JOINED_ROWS) return { rows: [], tooMany: true };
-      const [only] = next;
-      combinations =
-        next.length === 1
-          ? combinations.map((row) => [...row, only ?? null])
-          : combinations.flatMap((row) => next.map((item) => [...row, item]));
-    }
-    for (const row of combinations)
+    const combinations = expand(record, 0);
+    if (!combinations) return { rows: [], tooMany: true };
+    for (const selection of combinations) {
+      const row = Array<RecordData | null>(parts.length + 1).fill(null);
+      row[0] = record;
+      for (const [index, match] of selection) row[index] = match;
       if (conditions.every((condition) => holds(row, condition))) rows.push(row);
+    }
     if (rows.length > MAX_JOINED_ROWS) return { rows: [], tooMany: true };
   }
   return { rows, tooMany: false };

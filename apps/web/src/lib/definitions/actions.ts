@@ -132,6 +132,13 @@ export async function reportFields(orgSlug: string, module: string) {
       value: {
         fields: metadata.fields,
         columns: firstColumns(metadata.fields, views),
+        pluralLabel: metadata.pluralLabel,
+        views: views.map(({ id, name, systemDefined, isDefault }) => ({
+          id,
+          name,
+          systemDefined,
+          isDefault,
+        })),
         relations,
         users: members.map((member) => ({ id: member.userId, name: member.name })),
       },

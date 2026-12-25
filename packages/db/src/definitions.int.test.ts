@@ -62,12 +62,34 @@ it("serializes concurrent retries and report CAS without lost updates", async ()
 it("persists across adapter reconstruction", async () => {
   const deps = await setup();
   const p = createDefinitionPorts(deps);
-  const r = unwrap(await p.reports.create(context, reportInput, { idempotencyKey: "durable" }));
+  const r = unwrap(
+    await p.reports.create(
+      context,
+      {
+        ...reportInput,
+        quickViewId: "my-leads",
+        grouping: [{ field: "Created_Time", unit: "calendar_quarter", direction: "asc" }],
+        aggregates: [{ field: "Last_Name", function: "unique" }],
+      },
+      { idempotencyKey: "durable" },
+    ),
+  );
   const reconstructed = createDefinitionPorts({
     ...deps,
     repository: createPostgresDefinitionRepository(await createTenantDatabase(pool, [])),
   });
   expect(unwrap(await reconstructed.reports.get(context, r.id))).toEqual(r);
+  expect(r.quickViewId).toBe("my-leads");
+  const cleared = unwrap(
+    await reconstructed.reports.update(
+      context,
+      { ...reportInput, id: r.id },
+      {
+        expectedRevision: r.revision,
+      },
+    ),
+  );
+  expect(cleared).not.toHaveProperty("quickViewId");
 });
 it("RLS independently prevents cross-tenant reads/writes and missing-context access on every table", async () => {
   const p = createDefinitionPorts(await setup());

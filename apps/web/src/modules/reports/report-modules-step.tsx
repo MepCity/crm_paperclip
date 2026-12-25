@@ -61,7 +61,7 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   /** The side a module is being chosen for. */
-  const [choosing, setChoosing] = useState<Side | null>(null);
+  const [choosing, setChoosing] = useState<{ side: Side; from: string } | null>(null);
   /** The relation whose kind is being chosen. */
   const [asking, setAsking] = useState<string | null>(null);
   /** The box that takes the focus next: the button that was pressed is gone by then. */
@@ -76,13 +76,20 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
   };
   const primary = display.getModulePlural(state.module);
   const { related } = state.draft;
-  const onSide = (side: Side) =>
-    related.filter(({ type }) => (type === "parent") === (side === "parent"));
+  const onSide = (side: Side, anchor?: ReportRelation) =>
+    related.filter(
+      ({ type, from }) =>
+        from === (anchor && relationKey(anchor)) && (type === "parent") === (side === "parent"),
+    );
+  const sourceKey = (anchor?: ReportRelation) => (anchor ? relationKey(anchor) : "primary");
+  const choosingSide = (side: Side, anchor?: ReportRelation) =>
+    choosing?.side === side && choosing.from === sourceKey(anchor);
 
   const relationBox = (relation: ReportRelation, side: Side) => {
     const key = relationKey(relation);
     const name = state.nameOf(relation);
-    const names = { primary, related: name };
+    const anchor = related.find((item) => relationKey(item) === relation.from);
+    const names = { primary: anchor ? state.nameOf(anchor) : primary, related: name };
     return (
       <Box
         key={key}
@@ -94,7 +101,9 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
             variant="icon"
             aria-label={t("reports.builder.removeRelated", { name })}
             onPress={() => {
-              goTo("primary");
+              goTo(sourceKey(anchor));
+              setChoosing(null);
+              setAsking(null);
               state.removeRelation(relation);
             }}
           >
@@ -146,12 +155,15 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
       </Box>
     );
   };
-  const chooser = (side: Side) => {
-    const options = state.freeOptions(side);
-    const title = t(`reports.builder.${side}Title`, { name: primary });
+  const chooser = (side: Side, anchor?: ReportRelation) => {
+    const options = state.freeOptions(side, anchor);
+    const from = sourceKey(anchor);
+    const title = t(`reports.builder.${side}Title`, {
+      name: anchor ? state.nameOf(anchor) : primary,
+    });
     return (
       <Box
-        ref={place(side)}
+        ref={place(`${from} ${side}`)}
         tone={side}
         name={t(`reports.builder.${side}`)}
         action={
@@ -159,7 +171,7 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
             variant="icon"
             aria-label={t("common.actions.cancel")}
             onPress={() => {
-              goTo("primary");
+              goTo(from);
               setChoosing(null);
             }}
           >
@@ -192,17 +204,22 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
       </Box>
     );
   };
-  const add = (side: Side) =>
-    choosing !== side &&
-    state.freeOptions(side).length > 0 && (
+  const add = (side: Side, anchor?: ReportRelation) =>
+    !choosingSide(side, anchor) &&
+    state.freeOptions(side, anchor).length > 0 && (
       <Button
         variant="secondary"
         size="compact"
-        aria-label={t(`reports.builder.${side}Add`)}
+        aria-label={
+          anchor
+            ? t(`reports.builder.${side}Title`, { name: state.nameOf(anchor) })
+            : t(`reports.builder.${side}Add`)
+        }
         isDisabled={state.adding}
         onPress={() => {
-          goTo(side);
-          setChoosing(side);
+          const from = sourceKey(anchor);
+          goTo(`${from} ${side}`);
+          setChoosing({ side, from });
         }}
         className={look[side].border}
       >
@@ -211,6 +228,29 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
     );
   const parents = onSide("parent");
   const children = onSide("child");
+  const branch = (anchor: ReportRelation): ReactNode => {
+    const above = onSide("parent", anchor);
+    const below = onSide("child", anchor);
+    const chooseParent = choosingSide("parent", anchor);
+    const chooseChild = choosingSide("child", anchor);
+    return (
+      <div key={relationKey(anchor)} className="max-w-full space-y-2">
+        <div className="flex flex-wrap gap-4 empty:hidden">
+          {above.map((relation) => relationBox(relation, "parent"))}
+          {chooseParent && chooser("parent", anchor)}
+        </div>
+        {(above.length > 0 || chooseParent) && <Arrow />}
+        {add("parent", anchor)}
+        {relationBox(anchor, "child")}
+        {add("child", anchor)}
+        {(below.length > 0 || chooseChild) && <Arrow />}
+        <div className="flex flex-wrap gap-4 empty:hidden md:ml-8">
+          {below.map(branch)}
+          {chooseChild && chooser("child", anchor)}
+        </div>
+      </div>
+    );
+  };
   return (
     <div className="space-y-6 p-5">
       <div className="flex flex-wrap items-center gap-6">
@@ -229,9 +269,9 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
       <div className="overflow-x-auto pb-4">
         <div className="flex flex-wrap gap-4">
           {parents.map((relation) => relationBox(relation, "parent"))}
-          {choosing === "parent" && chooser("parent")}
+          {choosingSide("parent") && chooser("parent")}
         </div>
-        {(parents.length > 0 || choosing === "parent") && <Arrow />}
+        {(parents.length > 0 || choosingSide("parent")) && <Arrow />}
         <div className="space-y-2 md:ml-24">
           {add("parent")}
           <Box ref={place("primary")} tone="primary" name={primary}>
@@ -240,10 +280,10 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
           {add("child")}
         </div>
         <div className="md:ml-48">
-          {(children.length > 0 || choosing === "child") && <Arrow />}
+          {(children.length > 0 || choosingSide("child")) && <Arrow />}
           <div className="flex flex-wrap gap-4">
-            {children.map((relation) => relationBox(relation, "child"))}
-            {choosing === "child" && chooser("child")}
+            {children.map(branch)}
+            {choosingSide("child") && chooser("child")}
           </div>
         </div>
       </div>

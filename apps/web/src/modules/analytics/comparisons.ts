@@ -1,18 +1,22 @@
 import type { DashboardMeasure } from "@crm/core/dashboards/types";
 import type { ReportDateUnit } from "@crm/core/definitions";
 import { addDays, type FiscalYearSettings } from "@crm/core/format";
-import { amountOf, rounded } from "@/modules/reports/chart";
+import { amountOf, type PrimaryGroupCounter, rounded } from "@/modules/reports/chart";
 import { nextPeriodStart, periodStart } from "@/modules/reports/engine";
 import type { ChartPoint, ReportGroupNode } from "@/modules/reports/port";
+import { countToShow } from "@/modules/reports/report-count";
 import { expectedBands } from "./anomaly";
 
 const MAX_PERIODS = 400;
-const point = (measure: DashboardMeasure, node: ReportGroupNode): ChartPoint => ({
-  key: node.key,
-  value: node.value,
-  count: node.count,
-  amount: amountOf(measure, node.count, node.aggregates),
-});
+const point = (measure: DashboardMeasure, node: ReportGroupNode): ChartPoint => {
+  const count = countToShow(node);
+  return {
+    key: node.key,
+    value: node.value,
+    count,
+    amount: amountOf(measure, count, node.aggregates),
+  };
+};
 export const adds = (measure: DashboardMeasure) =>
   measure.function === "count" || measure.function === "sum";
 /** What a group without records is worth: nothing for sums, unknown for averages. */
@@ -55,6 +59,8 @@ export function anomalyPoints(
     grows,
     floor,
     fiscalYear,
+    countPrimary,
+    countMeasure = false,
   }: {
     unit: ReportDateUnit;
     /** First shown period; null shows them all. */
@@ -66,6 +72,8 @@ export function anomalyPoints(
     grows: boolean;
     floor: number | null;
     fiscalYear?: FiscalYearSettings | undefined;
+    countPrimary?: PrimaryGroupCounter | undefined;
+    countMeasure?: boolean;
   },
 ) {
   const known = new Map(
@@ -87,14 +95,20 @@ export function anomalyPoints(
   const cut = Math.max(from, periods.length - MAX_PERIODS);
   const undated = shown.filter((item) => item.key === null);
   const hidden = periods.slice(from, cut);
+  const distinct = hidden.length
+    ? countPrimary?.(new Set(hidden.map(({ key }) => key)))
+    : undefined;
   return {
     points: [...periods.slice(cut), ...undated] as ChartPoint[],
     bands: [...bands.slice(cut), ...undated.map(() => null)],
     rest: hidden.length
       ? {
           groups: hidden.length,
-          count: hidden.reduce((sum, period) => sum + period.count, 0),
-          amount: grows ? rounded(hidden.map((period) => period.amount ?? 0)) : null,
+          count: distinct ?? hidden.reduce((sum, period) => sum + period.count, 0),
+          amount: grows
+            ? ((countMeasure ? distinct : undefined) ??
+              rounded(hidden.map((period) => period.amount ?? 0)))
+            : null,
         }
       : null,
   };

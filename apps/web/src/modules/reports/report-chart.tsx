@@ -2,7 +2,7 @@
 
 import type { DashboardComponent } from "@crm/core/dashboards/types";
 import type { DefinitionResult, ReportChart } from "@crm/core/definitions";
-import { REPORT_CHART_TYPES } from "@crm/core/definitions/types";
+import { REPORT_CHART_DATE_UNITS, REPORT_CHART_TYPES } from "@crm/core/definitions/types";
 import { useEffect, useId, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { Button } from "@/components/ui/button";
@@ -16,9 +16,10 @@ import {
   OrderFields,
   useFieldChoices,
 } from "@/modules/analytics/chart-fields";
-import { ComponentView } from "@/modules/analytics/component-view";
+import { ComponentView, type RecordsLink } from "@/modules/analytics/component-view";
 import { suggestedChart } from "./chart";
 import type { ReportResult } from "./port";
+import { countToShow, showsJoinedRows } from "./report-count";
 import type { ReportFields } from "./report-fields";
 import { useReportPresenter } from "./report-table";
 
@@ -41,7 +42,15 @@ const asComponent = (chart: ReportChart, title: string): DashboardComponent => (
   ...chart,
 });
 /** The records of the report as a chart, or why this person cannot see it. */
-export function ChartDrawing({ result, title }: { result: ReportResult; title: string }) {
+export function ChartDrawing({
+  result,
+  title,
+  link = null,
+}: {
+  result: ReportResult;
+  title: string;
+  link?: RecordsLink | null;
+}) {
   const t = useUiTranslations();
   if (!result.chart) return null;
   const { definition, drawing } = result.chart;
@@ -54,13 +63,14 @@ export function ChartDrawing({ result, title }: { result: ReportResult; title: s
   return (
     <ComponentView
       component={asComponent(definition, title)}
+      link={link}
       result={{
         id: "chart",
         state: "ready",
         module: result.module,
         relations: result.relations,
         ownerNames: result.ownerNames,
-        count: result.rowCount,
+        count: countToShow(result),
         previous: null,
         range: null,
         ...drawing,
@@ -76,12 +86,14 @@ export function ReportChartCard({
   busy,
   onEdit,
   onRemove,
+  link,
 }: {
   result: ReportResult;
   canEdit: boolean;
   busy: boolean;
   onEdit(): void;
   onRemove(): void;
+  link: RecordsLink | null;
 }) {
   const t = useUiTranslations();
   const presenter = useReportPresenter(result);
@@ -94,7 +106,7 @@ export function ReportChartCard({
                 field: drawing.measure.field,
                 function: drawing.measure.function,
               })
-            : t(result.relations.length ? "reports.rowCount" : "reports.recordCount"),
+            : t(showsJoinedRows(result) ? "reports.rowCount" : "reports.recordCount"),
         grouping: presenter.groupingLabel(drawing.grouping),
       })
     : t("reports.chart.title");
@@ -129,7 +141,7 @@ export function ReportChartCard({
         )}
       </header>
       <div className="flex h-72 flex-col">
-        <ChartDrawing result={result} title={title} />
+        <ChartDrawing result={result} title={title} link={link} />
       </div>
     </section>
   );
@@ -215,9 +227,11 @@ export function ReportChartDialog({
                   module={module}
                   fields={fields.fields}
                   measure={measure}
+                  unique
                   onChange={(next) => update({ measure: next })}
                 />
                 <GroupingFields
+                  units={REPORT_CHART_DATE_UNITS}
                   module={module}
                   fields={fields.fields}
                   grouping={grouping}

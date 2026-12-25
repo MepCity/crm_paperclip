@@ -2,6 +2,7 @@
 
 import type { ReportDateUnit, ReportGroup, ReportMeasure } from "@crm/core/definitions";
 import {
+  canReportAggregate,
   isReportDate,
   isReportGroupable,
   isReportNumber,
@@ -70,16 +71,20 @@ export function MeasureFields({
   label,
   measure,
   averages = true,
+  unique = false,
   onChange,
 }: FieldsProps & {
   measure: ReportMeasure;
   /** False where an average would mean nothing. */
   averages?: boolean;
+  unique?: boolean;
   onChange(measure: ReportMeasure): void;
 }) {
   const t = useUiTranslations();
   const { byLabel, options } = useFieldChoices(module, fields);
   const numeric = byLabel(isReportNumber);
+  const distinct = unique ? byLabel((field) => canReportAggregate(field, "unique")) : [];
+  const choices = (name: ReportMeasure["function"]) => (name === "unique" ? distinct : numeric);
   const named = (name: string) => (label ? `${label}: ${name}` : name);
   return (
     <FormRow label={label ?? t("modules.observedFlows.measureYAxis")}>
@@ -90,7 +95,10 @@ export function MeasureFields({
         value={measure.function}
         onChange={(event) => {
           const name = event.target.value as ReportMeasure["function"];
-          const field = measure.function === "count" ? numeric[0]?.apiName : measure.field;
+          const available = choices(name);
+          const previous = measure.function === "count" ? null : measure.field;
+          const field =
+            available.find(({ apiName }) => apiName === previous)?.apiName ?? available[0]?.apiName;
           onChange(name === "count" || !field ? { function: "count" } : { function: name, field });
         }}
       >
@@ -101,6 +109,7 @@ export function MeasureFields({
               {t(`reports.function.${name}`)}
             </option>
           ))}
+        {distinct.length > 0 && <option value="unique">{t("reports.function.unique")}</option>}
       </select>
       {measure.function !== "count" && (
         <select
@@ -109,7 +118,7 @@ export function MeasureFields({
           value={measure.field}
           onChange={(event) => onChange({ ...measure, field: event.target.value })}
         >
-          {options(numeric)}
+          {options(choices(measure.function))}
         </select>
       )}
     </FormRow>
@@ -123,10 +132,12 @@ export function GroupingFields({
   grouping,
   onChange,
   accepts = isReportGroupable,
+  units = UNITS,
 }: FieldsProps & {
   grouping: ReportGroup | null;
   onChange(grouping: ReportGroup): void;
   accepts?: (field: FieldDefinition) => boolean;
+  units?: readonly ReportDateUnit[];
 }) {
   const t = useUiTranslations();
   const { byLabel, find, options } = useFieldChoices(module, fields);
@@ -163,7 +174,7 @@ export function GroupingFields({
             onChange({ ...grouping, unit: event.target.value as ReportDateUnit })
           }
         >
-          {UNITS.map((unit) => (
+          {units.map((unit) => (
             <option key={unit} value={unit}>
               {t(`reports.unit.${unit}`)}
             </option>

@@ -1,22 +1,31 @@
 import { addTestFields } from "@crm/core/customization/test-fields";
 import type { ReportInput, ReportRelation } from "@crm/core/definitions";
+import { relationKey } from "@crm/core/definitions/report-relations";
 import type { RecordInput } from "@crm/core/records";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ReportRecordsPage from "@/app/crm/[orgSlug]/tab/Reports/[reportId]/records/page";
+import { PageTitleContext } from "@/components/shell/page-title";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { listComponentRecords, runComponents } from "@/lib/dashboards/dashboards";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, runStoredReport } from "@/lib/definitions/reports";
+import { RecordsScreen } from "@/modules/analytics/records-screen";
 import type { ReportResult } from "./port";
 import { ReportEditScreen } from "./report-edit-screen";
 import { ReportResultScreen } from "./report-result-screen";
+import { ReportTable } from "./report-table";
 import { createReportBackend, type ReportBackend } from "./test-backend";
 
 // Only storage and sign-in are replaced; see `test-backend.ts`.
 const holder = vi.hoisted(() => ({ backend: null as unknown }));
 const backend = () => holder.backend as ReportBackend;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/i18n/request", async () => {
+  const { translator } = await import("@/i18n/catalogs");
+  return { getUiTranslations: async () => translator("tr") };
+});
 vi.mock("@/lib/session", () => ({ requireOrgContext: async () => backend().context() }));
 vi.mock("@/lib/records", () => ({ getRecordService: () => backend().records() }));
 vi.mock("@/lib/format-settings", () => ({
@@ -100,6 +109,285 @@ async function save(input: Partial<ReportInput> = {}) {
   if (!result.ok) throw new Error(result.error.code);
   return result.value;
 }
+
+it("reopens a saved quick view and intersects it with advanced criteria in refresh and export", async () => {
+  await account("Keep one");
+  await account("Keep two");
+  await account("Outside one");
+  const service = backend().records();
+  const { id: viewId } = await service.createView("Accounts", {
+    name: "Kept accounts",
+    columns: ["Account_Name"],
+    criteria: { field: "Account_Name", comparator: "starts_with", value: "RT Keep" },
+    sort: null,
+    sharing: { access: "only_me", userIds: [], roleIds: [] },
+  });
+  const definition = await save({
+    columns: ["Account_Name"],
+    related: [],
+    criteria: { field: "Account_Name", comparator: "ends_with", value: "one" },
+  });
+  render(
+    <LanguageProvider language="en">
+      <ReportEditScreen orgSlug="org" definition={definition} folders={[]} actions={actions} />
+    </LanguageProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("tab", { name: "Filters" }));
+  await user.click(screen.getByRole("button", { name: "Edit Filters" }));
+  const filters = within(await screen.findByRole("dialog", { name: "Add Filter" }));
+  expect(filters.getByText("Advanced Filter")).toBeTruthy();
+  await user.selectOptions(filters.getByRole("combobox", { name: "Quick View Filter" }), viewId);
+  await user.click(filters.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText(/Quick View Filter.*Kept accounts/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(assign).toHaveBeenCalled());
+  const { id } = definition;
+  expect(await items.refresh(id)).toMatchObject({
+    ok: true,
+    value: { rowCount: 1, rows: [{ values: ["RT Keep one"] }] },
+  });
+  expect(await items.export(id)).toMatchObject({ ok: true, value: { rowCount: 1 } });
+  backend().signInAs("member");
+  expect(await items.refresh(id)).toMatchObject({
+    ok: true,
+    value: { rows: [], notes: ["quickViewUnavailable"] },
+  });
+  backend().signInAs("admin");
+  await service.deleteView("Accounts", viewId);
+  expect(await items.export(id)).toMatchObject({
+    ok: true,
+    value: { rows: [], notes: ["quickViewUnavailable"] },
+  });
+});
+
+it("traverses a child's parent and child, limits depth and counts primary records once", async () => {
+  const first = await account("A", { Employees: 10 });
+  const second = await account("B", { Employees: 20 });
+  const contact = await create("Contacts", {
+    Last_Name: "Contact",
+    Account_Name: ref("Accounts", first),
+  });
+  const one = await deal("first", first, 5, { Contact_Name: ref("Contacts", contact) });
+  await deal("second", second, 10);
+  for (const title of ["One", "Two"]) {
+    await create("Notes", { Note_Title: title, Note_Content: title, Parent_Id: ref("Deals", one) });
+  }
+  const parent: ReportRelation = {
+    from: DEALS,
+    module: "Contacts",
+    type: "parent",
+    link: "Contact_Name",
+    include: "all",
+  };
+  const child: ReportRelation = {
+    from: DEALS,
+    module: "Notes",
+    type: "child",
+    link: "Parent_Id",
+    include: "all",
+  };
+  const aggregates = [
+    { field: "Employees", function: "sum" },
+    { field: "Employees", function: "average" },
+  ] as const;
+  const columns = [
+    "Account_Name",
+    `${relationKey(parent)}.Last_Name`,
+    `${relationKey(child)}.Note_Title`,
+  ];
+  const definition = await save({ columns, related: [deals, parent, child], aggregates });
+  const result = await runStoredReport(backend().context(), definition.id);
+  expect(result).toMatchObject({ primaryCount: 2, rowCount: 3, totals: [30, 15] });
+  expect(result?.rows.map(({ values }) => values)).toEqual(
+    expect.arrayContaining([
+      ["RT A", "Contact", "One"],
+      ["RT A", "Contact", "Two"],
+      ["RT B", null, null],
+    ]),
+  );
+  const mustHaveNote = { ...child, include: "matching" } as const;
+  expect(await run({ columns, related: [deals, parent, mustHaveNote], aggregates })).toMatchObject({
+    primaryCount: 2,
+    rowCount: 3,
+    totals: [30, 15],
+  });
+  expect(
+    await run({
+      columns,
+      related: [{ ...deals, include: "matching" }, parent, mustHaveNote],
+      aggregates,
+    }),
+  ).toMatchObject({ primaryCount: 1, rowCount: 2, totals: [10, 10] });
+  const self: ReportRelation = {
+    ...child,
+    module: "Accounts",
+    link: "Parent_Account",
+    from: undefined,
+  };
+  const secondLevel = { ...self, from: relationKey(self) };
+  const thirdLevel = { ...self, from: relationKey(secondLevel) };
+  const overDepth = { ...self, from: relationKey(thirdLevel) };
+  const deep = { ...base, columns: ["Account_Name"], related: [self, secondLevel, thirdLevel] };
+  expect(await actions.run(deep)).toMatchObject({ ok: true });
+  expect(await actions.run({ ...deep, related: [...deep.related, overDepth] })).toEqual({
+    ok: false,
+    error: { code: "validation" },
+  });
+  backend().hiddenFields.add("Deals.Contact_Name");
+  backend().signInAs("member");
+  expect(await items.refresh(definition.id)).toMatchObject({
+    ok: true,
+    value: { rows: [], notes: ["hiddenFilter"] },
+  });
+});
+
+it("links a saved calendar-quarter chart to the matching detail rows of a matrix report", async () => {
+  const accountId = await account("Quarter");
+  await deal("March", accountId, 10);
+  await deal("April", accountId, 20, { Closing_Date: "2026-04-01" });
+  const grouping = {
+    field: `${DEALS}.Closing_Date`,
+    unit: "calendar_quarter",
+    direction: "asc",
+  } as const;
+  const { id } = await save({ grouping: [{ ...grouping, axis: "column" }] });
+  expect(
+    await items.saveChart(id, {
+      type: "table",
+      grouping,
+      measure: { function: "count" },
+      order: "group",
+      limit: null,
+    }),
+  ).toEqual({ ok: true, value: null });
+  const ctx = backend().context();
+  const result = await runStoredReport(ctx, id);
+  const item = (await listReportItems(ctx)).find((row) => row.id === id);
+  if (!result || !item) throw new Error("Report missing");
+  render(
+    <LanguageProvider language="en">
+      <ReportResultScreen
+        orgSlug="org"
+        initialResult={result}
+        item={item}
+        canExport
+        actions={items}
+      />
+    </LanguageProvider>,
+  );
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toContain(
+    `/crm/org/tab/Reports/${id}/records?quarter=2026-04-01`,
+  );
+  const drill = await runStoredReport(ctx, id, { chartGroup: { key: "2026-04-01" } });
+  expect(drill).toMatchObject({
+    rowCount: 1,
+    grouping: [],
+    rows: [{ values: ["RT Quarter", "RT April", 20] }],
+  });
+  expect(drill?.matrix).toBeUndefined();
+});
+
+it("shows the distinct primary record count on dashboard drill-down", async () => {
+  const accountId = await account("Drill");
+  const dealId = await deal("Related", accountId, 10);
+  for (const Note_Content of ["First detail", "Second detail"])
+    await create("Notes", { Note_Content, Parent_Id: ref("Deals", dealId) });
+  const notes: ReportRelation = {
+    type: "child",
+    module: "Notes",
+    link: "Parent_Id",
+    include: "all",
+    from: DEALS,
+  };
+  const { id } = await save({ related: [deals, notes] });
+  const component: DashboardComponent = {
+    id: "c",
+    type: "column",
+    title: "Primary records",
+    reportId: id,
+    module: "Accounts",
+    criteria: null,
+    measure: { function: "count" },
+    dateField: "Created_Time",
+    grouping: { field: "Account_Name", direction: "asc" },
+    order: "group",
+    limit: null,
+    period: null,
+    compare: false,
+    target: null,
+    rows: [],
+    width: 6,
+    height: 3,
+  };
+  const found = await listComponentRecords(
+    backend().context(),
+    {
+      id: "d",
+      revision: 1,
+      name: "Dashboard",
+      description: "",
+      folder: "",
+      access: "everyone",
+      sharedUsers: [],
+      sharedRoles: [],
+      period: null,
+      components: [component],
+    },
+    { component: "c", group: "RT Drill" },
+  );
+  if (!found) throw new Error("Drill-down was not returned");
+  expect(found.result).toMatchObject({ rowCount: 2, primaryCount: 1 });
+  render(
+    <LanguageProvider language="en">
+      <RecordsScreen
+        orgSlug="org"
+        dashboardId="d"
+        component={found.component}
+        result={found.result}
+      />
+    </LanguageProvider>,
+  );
+  expect(screen.getByText("Records: 1")).toBeTruthy();
+  const cut = await runStoredReport(backend().context(), id, { limit: 1 });
+  if (!cut) throw new Error("Report missing");
+  cleanup();
+  render(
+    <LanguageProvider language="en">
+      <ReportTable result={cut} details />
+    </LanguageProvider>,
+  );
+  expect(
+    screen.getByText("Detail rows are limited (1 shown). Report record count (1)."),
+  ).toBeTruthy();
+});
+
+it("localizes the ready-made report's heading and page title on quarter drill-down", async () => {
+  const reportId = "sample-report-78";
+  expect(
+    await items.saveChart(reportId, {
+      type: "column",
+      grouping: { field: "Closing_Date", direction: "asc", unit: "calendar_quarter" },
+      measure: { function: "count" },
+      order: "group",
+      limit: null,
+    }),
+  ).toEqual({ ok: true, value: null });
+  const page = await ReportRecordsPage({
+    params: Promise.resolve({ orgSlug: "org", reportId }),
+    searchParams: Promise.resolve({ quarter: "2026-01-01" }),
+  });
+  const setTitle = vi.fn();
+  render(
+    <LanguageProvider language="tr">
+      <PageTitleContext.Provider value={setTitle}>{page}</PageTitleContext.Provider>
+    </LanguageProvider>,
+  );
+  const title = "Kayıp Satış Fırsatları";
+  expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
+  expect(setTitle).toHaveBeenCalledWith(title);
+});
 
 describe("rows of a subform", () => {
   const WORK = "Accounts<Work";
@@ -553,6 +841,60 @@ describe("a person with limited access", () => {
 });
 
 describe("the builder", () => {
+  it("offers the nested module controls, calendar quarter and unique text counts in the editor", async () => {
+    const definition = await save();
+    render(
+      <LanguageProvider language="en">
+        <ReportEditScreen orgSlug="org" definition={definition} folders={[]} actions={actions} />
+      </LanguageProvider>,
+    );
+    const user = userEvent.setup();
+    await screen.findByRole("tab", { name: "Columns" });
+    await user.click(await screen.findByRole("button", { name: "Select Related Modules" }));
+    expect(screen.getByRole("button", { name: "Select Child Module for Deals" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Select Parent Module for Deals" }));
+    await user.click(
+      within(screen.getByRole("region", { name: "Parent Module" })).getByRole("button", {
+        name: /Select Parent Module for Deals/,
+      }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Contacts (Contact Name)" }));
+    expect(await screen.findByRole("region", { name: "Deals › Contacts" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Edit Column Groups" }));
+    await user.click(screen.getByRole("checkbox", { name: "Closing Date (Deals)" }));
+    const period = screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Closing Date (Deals) period",
+    });
+    const units = [...period.options].map(({ value }) => value);
+    expect(units.slice(units.indexOf("month"), units.indexOf("month") + 3)).toEqual([
+      "month",
+      "calendar_quarter",
+      "calendar_year",
+    ]);
+    await user.selectOptions(period, "calendar_quarter");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Edit Aggregate Columns" }));
+    await user.click(screen.getByRole("checkbox", { name: "Unique count of Account Name" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }),
+    );
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(await backend().ports.reports.get(backend().context(), definition.id)).toMatchObject({
+      ok: true,
+      value: {
+        related: [
+          deals,
+          { from: DEALS, type: "parent", module: "Contacts", link: "Contact_Name", include: "all" },
+        ],
+        grouping: [{ field: `${DEALS}.Closing_Date`, unit: "calendar_quarter", axis: "column" }],
+        aggregates: [{ field: "Account_Name", function: "unique" }],
+      },
+    });
+  });
+
   it("adds a related module, saves, reopens and removes it with everything that used it", async () => {
     const one = await account("One");
     await deal("a", one, 10);
@@ -710,3 +1052,5 @@ describe("the builder", () => {
     vi.restoreAllMocks();
   });
 });
+
+import type { DashboardComponent } from "@crm/core/dashboards/types";

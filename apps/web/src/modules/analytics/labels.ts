@@ -127,7 +127,13 @@ export function createComponentPresenter(
     value === null
       ? EMPTY_FIELD_DISPLAY
       : measure.field
-        ? presenter.aggregateValue({ field: measure.field }, value)
+        ? presenter.aggregateValue(
+            {
+              field: measure.field,
+              ...(measure.function === "count" ? {} : { function: measure.function }),
+            },
+            value,
+          )
         : formatNumber(value, format);
   const group = (grouping: NonNullable<ReadyResult["grouping"]>, point: Group) =>
     presenter.groupLabel(grouping, point);

@@ -8,6 +8,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { moduleEntry } from "@/modules/directory";
+import { countToShow } from "@/modules/reports/report-count";
 import { ReportTable } from "@/modules/reports/report-table";
 import { componentTitle } from "./labels";
 import { dashboardPath } from "./paths";
@@ -41,7 +42,7 @@ export function RecordsScreen({
         <h1 className="truncate text-xl font-semibold">{componentTitle(component.title, t)}</h1>
       </header>
       <p className="p-3">
-        {t("reports.records", { count: formatNumber(result.rowCount, format) })}
+        {t("reports.records", { count: formatNumber(countToShow(result), format) })}
       </p>
       <ReportTable
         result={result}

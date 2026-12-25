@@ -38,6 +38,8 @@
   "exportCsvDetails": "CSV, details only",
   "exportTooLarge": "\"As shown\" exports hold up to {count} records. Export the details only, or add a filter.",
   "exportCut": "The file holds the first {count} records.",
+  "joinedExportTooLarge": "\"As shown\" exports hold up to {count} detail rows. Export the details only, or add a filter.",
+  "joinedExportCut": "The file holds the first {count} detail rows.",
   "records": "Records: {count}",
   "rows": "Rows: {count}",
   "recordCount": "Record Count",
@@ -49,10 +51,12 @@
   "showDetails": "Show Details",
   "hideDetails": "Hide Details",
   "rowsCut": "The first {shown} of {count} records are listed. Counts and totals cover all of them.",
+  "joinedRowsCut": "Detail rows are limited ({shown} shown). Report record count ({count}).",
   "notes": {
     "untracked": "This application does not record: {names}. These columns stay empty.",
     "hiddenFields": "Some fields of this report are not visible to you and were left out.",
     "hiddenFilter": "This report filters by a field you cannot see, so it shows no records.",
+    "quickViewUnavailable": "The selected list view is unavailable. The report shows no records.",
     "repeated": "A record can stand on several rows here. Its amount is added once for every row.",
     "tooManyRows": "The related records multiply to too many rows. Add a filter or remove a related module.",
     "tooManyColumns": "There are too many column groups to stand side by side, so they are listed below each other."
@@ -62,13 +66,15 @@
     "sum": "Sum of {field}",
     "average": "Average of {field}",
     "min": "Lowest {field}",
-    "max": "Highest {field}"
+    "max": "Highest {field}",
+    "unique": "Unique count of {field}"
   },
   "function": {
     "sum": "Sum",
     "average": "Average",
     "min": "Minimum",
-    "max": "Maximum"
+    "max": "Maximum",
+    "unique": "Unique count"
   },
   "unit": {
     "day": "Day",
@@ -77,6 +83,7 @@
     "quarter": "Quarter",
     "year": "Year",
     "fiscal_week": "Fiscal week",
+    "calendar_quarter": "Calendar quarter",
     "calendar_year": "Calendar year"
   },
   "quarterLabel": "Q{quarter} {year}",
@@ -149,6 +156,7 @@
       "day": "By Date",
       "week": "By Week",
       "month": "By Month and Year",
+      "calendar_quarter": "By Calendar Quarter",
       "quarter": "By Fiscal Quarter",
       "year": "By Fiscal Year",
       "fiscal_week": "By Fiscal Week",
@@ -158,6 +166,8 @@
     "sortColumn": "Sort by {name}",
     "noFilter": "No Filters Found",
     "addFilter": "Add Filter",
+    "quickViewFilter": "Quick View Filter",
+    "viewUnavailable": "View unavailable",
     "advancedFilter": "Advanced Filter",
     "advancedFilterHint": "Add criteria based on the fields of every module in the report.",
     "preview": "Preview",
@@ -377,6 +387,7 @@
   "totalOf": "{name}: {value}",
   "chart": {
     "title": "Chart",
+    "backToReport": "Back to report",
     "create": "Create Chart",
     "edit": "Edit Chart",
     "remove": "Delete Chart",

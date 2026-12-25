@@ -1,7 +1,11 @@
 "use client";
 
 import type { ReportAggregate, ReportDateUnit, ReportLevel } from "@crm/core/definitions";
-import { isReportDate, isReportNumber } from "@crm/core/definitions/report-fields";
+import {
+  canReportAggregate,
+  isReportDate,
+  isReportNumber,
+} from "@crm/core/definitions/report-fields";
 import { MAX_REPORT_COLUMN_GROUPS, MAX_REPORT_GROUPS } from "@crm/core/definitions/types";
 import type { FieldDefinition } from "@crm/core/records";
 import { type ReactNode, useMemo, useState } from "react";
@@ -23,12 +27,13 @@ const UNITS: readonly ReportDateUnit[] = [
   "day",
   "week",
   "month",
+  "calendar_quarter",
   "calendar_year",
   "fiscal_week",
   "quarter",
   "year",
 ];
-const FUNCTIONS = ["average", "sum", "min", "max"] as const;
+const FUNCTIONS = ["average", "sum", "min", "max", "unique"] as const;
 const MAX_COLUMNS = 100;
 const MAX_SUMMARIES = 20;
 
@@ -315,7 +320,7 @@ export function SummariesPanel({ state, onClose }: PanelProps) {
     <Panel
       title={t("reports.builder.summaries")}
       sources={state.sources}
-      accepts={isReportNumber}
+      accepts={(field) => FUNCTIONS.some((method) => canReportAggregate(field, method))}
       kinds={false}
       labelOf={state.labelOf}
       hint={full ? t("reports.builder.atMost", { count: MAX_SUMMARIES }) : undefined}
@@ -330,7 +335,7 @@ export function SummariesPanel({ state, onClose }: PanelProps) {
     >
       {(field) => (
         <div className="space-y-2">
-          {FUNCTIONS.map((name) => {
+          {FUNCTIONS.filter((name) => canReportAggregate(field, name)).map((name) => {
             const item = { field: field.apiName, function: name };
             const index = at(item);
             return (
