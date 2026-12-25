@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import type React from "react";
 import { cache } from "react";
 import { translator } from "@/i18n/catalogs";
-import { LanguageProvider } from "@/i18n/client-provider";
+import { PageLanguage } from "@/i18n/language";
 import { chosenLanguage } from "@/lib/language-cookie";
 import { PortalProvider } from "@/modules/external-portal/portal-context";
 import { portalLanguage, readPortalFace } from "@/modules/external-portal/portal-language";
@@ -42,10 +42,10 @@ export default async function PortalSlugLayout({
   const { name, language } = await portalFor(slug);
 
   return (
-    <LanguageProvider language={language}>
+    <PageLanguage language={language}>
       <PortalProvider slug={slug} portalName={name} canMail={getPortalMailer().connected}>
         <PortalShell>{children}</PortalShell>
       </PortalProvider>
-    </LanguageProvider>
+    </PageLanguage>
   );
 }

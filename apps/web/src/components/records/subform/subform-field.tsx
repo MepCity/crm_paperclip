@@ -20,7 +20,7 @@ import { FieldValueView } from "../detail/field-value";
 import { SubformFilesProvider } from "../files/record-files-context";
 import { FieldInput, type FieldInputProps } from "../form/field-input";
 import { normalizeFormValue } from "../form/form-model";
-import { SelectRecordDialog } from "../form/select-record-dialog";
+import { SelectRecordDialog } from "../form/record-picker";
 import "../line-items/line-items.css";
 import "./subform.css";
 

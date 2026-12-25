@@ -10,7 +10,7 @@ import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
 import { useCustomLookups } from "@/lib/made-modules-context";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import type { ModuleScreenDefinition, RelatedListDefinition } from "@/modules/types";
 import { RelatedCasesCardBody } from "./related-cases-card-body";
 
@@ -32,7 +32,7 @@ export function useCustomRelatedLists(
     const target = definition.apiName;
     const incoming = lookups.filter(({ targets }) => targets.includes(target));
     return incoming.flatMap(({ module, field, label }, index): RelatedListDefinition[] => {
-      const child = resolveModuleScreenByApiName(module);
+      const child = moduleEntry(module);
       if (!child) return [];
       const plural = display.getModulePlural(module, child.pluralLabel);
       const several = incoming.filter((other) => other.module === module).length > 1;

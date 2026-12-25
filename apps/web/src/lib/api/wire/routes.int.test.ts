@@ -101,6 +101,7 @@ const handlers = [
   [operations.kanbanView, () => import("@/app/crm/v9/settings/kanban_views/[viewId]/route")],
   [operations.updateKanbanView, () => import("@/app/crm/v9/settings/kanban_views/[viewId]/route")],
   [operations.bulk, () => import("@/app/crm/v2.2/[module]/bulk/route")],
+  [operations.lists, () => import("@/app/crm/v2.2/[module]/actions/lists/route")],
   [operations.summarize, () => import("@/app/crm/v2.2/[module]/actions/grouped_counts/route")],
   [operations.count, () => import("@/app/crm/v2.2/[module]/actions/count/route")],
   [operations.record, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
@@ -260,6 +261,41 @@ it("writes several records of one request with a result for each, in the languag
 });
 
 describe("operation routes", () => {
+  it("answers the columns of a board as each list alone, in order and page by page", async () => {
+    const service = getRecordService(a.ctx);
+    for (let index = 0; index < 7; index++)
+      await service.create("Leads", {
+        Last_Name: `Column ${index}`,
+        Company: "Columns",
+        Lead_Status: index % 2 ? "Contacted" : "Not Contacted",
+      });
+    const status = (value: string) => ({
+      field: { api_name: "Lead_Status" },
+      comparator: "equal",
+      value,
+    });
+    const filters = [status("Contacted"), status("Not Contacted"), status("No such status")];
+    const query = { per_page: "10", fields: "Company", sort_by: "Last_Name", sort_order: "desc" };
+    for (const page of ["1", "2"]) {
+      const alone = [];
+      for (const one of filters) {
+        const response = await call(operations.bulk, a, {
+          query: { ...query, page },
+          body: { search: "column", filters: one },
+        });
+        alone.push(response.status === 204 ? null : await response.json());
+      }
+      const together = await call(operations.lists, a, {
+        query: { ...query, page },
+        body: { search: "column", lists: filters },
+      });
+      expect(together.status).toBe(200);
+      expect(await together.json()).toEqual({ lists: alone });
+      if (page === "1") expect(alone.map((list) => list?.data.length ?? 0)).toEqual([3, 4, 0]);
+    }
+    for (const lists of [undefined, [], Array(51).fill(null), [{ field: "x" }]])
+      expect((await call(operations.lists, a, { body: { lists } })).status).toBe(400);
+  });
   it.each([operations.bulk, operations.count, operations.summarize])(
     "bounds criteria arrays and total nodes on $path",
     async (op) => {
@@ -691,7 +727,10 @@ describe("operation routes", () => {
           operations.kanbanViews,
         ].includes(op as typeof operations.create),
     )) {
-      const response = await call(op, a, { recordId: created.id });
+      const response = await call(op, a, {
+        recordId: created.id,
+        ...(op === operations.lists ? { body: { lists: [null] } } : {}),
+      });
       expect(response.status, op.path).toBe(200);
       const body = await response.json();
       expect(typeof body).toBe("object");

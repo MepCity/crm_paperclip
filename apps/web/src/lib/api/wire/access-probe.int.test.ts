@@ -21,6 +21,7 @@ import { getRecordService } from "@/lib/records";
 type Handler = (r: Request, c: { params?: Promise<Record<string, string>> }) => Promise<Response>;
 type RouteModule = Partial<Record<"GET" | "POST" | "PUT" | "PATCH" | "DELETE", Handler>>;
 const routes = {
+  lists: () => import("@/app/crm/v2.2/[module]/actions/lists/route"),
   bulk: () => import("@/app/crm/v2.2/[module]/bulk/route"),
   create: () => import("@/app/crm/v2.2/[module]/route"),
   record: () => import("@/app/crm/v2.2/[module]/[recordId]/route"),
@@ -203,6 +204,12 @@ describe("access security probe (MEP-1468)", () => {
     expect(list.status).toBe(200);
     expect(list.text).toContain("Probe Visible");
     expectNoLeak(list, "list");
+    const lists = await call("lists", rep, "POST", "/crm/v2.2/Leads/actions/lists", {
+      ...lead(),
+      query: { ...lead().query, fields: "Email,Mobile,Last_Name" },
+      body: { lists: [null] },
+    });
+    expect(JSON.parse(lists.text).lists).toEqual([JSON.parse(list.text)]);
 
     const count = await call("count", rep, "POST", "/crm/v2.2/Leads/actions/count", {
       ...lead(),
@@ -490,6 +497,7 @@ describe("access security probe (MEP-1468)", () => {
   it("profile without the module is refused everywhere with 403", async () => {
     for (const [name, method, path, extra] of [
       ["bulk", "POST", "/crm/v2.2/Leads/bulk", {}],
+      ["lists", "POST", "/crm/v2.2/Leads/actions/lists", { body: { lists: [null] } }],
       ["count", "POST", "/crm/v2.2/Leads/actions/count", { body: {} }],
       ["record", "GET", "/crm/v2.2/Leads/x", {}],
       ["timelines", "GET", `/crm/v9/Leads/${ids.rep}/timelines`, {}],

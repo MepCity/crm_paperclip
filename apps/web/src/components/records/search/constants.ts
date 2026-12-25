@@ -1,8 +1,12 @@
 import type { FieldDataType, ModuleApiName, SortSpec } from "@crm/core/records";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { english, type MessageKey, translator } from "@/i18n/catalogs";
-import { isModuleRegistered, moduleScreens, resolveModuleLaterKey } from "@/modules/registry";
-import type { ModuleScreenDefinition } from "@/modules/types";
+import {
+  getModuleEntries,
+  isModuleRegistered,
+  type ModuleEntry,
+  resolveModuleLaterKey,
+} from "@/modules/directory";
 
 export interface DocumentedModuleFilterItem {
   id: string;
@@ -47,7 +51,7 @@ const placeOf = (name: string) =>
   FURTHER_MODULES.includes(name) ? FURTHER_MODULES.indexOf(name) : FURTHER_MODULES.length;
 
 export function getDocumentedModuleFilterItems(
-  definitions: readonly ModuleScreenDefinition[] = moduleScreens,
+  definitions: readonly Pick<ModuleEntry, "apiName" | "pluralLabel">[] = getModuleEntries(),
 ): readonly DocumentedModuleFilterItem[] {
   const documented = DOCUMENTED_MODULE_FILTER_SPECS.map((item) => {
     const isRegistered = isModuleRegistered(item.moduleApiName, definitions);

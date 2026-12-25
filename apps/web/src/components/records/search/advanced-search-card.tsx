@@ -10,7 +10,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
-import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { formatFieldValue } from "../field-format";
 import { PhoneCallButton } from "../phone-call-button";
@@ -55,7 +55,7 @@ export function AdvancedSearchCard({
   const hasPrev = page > 1;
   const hasNext = page * perPage < total;
 
-  const definition = propsDefinition ?? resolveModuleScreenByApiName(module);
+  const definition = propsDefinition ?? moduleEntry(module);
   const tabName = definition?.tab ?? module;
   const linkFieldName = definition?.list?.linkField ?? "Full_Name";
 
@@ -209,7 +209,7 @@ export function AdvancedSearchCard({
                         ref.module ??
                         fieldDef?.lookup?.module ??
                         (col === "Account_Name" ? "Accounts" : "Contacts");
-                      const targetScreen = resolveModuleScreenByApiName(targetModule);
+                      const targetScreen = moduleEntry(targetModule);
                       if (isRestrictedId(ref.id))
                         return (
                           <td key={col} className="px-3 py-2.5 whitespace-nowrap">

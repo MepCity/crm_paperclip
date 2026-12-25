@@ -31,6 +31,8 @@
   "errorShort": "Bir hata oluştu.",
   "errorHeading": "Bir hata oluştu",
   "unexpectedError": "Beklenmeyen bir hata oluştu.",
+  "windowNotLoaded": "Bu pencere açılamadı.",
+  "windowNotLoadedHint": "Bağlantınızı denetleyip yeniden deneyin. Sayfaya yazdıklarınız duruyor. Pencere yine açılmazsa çalışmanızı kaydedip sayfayı yenileyin.",
   "formLoadError": "Form yüklenemedi.",
   "formLoading": "Yükleniyor...",
   "customViews": {

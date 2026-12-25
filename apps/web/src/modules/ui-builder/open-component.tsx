@@ -1,8 +1,16 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useState } from "react";
-import { ComponentDialog } from "./component-host";
+import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
+import { lateWindow } from "@/components/shell/late-window";
 import type { Opening } from "./run-api";
+
+// Loaded on use: this stands on every page, and few of them ever open a component.
+const ComponentDialog = lateWindow<
+  ComponentProps<typeof import("./component-host").ComponentDialog>
+>(
+  async () => (await import("./component-host")).ComponentDialog,
+  ({ onClose }) => onClose(),
+);
 
 interface Request {
   orgSlug: string;

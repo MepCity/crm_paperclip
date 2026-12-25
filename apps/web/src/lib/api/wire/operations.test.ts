@@ -403,6 +403,7 @@ describe("wire operations", () => {
       [operations.changeOwner, { ids: ["missing"], owner: { id: "wire-user" } }],
       [operations.merge, { masterId: "missing", duplicateIds: ["other"], values: {} }],
       [operations.duplicateGroups, { fields: ["Last_Name"] }],
+      [operations.lists, { lists: [null] }],
       [operations.deduplicate, { fields: ["Last_Name"] }],
       [operations.convertLead, {}],
       [operations.bulk, undefined],

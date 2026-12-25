@@ -10,8 +10,8 @@ import type { StoredQueryChoice } from "./types";
 
 type Fresh = keyof typeof english.uiBuilder.fresh;
 const text = (key: Fresh, count = ""): CanvasText => {
-  const [en, tr] = [english, turkish].map((all) =>
-    all.uiBuilder.fresh[key].replace("{count}", count),
+  const [en, tr] = [english.uiBuilder, turkish.uiBuilder].map(({ fresh }) =>
+    fresh[key].replace("{count}", count),
   );
   return { text: en ?? "", en, tr };
 };

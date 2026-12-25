@@ -30,6 +30,7 @@ const handlers = [
   [operations.delete, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
   [operations.create, () => import("@/app/crm/v2.2/[module]/route")],
   [operations.bulk, () => import("@/app/crm/v2.2/[module]/bulk/route")],
+  [operations.lists, () => import("@/app/crm/v2.2/[module]/actions/lists/route")],
   [operations.count, () => import("@/app/crm/v2.2/[module]/actions/count/route")],
   [operations.summarize, () => import("@/app/crm/v2.2/[module]/actions/grouped_counts/route")],
   [operations.search, () => import("@/app/crm/v2.2/actions/search/route")],
@@ -243,6 +244,13 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
       const hidden = await call(operations.bulk, actorA, module, { query, body });
       expect(hidden.status).toBe(204);
       expect(await hidden.text()).toBe("");
+      const { filters } = idFilter(foreign.id);
+      const together = { query, body: { lists: [filters, body.filters, null] } };
+      const [byId, byField, all] = (
+        await (await call(operations.lists, actorA, module, together)).json()
+      ).lists as ({ data: { id: string }[] } | null)[];
+      expect([byId, byField]).toEqual([null, null]);
+      expect(all?.data.some((row) => row.id === foreign.id)).toBe(false);
       const list = await call(operations.bulk, actorA, module, { query });
       expect(list.status).toBe(200);
       const rows = (await list.json()).data as { id: string }[];

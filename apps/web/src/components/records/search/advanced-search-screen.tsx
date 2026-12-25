@@ -487,7 +487,7 @@ export function AdvancedSearchScreen({
             submittedQuery.trim().length >= 3 &&
             searchGroups.map((group) => {
               const definition =
-                resolveModuleScreenByApiName(group.module, moduleDefinitions) ??
+                resolveModuleScreenByApiName(group.module, givenDefinitions) ??
                 resolveModuleScreenByApiName(group.module);
               const moduleLabel = adapter.getModulePlural(
                 group.module,

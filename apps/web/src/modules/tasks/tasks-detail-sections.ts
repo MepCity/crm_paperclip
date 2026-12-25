@@ -7,7 +7,7 @@ import type {
 import { projectOfTask, TASK_MILESTONE } from "@crm/core/records/projects";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 
 function visible(field: FieldDefinition, record: RecordData) {
   return field.views.view && Object.hasOwn(record.fields, field.apiName);
@@ -66,7 +66,7 @@ export function taskRelatedToSuffix(record: RecordData): string | undefined {
   if (!ref.id && (!ref.name || ref.name.trim() === "")) {
     return undefined;
   }
-  const screen = resolveModuleScreenByApiName(ref.module);
+  const screen = moduleEntry(ref.module);
   if (screen?.singularLabel) {
     return screen.singularLabel;
   }
@@ -83,7 +83,7 @@ export function referenceModuleSuffix(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const ref = value as Partial<ModuleRecordReference>;
   if (!ref.module || (!ref.id && !ref.name?.trim())) return undefined;
-  const screen = resolveModuleScreenByApiName(ref.module);
+  const screen = moduleEntry(ref.module);
   return ` - ${screen?.pluralLabel ?? ref.module}`;
 }
 

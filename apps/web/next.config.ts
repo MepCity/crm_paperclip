@@ -1,7 +1,9 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import createNextIntlPlugin from "next-intl/plugin";
+import { writeSourceTexts } from "./source-texts";
 
 const monorepoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -24,7 +26,12 @@ const config: NextConfig = {
    * No upgrade reminders: they would rewrite the tracked AGENTS.md on every `next dev` and look
    * up advisories during builds. Dependency updates go through the repository's own review.
    */
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // Code that few pages share would end in many small files; with a hundred milliseconds to the
+    // server those cost a page more than the few kilobytes it could do without.
+    turbopackChunking: { requestCost: 250_000, minChunkSize: 60_000 },
+  },
   /**
    * `pnpm dev` serves one origin, http://127.0.0.1:<port>, and sign-in refuses every other one.
    * A page opened by the name localhost moves there instead of failing at the sign-in form.
@@ -120,4 +127,9 @@ const config: NextConfig = {
   },
 };
 
-export default createNextIntlPlugin()(config);
+const complete = createNextIntlPlugin()(config);
+
+export default function nextConfig(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) writeSourceTexts();
+  return complete;
+}

@@ -3,11 +3,11 @@
 import type { ModuleApiName, ModuleRecordReference } from "@crm/core/records";
 import { useState } from "react";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
-import { SelectRecordDialog } from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUpdateRecord, useUserNames } from "@/lib/api/client/hooks";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 
 /** Gives existing records of a related list to the open record, through their lookup field. */
 export function AssignRecordsDialog({
@@ -44,7 +44,7 @@ export function AssignRecordsDialog({
   return (
     <SelectRecordDialog
       module={module}
-      nameField={resolveModuleScreenByApiName(module)?.list.linkField ?? "id"}
+      nameField={moduleEntry(module)?.list.linkField ?? "id"}
       selection="multiple"
       title={t("records.links.assign", { title: adapter.getModulePlural(module) })}
       doneLabel={t("records.chrome.assign")}

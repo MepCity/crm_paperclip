@@ -98,6 +98,8 @@ export type ViewSummary = ListViewSummary;
 
 export type ClientRecordService = RecordService & {
   invalidate?(module: ModuleApiName): void;
+  /** Lists that differ in their filters only, read with one request. */
+  listTogether?(module: ModuleApiName, queries: readonly ListQuery[]): Promise<ListResult[]>;
   getModuleProjection?(module: ModuleApiName): Promise<ModuleReadProjection>;
   listViewSummaries(module: ModuleApiName): Promise<readonly ViewSummary[]>;
   listUsers(): Promise<readonly OrgMember[]>;
@@ -351,6 +353,43 @@ export function createHttpRecordService({
 
   async function loadModuleMetadata(module: ModuleApiName): Promise<ModuleMetadata> {
     return metadataFromWire(await loadModuleWire(module));
+  }
+
+  /** The page of a list as it was answered; without a body nothing was found. */
+  async function listAnswer(
+    module: ModuleApiName,
+    query: ListQuery,
+    body: WireBulkResponse | null,
+    metadata: Awaited<ReturnType<typeof loadModuleMetadata>>,
+  ) {
+    if (!body) {
+      let sort = query.sort;
+      if (!sort) {
+        const view = await service.getView(module, query.viewId);
+        sort = view.sort ?? { field: "id", order: "desc" };
+      }
+      return projectList(
+        {
+          records: [],
+          ...(query.includeActivitySummary ? { activitySummaries: {} } : {}),
+          page: query.page,
+          perPage: query.perPage,
+          moreRecords: false,
+          sort,
+        },
+        query,
+      );
+    }
+    return projectList(
+      {
+        ...decodeList(body.data, body.info, metadata),
+        ...(body.activity_summaries === undefined
+          ? {}
+          : { activitySummaries: decodeActivitySummaries(body.activity_summaries) }),
+        ...(body.shared_records ? { shared: body.shared_records } : {}),
+      },
+      query,
+    );
   }
 
   const service: HttpRecordService = {
@@ -674,33 +713,33 @@ export function createHttpRecordService({
         read: true,
         ...(restrictions === undefined ? {} : { body: restrictions }),
       })) as WireBulkResponse | null;
-      if (!body) {
-        let sort = query.sort;
-        if (!sort) {
-          const view = await service.getView(module, query.viewId);
-          sort = view.sort ?? { field: "id", order: "desc" };
-        }
-        return projectList(
-          {
-            records: [],
-            ...(query.includeActivitySummary ? { activitySummaries: {} } : {}),
-            page: query.page,
-            perPage: query.perPage,
-            moreRecords: false,
-            sort,
-          },
-          query,
-        );
-      }
-      return projectList(
+      return listAnswer(module, query, body, metadata);
+    },
+
+    async listTogether(module: ModuleApiName, queries: readonly ListQuery[]) {
+      const [first] = queries;
+      if (!first) return [];
+      const metadata = await loadModuleMetadata(module);
+      const { filters: _, ...common } = first;
+      const wireQuery: ListQuery = {
+        ...common,
+        fields: common.fields ?? metadata.fields.map((field) => field.apiName),
+      };
+      const body = (await request(
+        `${operationPath(operations.lists, { module })}${queryString(listQueryParams(wireQuery))}`,
         {
-          ...decodeList(body.data, body.info, metadata),
-          ...(body.activity_summaries === undefined
-            ? {}
-            : { activitySummaries: decodeActivitySummaries(body.activity_summaries) }),
-          ...(body.shared_records ? { shared: body.shared_records } : {}),
+          method: operations.lists.method,
+          read: true,
+          body: {
+            ...(listBody(common) ?? {}),
+            lists: queries.map(({ filters }) => (filters ? encodeCriteria(filters) : null)),
+          },
         },
-        query,
+      )) as { lists: readonly (WireBulkResponse | null)[] };
+      return Promise.all(
+        queries.map((query, index) =>
+          listAnswer(module, query, body.lists[index] ?? null, metadata),
+        ),
       );
     },
 

@@ -490,7 +490,7 @@ describe("ChatBottomBar", () => {
 
     // Click Chats
     await userEv.click(screen.getByTestId("chat-footer-chats"));
-    expect(screen.getByTestId("chat-panel")).toBeTruthy();
+    expect(await screen.findByTestId("chat-panel")).toBeTruthy();
     expect(
       screen.getByText("Start a conversation with your team members or create a channel."),
     ).toBeTruthy();
@@ -501,7 +501,7 @@ describe("ChatBottomBar", () => {
 
     // Clicking Pins opens with Pins
     await userEv.click(screen.getByTestId("chat-footer-pins"));
-    expect(screen.getByTestId("chat-panel")).toBeTruthy();
+    expect(await screen.findByTestId("chat-panel")).toBeTruthy();
     expect(screen.getByTestId("chat-pins-empty")).toBeTruthy();
   });
 });

@@ -17,7 +17,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { OrgMember } from "@/lib/api/client/http-record-service";
 import { type PanelFilterInput, panelFiltersToCriteria } from "@/lib/records/filter-criteria";
-import type { ModuleScreenDefinition } from "@/modules/types";
+import type { ModuleEntry } from "@/modules/directory";
 import { getDocumentedModuleFilterItems, SYSTEM_FILTER_FIELDS } from "./constants";
 
 export interface AdvancedSearchFilterPanelProps {
@@ -32,7 +32,7 @@ export interface AdvancedSearchFilterPanelProps {
   }) => void;
   onClear: () => void;
   users: readonly OrgMember[];
-  moduleDefinitions?: readonly ModuleScreenDefinition[];
+  moduleDefinitions?: readonly ModuleEntry[];
 }
 
 export function AdvancedSearchFilterPanel({

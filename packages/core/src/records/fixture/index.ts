@@ -314,6 +314,7 @@ import {
   DEFAULT_LIST_SORT,
   listSearchMatcher,
   matches,
+  sortById,
   sortRecords,
   validateCriteria,
   withLineItemFilterFields,
@@ -4219,7 +4220,7 @@ export function createFixtureRecordService(
             name === module ? [...named.filter(({ id }) => id !== master.id), updated] : named;
           const written = new Map<string, Record<string, FieldValue>>();
           // The history tells of them in the order in which they were made.
-          for (const record of sortRecords(rows, { field: "id", order: "asc" })) {
+          for (const record of sortById(rows)) {
             if (
               bundle.mergeRelatedRecords?.some(
                 (relation) =>

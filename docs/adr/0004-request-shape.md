@@ -64,6 +64,7 @@ Mapping of the record service port:
 | `listViews` | `GET /crm/v9/settings/custom_views?module=&page=&per_page=` | `custom_views[]`, `info` |
 | `getView` | `GET /crm/v9/settings/custom_views/{viewId}?module=` | `custom_views[]` with one item: `criteria`, `fields[]`, `sort_by`, `sort_order` |
 | `list` | `POST /crm/v2.2/{module}/bulk?cvid=&page=&per_page=&fields=` | `200` `data[]`, `info`; `204` when empty |
+| `listTogether` | `POST /crm/v2.2/{module}/actions/lists?cvid=&page=&per_page=&fields=`, body `lists[]` of filters | `lists[]`, each the answer of `list`, `null` when empty |
 | `count` | `POST /crm/v2.2/{module}/actions/count?cvid=` | `{count}` |
 | `get` | `GET /crm/v2.2/{module}/{recordId}` | `data[]` with one item |
 | `create` | `POST /crm/v2.2/{module}` | Write result, see §5 |

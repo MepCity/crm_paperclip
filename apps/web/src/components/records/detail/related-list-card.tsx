@@ -3,7 +3,8 @@
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { APPOINTMENT_PARENTS, APPOINTMENTS } from "@crm/core/records/booking";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useState } from "react";
+import { type ComponentProps, useState } from "react";
+import { lateWindow } from "@/components/shell/late-window";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import {
@@ -28,8 +29,8 @@ import {
   openActivityCreate,
 } from "@/modules/activity-add-new";
 import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
+import { moduleEntry } from "@/modules/directory";
 import { LIST_LINKS } from "@/modules/record-page-table";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type {
   RelatedListBodyContext,
   RelatedListControlDefinition,
@@ -39,9 +40,12 @@ import { ActivityCardControls } from "./activity-card-view";
 import { createsActivities } from "./record-call-context";
 
 // Loaded on use: the window reads the module registry, whose definitions hold these cards.
-const AssignRecordsDialog = lazy(async () => ({
-  default: (await import("./assign-records-dialog")).AssignRecordsDialog,
-}));
+const AssignRecordsDialog = lateWindow<
+  ComponentProps<typeof import("./assign-records-dialog").AssignRecordsDialog>
+>(
+  async () => (await import("./assign-records-dialog")).AssignRecordsDialog,
+  ({ onClose }) => onClose(),
+);
 
 export interface RelatedListCardProps {
   definition: RelatedListDefinition;
@@ -169,9 +173,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
           module: context.module,
           id: context.record.id,
           name: String(
-            context.record.fields[
-              resolveModuleScreenByApiName(context.module)?.list.linkField ?? ""
-            ] ?? "",
+            context.record.fields[moduleEntry(context.module)?.list.linkField ?? ""] ?? "",
           ),
         }
       : null;
@@ -563,14 +565,12 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
         </div>
       )}
       {assigning && parent && linkedModule && linkField ? (
-        <Suspense>
-          <AssignRecordsDialog
-            module={linkedModule}
-            field={linkField}
-            parent={parent}
-            onClose={() => setAssigning(false)}
-          />
-        </Suspense>
+        <AssignRecordsDialog
+          module={linkedModule}
+          field={linkField}
+          parent={parent}
+          onClose={() => setAssigning(false)}
+        />
       ) : null}
     </section>
   );
