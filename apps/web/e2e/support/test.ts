@@ -23,7 +23,11 @@ export const test = base.extend<{ pageErrors: string[] }>({
     async ({ page }, use) => {
       const errors: string[] = [];
       const onConsole = (message: ConsoleMessage) => {
-        if (message.type() === "error") errors.push(message.text());
+        if (message.type() !== "error") return;
+        // The browser names the status of a failed response, not its address.
+        const { url } = message.location();
+        const failed = message.text().startsWith("Failed to load resource");
+        errors.push(failed && url ? `${message.text()} ${url}` : message.text());
       };
       const onPageError = (error: Error) => {
         errors.push(error.message);

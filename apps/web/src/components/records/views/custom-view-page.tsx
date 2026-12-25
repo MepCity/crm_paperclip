@@ -8,6 +8,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import {
   useChangeViewState,
+  useDeleteView,
   useListSettings,
   useModule,
   useUserNames,
@@ -96,9 +97,9 @@ export function ManageViewsPage({ mayManage, ...props }: ViewPageProps & { mayMa
   const { orgSlug, module } = props;
   const t = useUiTranslations();
   const router = useRouter();
-  const service = useClientRecordService();
   const userNames = useUserNames();
   const changeState = useChangeViewState(module);
+  const deleteView = useDeleteView(module);
   const { query, views, listHref, refresh } = useViewPage(props);
   if (query.isError) throw query.error;
   if (!query.data) return null;
@@ -116,7 +117,7 @@ export function ManageViewsPage({ mayManage, ...props }: ViewPageProps & { mayMa
       onClose={() => router.push(listHref)}
       onDelete={async (ids) => {
         try {
-          for (const id of ids) await service.deleteView?.(module, id);
+          for (const id of ids) await deleteView(id);
           return null;
         } catch {
           return t("common.customViews.errors.deleteFailed");
