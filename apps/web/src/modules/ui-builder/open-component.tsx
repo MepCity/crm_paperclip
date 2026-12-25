@@ -1,12 +1,16 @@
 "use client";
 
-import { createContext, lazy, type ReactNode, Suspense, useContext, useState } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
+import { lateWindow } from "@/components/shell/late-window";
 import type { Opening } from "./run-api";
 
 // Loaded on use: this stands on every page, and few of them ever open a component.
-const ComponentDialog = lazy(async () => ({
-  default: (await import("./component-host")).ComponentDialog,
-}));
+const ComponentDialog = lateWindow<
+  ComponentProps<typeof import("./component-host").ComponentDialog>
+>(
+  async () => (await import("./component-host")).ComponentDialog,
+  ({ onClose }) => onClose(),
+);
 
 interface Request {
   orgSlug: string;
@@ -25,17 +29,15 @@ export function ComponentWindow({ children }: { children: ReactNode }) {
     <OpenContext.Provider value={setRequest}>
       {children}
       {request ? (
-        <Suspense fallback={null}>
-          <ComponentDialog
-            orgSlug={request.orgSlug}
-            title={request.title}
-            opening={request.opening}
-            onClose={() => {
-              setRequest(null);
-              request.onClosed?.();
-            }}
-          />
-        </Suspense>
+        <ComponentDialog
+          orgSlug={request.orgSlug}
+          title={request.title}
+          opening={request.opening}
+          onClose={() => {
+            setRequest(null);
+            request.onClosed?.();
+          }}
+        />
       ) : null}
     </OpenContext.Provider>
   );

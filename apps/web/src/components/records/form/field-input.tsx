@@ -8,7 +8,7 @@ import type {
   RecordService,
 } from "@crm/core/records";
 import { fieldFractionDigits, lookupTargetModules } from "@crm/core/records";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
