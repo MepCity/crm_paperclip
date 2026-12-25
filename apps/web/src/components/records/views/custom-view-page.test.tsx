@@ -80,6 +80,15 @@ const base = { orgSlug: ctx.orgSlug, module: "Leads", plural: "Leads" };
 const region = async (name: string | RegExp) => within(await screen.findByRole("region", { name }));
 const listOf = (id: string) => `/crm/org-1/tab/Leads/custom-view/${id}/list`;
 const nameLabel = /Enter Custom View Name/;
+/** Presses Save and stays until the page has moved on: a later move would reach the next test. */
+async function saveAndLeave(
+  user: ReturnType<typeof userEvent.setup>,
+  page: Awaited<ReturnType<typeof region>>,
+) {
+  navigation.push.mockClear();
+  await user.click(page.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+}
 
 it("offers the columns by name and says what is missing", async () => {
   const user = userEvent.setup();
@@ -118,7 +127,7 @@ it("saves conditions on related records and shows them again", async () => {
   // Turned off, the conditions are not used.
   await user.click(again.getByRole("switch", { name: "Related Modules Criteria" }));
   expect(again.queryByLabelText("Related module 1")).toBeNull();
-  await user.click(again.getByRole("button", { name: "Save" }));
+  await saveAndLeave(user, again);
   await waitFor(async () =>
     expect((await records.getView("Leads", saved?.id ?? "")).relatedModules ?? []).toEqual([]),
   );
@@ -218,7 +227,7 @@ it("creates a view with a pattern, columns and sharing, then edits it", async ()
     "A view with this name already exists.",
   );
   await user.type(edit.getByLabelText(/Enter Custom View Name/), " in the state");
-  await user.click(edit.getByRole("button", { name: "Save" }));
+  await saveAndLeave(user, edit);
   await waitFor(async () =>
     expect(await records.getView("Leads", stored?.id ?? "")).toMatchObject({
       name: "All leads in the state",
@@ -355,7 +364,7 @@ it("lets the owner change a view that filters by a field they may no longer read
   expect(page.getByText(/a field you are not allowed to see/)).toBeTruthy();
   expect(page.queryByText(/Annual Revenue/)).toBeNull();
   await user.type(page.getByLabelText(nameLabel), " ones");
-  await user.click(page.getByRole("button", { name: "Save" }));
+  await saveAndLeave(user, page);
   await waitFor(async () =>
     expect(await owner.getView("Leads", id)).toMatchObject({ name: "Rich ones", criteria }),
   );
