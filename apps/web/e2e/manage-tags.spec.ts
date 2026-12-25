@@ -13,7 +13,7 @@ test("Manage Tags shares the catalogue with record tags and list filter options"
   await page.getByRole("menuitem", { name: "Manage Tags", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Manage Tags" })).toBeVisible();
   await page.getByRole("button", { name: "New Tag", exact: true }).click();
-  await page.getByRole("textbox", { name: "Tag Name" }).fill("Shared catalogue");
+  await page.getByPlaceholder("Enter Tags").fill("Shared catalogue");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Tags used : 1 / 100")).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -49,7 +49,7 @@ test("Manage Tags shares the catalogue with record tags and list filter options"
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Delete tag Renamed catalogue" })).toBeVisible();
   await page.getByRole("button", { name: "Delete tag Renamed catalogue" }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete", exact: true }).click();
   await expect(page.getByText("Tags used : 0 / 100")).toBeVisible();
   await page.goto(moduleRecordPath(org.slug, "Leads", "100000000000000000"));
   await expect(header.getByRole("button", { name: "Add Tags" })).toBeVisible();

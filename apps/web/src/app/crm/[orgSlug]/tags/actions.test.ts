@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { getAccessSnapshot } from "@crm/core/access";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { beforeEach, expect, it, vi } from "vitest";
+import { noteSettings } from "@/server/audit-log/record";
 import {
+  countTagRecordsAction,
+  mutateTagCatalogueAction,
   readRecordTagsAction,
   readSelectionTagsAction,
+  readTagCatalogueAction,
   removeRecordTagsAction,
   saveRecordTagsAction,
 } from "./actions";
@@ -17,11 +22,16 @@ const session = vi.hoisted(() => ({
     role: "admin" as const,
   },
 }));
+vi.mock("@crm/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@crm/core")>()),
+  userNameMap: vi.fn(async () => new Map([["actor", "Actor Person"]])),
+}));
 vi.mock("@crm/core/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core/access")>()),
   getAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator" })),
 }));
 vi.mock("@/lib/session", () => ({ requireOrgContext: vi.fn(async () => session.ctx) }));
+vi.mock("@/server/audit-log/record", () => ({ noteSettings: vi.fn(async () => {}) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 function required<T>(value: T | undefined): T {
@@ -31,6 +41,10 @@ function required<T>(value: T | undefined): T {
 
 beforeEach(() => {
   session.ctx.orgId = randomUUID();
+  vi.mocked(noteSettings).mockClear();
+  vi.mocked(getAccessSnapshot).mockResolvedValue({
+    profileKind: "administrator",
+  } as Awaited<ReturnType<typeof getAccessSnapshot>>);
 });
 
 it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
@@ -143,7 +157,6 @@ it("does not expose or remove another organization's tag", async () => {
 it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
   "manages %s catalogue and keeps record projections consistent",
   async (module) => {
-    const { readTagCatalogueAction, mutateTagCatalogueAction } = await import("./actions");
     expect(await readTagCatalogueAction("synthetic", module)).toMatchObject({
       status: "success",
       tags: [],
@@ -156,6 +169,8 @@ it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
     });
     if (created.status !== "success") throw new Error("Create failed");
     const tag = required(created.tags[0]);
+    expect(tag.color).toBe("#969696");
+    expect(tag.modifiedByName).toBe("Actor Person");
     const service = createFixtureRecordService(session.ctx);
     const record = required(
       (
@@ -167,6 +182,10 @@ it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
       ).records[0],
     );
     await service.tags.addTags(module, record.id, [tag.id]);
+    expect(await countTagRecordsAction("synthetic", module, tag.id)).toEqual({
+      status: "success",
+      count: 1,
+    });
     expect(
       await mutateTagCatalogueAction("synthetic", module, {
         kind: "rename",
@@ -174,8 +193,22 @@ it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
         name: "Renamed",
       }),
     ).toMatchObject({ tags: [{ id: tag.id, name: "Renamed" }] });
+    expect(
+      await mutateTagCatalogueAction("synthetic", module, {
+        kind: "recolor",
+        id: tag.id,
+        color: "#f17574",
+      }),
+    ).toMatchObject({ tags: [{ id: tag.id, color: "#f17574" }] });
+    expect(noteSettings).toHaveBeenLastCalledWith(session.ctx, {
+      area: "tags",
+      action: "updated",
+      module,
+      targetId: tag.id,
+      targetName: "Renamed",
+    });
     expect(await readRecordTagsAction("synthetic", module, record.id)).toMatchObject({
-      tags: [{ id: tag.id, name: "Renamed" }],
+      tags: [{ id: tag.id, name: "Renamed", color: "#f17574" }],
     });
     expect(
       await mutateTagCatalogueAction("synthetic", module, { kind: "delete", id: tag.id }),
@@ -190,8 +223,83 @@ it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
   },
 );
 
+it("creates multiple tags atomically with default #969696 colour and rolls back on error", async () => {
+  const created = await mutateTagCatalogueAction("synthetic", "Leads", {
+    kind: "createMany",
+    names: ["Alpha", "Beta"],
+  });
+  expect(created).toMatchObject({
+    status: "success",
+    tags: [
+      { name: "Alpha", color: "#969696", modifiedByName: "Actor Person" },
+      { name: "Beta", color: "#969696", modifiedByName: "Actor Person" },
+    ],
+  });
+  expect(noteSettings).toHaveBeenCalledWith(
+    session.ctx,
+    expect.objectContaining({
+      area: "tags",
+      action: "created",
+      module: "Leads",
+      targetName: "Alpha",
+    }),
+    expect.objectContaining({
+      area: "tags",
+      action: "created",
+      module: "Leads",
+      targetName: "Beta",
+    }),
+  );
+
+  // All-or-nothing when one item collides with an existing tag or duplicates another item.
+  const collision = await mutateTagCatalogueAction("synthetic", "Leads", {
+    kind: "createMany",
+    names: ["Gamma", "alpha"],
+  });
+  expect(collision.status).toBe("error");
+  const dup = await mutateTagCatalogueAction("synthetic", "Leads", {
+    kind: "createMany",
+    names: ["Delta", "delta"],
+  });
+  expect(dup.status).toBe("error");
+  const overlong = await mutateTagCatalogueAction("synthetic", "Leads", {
+    kind: "createMany",
+    names: ["Epsilon", "x".repeat(51)],
+  });
+  expect(overlong.status).toBe("error");
+
+  const after = await readTagCatalogueAction("synthetic", "Leads");
+  if (after.status !== "success") throw new Error("Read failed");
+  expect(after.tags.map((tag) => tag.name)).toEqual(["Alpha", "Beta"]);
+});
+
+it("reports canManage: false and refuses mutations when the user cannot configure the module", async () => {
+  vi.mocked(getAccessSnapshot).mockResolvedValue({
+    profileKind: "standard",
+    closedApps: new Set(),
+    permissions: {
+      modules: { Leads: { view: true, create: false, edit: false, delete: false } },
+      admin: { moduleCustomization: false },
+      features: {},
+      tools: {},
+      importModules: [],
+      exportModules: [],
+      email: { mass: [] },
+    },
+    teamModules: new Map(),
+  } as unknown as Awaited<ReturnType<typeof getAccessSnapshot>>);
+
+  const read = await readTagCatalogueAction("synthetic", "Leads");
+  expect(read).toMatchObject({ status: "success", canManage: false });
+  const denied = await mutateTagCatalogueAction("synthetic", "Leads", {
+    kind: "recolor",
+    id: "any",
+    color: "#f17574",
+  });
+  expect(denied.status).toBe("error");
+});
+
 it("allows managing the Solutions catalogue and reports an empty catalogue", async () => {
-  const { readTagCatalogueAction } = await import("./actions");
   expect(await readTagCatalogueAction("synthetic", "Solutions")).toMatchObject({
     status: "success",
     tags: [],
@@ -202,7 +310,6 @@ it("allows managing the Solutions catalogue and reports an empty catalogue", asy
 it.each(["Cases", "Solutions"])(
   "keeps the %s catalogue isolated between organizations",
   async (module) => {
-    const { readTagCatalogueAction, mutateTagCatalogueAction } = await import("./actions");
     const created = await mutateTagCatalogueAction("synthetic", module, {
       kind: "create",
       name: "Private",
@@ -219,6 +326,13 @@ it.each(["Cases", "Solutions"])(
         kind: "rename",
         id: tag.id,
         name: "Hijacked",
+      }),
+    ).toMatchObject({ status: "error" });
+    expect(
+      await mutateTagCatalogueAction("synthetic", module, {
+        kind: "recolor",
+        id: tag.id,
+        color: "#f17574",
       }),
     ).toMatchObject({ status: "error" });
     expect(
