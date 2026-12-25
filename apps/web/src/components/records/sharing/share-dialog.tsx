@@ -351,7 +351,7 @@ function ShareForm({
               <button
                 ref={addTriggerRef}
                 type="button"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-md font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-md text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring"
                 onClick={() => setPicking(true)}
               >
                 <Icons.plus aria-hidden className="size-4" />

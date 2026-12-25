@@ -61,6 +61,7 @@ describe("record port type boundary", () => {
       "PRICING_MODELS",
       "RECORD_PAGE_SIZES",
       "ROLLUP_FUNCTIONS",
+      "SEARCH_RELEVANCE_SORT_FIELD",
       "SUBFORM_COLUMN_TYPES",
       "SUBFORM_TITLE_TYPES",
       "TODAY_DEFAULT",

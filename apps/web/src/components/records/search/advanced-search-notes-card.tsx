@@ -157,7 +157,7 @@ export function AdvancedSearchNotesCard({
                   key={record.id}
                   className="border-b border-border transition-colors hover:bg-surface-hover/80"
                 >
-                  <td className="px-3 py-2.5 font-medium text-text whitespace-nowrap">{title}</td>
+                  <td className="px-3 py-2.5 text-text whitespace-nowrap">{title}</td>
                   <td className="max-w-md px-3 py-2.5 text-text">{excerpt}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">
                     {!parentRef ? (
