@@ -33,8 +33,11 @@ routes use the shared clients directly; `ModuleRouteClient` checks the permissio
   names those files in the page, so nothing waits for them. Code that did not arrive is offered
   again (`orTryAgain`), like a window that opens late (`lateWindow`).
 - The list, the form and the record page are fetched the same way (`late-pages.tsx`,
-  `record-pages.tsx`). A little after a page is there, `PagesAhead` fetches the two others of the
-  same module, so the next click does not wait for code.
+  `record-pages.tsx`). Once a page has its data, `PagesAhead` fetches the two others of the same
+  module, and those of another module when the pointer or the focus reaches a link to it, so the
+  click does not wait for code. Nothing is fetched ahead for who saves data. It draws the same
+  `dynamic()` pages with `ahead`: an `import()` beside them would fetch other files
+  (`page-code.spec.ts`).
 - Whatever stands on every page (the shell, fields, pickers) asks `directory.ts`. Windows that few
   people open come through `lateWindow` when they open.
 - The styles of lists, forms and record pages are one file, `components/parts.css`: nothing is

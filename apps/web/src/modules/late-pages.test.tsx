@@ -87,6 +87,15 @@ test("a page that never stops asking does not hold them back for ever", async ()
   await vi.waitFor(() => expect(asked).toContain("record page of contacts"));
 });
 
+test("the quiet before the first request is not taken for a page that is ready", async () => {
+  show();
+  await act(() => vi.advanceTimersByTimeAsync(1400));
+  expect(asked).toEqual([]);
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(asked).toContain("record page of contacts"));
+});
+
 test.each([
   ["saves data", { saveData: true }],
   ["has a very slow connection", { effectiveType: "slow-2g" }],

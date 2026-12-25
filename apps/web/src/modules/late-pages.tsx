@@ -3,7 +3,7 @@
 import { useIsFetching } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
-import { Suspense, startTransition, useEffect, useState } from "react";
+import { Suspense, startTransition, useEffect, useRef, useState } from "react";
 import { moduleEntryByTab } from "./directory";
 import { ScreensOf } from "./module-pages";
 import { orTryAgain } from "./page-definition";
@@ -20,7 +20,7 @@ export const FormPage = dynamic(() =>
   orTryAgain(() => import("./pages/form").then((code) => code.FormPage)),
 );
 
-/** A page without requests, or one that never stops asking, is taken for ready after this. */
+/** A page that asks for nothing, or one that never stops asking, is taken for ready after this. */
 const READY_AFTER_MS = 1500;
 /** Between two rounds of requests a page is quiet for a moment and not ready yet. */
 const QUIET_MS = 150;
@@ -80,6 +80,8 @@ export function PagesAhead() {
   const [loaded, setLoaded] = useState(false);
   const [wanted, setWanted] = useState<readonly Code[]>([]);
   const quiet = useIsFetching() === 0;
+  /** Before the first request it is quiet too, with nothing to see yet. */
+  const asked = useRef(false);
 
   useEffect(() => {
     const done = () => setLoaded(true);
@@ -89,6 +91,7 @@ export function PagesAhead() {
   }, []);
 
   useEffect(() => {
+    if (!quiet) asked.current = true;
     if (!module || !loaded) return;
     const timer = setTimeout(
       () =>
@@ -97,7 +100,7 @@ export function PagesAhead() {
             withMore(known, [`screens ${module}`, `record ${module}`, "form", "list"]),
           ),
         ),
-      quiet ? QUIET_MS : READY_AFTER_MS,
+      quiet && asked.current ? QUIET_MS : READY_AFTER_MS,
     );
     return () => clearTimeout(timer);
   }, [module, loaded, quiet]);
