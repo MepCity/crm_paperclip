@@ -583,11 +583,17 @@ describe("the builder", () => {
       user.click(screen.getByRole("button", { name: "Select Related Modules" }));
     await screen.findByRole("tab", { name: "Columns" });
     await picture();
+    const focused = () => document.activeElement?.getAttribute("aria-label");
     await user.click(await screen.findByRole("button", { name: "Add child module" }));
+    // The button pressed is gone: the keyboard goes on where the module is chosen.
+    expect(focused()).toBe("Child Module");
     await user.click(screen.getByRole("button", { name: /Select Child Module/ }));
     await user.click(await screen.findByRole("option", { name: "Deals (Account Name)" }));
-    await user.click(await screen.findByRole("radio", { name: /Exclusive/ }));
+    const matching = await screen.findByRole("radio", { name: /Exclusive/ });
+    await waitFor(() => expect(focused()).toBe("Deals"));
+    await user.click(matching);
     await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(focused()).toBe("Deals");
     expect(screen.getByText("Only Accounts with Deals")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("Accounts & 1 Related Module")).toBeTruthy();
@@ -628,6 +634,28 @@ describe("the builder", () => {
     await waitFor(async () => expect((await read()).revision).toBe(3));
     expect(await read()).toMatchObject({ columns: ["Account_Name"], grouping: [], sort: null });
     expect(await read()).not.toHaveProperty("related");
+  });
+
+  it("refuses more groups than the picture of a report has room for, also without the screen", async () => {
+    const levels = (rows: number, columns: number) => ({
+      ...{ module: "Deals", columns: ["Deal_Name"], related: [], sort: null, criteria: null },
+      grouping: ["Stage", "Lead_Source", "Type", "Owner", "Account_Name", "Next_Step"]
+        .slice(0, rows + columns)
+        .map((field, at) => ({
+          ...{ field, direction: "asc" as const },
+          ...(at >= rows && { axis: "column" as const }),
+        })),
+    });
+    const send = async (rows: number, columns: number) =>
+      (
+        await actions.save(
+          { ...base, ...levels(rows, columns) },
+          { idempotencyKey: crypto.randomUUID() },
+        )
+      ).ok;
+    expect(await send(3, 2)).toBe(true);
+    expect(await send(4, 0)).toBe(false);
+    expect(await send(1, 3)).toBe(false);
   });
 
   it("names the module of a related column in both languages and exports it", async () => {

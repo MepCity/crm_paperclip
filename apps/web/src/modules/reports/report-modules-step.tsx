@@ -2,7 +2,7 @@
 
 import type { ReportRelation } from "@crm/core/definitions";
 import { relationKey } from "@crm/core/definitions/report-relations";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { RadioGroup } from "@/components/ui/radio-group";
@@ -24,16 +24,20 @@ function Box({
   name,
   children,
   action,
+  ref,
 }: {
   tone: keyof typeof look;
   name: string;
   children: ReactNode;
   action?: ReactNode;
+  ref: Ref<HTMLElement>;
 }) {
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       aria-label={name}
-      className={`group w-80 max-w-full rounded-md border bg-surface ${look[tone].border}`}
+      className={`group w-80 max-w-full rounded-md border bg-surface outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${look[tone].border}`}
     >
       <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
         <h3 className="flex min-w-0 items-center gap-2 font-semibold">
@@ -60,6 +64,16 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
   const [choosing, setChoosing] = useState<Side | null>(null);
   /** The relation whose kind is being chosen. */
   const [asking, setAsking] = useState<string | null>(null);
+  /** The box that takes the focus next: the button that was pressed is gone by then. */
+  const next = useRef<string | null>(null);
+  const place = (key: string) => (box: HTMLElement | null) => {
+    if (!box || next.current !== key) return;
+    next.current = null;
+    box.focus();
+  };
+  const goTo = (key: string) => {
+    next.current = key;
+  };
   const primary = display.getModulePlural(state.module);
   const { related } = state.draft;
   const onSide = (side: Side) =>
@@ -72,13 +86,17 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
     return (
       <Box
         key={key}
+        ref={place(key)}
         tone={side}
         name={name}
         action={
           <Button
             variant="icon"
             aria-label={t("reports.builder.removeRelated", { name })}
-            onPress={() => state.removeRelation(relation)}
+            onPress={() => {
+              goTo("primary");
+              state.removeRelation(relation);
+            }}
           >
             <Icons.close className="size-4" aria-hidden />
           </Button>
@@ -102,7 +120,10 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
               variant="secondary"
               size="compact"
               className="px-3"
-              onPress={() => setAsking(null)}
+              onPress={() => {
+                goTo(key);
+                setAsking(null);
+              }}
             >
               {t("reports.builder.done")}
             </Button>
@@ -113,7 +134,10 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
             <Button
               variant="icon"
               aria-label={t("reports.builder.include", { name })}
-              onPress={() => setAsking(key)}
+              onPress={() => {
+                goTo(key);
+                setAsking(key);
+              }}
             >
               <Icons.fieldEdit className="size-4" aria-hidden />
             </Button>
@@ -127,13 +151,17 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
     const title = t(`reports.builder.${side}Title`, { name: primary });
     return (
       <Box
+        ref={place(side)}
         tone={side}
         name={t(`reports.builder.${side}`)}
         action={
           <Button
             variant="icon"
             aria-label={t("common.actions.cancel")}
-            onPress={() => setChoosing(null)}
+            onPress={() => {
+              goTo("primary");
+              setChoosing(null);
+            }}
           >
             <Icons.close className="size-4" aria-hidden />
           </Button>
@@ -153,6 +181,7 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
           onSelect={({ option, key }) =>
             void state.addRelation(option).then((added) => {
               if (!added) return;
+              goTo(key);
               setChoosing(null);
               if (side === "child") setAsking(key);
             })
@@ -171,7 +200,10 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
         size="compact"
         aria-label={t(`reports.builder.${side}Add`)}
         isDisabled={state.adding}
-        onPress={() => setChoosing(side)}
+        onPress={() => {
+          goTo(side);
+          setChoosing(side);
+        }}
         className={look[side].border}
       >
         <Icons.plus className="size-4" aria-hidden />
@@ -202,7 +234,7 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
         {(parents.length > 0 || choosing === "parent") && <Arrow />}
         <div className="space-y-2 md:ml-24">
           {add("parent")}
-          <Box tone="primary" name={primary}>
+          <Box ref={place("primary")} tone="primary" name={primary}>
             <p>{t("reports.builder.showAll", { name: primary })}</p>
           </Box>
           {add("child")}

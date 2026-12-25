@@ -244,6 +244,17 @@ it("keeps every opened page of the results up to date until the run is over", as
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
+it("says why a run was refused", async () => {
+  const { user } = show(window_, {
+    start: vi.fn(async () => {
+      throw new ValidationError({ ids: ["A macro runs on at most 500 records at once."] });
+    }),
+  });
+  await screen.findByRole("list", { name: "What the macro does" });
+  await user.click(screen.getByRole("button", { name: "Run" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("at most 500");
+});
+
 it("does not run a macro of which nothing can be done", async () => {
   show(window_, {
     get: vi.fn(async () => ({ ...detail, isMine: false, steps: detail.steps.slice(0, 2) })),

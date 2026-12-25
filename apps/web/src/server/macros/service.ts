@@ -14,7 +14,6 @@ import {
   createMacroStore,
   hasMacros,
   isMacroField,
-  MACRO_RECORDS,
   type Macro,
   type MacroAction,
   type MacroInput,
@@ -402,7 +401,8 @@ export type MacroChoices = Awaited<ReturnType<typeof macroChoices>>;
 export type MacroShares = (MacroShare & { name: string })[];
 
 const startSchema = z.strictObject({
-  ids: z.array(z.string().min(1).max(256)).min(1).max(MACRO_RECORDS),
+  // The store names the limit in its answer.
+  ids: z.array(z.string().min(1).max(256)).min(1),
 });
 export async function startMacro(ctx: OrgContext, id: string, input: unknown) {
   const { reader } = await open(ctx, id);

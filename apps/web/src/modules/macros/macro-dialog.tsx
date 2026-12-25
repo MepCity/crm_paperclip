@@ -1,6 +1,6 @@
 "use client";
 
-import { isAppError } from "@crm/core/errors";
+import { isAppError, ValidationError } from "@crm/core/errors";
 import type { ModuleApiName } from "@crm/core/records";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -75,7 +75,8 @@ export function MacroDialog({
     try {
       setRun((await port.start(id, ids)).id);
     } catch (failure) {
-      setError(messageOf(failure));
+      const said = failure instanceof ValidationError && Object.values(failure.fieldErrors).flat();
+      setError(said ? said.join(" ") : messageOf(failure));
     } finally {
       setPending(false);
     }
