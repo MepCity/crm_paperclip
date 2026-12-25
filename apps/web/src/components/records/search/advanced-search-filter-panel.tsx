@@ -15,6 +15,8 @@ import type { MultiSelectOption } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import type { OrgMember } from "@/lib/api/client/http-record-service";
 import { type PanelFilterInput, panelFiltersToCriteria } from "@/lib/records/filter-criteria";
 import type { ModuleEntry } from "@/modules/directory";
@@ -77,9 +79,14 @@ export function AdvancedSearchFilterPanel({
 
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
+  const permissions = usePermissions();
   const baseItems = useMemo(
-    () => getDocumentedModuleFilterItems(moduleDefinitions),
-    [moduleDefinitions],
+    // A module that is closed to the person is not a later one: they do not hear of it.
+    () =>
+      getDocumentedModuleFilterItems(moduleDefinitions).filter(({ moduleApiName }) =>
+        moduleAllows(permissions, moduleApiName, "view"),
+      ),
+    [moduleDefinitions, permissions],
   );
   const documentedItems = baseItems.map((item) => ({
     ...item,
