@@ -224,7 +224,7 @@ function ShareForm({
         </>
       ) : (
         <>
-          <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-end">
+          <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-end [&_.filter-multi-trigger]:h-9!">
             <MultiSelect
               id="share-members"
               showLabel

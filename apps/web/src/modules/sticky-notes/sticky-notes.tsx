@@ -168,6 +168,8 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
             <section
               aria-label={t("stickyNotes.title")}
               data-testid="sticky-notes"
+              // The window of the reminders goes behind the layer.
+              data-sticky-notes
               className="fixed inset-0 z-[33] print:hidden"
             >
               <button
@@ -202,7 +204,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
               ))}
               <Button
                 variant="primary"
-                className="absolute right-6 size-12 min-w-0 rounded-full p-0"
+                className="absolute right-6 size-12 min-w-0 rounded-full! p-0"
                 style={{ bottom: window.innerHeight - room.height + 24, zIndex: pile.length + 1 }}
                 aria-label={t("stickyNotes.create")}
                 isDisabled={notes === null}

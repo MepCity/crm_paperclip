@@ -182,7 +182,7 @@ export function AdvancedSearchFilterPanel({
           className="mb-3 w-full"
         />
 
-        <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+        <div className="mt-3 flex max-h-56 flex-col gap-2 overflow-y-auto py-0.5 pr-1">
           {filteredModules.map((item) => {
             if (item.isRegistered) {
               const isChecked = draftModules.includes(item.moduleApiName);
