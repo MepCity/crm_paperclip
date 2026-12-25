@@ -8,6 +8,8 @@ export interface Room {
 }
 
 export const NEW_SIZE = { width: 300, height: 260 } as const;
+/** What is left of a note that is made small. */
+export const BAR_HEIGHT = 34;
 export const STEP = 10;
 export const BIG_STEP = 50;
 
@@ -32,10 +34,21 @@ export function fit({ x, y, width, height }: Box, room: Room): Box {
   };
 }
 
-/** Near the upper right corner, each a little beside the one before. */
-export function placeOfNew(made: number, room: Room): Box {
-  const shift = (made % 8) * 28;
-  return fit({ ...NEW_SIZE, x: room.width - NEW_SIZE.width - 24 - shift, y: 80 + shift }, room);
+/** At the left, below the last note there while there is room, then in the next column. */
+export function placeOfNew(notes: readonly (Box & { minimized?: boolean })[], room: Room): Box {
+  const gap = 24;
+  for (let x = gap; x + NEW_SIZE.width <= room.width; x += NEW_SIZE.width + gap) {
+    const y = notes
+      .map((note) => ({ ...fit(note, room), minimized: note.minimized }))
+      .filter((box) => box.x < x + NEW_SIZE.width && box.x + box.width > x)
+      .reduce(
+        (low, box) => Math.max(low, box.y + (box.minimized ? BAR_HEIGHT : box.height) + gap),
+        gap,
+      );
+    if (y + NEW_SIZE.height <= room.height) return { ...NEW_SIZE, x, y };
+  }
+  const shift = (notes.length % 8) * 28;
+  return fit({ ...NEW_SIZE, x: gap + shift, y: gap + shift }, room);
 }
 
 /** What an arrow key does to a note; null for any other key. */

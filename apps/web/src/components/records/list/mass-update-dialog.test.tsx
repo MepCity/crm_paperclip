@@ -197,7 +197,7 @@ describe("MassUpdateDialog", () => {
     });
   });
 
-  it("does not call massUpdate and shows error when non-required text field is submitted empty", async () => {
+  it("clears a text field that may be empty", async () => {
     const titleField = fields.find((field) => !field.required && field.dataType === "text");
     if (!titleField) throw new Error("Expected non-required text field");
     const records = createFixtureRecordService(ctx);
@@ -223,8 +223,9 @@ describe("MassUpdateDialog", () => {
     await user.click(screen.getByRole("button", { name: "Field" }));
     await user.click(await screen.findByRole("option", { name: titleField.label }));
     await user.click(screen.getByRole("button", { name: "Update" }));
-    expect(massSpy).not.toHaveBeenCalled();
-    expect(screen.getByText(`${titleField.label} cannot be empty.`)).toBeTruthy();
+    await waitFor(() =>
+      expect(massSpy).toHaveBeenCalledWith("Leads", ["a", "b"], { [titleField.apiName]: null }),
+    );
   });
 
   it("does not send lookup text that names no record", async () => {
@@ -261,7 +262,7 @@ describe("MassUpdateDialog", () => {
     expect(massSpy).not.toHaveBeenCalled();
   });
 
-  it("does not call massUpdate and shows error when picklist is submitted with -None-", async () => {
+  it("clears a picklist left at -None-", async () => {
     const records = createFixtureRecordService(ctx);
     const massSpy = vi.spyOn(records, "massUpdate");
     const service = createClientRecordService(records, {
@@ -287,8 +288,9 @@ describe("MassUpdateDialog", () => {
     await user.click(screen.getByRole("button", { name: leadSource.label }));
     await user.click(await screen.findByRole("option", { name: "-None-" }));
     await user.click(screen.getByRole("button", { name: "Update" }));
-    expect(massSpy).not.toHaveBeenCalled();
-    expect(screen.getByText(`${leadSource.label} cannot be empty.`)).toBeTruthy();
+    await waitFor(() =>
+      expect(massSpy).toHaveBeenCalledWith("Leads", ["a", "b"], { [leadSource.apiName]: null }),
+    );
   });
 
   it("calls massUpdate with false when boolean field is submitted untouched", async () => {

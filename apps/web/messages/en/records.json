@@ -50,8 +50,6 @@
     "recordsSummary": "Records summary",
     "selectAllRows": "Select all rows on this page",
     "selectRow": "Select {text}",
-    "deleteSingle": "Are you sure you want to delete “{name}”?",
-    "deleteMultiple": "Are you sure you want to delete the {count} selected {module}?",
     "manageColumnsTitle": "Manage Columns {module}",
     "searchFields": "Search fields",
     "availableColumns": "Available columns",
@@ -63,7 +61,9 @@
     "empty": "No records found",
     "emptyModule": "No {plural} found.",
     "columns": "Columns",
-    "clearSort": "Remove sort"
+    "clearSort": "Remove sort",
+    "massUpdated": "Record(s) updated successfully",
+    "deleteSelected": "Are you sure you want to delete the selected records?"
   },
   "filter": {
     "filterBy": "Filter {plural} by",
@@ -168,17 +168,14 @@
     "selectFirst": "Select records first",
     "selectFirstHelp": "Tick the records in the list, then choose {action}.",
     "createTask": "Create Task",
-    "taskHelp": "{count, plural, one {One task will be created for the selected record.} other {One task will be created for each of the # selected records.}}",
     "tasksCreated": "{count, plural, one {# task created.} other {# tasks created.}}",
-    "subject": "Subject",
-    "dueDate": "Due Date",
-    "priority": "Priority",
     "convertHelp": "{count, plural, one {The selected lead becomes a contact and an account.} other {The # selected leads become contacts and accounts.}} An existing account with the same name is used.",
     "convertDeal": "Create a new Deal for each lead",
     "converted": "{count, plural, one {# lead converted.} other {# leads converted.}}",
     "progress": "{count} of {total} done",
     "failed": "{count} of {total} records failed. The others were saved.",
-    "setReminder": "Set Reminder"
+    "setReminder": "Set Reminder",
+    "moreDetails": "Add more details"
   },
   "convert": {
     "title": "Convert Lead",
@@ -1132,5 +1129,10 @@
     "selectPage": "Select all records on this page",
     "loadFailed": "The records could not be loaded.",
     "mapping": "Lead Conversion Mapping"
+  },
+  "labels": {
+    "title": "Address Label Printer",
+    "setHeight": "Set Label Height",
+    "height": "Height (Inches)"
   }
 }

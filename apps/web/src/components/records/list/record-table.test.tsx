@@ -150,6 +150,10 @@ test("selects the page from the header box and one row from its box, including t
   const first = screen.getByRole("checkbox", { name: "Select Lead 001" }) as HTMLInputElement;
   const second = screen.getByRole("checkbox", { name: "Select Lead 002" }) as HTMLInputElement;
   expect(header.checked).toBe(false);
+  await user.click(first);
+  expect(header.indeterminate).toBe(true);
+  await user.click(first);
+  expect(header.indeterminate).toBe(false);
 
   header.focus();
   await user.keyboard(" ");

@@ -1,11 +1,13 @@
 "use client";
 
+import { formatNumber } from "@crm/core/format";
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { useState } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useDeleteRecords } from "@/lib/api/client/hooks";
+import { useFormat } from "@/lib/format-context";
 
 /** Asks before the chosen records of a list go to the recycle bin, and says what goes along. */
 export function DeleteRecordsDialog({
@@ -29,6 +31,7 @@ export function DeleteRecordsDialog({
   onDone: () => void;
 }) {
   const t = useUiTranslations();
+  const format = useFormat();
   const deleteRecords = useDeleteRecords(module);
   const [error, setError] = useState<string | null>(null);
   const [first] = ids;
@@ -40,12 +43,9 @@ export function DeleteRecordsDialog({
       onOpenChange={(open) => {
         if (!open && !deleteRecords.isPending) onClose();
       }}
-      title={t("records.actions.delete", { module: one ? singular : plural })}
-      message={
-        one
-          ? t("records.list.deleteSingle", { name })
-          : t("records.list.deleteMultiple", { count: ids.length, module: plural })
-      }
+      title={t("records.list.deleteSelected")}
+      // Says which records go, so a wrong tick is seen in time.
+      message={`${one ? singular : plural}: ${one ? name : formatNumber(ids.length, format)}`}
       details={<DeleteNote module={module} ids={ids} />}
       confirmLabel={t("common.actions.delete")}
       cancelLabel={t("common.actions.cancel")}

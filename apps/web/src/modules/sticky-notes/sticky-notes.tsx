@@ -1,20 +1,17 @@
 "use client";
 
 import { isAppError } from "@crm/core/errors";
-import { formatDateTime } from "@crm/core/format";
 import { STICKY_NOTE_LIMITS } from "@crm/core/sticky-notes/model";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useFormat } from "@/lib/format-context";
 import { STICKY_NOTES_EVENT, type StickyNotesRequest } from "./events";
 import { placeOfNew, type Room } from "./place";
-import { NOTE_FILL, StickyNoteCard } from "./sticky-note";
+import { OFFERED_COLORS, StickyNoteCard } from "./sticky-note";
 import { type ShownNote, useStickyNotes } from "./use-sticky-notes";
 
 const TITLE_LENGTH = 60;
@@ -24,10 +21,9 @@ function roomNow(): Room {
   return { width: window.innerWidth, height: window.innerHeight - bar };
 }
 
-/** The bottom-bar button with the list of a person's notes, and the notes over the page. */
+/** The bottom-bar button, and the layer over the page with all notes of the person. */
 export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
-  const format = useFormat();
   const state = useStickyNotes(orgSlug);
   const { notes, change } = state;
   const [open, setOpen] = useState(false);
@@ -35,6 +31,9 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   const [focus, setFocus] = useState<{ id: string; count: number } | null>(null);
   const [asked, setAsked] = useState<ShownNote | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const layer = useRef<HTMLElement>(null);
+  /** The layer takes the focus when it opens: what lies behind it is not next. */
+  const [entered, setEntered] = useState(0);
   const making = useRef(false);
 
   useEffect(() => {
@@ -43,6 +42,10 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
+
+  useEffect(() => {
+    if (entered) layer.current?.focus();
+  }, [entered]);
 
   const titleOf = (note: Pick<ShownNote, "text">) => {
     // Without the sign of a list, which may stand alone in front of nothing.
@@ -55,8 +58,20 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
     (id: string) => setFocus((before) => ({ id, count: (before?.count ?? 0) + 1 })),
     [],
   );
-  const show = (note: ShownNote) => {
+  const reveal = () => {
+    setOpen(true);
+    setEntered((count) => count + 1);
+    void state.refresh();
+  };
+  const hide = () => {
     setOpen(false);
+    // Looked at: the sign on the button goes when the layer closes.
+    for (const note of notes ?? [])
+      if (!note.reminderSeen) change(note.id, { reminderSeen: true }, true);
+    button.current?.focus();
+  };
+  const show = (note: ShownNote) => {
+    setOpen(true);
     change(
       note.id,
       {
@@ -75,12 +90,12 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
       return;
     }
     making.current = true;
-    setOpen(false);
+    setOpen(true);
     try {
       const newest = notes?.at(-1);
       const made = await state.create({
-        ...placeOfNew(notes?.length ?? 0, room ?? roomNow()),
-        color: newest?.color ?? "yellow",
+        ...placeOfNew(notes ?? [], room ?? roomNow()),
+        color: OFFERED_COLORS.find((color) => color === newest?.color) ?? "yellow",
       });
       focusOn(made.id);
     } catch (error) {
@@ -113,7 +128,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   const answer = useRef<(request: StickyNotesRequest) => void>(() => {});
   answer.current = (request) => {
     if (request.action === "create") void create();
-    else if (request.action === "list") setOpen(true);
+    else if (request.action === "list") reveal();
     else {
       const note = notes?.find(({ id }) => id === request.id);
       if (note) show(note);
@@ -127,143 +142,64 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
     return () => window.removeEventListener(STICKY_NOTES_EVENT, listen);
   }, []);
 
-  const visible = useMemo(() => (notes ?? []).filter(({ minimized }) => !minimized), [notes]);
-  const pile = [...visible].sort((a, b) => a.z - b.z).map(({ id }) => id);
+  const pile = [...(notes ?? [])].sort((a, b) => a.z - b.z).map(({ id }) => id);
   const unseen = (notes ?? []).filter(({ reminderSeen }) => !reminderSeen).length;
-  const full = (notes?.length ?? 0) >= STICKY_NOTE_LIMITS.notes;
   return (
     <>
-      <PopoverTrigger
-        isOpen={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (next) void state.refresh();
-          // Looked at: the sign on the button goes when the list closes.
-          else
-            for (const note of notes ?? [])
-              if (!note.reminderSeen) change(note.id, { reminderSeen: true }, true);
-        }}
+      <Button
+        ref={button}
+        variant="icon"
+        size="compact"
+        className="relative"
+        aria-expanded={open}
+        onPress={() => (open ? hide() : reveal())}
+        aria-label={
+          unseen
+            ? `${t("stickyNotes.title")}, ${t("stickyNotes.unseen", { count: unseen })}`
+            : t("stickyNotes.title")
+        }
       >
-        <Button
-          ref={button}
-          variant="icon"
-          size="compact"
-          className="relative"
-          aria-label={
-            unseen
-              ? `${t("stickyNotes.title")}, ${t("stickyNotes.unseen", { count: unseen })}`
-              : t("stickyNotes.title")
-          }
-        >
-          <Icons.stickyNote aria-hidden className="size-4" />
-          {unseen ? (
-            <span
-              aria-hidden
-              data-testid="sticky-note-badge"
-              className="absolute -top-1.5 -right-2 min-w-4 rounded-full bg-danger px-1 text-center text-xs text-danger-text"
-            >
-              {String(unseen)}
-            </span>
-          ) : null}
-        </Button>
-        <Popover title={t("stickyNotes.title")} placement="top end" contentClassName="w-80">
-          <p className="mb-3 text-sm text-text-muted">{t("stickyNotes.intro")}</p>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            isDisabled={full || notes === null}
-            onPress={() => void create()}
+        <Icons.stickyNote aria-hidden className="size-4" />
+        {unseen ? (
+          <span
+            aria-hidden
+            data-testid="sticky-note-badge"
+            className="absolute -top-1.5 -right-2 min-w-4 rounded-full bg-danger px-1 text-center text-xs text-danger-text"
           >
-            <Icons.plus aria-hidden className="mr-2 size-4" />
-            {t("stickyNotes.create")}
-          </Button>
-          {full ? (
-            <p className="mt-2 text-sm text-text">
-              {t("stickyNotes.full", { max: STICKY_NOTE_LIMITS.notes })}
-            </p>
-          ) : null}
-          {state.failed && !notes ? (
-            <p role="alert" className="mt-3 text-md text-danger">
-              {t("stickyNotes.loadFailed")}{" "}
-              <Button variant="ghost" size="sm" onPress={() => void state.refresh()}>
-                {t("stickyNotes.retry")}
-              </Button>
-            </p>
-          ) : null}
-          {notes?.length === 0 ? (
-            <p className="mt-3 text-md text-text-muted">{t("stickyNotes.empty")}</p>
-          ) : null}
-          {notes?.length ? (
-            <>
-              <p className="mt-3 text-sm text-text-muted">
-                {t("stickyNotes.count", { count: notes.length, max: STICKY_NOTE_LIMITS.notes })}
-              </p>
-              <ul className="mt-1 max-h-72 overflow-auto">
-                {[...notes].reverse().map((note) => {
-                  const title = titleOf(note);
-                  return (
-                    <li key={note.id} className="flex items-center gap-2 border-t border-border">
-                      <button
-                        type="button"
-                        aria-label={t("stickyNotes.show", { title })}
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-2 text-left hover:bg-surface-hover"
-                        onClick={() => show(note)}
-                      >
-                        <span
-                          aria-hidden
-                          className="size-4 shrink-0 rounded-sm border border-border"
-                          style={{ backgroundColor: NOTE_FILL[note.color] }}
-                        />
-                        <span className="min-w-0">
-                          <span
-                            className={`block truncate text-md ${note.reminderSeen ? "text-text" : "font-semibold text-danger"}`}
-                          >
-                            {title}
-                          </span>
-                          <span className="block text-sm text-text-muted">
-                            {note.remindAt
-                              ? t(
-                                  note.remindedAt
-                                    ? "stickyNotes.reminded"
-                                    : "stickyNotes.reminderAt",
-                                  {
-                                    at: formatDateTime(note.remindedAt ?? note.remindAt, format),
-                                  },
-                                )
-                              : t(note.minimized ? "stickyNotes.minimised" : "stickyNotes.onPage")}
-                          </span>
-                        </span>
-                      </button>
-                      <Button
-                        variant="icon"
-                        size="compact"
-                        className="size-7 shrink-0"
-                        aria-label={t("stickyNotes.deleteNamed", { title })}
-                        onPress={() => {
-                          setOpen(false);
-                          askRemove(note);
-                        }}
-                      >
-                        <Icons.close aria-hidden className="size-4" />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          ) : null}
-        </Popover>
-      </PopoverTrigger>
-      {room && visible.length > 0
+            {String(unseen)}
+          </span>
+        ) : null}
+      </Button>
+      {open && room
         ? createPortal(
             // Above the page and its menu bar, below the bottom bar, the chat and every window.
             <section
+              ref={layer}
+              tabIndex={-1}
               aria-label={t("stickyNotes.title")}
               data-testid="sticky-notes"
-              className="pointer-events-none fixed inset-0 z-[33] print:hidden"
+              // The window of the reminders goes behind the layer.
+              data-sticky-notes
+              className="fixed inset-0 z-[33] outline-none print:hidden"
             >
-              {visible.map((note) => (
+              <button
+                type="button"
+                aria-label={t("stickyNotes.close")}
+                className="absolute inset-0 size-full cursor-default bg-overlay/50"
+                onClick={hide}
+              />
+              {state.failed && !notes ? (
+                <p
+                  role="alert"
+                  className="absolute top-6 left-6 rounded-md bg-surface p-4 text-md text-danger"
+                >
+                  {t("stickyNotes.loadFailed")}{" "}
+                  <Button variant="ghost" size="sm" onPress={() => void state.refresh()}>
+                    {t("stickyNotes.retry")}
+                  </Button>
+                </p>
+              ) : null}
+              {(notes ?? []).map((note) => (
                 <StickyNoteCard
                   key={note.id}
                   note={note}
@@ -274,12 +210,18 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
                   focus={focus?.id === note.id ? focus.count : 0}
                   state={state}
                   onDelete={() => askRemove(note)}
-                  onMinimise={() => {
-                    change(note.id, { minimized: true }, true);
-                    button.current?.focus();
-                  }}
                 />
               ))}
+              <Button
+                variant="primary"
+                className="absolute right-6 size-12 min-w-0 rounded-full! p-0"
+                style={{ bottom: window.innerHeight - room.height + 24, zIndex: pile.length + 1 }}
+                aria-label={t("stickyNotes.create")}
+                isDisabled={notes === null}
+                onPress={() => void create()}
+              >
+                <Icons.plus aria-hidden className="size-5" />
+              </Button>
             </section>,
             document.body,
           )
@@ -289,7 +231,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
         title={t("stickyNotes.deleteTitle")}
         message={t("stickyNotes.deleteText")}
         details={asked ? <p className="mb-3 truncate font-semibold">{titleOf(asked)}</p> : null}
-        confirmLabel={t("common.actions.delete")}
+        confirmLabel={t("stickyNotes.deleteConfirm")}
         cancelLabel={t("common.actions.cancel")}
         isOpen={asked !== null}
         onOpenChange={(next) => {

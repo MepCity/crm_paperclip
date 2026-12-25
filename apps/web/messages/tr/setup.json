@@ -194,15 +194,19 @@
     "enroll": {
       "loadFailed": "Cadence’ler yüklenemedi",
       "enrollFailed": "Kayıt başarısız oldu",
-      "title": "Cadence’e Kaydet",
-      "introOne": "1 {singular} kaydını etkin bir Cadence’e kaydedin.",
       "loading": "Cadence’ler yükleniyor...",
-      "noneAvailable": "{module} için etkin Cadence yok.",
-      "select": "Cadence Seç",
-      "activeEnrollments": "Etkin kayıtlar: {count}",
-      "enrolling": "Kaydediliyor...",
-      "introMany": "{count} kaydı ({plural}) etkin bir Cadence’e kaydedin.",
-      "enroll": "Kaydet"
+      "enroll": "Kaydet",
+      "chooseTitle": "Cadence’leri Seç",
+      "unenroll": "Kaydı iptal et",
+      "name": "Cadence Adı",
+      "modules": "Modüller",
+      "createdOn": "Oluşturulduğu Tarih",
+      "createdBy": "Oluşturan",
+      "none": "Cadence bulunamadı.",
+      "enrolled": "Kayıtlar Cadence’e kaydedildi",
+      "unenrolled": "Kayıtların Cadence kaydı iptal edildi",
+      "alreadyEnrolled": "Seçilen kayıtlar bu Cadence’e zaten kayıtlı.",
+      "notEnrolled": "Seçilen kayıtların hiçbiri bu Cadence’e kayıtlı değil."
     }
   },
   "campaigns": {

@@ -191,7 +191,7 @@ for (const module of modules) {
       await list.getByRole("button", { name: "Actions", exact: true }).click();
       await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
       const dialog = page.getByRole("alertdialog", {
-        name: `Delete ${module.name}`,
+        name: "Are you sure you want to delete the selected records?",
         exact: true,
       });
       await dialog.getByRole("button", { name: "Delete", exact: true }).click();

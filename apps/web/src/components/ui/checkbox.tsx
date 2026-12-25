@@ -98,15 +98,19 @@ export function Checkbox({
         {...laterModuleProps(laterModule)}
         className={wraps ? styles.buttonFirstLine : styles.button}
       >
-        {({ isSelected, isInvalid }) => (
+        {({ isSelected, isIndeterminate, isInvalid }) => (
           <>
             <span
               aria-hidden="true"
-              className={`${styles.box} ${wraps ? styles.boxFirstLine : ""} ${styles.boxSize[isSelected && variant !== "filter" ? "selected" : "unselected"]} ${styles.boxBorder[boxBorder(isSelected, isInvalid)]} ${
-                isSelected ? styles.boxChecked : styles.boxUnchecked
+              className={`${styles.box} ${wraps ? styles.boxFirstLine : ""} ${styles.boxSize[(isSelected || isIndeterminate) && variant !== "filter" ? "selected" : "unselected"]} ${styles.boxBorder[boxBorder(isSelected || isIndeterminate, isInvalid)]} ${
+                isSelected || isIndeterminate ? styles.boxChecked : styles.boxUnchecked
               }`}
             >
-              {isSelected && <Icons.check className={styles.check} />}
+              {isIndeterminate ? (
+                <Icons.minus className={styles.check} />
+              ) : (
+                isSelected && <Icons.check className={styles.check} />
+              )}
             </span>
             <span
               className={`${hideLabel ? "sr-only" : wraps ? styles.labelFirstLine : styles.label} ${labelClassName ?? ""}`}

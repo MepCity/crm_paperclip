@@ -1,12 +1,26 @@
 "use client";
 
+import { formatDate } from "@crm/core/format";
+import { foldCase } from "@crm/core/text";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
-import type { MessageKey } from "@/i18n/catalogs";
+import { Icons } from "@/components/ui/icon";
+import { Spinner } from "@/components/ui/spinner";
+import { TextField } from "@/components/ui/text-field";
+import { toast } from "@/components/ui/toast";
+import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { enrollRecord, enrollRecords, fetchCadences } from "./api";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useUserNames } from "@/lib/api/client/hooks";
+import { useFormat } from "@/lib/format-context";
+import {
+  enrollRecord,
+  enrollRecords,
+  fetchCadences,
+  fetchRecordCadences,
+  unenrollRecord,
+} from "./api";
 import type { CadenceModule, CadenceSummary } from "./types";
 
 export interface EnrollCadenceDialogProps {
@@ -15,8 +29,13 @@ export interface EnrollCadenceDialogProps {
   orgSlug: string;
   module: CadenceModule;
   recordIds: readonly string[];
+  /** Takes the records into the chosen cadence, or out of it. */
+  mode?: "enroll" | "unenroll";
   onSuccess?: (result: { enrolledCount: number }) => void;
 }
+
+/** Runs that have come to an end are left as they are. */
+const RUNNING: ReadonlySet<string> = new Set(["active", "paused"]);
 
 export function EnrollCadenceDialog({
   isOpen,
@@ -24,199 +43,215 @@ export function EnrollCadenceDialog({
   orgSlug,
   module,
   recordIds,
+  mode = "enroll",
   onSuccess,
 }: EnrollCadenceDialogProps) {
   const t = useUiTranslations();
   const translate = useRef(t);
   translate.current = t;
+  const adapter = useMetadataDisplayAdapter();
+  const format = useFormat();
+  const names = useUserNames();
   const queryClient = useQueryClient();
   const titleId = useId();
-  const [cadences, setCadences] = useState<CadenceSummary[]>([]);
-  const [selectedCadenceId, setSelectedCadenceId] = useState<string>("");
-  const [loading, setLoading] = useState(false);
+  const [cadences, setCadences] = useState<readonly CadenceSummary[]>([]);
+  const [chosen, setChosen] = useState("");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) {
-      setSelectedCadenceId("");
-      setError(null);
-      return;
-    }
-
-    setLoading(true);
+    if (!isOpen) return;
+    let active = true;
+    setChosen("");
+    setSearch("");
     setError(null);
-    fetchCadences(orgSlug, { module, status: "active" })
+    setLoading(true);
+    // Records stay enrolled in a cadence that was turned off, and can still be taken out of it.
+    fetchCadences(orgSlug, { module, status: mode === "enroll" ? "active" : "all" })
       .then((items) => {
-        setCadences(items);
-        if (items.length > 0 && items[0]) {
-          setSelectedCadenceId(items[0].id);
-        }
+        if (active) setCadences(items.filter(({ status }) => status !== "draft"));
       })
-      .catch((err) => {
-        setError(
-          err instanceof Error
-            ? err.message
-            : translate.current("setup.cadences.enroll.loadFailed"),
-        );
+      .catch((failure) => {
+        if (active)
+          setError(
+            failure instanceof Error
+              ? failure.message
+              : translate.current("setup.cadences.enroll.loadFailed"),
+          );
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
-  }, [isOpen, orgSlug, module]);
+    return () => {
+      active = false;
+    };
+  }, [isOpen, orgSlug, module, mode]);
 
-  const handleEnroll = async () => {
-    if (!selectedCadenceId || busy) return;
+  async function enroll(): Promise<number> {
+    const [only] = recordIds;
+    if (recordIds.length === 1 && only) {
+      await enrollRecord(orgSlug, chosen, { recordModule: module, recordId: only });
+      return 1;
+    }
+    const { enrolled } = await enrollRecords(orgSlug, chosen, {
+      recordModule: module,
+      recordIds: [...recordIds],
+    });
+    if (!enrolled.length) throw new Error(t("setup.cadences.enroll.alreadyEnrolled"));
+    return enrolled.length;
+  }
+
+  async function unenroll(): Promise<number> {
+    let count = 0;
+    const failures: Error[] = [];
+    // A record that may not be changed does not keep the others in; a retry finds only the rest.
+    for (const id of recordIds)
+      try {
+        const runs = await fetchRecordCadences(orgSlug, module, id);
+        for (const run of runs) {
+          if (run.cadenceId !== chosen || !RUNNING.has(run.status)) continue;
+          await unenrollRecord(orgSlug, run.id);
+          count += 1;
+        }
+      } catch (failure) {
+        failures.push(failure instanceof Error ? failure : new Error(String(failure)));
+      }
+    const [first] = failures;
+    if (first && recordIds.length === 1) throw first;
+    if (first) {
+      void queryClient.invalidateQueries({ queryKey: ["record-cadences"] });
+      const counts = { count: failures.length, total: recordIds.length };
+      throw new Error(`${t("records.bulk.failed", counts)} ${first.message}`);
+    }
+    if (count === 0) throw new Error(t("setup.cadences.enroll.notEnrolled"));
+    return count;
+  }
+
+  async function submit() {
+    if (!chosen || busy) return;
     setBusy(true);
     setError(null);
-
     try {
-      if (recordIds.length === 1 && recordIds[0]) {
-        await enrollRecord(orgSlug, selectedCadenceId, {
-          recordModule: module,
-          recordId: recordIds[0],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["record-cadences"],
-        });
-        onOpenChange(false);
-        onSuccess?.({ enrolledCount: 1 });
-      } else {
-        const res = await enrollRecords(orgSlug, selectedCadenceId, {
-          recordModule: module,
-          recordIds: [...recordIds],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["record-cadences"],
-        });
-        onOpenChange(false);
-        onSuccess?.({ enrolledCount: res.enrolled.length });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("setup.cadences.enroll.enrollFailed"));
+      const enrolledCount = await (mode === "enroll" ? enroll() : unenroll());
+      void queryClient.invalidateQueries({ queryKey: ["record-cadences"] });
+      onOpenChange(false);
+      toast({
+        variant: "success",
+        title: t(
+          mode === "enroll" ? "setup.cadences.enroll.enrolled" : "setup.cadences.enroll.unenrolled",
+        ),
+      });
+      onSuccess?.({ enrolledCount });
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : t("setup.cadences.enroll.enrollFailed"),
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  const wanted = foldCase(search.trim());
+  const shown = cadences.filter(({ name }) => foldCase(name).includes(wanted));
+  const close = () => {
+    if (!busy) onOpenChange(false);
   };
-
-  const selectedCadence = cadences.find((c) => c.id === selectedCadenceId);
-
   return (
-    <ModalOverlay
+    <TopAlignedModal
       isOpen={isOpen}
+      isDismissable={!busy}
+      aria-labelledby={titleId}
+      panelStyle={{ width: "min(860px, 95vw)" }}
       onOpenChange={(open) => {
-        if (!open && !busy) onOpenChange(false);
+        if (!open) close();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
-      <Modal
-        className={[
-          "w-(--size-dialog-width) max-w-full outline-none",
-          "rounded-(--radius-create-menu) bg-surface shadow-lg",
-          "pt-(--size-confirm-dialog-padding-block-start)",
-          "px-(--size-confirm-dialog-padding-inline)",
-          "pb-(--size-confirm-dialog-padding-block-end)",
-        ].join(" ")}
+      <form
+        className="space-y-4 p-6"
+        data-enroll-cadence-dialog
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
       >
-        <AriaDialog aria-labelledby={titleId} className="outline-none" data-enroll-cadence-dialog>
-          <Heading
-            slot="title"
-            id={titleId}
-            className="mb-(--size-confirm-dialog-title-gap) text-2xl font-bold text-text-strong"
+        <div className="flex items-center justify-between gap-3">
+          <h2 id={titleId} className="text-xl font-semibold text-text">
+            {t("setup.cadences.enroll.chooseTitle")}
+          </h2>
+          <Button
+            variant="icon"
+            size="compact"
+            aria-label={t("common.actions.close")}
+            isDisabled={busy}
+            onPress={close}
           >
-            {t("setup.cadences.enroll.title")}
-          </Heading>
-
-          <div className="mb-4 text-sm text-text-muted">
-            {recordIds.length === 1
-              ? t("setup.cadences.enroll.introOne", {
-                  singular: t(`metadata.modules.${module}.singular` as MessageKey),
-                })
-              : t("setup.cadences.enroll.introMany", {
-                  count: recordIds.length,
-                  plural: t(`metadata.modules.${module}.plural` as MessageKey),
-                })}
-          </div>
-
-          {error && (
-            <div
-              className="mb-4 rounded border border-danger/30 bg-danger/10 p-2 text-sm text-danger"
-              data-part="error-banner"
-            >
-              {error}
-            </div>
-          )}
-
+            <Icons.close aria-hidden className="size-4" />
+          </Button>
+        </div>
+        <TextField
+          label={t("records.chrome.search")}
+          hideLabel
+          placeholder={t("records.chrome.search")}
+          value={search}
+          onChange={setSearch}
+          className="w-64"
+        />
+        {error ? (
+          <p role="alert" className="text-sm text-danger" data-part="error-banner">
+            {error}
+          </p>
+        ) : null}
+        <div className="max-h-[50vh] min-h-40 overflow-auto rounded-md border border-border">
+          <table className="w-full text-left text-md">
+            <thead className="bg-bg">
+              <tr>
+                <td className="w-10" />
+                {(["name", "modules", "createdOn", "createdBy"] as const).map((column) => (
+                  <th key={column} scope="col" className="px-3 py-2 font-semibold">
+                    {t(`setup.cadences.enroll.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((cadence) => (
+                <tr key={cadence.id} className="border-t border-border">
+                  <td className="px-3 py-2">
+                    <input
+                      type="radio"
+                      name="cadence"
+                      aria-label={cadence.name}
+                      checked={chosen === cadence.id}
+                      disabled={busy}
+                      onChange={() => setChosen(cadence.id)}
+                    />
+                  </td>
+                  <td className="px-3 py-2">{cadence.name}</td>
+                  <td className="px-3 py-2">{adapter.getModulePlural(cadence.module)}</td>
+                  <td className="px-3 py-2">{formatDate(cadence.createdAt, format)}</td>
+                  <td className="px-3 py-2">{names[cadence.createdBy ?? ""] ?? "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {loading ? (
-            <div className="py-6 text-center text-sm text-text-muted">
-              {t("setup.cadences.enroll.loading")}
-            </div>
-          ) : cadences.length === 0 ? (
-            <div className="py-6 text-center text-sm text-text-muted">
-              {t("setup.cadences.enroll.noneAvailable", {
-                module: t(`metadata.modules.${module}.plural` as MessageKey),
-              })}
-            </div>
-          ) : (
-            <div className="mb-6 space-y-4">
-              <div>
-                <label
-                  htmlFor="cadence-select"
-                  className="mb-1 block text-sm font-semibold text-text"
-                >
-                  {t("setup.cadences.enroll.select")}
-                </label>
-                <select
-                  id="cadence-select"
-                  className="w-full rounded border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-                  value={selectedCadenceId}
-                  onChange={(e) => setSelectedCadenceId(e.target.value)}
-                  disabled={busy}
-                >
-                  {cadences.map((cad) => (
-                    <option key={cad.id} value={cad.id}>
-                      {cad.name} ({cad.module})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedCadence && (
-                <div className="rounded border border-border/50 bg-surface-muted/50 p-3 text-xs text-text-muted">
-                  <div className="font-semibold text-text">{selectedCadence.name}</div>
-                  {selectedCadence.description ? (
-                    <div className="mt-1">{selectedCadence.description}</div>
-                  ) : null}
-                  <div className="mt-2 text-text-muted">
-                    {t("setup.cadences.enroll.activeEnrollments", {
-                      count: selectedCadence.recordCount,
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <Spinner label={t("setup.cadences.enroll.loading")} />
+          ) : shown.length ? null : (
+            <p className="py-10 text-center text-md text-text-muted">
+              {t("setup.cadences.enroll.none")}
+            </p>
           )}
-
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              size="compact"
-              onPress={() => onOpenChange(false)}
-              isDisabled={busy}
-            >
-              {t("common.actions.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              size="compact"
-              onPress={handleEnroll}
-              isDisabled={busy || loading || cadences.length === 0 || !selectedCadenceId}
-            >
-              {busy ? t("setup.cadences.enroll.enrolling") : t("setup.cadences.enroll.enroll")}
-            </Button>
-          </div>
-        </AriaDialog>
-      </Modal>
-    </ModalOverlay>
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" isDisabled={!chosen} isPending={busy}>
+            {t(
+              mode === "enroll" ? "setup.cadences.enroll.enroll" : "setup.cadences.enroll.unenroll",
+            )}
+          </Button>
+        </div>
+      </form>
+    </TopAlignedModal>
   );
 }

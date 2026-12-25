@@ -50,20 +50,20 @@
     "recordsSummary": "Kayıtlar özeti",
     "selectAllRows": "Bu sayfadaki tüm satırları seç",
     "selectRow": "{text} öğesini seç",
-    "deleteSingle": "“{name}” öğesini silmek istediğinizden emin misiniz?",
-    "deleteMultiple": "Seçilen {count} {module} kaydını silmek istediğinizden emin misiniz?",
     "manageColumnsTitle": "{module} Sütunları Yönet",
     "searchFields": "Alanları ara",
     "availableColumns": "Kullanılabilir sütunlar",
     "noFieldsFound": "Alan bulunamadı.",
-    "selectAField": "Bir alan seçin",
+    "selectAField": "Bir alan seç",
     "update": "Güncelle",
     "openOwnerPicker": "Kayıt sahibi seçicisini aç",
     "searchUsers": "Kullanıcı Ara",
     "empty": "Kayıt bulunamadı",
     "emptyModule": "Hiçbir {plural} bulunamadı.",
     "columns": "Sütunlar",
-    "clearSort": "Sıralamayı kaldır"
+    "clearSort": "Sıralamayı kaldır",
+    "massUpdated": "Kayıtlar başarıyla güncellendi",
+    "deleteSelected": "Seçili kayıtları silmek istediğinizden emin misiniz?"
   },
   "filter": {
     "filterBy": "Filtreleme {plural} ölçütü:",
@@ -168,17 +168,14 @@
     "selectFirst": "Önce kayıtları seçin",
     "selectFirstHelp": "Listede kayıtları işaretleyin, ardından {action} seçeneğini kullanın.",
     "createTask": "Görev Oluştur",
-    "taskHelp": "Seçilen {count} kaydın her biri için bir görev oluşturulur.",
     "tasksCreated": "{count} görev oluşturuldu.",
-    "subject": "Konu",
-    "dueDate": "Bitiş Tarihi",
-    "priority": "Öncelik",
     "convertHelp": "Seçilen {count} müşteri adayı kişiye ve firmaya dönüştürülür. Aynı adlı mevcut firma varsa o kullanılır.",
     "convertDeal": "Her müşteri adayı için yeni bir Satış Fırsatı oluştur",
     "converted": "{count} müşteri adayı dönüştürüldü.",
     "progress": "{count} / {total} tamamlandı",
     "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi.",
-    "setReminder": "Anımsatıcı Ayarla"
+    "setReminder": "Anımsatıcı Ayarla",
+    "moreDetails": "Daha fazla ayrıntı ekle"
   },
   "convert": {
     "title": "Müşteri Adayı Dönüştür",
@@ -1132,5 +1129,10 @@
     "selectPage": "Bu sayfadaki tüm kayıtları seç",
     "loadFailed": "Kayıtlar yüklenemedi.",
     "mapping": "Dönüştürme Eşleştirme"
+  },
+  "labels": {
+    "title": "Adres Etiket Yazıcısı",
+    "setHeight": "Etiket Yüksekliğini Ayarla",
+    "height": "Yükseklik (İnç)"
   }
 }

@@ -4,9 +4,9 @@
   "failed": "İşlem yapılamadı. Yeniden deneyin.",
   "back": "Geri",
   "kinds": {
-    "email": "E-posta gönder",
-    "field_update": "Alan güncelle",
-    "create_task": "Görev ekle"
+    "email": "E-posta Gönder",
+    "field_update": "Alan Güncelle",
+    "create_task": "Görev Ekle"
   },
   "list": {
     "label": "Makrolar",
@@ -39,7 +39,7 @@
     "emailHint": "İleti, makroyu çalıştıran kişinin e-posta hesabından kaydın E-posta alanındaki adrese gider. Toplu e-posta sayılır: abonelikten çıkanlara gönderilmez.",
     "add": {
       "field_update": "Alan ekle",
-      "create_task": "Görev ekle"
+      "create_task": "Görev Ekle"
     },
     "remove": "{name}: kaldır",
     "full": "Bir makroda bunlardan en çok üç tane olabilir.",
