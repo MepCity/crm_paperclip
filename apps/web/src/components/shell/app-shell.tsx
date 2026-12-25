@@ -23,7 +23,7 @@ import { GlobalSearch } from "./global-search";
 import { appNav, isNavLinkAllowed, navLinkIconClassName, shellNav, workspaceAt } from "./nav";
 import { Navigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
-import { PageTitleContext, PageTitleSlotContext } from "./page-title";
+import { createPageTitleSlot, PageTitleContext, PageTitleSlotContext } from "./page-title";
 import { RecentItemsButton } from "./recent-items";
 import { RemindersWindow } from "./reminders-window";
 import { SandboxStrip, type SandboxStripProps } from "./sandbox-strip";
@@ -105,7 +105,7 @@ export function AppShell({
     pathname === `/crm/${orgSlug}/settings` || pathname === `/crm/${orgSlug}/settings/`;
   // No title yet: the screen sets it; until then the interface-language "Loading" shows.
   const [title, setTitle] = useState<string | null>(null);
-  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const [titleSlot] = useState(createPageTitleSlot);
   const [railVisible, setRailVisible] = useState<boolean | null>(null);
   const [isWide, setWide] = useState(false);
   // A hidden menu leaves its icons behind where the page has room for them.
@@ -256,7 +256,7 @@ export function AppShell({
                 <h1 className="truncate text-xl font-semibold text-text">
                   {title ?? t("shell.loading")}
                 </h1>
-                <div ref={setTitleSlot} className="flex min-w-0 items-center gap-1 empty:hidden" />
+                <div ref={titleSlot.set} className="flex min-w-0 items-center gap-1 empty:hidden" />
               </div>
               <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
                 <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />

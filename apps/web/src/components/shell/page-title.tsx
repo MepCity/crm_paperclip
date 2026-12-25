@@ -8,6 +8,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { APP_NAME } from "@/app-info";
@@ -25,14 +26,39 @@ function activeTitle(registered: ReadonlySet<Title>) {
   return titles.findLast((title) => !title.loading) ?? titles.at(-1);
 }
 
-/** Where the header leaves room beside the title; undefined outside the shell. */
-export const PageTitleSlotContext = createContext<HTMLElement | null | undefined>(undefined);
+/**
+ * Where the header leaves room beside the title. The place itself is not the context value: a value
+ * that changes once the header is there makes React drop the page the server sent and draw it again.
+ */
+export function createPageTitleSlot() {
+  let place: HTMLElement | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => place,
+    set(next: HTMLElement | null) {
+      place = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+/** Null outside the shell. */
+export const PageTitleSlotContext = createContext<ReturnType<typeof createPageTitleSlot> | null>(
+  null,
+);
+
+const nowhere = () => null;
+const never = () => () => {};
 
 /** Draws controls of a page beside its title in the header. */
 export function BesidePageTitle({ children }: { children: ReactNode }) {
   const slot = useContext(PageTitleSlotContext);
-  if (slot === undefined) return children;
-  return slot ? createPortal(children, slot) : null;
+  const place = useSyncExternalStore(slot?.subscribe ?? never, slot?.get ?? nowhere, nowhere);
+  if (!slot) return children;
+  return place ? createPortal(children, place) : null;
 }
 
 /** Declare once per page, including error and loading fallbacks. */

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { PageTitleSlotContext } from "@/components/shell/page-title";
+import { createPageTitleSlot, PageTitleSlotContext } from "@/components/shell/page-title";
 import { render } from "@/test/render";
 import { ViewTabStrip } from "./view-tab-strip";
 
@@ -250,8 +250,10 @@ test("stands beside the title as one list, and goes back to tabs", async () => {
   const choose = vi.fn();
   const change = vi.fn();
   const slot = document.body.appendChild(document.createElement("div"));
+  const place = createPageTitleSlot();
+  place.set(slot);
   render(
-    <PageTitleSlotContext.Provider value={slot}>
+    <PageTitleSlotContext.Provider value={place}>
       <ViewTabStrip
         viewName="All Contacts"
         viewId="all"
