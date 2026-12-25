@@ -19,7 +19,7 @@ import {
 import { ComponentView, type RecordsLink } from "@/modules/analytics/component-view";
 import { suggestedChart } from "./chart";
 import type { ReportResult } from "./port";
-import { countToShow, showsJoinedRows } from "./report-count";
+import { reportRowCount, showsJoinedRows } from "./report-count";
 import type { ReportFields } from "./report-fields";
 import { useReportPresenter } from "./report-table";
 
@@ -70,7 +70,7 @@ export function ChartDrawing({
         module: result.module,
         relations: result.relations,
         ownerNames: result.ownerNames,
-        count: countToShow(result),
+        count: reportRowCount(result),
         previous: null,
         range: null,
         ...drawing,
@@ -227,7 +227,7 @@ export function ReportChartDialog({
                   module={module}
                   fields={fields.fields}
                   measure={measure}
-                  unique
+                  moduleCounts
                   onChange={(next) => update({ measure: next })}
                 />
                 <GroupingFields

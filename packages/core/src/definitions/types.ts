@@ -2,6 +2,7 @@ import type { AssignmentRule, AutomationPort } from "../automation/types";
 import type { CustomizationPort } from "../customization/types";
 import type { Criteria } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
+import type { ReportCategory } from "./report-categories";
 import type { ReportRelation } from "./report-relations";
 
 export type { ReportRelation } from "./report-relations";
@@ -90,6 +91,7 @@ export interface ReportInput {
   description: string;
   module: string;
   columns: readonly string[];
+  categories?: readonly ReportCategory[];
   criteria: Criteria | null;
   /** Saved list view of the primary module, evaluated with the reader's access. */
   quickViewId?: string;

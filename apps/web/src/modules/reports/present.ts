@@ -1,6 +1,6 @@
 import type { ReportAggregateFunction } from "@crm/core/definitions";
 import { isReportNumber } from "@crm/core/definitions/report-fields";
-import { splitPath } from "@crm/core/definitions/report-relations";
+import { recordCountModule, splitPath } from "@crm/core/definitions/report-relations";
 import {
   CALENDAR_FISCAL_YEAR,
   type FormatOptions,
@@ -29,7 +29,7 @@ import type {
   ReportResult,
   ReportRow,
 } from "./port";
-import { countToShow } from "./report-count";
+import { reportRowCount } from "./report-count";
 
 /** A group that begins on a line and covers `span` lines, its subtotal included. */
 export interface OpenGroup {
@@ -190,7 +190,7 @@ export function matrixLayout(
       opens: [],
       subtotal: null,
       cells: leaves.map(({ node }) => node),
-      total: { count: countToShow(result), aggregates: result.totals },
+      total: { count: reportRowCount(result), aggregates: result.totals },
     },
   };
 }
@@ -254,6 +254,9 @@ export function createReportPresenter(
   const metricLabel = (name: string) =>
     t(`reports.metrics.${name.replaceAll(" ", "_")}` as MessageKey);
   const fieldLabel = (path: FieldDefinition) => {
+    const countModule = recordCountModule(path.apiName);
+    if (countModule)
+      return t("reports.aggregate.unique", { field: display.getModulePlural(countModule) });
     const metric = metricOf(path);
     if (metric) return metricLabel(metric);
     const { relation, module, field } = locate(path);
@@ -329,7 +332,9 @@ export function createReportPresenter(
           })
         : fieldLabel(grouping.field),
     aggregateLabel: (item: { field: FieldDefinition; function: ReportAggregateFunction }) =>
-      t(`reports.aggregate.${item.function}`, { field: fieldLabel(item.field) }),
+      recordCountModule(item.field.apiName)
+        ? fieldLabel(item.field)
+        : t(`reports.aggregate.${item.function}`, { field: fieldLabel(item.field) }),
     /** Money keeps its currency; other numbers look like the same numbers in the rows. */
     aggregateValue: (
       item: { field: FieldDefinition; function?: ReportAggregateFunction },
@@ -385,22 +390,36 @@ export function exportRows(
     return isReportNumber(field) && /^-?\d{1,15}$/.test(String(value)) ? Number(value) : text;
   };
   const columns = result.columns.map(presenter.columnLabel);
+  const recordCounts = result.aggregates.filter(({ field }) => recordCountModule(field.apiName));
   const cells = (row: ReportRow) =>
     row.values.map((value, index) =>
       typed(result.columns[index]?.field ?? null, value, row.currencies?.[index]),
     );
+  const countNames = recordCounts.map(presenter.aggregateLabel);
   const levels = result.grouping.map(presenter.groupingLabel);
   if (layout === "details") {
     // Every line names its groups, so the file can be sorted or pivoted on its own.
     const path: string[] = [];
     return [
-      { cells: [...levels, ...columns], bold: true },
+      { cells: [...levels, ...columns, ...countNames], bold: true },
       ...reportLines(result, true, false).flatMap((line): XlsxRow[] => {
         for (const { level, grouping, node } of line.opens) {
           path.length = level;
           path.push(presenter.groupLabel(grouping, node));
         }
-        return line.type === "row" ? [{ cells: [...path, ...cells(line.row)] }] : [];
+        return line.type === "row"
+          ? [
+              {
+                cells: [
+                  ...path,
+                  ...cells(line.row),
+                  ...recordCounts.map(
+                    ({ field }) => line.row.uniqueRecords?.[field.apiName] ?? null,
+                  ),
+                ],
+              },
+            ]
+          : [];
       }),
     ];
   }
@@ -417,7 +436,7 @@ export function exportRows(
     const lead = Math.max(1, rowLevels.length);
     const figures = (item: MatrixLine["total"] | null): XlsxCell[] =>
       item
-        ? [countToShow(item), ...item.aggregates]
+        ? [reportRowCount(item), ...item.aggregates]
         : [0, ...result.aggregates.map((item) => (item.function === "unique" ? 0 : null))];
     const all = ({ cells: values, total }: MatrixLine) => [...values, total].flatMap(figures);
     return [
@@ -464,13 +483,27 @@ export function exportRows(
       const names: XlsxCell[] = blank(levels.length);
       for (const { level, grouping, node } of line.opens)
         names[level] = presenter.groupLabel(grouping, node);
-      if (line.type === "row") return { cells: [...names, ...cells(line.row)] };
+      if (line.type === "row")
+        return {
+          cells: [
+            ...names,
+            ...cells(line.row),
+            ...(recordCounts.length
+              ? [
+                  null,
+                  ...result.aggregates.map(
+                    ({ field }) => line.row.uniqueRecords?.[field.apiName] ?? null,
+                  ),
+                ]
+              : []),
+          ],
+        };
       const [first, ...rest] = blank(levels.length - line.level - 1 + columns.length);
       return {
         cells: [
           ...names.slice(0, line.level + 1),
           ...(first === undefined ? [] : [words.subtotal, ...rest]),
-          countToShow(line.node),
+          reportRowCount(line.node),
           ...line.node.aggregates,
         ],
         bold: true,
@@ -480,7 +513,7 @@ export function exportRows(
       cells: [
         words.total,
         ...blank(Math.max(0, levels.length + columns.length - 1)),
-        countToShow(result),
+        reportRowCount(result),
         ...result.totals,
       ],
       bold: true,

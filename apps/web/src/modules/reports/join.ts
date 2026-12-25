@@ -115,7 +115,10 @@ export async function readJoinedRows(
   const lookup = ({ relation }: JoinPart, index: number) => {
     if (relation.type === "subform")
       return (record: RecordData) =>
-        subformRows(record.fields[relation.link]).map((fields) => ({ id: record.id, fields }));
+        subformRows(record.fields[relation.link]).map((fields, index) => ({
+          id: JSON.stringify([record.id, fields.id ?? index]),
+          fields,
+        }));
     const found = new Map<string, RecordData[]>();
     const links = REPORT_JOIN_LINKS[relation.module] ?? [];
     const anchor = anchors[index] ?? 0;
@@ -207,7 +210,8 @@ export function flatRows(
   rows: readonly Row[],
   parts: readonly JoinPart[],
   paths: readonly string[],
-): RecordData[] {
+): { records: RecordData[]; identities: WeakMap<RecordData, Row> } {
+  const identities = new WeakMap<RecordData, Row>();
   const places = paths.map((path) => {
     const { relation, field } = splitPath(path);
     return { path, field, index: parts.findIndex((part) => part.key === relation) + 1 };
@@ -219,15 +223,18 @@ export function flatRows(
     plain.set(record, known);
     return known;
   };
-  return rows.map((row) => {
+  const records = rows.map((row) => {
     const shown = row.map(days);
     const fields: Record<string, FieldValue> = {};
     for (const { path, field, index } of places) fields[path] = shown[index]?.fields[field] ?? null;
-    return { id: (row[0] as RecordData).id, fields };
+    const record = { id: (row[0] as RecordData).id, fields };
+    identities.set(record, row);
+    return record;
   });
+  return { records, identities };
 }
 
-/** Whether a number of one record stands on several rows, so that a sum holds it repeatedly. */
+/** Whether a number of one record stands on several rows, so that adding detail rows would count it repeatedly. */
 export function repeatsNumbers(
   rows: readonly Row[],
   parts: readonly JoinPart[],
@@ -236,12 +243,12 @@ export function repeatsNumbers(
   return paths.some((path) => {
     const { relation, field } = splitPath(path);
     const index = parts.findIndex((part) => part.key === relation) + 1;
-    const seen = new Set<RecordData>();
+    const seen = new Set<string>();
     return rows.some((row) => {
       const record = row[index];
       if (!record || (record.fields[field] ?? null) === null) return false;
-      if (seen.has(record)) return true;
-      seen.add(record);
+      if (seen.has(record.id)) return true;
+      seen.add(record.id);
       return false;
     });
   });

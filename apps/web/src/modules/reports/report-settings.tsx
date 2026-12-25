@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReportLevel } from "@crm/core/definitions";
-import { canReportAggregate, isReportGroupable } from "@crm/core/definitions/report-fields";
+import { isCategoryPath } from "@crm/core/definitions/report-categories";
+import { isReportGroupable } from "@crm/core/definitions/report-fields";
 import { compareText } from "@crm/core/text";
 import { GripVertical } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -201,28 +202,30 @@ export function ReportSettings({
           }
           onChange={put}
         >
-          {(level, index) => (
-            <select
-              className={`${controlClass} mt-1 mb-1 ml-8`}
-              aria-label={t(`reports.builder.${axis}Order`, { count: index + 1 })}
-              value={`${level.by ?? "value"} ${level.direction}`}
-              onChange={({ target }) => {
-                const [by, order] = target.value.split(" ");
-                const { by: _, ...plain } = level;
-                const next: ReportLevel = {
-                  ...plain,
-                  direction: order === "desc" ? "desc" : "asc",
-                  ...(by === "summary" ? { by } : {}),
-                };
-                put(levels.map((item) => (item === level ? next : item)));
-              }}
-            >
-              <option value="value asc">{t("reports.builder.asc")}</option>
-              <option value="value desc">{t("reports.builder.desc")}</option>
-              <option value="summary desc">{t("reports.builder.highestFirst")}</option>
-              <option value="summary asc">{t("reports.builder.lowestFirst")}</option>
-            </select>
-          )}
+          {(level, index) =>
+            !isCategoryPath(level.field) && (
+              <select
+                className={`${controlClass} mt-1 mb-1 ml-8`}
+                aria-label={t(`reports.builder.${axis}Order`, { count: index + 1 })}
+                value={`${level.by ?? "value"} ${level.direction}`}
+                onChange={({ target }) => {
+                  const [by, order] = target.value.split(" ");
+                  const { by: _, ...plain } = level;
+                  const next: ReportLevel = {
+                    ...plain,
+                    direction: order === "desc" ? "desc" : "asc",
+                    ...(by === "summary" ? { by } : {}),
+                  };
+                  put(levels.map((item) => (item === level ? next : item)));
+                }}
+              >
+                <option value="value asc">{t("reports.builder.asc")}</option>
+                <option value="value desc">{t("reports.builder.desc")}</option>
+                <option value="summary desc">{t("reports.builder.highestFirst")}</option>
+                <option value="summary asc">{t("reports.builder.lowestFirst")}</option>
+              </select>
+            )
+          }
         </OrderedRows>
       </Section>
     );
@@ -260,12 +263,7 @@ export function ReportSettings({
           <Section
             title={summariesTitle}
             empty={draft.aggregates.length ? null : t("reports.builder.noColumn")}
-            edit={{
-              ...edit("summaries", summariesTitle),
-              isDisabled: !fields.some(
-                (field) => canReportAggregate(field, "sum") || canReportAggregate(field, "unique"),
-              ),
-            }}
+            edit={edit("summaries", summariesTitle)}
           >
             <OrderedRows
               items={draft.aggregates}

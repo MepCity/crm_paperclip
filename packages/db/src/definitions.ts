@@ -1,3 +1,7 @@
+import {
+  packReportColumns,
+  unpackReportColumns,
+} from "../../core/src/definitions/report-categories";
 import type {
   DefinitionFamily,
   DefinitionRepository,
@@ -56,7 +60,7 @@ function project(family: DefinitionFamily, r: Record<string, unknown>): Definiti
     };
   return {
     ...named,
-    columns: r.columns as string[],
+    ...unpackReportColumns(r.columns as Parameters<typeof unpackReportColumns>[0]),
     criteria: r.criteria as ReportInput["criteria"],
     ...(typeof r.quick_view_id === "string" ? { quickViewId: r.quick_view_id } : {}),
     grouping: (r.grouping ?? []) as ReportInput["grouping"],
@@ -144,7 +148,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
               r.name,
               r.description,
               r.module,
-              JSON.stringify(r.columns),
+              JSON.stringify(packReportColumns(r)),
               r.criteria === null ? null : JSON.stringify(r.criteria),
               JSON.stringify(r.grouping),
               JSON.stringify(r.aggregates),
@@ -204,7 +208,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
             input.name,
             input.description,
             input.module,
-            JSON.stringify(input.columns),
+            JSON.stringify(packReportColumns(input)),
             input.criteria === null ? null : JSON.stringify(input.criteria),
             ctx.userId,
             JSON.stringify(input.grouping),

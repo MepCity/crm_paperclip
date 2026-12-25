@@ -1,5 +1,6 @@
 "use client";
 
+import { recordCountModule } from "@crm/core/definitions/report-relations";
 import type { FieldDefinition } from "@crm/core/records";
 import { compareText } from "@crm/core/text";
 import { useRef, useState } from "react";
@@ -48,7 +49,7 @@ export function useReportFields(
         const fields = answer.value.fields
           // A related field gets its full name, already in the person's language.
           .map((field) =>
-            presenter.isRelated(field)
+            recordCountModule(field.apiName) || presenter.isRelated(field)
               ? { ...field, label: presenter.fieldLabel(field), custom: true }
               : field,
           )

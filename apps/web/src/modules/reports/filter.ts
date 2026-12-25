@@ -1,11 +1,13 @@
 import type { ReportInput } from "@crm/core/definitions";
+import { isCategoryPath } from "@crm/core/definitions/report-categories";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
 
 /** Conditions somebody adds while reading a report. They are never stored with it. */
 export const MAX_QUICK_FILTERS = 5;
 const TYPES = ["date", "datetime", "boolean", "ownerlookup", "picklist", "multiselectpicklist"];
 /** As documented for the reference CRM: dates, checkboxes, people and picklists. */
-export const isQuickFilterField = (field: FieldDefinition) => TYPES.includes(field.dataType);
+export const isQuickFilterField = (field: FieldDefinition) =>
+  !isCategoryPath(field.apiName) && TYPES.includes(field.dataType);
 
 /** Up to five conditions on one level. */
 export const isQuickFilter = (filter: Criteria): boolean =>

@@ -9,8 +9,16 @@ import {
   reportInput,
   unwrap,
 } from "../../core/src/definitions/contract-suite";
+import { categoryPath, type ReportCategory } from "../../core/src/definitions/report-categories";
+import { recordCountPath } from "../../core/src/definitions/report-relations";
 import { createDefinitionPorts } from "../../core/src/definitions/service";
+import { JobCatalog, PostgresJobQueue } from "../../core/src/jobs";
 import { fixtureMetadataBaselines } from "../../core/src/records/fixture/metadata-projection";
+import {
+  createReportScheduleStore,
+  reportScheduleJobDefinitions,
+} from "../../core/src/report-schedules";
+import { createTestOrganization } from "../../core/src/testing";
 import { createPostgresDashboardRepository } from "./dashboards";
 import { createPostgresDefinitionRepository } from "./definitions";
 import { createTenantDatabase, definitionTableContracts } from "./tenancy";
@@ -215,4 +223,69 @@ it("reads the stored verification state of an organization address (A6-13)", asy
   expect(unwrap(await p.organizationAddresses.list(context))).toEqual([
     { ...added, status: "verified" },
   ]);
+});
+
+it("stores report-local categories through create, tenant-scoped reopen, move and deletion", async () => {
+  const deps = await setup();
+  const { ctx } = await createTestOrganization();
+  const ports = createDefinitionPorts(deps);
+  const category: ReportCategory = {
+    id: crypto.randomUUID(),
+    kind: "picklist",
+    source: "Lead_Source",
+    name: "Source category",
+    categories: [{ name: "Previous sources", values: ["Retired source"] }],
+    defaultName: "Other",
+    blankName: "Blank",
+  };
+  const path = categoryPath(category);
+  const input = {
+    ...reportInput,
+    columns: [...reportInput.columns, path],
+    categories: [category],
+    grouping: [{ field: path, direction: "asc" }],
+    aggregates: [{ field: recordCountPath("Leads"), function: "unique" }],
+  } as const;
+  const r = unwrap(await ports.reports.create(ctx, input, { idempotencyKey: "categories" }));
+  const reconstructed = createDefinitionPorts({
+    ...deps,
+    repository: createPostgresDefinitionRepository(await createTenantDatabase(pool, [])),
+  });
+  expect(unwrap(await reconstructed.reports.get(ctx, r.id))).toMatchObject(input);
+  const schedules = createReportScheduleStore({
+    jobQueue: new PostgresJobQueue(new JobCatalog(reportScheduleJobDefinitions)),
+  });
+  expect(
+    await schedules.save(ctx, r.id, {
+      frequency: "daily",
+      time: "12:00",
+      recipients: ["reports@example.test"],
+      active: false,
+    }),
+  ).toMatchObject({ reportId: r.id, active: false });
+  expect(await schedules.get(otherContext, r.id)).toBeNull();
+
+  expect(await reconstructed.reports.get(otherContext, r.id)).toEqual({
+    ok: false,
+    error: { code: "not_found" },
+  });
+  expect(await reconstructed.reports.move(ctx, r.id, "Moved")).toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(unwrap(await reconstructed.reports.get(ctx, r.id))).toMatchObject({
+    ...input,
+    folder: "Moved",
+  });
+  const cleared = unwrap(
+    await reconstructed.reports.update(
+      ctx,
+      { ...reportInput, id: r.id },
+      { expectedRevision: r.revision + 1 },
+    ),
+  );
+  expect(cleared.columns).toEqual(reportInput.columns);
+  expect(cleared).not.toHaveProperty("categories");
+  expect(await schedules.get(ctx, r.id)).toMatchObject({ reportId: r.id });
+  await schedules.remove(ctx, r.id);
 });

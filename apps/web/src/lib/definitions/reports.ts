@@ -8,6 +8,8 @@ import {
   validateReportChart,
   validateReportDefinition,
 } from "@crm/core/definitions";
+import { categoryField, categoryPath } from "@crm/core/definitions/report-categories";
+import { recordCountField, reportCategoryKind } from "@crm/core/definitions/report-fields";
 import {
   isRelatedReportModule,
   REPORT_JOIN_LINKS,
@@ -19,6 +21,7 @@ import {
   relationOptions,
   reportFieldNames,
   reportModules,
+  splitPath,
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
 import { coveringMasks } from "@crm/core/masking";
@@ -144,6 +147,7 @@ export async function mayStoreReport(
         return false;
     }
   }
+  if (!(await mayUseReportCategories(ctx, input))) return false;
   const seen = new Set<string>();
   for (const module of modules)
     for (const { apiName } of (await service.getModule(module)).fields)
@@ -191,11 +195,12 @@ export async function runReportInput(
 
 const inputOf = (stored: ReportInput): ReportInput => {
   const { name, description, module, columns, criteria, grouping, aggregates } = stored;
-  const { sort, folder, related, quickViewId } = stored;
+  const { sort, folder, related, quickViewId, categories } = stored;
   return {
     ...{ name, description, module, columns, criteria, grouping, aggregates, sort, folder },
     ...(related ? { related } : {}),
     ...(quickViewId ? { quickViewId } : {}),
+    ...(categories ? { categories } : {}),
   };
 };
 /** The definition of a ready-made or saved report; null when there is none. */
@@ -273,25 +278,114 @@ export async function runStoredReport(
 }
 
 /** Every field of the report's modules this person may see, named as the report names it. */
+async function readableReportFields(ctx: OrgContext, input: ReportInput, requireAll = true) {
+  const { canViewModule } = await reportAccess(ctx);
+  if (requireAll && !reportModules(input).every(canViewModule))
+    throw new ForbiddenError(undefined, "permission_denied");
+  const service = getRecordService(ctx);
+  const [own, ...related] = await Promise.all([
+    canViewModule(input.module)
+      ? service.getModule(input.module).then((module) => module.fields)
+      : [],
+    ...(input.related ?? [])
+      .filter(({ module }) => canViewModule(module))
+      .map(async (relation) =>
+        relationFields(relation, (await service.getModule(relation.module)).fields).map((field) =>
+          relatedField(relationKey(relation), field),
+        ),
+      ),
+  ]);
+  return [...(own ?? []), ...related.flat()];
+}
+
+function visibleCategories(input: ReportInput, fields: readonly FieldDefinition[]) {
+  const byName = new Map(fields.map((field) => [field.apiName, field]));
+  return (input.categories ?? []).flatMap((category) => {
+    const source = byName.get(category.source);
+    return source && reportCategoryKind(source) === category.kind ? [{ category, source }] : [];
+  });
+}
+
+export async function mayUseReportCategories(ctx: OrgContext, input: ReportInput) {
+  if (!input.categories?.length) return true;
+  return (
+    visibleCategories(input, await readableReportFields(ctx, input)).length ===
+    input.categories.length
+  );
+}
+
+/** Category definitions contain their source's values and follow its access in the editor too. */
+export async function editableReportInput<T extends ReportInput>(
+  ctx: OrgContext,
+  input: T,
+): Promise<T> {
+  if (!input.categories?.length) return input;
+  const categories = visibleCategories(input, await readableReportFields(ctx, input, false)).map(
+    ({ category }) => category,
+  );
+  const visible = new Set(categories.map(categoryPath));
+  const hidden = new Set(input.categories.map(categoryPath).filter((path) => !visible.has(path)));
+  return {
+    ...input,
+    categories,
+    columns: input.columns.filter((path) => !hidden.has(path)),
+    grouping: input.grouping.filter(({ field }) => !hidden.has(field)),
+    sort: input.sort && !hidden.has(input.sort.field) ? input.sort : null,
+  };
+}
+
+/** Preserve definitions that were withheld from the editor, along with where they were used. */
+export async function preserveHiddenCategories(
+  ctx: OrgContext,
+  input: ReportInput,
+  id: string,
+): Promise<ReportInput> {
+  const before = (await storedInput(ctx, id))?.input;
+  if (!before?.categories?.length || before.module !== input.module) return input;
+  const relations = new Set((input.related ?? []).map(relationKey));
+  const editable = await editableReportInput(ctx, before);
+  const known = new Set((editable.categories ?? []).map(categoryPath));
+  const missing = before.categories.filter((category) => {
+    const { relation } = splitPath(category.source);
+    return (relation === null || relations.has(relation)) && !known.has(categoryPath(category));
+  });
+  if (!missing.length) return input;
+  const hidden = new Set(missing.map(categoryPath));
+  const keep = <T>(original: readonly T[], next: readonly T[], pathOf: (item: T) => string) => {
+    const together = [...next];
+    for (const [index, item] of original.entries()) {
+      if (hidden.has(pathOf(item))) together.splice(index, 0, item);
+    }
+    return together;
+  };
+  const rows = keep(
+    before.grouping.filter(({ axis }) => !axis),
+    input.grouping.filter(({ axis }) => !axis),
+    ({ field }) => field,
+  );
+  return {
+    ...input,
+    categories: keep(before.categories, input.categories ?? [], categoryPath),
+    columns: keep(before.columns, input.columns, (path) => path),
+    grouping: [...rows, ...input.grouping.filter(({ axis }) => axis)],
+    sort: input.sort ?? (before.sort && hidden.has(before.sort.field) ? before.sort : null),
+  };
+}
+
 export async function readReportFields(
   ctx: OrgContext,
   id: string,
 ): Promise<FieldDefinition[] | null> {
   const input = (await storedInput(ctx, id))?.input;
   if (!input) return null;
-  const { canViewModule } = await reportAccess(ctx);
-  if (!reportModules(input).every(canViewModule))
-    throw new ForbiddenError(undefined, "permission_denied");
-  const service = getRecordService(ctx);
-  const [own, ...related] = await Promise.all([
-    service.getModule(input.module).then((module) => module.fields),
-    ...(input.related ?? []).map(async (relation) =>
-      relationFields(relation, (await service.getModule(relation.module)).fields).map((field) =>
-        relatedField(relationKey(relation), field),
-      ),
+  const fields = await readableReportFields(ctx, input);
+  return [
+    ...fields,
+    ...visibleCategories(input, fields).map(({ category, source }) =>
+      categoryField(category, source),
     ),
-  ]);
-  return [...(own ?? []), ...related.flat()];
+    ...reportModules(input).map(recordCountField),
+  ];
 }
 
 /** Whether the chart fits the report: known fields, a number to add up, a date to group by. */

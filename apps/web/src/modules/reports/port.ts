@@ -49,6 +49,8 @@ export interface ReportColumn {
 export interface ReportRow {
   id: string;
   values: readonly FieldValue[];
+  /** Detail values of distinct record columns, keyed by their report paths. */
+  uniqueRecords?: Readonly<Record<string, 1 | null>>;
   /** Currency of each amount, for records that have one; null stands for the home currency. */
   currencies?: readonly (string | null)[];
 }
@@ -86,7 +88,7 @@ export type ReportNote =
   | "hiddenFields"
   | "hiddenFilter"
   | "quickViewUnavailable"
-  /** A number of one record stands on several rows and is added once per row. */
+  /** A number of one record stands on several rows and contributes once per group and in the grand total. */
   | "repeated"
   /** The related records multiply to more rows than a report can hold; none is shown. */
   | "tooManyRows"

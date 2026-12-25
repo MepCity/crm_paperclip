@@ -1,6 +1,7 @@
 import type { Criteria, FieldDefinition } from "../records/contract";
 import { isMadeModule } from "../records/made-modules";
 import { isSubform, subformColumns } from "../records/subform";
+import { isCategoryPath, type ReportCategory } from "./report-categories";
 
 /** Record modules a report can be built on, by the record service's API name. */
 export const REPORT_MODULES = [
@@ -143,6 +144,7 @@ export const criteriaFields = (criteria: Criteria | null): string[] =>
 type Referenced = {
   module: string;
   columns: readonly string[];
+  categories?: readonly ReportCategory[] | undefined;
   criteria: Criteria | null;
   grouping: readonly { field: string }[];
   aggregates: readonly { field: string }[];
@@ -159,22 +161,29 @@ export function reportFieldNames(report: Referenced): { module: string; field: s
   return [
     ...[
       ...report.columns,
+      ...(report.categories ?? []).map(({ source }) => source),
       ...criteriaFields(report.criteria),
       ...report.grouping.map((group) => group.field),
       ...report.aggregates.map((item) => item.field),
       ...(report.sort ? [report.sort.field] : []),
-    ].map((path) => {
-      const { relation, field } = splitPath(path);
-      const known = relation === null ? undefined : related.get(relation);
-      // Whoever may see a subform sees all of its columns.
-      return {
-        module: known?.module ?? report.module,
-        field: known?.type === "subform" ? known.link : field,
-      };
-    }),
+    ]
+      .filter((path) => !isCategoryPath(path) && !recordCountModule(path))
+      .map((path) => {
+        const { relation, field } = splitPath(path);
+        const known = relation === null ? undefined : related.get(relation);
+        // Whoever may see a subform sees all of its columns.
+        return {
+          module: known?.module ?? report.module,
+          field: known?.type === "subform" ? known.link : field,
+        };
+      }),
     ...[...related.values()].map(({ type, module, link, from }) => ({
       module: type === "parent" ? (from && related.get(from)?.module) || report.module : module,
       field: link,
     })),
   ];
 }
+
+export const recordCountPath = (module: string) => `@records:${module}`;
+export const recordCountModule = (path: string) =>
+  path.startsWith("@records:") ? path.slice("@records:".length) : null;

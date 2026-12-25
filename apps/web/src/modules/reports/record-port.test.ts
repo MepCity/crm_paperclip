@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { type ReportInput, validateReportDefinition } from "@crm/core/definitions";
-import { reportFieldNames } from "@crm/core/definitions/report-relations";
+import { categoryPath, type ReportCategory } from "@crm/core/definitions/report-categories";
+import {
+  recordCountPath,
+  relationKey,
+  reportFieldNames,
+} from "@crm/core/definitions/report-relations";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { CurrencyService } from "@crm/core/records/currency-service";
@@ -871,4 +876,217 @@ it("shows each amount in its own currency and adds them up in the home currency"
     ["Report test lira", 100],
   ]);
   expect(chart?.drawing?.rest).toEqual({ groups: 1, count: 1, amount: 50 });
+});
+
+it("deduplicates joined records by id in matrix groups, chart rest, drill-down and CSV", async () => {
+  const test = setup();
+  const account = await test.create("Accounts", { Account_Name: TAG });
+  await test.create("Accounts", { Account_Name: `${TAG} empty` });
+  const deals = { type: "child", module: "Deals", link: "Account_Name", include: "all" } as const;
+  const notes = {
+    type: "child",
+    module: "Notes",
+    link: "Parent_Id",
+    include: "all",
+    from: relationKey(deals),
+  } as const;
+  const amount = `${relationKey(deals)}.Amount`;
+  const title = `${relationKey(notes)}.Note_Title`;
+  const stage = `${relationKey(deals)}.Stage`;
+  const unique = recordCountPath("Deals");
+  const addDeal = async (name: string, titles: string[], visible = true) => {
+    const deal = await test.create(
+      "Deals",
+      {
+        Deal_Name: name,
+        Account_Name: { module: "Accounts", id: account.id },
+        Closing_Date: "2026-03-01",
+        Stage: "Qualification",
+        Amount: visible ? 250_000 : 900_000,
+      },
+      visible,
+    );
+    for (const title of titles)
+      await test.create("Notes", {
+        Note_Title: title,
+        Note_Content: title,
+        Parent_Id: { module: "Deals", id: deal.id },
+      });
+  };
+  await addDeal("One", ["A", "B", "C"]);
+  await addDeal("Two", ["C"]);
+  await addDeal("Restricted", ["D"], false);
+  const input = {
+    module: "Accounts",
+    columns: ["Account_Name", title],
+    criteria: { field: "Account_Name", comparator: "starts_with", value: TAG },
+    related: [deals, notes],
+    grouping: [
+      { field: stage, direction: "asc" },
+      { field: title, direction: "asc", axis: "column" },
+    ],
+    aggregates: [
+      { field: amount, function: "sum" },
+      { field: amount, function: "average" },
+      { field: unique, function: "unique" },
+      { field: recordCountPath("Notes"), function: "unique" },
+    ],
+  } as const;
+  const chart = {
+    type: "column",
+    grouping: { field: title, direction: "asc" },
+    measure: { field: amount, function: "sum" },
+    order: "group",
+    limit: 1,
+  } as const;
+  const result = await test.run(input, { chart });
+  expect(result).toMatchObject({
+    rowCount: 5,
+    totals: [500_000, 250_000, 2, 4],
+    notes: ["repeated"],
+  });
+  expect(result.groups[0]).toMatchObject({ count: 4, aggregates: [500_000, 250_000, 2, 4] });
+  expect(result.matrix?.columns.find(({ key }) => key === "C")?.aggregates).toEqual([
+    500_000, 250_000, 2, 2,
+  ]);
+  expect(result.chart?.drawing).toMatchObject({
+    amount: 500_000,
+    points: [{ key: "A", count: 1, amount: 250_000 }],
+    rest: { count: 4, amount: 500_000 },
+  });
+  const drill = await test.run(input, {
+    chart: {
+      ...chart,
+      grouping: {
+        field: `${relationKey(deals)}.Closing_Date`,
+        direction: "asc",
+        unit: "calendar_quarter",
+      },
+      measure: { field: unique, function: "unique" },
+    },
+    chartGroup: { key: "2026-01-01" },
+  });
+  expect(drill).toMatchObject({ rowCount: 4, totals: [500_000, 250_000, 2, 4] });
+  expect(drill.rows.map((row) => row.uniqueRecords?.[unique])).toEqual([1, 1, 1, 1]);
+  expect(result.rows.at(-1)?.uniqueRecords?.[unique]).toBeNull();
+  const t = translator("tr");
+  const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+  const presenter = createReportPresenter(result, t, createMetadataDisplayAdapter(t, "tr"), format);
+  const rows = exportRows(result, presenter, "shown", {
+    recordCount: "Count",
+    subtotal: "Subtotal",
+    total: "Total",
+  });
+  expect(rows.at(-1)?.cells.slice(-5)).toEqual([5, 500_000, 250_000, 2, 4]);
+  expect(await exportFile("Chain", "csv", rows, format).blob.text()).toContain(
+    "Benzersiz Satış Fırsatları sayısı",
+  );
+});
+
+it("computes category values and their configured order in preview and export and omits an unreadable source", async () => {
+  const test = setup();
+  const categories: ReportCategory[] = [
+    {
+      id: randomUUID(),
+      name: "Value band",
+      source: "Amount",
+      kind: "number",
+      ranges: [
+        { name: "Z low", start: null, end: 10 },
+        { name: "Middle", start: 10, end: 20 },
+        { name: "A high", start: 20, end: null },
+      ],
+      defaultName: "Other",
+      blankName: "Blank",
+    },
+    {
+      id: randomUUID(),
+      name: "Stage band",
+      source: "Stage",
+      kind: "picklist",
+      categories: [{ name: "Open", values: ["Qualification", "Retired option"] }],
+      defaultName: "Other stage",
+      blankName: null,
+    },
+  ];
+  const columns = categories.map(categoryPath);
+  await test.deal("one", { Amount: 9 });
+  await test.deal("middle", { Amount: 10, Stage: "Needs Analysis" });
+  await test.deal("high", { Amount: 20 });
+  await test.deal("blank", {});
+  const input = {
+    columns: ["Deal_Name", ...columns],
+    categories,
+    grouping: [{ field: columns[0] as string, direction: "asc" }],
+  } as const;
+  const result = await test.run(input, { preview: true });
+  expect(result.groups.map(({ key }) => key)).toEqual(["0", "1", "2", "4"]);
+  expect(result.rows.map(({ values }) => values.slice(1))).toEqual([
+    ["0", "0"],
+    ["1", "1"],
+    ["2", "0"],
+    ["4", "0"],
+  ]);
+  const t = translator("en");
+  const format = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+  const presenter = createReportPresenter(result, t, createMetadataDisplayAdapter(t, "en"), format);
+  const rows = exportRows(result, presenter, "details", {
+    recordCount: "Count",
+    subtotal: "Subtotal",
+    total: "Total",
+  });
+  expect(rows.map(({ cells }) => cells.slice(-2))).toEqual([
+    ["Value band", "Stage band"],
+    ["Z low", "Open"],
+    ["Middle", "Other stage"],
+    ["A high", "Open"],
+    ["Blank", "Open"],
+  ]);
+  const denied = await test.run(input, {}, without(test.scoped, "Amount"));
+  expect(denied.columns.map(({ label }) => label)).toEqual(["Deal Name", "Stage band"]);
+  expect(denied.grouping).toEqual([]);
+  expect(denied.notes).toContain("hiddenFields");
+});
+
+it("rejects invalid category sources, overlapping ranges, oversized names and unsupported uses", async () => {
+  const backend = createReportBackend();
+  const category = {
+    id: randomUUID(),
+    kind: "number",
+    source: "Amount",
+    name: "Price band",
+    ranges: [
+      { name: "Lower", start: 0, end: 100 },
+      { name: "Upper", start: 100, end: null },
+    ],
+    defaultName: "Other",
+    blankName: null,
+  } as const;
+  const path = categoryPath(category);
+  const input = {
+    ...base,
+    categories: [category],
+    columns: [...base.columns, path],
+    grouping: [{ field: path, direction: "asc" }],
+  };
+  const check = (draft: unknown) =>
+    validateReportDefinition(backend.customization, backend.context(), draft);
+  await expect(check(input)).resolves.toMatchObject({ categories: [category] });
+  for (const change of [
+    { source: "Deal_Name" },
+    { source: "Missing" },
+    { name: "x".repeat(101) },
+    { ranges: [category.ranges[0], { ...category.ranges[1], start: 99 }] },
+    { ranges: [{ name: "Invalid", start: 100, end: 100 }] },
+  ]) {
+    await expect(check({ ...input, categories: [{ ...category, ...change }] })).rejects.toEqual({
+      definitionCode: "validation",
+    });
+  }
+  await expect(
+    check({ ...input, grouping: [{ ...input.grouping[0], axis: "column" }] }),
+  ).rejects.toEqual({ definitionCode: "validation" });
+  await expect(
+    check({ ...input, aggregates: [{ field: recordCountPath("Accounts"), function: "unique" }] }),
+  ).rejects.toEqual({ definitionCode: "validation" });
 });

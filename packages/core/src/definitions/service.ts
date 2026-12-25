@@ -4,18 +4,33 @@ import type { AssignmentRule, ReadResult } from "../automation/types";
 import type { Criteria, FieldDefinition } from "../records/contract";
 import { validateCriteria } from "../records/fixture/query";
 import type { OrgContext } from "../tenancy/types";
-import { canReportAggregate, isReportDate, isReportGroupable } from "./report-fields";
 import {
+  categoryField,
+  categoryPath,
+  isCategoryPath,
+  MAX_REPORT_CATEGORY_COLUMNS,
+  reportCategoryShape,
+} from "./report-categories";
+import {
+  canReportAggregate,
+  isReportDate,
+  isReportGroupable,
+  reportCategoryKind,
+} from "./report-fields";
+import {
+  criteriaFields,
   isRelatedReportModule,
   linksTo,
   MAX_CHILD_RELATIONS,
   MAX_PARENT_RELATIONS,
   MAX_RELATION_DEPTH,
   MAX_REPORT_RELATIONS,
+  recordCountModule,
   relatedField,
   relationDepth,
   relationFields,
   relationKey,
+  reportModules,
 } from "./report-relations";
 import {
   type AssignmentDefinitionPort,
@@ -73,6 +88,7 @@ const folderShape = z.string().trim().max(100);
 const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
+    categories: z.array(reportCategoryShape).max(MAX_REPORT_CATEGORY_COLUMNS).optional(),
     criteria: criteriaShape.nullable(),
     quickViewId: text.optional(),
     grouping: z
@@ -165,7 +181,7 @@ export async function validateReportDefinition(
   ctx: OrgContext,
   raw: unknown,
 ) {
-  const { related = [], ...input } = parse(report, raw);
+  const { related = [], categories = [], ...input } = parse(report, raw);
   const closed = await customization.closedModules?.(ctx);
   const read = async (module: string) => {
     if (closed?.has(module)) reject("validation");
@@ -213,13 +229,21 @@ export async function validateReportDefinition(
       fields.set(joined.apiName, joined);
     }
   }
+  for (const category of categories) {
+    const source = fields.get(category.source);
+    const path = categoryPath(category);
+    if (!source || reportCategoryKind(source) !== category.kind || fields.has(path))
+      reject("validation");
+    fields.set(path, categoryField(category, source));
+  }
   if (
     new Set(input.columns).size !== input.columns.length ||
     input.columns.some((c) => !fields.has(c))
   )
     reject("validation");
   if (input.criteria !== null) {
-    if (depthOf(input.criteria) > 10) reject("validation");
+    if (criteriaFields(input.criteria).some(isCategoryPath) || depthOf(input.criteria) > 10)
+      reject("validation");
     try {
       validateCriteria(input.criteria, fields);
     } catch {
@@ -228,24 +252,39 @@ export async function validateReportDefinition(
   }
   for (const group of input.grouping) {
     const field = fields.get(group.field);
-    if (!field || !isReportGroupable(field) || isReportDate(field) !== (group.unit !== undefined))
+    if (
+      !field ||
+      (isCategoryPath(group.field) && (group.axis || group.by)) ||
+      !isReportGroupable(field) ||
+      isReportDate(field) !== (group.unit !== undefined)
+    )
       reject("validation");
   }
   if (new Set(input.grouping.map((group) => group.field)).size !== input.grouping.length)
     reject("validation");
+  const modules = new Set(reportModules({ module: input.module, related }));
   for (const aggregate of input.aggregates) {
+    const module = recordCountModule(aggregate.field);
+    if (module) {
+      if (aggregate.function !== "unique" || !modules.has(module)) reject("validation");
+      continue;
+    }
     const field = fields.get(aggregate.field);
     if (!field || !canReportAggregate(field, aggregate.function)) reject("validation");
   }
   if (input.sort && !fields.has(input.sort.field)) reject("validation");
-  return { ...input, ...(related.length ? { related } : {}) } as ReportInput;
+  return {
+    ...input,
+    ...(related.length ? { related } : {}),
+    ...(categories.length ? { categories } : {}),
+  } as ReportInput;
 }
 
 /** The chart follows the same rules as a grouping and a summary of its report. */
 export async function validateReportChart(
   customization: DefinitionDependencies["customization"],
   ctx: OrgContext,
-  source: Pick<ReportInput, "module" | "related">,
+  source: Pick<ReportInput, "module" | "related" | "categories">,
   raw: unknown,
 ): Promise<ReportChart> {
   const chart = parse(chartShape, raw) as ReportChart;
@@ -260,6 +299,7 @@ export async function validateReportChart(
     aggregates: chart.measure.function === "count" ? [] : [chart.measure],
     sort: null,
     ...(source.related ? { related: source.related } : {}),
+    ...(source.categories ? { categories: source.categories } : {}),
   });
   return chart;
 }

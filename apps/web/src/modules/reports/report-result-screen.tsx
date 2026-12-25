@@ -25,7 +25,7 @@ import {
 } from "./present";
 import { checkedReportExport, type ReportItemActions, reportErrorKey } from "./report-actions";
 import { ReportChartCard, ReportChartDialog } from "./report-chart";
-import { countToShow, showsJoinedRows } from "./report-count";
+import { reportRowCount, showsJoinedRows } from "./report-count";
 import { useReportFields } from "./report-fields";
 import { ReportFilter } from "./report-filter";
 import { reportPath, reportQuarterPath, reportTitle } from "./report-paths";
@@ -273,8 +273,8 @@ export function ReportResultScreen({
           />
         )}
         <p>
-          {t(showsJoinedRows(result) ? "reports.rows" : "reports.records", {
-            count: formatNumber(countToShow(result), format),
+          {t(result.relations.length ? "modules.definitionWrites.total" : "reports.records", {
+            count: formatNumber(reportRowCount(result), format),
           })}
         </p>
         {result.aggregates.map((aggregate, index) => (

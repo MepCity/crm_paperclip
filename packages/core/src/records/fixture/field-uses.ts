@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { closedTeamSetups } from "../../access/team-setup";
 import { type NamedFieldsOptions, namedFields, namesValue } from "../../customization/named-fields";
 import type { CustomizationField, EffectiveModuleDefinition } from "../../customization/types";
+import { unpackReportColumns } from "../../definitions/report-categories";
 import {
   type ReportRelation,
   relationKey,
@@ -210,7 +211,11 @@ const storedDefinitions = (orgId: string) => {
       FROM inventory_templates WHERE ${mine("inventory_templates")}`;
 };
 
-type StoredReport = Parameters<typeof reportFieldNames>[0] & { id: string; name: string };
+type StoredReport = Omit<Parameters<typeof reportFieldNames>[0], "columns"> & {
+  id: string;
+  name: string;
+  columns: Parameters<typeof unpackReportColumns>[0];
+};
 
 /** Definitions in tables of their own. */
 async function tableUses(
@@ -254,7 +259,8 @@ async function tableUses(
     uses.push({ kind, name, owners: [module, ...owners] });
   }
   const chartOf = new Map(charts.map((row) => [row.report_id, row.chart]));
-  for (const report of reports) {
+  for (const row of reports) {
+    const report = { ...row, ...unpackReportColumns(row.columns) };
     if (values) {
       const relations = (report.related ?? []) as readonly ReportRelation[];
       const sources = new Map(relations.map((item) => [relationKey(item), item.module]));

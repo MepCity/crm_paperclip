@@ -57,20 +57,30 @@ export async function saveReport(
     return forbidden;
   try {
     const { reports } = await definitionPorts();
-    const { mayStoreReport } = await import("./reports");
+    const { editableReportInput, mayStoreReport, preserveHiddenCategories } = await import(
+      "./reports"
+    );
     const { validateReportDefinition } = await import("@crm/core/definitions");
     // The rules below read the input, so its shape comes first.
     const valid = await validateReportDefinition(definitionMetadata(), ctx, input);
     if (!(await mayStoreReport(ctx, valid, "id" in options ? options.id : undefined)))
       return forbidden;
-    if (!("id" in options)) return await reports.create(ctx, input, options);
+    if (!("id" in options)) {
+      const created = await reports.create(ctx, valid, options);
+      return created.ok
+        ? { ok: true, value: await editableReportInput(ctx, created.value) }
+        : created;
+    }
     const { id, expectedRevision } = options;
     const ready = await readyMade(id);
-    if (!ready) return await reports.update(ctx, { ...input, id }, { expectedRevision });
     // Only what stored conditions can express: the rest of such a report would be lost.
-    if (!ready.cloneable || valid.module !== ready.builtIn.module)
+    if (ready && (!ready.cloneable || valid.module !== ready.builtIn.module))
       return { ok: false, error: { code: "validation" } };
-    return await reports.changeReady(ctx, ready, { input, expectedRevision });
+    const next = await preserveHiddenCategories(ctx, valid, id);
+    const saved = ready
+      ? await reports.changeReady(ctx, ready, { input: next, expectedRevision })
+      : await reports.update(ctx, { ...next, id }, { expectedRevision });
+    return saved.ok ? { ok: true, value: await editableReportInput(ctx, saved.value) } : saved;
   } catch (error) {
     return { ok: false, error: { code: definitionError(error) } };
   }
@@ -170,8 +180,9 @@ export async function runReport(
     return forbidden;
   try {
     const { validateReportDefinition } = await import("@crm/core/definitions");
-    const { runReportInput } = await import("./reports");
+    const { mayUseReportCategories, runReportInput } = await import("./reports");
     const validated = await validateReportDefinition(definitionMetadata(), ctx, input);
+    if (!(await mayUseReportCategories(ctx, validated))) return forbidden;
     return {
       ok: true as const,
       value: await runReportInput(ctx, validated, undefined, preview === true),
@@ -358,7 +369,12 @@ export async function restoreReport(
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "manage" }),
     async (ctx, reports) => {
       const ready = await readyMade(id);
-      return ready ? reports.changeReady(ctx, ready, { deleted: false }) : reports.restore(ctx, id);
+      const restored = ready
+        ? await reports.changeReady(ctx, ready, { deleted: false })
+        : await reports.restore(ctx, id);
+      if (!restored.ok) return restored;
+      const { editableReportInput } = await import("./reports");
+      return { ok: true, value: await editableReportInput(ctx, restored.value) };
     },
   );
 }

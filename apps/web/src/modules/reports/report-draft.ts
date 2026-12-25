@@ -8,7 +8,12 @@ import type {
   ReportRelation,
   ReportSort,
 } from "@crm/core/definitions";
-import { isReportDate } from "@crm/core/definitions/report-fields";
+import {
+  categoryField,
+  categoryPath,
+  type ReportCategory,
+} from "@crm/core/definitions/report-categories";
+import { isReportDate, reportCategoryKind } from "@crm/core/definitions/report-fields";
 import {
   criteriaFields,
   MAX_CHILD_RELATIONS,
@@ -16,6 +21,7 @@ import {
   MAX_RELATION_DEPTH,
   MAX_REPORT_RELATIONS,
   type ReportRelationOption,
+  recordCountModule,
   relatedField,
   relationDepth,
   relationFields,
@@ -58,12 +64,15 @@ export interface ReportDraft {
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;
   related: readonly ReportRelation[];
+  categories: readonly ReportCategory[];
 }
 /** The fields of one module, as the panels of the builder group them. */
 export interface FieldSource {
   /** Empty for the report's own module. */
   key: string;
   label: string;
+  module: string;
+  type?: ReportRelation["type"];
   fields: readonly FieldDefinition[];
 }
 
@@ -109,6 +118,7 @@ export function useReportDraft(
     aggregates: initial?.aggregates ?? [],
     sort: initial?.sort ?? null,
     related: initial?.related ?? [],
+    categories: initial?.categories ?? [],
   }));
   const [changed, setChanged] = useState(false);
   const stored = initial?.criteria ?? null;
@@ -193,13 +203,15 @@ export function useReportDraft(
         compareText(display.getFieldLabel(module, a), display.getFieldLabel(module, b)),
       );
     return [
-      { key: "", label: display.getModulePlural(module), fields: sorted(ownFields) },
+      { key: "", module, label: display.getModulePlural(module), fields: sorted(ownFields) },
       ...relationInfos.map((relation) => {
         const label = relationLabel(relation, relationInfos, module, display);
         const link = relation.linkField?.apiName ?? "";
         const known = relation.type === "subform" ? ownFields : moduleFields[relation.module];
         return {
           key: relation.key,
+          module: relation.module,
+          type: relation.type,
           label,
           fields: sorted(
             relationFields({ type: relation.type, link }, known ?? []).map((field) => ({
@@ -215,9 +227,28 @@ export function useReportDraft(
   }, [ownFields, relationInfos, moduleFields, module, display]);
   /** The report's own fields, then those of the related modules under their paths and full names. */
   const fields = useMemo(() => sources.flatMap((source) => source.fields), [sources]);
+  const categoryFields = draft.categories.flatMap((category) => {
+    const source = fields.find(({ apiName }) => apiName === category.source);
+    return source && reportCategoryKind(source) === category.kind
+      ? [categoryField(category, source)]
+      : [];
+  });
+  const categoryOptions = (source: FieldDefinition) => {
+    const { field, relation } = splitPath(source.apiName);
+    const owner = sources.find(({ key }) => key === (relation ?? ""))?.module ?? module;
+    return (source.picklist ?? []).map((option) => ({
+      id: option.storedValue,
+      label: display.getPicklistOptionLabel(owner, field, option, source.globalSet),
+    }));
+  };
+  const moduleLabel = (name: string) => display.getModulePlural(name);
   const labelOf = (field: FieldDefinition) => display.getFieldLabel(module, field);
   const label = (name: string) => {
-    const field = fields.find((item) => item.apiName === name);
+    const counted = recordCountModule(name);
+    if (counted) return moduleLabel(counted);
+    const field =
+      fields.find((item) => item.apiName === name) ??
+      categoryFields.find((item) => item.apiName === name);
     return field ? labelOf(field) : name;
   };
 
@@ -254,10 +285,23 @@ export function useReportDraft(
   function removeRelation(relation: ReportRelation) {
     const key = relationKey(relation);
     const removed = (path: string | null) => path === key || path?.startsWith(`${key}/`);
-    const stays = (path: string) => !removed(splitPath(path).relation);
+    const gone = draft.related.filter((item) => removed(relationKey(item)));
+    const related = draft.related.filter((item) => !removed(relationKey(item)));
+    const dropped = new Set(
+      draft.categories
+        .filter(({ source }) => removed(splitPath(source).relation))
+        .map(categoryPath),
+    );
+    const stays = (path: string) => {
+      const counted = recordCountModule(path);
+      if (counted && counted !== module && gone.some((item) => item.module === counted))
+        return related.some((item) => item.module === counted);
+      return !dropped.has(path) && !removed(splitPath(path).relation);
+    };
     const kept = draft.criteria;
     update({
-      related: draft.related.filter((item) => !removed(relationKey(item))),
+      related,
+      categories: draft.categories.filter((item) => !dropped.has(categoryPath(item))),
       columns: draft.columns.filter(stays),
       grouping: draft.grouping.filter((group) => stays(group.field)),
       aggregates: draft.aggregates.filter((item) => stays(item.field)),
@@ -315,6 +359,7 @@ export function useReportDraft(
     aggregates: draft.aggregates,
     sort: draft.sort,
     ...(draft.related.length ? { related: draft.related } : {}),
+    ...(draft.categories.length ? { categories: draft.categories } : {}),
   };
   return {
     module,
@@ -327,6 +372,9 @@ export function useReportDraft(
     retry: () => setReload((count) => count + 1),
     sources,
     fields,
+    categoryFields,
+    categoryOptions,
+    moduleLabel,
     users,
     views,
     labelOf,
