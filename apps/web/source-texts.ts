@@ -116,8 +116,9 @@ export function sourceTexts(): SourceTexts {
       }
       if (found.length) keep(language, found.join("."));
     }
-    // A translator for one certain language, whatever the interface shows.
-    if (!/\btranslator\(|\benglishCrm\b|\benglishT\b/.test(source)) continue;
+    // A translator for one certain language, whatever the interface shows, or one that is handed
+    // over: definitions ask for their English texts while the files are read.
+    if (!/\btranslator\(|\benglishCrm\b|\benglishT\b|\bCrmTranslate\b/.test(source)) continue;
     const both = /\btranslator\((?!"en"|language\))/.test(source);
     const parts = [
       ...[...source.matchAll(/"([\w-]+(?:\.[\w-]+)+)"/g)].map((match) => match[1] ?? ""),

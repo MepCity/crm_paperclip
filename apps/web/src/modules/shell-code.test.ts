@@ -53,6 +53,9 @@ test("the pages do not all load the code of lists, forms and record pages", () =
     join(SOURCE, "components/records/detail/record-detail-screen.tsx"),
     join(SOURCE, "modules/chat/chat-panel.tsx"),
     join(SOURCE, "modules/ui-builder/component-host.tsx"),
+    // Every text of a language: the browser gets those of the shown one (`#catalog-source`).
+    join(SOURCE, "i18n/english.ts"),
+    join(SOURCE, "i18n/turkish.ts"),
     // The countries with their states: 240 KB that only the server needs.
     join(CORE, "records/fixture/contacts/address-picklists.ts"),
   ];

@@ -80,3 +80,57 @@ it("shows the language of the person while the browser has no other", async () =
   expect(en(key)).toBe(left?.[1]);
   vi.doUnmock("#catalog-source");
 });
+
+it("has the English texts that the screens ask for while their files are read", async () => {
+  vi.resetModules();
+  vi.doMock("./generated/source-en.json", () => ({ default: texts.en }));
+  vi.doMock("./generated/source-tr.json", () => ({ default: texts.tr }));
+  vi.doMock("#catalog-source", () => import("./catalog-source.browser"));
+  const { getModuleScreens } = await import("@/modules/registry");
+  const { SAFE_ERROR } = await import("./catalogs");
+  const missing: string[] = [];
+  const seen = new Set<unknown>();
+  const look = (value: unknown, path: string) => {
+    if (value === SAFE_ERROR) missing.push(path);
+    if (!value || typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    for (const [name, part] of Object.entries(value)) look(part, `${path}.${name}`);
+  };
+  for (const screen of getModuleScreens()) look(screen, screen.apiName);
+  expect(missing).toEqual([]);
+  vi.doUnmock("#catalog-source");
+}, 60_000);
+
+it("asks again for texts that did not come, and never gives up a page that is shown", async () => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  vi.doMock("./generated/source-en.json", () => ({ default: texts.en }));
+  vi.doMock("./generated/source-tr.json", () => ({ default: texts.tr }));
+  vi.doMock("#catalog-source", () => import("./catalog-source.browser"));
+  let failures = 2;
+  const answer = () => {
+    if (failures-- > 0) throw new Error("offline");
+    return {};
+  };
+  vi.doMock("./texts-tr", answer);
+  vi.doMock("./texts-en", answer);
+  const browser = await import("./catalog-source.browser");
+  const { translator } = await import("./catalogs");
+  const outcome = async (promise: Promise<unknown> | null) => {
+    const settled = promise?.then(
+      () => "came",
+      () => "failed",
+    );
+    await vi.advanceTimersByTimeAsync(20_000);
+    return settled;
+  };
+  expect(await outcome(browser.pendingTexts("tr"))).toBe("came");
+  browser.giveTexts("tr", turkish as unknown as typeof english);
+  // The person changes to English, whose texts never come: the page stays, in Turkish where needed.
+  failures = Number.POSITIVE_INFINITY;
+  expect(await outcome(browser.pendingTexts("en"))).toBe("came");
+  const left = leaves(english).find(([key]) => !leaves(texts.en).some(([name]) => name === key));
+  expect(translator("en")(left?.[0] ?? "")).toBe(new Map(leaves(turkish)).get(left?.[0] ?? ""));
+  for (const name of ["#catalog-source", "./texts-tr", "./texts-en"]) vi.doUnmock(name);
+  vi.useRealTimers();
+});
