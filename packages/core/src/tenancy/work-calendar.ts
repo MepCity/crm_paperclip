@@ -171,6 +171,18 @@ export async function saveShift(
   });
 }
 
+/** Takes a person out of the shifts; the caller holds the lock on the organization. */
+export async function leaveShifts(tx: Transaction, orgId: string, userId: string): Promise<void> {
+  const own = eq(schema.organizations.id, orgId);
+  const [org] = await tx.select({ shifts: columns.shifts }).from(schema.organizations).where(own);
+  if (!org || !shiftOf(org.shifts, userId)) return;
+  const shifts = org.shifts.map((shift) => ({
+    ...shift,
+    userIds: shift.userIds.filter((id) => id !== userId),
+  }));
+  await tx.update(schema.organizations).set({ shifts }).where(own);
+}
+
 export async function deleteShift(ctx: OrgContext, id: string): Promise<void> {
   await changeCalendar(ctx, ({ shifts }) => ({
     shifts: shifts.filter((shift) => shift.id !== id),

@@ -53,6 +53,7 @@ export const dealsHooks: FixtureModuleHooks = {
         Stage_Duration_Calendar_Days: calendarDays(
           String(prior.fields.Modified_Time),
           String(record.fields.Modified_Time),
+          ctx.orgTimeZone,
         ),
       };
     const row = historyRow(record, String(history.nextId++));

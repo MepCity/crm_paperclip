@@ -6,7 +6,12 @@ import { type JobHandler, jobKey } from "../jobs";
 import { isClosed } from "../masking/model";
 import type { FieldValue, ModuleMetadata, RecordData, RecordService } from "../records";
 import { activityState } from "../records/activities";
-import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
+import {
+  getOrganizationTimeZone,
+  organizationSystemContext,
+  systemOrgContext,
+  withOrg,
+} from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { instantOfWallTime, wallTimeOf } from "../time-zone";
 import { type ActivityAutomationDeps, retried, scheduleReminders } from "./reminders";
@@ -156,7 +161,7 @@ async function startSeries(
   const wall = activityWallStart(module, record.fields, timeZone);
   // Without a date there is nothing to repeat; the form asks for it, imports may lack it.
   if (!wall) return;
-  const records = deps.recordServiceFor(systemOrgContext(orgId));
+  const records = deps.recordServiceFor(await organizationSystemContext(orgId));
   const [series] = await tx
     .insert(schema.activitySeries)
     .values({
@@ -202,7 +207,7 @@ export async function topUpSeries(
   orgId: string,
   seriesId: string,
 ): Promise<number> {
-  const ctx = systemOrgContext(orgId);
+  const ctx = await organizationSystemContext(orgId);
   const timeZone = await getOrganizationTimeZone(orgId);
   return withOrg(ctx, async (tx) => {
     const own = and(
@@ -299,7 +304,7 @@ async function openLater(
   seriesId: string,
   wall: string,
 ): Promise<RecordData[]> {
-  const records = deps.recordServiceFor(systemOrgContext(orgId));
+  const records = deps.recordServiceFor(await organizationSystemContext(orgId));
   const timeZone = await getOrganizationTimeZone(orgId);
   const open: RecordData[] = [];
   for (const row of await laterOccurrences(tx, orgId, seriesId, wall)) {
@@ -352,7 +357,7 @@ export async function syncSeries(
     if (found.series.rule === rule) return;
     // Repeat was turned off or changed here: the later ones go, and a new rule starts from this one.
     if (found.series.status === "active") {
-      const records = deps.recordServiceFor(systemOrgContext(orgId));
+      const records = deps.recordServiceFor(await organizationSystemContext(orgId));
       await endSeriesAfter(tx, deps, orgId, found, (name, id) => records.delete(name, [id]));
     }
     await tx

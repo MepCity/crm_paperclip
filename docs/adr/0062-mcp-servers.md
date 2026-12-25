@@ -126,13 +126,16 @@ The throttle of the sign-in counts in the memory of each server process, here by
 | --- | --- |
 | Registration | 30 per address |
 | Consent page | 60 per address |
+| Agreed connections | 30 per person in an organization |
 | Tokens and their withdrawal | 300 per address: an office may have one address for all of its people |
 | New tokens of a connection | 60, wherever its client asks from |
 | Requests with a token, tool calls among them | 600 per person and organization, all clients together |
 
 Who asks more often gets 429 with `Retry-After`. Without a trusted proxy (`TRUST_PROXY`) nobody knows
-the address, and the first three do not count, as at the sign-in: in a limit shared by everybody one
-stranger could keep all clients out. At most 100,000 counters are kept; then the oldest go. It never counts by
+the address, and what is counted per address does not count, as at the sign-in: in a limit shared by
+everybody one stranger could keep all clients out. It stays bounded all the same: a stranger can store
+nothing, since a registration is its client id, a token that is not ours costs one read by its hash,
+and only a signed-in person makes a connection. At most 100,000 counters are kept; then the oldest go. It never counts by
 client id: anybody could use up the limit of a client they know. A call that the input schema refuses
 never reaches the tool, but counts for this limit and among the calls of the API.
 

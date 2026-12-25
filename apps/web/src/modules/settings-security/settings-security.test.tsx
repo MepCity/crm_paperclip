@@ -94,6 +94,28 @@ describe("AuditLogScreen", () => {
     expect(said[1]).toContain("Müşteri Adayı silindi: First Lead");
   });
 
+  it("names a locked ready-made view in the language of the reader", async () => {
+    const locked = { area: "list_views", action: "locked", targetId: "all-leads" } as const;
+    render(
+      <LanguageProvider language="tr">
+        <AuditLogScreen
+          orgSlug="acme"
+          first={{
+            entries: [entry({ ...locked, targetName: "All Leads", open: false })],
+            next: null,
+          }}
+          users={users}
+          modules={["Leads"]}
+          areas={AUDIT_AREAS}
+          load={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+    expect((await screen.findByRole("listitem")).textContent).toContain(
+      "Kilitlendi: Liste Görünümleri (Müşteri Adayları) - Tüm Müşteri Adayları",
+    );
+  });
+
   it("reads every page again for the file, with the names as they are stored", async () => {
     const load = show(
       vi.fn(async (_filters, cursor) => ({

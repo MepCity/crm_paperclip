@@ -1,7 +1,7 @@
 import type { RecordData } from "../records";
 import { APPOINTMENTS } from "../records/booking";
 import type { RecordWriteObserver } from "../records/write-observer";
-import { systemOrgContext } from "../tenancy";
+import { organizationSystemContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { type ActivityAutomationDeps, scheduleReminders } from "./reminders";
 import { isSeriesModule, knownOccurrences, syncSeries } from "./series";
@@ -51,7 +51,7 @@ export async function reconcileActivities(
   deps: ActivityAutomationDeps,
   orgId: string,
 ): Promise<void> {
-  const records = deps.recordServiceFor(systemOrgContext(orgId));
+  const records = deps.recordServiceFor(await organizationSystemContext(orgId));
   const now = deps.now?.() ?? new Date();
   for (const [module, viewId] of Object.entries(ALL_VIEWS)) {
     for (let page = 1; ; page++) {

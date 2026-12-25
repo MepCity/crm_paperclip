@@ -30,6 +30,8 @@ What the reference neither showed nor documents is marked "guess".
 - The rules are worked out in the write that creates or changes a record, never afterwards. The
   record goes to the deepest territory whose rule and all rules above it fit; a level without a rule
   lets everything through (guess), but a branch without any rule takes nothing.
+- A rule reads days in the zone of the organization, which is kept with the settings. After a change of
+  the zone the rules run again.
 - Contacts have no rule and follow their account. Deals follow their rule, else their contact, else
   their account. With several territories to choose from, the one the owner is in wins (guess).
 - Rules of leads and deals are switched on separately. Without them leads are assigned by hand only.

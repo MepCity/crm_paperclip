@@ -1,3 +1,4 @@
+import { zonedDay } from "../../../format";
 import type { FieldDefinition, ListView, ModuleMetadata, RecordData } from "../../contract";
 import { dealsPicklists } from "./picklists";
 
@@ -65,6 +66,11 @@ export function historyRow(deal: RecordData, id: string): RecordData {
   });
   return { id, fields };
 }
-export function calendarDays(from: string, to: string): number {
-  return (Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000;
+/** Days between two days or instants; an instant is on the day it has in `timeZone`. */
+export function calendarDays(from: string, to: string, timeZone = "UTC"): number {
+  const day = (value: string) => {
+    const at = Date.parse(value);
+    return value.length > 10 && Number.isFinite(at) ? Date.parse(zonedDay(at, timeZone)) : at;
+  };
+  return (day(to) - day(from)) / 86_400_000;
 }

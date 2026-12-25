@@ -32,6 +32,8 @@ export interface FixtureHookContext {
   registeredModules: readonly string[];
   /** Zone of the acting user; UTC when omitted. */
   timeZone?: string;
+  /** Zone in which everybody reads the days of a record; UTC when omitted. */
+  orgTimeZone?: string;
   /** The clock of the service; the time of the process when omitted. */
   now?: () => Date;
   moduleStore: (module: string) => FixtureModuleStore;
@@ -78,6 +80,8 @@ export function bookingRules(ctx: FixtureHookContext): BookingRules {
 export interface ReadSettings {
   preferences: BookingPreferences;
   timeZone: string;
+  /** For values that are the same for everybody. */
+  orgTimeZone?: string;
 }
 
 export interface FixtureModuleHooks {

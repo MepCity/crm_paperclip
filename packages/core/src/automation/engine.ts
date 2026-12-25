@@ -153,6 +153,10 @@ export class AutomationEngine {
   private zone(orgId: string): Promise<string> {
     return (this.options.timeZone ?? organizationZone)(orgId);
   }
+  /** Nobody is there when a rule's time comes: records are read in the organization's zone. */
+  private async system(orgId: string, userId: string): Promise<OrgContext> {
+    return { ...systemOrgContext(orgId, userId), timeZone: await this.zone(orgId) };
+  }
 
   /** Read only for offsets that count them. */
   private async workDays(orgId: string, unit: OffsetUnit): Promise<WorkDays | undefined> {
@@ -595,7 +599,7 @@ export class AutomationEngine {
   async upcoming(orgId: string, module: string, recordId: string): Promise<UpcomingRun[]> {
     const rules = await this.rules(orgId, sql`module = ${module}`);
     if (!rules.length) return [];
-    const records = this.options.records(systemOrgContext(orgId, rules[0]?.updatedBy ?? ""), null);
+    const records = this.options.records(await this.system(orgId, rules[0]?.updatedBy ?? ""), null);
     const record = await gone(records.get(module, recordId));
     if (!record) return [];
     const { fields } = await records.getModule(module);
@@ -726,7 +730,7 @@ export class AutomationEngine {
   /** The organization's zone or working days changed: puts everything on the clock again. */
   async daysChanged(orgId: string): Promise<void> {
     for (const rule of await this.rules(orgId, sql`trigger->>'kind' = 'date'`))
-      await this.scheduleExisting(systemOrgContext(orgId, rule.updatedBy), rule.id);
+      await this.scheduleExisting(await this.system(orgId, rule.updatedBy), rule.id);
     const waiting = await automationTx(orgId, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM automation_runs
@@ -736,7 +740,7 @@ export class AutomationEngine {
     for (const run of waiting) {
       const timing = await this.timingOf(orgId, run);
       if (!timing || timing.from === "trigger") continue;
-      const ctx = systemOrgContext(orgId, run.actorUserId);
+      const ctx = await this.system(orgId, run.actorUserId);
       const record = await gone(this.options.records(ctx, null).get(run.module, run.recordId));
       if (record)
         await this.reschedule(orgId, run, await this.dueAt(orgId, timing, record, this.now()));
@@ -795,7 +799,7 @@ export class AutomationEngine {
     if (!isUuid(ruleId)) return;
     const [rule] = await this.rules(orgId, sql`id = ${ruleId}`);
     if (rule?.trigger.kind !== "date") return;
-    const ctx = systemOrgContext(orgId, rule.updatedBy);
+    const ctx = await this.system(orgId, rule.updatedBy);
     const records = this.options.records(ctx, null);
     const record = await gone(records.get(rule.module, recordId));
     if (!record) return;
@@ -826,7 +830,7 @@ export class AutomationEngine {
   async runScheduled(orgId: string, runId: string): Promise<void> {
     const run = await this.load(orgId, runId);
     if (!run) return;
-    const ctx = systemOrgContext(orgId, run.actorUserId);
+    const ctx = await this.system(orgId, run.actorUserId);
     if (run.status === "pending") return this.run(ctx, run.id, true);
     if (run.status !== "scheduled") return;
     const timing = await this.timingOf(orgId, run);
