@@ -258,11 +258,50 @@ async function restrictions(
     ...(body.search === undefined ? {} : { search: body.search as string }),
   };
 }
+/** Lists one request may ask for. */
+export const MAX_LISTS = 50;
+/** Asks once, however many wait for the answer. */
+function once<T>(ask: () => Promise<T>): () => Promise<T> {
+  let answer: Promise<T> | undefined;
+  return () => {
+    answer ??= ask();
+    return answer;
+  };
+}
 function sortOf(input: OperationRequest): SortSpec | undefined {
   const { sort_by: field, sort_order: order } = input.query;
   if (field === undefined && order === undefined) return undefined;
   if (!field || (order !== "asc" && order !== "desc")) invalid("sort");
   return { field, order };
+}
+/** One page of a list, as `bulk` and each of `lists` answer it. */
+async function bulkAnswer(
+  { records, members, formerMembers }: OperationDeps,
+  input: OperationRequest,
+): Promise<OperationResult> {
+  const module = moduleOf(input);
+  const view = await records.getView(module, viewIdOf(input));
+  const metadata = await records.getModule(module);
+  const sort = sortOf(input);
+  const requested = input.query.fields === undefined ? [] : input.query.fields.split(",");
+  const query: ListQuery = {
+    viewId: view.id,
+    ...paging(input, 30),
+    ...(await restrictions(input)),
+    fields: [...new Set([...view.columns, ...requested])],
+    ...(sort ? { sort } : {}),
+  };
+  const result = await records.list(module, query);
+  if (!result.records.length && result.activitySummaries === undefined) return empty();
+  const recordMembers = [...(await members()), ...((await formerMembers?.()) ?? [])];
+  return ok({
+    data: result.records.map((row) => encodeRecord(row, metadata, recordMembers)),
+    info: encodeInfo(result, result.records.length),
+    ...(result.activitySummaries === undefined
+      ? {}
+      : { activity_summaries: encodeActivitySummaries(result.activitySummaries) }),
+    ...(result.shared ? { shared_records: result.shared } : {}),
+  });
 }
 function collection<T>(
   rows: readonly T[],
@@ -686,30 +725,28 @@ export const operations = {
   bulk: {
     method: "POST",
     path: "/crm/v2.2/{module}/bulk",
-    async run({ records, members, formerMembers }, input) {
-      const module = moduleOf(input);
-      const view = await records.getView(module, viewIdOf(input));
-      const metadata = await records.getModule(module);
-      const sort = sortOf(input);
-      const requested = input.query.fields === undefined ? [] : input.query.fields.split(",");
-      const query: ListQuery = {
-        viewId: view.id,
-        ...paging(input, 30),
-        ...(await restrictions(input)),
-        fields: [...new Set([...view.columns, ...requested])],
-        ...(sort ? { sort } : {}),
-      };
-      const result = await records.list(module, query);
-      if (!result.records.length && result.activitySummaries === undefined) return empty();
-      const recordMembers = [...(await members()), ...((await formerMembers?.()) ?? [])];
-      return ok({
-        data: result.records.map((row) => encodeRecord(row, metadata, recordMembers)),
-        info: encodeInfo(result, result.records.length),
-        ...(result.activitySummaries === undefined
-          ? {}
-          : { activity_summaries: encodeActivitySummaries(result.activitySummaries) }),
-        ...(result.shared ? { shared_records: result.shared } : {}),
-      });
+    run: bulkAnswer,
+  },
+  /** Several lists that differ in their filters only, such as the columns of a board. */
+  lists: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/actions/lists",
+    async run(deps, input) {
+      const { lists, ...rest } = object((await bodyOf(input)) ?? {}, "lists");
+      if (!Array.isArray(lists) || !lists.length || lists.length > MAX_LISTS)
+        invalid("lists", `Ask for 1 to ${MAX_LISTS} lists.`);
+      // Each is answered as `bulk` answers it alone: the same rights, order and paging.
+      const members = once(deps.members);
+      const formerMembers = deps.formerMembers && once(deps.formerMembers);
+      const answers = await Promise.all(
+        lists.map((filters) =>
+          bulkAnswer(
+            { ...deps, members, ...(formerMembers ? { formerMembers } : {}) },
+            { ...input, body: { ...rest, ...(filters === null ? {} : { filters }) } },
+          ),
+        ),
+      );
+      return ok({ lists: answers.map(({ body }) => body) });
     },
   },
   summarize: {

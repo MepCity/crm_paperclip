@@ -16,7 +16,7 @@ import {
   leadsRecordServiceContractModule,
 } from "./contract-suite-module";
 import { createFixtureRecordService } from "./fixture";
-import { sortRecords } from "./fixture/query";
+import { sortById } from "./fixture/query";
 import { fixtureModules } from "./fixture/registry";
 import { generateFixtureLeads } from "./fixture/seed";
 
@@ -905,11 +905,7 @@ describe("interim fixture policies (not reference parity)", () => {
   });
   it("compares record identifiers as decimal numbers", () => {
     const records = ["100", "99", "1000"].map((id) => ({ id, fields: { id } })) as RecordData[];
-    expect(sortRecords(records, { field: "id", order: "asc" }).map((record) => record.id)).toEqual([
-      "99",
-      "100",
-      "1000",
-    ]);
+    expect(sortById(records).map((record) => record.id)).toEqual(["99", "100", "1000"]);
   });
   it("sorts booleans, numbers and module references by value and leaves empty values last", async () => {
     const service = make();

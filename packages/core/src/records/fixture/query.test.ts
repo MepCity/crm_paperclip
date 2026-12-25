@@ -1,10 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../../errors";
-import type { Comparator, Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
+import type {
+  Comparator,
+  Criteria,
+  FieldDefinition,
+  FieldValue,
+  RecordData,
+  SortSpec,
+} from "../contract";
 import { dealsMetadata } from "./deals/metadata";
 import { duplicateGroups, globalSearchMatcher, searchableText } from "./discovery";
 import { leadsMetadata } from "./metadata";
-import { listSearchMatcher, matches, sortRecords, validateCriteria } from "./query";
+import * as query from "./query";
+
+const { listSearchMatcher } = query;
+const leadFields = new Map(leadsMetadata.fields.map((field) => [field.apiName, field]));
+const matches = (
+  row: RecordData,
+  criteria: Criteria,
+  now: query.CriteriaRuntime,
+  fields: ReadonlyMap<string, FieldDefinition> = leadFields,
+) => query.matches(row, criteria, now, fields);
+const validateCriteria = (
+  criteria: Criteria,
+  fields: ReadonlyMap<string, FieldDefinition> = leadFields,
+) => query.validateCriteria(criteria, fields);
+const sortRecords = (
+  rows: readonly RecordData[],
+  sort: SortSpec,
+  fields: ReadonlyMap<string, FieldDefinition> = leadFields,
+) => query.sortRecords(rows, sort, fields);
 
 const runtime = { now: new Date("2026-01-05T12:00:00.000Z"), userId: "test-owner" };
 const record = (field: string, value: FieldValue): RecordData => ({

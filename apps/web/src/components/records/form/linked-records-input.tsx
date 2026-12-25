@@ -5,7 +5,8 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import { useState } from "react";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { SelectRecordDialog, type SelectRecordDialogProps } from "./select-record-dialog";
+import { SelectRecordDialog } from "./record-picker";
+import type { SelectRecordDialogProps } from "./select-record-dialog";
 
 export interface LinkedRecordsInputProps {
   id: string;

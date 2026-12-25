@@ -9,6 +9,7 @@ import type {
 } from "@crm/core/records";
 import { fieldFractionDigits, lookupTargetModules } from "@crm/core/records";
 import { type ReactNode, useState } from "react";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DecimalField } from "@/components/ui/decimal-field";
@@ -27,11 +28,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { ClientRecordService } from "@/lib/api/client/provider";
 import { renderSlots, slotValues } from "@/lib/records/message-slots";
 import { useDateMask } from "@/lib/records/use-date-mask";
-import {
-  isModuleRegistered,
-  resolveModuleLaterKey,
-  resolveModuleScreenByApiName,
-} from "@/modules/registry";
+import { isModuleRegistered, moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 import { FilesInput } from "../files/files-input";
 import { enteredField, isMaskText, MaskedInput } from "../masked-values";
 import { picklistColor } from "../picklist-color";
@@ -43,7 +40,6 @@ import { MeetingReminderInput } from "./meeting-reminder-input";
 import { ParticipantsInput } from "./participants-input";
 import { ReminderInput } from "./reminder-input";
 import { RepeatInput } from "./repeat-input";
-import { SelectRecordDialog } from "./select-record-dialog";
 
 export interface OwnerOption {
   id: string;
@@ -111,7 +107,7 @@ function InertToggleFrame({
 
 /** `Sales_Orders` reads `Sales Order`; a registered module's own singular label wins. */
 export function moduleSingularLabel(module: string): string {
-  const registered = resolveModuleScreenByApiName(module)?.singularLabel;
+  const registered = moduleEntry(module)?.singularLabel;
   if (registered) return registered;
   return module.replace(/_/g, " ").replace(/ies$/, "y").replace(/s$/, "");
 }
@@ -267,7 +263,7 @@ function TypedFieldInput({
   const isTargetRegistered = isLookup && isModuleRegistered(targetModule);
   const targetLaterModule =
     isLookup && !isTargetRegistered ? resolveModuleLaterKey(targetModule) : undefined;
-  const lookupChrome = resolveModuleScreenByApiName(targetModule)?.form.recordPickerChrome;
+  const lookupChrome = moduleEntry(targetModule)?.form.recordPickerChrome;
   const lookupButtonRef = useLaterModule<HTMLButtonElement>(targetLaterModule);
   const [lookupOpen, setLookupOpen] = useState(false);
   const reference =

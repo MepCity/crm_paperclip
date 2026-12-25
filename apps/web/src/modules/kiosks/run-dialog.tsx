@@ -19,7 +19,7 @@ import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { errorText } from "@/modules/approvals/error-text";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import {
   answerKiosk,
   fetchKioskRun,
@@ -211,8 +211,7 @@ function Links({ orgSlug, run }: { orgSlug: string; run: KioskRunView }) {
   return (
     <ul aria-label={t("kiosks.run.links")} className="space-y-1">
       {run.links.map((link, index) => {
-        const tab =
-          link.kind === "record" ? resolveModuleScreenByApiName(link.module)?.tab : undefined;
+        const tab = link.kind === "record" ? moduleEntry(link.module)?.tab : undefined;
         const href =
           link.kind === "link"
             ? link.url

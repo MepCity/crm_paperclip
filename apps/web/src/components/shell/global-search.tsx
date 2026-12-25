@@ -19,8 +19,8 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useGlobalSearch } from "@/lib/api/client/hooks";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { useModuleScreens } from "@/lib/made-modules-context";
+import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 import { formatModuleSearchSecondaryLine } from "@/modules/global-search-format";
-import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import {
   readSearchHistory,
   rememberSearchRecord,
@@ -139,7 +139,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
           <section aria-label={t("shell.searchHistory")}>
             <h2 className="px-4 py-3 text-md font-semibold">{t("shell.searchHistory")}</h2>
             {history.map((entry) => {
-              const screen = resolveModuleScreenByApiName(entry.module);
+              const screen = moduleEntry(entry.module);
               return (
                 <Link
                   key={`${entry.module}:${entry.id}`}
@@ -170,7 +170,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
               <p className="p-4 text-text-muted">{t("shell.noRecordsFound")}</p>
             )}
             {results.data.map((group) => {
-              const screen = resolveModuleScreenByApiName(group.module);
+              const screen = moduleEntry(group.module);
               return (
                 <section
                   key={group.module}
@@ -318,7 +318,7 @@ function ModuleChooser({
                 variant="ghost"
                 className="flex w-full justify-start"
                 laterModule={
-                  entry.apiName && !resolveModuleScreenByApiName(entry.apiName)
+                  entry.apiName && !moduleEntry(entry.apiName)
                     ? resolveModuleLaterKey(entry.apiName)
                     : undefined
                 }

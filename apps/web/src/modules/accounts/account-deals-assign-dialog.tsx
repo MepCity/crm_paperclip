@@ -3,7 +3,7 @@
 import type { ModuleRecordReference } from "@crm/core/records";
 import { useState } from "react";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
-import { SelectRecordDialog } from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useUpdateRecord, useUserNames } from "@/lib/api/client/hooks";

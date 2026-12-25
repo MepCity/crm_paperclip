@@ -3,7 +3,7 @@
 import type { RecordData } from "@crm/core/records";
 import { useState } from "react";
 import { formSaveBannerMessage } from "@/components/records/form/form-save-error";
-import { SelectRecordDialog } from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";

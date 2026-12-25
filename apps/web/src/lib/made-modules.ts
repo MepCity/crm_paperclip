@@ -31,8 +31,8 @@ export const builtInNames: ShownNames = new Map<string, readonly string[]>([
     .filter((module) => module !== "Meetings")
     .map((module) => {
       const key = module as keyof typeof english.metadata.modules;
-      const names = [english, turkish].flatMap(({ metadata }) =>
-        Object.values(metadata.modules[key]),
+      const names = [english.metadata, turkish.metadata].flatMap(({ modules }) =>
+        Object.values(modules[key]),
       );
       return [module, names] as const;
     }),

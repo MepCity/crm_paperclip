@@ -10,6 +10,8 @@ import { dealsFormRules } from "@/modules/deals/deals-form-rules";
 import { render } from "@/test/render";
 import { FieldInput, type FieldInputProps } from "./field-input";
 import { FormRow } from "./form-row";
+// Brought here beforehand: the field loads it when it opens.
+import "./select-record-dialog";
 
 const options = [
   { displayValue: "Alpha", storedValue: "a" },

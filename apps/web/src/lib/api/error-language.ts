@@ -1,10 +1,11 @@
 import type { AppError, ErrorCode, FieldErrors, ValidationError } from "@crm/core/errors";
-import { english, type MessageKey, translator } from "@/i18n/catalogs";
+import { catalog, type MessageKey, translator } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { type ErrorLocalizer, INTERNAL_ERROR_MESSAGE } from "./wire/errors";
 
-const messages: Record<string, string> = english.serverErrors.messages;
-const codes: Record<string, string> = english.serverErrors.codes;
+/** Whether the catalog has a text of its own; every language has the same keys. */
+const known = (part: "messages" | "codes", key: string, language: UiLanguage) =>
+  Object.hasOwn(catalog(language).messages.serverErrors[part], key);
 
 /** Days reach a message as the store keeps them; people read them the way of their language. */
 const readableDays = (values: Readonly<Record<string, string | number>> = {}) =>
@@ -23,12 +24,12 @@ const readableDays = (values: Readonly<Record<string, string | number>> = {}) =>
 export function localizedErrorMessage(error: AppError, language: UiLanguage): string {
   if (language === "en") return error.message;
   const t = translator(language);
-  if (error.messageKey && Object.hasOwn(messages, error.messageKey))
+  if (error.messageKey && known("messages", error.messageKey, language))
     return t(
       `serverErrors.messages.${error.messageKey}` as MessageKey,
       readableDays(error.messageValues),
     );
-  return t(codeKey(error.code));
+  return t(codeKey(error.code, language));
 }
 
 export function localizedFieldErrors(error: ValidationError, language: UiLanguage): FieldErrors {
@@ -38,7 +39,7 @@ export function localizedFieldErrors(error: ValidationError, language: UiLanguag
   for (const [field, list] of Object.entries(error.fieldErrors)) {
     result[field] = list.map((_, index) => {
       const text = error.fieldErrorTexts?.[field]?.[index];
-      return text && Object.hasOwn(messages, text.key)
+      return text && known("messages", text.key, language)
         ? t(`serverErrors.messages.${text.key}` as MessageKey, readableDays(text.values))
         : t("serverErrors.field.invalid");
     });
@@ -46,9 +47,9 @@ export function localizedFieldErrors(error: ValidationError, language: UiLanguag
   return result;
 }
 
-function codeKey(code: ErrorCode): MessageKey {
+function codeKey(code: ErrorCode, language: UiLanguage): MessageKey {
   return (
-    Object.hasOwn(codes, code) ? `serverErrors.codes.${code}` : "serverErrors.codes.internal"
+    known("codes", code, language) ? `serverErrors.codes.${code}` : "serverErrors.codes.internal"
   ) as MessageKey;
 }
 

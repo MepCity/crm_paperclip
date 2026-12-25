@@ -25,8 +25,7 @@ import type {
 import { isFileField } from "../files";
 import { isMultiLookup, linkedRefs, singleLookup } from "../multi-lookup";
 import { storedSearchKeys } from "./discovery";
-import { leadsMetadata } from "./metadata";
-import { categoryStoredValues } from "./picklists";
+import { categoryStoredValues } from "./lead-status";
 import { acceptsFieldValue, isValidDateOnly } from "./validation";
 
 const DAY_MS = 86_400_000;
@@ -78,7 +77,6 @@ const TEXT_TYPES = new Set([
 const CRITERIA_UNITS = new Set(["days", "weeks", "months"]);
 const HOUR_MS = 3_600_000;
 const WINDOW_MS = { hours: HOUR_MS, days: DAY_MS, weeks: 7 * DAY_MS } as const;
-const fieldByName = new Map(leadsMetadata.fields.map((field) => [field.apiName, field]));
 
 /** A list compares thousands of records with the same few days. */
 const dayStarts = new Map<string, number>();
@@ -442,7 +440,7 @@ export function withLineItemFilterFields(
 
 export function validateCriteria(
   criteria: Criteria,
-  fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
+  fields: ReadonlyMap<string, FieldDefinition>,
 ): void {
   if ("group" in criteria) {
     if (criteria.groupOperator !== "and" && criteria.groupOperator !== "or")
@@ -672,7 +670,7 @@ export function matches(
   record: RecordData,
   criteria: Criteria,
   runtime: CriteriaRuntime,
-  fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
+  fields: ReadonlyMap<string, FieldDefinition>,
 ): boolean {
   if ("group" in criteria) {
     return criteria.groupOperator === "and"
@@ -948,7 +946,7 @@ function compareKeys(left: SortKey, right: SortKey, direction: number): number {
 export function sortRecords(
   records: readonly RecordData[],
   sort: SortSpec,
-  fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
+  fields: ReadonlyMap<string, FieldDefinition>,
   nameKey?: NameKey,
 ): RecordData[] {
   const keyOf = sortKeys(sort, fields, nameKey);
@@ -962,6 +960,10 @@ export function sortRecords(
     .sort((a, b) => compareKeys(a.key, b.key, direction))
     .map(({ record }) => record);
 }
+
+/** By id, the oldest first. */
+export const sortById = (records: Iterable<RecordData>): RecordData[] =>
+  [...records].sort((a, b) => compareDecimal(a.id, b.id));
 
 /** From here on putting all records in order costs no more than picking the first ones. */
 const MAX_PICKED = 1_000;

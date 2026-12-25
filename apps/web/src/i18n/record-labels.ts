@@ -115,8 +115,8 @@ export function builtInViewLabel(
   const own = Object.entries(english.metadata.views).find(([, name]) => name === view.name);
   const ownName = own && t(`metadata.views.${own[0]}` as MessageKey);
   // The catalogs themselves, for `t` answers with the name an organization chose.
-  const renamed = ![english, turkish].some(({ metadata }) =>
-    Object.values(metadata.modules).some((name) => name.plural === translatedPlural),
+  const renamed = ![english.metadata, turkish.metadata].some(({ modules }) =>
+    Object.values(modules).some((name) => name.plural === translatedPlural),
   );
   // A wording of its own comes before the pattern, but only the pattern can say the name that an
   // organization gave the module.

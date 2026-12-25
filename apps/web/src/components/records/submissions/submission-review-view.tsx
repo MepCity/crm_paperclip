@@ -5,7 +5,7 @@ import type { SubmissionDecisionInput, SubmissionReview } from "@crm/core/webfor
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
-import { SelectRecordDialog } from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";

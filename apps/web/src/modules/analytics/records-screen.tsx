@@ -7,7 +7,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { ReportTable } from "@/modules/reports/report-table";
 import { componentTitle } from "./labels";
 import { dashboardPath } from "./paths";
@@ -27,7 +27,7 @@ export function RecordsScreen({
 }) {
   const t = useUiTranslations();
   const format = useFormat();
-  const screen = resolveModuleScreenByApiName(result.module);
+  const screen = moduleEntry(result.module);
   return (
     <section aria-label={t("dashboards.records.title")} className="min-h-full bg-bg text-text">
       <header className="flex items-center gap-3 border-b border-border bg-surface p-3">

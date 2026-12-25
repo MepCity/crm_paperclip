@@ -39,10 +39,11 @@ it("puts this record in the lookup of those chosen, and closes", async () => {
   render(
     <AssignRecordsDialog module="Cases" field="Product_Name" parent={parent} onClose={onClose} />,
   );
+  const assign = await screen.findByRole("button", { name: "Assign Cases" });
   expect(dialog.props.baseFilters).toEqual({
     ...{ field: "Product_Name", comparator: "not_equal", value: "p1" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Assign Cases" }));
+  fireEvent.click(assign);
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(update).toHaveBeenCalledWith({ id: "c1", input: { Product_Name: parent } });
 });
@@ -53,7 +54,7 @@ it("stays open and says why when a record cannot be changed", async () => {
   render(
     <AssignRecordsDialog module="Cases" field="Product_Name" parent={parent} onClose={onClose} />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Assign Cases" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Assign Cases" }));
   expect(await screen.findByText("Locked.")).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
 });

@@ -153,6 +153,17 @@ incompatible interpolation names before release. Intentional temporary Turkish
 fallbacks must be listed by key with an owner/issue; CI rejects unexplained
 missing leaves. Catalogs contain application vocabulary only, never customer data.
 
+The browser loads the catalog of the shown language only (`english.ts` or `turkish.ts`, a file of
+its own that the page names, so it comes beside the code). The code itself still reads some texts:
+English names it compares and translates, picklist values and countries, and the few places that
+need both languages at once (search of the menus, ready pages, previews). The production build
+works these out from the source (`source-texts.ts`), about 75 KB packed instead of a second
+catalog of 230 KB, and `imports` in `package.json` give the browser `catalog-source.browser.ts`.
+The server, tests and the development server keep both catalogs whole. Read `english` and
+`turkish` by a named part (`english.metadata.fields`, never `[english, turkish]`); the test of
+`source-texts.ts` refuses the rest. After a change of language the page keeps what it shows until
+the other catalog is there. `catalogs.test.ts` fails on a key missing in either language.
+
 ### 4. Server, client and metadata boundaries
 
 Keep translation outside domain decisions and raw transport/storage values.

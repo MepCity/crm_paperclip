@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { callAsPerson, fetchResource, reportFailure } from "@/modules/client-code/api";
 import { ScriptFrame } from "@/modules/client-code/frame";
-import { resolveModuleScreen } from "@/modules/registry";
+import { moduleEntryByTab } from "@/modules/directory";
 import { fetchCommand } from "./api";
 
 const RECORD_ID = /^(\d{6,}|[0-9a-f-]{36})$/i;
@@ -20,7 +20,7 @@ export function pageOf(pathname: string): {
   recordId: string | null;
 } {
   const [, , , place, tab, id] = pathname.split("/").map(decodeURIComponent);
-  const screen = place === "tab" && tab ? resolveModuleScreen(tab) : undefined;
+  const screen = place === "tab" && tab ? moduleEntryByTab(tab) : undefined;
   return {
     path: pathname,
     module: screen?.apiName ?? null,

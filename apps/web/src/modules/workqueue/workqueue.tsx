@@ -22,7 +22,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import "./workqueue.css";
 import { DateField } from "@/components/records/form/field-input";
 import { ACTIVITY_SECTION, type MissingChoice, queueRows, workqueueHref } from "./layout";
@@ -141,7 +141,7 @@ export function Workqueue({
   const definition = madeQueue
     ? {
         module: madeQueue.module,
-        linkField: resolveModuleScreenByApiName(madeQueue.module)?.list.linkField ?? "",
+        linkField: moduleEntry(madeQueue.module)?.list.linkField ?? "",
       }
     : ready;
   const title = madeQueue?.name ?? queueLabel(ready);

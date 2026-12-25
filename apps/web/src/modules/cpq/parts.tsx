@@ -3,7 +3,7 @@
 import type { FieldDefinition } from "@crm/core/records";
 import type { CpqModule } from "@crm/core/records/cpq";
 import { type ReactNode, useState } from "react";
-import { SelectRecordDialog } from "@/components/records/form/select-record-dialog";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";

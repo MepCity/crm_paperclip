@@ -28,7 +28,7 @@ import { ApiProvider } from "@/lib/api/client/provider";
 import { moduleTabPath } from "@/lib/crm-paths";
 import { clashesWithCommands, setCommandKeys } from "@/lib/display/command-keys";
 import { keysInUse } from "@/lib/display/shortcuts";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { changeCommandWindow, readCommandWindow, saveCommandKeys } from "./api";
 import { type CommandEntry, findCommands, OFFERED } from "./entries";
 import { useCommandRunner } from "./run-command";
@@ -374,7 +374,7 @@ function useRecordEntries(orgSlug: string, query: string) {
   const ready = wanted && settled === text;
   const found = useGlobalSearch({ text, scope: "all", perPage: 3 }, ready);
   const entries = (ready ? (found.data ?? []) : []).flatMap((group): CommandEntry[] => {
-    const screen = resolveModuleScreenByApiName(group.module);
+    const screen = moduleEntry(group.module);
     return screen
       ? group.records.slice(0, 3).map((record) => ({
           id: `record:${group.module}:${record.id}`,

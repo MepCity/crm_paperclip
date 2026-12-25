@@ -6,7 +6,7 @@ import { english } from "@/i18n/catalogs";
 import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
 import { shellPageTitle } from "@/lib/shell-page-title";
-import { getModuleScreens } from "@/modules/registry";
+import { getModuleEntries } from "@/modules/directory";
 import { setupCategories } from "@/modules/setup/setup-data";
 import type { ModuleScreenDefinition } from "@/modules/types";
 
@@ -217,7 +217,7 @@ export const flatNavOrder: readonly string[] = [
 function moduleNavLinks(
   group: NonNullable<ModuleScreenDefinition["navigation"]["group"]>,
 ): NavLink[] {
-  return getModuleScreens()
+  return getModuleEntries()
     .filter((definition) => (definition.navigation.group ?? "sales") === group)
     .map((definition) => ({
       id: definition.navigation.id,
@@ -484,7 +484,7 @@ const CREATE_ORDER = [
   "Appointments__s",
 ];
 
-export const createRecordsNav: readonly CreateRecordEntry[] = getModuleScreens()
+export const createRecordsNav: readonly CreateRecordEntry[] = getModuleEntries()
   .map((definition) => ({
     id: definition.apiName as string,
     label: definition.singularLabel,

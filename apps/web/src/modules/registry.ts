@@ -1,5 +1,4 @@
 import { isMadeModule } from "@crm/core/records/made-modules";
-import type { ModuleKey } from "@/components/ui/later-module";
 import { accountsScreenDefinition } from "./accounts/definition";
 import { appointmentsScreenDefinition } from "./appointments/definition";
 import { callsScreenDefinition } from "./calls/definition";
@@ -27,38 +26,6 @@ import { solutionsScreenDefinition } from "./solutions/definition";
 import { tasksScreenDefinition } from "./tasks/definition";
 import type { ModuleScreenDefinition } from "./types";
 import { vendorsScreenDefinition } from "./vendors/definition";
-
-/** Module to laterModule key mapping maintained in one single place. */
-export const MODULE_LATER_KEYS: Readonly<Record<string, ModuleKey>> = {
-  Accounts: "M3",
-  Deals: "M4",
-  Activities: "M5",
-  Tasks: "M5",
-  Meetings: "M5",
-  Events: "M5",
-  Calls: "M5",
-  Campaigns: "M7",
-  Cases: "M8",
-  Solutions: "M8",
-  Documents: "M9",
-  Vendors: "P2",
-  Products: "P2",
-  Price_Books: "P2",
-  Services__s: "P2",
-  Appointments__s: "P2",
-  Partner_Companies: "P2",
-  Partner_Contacts: "P2",
-  Deal_Registrations: "P2",
-  Projects: "P2",
-  Quotes: "P2",
-  Sales_Orders: "P2",
-  Purchase_Orders: "P2",
-  Invoices: "P2",
-};
-
-export function resolveModuleLaterKey(moduleApiName: string): ModuleKey {
-  return MODULE_LATER_KEYS[moduleApiName] ?? "P3";
-}
 
 let cachedModuleScreens: readonly ModuleScreenDefinition[] | undefined;
 
@@ -124,14 +91,4 @@ export function resolveModuleScreenByApiName(
 ): ModuleScreenDefinition | undefined {
   if (!definitions && isMadeModule(apiName)) return madeScreenDefinition(apiName);
   return (definitions ?? getModuleScreens()).find((definition) => definition?.apiName === apiName);
-}
-
-export function isModuleRegistered(
-  moduleApiName: string,
-  definitions?: readonly ModuleScreenDefinition[],
-): boolean {
-  if (!definitions && isMadeModule(moduleApiName)) return true;
-  return (definitions ?? getModuleScreens()).some(
-    (definition) => definition?.apiName === moduleApiName,
-  );
 }

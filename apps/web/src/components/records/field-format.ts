@@ -11,7 +11,7 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { valueText } from "@/lib/records/value-text";
-import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 
 export const EMPTY_FIELD_DISPLAY = "—";
 
@@ -76,7 +76,7 @@ export function formatFieldValue(
     if (isRestrictedId(ref.id))
       return { kind: "text", text: format.locale.startsWith("tr") ? "Erişim yok" : name };
     const targetModule = ref.module || field.lookup?.module || "";
-    const registered = resolveModuleScreenByApiName(targetModule);
+    const registered = moduleEntry(targetModule);
     if (registered) {
       const href =
         options?.href ??

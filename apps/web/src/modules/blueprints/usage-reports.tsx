@@ -25,7 +25,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { Choice } from "@/modules/automation-rules/controls";
 import { ExecutionLog } from "@/modules/automation-rules/execution-log";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { loadBlueprintModules, loadBlueprintRecordUsage, loadBlueprintUsage } from "./actions";
 import { Problem } from "./controls";
 import { durationText } from "./duration-text";
@@ -179,7 +179,7 @@ export function UsageReports({
 
   const stateLabel = ({ state, stateLabel: label }: { state: string; stateLabel: string }) =>
     stateName(known ?? { module: "", field: "" }, { value: state, label });
-  const tab = known ? (resolveModuleScreenByApiName(known.module)?.tab ?? known.module) : "";
+  const tab = known ? (moduleEntry(known.module)?.tab ?? known.module) : "";
   const recordLink = ({ recordId, name }: { recordId: string; name: string }) => (
     <Link href={`/crm/${orgSlug}/tab/${encodeURIComponent(tab)}/${encodeURIComponent(recordId)}`}>
       {name}

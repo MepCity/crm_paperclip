@@ -6,7 +6,7 @@ import type {
 } from "@crm/core/records";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { referenceModuleSuffix } from "@/modules/tasks/tasks-detail-sections";
 
 function visible(field: FieldDefinition, record: RecordData) {
@@ -74,7 +74,7 @@ export function meetingRelatedToSuffix(record: RecordData): string | undefined {
   if (!ref.id && (!ref.name || ref.name.trim() === "")) {
     return undefined;
   }
-  const screen = resolveModuleScreenByApiName(ref.module);
+  const screen = moduleEntry(ref.module);
   if (screen?.singularLabel) {
     return screen.singularLabel;
   }

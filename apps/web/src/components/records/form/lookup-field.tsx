@@ -17,7 +17,7 @@ import {
   type ClientRecordService,
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 
 const SUGGESTION_LIMIT = 10;
 const SEARCH_DELAY_MS = 200;
@@ -225,7 +225,7 @@ export function LookupField({
 }
 
 function suggestion(module: ModuleApiName, record: RecordData): Suggestion {
-  const linkField = resolveModuleScreenByApiName(module)?.list.linkField;
+  const linkField = moduleEntry(module)?.list.linkField;
   const name = (linkField && text(record.fields[linkField])) || record.id;
   // Tells records with the same name apart.
   const detail = [record.fields.Email, record.fields.Account_Name, record.fields.Phone]

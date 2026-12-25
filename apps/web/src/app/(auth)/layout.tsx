@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AuthScene } from "@/components/auth/auth-scene";
 import { translator } from "@/i18n/catalogs";
-import { LanguageProvider } from "@/i18n/client-provider";
+import { PageLanguage } from "@/i18n/language";
 import { pageLanguage } from "@/lib/page-language";
 import { getSession } from "@/lib/session";
 import { APP_NAME } from "../../app-info";
@@ -11,7 +11,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   const language = await pageLanguage();
   const t = translator(language);
   return (
-    <LanguageProvider language={language}>
+    <PageLanguage language={language}>
       <div lang={language}>
         <AuthScene
           name={APP_NAME}
@@ -24,6 +24,6 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           </noscript>
         </AuthScene>
       </div>
-    </LanguageProvider>
+    </PageLanguage>
   );
 }

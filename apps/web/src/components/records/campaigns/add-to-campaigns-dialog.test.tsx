@@ -4,6 +4,8 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
+// Brought here beforehand: the dialog loads it when it opens.
+import "../form/select-record-dialog";
 import { AddToCampaignsDialog } from "./add-to-campaigns-dialog";
 
 vi.mock("@/lib/api/client/value-text", () => ({
@@ -45,7 +47,7 @@ async function setup(module: "Leads" | "Contacts" = "Leads", single = false) {
       onCancel={onCancel}
     />,
   );
-  await user.type(screen.getByRole("textbox", { name: "Search" }), "Membership");
+  await user.type(await screen.findByRole("textbox", { name: "Search" }), "Membership");
   await screen.findByRole("checkbox", { name: "Membership Alpha" });
   return { service, campaigns, members, onDone, onCancel, user };
 }

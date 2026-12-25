@@ -21,9 +21,9 @@ import { recordFormat } from "@/lib/records/record-format";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
 import { openActivityCreate } from "./activity-add-new";
 import { openDealCreateWithContact } from "./contacts/contacts-record-create";
+import { moduleEntry } from "./directory";
 import { RecordCompose, recordRecipient } from "./emails/compose/record-compose";
 import { EmailsRecordCard } from "./emails/record-card";
-import { resolveModuleScreenByApiName } from "./registry";
 
 function asRef(value: unknown): ModuleRecordReference | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
@@ -38,7 +38,7 @@ function text(value: unknown): string | null {
 }
 
 function tabOf(module: string): string {
-  return resolveModuleScreenByApiName(module as ModuleApiName)?.tab ?? module;
+  return moduleEntry(module as ModuleApiName)?.tab ?? module;
 }
 
 /**
@@ -78,8 +78,7 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
           id: personRef.id,
           name: personRef.name ?? "",
           moduleLabel:
-            resolveModuleScreenByApiName(personRef.module as ModuleApiName)?.singularLabel ??
-            personRef.module,
+            moduleEntry(personRef.module as ModuleApiName)?.singularLabel ?? personRef.module,
           accountId: account?.id ?? null,
           accountName: account?.name ?? null,
           email: text(fields.Email),

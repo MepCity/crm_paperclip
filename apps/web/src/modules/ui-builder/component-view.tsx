@@ -34,7 +34,7 @@ import { valueText } from "@/lib/records/value-text";
 import { CanvasButton } from "@/modules/canvas/render/action";
 import { fixedStore } from "@/modules/canvas/render/store";
 import { type CanvasParts, CanvasSheet, textIn } from "@/modules/canvas/render/view";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 import { type Ask, ComponentRun, type RunSnapshot } from "./component-run";
 import { askComponent } from "./run-api";
 import "./component-view.css";
@@ -337,7 +337,7 @@ function ModuleRows({ element, orgSlug, run, snapshot }: ElementProps<"list">) {
   )?.id;
   const view = useView(module, viewId ?? "");
   const list = useRecordList(module, { viewId: viewId ?? "", page, perPage: element.rows });
-  const linkField = resolveModuleScreenByApiName(module)?.list.linkField ?? "";
+  const linkField = moduleEntry(module)?.list.linkField ?? "";
   const adapted = metadata.data && display.adaptModule(metadata.data);
   const fields = [linkField, ...(view.data?.columns ?? []).filter((name) => name !== linkField)]
     .flatMap((name) => adapted?.fields.find(({ apiName }) => apiName === name) ?? [])
@@ -515,7 +515,7 @@ function NewRecord({
     <QuickCreateDialog
       module={module as ModuleApiName}
       metadata={data}
-      nameField={resolveModuleScreenByApiName(module)?.list.linkField ?? ""}
+      nameField={moduleEntry(module)?.list.linkField ?? ""}
       initialName=""
       onCreated={() => onDone(true)}
       onCancel={() => onDone(false)}
