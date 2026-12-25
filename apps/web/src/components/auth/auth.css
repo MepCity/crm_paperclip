@@ -222,6 +222,15 @@
   font-size: var(--text-lg);
   white-space: normal;
 }
+/* Waiting for the scripts is short and nobody's doing: the button does not blink for it. */
+.auth-form .auth-submit[data-disabled] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-form .auth-submit {
+    transition: none;
+  }
+}
 .auth-row {
   display: flex;
   flex-wrap: wrap;

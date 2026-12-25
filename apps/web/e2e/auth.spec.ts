@@ -267,7 +267,7 @@ test("signed-out pages fit a 320 px screen and stand still with reduced motion",
 test.describe("without scripts", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("a sent form keeps the password out of the address and the language still changes", async ({
+  test("the form cannot be sent, the password stays out of the address and the language still changes", async ({
     page,
   }) => {
     await page.goto("/sign-in");
@@ -277,10 +277,41 @@ test.describe("without scripts", () => {
     expect(await note.innerText()).toContain("Turn on JavaScript");
     await page.getByRole("textbox", { name: "Email" }).fill("ada@example.test");
     await page.getByLabel("Password").fill("typed-too-early");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+    await page.getByLabel("Password").press("Enter");
+    await expect(page.getByLabel("Password")).toHaveValue("typed-too-early");
     expect(page.url()).not.toContain("typed-too-early");
+    // Should a browser send it all the same, the address still stays clean.
+    await expect(page.getByRole("form", { name: "Sign in" })).toHaveAttribute("method", "post");
     await page.goto("/sign-in");
     await page.getByRole("button", { name: "Türkçe" }).click();
     await expect(page.getByRole("heading", { name: "Oturum aç" })).toBeVisible();
   });
+});
+
+test("what is typed before the scripts are there is kept and can be sent", async ({ page }) => {
+  // The first files of the program arrive late, as on a slow connection.
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.url().endsWith("/sign-up")) loads++;
+  });
+  await page.goto("/sign-up", { waitUntil: "commit" });
+  const email = page.getByRole("textbox", { name: "Email" });
+  const typed = `early-${crypto.randomUUID()}@example.test`;
+  await page.getByRole("textbox", { name: "Name" }).fill("Ada Lovelace");
+  await email.fill(typed);
+  await page.getByLabel("Password").fill("long-password-1");
+  const send = page.getByRole("button", { name: "Sign up" });
+  await expect(send).toBeDisabled();
+  await email.press("Enter");
+  await expect(send).toBeEnabled({ timeout: 20_000 });
+  await expect(email).toHaveValue(typed);
+  expect(loads).toBe(1);
+  await page.unroute("**/_next/static/**/*.js*");
+  await send.click();
+  await expect(page).toHaveURL("/orgs/new", { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
 });
