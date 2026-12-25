@@ -1,7 +1,7 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue, RecordData, RecordInput } from "../../contract";
 import { roundMoneyTwoDecimals } from "../../rounding";
-import type { FixtureHookContext } from "../hooks";
+import type { FixtureHookContext, ReadSettings } from "../hooks";
 import { calendarDays } from "./history";
 import { dealsPicklists } from "./picklists";
 
@@ -56,10 +56,14 @@ export function applyDealRules(
  * Sales Cycle Duration runs from the deal's creation to its closing date, Overall Sales Duration
  * adds the time the lead took to convert (none for a deal not created from a lead).
  */
-export function withSalesDurations(record: RecordData): RecordData {
+export function withSalesDurations(
+  record: RecordData,
+  _now?: Date,
+  settings?: Pick<ReadSettings, "orgTimeZone">,
+): RecordData {
   const { Created_Time: created, Closing_Date: closing } = record.fields;
   if (typeof created !== "string" || typeof closing !== "string") return record;
-  const cycle = Math.max(0, calendarDays(created, closing));
+  const cycle = Math.max(0, calendarDays(created, closing, settings?.orgTimeZone));
   if (!Number.isFinite(cycle)) return record;
   const lead = record.fields.Lead_Conversion_Time;
   return {

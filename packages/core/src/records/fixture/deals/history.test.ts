@@ -60,6 +60,13 @@ describe("calendarDays", () => {
     expect(calendarDays("2026-10-01T23:59:00Z", "2026-10-02T00:01:00Z")).toBe(1);
     expect(calendarDays("2026-10-01", "2026-10-11")).toBe(10);
   });
+  it("counts the days of the given zone", () => {
+    // 1 October 23:30 and 2 October 00:30 in Istanbul are one UTC day.
+    const [from, to] = ["2026-10-01T20:30:00Z", "2026-10-01T21:30:00Z"] as const;
+    expect(calendarDays(from, to)).toBe(0);
+    expect(calendarDays(from, to, "Europe/Istanbul")).toBe(1);
+    expect(calendarDays(to, "2026-10-02", "Europe/Istanbul")).toBe(0);
+  });
   it("crosses month and year boundaries", () => {
     expect(calendarDays("2026-01-31", "2026-02-01")).toBe(1);
     expect(calendarDays("2026-12-31", "2027-01-01")).toBe(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdCampaign, AdGroup, AdItem, AdKeyword, KeywordMatchType } from "@crm/core/ads";
+import { zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { messageOr } from "@/lib/api/client/message-or";
+import { useFormat } from "@/lib/format-context";
 import {
   type AdsTreeResponse,
   createAdGroup,
@@ -36,6 +38,7 @@ import {
  */
 export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
+  const { timeZone } = useFormat();
 
   // Ads tree data state
   const [loading, setLoading] = useState(true);
@@ -424,7 +427,7 @@ export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
                           </Badge>
                         </div>
                         <span className="text-xs text-muted-foreground">
-                          {campaign.createdAt.slice(0, 10)}
+                          {zonedDay(new Date(campaign.createdAt), timeZone)}
                         </span>
                       </div>
                     </div>

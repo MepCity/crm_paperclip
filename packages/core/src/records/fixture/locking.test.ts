@@ -90,6 +90,18 @@ const configured = async (service: Service) => (await service.locking.setup("Lea
 const refused = (work: Promise<unknown>) => expect(work).rejects.toBeInstanceOf(RecordLockedError);
 
 describe("record locking configuration", () => {
+  it("reads the days of its rules in the organization's zone, whoever asks", async () => {
+    const { admin, orgId } = organization();
+    const criteria: Criteria = { field: "Created_Time", comparator: "equal", value: "2026-11-30" };
+    await admin.locking.configure("Leads", automatic({ rules: [{ name: "Day", criteria }] }));
+    // Still 30 November in New York, already 1 December in Tokyo.
+    const now = () => new Date("2026-12-01T02:00:00.000Z");
+    const zones = { timeZone: "Asia/Tokyo", orgTimeZone: "America/New_York" };
+    const far = createFixtureRecordService({ ...context(orgId), ...zones }, { system: true, now });
+    const { id } = await lead(far as Service);
+    expect((await far.get("Leads", id)).fields.Locked__s).toBe(true);
+  });
+
   it("is read, replaced and removed by whoever customizes modules, for one organization", async () => {
     const { admin, member, as } = organization();
     expect(await configured(admin)).toBeNull();

@@ -77,6 +77,8 @@ export interface TerritorySettings {
   dealsChangedAt: number;
   /** Names of deleted territories, for the history of the records that leave them. */
   former: Readonly<Record<string, string>>;
+  /** The organization's zone, in which the rules read days. Older settings carry none. */
+  timeZone?: string;
 }
 export type TerritorySwitches = Pick<TerritorySettings, "leadRules" | "dealRules">;
 

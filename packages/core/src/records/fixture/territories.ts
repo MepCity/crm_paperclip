@@ -1,4 +1,5 @@
 import { criteriaTree } from "../../automation/model";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../../format";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { isJsonObject } from "../json";
 import { sameValue } from "../same-value";
@@ -73,6 +74,8 @@ interface Plan {
   /** By the module's field list, which a new definition replaces. */
   tests: WeakMap<readonly FieldDefinition[], ReadonlyMap<string, Test | null>>;
   read: Map<TerritoryRuleModule, ReadonlySet<string>>;
+  /** The zone the tests read days in. */
+  timeZone?: string;
 }
 const plans = new WeakMap<TerritoryState["territories"], Plan>();
 function planOf(territories: TerritoryState["territories"]): Plan {
@@ -161,12 +164,18 @@ export function territoryEngine(
 
   const testsOf = (module: TerritoryRuleModule): ReadonlyMap<string, Test | null> => {
     const fields = fieldsOf(module);
-    const { tests } = plan();
+    const timeZone = settings()?.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+    const own = plan();
+    if (own.timeZone !== timeZone) {
+      own.tests = new WeakMap();
+      own.timeZone = timeZone;
+    }
+    const { tests } = own;
     let known = tests.get(fields);
     if (!known) {
       const byName = new Map(fields.map((field) => [field.apiName, field]));
       // Rules depend on stored values only, so an assignment changes when its record does.
-      const runtime = { userId: "", now: new Date(0) };
+      const runtime = { userId: "", now: new Date(0), timeZone };
       known = new Map(
         [...state.territories.values()].map((territory): [string, Test | null] => {
           const tree = criteriaTree(territory.rules[module]);

@@ -14,7 +14,7 @@ import { getNotificationService } from "../notifications";
 import type { RecordData } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { WriteObserverFailure } from "../records/write-observer";
-import { withOrg } from "../tenancy";
+import { setOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
 import { ApprovalService, type SystemRecords } from "./service";
@@ -624,6 +624,21 @@ describe("approval submission and decisions", () => {
     expect(await refusal(approver, taken)).toMatchObject({ message: taken.message });
     expect((await refusal(blind, taken)).messageKey).toBe("unseenFieldRefused");
     expect((await onlyRequest(s, blind)).id).toBe(id);
+  });
+
+  it("reads the days of its conditions in the organization's zone", async () => {
+    const s = await setup();
+    await setOrganizationTimeZone(s.admin, { timeZone: "America/New_York" });
+    await makeProcess(s, {
+      criteria: {
+        kind: "criteria",
+        criteria: { field: "Created_Time", comparator: "equal", value: "2026-10-01" },
+      },
+    });
+    // Still 1 October in New York, whatever zone the person who saves works in.
+    const late = { Created_Time: "2026-10-02T02:00:00.000Z" };
+    await s.write({ ...s.b, timeZone: "Asia/Tokyo", orgTimeZone: undefined }, s.deal("1", late));
+    await onlyRequest(s, s.c);
   });
 
   it("keeps a step with no approvers pending and never applies the on-approve update", async () => {

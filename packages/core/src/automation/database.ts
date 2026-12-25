@@ -21,10 +21,12 @@ const automationDb = (): Database =>
 
 /** The zone an organization counts its days in, whatever zone its members work in. */
 export function organizationZone(orgId: string): Promise<string> {
-  return automationTx(orgId, async (tx) => {
-    const { rows } = await tx.execute(sql`SELECT time_zone FROM organizations WHERE id = ${orgId}`);
-    return String(rows[0]?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
-  });
+  return automationTx(orgId, (tx) => zoneOf(tx, orgId));
+}
+/** The same within a transaction that is open already. */
+export async function zoneOf(tx: Transaction, orgId: string): Promise<string> {
+  const { rows } = await tx.execute(sql`SELECT time_zone FROM organizations WHERE id = ${orgId}`);
+  return String(rows[0]?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE);
 }
 
 /** How an organization counts its days, weeks and fiscal years, for assignment thresholds. */

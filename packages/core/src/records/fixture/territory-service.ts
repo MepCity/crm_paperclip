@@ -113,6 +113,8 @@ export class TerritoryService {
       }) => Promise<void>;
       /** Names of the groups a territory belongs to. */
       groupsWith?: (id: string) => Promise<readonly string[]>;
+      /** The zone the organization counts its days in. */
+      timeZone?: () => Promise<string>;
       now?: () => Date;
     } = {},
   ) {}
@@ -391,6 +393,7 @@ export class TerritoryService {
     running.add(orgId);
     try {
       const store = await this.open();
+      await this.followZone(store);
       for (;;) {
         const settings = activeTerritories(store);
         if (!settings) return;
@@ -405,6 +408,32 @@ export class TerritoryService {
     } finally {
       running.delete(orgId);
     }
+  }
+
+  /** The rules read days in the organization's zone; with another one they can fit other records. */
+  private async followZone(store: FixtureStore): Promise<void> {
+    if (!activeTerritories(store)) return;
+    const timeZone = await this.options.timeZone?.();
+    if (!timeZone || activeTerritories(store)?.timeZone === timeZone) return;
+    await this.unit(store, async () => {
+      const settings = activeTerritories(store);
+      if (!settings) return;
+      const ruled = [...store.territories.values()].some(({ rules }) =>
+        TERRITORY_RULE_MODULES.some((module) => rules[module]),
+      );
+      const revision = settings.rulesRevision + 1;
+      if (ruled)
+        store.territories = new Map(
+          [...store.territories].map(([id, item]) => [id, { ...item, changedAt: revision }]),
+        );
+      this.configure(store, {
+        ...settings,
+        timeZone,
+        ...(ruled
+          ? { rulesRevision: revision, leadsChangedAt: revision, dealsChangedAt: revision }
+          : {}),
+      });
+    });
   }
 
   /** In small commits with a pause after each: other people save and read in between. */

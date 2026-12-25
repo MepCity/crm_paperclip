@@ -213,6 +213,23 @@ describe("taking a transition", () => {
     expect((await stored(id)).Lead_Status).toBe("Pre-Qualified");
   });
 
+  it("reads the days of its criteria in the organization's zone, whoever asks", async () => {
+    // Still 30 November in New York, already 1 December in Tokyo.
+    time = new Date("2026-12-01T02:00:00.000Z");
+    const far = { ...as("rep"), timeZone: "Asia/Tokyo", orgTimeZone: "America/New_York" };
+    const criteria = {
+      rows: [{ field: "Created_Time", comparator: "equal", value: "2026-11-30" }],
+      pattern: "1",
+    } as never;
+    const before = { owners: [{ kind: "record_owner" as const }], criteria };
+    await start([testTransition("call", [""], "Contacted", { before })], { criteria });
+    const { id } = await system(far).create("Leads", {
+      ...{ Last_Name: "Kaya", Company: "Kaya Ltd", Owner: "rep" },
+    });
+    const status = await runner.status(far, "Leads", id);
+    expect(status?.transitions.map(({ name }) => name)).toEqual(["call"]);
+  });
+
   it("offers a transition only while its criteria are met", async () => {
     await start([
       testTransition("call", [""], "Contacted", {

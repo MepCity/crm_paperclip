@@ -3,6 +3,7 @@ import { currentChannels } from "../access/channel";
 import { getAccessSnapshot, keptRecords } from "../access/context";
 import { closedTeamModules } from "../access/evaluate";
 import { mayHearOf } from "../access/team-people";
+import { zoneOf } from "../automation/database";
 import { outgoingFields } from "../compliance/limits";
 import {
   ConflictError,
@@ -336,6 +337,9 @@ export class ApprovalService {
   ): Promise<void> {
     const processes = await this.processes.activeProcesses(tx, ctx.orgId);
     const actionIds = events.flatMap((event) => submissionId(event) ?? []);
+    // What a process holds for is the same whoever saves, so its days are the organization's.
+    const timeZone =
+      ctx.orgTimeZone ?? (processes.length ? await zoneOf(tx, ctx.orgId) : undefined);
     const handled = new Set(
       rowsOf(
         await tx.execute(
@@ -377,7 +381,7 @@ export class ApprovalService {
           !decided.includes(candidate.id) &&
           (candidate.trigger === "create_or_edit" ||
             (candidate.trigger === "create") === (event.kind === "create")) &&
-          matchesCondition(event.record.fields, candidate.criteria, ctx.timeZone),
+          matchesCondition(event.record.fields, candidate.criteria, timeZone),
       );
       if (process) open.set(key, await this.submit(tx, ctx, process, event));
     }
