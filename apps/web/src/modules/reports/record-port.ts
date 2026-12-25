@@ -337,6 +337,13 @@ async function executeSingleReport(
     [CURRENCY_FIELD]: record.fields[beside(path, CURRENCY_FIELD)] ?? null,
     [EXCHANGE_RATE_FIELD]: record.fields[beside(path, EXCHANGE_RATE_FIELD)] ?? null,
   });
+  /** Totals and number ranges compare money of any currency in the home currency. */
+  const inHomeCurrency = (record: RecordData, path: string) => {
+    const value = record.fields[path];
+    return moneyPaths.has(path) && typeof value === "number"
+      ? homeAmount(moneyOf(record, path), value)
+      : value;
+  };
   const keep = readyMade?.keep;
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
@@ -411,7 +418,7 @@ async function executeSingleReport(
     ? raw.map((record) => {
         const fields = { ...record.fields };
         for (const [path, category] of categoryPaths)
-          fields[path] = category.value(record.fields[category.source]);
+          fields[path] = category.value(inHomeCurrency(record, category.source));
         const derived = { ...record, fields };
         const row = identities?.get(record);
         if (row) identities?.set(derived, row);
@@ -450,12 +457,7 @@ async function executeSingleReport(
       const index = partIndexes.get(relation);
       return index === undefined ? null : (identities?.get(record)?.[index]?.id ?? null);
     },
-    amount: (record: RecordData, path: string) => {
-      const value = record.fields[path];
-      return moneyPaths.has(path) && typeof value === "number"
-        ? homeAmount(moneyOf(record, path), value)
-        : value;
-    },
+    amount: inHomeCurrency,
   };
   const computed = computeReport({
     ...common,

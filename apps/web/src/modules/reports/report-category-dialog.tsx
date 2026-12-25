@@ -85,7 +85,7 @@ function NumberCategories({
           </Menu>
         </MenuTrigger>
       </div>
-      <table className="mt-2 w-full min-w-[34rem] table-fixed text-left">
+      <table className="mt-2 w-full table-fixed sm:min-w-[34rem] text-left">
         <thead>
           <tr>
             <th scope="col" className="w-[30%]">

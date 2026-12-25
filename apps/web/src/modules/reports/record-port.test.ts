@@ -854,6 +854,34 @@ it("shows each amount in its own currency and adds them up in the home currency"
   ]);
   expect(result.totals).toEqual([550]);
   expect(result.currency).toBe("TRY");
+  // A number range reads the converted amount too: 10 dollars at 40 are 400.
+  const band: ReportCategory = {
+    id: randomUUID(),
+    name: "Band",
+    source: "Amount",
+    kind: "number",
+    ranges: [
+      { name: "Low", start: null, end: 75 },
+      { name: "High", start: 75, end: null },
+    ],
+    defaultName: "Other",
+    blankName: null,
+  };
+  const banded = await executeReport(
+    scoped,
+    {
+      ...base,
+      columns: ["Deal_Name", categoryPath(band)],
+      categories: [band],
+      sort: { field: "Deal_Name", direction: "asc" },
+    },
+    options,
+  );
+  expect(banded.rows.map(({ values }) => values)).toEqual([
+    ["Report test dollar", "1"],
+    ["Report test later dollar", "0"],
+    ["Report test lira", "1"],
+  ]);
   // The chart needs neither a column nor a summary of the amount for the same conversion.
   const { chart } = await executeReport(
     scoped,
