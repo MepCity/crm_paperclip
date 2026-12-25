@@ -3,7 +3,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { Menu, type MenuAction, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import {
+  Menu,
+  type MenuAction,
+  MenuItem,
+  MenuTrigger,
+  Submenu,
+  SubmenuTrigger,
+} from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface SelectionBarProps {
@@ -207,22 +214,48 @@ function BarMenu({ items }: { items: readonly MenuAction[] }) {
   return (
     <Menu
       width="actions"
-      items={items}
       onAction={(key) => items.find((item) => item.id === key && !item.laterModule)?.onAction()}
     >
-      {(item) => (
-        <MenuItem
-          id={item.id}
-          laterModule={item.laterModule}
-          appearance="measured"
-          isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
-          textValue={item.label}
-          className="h-(--size-list-selection-menu-row-height)"
-        >
-          <span className="min-w-0 flex-1" title={item.unavailableReason}>
-            {item.label}
-          </span>
-        </MenuItem>
+      {items.map((item) =>
+        item.submenu ? (
+          <SubmenuTrigger key={item.id}>
+            <MenuItem
+              id={item.id}
+              appearance="measured"
+              textValue={item.label}
+              className="h-(--size-list-selection-menu-row-height)"
+            >
+              <span className="min-w-0 flex-1">{item.label}</span>
+              <Icons.chevronRight aria-hidden className="h-3 w-3 shrink-0" />
+            </MenuItem>
+            <Submenu ariaLabel={item.label}>
+              {item.submenu.map((child) => (
+                <MenuItem
+                  key={child.id}
+                  id={child.id}
+                  appearance="measured"
+                  onAction={child.onAction}
+                >
+                  {child.label}
+                </MenuItem>
+              ))}
+            </Submenu>
+          </SubmenuTrigger>
+        ) : (
+          <MenuItem
+            key={item.id}
+            id={item.id}
+            laterModule={item.laterModule}
+            appearance="measured"
+            isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
+            textValue={item.label}
+            className="h-(--size-list-selection-menu-row-height)"
+          >
+            <span className="min-w-0 flex-1" title={item.unavailableReason}>
+              {item.label}
+            </span>
+          </MenuItem>
+        ),
       )}
     </Menu>
   );

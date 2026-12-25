@@ -229,6 +229,7 @@ export function RecordTable({
   const selected = new Set(selectedIds);
   const pageIds = records.map((record) => record.id);
   const allSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  const someSelected = !allSelected && pageIds.some((id) => selected.has(id));
 
   function changePage(checked: boolean) {
     const next = new Set(selectedIds);
@@ -286,6 +287,7 @@ export function RecordTable({
                     <SelectionBox
                       label={t("records.list.selectAllRows")}
                       isSelected={allSelected}
+                      isIndeterminate={someSelected}
                       onChange={changePage}
                     />
                   </div>
@@ -730,15 +732,24 @@ function selectionLabel(
 function SelectionBox({
   label,
   isSelected,
+  isIndeterminate = false,
   onChange,
 }: {
   label: string;
   isSelected: boolean;
+  /** Some rows are ticked, not all. */
+  isIndeterminate?: boolean;
   onChange: (isSelected: boolean) => void;
 }) {
   return (
     <div data-part="checkbox" className="w-fit">
-      <Checkbox hideLabel label={label} isSelected={isSelected} onChange={onChange} />
+      <Checkbox
+        hideLabel
+        label={label}
+        isSelected={isSelected}
+        isIndeterminate={isIndeterminate}
+        onChange={onChange}
+      />
     </div>
   );
 }

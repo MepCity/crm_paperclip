@@ -1,45 +1,98 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { enrollRecords, fetchCadences, fetchRecordCadences, unenrollRecord } from "./api";
 import { EnrollCadenceDialog } from "./enroll-cadence-dialog";
+import type { CadenceSummary, RecordCadenceEnrollmentItem } from "./types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("./api", () => ({
-  fetchCadences: vi.fn(async () => []),
-  enrollRecord: vi.fn(),
-  enrollRecords: vi.fn(),
-}));
+vi.mock("./api");
+vi.mock("@/lib/api/client/hooks", () => ({ useUserNames: () => ({ u1: "Synthetic Maker" }) }));
 
+const cadence = (id: string, name: string) =>
+  ({
+    id,
+    name,
+    module: "Leads",
+    createdAt: "2026-11-10T00:00:00Z",
+    createdBy: "u1",
+  }) as CadenceSummary;
+const run = (id: string, cadenceId: string, status: string) =>
+  ({ id, cadenceId, status }) as RecordCadenceEnrollmentItem;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(fetchCadences).mockResolvedValue([cadence("c1", "First"), cadence("c2", "Second")]);
+});
 afterEach(cleanup);
 
-function renderDialog(language: "en" | "tr", recordIds: string[]) {
-  return render(
+function show(mode: "enroll" | "unenroll", language: "en" | "tr" = "en") {
+  const onSuccess = vi.fn();
+  render(
     <LanguageProvider language={language}>
       <QueryClientProvider client={new QueryClient()}>
         <EnrollCadenceDialog
           isOpen
+          mode={mode}
           onOpenChange={() => {}}
           orgSlug="demo"
           module="Leads"
-          recordIds={recordIds}
+          recordIds={["a", "b"]}
+          onSuccess={onSuccess}
         />
       </QueryClientProvider>
     </LanguageProvider>,
   );
+  return onSuccess;
 }
 
-describe("EnrollCadenceDialog", () => {
-  it("keeps the English wording", async () => {
-    renderDialog("en", ["a"]);
-    expect(screen.getByText("Enroll 1 Lead into an active cadence.")).toBeDefined();
-    expect(await screen.findByText("No active cadences available for Leads.")).toBeDefined();
+it("lists the cadences, searches them and enrolls into the chosen one", async () => {
+  vi.mocked(enrollRecords).mockResolvedValue({ enrolled: [1, 2], skippedCount: 0 });
+  const onSuccess = show("enroll");
+  await screen.findByRole("radio", { name: "First" });
+  expect(screen.getAllByText("Synthetic Maker")).toHaveLength(2);
+  const enroll = screen.getByRole("button", { name: "Enroll" }) as HTMLButtonElement;
+  expect(enroll.disabled).toBe(true);
+  await userEvent.type(screen.getByRole("textbox", { name: "Search" }), "sec");
+  expect(screen.queryByRole("radio", { name: "First" })).toBeNull();
+  await userEvent.click(screen.getByRole("radio", { name: "Second" }));
+  await userEvent.click(enroll);
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ enrolledCount: 2 }));
+  expect(enrollRecords).toHaveBeenCalledWith("demo", "c2", {
+    recordModule: "Leads",
+    recordIds: ["a", "b"],
   });
+});
 
-  it("renders in Turkish", async () => {
-    renderDialog("tr", ["a", "b"]);
-    expect(screen.getByRole("heading", { name: "Cadence’e Kaydet" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "İptal" })).toBeDefined();
-  });
+it("takes only running records out of the chosen cadence", async () => {
+  vi.mocked(fetchRecordCadences).mockImplementation(async (_org, _module, id) =>
+    id === "a"
+      ? [run("r1", "c1", "active"), run("r2", "c2", "active")]
+      : [run("r3", "c1", "completed")],
+  );
+  const onSuccess = show("unenroll");
+  await userEvent.click(await screen.findByRole("radio", { name: "First" }));
+  await userEvent.click(screen.getByRole("button", { name: "Unenroll" }));
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ enrolledCount: 1 }));
+  expect(vi.mocked(unenrollRecord).mock.calls).toEqual([["demo", "r1"]]);
+});
+
+it("says so when no record is in the cadence", async () => {
+  vi.mocked(fetchRecordCadences).mockResolvedValue([]);
+  const onSuccess = show("unenroll");
+  await userEvent.click(await screen.findByRole("radio", { name: "First" }));
+  await userEvent.click(screen.getByRole("button", { name: "Unenroll" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("None of the selected records");
+  expect(onSuccess).not.toHaveBeenCalled();
+});
+
+it("renders in Turkish", async () => {
+  vi.mocked(fetchCadences).mockResolvedValue([]);
+  show("enroll", "tr");
+  expect(screen.getByRole("heading", { name: "Cadence’leri Seç" })).toBeDefined();
+  expect(await screen.findByText("Cadence bulunamadı.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Kaydet" })).toBeDefined();
 });

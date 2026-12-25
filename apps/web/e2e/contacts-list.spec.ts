@@ -176,7 +176,7 @@ test("Contacts later-module inventory stays inert and mass flows reuse selection
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   for (const [action, role, title] of [
     ["Change Owner", "dialog", "Change Owner"],
-    ["Delete", "alertdialog", "Delete Contact"],
+    ["Delete", "alertdialog", "Are you sure you want to delete the selected records?"],
   ] as const) {
     await list.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: action, exact: true }).click();

@@ -131,7 +131,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await user.click(within(table).getAllByRole("checkbox")[1] as HTMLElement);
     await user.click(await screen.findByRole("button", { name: "Toplu Güncelleştir" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Toplu Güncelleştir" }));
-    await user.click(dialog.getByText("Bir alan seçin"));
+    await user.click(dialog.getByText("Bir alan seç"));
     expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
   });
 

@@ -55,10 +55,12 @@ test.describe("Campaigns links in Contacts", () => {
     await table.getByRole("checkbox").nth(2).check({ force: true });
     await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Add to Campaigns" }).click();
+    await page.getByRole("menuitem", { name: "Existing", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add to Campaigns" });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("row").nth(1).click();
-    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await dialog.getByRole("textbox", { name: "Assign Campaign" }).fill("a");
+    await page.getByRole("option").first().click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toBeHidden();
     ignoreFailedResponses(pageErrors, [400]);
   });

@@ -137,6 +137,7 @@ test.each([
     />,
     { wrapper },
   );
+  await screen.findByRole("textbox", { name: /Subject/ });
   const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
   const subject = `Synthetic follow-up ${module}`;
@@ -164,7 +165,10 @@ test("Create Task takes the due date as DD.MM.YYYY like the record forms", async
     { wrapper },
   );
   const subject = "Synthetic dated follow-up";
-  await userEvent.type(screen.getByRole("textbox", { name: /Subject/ }), subject);
+  await userEvent.type(await screen.findByRole("textbox", { name: /Subject/ }), subject);
+  await userEvent.click(screen.getByRole("button", { name: "Add more details" }));
+  expect(screen.queryByRole("button", { name: "Add more details" })).toBeNull();
+  await userEvent.type(screen.getByRole("textbox", { name: /Description/ }), "Synthetic words");
   const due = screen.getByRole("textbox", { name: /Due Date/ }) as HTMLInputElement;
   expect(due.placeholder).toBe("DD.MM.YYYY");
   const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
@@ -181,5 +185,12 @@ test("Create Task takes the due date as DD.MM.YYYY like the record forms", async
     perPage: 10,
     filters: { field: "Subject", comparator: "equal", value: subject },
   });
-  expect(tasks.records.map((task) => task.fields.Due_Date)).toEqual(["2027-02-15"]);
+  expect(tasks.records.map(({ fields }) => fields)).toMatchObject([
+    {
+      Due_Date: "2027-02-15",
+      Description: "Synthetic words",
+      Status: "Not Started",
+      Priority: "High",
+    },
+  ]);
 });
