@@ -36,6 +36,7 @@ export default defineConfig({
           // Filter-panel flows in jsdom take about 10s per test on this shared
           // machine and were measured at 18s under load, so 15s failed verify.
           testTimeout: 45_000,
+          setupFiles: ["./apps/web/src/test/setup.ts"],
           alias: {
             "@": path.resolve(__dirname, "./apps/web/src"),
           },

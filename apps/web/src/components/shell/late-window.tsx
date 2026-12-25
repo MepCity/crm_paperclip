@@ -29,7 +29,11 @@ export function lateWindow<Props extends object>(
     );
     const opener = useRef<Element | null>(null);
     useEffect(() => {
-      if (ready) return;
+      // Fetched by another one, or early, between the first picture and here.
+      if (ready) {
+        setState("ready");
+        return;
+      }
       opener.current = document.activeElement;
       let shown = true;
       const show = (next: typeof state) => {

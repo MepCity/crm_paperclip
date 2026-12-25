@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, useLayoutEffect, useState } from "react";
 import { Dialog, Modal } from "react-aria-components";
+import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { lateWindow } from "./late-window";
@@ -88,4 +89,35 @@ it("keeps the page and its entries when the code cannot be fetched, and tries ag
   expect(screen.queryByRole("alertdialog")).toBeNull();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(choose));
+});
+
+it("opens when its code comes between the first picture and the wait for it", async () => {
+  let arrive: (window: ComponentType<Props>) => void = () => {};
+  const Window = lateWindow<Props>(
+    () =>
+      new Promise((resolve) => {
+        arrive = resolve;
+      }),
+    ({ onCancel }) => onCancel(),
+  );
+  Window.prepare();
+  function Arrival() {
+    useLayoutEffect(() => arrive(Picker), []);
+    return null;
+  }
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  // Without `act`, which would leave no moment between the two.
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+  root.render(
+    <>
+      <Window onCancel={() => {}} />
+      <Arrival />
+    </>,
+  );
+  try {
+    await vi.waitFor(() => expect(document.querySelector("input[aria-label=Find]")).not.toBeNull());
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
 });
