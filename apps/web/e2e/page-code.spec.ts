@@ -31,7 +31,7 @@ test("a click from a list or a record waits for no code", async ({ page }) => {
   await page.reload();
   await expect(cards).toBeVisible();
   await settled();
-  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await page.getByRole("link", { name: "Edit", exact: true }).first().click();
   await expect(form).toBeVisible();
   expect(asked, "from a record to its form").toEqual([]);
 
