@@ -121,7 +121,11 @@ function ShareForm({
         : [],
     ),
   );
-  const [notify, setNotify] = useState(true);
+  // One permission for everybody who is added now; the table changes it for each one later.
+  const [added, setAdded] = useState<Pick<ShareMember, "level" | "related">>({
+    level: "read_write_delete",
+    related: false,
+  });
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [revoking, setRevoking] = useState(false);
@@ -139,21 +143,21 @@ function ShareForm({
     share?.entries.find((entry) => entry.kind !== "everyone" && keyOf(entry) === keyOf(member));
   const isNew = (member: ShareMember) => !given(member);
 
+  const present = members.filter((member) => !isNew(member));
+
   function choose(keys: readonly string[]) {
-    const known = new Map(members.map((member) => [keyOf(member), member]));
-    setMembers(
-      keys.map((key) => {
-        const [kind, id] = [key.slice(0, key.indexOf(" ")), key.slice(key.indexOf(" ") + 1)];
-        return (
-          known.get(key) ?? {
-            kind: kind as ShareKind,
-            id,
-            level: "read_write_delete",
-            related: false,
-          }
-        );
-      }),
-    );
+    setMembers([
+      ...present,
+      ...keys.map((key) => ({
+        kind: key.slice(0, key.indexOf(" ")) as ShareKind,
+        id: key.slice(key.indexOf(" ") + 1),
+        ...added,
+      })),
+    ]);
+  }
+  function changeAdded(next: Partial<typeof added>) {
+    setAdded({ ...added, ...next });
+    setMembers(members.map((one) => (isNew(one) ? { ...one, ...next } : one)));
   }
   const change = (member: ShareMember, next: Partial<ShareMember>) =>
     setMembers(members.map((one) => (one === member ? { ...one, ...next } : one)));
@@ -179,11 +183,10 @@ function ShareForm({
     const input: RecordShareInput =
       type === "public" ? { type, revision, level } : { type, revision, members };
     return run(
-      () => saveSharing(orgSlug, module, recordId, input, notify),
+      () => saveSharing(orgSlug, module, recordId, input, true),
       t("recordTools.sharing.saved"),
     );
   };
-  const hasNew = type === "private" && members.some(isNew);
   return (
     <form
       className="space-y-5"
@@ -211,35 +214,56 @@ function ShareForm({
       />
       {type === "public" ? (
         <>
-          <p className="text-sm text-text-muted">{t("recordTools.sharing.publicHint")}</p>
           <Choice
             label={t("recordTools.sharing.access")}
             value={level}
             options={levels}
             onChange={setLevel}
           />
+          <p className="text-sm text-text-muted">{t("recordTools.sharing.publicHint")}</p>
         </>
       ) : (
         <>
-          <div className="space-y-1">
+          <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-end">
             <MultiSelect
               id="share-members"
               showLabel
               label={t("recordTools.sharing.addMember")}
               placeholder={t("audience.none")}
               options={SHARE_KINDS.flatMap((kind) =>
-                people[kind].map(({ id, name }) => ({
-                  id: keyOf({ kind, id }),
-                  label: name,
-                  group: t(`audience.${kind}`),
-                })),
+                people[kind].flatMap(({ id, name }) =>
+                  present.some((one) => one.kind === kind && one.id === id)
+                    ? []
+                    : [{ id: keyOf({ kind, id }), label: name, group: t(`audience.${kind}`) }],
+                ),
               )}
-              value={members.map(keyOf)}
+              value={members.filter(isNew).map(keyOf)}
               onChange={choose}
             />
-            <p className={`text-sm ${over ? "text-danger" : "text-text-muted"}`}>{limits}</p>
+            <Choice
+              hideLabel
+              label={t("recordTools.sharing.access")}
+              value={added.level}
+              options={levels}
+              onChange={(level) => changeAdded({ level })}
+            />
+            {over ? <p className="text-sm text-danger sm:col-span-2">{limits}</p> : null}
           </div>
-          {members.length > 0 && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              label={t("recordTools.sharing.related")}
+              isSelected={added.related}
+              onChange={(related) => changeAdded({ related })}
+            />
+            <Icons.info
+              role="img"
+              aria-label={t("recordTools.sharing.relatedHint")}
+              className="size-4 text-text-muted"
+            >
+              <title>{t("recordTools.sharing.relatedHint")}</title>
+            </Icons.info>
+          </div>
+          {present.length > 0 && (
             <div className="max-h-[45vh] overflow-auto">
               <table className="w-full text-left text-md">
                 <thead className="text-sm text-text-muted">
@@ -255,7 +279,7 @@ function ShareForm({
                   </tr>
                 </thead>
                 <tbody>
-                  {members.map((member) => {
+                  {present.map((member) => {
                     const name = nameOf(member.kind, member.id) ?? "";
                     const entry = given(member);
                     return (
@@ -306,14 +330,6 @@ function ShareForm({
               </table>
             </div>
           )}
-          <p className="text-sm text-text-muted">{t("recordTools.sharing.relatedHint")}</p>
-          {hasNew && (
-            <Checkbox
-              label={t("recordTools.sharing.notify")}
-              isSelected={notify}
-              onChange={setNotify}
-            />
-          )}
         </>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -334,7 +350,7 @@ function ShareForm({
           type="submit"
           isDisabled={busy || (type === "private" && (over || (!members.length && !share)))}
         >
-          {t(share ? "common.actions.save" : "records.chrome.shareRecord")}
+          {t(share ? "work.selectUser.done" : "records.chrome.shareRecord")}
         </Button>
       </div>
       <ConfirmDialog
