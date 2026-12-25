@@ -16,6 +16,7 @@ export {
   lookupTargetModules,
   MAX_SELECTED_RECORDS,
   RECORD_PAGE_SIZES,
+  SEARCH_RELEVANCE_SORT_FIELD,
   WHOLE_READ_PAGE_SIZE,
 } from "./contract";
 export type { CriteriaGroupOperator, CriteriaRow, PatternProblem } from "./criteria-pattern";

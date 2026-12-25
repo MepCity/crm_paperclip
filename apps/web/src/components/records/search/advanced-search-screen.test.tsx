@@ -1,8 +1,10 @@
 import type { ClientPermissions } from "@crm/core/access";
+import { SEARCH_RELEVANCE_SORT_FIELD } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { PermissionsProvider } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -199,12 +201,140 @@ describe("AdvancedSearchScreen", () => {
     );
   });
 
-  it("sorts by the time of the last change, the one order there is", async () => {
-    renderSearch();
-    await userEvent.click(screen.getByRole("button", { name: /Sort By/ }));
+  it("sorts by Modified Time by default and offers Relevance as the second option", async () => {
+    const user = userEvent.setup();
+    const service = createTestService();
+    const searchSpy = vi.spyOn(service, "search");
+    renderSearch(service, "Sample");
+
+    await waitFor(() =>
+      expect(searchSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sort: { field: "Modified_Time", order: "desc" },
+        }),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: /Sort By/ }));
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
       "Modified Time",
+      "Relevance",
     ]);
+
+    searchSpy.mockClear();
+    await user.click(screen.getByRole("option", { name: "Relevance" }));
+    await waitFor(() =>
+      expect(searchSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sort: { field: SEARCH_RELEVANCE_SORT_FIELD, order: "desc" },
+        }),
+      ),
+    );
+  });
+
+  it("renders Notes result card with title, plain-text excerpt, parent link, owner and modified time, and hides it when empty", async () => {
+    const user = userEvent.setup();
+    const fixture = createFixtureRecordService({ ...ctx, orgId: "org-notes-card" });
+    const contact = await fixture.create("Contacts", { Last_Name: "NoteParentContact" });
+    await fixture.create("Notes", {
+      Parent_Id: { module: "Contacts", id: contact.id },
+      Note_Title: "QuarterlyNoteNeedle",
+      Note_Content: "<p>Discuss <b>enterprise</b> pricing &amp; next steps.</p>",
+    });
+    const service = createClientRecordService(fixture, {
+      listUsers: async () => [
+        { userId: "user-1", name: "Keith Martin", email: "keith@example.com" },
+      ],
+    });
+
+    // When no notes match, the Notes card is not shown.
+    renderSearch(service, "Sample");
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "Leads search results" })).toBeTruthy();
+    });
+    expect(screen.queryByRole("region", { name: "Notes search results" })).toBeNull();
+
+    // Searching for the note shows the Notes card with all five columns.
+    const searchInput = screen.getByRole("textbox", { name: "Search records" });
+    await user.clear(searchInput);
+    await user.type(searchInput, "QuarterlyNoteNeedle{Enter}");
+
+    const notesCard = await screen.findByRole("region", { name: "Notes search results" });
+    expect(within(notesCard).getByTestId("module-count-Notes").textContent).toBe("1");
+    expect(within(notesCard).getByText("QuarterlyNoteNeedle")).toBeTruthy();
+    expect(within(notesCard).getByText("Discuss enterprise pricing & next steps.")).toBeTruthy();
+    const parentLink = within(notesCard).getByRole("link", { name: "NoteParentContact" });
+    expect(parentLink.getAttribute("href")).toBe(`/crm/${ctx.orgSlug}/tab/Contacts/${contact.id}`);
+    await waitFor(() => {
+      expect(within(notesCard).getByText("Keith Martin")).toBeTruthy();
+    });
+    // Modified Time column is populated (not empty dash).
+    const cells = within(notesCard).getAllByRole("cell");
+    expect(cells[4]?.textContent?.trim()).not.toBe("—");
+    expect(cells[4]?.textContent?.trim().length).toBeGreaterThan(4);
+  });
+
+  it("uses exact Turkish labels for Relevance and Notes on the search results screen", async () => {
+    const user = userEvent.setup();
+    const fixture = createFixtureRecordService({ ...ctx, orgId: "org-notes-tr" });
+    const lead = await fixture.create("Leads", {
+      Last_Name: "TurkishLead",
+      Company: "Test Corp",
+    });
+    await fixture.create("Notes", {
+      Parent_Id: { module: "Leads", id: lead.id },
+      Note_Title: "TürkçeNotArama",
+      Note_Content: "<p>Özet metin</p>",
+    });
+    const service = createClientRecordService(fixture, {
+      listUsers: async () => [
+        { userId: "user-1", name: "Keith Martin", email: "keith@example.com" },
+      ],
+    });
+
+    render(
+      <LanguageProvider language="tr">
+        <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+          <AdvancedSearchScreen initialQuery="TürkçeNotArama" />
+        </ApiProvider>
+      </LanguageProvider>,
+    );
+
+    const notesCard = await screen.findByRole("region", { name: "Notlar arama sonuçları" });
+    expect(within(notesCard).getByRole("columnheader", { name: "Not Başlığı" })).toBeTruthy();
+    expect(within(notesCard).getByRole("columnheader", { name: "Not İçeriği" })).toBeTruthy();
+    expect(within(notesCard).getByRole("columnheader", { name: "Üst Kayıt" })).toBeTruthy();
+    expect(within(notesCard).getByRole("columnheader", { name: "Not Sahibi" })).toBeTruthy();
+    expect(within(notesCard).getByRole("columnheader", { name: "Değiştirme Zamanı" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: /Sıralama Ölçütü/ }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Değiştirme Zamanı",
+      "İlgi",
+    ]);
+  });
+
+  it("hides Notes from filter panel and search requests when notes view permission is denied", async () => {
+    const service = createTestService();
+    const searchSpy = vi.spyOn(service, "search");
+    render(
+      <PermissionsProvider
+        permissions={
+          {
+            modules: { Contacts: { view: true } },
+            features: { notes: { view: false, create: false, edit: false, delete: false } },
+          } as unknown as ClientPermissions
+        }
+      >
+        <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+          <AdvancedSearchScreen initialQuery="Sample" />
+        </ApiProvider>
+      </PermissionsProvider>,
+    );
+    await waitFor(() => expect(searchSpy).toHaveBeenCalled());
+    expect(searchSpy.mock.calls[0]?.[0].modules).not.toContain("Notes");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.queryByRole("checkbox", { name: "Notes" })).toBeNull();
   });
 
   it("neither offers nor searches a module that is closed to the person", async () => {

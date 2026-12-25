@@ -1,4 +1,9 @@
-import type { FieldDataType, ModuleApiName, SortSpec } from "@crm/core/records";
+import {
+  type FieldDataType,
+  type ModuleApiName,
+  SEARCH_RELEVANCE_SORT_FIELD,
+  type SortSpec,
+} from "@crm/core/records";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import {
@@ -78,7 +83,13 @@ export function getDocumentedModuleFilterItems(
   }
 
   extraItems.sort((one, other) => placeOf(one.moduleApiName) - placeOf(other.moduleApiName));
-  return [...documented, ...extraItems];
+  const notesItem: DocumentedModuleFilterItem = {
+    id: "S-31.Notes",
+    moduleApiName: "Notes",
+    label: english.metadata.modules.Notes.plural,
+    isRegistered: true,
+  };
+  return [...documented, ...extraItems, notesItem];
 }
 
 export const DOCUMENTED_MODULE_FILTER_ITEMS: readonly DocumentedModuleFilterItem[] =
@@ -136,6 +147,11 @@ export const SORT_OPTIONS: readonly SortOptionItem[] = [
     id: "Modified_Time",
     ...keyed("recordUi.search.modifiedTime"),
     sort: { field: "Modified_Time", order: "desc" },
+  },
+  {
+    id: "Relevance",
+    ...keyed("recordUi.search.relevance"),
+    sort: { field: SEARCH_RELEVANCE_SORT_FIELD, order: "desc" },
   },
 ];
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ValidationError } from "@crm/core/errors";
+import { SEARCH_RELEVANCE_SORT_FIELD } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { beforeEach, describe, expect, it } from "vitest";
 import { encodeCriteria } from "./codec";
@@ -82,5 +83,32 @@ describe("discovery request validation", () => {
     expect(
       await operations.search.run(deps, { query: {}, body: { text: "no-match-marker" } }),
     ).toEqual({ status: 200, body: [] });
+  });
+  it("accepts relevance sort and Notes module on the search operation", async () => {
+    const contact = await deps.records.create("Contacts", { Last_Name: "RelWire" });
+    const other = await deps.records.create("Contacts", {
+      Last_Name: "Different",
+      Email: "relwire@example.test",
+    });
+    const note = await deps.records.create("Notes", {
+      Parent_Id: { module: "Contacts", id: contact.id },
+      Note_Title: "RelWire Title",
+      Note_Content: "<p>Important detail</p>",
+    });
+    const res = await operations.search.run(deps, {
+      query: {},
+      body: {
+        text: "relwire",
+        modules: ["Contacts", "Notes"],
+        sort: { field: SEARCH_RELEVANCE_SORT_FIELD, order: "desc" },
+      },
+    });
+    expect(res.status).toBe(200);
+    const groups = res.body as { module: string; records: { id: string }[] }[];
+    expect(groups.find((g) => g.module === "Contacts")?.records.map((r) => r.id)).toEqual([
+      contact.id,
+      other.id,
+    ]);
+    expect(groups.find((g) => g.module === "Notes")?.records.map((r) => r.id)).toEqual([note.id]);
   });
 });

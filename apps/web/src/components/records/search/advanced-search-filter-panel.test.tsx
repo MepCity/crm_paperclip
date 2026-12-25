@@ -1,6 +1,8 @@
+import type { ClientPermissions } from "@crm/core/access";
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PermissionsProvider } from "@/lib/access";
 import { render } from "@/test/render";
 import {
   AdvancedSearchFilterPanel,
@@ -363,5 +365,47 @@ describe("AdvancedSearchFilterPanel", () => {
     expect(getCheckbox("Accounts").checked).toBe(true);
     expect(getCheckbox("Owned By").checked).toBe(true);
     expect(getOperatorButton("Owned By")).toBeTruthy();
+  });
+
+  it("includes Notes in the module filter list, allows toggling it, and hides it without notes permission", async () => {
+    const user = userEvent.setup();
+    const { onApply } = renderPanel({ appliedModules: [] });
+
+    const notesCheckbox = getCheckbox("Notes");
+    expect(notesCheckbox.disabled).toBe(false);
+    expect(notesCheckbox.getAttribute("data-later-module")).toBeNull();
+    expect(notesCheckbox.checked).toBe(false);
+
+    await user.type(screen.getByRole("textbox", { name: "Search modules" }), "note");
+    expect(getCheckbox("Notes")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Leads" })).toBeNull();
+
+    await user.click(getCheckbox("Notes"));
+    await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modules: ["Notes"],
+      }),
+    );
+
+    cleanup();
+    render(
+      <PermissionsProvider
+        permissions={
+          {
+            modules: {},
+            features: { notes: { view: false, create: false, edit: false, delete: false } },
+          } as unknown as ClientPermissions
+        }
+      >
+        <AdvancedSearchFilterPanel
+          appliedModules={[]}
+          onApply={vi.fn()}
+          onClear={vi.fn()}
+          users={testUsers}
+        />
+      </PermissionsProvider>,
+    );
+    expect(screen.queryByRole("checkbox", { name: "Notes" })).toBeNull();
   });
 });
