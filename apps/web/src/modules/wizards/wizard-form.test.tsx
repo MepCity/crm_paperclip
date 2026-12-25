@@ -20,7 +20,7 @@ import { RecordFormScreen } from "@/components/records/form/record-form-screen";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { leadsScreenDefinition } from "@/modules/leads/definition";
-import type { WizardUse } from "@/server/wizards";
+import type { WizardUse } from "@/server/wizard-use";
 import { render } from "@/test/render";
 
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));

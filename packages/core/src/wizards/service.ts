@@ -125,6 +125,33 @@ const wizardOf = (row: Row): Wizard => ({
 const allows = (wizard: Pick<Wizard, "profiles">, profileId: string) =>
   !wizard.profiles.length || wizard.profiles.includes(profileId);
 
+/**
+ * The drafts of this person in one module. Beside the service, because a list asks this each time
+ * it opens and needs none of the forms the service works with.
+ */
+export async function wizardDrafts(
+  ctx: OrgContext,
+  module: string,
+  profileId: string,
+): Promise<WizardDraftRow[]> {
+  const { rows } = await withOrg(ctx, (tx) =>
+    tx.execute(sql`SELECT d.*, w.name, w.enabled, w.profiles, w.definition
+      FROM wizard_drafts d JOIN wizards w
+        ON w.organization_id = d.organization_id AND w.id = d.wizard_id
+      WHERE d.organization_id = ${ctx.orgId} AND d.user_id = ${ctx.userId}
+        AND w.module = ${module}
+      ORDER BY d.updated_at DESC, d.id`),
+  );
+  return rows.map((row) => ({
+    ...draftOf(row),
+    wizardName: String(row.name),
+    screenName:
+      (row.definition as WizardDefinition).screens.find(({ id }) => id === row.screen_id)?.name ??
+      null,
+    available: row.enabled === true && allows({ profiles: row.profiles as string[] }, profileId),
+  }));
+}
+
 /** Wizards of one organization: their setup, the drafts of each person, and saving with them. */
 export class WizardService {
   constructor(private readonly options: WizardServiceOptions) {}
@@ -444,23 +471,7 @@ export class WizardService {
   }
 
   async drafts(ctx: OrgContext, module: string): Promise<WizardDraftRow[]> {
-    const profileId = await this.options.profileId(ctx);
-    const { rows } = await withOrg(ctx, (tx) =>
-      tx.execute(sql`SELECT d.*, w.name, w.enabled, w.profiles, w.definition
-        FROM wizard_drafts d JOIN wizards w
-          ON w.organization_id = d.organization_id AND w.id = d.wizard_id
-        WHERE d.organization_id = ${ctx.orgId} AND d.user_id = ${ctx.userId}
-          AND w.module = ${module}
-        ORDER BY d.updated_at DESC, d.id`),
-    );
-    return rows.map((row) => ({
-      ...draftOf(row),
-      wizardName: String(row.name),
-      screenName:
-        (row.definition as WizardDefinition).screens.find(({ id }) => id === row.screen_id)?.name ??
-        null,
-      available: row.enabled === true && allows({ profiles: row.profiles as string[] }, profileId),
-    }));
+    return wizardDrafts(ctx, module, await this.options.profileId(ctx));
   }
 
   async draft(ctx: OrgContext, id: string): Promise<WizardDraft> {

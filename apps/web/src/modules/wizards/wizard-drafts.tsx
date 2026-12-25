@@ -19,7 +19,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleCreatePath, moduleRecordEditPath, withSearchParams } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import type { WizardDraftItem } from "@/server/wizards";
+import type { WizardDraftItem } from "@/server/wizard-drafts";
 import { deleteDraft } from "./use-wizard-api";
 
 /** The half-filled wizards of the person who looks, for one module. */
