@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,6 +13,7 @@ import {
 import { createConnection } from "../../packages/core/src/connections";
 import { syncMailbox } from "../../packages/core/src/mail/connectors/gmail/sync";
 import { createPostgresMailRepository } from "../../packages/core/src/mail/storage";
+import * as mcp from "../../packages/core/src/mcp";
 import { loadSecretBoxFromEnv } from "../../packages/core/src/secrets/secret-box";
 import { createTestOrganization } from "../../packages/core/src/testing";
 import { backupInstallation } from "./backup";
@@ -87,6 +88,25 @@ async function receiveMail() {
       WHERE organization_id = $1 AND id = 'file-out'`,
     [organizationId, blobId],
   );
+}
+
+let access: string;
+/** A client that a person let in through MCP, and a call of it that may come again. */
+async function connectClient() {
+  const REDIRECT = "https://client.example/cb";
+  const client = mcp.registerClient({ client_name: "Client", redirect_uris: [REDIRECT] });
+  if (!client) throw new Error("not registered");
+  const verifier = randomBytes(32).toString("base64url");
+  const code = await mcp.grantCode(first.ctx, {
+    ...{ server: "crm-data-insights", client, scopes: ["mcp:read"], redirectUri: REDIRECT },
+    challenge: createHash("sha256").update(verifier).digest("base64url"),
+  });
+  const tokens = await mcp.tradeCode({
+    ...{ code, verifier, clientId: client.id, redirectUri: REDIRECT, origin: "https://crm.test" },
+  });
+  if ("error" in tokens) throw new Error(tokens.error);
+  access = tokens.access;
+  await mcp.requestKeys(first.ctx, "repeated-call").note("content", "42");
 }
 
 /** A database name that does not exist yet and three folders beside it. */
@@ -294,6 +314,7 @@ beforeAll(async () => {
   } finally {
     await db.end();
   }
+  await connectClient();
   await mkdir(path.join(source.backups, first.ctx.orgId, ARCHIVE), { recursive: true });
   await writeFile(path.join(source.backups, first.ctx.orgId, ARCHIVE, "1.zip"), "archive");
   await query(
@@ -407,6 +428,16 @@ it("restores the frozen moment into an empty installation", async () => {
     "SELECT nextval('chat_change_seq') > (SELECT max(changed_seq) FROM chat_messages) AS free",
   );
   expect(next.rows[0].free).toBe(true);
+
+  // A connected client goes on after a restore; its token is stored as a hash alone.
+  const grants = await query(
+    target.url,
+    `SELECT g.user_id, (SELECT record_id FROM mcp_request_keys k
+        WHERE k.organization_id = g.organization_id) AS made
+      FROM mcp_grants g JOIN mcp_tokens t ON t.grant_id = g.id WHERE t.token_hash = $1`,
+    [createHash("sha256").update(access).digest("hex")],
+  );
+  expect(grants.rows).toEqual([{ user_id: first.ctx.userId, made: "42" }]);
 
   // Row level security works in the restored database, not only on paper.
   const app = new pg.Client({ connectionString: target.url });

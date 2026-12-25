@@ -19,6 +19,7 @@ import {
   saveServerAudience,
   tradeCode,
 } from "@crm/core/mcp";
+import { callLimit, MCP_LIMITS } from "@crm/core/mcp/limits";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { english, turkish } from "@/i18n/catalogs";
@@ -193,9 +194,37 @@ describe("the door of an MCP server", () => {
     expect(usage).toContain(`/mcp/${ctx.orgSlug}/${SERVER}/searchRecords`);
     expect(usage).not.toContain("Confidential");
   });
+
+  it("counts a call that the schema of its input refuses", async () => {
+    const failed = async () => {
+      const { rows } = await readApiUsage(ctx, 24);
+      return rows.find(({ route }) => route.endsWith("/getCustomViews"))?.failed ?? 0;
+    };
+    const before = await failed();
+    for (const input of [{ modul: "Leads" }, { module: 5 }])
+      expect(await call("getCustomViews", input).catch(() => "refused")).toBeDefined();
+    expect(await failed()).toBe(before + 2);
+  });
+
+  it("tells a client that calls without end when to go on", async () => {
+    const busy = await addAccessTestMember(ctx, {});
+    const token = await connect(busy.ctx);
+    for (let made = 0; made < MCP_LIMITS.calls; made++) callLimit(busy.ctx);
+    const refused = await send(token, list, at());
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await refused.json()).error.message).toMatch(/Wait \d+ seconds/);
+    expect((await send(admin, list, at())).status).toBe(200);
+  });
 });
 
 describe("the tools", () => {
+  it("tell which stages of a deal are open", async () => {
+    const { fields } = await call("getFields", { module: "Deals", fields: ["Stage"] });
+    expect(fields[0].options).toContainEqual({ value: "Qualification", category: "Open" });
+    expect(fields[0].options).toContainEqual({ value: "Closed Lost", category: "Closed Lost" });
+  });
+
   it("name the person, the day and the modules", async () => {
     const answer = await call("getModules");
     expect(answer.user.id).toBe(ctx.userId);

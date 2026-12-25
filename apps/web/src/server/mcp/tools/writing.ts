@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { getAccessSnapshot } from "@crm/core/access";
-import { type FieldErrors, ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
+import { ConflictError, ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
+import { RequestKeyTaken, requestKeys } from "@crm/core/mcp";
 import type { ModuleMetadata, RecordInput } from "@crm/core/records";
-import { readFixtureModuleProjection } from "@crm/core/records/fixture/metadata-projection";
+import type { OrgTransaction } from "@crm/db/tenancy";
 import { z } from "zod";
 import { type PermissionSpec, permissionAllows, resolveSpec } from "@/lib/access/route-permission";
 import { operationDeps } from "@/lib/api/operation-route";
@@ -11,7 +11,7 @@ import { encodeError, type WireErrorBody } from "@/lib/api/wire/errors";
 import { MAX_RECORDS_PER_REQUEST } from "@/lib/api/wire/limits";
 import type { Operation, OperationDeps } from "@/lib/api/wire/operations";
 import type { WireWriteResult } from "@/lib/api/wire/types";
-import { ANSWER_LIMIT, type ToolContext } from "../tool";
+import { ANSWER_LIMIT, messageOf, type ToolContext } from "../tool";
 import { formatOf, valuesInput, wireRecord } from "./value-formats";
 
 export const MAX_ROWS = MAX_RECORDS_PER_REQUEST;
@@ -69,39 +69,89 @@ export async function runOperation(
   return (await operation.run({ ...deps, records }, { params, query, body })).body;
 }
 
+/** Creations that run in this process, by key and content; a repeated call waits for the first. */
+const running = new Map<string, Promise<unknown>>();
+
 /**
  * Lets every record be stored once per request key. Its content belongs to the key, so a key that is
  * used again for something else stores that; equal records of one call are told apart by number.
  */
 export function storedOnce({ ctx }: ToolContext, requestKey: string) {
-  const startedAt = Date.now();
   const seen = new Map<string, number>();
   const repeated = new Set<string>();
   const change = (records: OperationDeps["records"]): OperationDeps["records"] => {
     const create: typeof records.create = async (module, input: RecordInput, options) => {
-      const content = JSON.stringify([
+      const values = JSON.stringify([
         module,
         Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1)),
       ]);
-      const number = (seen.get(content) ?? 0) + 1;
-      seen.set(content, number);
-      const key = createHash("sha256")
-        .update(JSON.stringify([ctx.userId, requestKey, content, number]))
-        .digest("hex");
-      const record = await records.create(module, input, {
-        ...options,
-        idempotencyKey: `mcp-${key}`,
-      });
-      const created = Date.parse(String(record.fields.Created_Time));
-      if (created < startedAt - 1_000) repeated.add(record.id);
-      return record;
+      const number = (seen.get(values) ?? 0) + 1;
+      seen.set(values, number);
+      const content = JSON.stringify([values, number]);
+      const known = async () => {
+        const id = await keys.find(content);
+        if (id === undefined) return undefined;
+        repeated.add(id);
+        return records.get(module, id).catch((error: unknown) => {
+          throw isAppError(error) && error.code === "not_found" ? madeAndGone(id) : error;
+        });
+      };
+      const make = async () => {
+        let noted: string | undefined;
+        const note = async (id: string, tx?: OrgTransaction) => {
+          await keys.note(content, id, tx);
+          noted = id;
+        };
+        try {
+          const record = await records.create(module, input, {
+            ...options,
+            alongside: (tx, id) => note(id, tx),
+          });
+          if (noted === undefined) await note(record.id);
+          return record;
+        } catch (error) {
+          if (error instanceof RequestKeyTaken) {
+            const first = await known();
+            if (first) return first;
+          }
+          // An approval that could not be asked for takes the record back after it was stored.
+          // Only a record that is not there: one that cannot be read now would be made twice.
+          const id = noted;
+          const gone = (failure: unknown) => isAppError(failure) && failure.code === "not_found";
+          if (id !== undefined && (await records.get(module, id).then(() => false, gone)))
+            await keys.forget(content);
+          throw error;
+        }
+      };
+      const turn = JSON.stringify([ctx.orgId, ctx.userId, requestKey, content]);
+      const before = running.get(turn);
+      if (before) {
+        beside = true;
+        await before.catch(() => undefined);
+      }
+      if (beside) keys = requestKeys(ctx, requestKey);
+      const work = known().then((record) => record ?? make());
+      running.set(turn, work);
+      try {
+        return await work;
+      } finally {
+        if (running.get(turn) === work) running.delete(turn);
+      }
     };
     return new Proxy(records, {
       get: (target, name) => (name === "create" ? create : Reflect.get(target, name, target)),
     });
   };
+  let keys = requestKeys(ctx, requestKey);
+  /** The same call runs at the same time, so what was read before says nothing about later rows. */
+  let beside = false;
   return { change, repeated };
 }
+
+const madeAndGone = (id: string) =>
+  new ConflictError(
+    `An earlier call with this request_key made this as ${id}, and it has been deleted since, or the person no longer sees it. It was not made again. restoreRecycleBinRecords brings it back; a new request_key makes a new one.`,
+  );
 
 export interface RowResult {
   /** Its place in the input, from 1. */
@@ -115,41 +165,11 @@ type Refusal = Pick<WireErrorBody, "code" | "message"> & {
   fields?: Record<string, readonly string[]>;
 };
 
-export const HIDDEN_FIELD =
-  "A field that the person may not see stands in the way. Tell them that somebody who manages the CRM has to help.";
-
-/** The fields a module has and this person does not see. */
-export async function hiddenFields(
-  { ctx }: ToolContext,
-  { apiName, fields }: Pick<ModuleMetadata, "apiName" | "fields">,
-): Promise<ReadonlySet<string>> {
-  const all = await readFixtureModuleProjection(ctx.orgId, apiName);
-  const seen = new Set(fields.map((field) => field.apiName));
-  return new Set(all.fields.flatMap((field) => (seen.has(field.apiName) ? [] : [field.apiName])));
-}
-
-/**
- * Errors by field without the names of hidden fields. The rules of an organization can ask for such
- * a field, and its name alone tells that it is there. A name the caller sent tells nothing new.
- */
-export function seenErrors(
-  errors: FieldErrors,
-  hidden: ReadonlySet<string>,
-  sent: Readonly<Record<string, unknown>> = {},
-): { fields: FieldErrors; concealed: boolean } {
-  const all = Object.entries(errors);
-  const seen = all.filter(
-    ([name]) => Object.hasOwn(sent, name) || !hidden.has(name.split("[")[0] ?? name),
-  );
-  return { fields: Object.fromEntries(seen), concealed: seen.length < all.length };
-}
-
 /** What was wrong with one record, by the names the model used. */
 export function refusalOf(
   { apiName, fields: known }: Pick<ModuleMetadata, "apiName" | "fields">,
   sent: Readonly<Record<string, unknown>>,
   { code, message, details }: WireErrorBody,
-  hidden: ReadonlySet<string> = new Set(),
 ): Refusal {
   if (code === "INTERNAL_ERROR")
     return { code, message: "Something went wrong. Read the record before you send it again." };
@@ -165,8 +185,7 @@ export function refusalOf(
         : {}),
     };
   }
-  const { fields, concealed } = seenErrors(details.fields ?? {}, hidden, sent);
-  const entries = Object.entries(fields).map(([name, texts]) => [
+  const entries = Object.entries(details.fields ?? {}).map(([name, texts]) => [
     name,
     texts.map((text) =>
       text === "Unknown field."
@@ -175,7 +194,7 @@ export function refusalOf(
     ),
   ]);
   return {
-    ...{ code, message: concealed ? HIDDEN_FIELD : message },
+    ...{ code, message: messageOf({ message }) },
     ...(entries.length ? { fields: Object.fromEntries(entries) } : {}),
   };
 }
@@ -263,13 +282,12 @@ export async function writeRows(
     done: (result: WireWriteResult["data"][number]) => Omit<RowResult, "row" | "id">;
   },
 ): Promise<RowResult[]> {
-  const hidden = await hiddenFields(tools, module);
   const refuse = (index: number, error: WireErrorBody): RowResult => ({
     row: index + 1,
     // What was sent as an id can be any text; more than an id has is not worth repeating.
     ...(typeof rows[index]?.id === "string" ? { id: rows[index].id.slice(0, ID_LENGTH) } : {}),
     status: "refused",
-    ...refusalOf(module, rows[index] ?? {}, error, hidden),
+    ...refusalOf(module, rows[index] ?? {}, error),
   });
   const results = new Map<number, RowResult>();
   const sent: { index: number; data: Record<string, unknown> }[] = [];

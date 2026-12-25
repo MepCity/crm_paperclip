@@ -364,6 +364,7 @@ import {
   thresholdOf,
 } from "./thresholds";
 import { assertUniqueOverrides, prepareUnique } from "./unique";
+import { concealingUnseen } from "./unseen-errors";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 import { changedKeys, indexedRows, openRows, settleRows, VersionedMap } from "./versioned-map";
 
@@ -6134,7 +6135,13 @@ export function createFixtureRecordService(
       const members = await membersFor(createOpts);
       const writer = await accessFor();
       assertTeamWrite(writer, module, "create", normalized);
-      writer?.assertWrite(module, normalized);
+      // A default is the organization's choice, also for a field that the person may not fill in.
+      writer?.assertWrite(
+        module,
+        Object.fromEntries(
+          Object.entries(normalized).filter(([name]) => Object.hasOwn(given, name)),
+        ),
+      );
       let replayed = false;
       const created = await observedAtomic(
         { module, mechanism: "create", ...submissionPayload(createOpts) },
@@ -6145,6 +6152,9 @@ export function createFixtureRecordService(
             const record = insertRecord(module, normalized, createOpts, undefined, members);
             if (!createOpts?.webformSubmission)
               assertLayoutRules(module, record, undefined, writer);
+            const alongside = createOpts?.alongside;
+            if (alongside && state.persistence && state.inUnit)
+              state.alsoInCommit((tx) => alongside(tx, record.id));
             return record;
           };
           if (!key) return insert();
@@ -6515,7 +6525,7 @@ export function createFixtureRecordService(
       );
     },
   };
-  const bound = schemaRecordService(ctx, service, schema);
+  const bound = concealingUnseen(schemaRecordService(ctx, service, schema), accessFor);
   return portalActor ? portalGuard(bound, portalActor) : bound;
 }
 

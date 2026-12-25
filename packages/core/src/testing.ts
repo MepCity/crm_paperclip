@@ -146,4 +146,5 @@ export async function markOrganizationAddressVerified(orgSlug: string, address: 
   );
 }
 
+export { resetAuthThrottleForTests } from "./auth/throttle";
 export { runDueJobs } from "./jobs/testing";

@@ -13,6 +13,7 @@ Related records: a dot follows a lookup, for example Account_Name.Industry, over
 Calculations: COUNT(*), COUNT, SUM, AVG, MIN, MAX, with AS for a name.
 Conditions: = != < <= > >=, IN (…), BETWEEN … AND …, LIKE '%text%', IS NULL, IS NOT NULL, AND, OR, brackets. Texts in single quotes, dates as '2026-01-31', date-times as '2026-01-31T09:00:00+03:00', lookups by the id of the record.
 Example: SELECT Stage, COUNT(*) AS deals, SUM(Amount) AS total FROM Deals WHERE Closing_Date BETWEEN '2026-01-01' AND '2026-12-31' GROUP BY Stage ORDER BY total DESC
+Amounts are in the currency of each record: with several, add Currency to SELECT and GROUP BY, never add them up.
 Without LIMIT it gives ${QUERY_LIMITS.defaultRows} rows; ${QUERY_LIMITS.rows} are the most. The query reads only.`,
   access: "read",
   input: z.strictObject({

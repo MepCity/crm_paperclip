@@ -51,22 +51,31 @@ export const restoreRecycleBinRecords = defineTool({
   name: "restoreRecycleBinRecords",
   title: "Restore from the recycle bin",
   description:
-    "Brings records back with what was deleted with them. Takes the id of each entry of getRecycleBinRecords, not its record_id. All come back or none.",
+    "Brings records back with what was deleted with them. Takes the ids of the deleted records, or of entries of getRecycleBinRecords. All come back or none.",
   access: "execute",
   effect: { destructive: false, idempotent: true },
   input: z.strictObject({ ids: idsInput }),
   async run({ ctx }, { ids }) {
     const bin = getRecycleBinService(ctx);
-    const entries = new Map(
-      (await bin.list({ perPage: ALL })).entries.map((entry) => [entry.id, entry]),
-    );
-    const missing = ids.filter((id) => !entries.has(id));
+    const all = (await bin.list({ perPage: ALL })).entries;
+    /** An entry by its own id, or by the id of its record, which is what other tools answer. */
+    const entryOf = (id: string) => {
+      const own = all.find((entry) => entry.id === id);
+      const [record, another] = own ? [own] : all.filter((entry) => entry.recordId === id);
+      return another ? undefined : record;
+    };
+    const entries = new Map(ids.map((id) => [id, entryOf(id)]));
+    const missing = ids.filter((id) => !entries.get(id));
     if (missing.length)
       throw new ValidationError(
-        { ids: missing.map((id) => `${id} is no entry of the recycle bin that the person sees.`) },
-        "Nothing was restored. Take the field id of getRecycleBinRecords, not record_id.",
+        {
+          ids: missing.map(
+            (id) => `${id} is not in the recycle bin, as far as the person sees it.`,
+          ),
+        },
+        "Nothing was restored. getRecycleBinRecords gives what is there.",
       );
-    await bin.restore([...new Set(ids)]);
+    await bin.restore([...new Set(ids.flatMap((id) => entries.get(id)?.id ?? []))]);
     return {
       done: ids.length,
       results: ids.map((id, index) => {

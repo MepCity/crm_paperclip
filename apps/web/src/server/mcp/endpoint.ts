@@ -14,14 +14,19 @@ import {
   openConnection,
   serverAudiences,
 } from "@crm/core/mcp";
+import { callLimit } from "@crm/core/mcp/limits";
 import { schemaGate } from "@crm/core/schema-gate";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { maintenanceResponse } from "@/server/maintenance";
 import { instructionsOf, toolsOf } from "./servers";
 import { answerText, changedText, type McpTool, refusalText, toolContext } from "./tool";
 
-/** Bytes of one request: a hundred records with some two thousand characters each. */
+/** Bytes of one request to a server that only reads. */
 export const REQUEST_LIMIT = 256 * 1024;
+/** Where records are changed: 100 rows with 10,000 characters each, as much as other addresses take. */
+export const CHANGE_LIMIT = 1024 * 1024;
+const requestLimit = (server: McpServerEntry) =>
+  toolsOf(server.name).some(({ access }) => access === "execute") ? CHANGE_LIMIT : REQUEST_LIMIT;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export const appOrigin = () => new URL(parseEnv(process.env).APP_URL).origin;
@@ -53,7 +58,7 @@ const challenge = (
 
 interface Call {
   method?: unknown;
-  params?: { name?: unknown };
+  params?: { name?: unknown; arguments?: unknown };
 }
 
 /**
@@ -77,11 +82,14 @@ export async function answerMcp(
     return refuse(401, "Sign in first.", {
       "WWW-Authenticate": challenge(asked, everyScope(server)),
     });
-  const body = await readBoundedBody(request, REQUEST_LIMIT);
+  const limit = requestLimit(server);
+  const body = await readBoundedBody(request, limit);
   if (body === null)
-    return refuse(413, `A request may have ${REQUEST_LIMIT} bytes at most.`, {
-      Connection: "close",
-    });
+    return refuse(
+      413,
+      `The request is larger than ${limit / 1024} KB; nothing was done. Send fewer records in one call, or shorter texts.`,
+      { Connection: "close" },
+    );
   try {
     const connection = await openConnection(request.headers, token, { orgSlug, server: name });
     if (!connection)
@@ -89,6 +97,11 @@ export async function answerMcp(
         "WWW-Authenticate": challenge(asked, everyScope(server), "invalid_token"),
       });
     const { ctx } = connection;
+    const wait = callLimit(ctx);
+    if (wait)
+      return refuse(429, `Too many calls. Wait ${wait} seconds, then go on more slowly.`, {
+        "Retry-After": String(wait),
+      });
     const [access, audiences] = await Promise.all([getAccessSnapshot(ctx), serverAudiences(ctx)]);
     const allowed = allowedScopes(access, server, audiences.get(name) ?? null);
     if (!allowed.length) throw notAllowed();
@@ -139,13 +152,32 @@ async function serve(
     const scope = MCP_SCOPES[access];
     return allowed.includes(scope) && connection.scopes.includes(scope);
   });
+  // The library answers these by itself, without the tool.
+  if (called && usable.includes(called) && !called.input.safeParse(params?.arguments ?? {}).success)
+    countCall(asked, connection.ctx, called, false);
   const handler = createMcpHandler(() => mcpServer(asked, connection, usable), {
-    maxRequestBodySize: REQUEST_LIMIT,
+    maxRequestBodySize: requestLimit(asked.server),
     onerror: (error) => console.warn("MCP request refused:", error.message.slice(0, 200)),
   });
   const response = await handler.fetch(request, { parsedBody });
   response.headers.set("Cache-Control", "no-store");
   return response;
+}
+
+/** Calls of tools count among those of the API (ADR 0035), with the module only when it is one. */
+function countCall(
+  { server, orgSlug }: { orgSlug: string; server: McpServerEntry },
+  ctx: Connection["ctx"],
+  tool: McpTool,
+  ok: boolean,
+  module?: string,
+): void {
+  countApiCall(ctx, {
+    method: "POST",
+    route: `/mcp/${orgSlug}/${server.name}/${tool.name}`,
+    ...(ok && module ? { module } : {}),
+    ok,
+  });
 }
 
 function mcpServer(
@@ -176,13 +208,7 @@ function mcpServer(
       async (input: Record<string, unknown>) => {
         const module = tool.module?.(input);
         const toText = tool.access === "execute" ? changedText : answerText;
-        const count = (ok: boolean) =>
-          countApiCall(ctx, {
-            method: "POST",
-            route: `/mcp/${orgSlug}/${server.name}/${tool.name}`,
-            ...(ok && module ? { module } : {}),
-            ok,
-          });
+        const count = (ok: boolean) => countCall({ server, orgSlug }, ctx, tool, ok, module);
         try {
           // The limits for programs and for somebody else's software hold together (ADR 0042).
           const text = await throughChannel("api", () =>

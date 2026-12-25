@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { mapTestFields } from "../customization/test-fields";
+import { addTestFields, fieldBase, mapTestFields } from "../customization/test-fields";
 import { ForbiddenError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import type { RecordWriteObserver } from "../records/write-observer";
@@ -714,6 +714,20 @@ describe("portal writes (ADR 0019a §4.3)", () => {
     const row = ok(await data.create(p, "Cases", { Subject: `No account ${env.tag}` })).data;
     expect(row.fields.Account_Name).toBeNull();
     expect(row.fields.Related_To).toMatchObject({ id: env.ids.c3 });
+  });
+
+  it("names no field to a visitor that the portal does not show", async () => {
+    const env = await seedOrg();
+    await addTestFields(env.ctx, "Cases", [
+      {
+        ...{ ...fieldBase, massUpdate: false, required: true, maxLength: 20 },
+        ...{ apiName: "Secret_Grade", label: "Secret", dataType: "text" },
+      },
+    ]);
+    const result = await data.create(env.principal(env.ids.c1), "Cases", { Subject: "Help" });
+    expect(result).toMatchObject({ ok: false, status: 422 });
+    expect(JSON.stringify(result)).toContain("required field that you may not see");
+    expect(JSON.stringify(result)).not.toContain("Secret");
   });
 
   it("rejects client relationship, read-only and unknown keys on Case create", async () => {

@@ -12,6 +12,7 @@ import type { Transaction } from "../tenancy/types";
 import { uuidInput } from "../tenancy/validation";
 import { MCP_SCOPES, type McpScope, mcpServerPath } from "./catalogue";
 import type { McpClient } from "./clients";
+import { connectionLimit } from "./limits";
 import { answersChallenge, newToken, organizationOf, sha256 } from "./secrets";
 
 /** Seconds. The code goes straight to the client; a refresh token counts from its last use. */
@@ -26,7 +27,10 @@ const USE_SECONDS = 30;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** An error of the token address in the words of OAuth. */
-export type TokenFault = { error: "invalid_grant" | "invalid_target" };
+export type TokenFault =
+  | { error: "invalid_grant" | "invalid_target" }
+  /** Seconds to wait before the next one. */
+  | { error: "temporarily_unavailable"; wait: number };
 export interface IssuedTokens {
   access: string;
   refresh: string;
@@ -104,6 +108,22 @@ async function sweep(tx: Transaction, orgId: string): Promise<void> {
       SELECT 1 FROM mcp_tokens t WHERE t.organization_id = g.organization_id AND t.grant_id = g.id)`);
 }
 
+/**
+ * Removes what opens nothing any more: expired codes and tokens, connections without one, and those
+ * that a new password or second factor ended. The automation runs it for every organization.
+ */
+export async function pruneConnections(orgId: string): Promise<void> {
+  await withOrg(systemOrgContext(orgId), async (tx) => {
+    await tx.execute(sql`
+      DELETE FROM mcp_grants g WHERE organization_id = ${orgId} AND (
+        EXISTS (SELECT 1 FROM users u
+          WHERE u.id = g.user_id AND u.connections_ended_at > g.created_at)
+        OR EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = g.user_id
+          AND a.password IS NOT NULL AND a.password_changed_at > g.created_at))`);
+    await sweep(tx, orgId);
+  });
+}
+
 /** What a person agreed to on the consent page, as a code for the client. */
 export async function grantCode(
   ctx: OrgContext,
@@ -163,6 +183,8 @@ async function trade(
   const system = systemOrgContext(orgId);
   const found = await withOrg(system, (tx) => readToken(tx, orgId, kind, token));
   if (!found) return { error: "invalid_grant" };
+  const wait = found.grant.clientId === input.clientId ? connectionLimit(found.grant.id) : 0;
+  if (wait) return { error: "temporarily_unavailable", wait };
   // Read before the lock is taken: the rules of an account look into other organizations.
   const over = await isOver(orgId, found.grant);
   const ctx = systemOrgContext(orgId, found.grant.userId);

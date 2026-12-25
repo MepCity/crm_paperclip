@@ -131,30 +131,29 @@ describe("the rows of a list", () => {
 });
 
 describe("some fields of all records", () => {
-  it("are the same as when every field is read, for every viewer", async () => {
+  it.each(VIEWERS)("are the same as when every field is read, for %s", async (viewer) => {
     const org = await listOrganization(orgId, createFixtureRecordService, { size: 40, seed: 3 });
+    const service = org.as(viewer);
     let compared = 0;
-    for (const viewer of VIEWERS)
-      for (const module of MODULES) {
-        const service = org.as(viewer);
-        // A team module does not exist for the others.
-        const metadata = await service.getModule(module).catch(() => undefined);
-        if (!metadata) continue;
-        compared++;
-        const fields = metadata.fields.map(({ apiName }) => apiName);
-        const whole = await service.readAll(module, { fields });
-        // Each field alone, and all that charts most often take together.
-        for (const names of [...fields.map((name) => [name]), fields.slice(0, 8)]) {
-          const rows = await org.as(viewer).readAll(module, { fields: names });
-          expect(rows, `${viewer} ${module} ${names}`).toEqual(
-            whole.map(({ id, fields }) => ({
-              id,
-              fields: Object.fromEntries(names.map((name) => [name, fields[name]])),
-            })),
-          );
-        }
+    for (const module of MODULES) {
+      // A team module does not exist for the others.
+      const metadata = await service.getModule(module).catch(() => undefined);
+      if (!metadata) continue;
+      compared++;
+      const fields = metadata.fields.map(({ apiName }) => apiName);
+      const whole = await service.readAll(module, { fields });
+      // Each field alone, and all that charts most often take together.
+      for (const names of [...fields.map((name) => [name]), fields.slice(0, 8)]) {
+        const rows = await org.as(viewer).readAll(module, { fields: names });
+        expect(rows, `${viewer} ${module} ${names}`).toEqual(
+          whole.map(({ id, fields }) => ({
+            id,
+            fields: Object.fromEntries(names.map((name) => [name, fields[name]])),
+          })),
+        );
       }
-    expect(compared).toBeGreaterThan((VIEWERS.length * MODULES.length) / 2);
+    }
+    expect(compared).toBeGreaterThan(MODULES.length / 2);
   });
 });
 

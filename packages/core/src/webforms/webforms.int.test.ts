@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   addTestFields,
   everyField,
+  fieldBase,
   mapTestFields,
   retireTestField,
 } from "../customization/test-fields";
@@ -999,6 +1000,41 @@ describe("webforms backend integration", () => {
     });
     await retireTestField(ctx, "Leads", "Memo");
     expect(await submit({ Memo: "late" })).toMatchObject({ outcome: "accepted" });
+  });
+
+  it("names no field to a visitor that the form does not hold", async () => {
+    const { ctx } = await createTestOrganization();
+    const service = createWebformService();
+    const form = await service.createForm(ctx, { name: "Narrow", module: "Leads" });
+    const field = (fieldApiName: string): WebformField => ({
+      ...{ fieldApiName, label: fieldApiName, required: true, hidden: false },
+    });
+    await service.updateDraft(ctx, form.id, { fields: [field("Last_Name"), field("Company")] });
+    const { publishedVersion } = await service.publish(ctx, form.id);
+    const { publicKey } = await service.regeneratePublicKey(ctx, form.id);
+    // Asked for since the form was published.
+    await addTestFields(ctx, "Leads", [
+      {
+        ...{ ...fieldBase, massUpdate: false, required: true, maxLength: 20 },
+        ...{ apiName: "Secret_Grade", label: "Secret", dataType: "text" },
+      },
+    ]);
+    const result = await submitWebform({
+      ...{ publicKey, origin: "https://example.com", ip: "192.168.1.20" },
+      data: {
+        _token: createRenderToken({
+          ...{ orgId: ctx.orgId, formId: form.id, versionId: publishedVersion?.id ?? "" },
+          issuedAt: Date.now() - 5000,
+        }),
+        ...{ _hp: "", Last_Name: "Visitor", Company: "Example" },
+      },
+    });
+    expect(result).toMatchObject({
+      outcome: "invalid",
+      issues: [{ code: "unseen", field: "form" }],
+    });
+    expect(Object.keys(result.errors ?? {})).toEqual(["form"]);
+    expect(JSON.stringify(result)).not.toContain("Secret");
   });
 
   it.each(["none", "all"] as const)(

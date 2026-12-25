@@ -24,6 +24,7 @@ import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/j
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { MACRO_RUN_JOB_KIND } from "@crm/core/macros";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
+import { pruneConnections, pruneRequestKeys } from "@crm/core/mcp";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { abm } from "@/lib/abm";
 import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
@@ -149,6 +150,8 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     if (deep) {
       await cleanDashboardTrash(ctx);
       await pruneJobs(orgId);
+      await pruneRequestKeys(orgId);
+      await pruneConnections(orgId);
     }
     return;
   }
@@ -191,7 +194,13 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     macros: () => macros.recover(orgId),
     incentives: () => incentives().follow(orgId),
     "web form tests": () => getAbTests().recover(orgId),
-    ...(deep ? { "deleted dashboards": () => cleanDashboardTrash(ctx) } : {}),
+    ...(deep
+      ? {
+          "deleted dashboards": () => cleanDashboardTrash(ctx),
+          "request keys": () => pruneRequestKeys(orgId),
+          "ended AI connections": () => pruneConnections(orgId),
+        }
+      : {}),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

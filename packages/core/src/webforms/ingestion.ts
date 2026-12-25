@@ -16,6 +16,7 @@ import type { JobQueue } from "../jobs/types";
 import type { ActorRef, FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { settleDependencies } from "../records/field-dependencies";
 import { createFixtureRecordService } from "../records/fixture";
+import { concealed } from "../records/fixture/unseen-errors";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { ChosenOwner } from "../records/thresholds";
@@ -290,7 +291,9 @@ export type SubmissionIssueCode =
   | "email"
   | "boolean"
   | "tooLong"
-  | "unexpected";
+  | "unexpected"
+  /** About no field of the form: the visitor can do nothing, and learns no name. */
+  | "unseen";
 
 export interface SubmissionIssue {
   code: SubmissionIssueCode;
@@ -1024,12 +1027,16 @@ async function ingest(
           clientHash,
           payload: null,
         });
-        const errs = (err as ValidationError).fieldErrors ?? {
-          form: [(err as Error).message || "Doğrulama başarısız."],
-        };
+        const { fieldErrors, message, reason } = concealed(err, (name) =>
+          allVersionFields.has(name),
+        ) as ValidationError;
+        if (fieldErrors && Object.keys(fieldErrors).length)
+          return { outcome: "invalid", errors: fieldErrors };
         return {
           outcome: "invalid",
-          errors: errs,
+          errors: { form: [message || "Doğrulama başarısız."] },
+          // A validation rule has words of its own.
+          ...(reason === "rule" ? {} : { issues: [{ code: "unseen", field: "form" }] }),
         };
       }
       if (

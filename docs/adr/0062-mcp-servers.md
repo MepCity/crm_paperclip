@@ -43,7 +43,7 @@ of the same form and is marked "guess" here; so far there is none.
 | `getNotes`, `createNotes`, `postAddTags`, `postRemoveTags` | notes and tags of records |
 
 The reference describes this server only in a sentence, so the choice is a guess that covers the sentence.
-Left out: files and pictures (a client has no upload), making tags (a setting here), changing or
+Left out: files and pictures (a client has no upload), changing or
 deleting a note (`updateRecords` and `deleteRecords` do it with the module Notes), merging, mass update,
 converting quotes and orders, and everything that sends an e-mail itself.
 
@@ -74,9 +74,11 @@ those of the API, and the person is the author. A rule may send an e-mail, as af
 | --- | --- |
 | Rows | One result per record in the order of the input. Creating, updating, upserting, notes and tags keep the good rows, as the API does; deleting and restoring do all or nothing, as the API does, and a refused delete says which record stood in the way |
 | All rows refused | The call is an error, so that a model does not take it for a success |
-| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden, and one that a rule asks for is not named |
+| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden. One that a rule asks for is not named: the record service takes its name out of the refusal for pages, REST API and tools alike, as portals, web forms and the approval of their submissions do, and says that a field stands in the way that the person may not see |
 | Values | Ids may stand alone for lookups and users. A text that an earlier answer cut off is refused, because writing it back would lose its end |
-| Repeating a call | `request_key` is required where something new is made. Person, key and content of a record give the idempotency key of the record service, so a repeated call finds what it stored; a key used again for other content hides nothing. A record that was deleted in between is made again. Keys are not cleaned up yet. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
+| Repeating a call | `request_key` is required where something new is made. Hashes of person, key and content of a record, each with the key in it, lead to a row in `mcp_request_keys`, which is written in the transaction that stores the record, so a repeated call finds what it stored; a key used again for other content hides nothing. A key holds for 24 hours (guess: clients repeat within minutes) and the automation removes older ones every ten minutes. One indexed read per call finds the rows, however many there are. A record that was deleted in between is not made again: its row is refused and names the record, the recycle bin and the way to make a new one. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
+| Tags | A name that the module does not know is refused with the names there are, because models misspell; with `create_missing` (guess) the tag is made, by the right that lets a person do it on a record's page |
+| Restoring | Takes the ids of the deleted records as well as those of the entries: a client that has just deleted something knows only the former |
 | Annotations | `effect` of a tool gives `destructiveHint` and `idempotentHint`; `readOnlyHint` follows from `access` |
 
 ## Tools of the settings
@@ -107,9 +109,32 @@ have to follow every change of the protocol. Its older single package would brin
 along. `@modelcontextprotocol/client` serves tests only.
 
 The library checks neither origin nor token. `apps/web/src/server/mcp/endpoint.ts` does, in this order:
-`Origin` (absent or our own), a token being there, size of the body (256 KB), token, membership and
-policies, right and access list, scope. Only then does a tool run. Lists of requests and subscriptions
+`Origin` (absent or our own), a token being there, size of the body, token, membership and
+policies, number of calls, right and access list, scope. Only then does a tool run. Lists of requests and subscriptions
 are refused: one would hide many calls behind one, the other would outlive a withdrawal.
+
+A request may have 256 KB, on a server that changes records 1 MB: 100 records with 10,000 characters each.
+The body is read before the token is looked up, so more would let strangers fill the memory; 1 MB is what
+other addresses of the application take. A larger one gets 413, which says to send fewer records.
+
+### How often a client may ask
+
+The throttle of the sign-in counts in the memory of each server process, here by the minute
+(`packages/core/src/mcp/limits.ts`). All numbers are guesses, far above what a client does by itself.
+
+| Request | In a minute |
+| --- | --- |
+| Registration | 30 per address |
+| Consent page | 60 per address |
+| Tokens and their withdrawal | 300 per address: an office may have one address for all of its people |
+| New tokens of a connection | 60, wherever its client asks from |
+| Requests with a token, tool calls among them | 600 per person and organization, all clients together |
+
+Who asks more often gets 429 with `Retry-After`. Without a trusted proxy (`TRUST_PROXY`) nobody knows
+the address, and the first three do not count, as at the sign-in: in a limit shared by everybody one
+stranger could keep all clients out. At most 100,000 counters are kept; then the oldest go. It never counts by
+client id: anybody could use up the limit of a client they know. A call that the input schema refuses
+never reaches the tool, but counts for this limit and among the calls of the API.
 
 ## Signing in
 
@@ -137,6 +162,10 @@ door as the pages (`assertEntry`: address, second factor, age of the password). 
   (`users.connections_ended_at`), like sessions;
 - after the days and the idle time of the session rules, counted from consent and last use (guess);
 - beyond the number of sessions: the newest clients stay (guess).
+
+The automation removes expired codes and tokens every ten minutes, with connections that have none left
+or that a password or second factor ended. A used refresh token stays until it runs out, because only
+then its return can be noticed.
 
 The page is at `/tab/mcp` and among the settings for developers, for whoever may use or manage the
 servers. A person sees and withdraws connections under personal settings, beside the account security.
