@@ -66,7 +66,7 @@ function SortMenu({
   const active = sort?.field === field ? sort.direction : null;
   return (
     <MenuTrigger>
-      <Button variant="icon" aria-label={label} className="ml-1 align-middle">
+      <Button variant="icon" aria-label={label} className="px-1">
         {active === "asc" ? (
           <Icons.columnSortAsc className="size-4" aria-hidden />
         ) : active === "desc" ? (
@@ -212,14 +212,18 @@ export function ReportTable({
                         : undefined
                     }
                   >
-                    {presenter.columnLabel(column)}
-                    {onSort && column.field && (
-                      <SortMenu
-                        name={presenter.columnLabel(column)}
-                        field={column.field.apiName}
-                        sort={sort ?? null}
-                        onSort={onSort}
-                      />
+                    {onSort && column.field ? (
+                      <span className="flex items-center justify-between gap-1">
+                        {presenter.columnLabel(column)}
+                        <SortMenu
+                          name={presenter.columnLabel(column)}
+                          field={column.field.apiName}
+                          sort={sort ?? null}
+                          onSort={onSort}
+                        />
+                      </span>
+                    ) : (
+                      presenter.columnLabel(column)
                     )}
                   </th>
                 ))}

@@ -108,8 +108,9 @@ export function ReportBuilder({
         </div>
         <div className="flex flex-wrap gap-3">
           {step === "run" && (
-            <Button variant="secondary" onPress={() => setDialog("filter")}>
-              <Icons.filter className="size-4" aria-hidden /> {t("reports.filter.title")}
+            <Button variant="secondary" className="gap-2" onPress={() => setDialog("filter")}>
+              <Icons.filter className="size-4" aria-hidden />
+              {t("reports.filter.title")}
             </Button>
           )}
           <Button variant="secondary" isDisabled={busy || isOpen} onPress={cancel}>

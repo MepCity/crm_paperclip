@@ -171,7 +171,8 @@
     "chooseFolder": "Select Folder",
     "createFolder": "+ Create Folder",
     "leaveTitle": "Discard changes?",
-    "leaveText": "Unsaved changes will be lost."
+    "leaveText": "Unsaved changes will be lost.",
+    "searchPrimary": "Search Primary Module"
   },
   "readyMade": {
     "sample-report-59": "Top 10 Templates by Click Rate",

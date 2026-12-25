@@ -150,6 +150,7 @@ export function ReportSaveDialog({
             selectedKey={`folder ${folder}`}
             searchLabel={t("modules.reports.searchFolder")}
             searchPlaceholder={t("modules.reports.searchFolder")}
+            listClassName="max-h-60 overflow-y-auto"
             panelTitle={t("reports.builder.chooseFolder")}
             onSelect={({ id }) => setFolder(id)}
           >

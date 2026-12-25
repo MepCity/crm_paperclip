@@ -9,7 +9,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Menu, MenuDivider, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Select, SelectItem } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -257,17 +258,27 @@ export function ReportsScreen({
             {t("modules.observedFlows.createReport")}
           </h2>
           <p className="leading-relaxed">{t("modules.reports.primaryDescription")}</p>
-          <Select
+          <SearchableSelect
             label={t("modules.observedFlows.selectPrimaryModule")}
-            placeholder={t("modules.reports.choosePrimaryModule")}
-            items={modules
+            valueText={
+              primaryModule
+                ? display.getModulePlural(primaryModule)
+                : t("modules.reports.choosePrimaryModule")
+            }
+            options={modules
               .filter((id) => moduleAllows(permissions, id, "view"))
-              .map((id) => ({ id }))}
-            value={primaryModule || null}
-            onChange={(key) => setPrimaryModule(String(key))}
+              .map((id) => ({ id, label: display.getModulePlural(id) }))}
+            optionKey={({ id }) => id}
+            optionText={({ label }) => label}
+            selectedKey={primaryModule || null}
+            searchLabel={t("reports.builder.searchPrimary")}
+            searchPlaceholder={t("reports.builder.searchPrimary")}
+            listClassName="max-h-60 overflow-y-auto"
+            panelTitle={t("modules.observedFlows.selectPrimaryModule")}
+            onSelect={({ id }) => setPrimaryModule(id)}
           >
-            {(item) => <SelectItem id={item.id}>{display.getModulePlural(item.id)}</SelectItem>}
-          </Select>
+            {({ id, label }) => <SelectItem id={id}>{label}</SelectItem>}
+          </SearchableSelect>
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onPress={closeCreate}>
               {t("modules.observedFlows.cancel")}

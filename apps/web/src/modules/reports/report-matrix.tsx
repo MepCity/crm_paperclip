@@ -114,7 +114,7 @@ export function MatrixTable({
                 key={`group ${level}`}
                 scope="rowgroup"
                 rowSpan={span}
-                className={`${cell} bg-surface py-3 align-top font-semibold`}
+                className={`${cell} bg-surface font-semibold ${span > 1 ? "align-top" : ""}`}
               >
                 {presenter.groupLabel(grouping, node)}
               </th>

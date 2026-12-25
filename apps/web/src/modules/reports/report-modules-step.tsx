@@ -98,7 +98,12 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
                 description: t(`reports.builder.${include}Text`, names),
               }))}
             />
-            <Button variant="secondary" size="compact" onPress={() => setAsking(null)}>
+            <Button
+              variant="secondary"
+              size="compact"
+              className="px-3"
+              onPress={() => setAsking(null)}
+            >
               {t("reports.builder.done")}
             </Button>
           </>
@@ -143,6 +148,7 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
           optionText={({ label }) => label}
           selectedKey={null}
           searchLabel={t("common.actions.search")}
+          listClassName="max-h-60 overflow-y-auto"
           panelTitle={title}
           onSelect={({ option, key }) =>
             void state.addRelation(option).then((added) => {

@@ -112,7 +112,7 @@ export function ReportRun({
       aria-busy={busy}
       className="min-w-0 space-y-3"
     >
-      <div className="flex min-h-9 flex-wrap items-center gap-4">
+      <div className="flex min-h-9 items-center gap-4">
         {!preview && result && (
           <p className="font-semibold">
             {t(result.relations.length ? "reports.rows" : "modules.definitionWrites.total", {
@@ -121,14 +121,14 @@ export function ReportRun({
           </p>
         )}
         {preview && result && (
-          <p className="text-text-muted">{t("reports.builder.previewLimited")}</p>
+          <p className="min-w-0 text-text-muted">{t("reports.builder.previewLimited")}</p>
         )}
         <p role="status" className="text-text-muted">
           {busy ? t("modules.reports.loadingDetail") : ""}
         </p>
         <div className="ml-auto">
           <PopoverTrigger>
-            <Button variant="ghost">
+            <Button variant="ghost" className="gap-1">
               {showParts} <Icons.chevronDown className="size-4" aria-hidden />
             </Button>
             <Popover title={showParts} hideTitle placement="bottom end">

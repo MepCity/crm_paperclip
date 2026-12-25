@@ -171,7 +171,8 @@
     "chooseFolder": "Dizin Seç",
     "createFolder": "+ Klasör Oluştur",
     "leaveTitle": "Değişiklikler atılsın mı?",
-    "leaveText": "Kaydedilmemiş değişiklikler kaybolacaktır."
+    "leaveText": "Kaydedilmemiş değişiklikler kaybolacaktır.",
+    "searchPrimary": "Birincil Modül Ara"
   },
   "readyMade": {
     "sample-report-59": "Tıklama Oranına Göre En İyi 10 Şablon",
