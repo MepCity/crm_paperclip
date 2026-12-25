@@ -15,7 +15,6 @@ import type {
   ModuleApiName,
   ModuleListSettings,
   ModuleMetadata,
-  ModuleReadProjection,
   ModuleRecordReference,
   ModuleViewsChange,
   RecordData,
@@ -34,7 +33,7 @@ import { useMemo } from "react";
 import { useNameTranslations, useUiLanguage } from "@/i18n/client-provider";
 import { withTranslatedModule } from "@/i18n/name-translations";
 import { readDefaultViewId } from "./default-view";
-import type { OrgMember, ViewSummary } from "./http-record-service";
+import type { ModuleSettings, OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
 import { useClientRecordService, useOrgSlug } from "./provider";
 import {
@@ -83,13 +82,13 @@ export function useModule(module: ModuleApiName, options?: { enabled?: boolean }
 export function useModuleProjection(module: ModuleApiName, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
-  const select = useTranslatedModule<ModuleReadProjection>();
-  return useQuery<ModuleReadProjection>({
+  const select = useTranslatedModule<ModuleSettings>();
+  return useQuery<ModuleSettings>({
     queryKey: apiKeys.moduleProjection(orgSlug, module),
     queryFn: () =>
       service.getModuleProjection
         ? service.getModuleProjection(module)
-        : (service.getModule(module) as unknown as Promise<ModuleReadProjection>),
+        : (service.getModule(module) as unknown as Promise<ModuleSettings>),
     select,
     enabled: options?.enabled ?? true,
   });
