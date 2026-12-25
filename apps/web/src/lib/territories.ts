@@ -6,6 +6,7 @@ import {
   listMemberRoles,
   listRoles,
 } from "@crm/core/access";
+import { organizationZone } from "@crm/core/automation";
 import { TerritoryService } from "@crm/core/records/territory-service";
 import { getCustomizationCoordinator } from "./customization";
 
@@ -23,4 +24,5 @@ export const territories = (
     },
     guard: (change) => assertTerritoriesWithin(ctx, change),
     groupsWith: (id) => groupsWithTerritory(ctx, id),
+    timeZone: () => organizationZone(ctx.orgId),
   });

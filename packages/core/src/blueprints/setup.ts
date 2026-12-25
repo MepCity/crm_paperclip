@@ -708,7 +708,7 @@ export class BlueprintSetup {
     const runtime = {
       userId: ctx.userId,
       now: this.now(),
-      ...(ctx.timeZone ? { timeZone: ctx.timeZone } : {}),
+      timeZone: ctx.orgTimeZone ?? ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
     };
     const labels = new Map(processStates(field).map((item) => [item.value, item.label]));
     const displayName = bundleOf(module)?.displayNameField ?? "id";

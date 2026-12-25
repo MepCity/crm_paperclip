@@ -193,6 +193,8 @@
     "foreignLineTax": "{tax} is not a tax of this product.",
     "requiredField": "This field is required.",
     "unseenFieldMissing": "A required field that you may not see is empty. Ask somebody who manages the CRM for help.",
+    "approvalUpdateRefused": "The field update of this process no longer fits the record ({fields}). Ask an administrator to correct the process.",
+    "approvalUpdateUnseen": "The field update of this process no longer fits the record. Ask an administrator to correct the process.",
     "unseenFieldRefused": "A field that you may not see does not allow this. Ask somebody who manages the CRM for help.",
     "taxLimit": "Keep at most {max} taxes.",
     "taxName": "Enter a name of at most {max} characters.",

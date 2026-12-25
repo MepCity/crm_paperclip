@@ -17,6 +17,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { actorName } from "@/i18n/access-names";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { builtInViewLabel } from "@/i18n/record-labels";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { saveBlob } from "@/lib/save-blob";
@@ -85,8 +86,15 @@ export function AuditLogScreen({
       : name;
   };
   /** A value shown from behind its mask is noted with the record and the names of the fields. */
-  const settingName = ({ area, module, targetName }: AuditEntry) => {
+  const settingName = ({ area, module, targetId, targetName }: AuditEntry) => {
     if (!targetName) return "—";
+    if (area === "list_views" && module)
+      return builtInViewLabel(
+        { id: targetId ?? "", name: targetName, systemDefined: true, isDefault: false },
+        module.replaceAll("_", " "),
+        moduleName(module, "plural"),
+        t,
+      );
     const at = targetName.lastIndexOf(" · ");
     if (area !== "field_masking" || !module || at < 0) return targetName;
     const fields = targetName.slice(at + 3).split(", ");

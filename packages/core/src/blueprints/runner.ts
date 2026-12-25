@@ -13,6 +13,7 @@ import {
   RecordLockedError,
   ValidationError,
 } from "../errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { coveringMasks, withMasks } from "../masking/access";
 import type {
   FieldDefinition,
@@ -192,7 +193,8 @@ export class BlueprintRunner {
     return {
       userId: ctx.userId,
       now: this.now(),
-      ...(ctx.timeZone ? { timeZone: ctx.timeZone } : {}),
+      // A record is in the same state for everybody, so the days are those of the organization.
+      timeZone: ctx.orgTimeZone ?? ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
     };
   }
 

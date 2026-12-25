@@ -129,6 +129,29 @@ describe("assignment by rule", () => {
     expect(JSON.stringify(after)).not.toContain("$territories");
   });
 
+  it("reads the days of a rule in the organization's zone, also once that changes", async () => {
+    let zone = "America/New_York";
+    const territories = new TerritoryService(ctx(), { timeZone: async () => zone });
+    await territories.start("scratch");
+    await territories.settled();
+    const first = { ...NO_RULES, Accounts: rule("Created_Time", "2026-10-01") };
+    const { id } = await territories.save(input("First day", { rules: first }));
+    // 1 October 22:00 in New York, 2 October 02:00 by UTC and 05:00 in Istanbul.
+    const late = await system({ now: () => new Date("2026-10-02T02:00:00.000Z") }).create(
+      "Accounts",
+      { Account_Name: "Late", ...owned },
+    );
+    expect(late.fields.Territories).toEqual([id]);
+    await territories.settled();
+    zone = "Europe/Istanbul";
+    await territories.settled();
+    expect((await territories.overview()).settings?.timeZone).toBe(zone);
+    expect(await inTerritories("Accounts", late.id)).toBeNull();
+    const { rulesRevision } = (await territories.overview()).settings ?? {};
+    await territories.settled();
+    expect((await territories.overview()).settings?.rulesRevision).toBe(rulesRevision);
+  });
+
   it("follows a created and an edited account, and its contacts and deals with it", async () => {
     const { north, south } = await setUp();
     const created = await account("Follow", "Financial Services");

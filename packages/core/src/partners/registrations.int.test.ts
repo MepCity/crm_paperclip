@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { cloneProfile, listProfiles, putFieldPermissions } from "../access";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { maskingSettings, saveMaskingSettings } from "../masking";
 import { NO_MASKING } from "../masking/model";
 import { NotificationService } from "../notifications";
@@ -204,6 +206,36 @@ describe("registered deals", () => {
     await expect(
       registrations.saveSettings(admin, { ...DEFAULT_REGISTRATION_SETTINGS, mapping }),
     ).rejects.toMatchObject({ fieldErrors: { "mapping.Accounts.Annual_Revenue": ["masked"] } });
+  });
+
+  it("names no hidden field to a reviewer whose approval is refused", async () => {
+    const { admin, registrations, register } = await setup();
+    await addTestFields(admin, "Deals", [
+      {
+        ...{ ...fieldBase, massUpdate: false, required: true, maxLength: 20 },
+        ...{ apiName: "Secret_Grade", label: "Secret", dataType: "text" },
+      },
+    ]);
+    const source = (await listProfiles(admin)).find(({ kind }) => kind === "administrator");
+    const profile = await cloneProfile(admin, { sourceProfileId: source?.id ?? "", name: "Deals" });
+    await putFieldPermissions(admin, {
+      ...{ profileId: profile.id, module: "Deals" },
+      fields: [{ field: "Secret_Grade", access: "hidden" }],
+    });
+    const { ctx: reviewer } = await addAccessTestMember(admin, { profile: profile.id });
+    await registrations.saveSettings(admin, {
+      ...DEFAULT_REGISTRATION_SETTINGS,
+      reviewers: [reviewer.userId],
+    });
+    const { id } = await register();
+    const seen = (await registrations.review(admin, id))?.seen ?? "";
+    const refusal = (who: OrgContext) =>
+      registrations.decide(who, id, { approve: true, accountId: null, comment: "", seen }).then(
+        () => ({}),
+        ({ fieldErrors, messageKey }) => ({ names: Object.keys(fieldErrors), messageKey }),
+      );
+    expect(await refusal(admin)).toMatchObject({ names: ["Secret_Grade"] });
+    expect(await refusal(reviewer)).toEqual({ names: [], messageKey: "unseenFieldMissing" });
   });
 
   it("follows the first of an approval and a rejection at once, and does nothing for the other", async () => {

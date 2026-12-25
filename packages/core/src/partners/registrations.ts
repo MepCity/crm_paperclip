@@ -16,9 +16,11 @@ import { NotificationService } from "../notifications";
 import { createFixtureContactReader } from "../portals/contacts";
 import { portalGroupOf } from "../portals/group";
 import { buildPortalMail, type PortalMailer } from "../portals/mail";
+import { createRecordAccessChecker, moduleViewAllowed } from "../records/access-policy";
 import type { FieldDefinition, RecordData, RecordInput } from "../records/contract";
 import { createFixtureRecordService, type FixtureRecordService } from "../records/fixture";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
+import { concealed } from "../records/fixture/unseen-errors";
 import {
   DEAL_REGISTRATIONS,
   linkedId,
@@ -379,12 +381,27 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
           ...mapped(registration.fields, mapping[target], fields[target]),
           Owner: owner,
         });
-        await writer.decideRegistration(id, {
-          seen: decision.seen,
-          comment,
-          account: decision.accountId ? { id: decision.accountId } : { create: make("Accounts") },
-          deal: make("Deals"),
-        });
+        await writer
+          .decideRegistration(id, {
+            seen: decision.seen,
+            comment,
+            account: decision.accountId ? { id: decision.accountId } : { create: make("Accounts") },
+            deal: make("Deals"),
+          })
+          .catch(async (error: unknown) => {
+            // The organization wrote, but the reviewer reads the refusal.
+            const snapshot = await getAccessSnapshot(ctx);
+            const access = createRecordAccessChecker(snapshot);
+            const unseen = (["Accounts", "Deals"] as const).flatMap((module) =>
+              fields[module]
+                .map(({ apiName }) => apiName)
+                .filter(
+                  (name) =>
+                    !moduleViewAllowed(snapshot, module) || access.absentFields(module).has(name),
+                ),
+            );
+            throw concealed(error, (name) => !unseen.includes(name));
+          });
       }
       try {
         await tellPartner(ctx, registration);

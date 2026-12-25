@@ -5,7 +5,12 @@ import { type Job, JobExecutionError, type JobHandler, type JobQueue, jobKey } f
 import { NotificationService } from "../notifications";
 import type { RecordData, RecordService } from "../records";
 import { APPOINTMENTS } from "../records/booking";
-import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
+import {
+  getOrganizationTimeZone,
+  organizationSystemContext,
+  systemOrgContext,
+  withOrg,
+} from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { ACTIVITY_REMINDER_JOB_KIND } from "./types";
 import { type PlannedReminder, planReminders } from "./values";
@@ -107,7 +112,7 @@ export async function deliverReminder(
   orgId: string,
   payload: Job["payload"],
 ): Promise<"delivered" | "superseded" | "already_delivered"> {
-  const ctx = systemOrgContext(orgId);
+  const ctx = await organizationSystemContext(orgId);
   const { moduleRef: module, recordId, slotRef: slot, dueRef } = payload;
   if (!module || !recordId || !slot || !dueRef) return "superseded";
   let record: RecordData;

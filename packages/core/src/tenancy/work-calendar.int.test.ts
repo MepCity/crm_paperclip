@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { addTestMember, createTestOrganization } from "../testing";
-import { requireOrgContext } from "./index";
+import { removeMember, requireOrgContext } from "./index";
 import {
   deleteHoliday,
   deleteHolidayList,
@@ -66,6 +66,21 @@ const SHIFT = {
   workEnd: "14:00",
   userIds: [] as string[],
 };
+
+it("takes somebody who is removed out of their shift at once", async () => {
+  const { ctx, org } = await createTestOrganization();
+  await saveBusinessHours(ctx, HOURS);
+  const [gone, stays] = [await addTestMember(ctx, "member"), await addTestMember(ctx, "member")];
+  const userIds = [gone.user.id, stays.user.id];
+  await saveShift(ctx, { ...SHIFT, userIds });
+  await saveShift(ctx, { ...SHIFT, name: "Late" });
+  await removeMember(ctx, { userId: gone.user.id });
+  const { shifts } = await getCompanyCalendar(org.id);
+  expect(shifts.map((shift) => [shift.name, shift.userIds])).toEqual([
+    ["Early", [stays.user.id]],
+    ["Late", []],
+  ]);
+});
 
 it("keeps holidays in named lists that all count", async () => {
   const { ctx } = await createTestOrganization();
