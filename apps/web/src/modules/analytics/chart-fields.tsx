@@ -21,11 +21,13 @@ const UNITS: readonly ReportDateUnit[] = ["day", "week", "month", "quarter", "ye
 
 export function FormRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid items-center gap-x-5 gap-y-2 sm:grid-cols-[11rem_1fr]">
+    <div className="grid items-center gap-x-5 gap-y-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
       <span aria-hidden className="text-text-muted sm:text-right">
         {label}
       </span>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-3 [&>select]:min-w-0 [&>select]:max-w-full">
+        {children}
+      </div>
     </div>
   );
 }

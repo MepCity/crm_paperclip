@@ -132,7 +132,10 @@ export function ReportTable({
       return (
         <span key={item.function} className="block whitespace-nowrap">
           <span className="font-normal text-text-muted">
-            {t(`reports.function.${item.function}`)}:{" "}
+            {item.function === "unique"
+              ? presenter.aggregateLabel(item)
+              : t(`reports.function.${item.function}`)}
+            :{" "}
           </span>
           {presenter.aggregateValue(item, values[index] ?? null) || EMPTY_FIELD_DISPLAY}
         </span>

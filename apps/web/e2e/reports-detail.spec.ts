@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -17,6 +17,69 @@ async function createRecord(
   expect(response.status(), `${module} ${JSON.stringify(body)}`).toBeLessThan(300);
   return body.data[0].details.id as string;
 }
+
+async function lengthenUnselectedOption(field: Locator) {
+  await field.evaluate((element) => {
+    if (!(element instanceof HTMLSelectElement)) throw new Error("Expected a native select.");
+    const option = Array.from(element.options).find(({ selected, value }) => !selected && value);
+    if (!option) throw new Error("Expected an unselected field.");
+    option.textContent = "A long custom field label ".repeat(20);
+  });
+}
+
+test("chart field selects fit beside or above the preview at each viewport width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-56`);
+  await page.getByRole("button", { name: "Create Chart" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Chart" });
+  await dialog.getByRole("combobox", { name: "Calculation" }).selectOption("unique");
+  const measure = dialog.getByRole("combobox", { name: "Field to calculate" });
+  const grouping = dialog.getByRole("combobox", { name: "Grouping", exact: true });
+  await measure.selectOption("Account_Name");
+  await grouping.selectOption("Created_Time");
+  const preview = dialog.getByRole("region", { name: "Chart preview" });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const field of [measure, grouping]) {
+      await lengthenUnselectedOption(field);
+      const [box, frame, chart] = await Promise.all([
+        field.boundingBox(),
+        dialog.boundingBox(),
+        preview.boundingBox(),
+      ]);
+      if (!box || !frame || !chart) throw new Error("The chart dialog is missing.");
+      expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
+      if (width === 1440) expect(box.x + box.width).toBeLessThanOrEqual(chart.x);
+      else expect(box.y + box.height).toBeLessThanOrEqual(chart.y);
+    }
+  }
+});
+
+test("a long field option leaves the filter's remove control on the same line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-56/edit`);
+  await page.getByRole("tab", { name: "Filters" }).click();
+  await page.getByRole("button", { name: "Edit Filters" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add Filter" });
+  const field = dialog.getByRole("combobox", { name: "Field 1" });
+  await field.selectOption("Account_Name");
+  await lengthenUnselectedOption(field);
+  const [select, remove] = await Promise.all([
+    field.boundingBox(),
+    dialog.getByRole("button", { name: "Remove condition 1" }).boundingBox(),
+  ]);
+  if (!select || !remove) throw new Error("The filter row is missing.");
+  expect(remove.x).toBeGreaterThanOrEqual(select.x + select.width);
+  expect(Math.abs(remove.y + remove.height / 2 - select.y - select.height / 2)).toBeLessThan(2);
+});
 
 test("Report detail: metrics without data are named, every control works, back", async ({
   page,

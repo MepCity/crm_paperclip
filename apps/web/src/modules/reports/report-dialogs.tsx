@@ -43,7 +43,7 @@ export function ReportConditionsDialog({
       <label className="block space-y-1">
         <span className="block font-semibold">{t("reports.builder.quickViewFilter")}</span>
         <select
-          className={controlClass}
+          className={`${controlClass} max-w-full`}
           value={viewId}
           onChange={(event) => setViewId(event.target.value)}
         >
@@ -60,7 +60,7 @@ export function ReportConditionsDialog({
         <h3 className="font-semibold">{t("reports.builder.advancedFilter")}</h3>
         <p className="text-text-muted">{t("reports.builder.advancedFilterHint")}</p>
       </div>
-      <div className="min-h-0 overflow-y-auto">
+      <div className="min-h-0 overflow-y-auto [&_fieldset>select:first-of-type]:min-w-0 [&_fieldset>select:first-of-type]:max-w-full [&_fieldset>select:first-of-type]:flex-[1_1_10rem]">
         {draft ? (
           <CriteriaEditor
             module={state.module}

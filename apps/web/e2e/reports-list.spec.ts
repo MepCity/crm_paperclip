@@ -130,6 +130,7 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
 
   const report = page.getByRole("region", { name: "Report detail" });
   await expect(report.getByRole("heading", { name: "Pipeline" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("heading", { name: "Pipeline" })).toBeVisible();
   await page.reload();
   await expect(report.getByText("Grand Total (250)")).toBeVisible();
   // The counts of the first level add up to all records.
