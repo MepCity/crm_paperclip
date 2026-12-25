@@ -205,6 +205,7 @@
       "none": "Cadence bulunamadı.",
       "enrolled": "Kayıtlar Cadence’e kaydedildi",
       "unenrolled": "Kayıtların Cadence kaydı iptal edildi",
+      "alreadyEnrolled": "Seçilen kayıtlar bu Cadence’e zaten kayıtlı.",
       "notEnrolled": "Seçilen kayıtların hiçbiri bu Cadence’e kayıtlı değil."
     }
   },
