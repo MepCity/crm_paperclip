@@ -10,7 +10,7 @@
    titles; `registry.test.ts` compares the two. The registry brings the code of every
    list, form and record page, so whatever stands on every page (the shell, fields,
    pickers) asks `directory.ts`; `shell-code.test.ts` fails when the shell reaches the
-   registry again. Windows that few people open are loaded when they open.
+   registry again. Windows that few people open come through `lateWindow` when they open.
    `tab` controls page URLs; `apiName` controls service requests and list context.
 3. Use the shared list, detail and form clients. Route server components validate
    the tab, check organization access and send only serializable route arguments
