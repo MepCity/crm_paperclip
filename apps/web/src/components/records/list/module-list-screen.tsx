@@ -117,6 +117,7 @@ import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
 import "./module-list-page.css";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import {
   useChangeModuleViews,
   useChangeViewState,
@@ -1311,6 +1312,8 @@ function ModuleListScreenLoaded({
         moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false),
     convert: flags ? flags.convert : true,
     createTask: permissions?.modules.Tasks?.create ?? true,
+    // Membership is written with the right to create in Campaigns.
+    addToCampaigns: moduleAllows(permissions, "Campaigns", "create"),
   };
   const toolbarActionAllowed = (id: string) =>
     (id !== "export" || allow.export) &&
@@ -1491,7 +1494,8 @@ function ModuleListScreenLoaded({
           },
         ],
       },
-    isPerson && {
+    isPerson &&
+      allow.addToCampaigns && {
       id: "add-to-campaigns",
       label: t("records.chrome.addCampaigns"),
       onAction: () => {},
