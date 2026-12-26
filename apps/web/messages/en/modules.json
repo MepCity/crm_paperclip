@@ -463,6 +463,7 @@
   "reports": {
     "reports": "Reports",
     "searchAll": "Search All Reports",
+    "searchIn": "Search {name}",
     "createReport": "Create Report",
     "loading": "Loading reports…",
     "error": "Reports could not be loaded.",
@@ -688,7 +689,7 @@
       "title": "Title",
       "from": "From",
       "to": "To",
-      "callStartTime": "Call Start time",
+      "callStartTime": "Call Start Time",
       "stage": "Stage",
       "deals": "Deals",
       "amount": "Amount"

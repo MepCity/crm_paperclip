@@ -57,6 +57,7 @@ test("report list: columns, search, categories, folders and favourites", async (
   await dialog.getByRole("textbox", { name: "Search Folder" }).fill("meeting");
   await dialog.getByRole("option", { name: "Meeting Reports", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Search Meeting Reports" })).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(7);
 
   await page

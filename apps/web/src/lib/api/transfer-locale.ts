@@ -108,6 +108,8 @@ const formerLabels: Readonly<Record<string, string>> = {
   "Assistant Phone": "Asistanın Telefonu",
   "Asst Phone": "Asistanın Telefonu",
   "Call Agenda": "Arama Gündemi",
+  "Call Start Time": "Arama Saati",
+  "Call Type": "Arama Tipi",
   Carrier: "Taşıyıcı",
   "Closed Time": "Kapanma Zamanı",
   "Connected To": "Bağlı Olduğu",

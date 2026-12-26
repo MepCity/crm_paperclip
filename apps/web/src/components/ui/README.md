@@ -154,7 +154,7 @@ what the "no colour constants" rule forbids.
 | `--color-rail-surface-raised` | `#374d7f` | app-shell.md › Colour summary › "`#374D7F` › Open teamspace overflow trigger" | from spec |
 | `--color-rail-border` | `#505d81` | app-shell.md › Colour summary › "`#505D81` › Rail divider and local Search border" | from spec |
 | `--color-rail-text` | `#c2cbde` | app-shell.md › Colour summary › "`#C2CBDE` › Rail labels and chevrons, approx."; also Rail/group heading › "`#C2CBDE` approx." | from spec |
-| `--color-rail-danger` | `#ffa3a3` | Small calendar on the rail › weekend days | ours: readable red on `--color-rail-surface` |
+| `--color-rail-danger` | `#ffb0b0` | Small calendar on the rail › weekend days | ours: readable red on `--color-rail-surface` |
 | `--color-rail-icon` | `#7d8aa7` | app-shell.md › Colour summary › "`#7D8AA7` › Unselected nested-link icon" | from spec |
 | `--color-rail-placeholder` | `#7a859b` | app-shell.md › Colour summary › "`#7A859B` › Local Search placeholder, approx." | from spec |
 | `--color-rail-scrollbar` | `#aaaaaa` | app-shell.md › Colour summary › "`#AAAAAA` › Visible rail scrollbar thumb in Leads" | from spec |

@@ -221,15 +221,30 @@ describe("report list", () => {
     expect(listed()).toEqual(["Key Accounts"]);
     await user.clear(screen.getByRole("textbox", { name: "Search All Reports" }));
     await choose(user, "All Reports", "My Reports");
+    expect(screen.getByRole("textbox", { name: "Search My Reports" })).toBeTruthy();
     expect(listed()).toEqual(["Mine"]);
     await choose(user, "My Reports", "Shared Reports");
+    expect(screen.getByRole("textbox", { name: "Search Shared Reports" })).toBeTruthy();
     expect(listed()).toEqual(["Theirs"]);
     await choose(user, "Shared Reports", "Team");
+    expect(screen.getByRole("textbox", { name: "Search Team" })).toBeTruthy();
     expect(listed()).toEqual(["Mine"]);
     await choose(user, "Team", "Meeting Reports");
+    expect(screen.getByRole("textbox", { name: "Search Meeting Reports" })).toBeTruthy();
     expect(listed()).toHaveLength(6);
     await choose(user, "Meeting Reports", "Scheduled Reports");
+    expect(screen.getByRole("textbox", { name: "Search Scheduled Reports" })).toBeTruthy();
     expect(listed()).toEqual([]);
+
+    const trUser = await openList("tr");
+    expect(screen.getByRole("textbox", { name: "Tüm Raporlar ara" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Tüm Raporlar ara")).toBeTruthy();
+    await choose(trUser, "Tüm Raporlar", "Raporlarım");
+    expect(screen.getByPlaceholderText("Raporlarım ara")).toBeTruthy();
+    await choose(trUser, "Raporlarım", "Toplantı Raporları");
+    expect(screen.getByPlaceholderText("Toplantı Raporları ara")).toBeTruthy();
+    await choose(trUser, "Toplantı Raporları", "Team");
+    expect(screen.getByPlaceholderText("Team ara")).toBeTruthy();
   });
 
   it("keeps the ready-made folders in their order, and lets each person hide and move them", async () => {

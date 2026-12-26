@@ -46,7 +46,8 @@ test("opens the Turkish entry menu before a schedule dialog and cancels without 
       "Arama Bilinmiyor ile zamanlandı",
     ),
   );
-  expect(screen.getByRole("button", { name: "Arama Tipi" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Arama türü" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("textbox", { name: "Arama Başlangıç Zamanı tarih" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "İptal" }));
   expect(screen.queryByRole("dialog", { name: "Çağrı zamanla" })).toBeNull();
   expect(create).not.toHaveBeenCalled();
