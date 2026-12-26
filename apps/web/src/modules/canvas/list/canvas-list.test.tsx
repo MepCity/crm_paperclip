@@ -80,6 +80,7 @@ it.each(["custom", "tile", "table"] as const)(
 function switcher(over: Partial<ListCanvas>) {
   const canvas: ListCanvas = {
     designs: [design("tile")],
+    print: false,
     loading: false,
     active: null,
     pending: false,
