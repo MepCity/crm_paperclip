@@ -32,6 +32,19 @@ describe("transfer locale", () => {
     expect(tr.fieldAliases("Products", price)).toContain("Birim Fiyat");
     const starts = field("Sales_Start_Date", "Sales Start Date");
     expect(tr.fieldAliases("Products", starts)).toContain("Satış Başlangıç Tarihi");
+    const callType = field("Call_Type", "Call Type");
+    expect(tr.fieldLabel("Calls", callType)).toBe("Arama türü");
+    expect(tr.fieldAliases("Calls", callType)).toContain("Arama Tipi");
+    const callStart = field("Call_Start_Time", "Call Start Time");
+    expect(tr.fieldLabel("Calls", callStart)).toBe("Arama Başlangıç Zamanı");
+    expect(tr.fieldAliases("Calls", callStart)).toContain("Arama Saati");
+    const en = createTransferLocale("en");
+    expect(en.fieldLabel("Calls", callType)).toBe("Call Type");
+    expect(en.fieldLabel("Calls", callStart)).toBe("Call Start Time");
+    expect(en.fieldAliases("Calls", callType)).toContain("Arama Tipi");
+    expect(en.fieldAliases("Calls", callType)).toContain("Arama türü");
+    expect(en.fieldAliases("Calls", callStart)).toContain("Arama Saati");
+    expect(en.fieldAliases("Calls", callStart)).toContain("Arama Başlangıç Zamanı");
   });
   it("still understands every address and picture name of files exported before", () => {
     const tr = createTransferLocale("tr");

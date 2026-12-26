@@ -41,6 +41,7 @@ import { ManageFoldersPanel, useReportFolders } from "./report-folders";
 import { folderOfName, reportDescription, reportPath, reportTitle } from "./report-paths";
 import {
   folderKey,
+  REPORT_CATEGORIES,
   type ReportChoice,
   ReportsCategorySelector,
   reportsOf,
@@ -101,6 +102,17 @@ export function ReportsScreen({
       .sort((a, b) => placeOf(a.key) - placeOf(b.key) || compareText(a.label, b.label));
   }, [reports, t]);
   const layout = useReportFolders(folders);
+  const currentLabel =
+    "category" in choice
+      ? t(
+          REPORT_CATEGORIES.find(({ id }) => id === choice.category)?.labelKey ??
+            "modules.reports.allReports",
+        )
+      : (folders.find(({ key }) => key === choice.folder)?.label ??
+        (choice.folder.startsWith("own:")
+          ? choice.folder.slice(4)
+          : t("modules.reports.allReports")));
+  const searchLabel = t("modules.reports.searchIn", { name: currentLabel });
   const needle = query.trim().toLocaleLowerCase();
   const visible = reportsOf(reports ?? [], choice, userId).filter((item) =>
     `${reportTitle(item, t)} ${description(item)} ${folderLabel(item)}`
@@ -337,8 +349,8 @@ export function ReportsScreen({
         <div className="flex items-center gap-4">
           <div className="w-60 rounded-md border border-control-border bg-surface px-2">
             <TextField
-              label={t("modules.reports.searchAll")}
-              placeholder={t("modules.reports.searchAll")}
+              label={searchLabel}
+              placeholder={searchLabel}
               hideLabel
               variant="search"
               value={query}

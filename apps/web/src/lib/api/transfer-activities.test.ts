@@ -172,6 +172,12 @@ describe("reference activity exports", () => {
     // An offset value (our own export) still maps to the picklist.
     const own = await s.preview("Calls", ["Anımsatıcı"], [["None"]]);
     expect(own.suggestedMapping[0]?.field).toBe("Reminder");
+    // The current Turkish labels map to the same fields alongside the older headers above.
+    const current = await s.preview("Calls", ["Arama türü", "Arama Başlangıç Zamanı"], []);
+    expect(mapped(current)).toMatchObject({
+      "Arama türü": "Call_Type",
+      "Arama Başlangıç Zamanı": "Call_Start_Time",
+    });
   });
 
   it.each(["Tasks", "Events", "Calls"] as const)(
