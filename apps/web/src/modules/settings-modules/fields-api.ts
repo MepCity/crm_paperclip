@@ -1,3 +1,5 @@
+import type { LayoutSaveResult } from "@crm/core/customization";
+
 export {
   fieldSections,
   sectionOf,
@@ -6,9 +8,9 @@ export {
 } from "@crm/core/customization/layout-placement";
 
 export type FieldsApiResult =
-  | { ok: true; revision: string }
+  | { ok: true; revision: string; savedLayout?: LayoutSaveResult }
   /** Why the server refused it, in the user's language; empty when it gave no reason. */
-  | { ok: false; stale: boolean; message: string };
+  | { ok: false; stale: boolean; message: string; fields?: Record<string, string[]> };
 
 type Command = Record<string, unknown>;
 
@@ -43,8 +45,15 @@ export async function sendFieldCommand(
       revision?: string;
       code?: string;
       message?: unknown;
+      details?: { fields?: Record<string, string[]> };
+      savedLayout?: LayoutSaveResult;
     };
-    if (res.ok && typeof body.revision === "string") return { ok: true, revision: body.revision };
+    if (res.ok && typeof body.revision === "string")
+      return {
+        ok: true,
+        revision: body.revision,
+        ...(body.savedLayout ? { savedLayout: body.savedLayout } : {}),
+      };
     if (body.code === "SCHEMA_REVISION_MISMATCH") {
       return { ok: false, stale: true, message: "" };
     }
@@ -52,6 +61,7 @@ export async function sendFieldCommand(
       ok: false,
       stale: false,
       message: typeof body.message === "string" ? body.message : "",
+      ...(body.details?.fields ? { fields: body.details.fields } : {}),
     };
   } catch {
     return { ok: false, stale: false, message: "" };

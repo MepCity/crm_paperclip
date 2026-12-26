@@ -204,3 +204,159 @@ it("requires the street and applies parent and individual field permissions", as
     limited(apiName, "read_only").update(module, id, { [city]: "Izmir" }),
   ).rejects.toMatchObject({ code: "field_forbidden" });
 });
+
+it("saves an address, a pick list and an address lifecycle change in one revision", async () => {
+  const { ctx, schema, execute, create, module, records } = setup();
+  await create();
+  await create({ ...definition, apiName: "Archive", label: "Archive" });
+  const initial = await schema();
+  const parent = initial.fields.find(({ apiName }) => apiName === definition.apiName);
+  const archive = initial.fields.find(({ apiName }) => apiName === "Archive");
+  if (!parent || !archive) throw new Error("Missing address");
+  await execute({ type: "field.retire", fieldId: archive.id });
+
+  const before = await schema();
+  const layout = before.layouts[0];
+  if (!layout) throw new Error("Missing layout");
+  const long = "A".repeat(MAX_FIELD_API_NAME + 1);
+  const nextLayout = withFieldPlaced(withFieldPlaced(layout, "draft:address"), "draft:condition");
+  const options = Array.from({ length: 70 }, (_, index) => ({
+    storedValue: `Value ${index}`,
+    displayValue: `Option ${index}`,
+  }));
+  const { savedLayout } = await execute({
+    type: "layout.save",
+    layout: nextLayout,
+    create: [
+      {
+        tempId: "draft:address",
+        field: {
+          ...definition,
+          apiName: long,
+          label: "Delivery",
+          tooltip: "Loading entrance",
+          required: true,
+        },
+      },
+      {
+        tempId: "draft:condition",
+        field: {
+          ...fieldBase,
+          apiName: "Condition",
+          label: "Condition",
+          dataType: "picklist",
+          picklist: options,
+        },
+      },
+    ],
+    patch: [{ fieldId: "field:City", properties: { label: "Main city" } }],
+    retire: [parent.id],
+    restore: [archive.id],
+  });
+  const after = await schema();
+  const address = after.fields.find(({ id }) => id === savedLayout?.created["draft:address"]);
+  if (!address) throw new Error("Missing newly saved address");
+  expect(address).toMatchObject({
+    dataType: "address",
+    required: true,
+    readOnly: true,
+    tooltip: "Loading entrance",
+  });
+  const parts = after.fields.filter((field) => field.addressPart?.parent === address.apiName);
+  expect(parts.map(({ apiName }) => apiName)).toEqual(addressPartNames(address.apiName));
+  expect(parts.every(({ apiName }) => apiName.length <= MAX_FIELD_API_NAME)).toBe(true);
+  expect(after.fields.find(({ apiName }) => apiName === "Condition")?.picklist).toEqual(options);
+  const placed = after.layouts.flatMap((layout) =>
+    layout.sections.flatMap(({ columns }) => columns.flat()),
+  );
+  expect(placed).toEqual(
+    expect.arrayContaining([address.id, archive.id, savedLayout?.created["draft:condition"]]),
+  );
+  expect(placed).not.toContain(parent.id);
+  for (const { id } of parts) expect(placed).not.toContain(id);
+  expect(after.fields.filter(({ addressPart }) => addressPart?.parent === "Archive")).toHaveLength(
+    8,
+  );
+  expect(
+    after.fields.filter(({ addressPart }) => addressPart?.parent === parent.apiName),
+  ).toHaveLength(0);
+  expect(after.revision).toBe(before.revision + 1);
+  expect(
+    fixtureCustomizationPort()
+      .auditEntries(ctx.orgId, module)
+      .filter(({ revision }) => revision === after.revision)
+      .map(({ operation }) => operation),
+  ).toEqual([
+    "layout.save",
+    "field.create",
+    "field.create",
+    "field.patch",
+    "field.retire",
+    "field.restore",
+  ]);
+  const street = parts.find((field) => field.addressPart?.suffix === "Street_Address")?.apiName;
+  if (!street) throw new Error("Missing street field");
+  const row = await records.create(module, {
+    Last_Name: "Example",
+    Company: "Example",
+    [street]: "Main Road",
+    Condition: "Value 0",
+  });
+  expect((await records.get(module, row.id)).fields).toMatchObject({
+    [street]: "Main Road",
+    Condition: "Value 0",
+  });
+});
+
+it("rejects a batch name colliding with a derived name in either order or after retirement", async () => {
+  const { schema, execute, create } = setup();
+  const createAddress = { tempId: "draft:address", field: definition };
+  const createCity = {
+    tempId: "draft:city",
+    field: { ...fieldBase, apiName: city.toLowerCase(), label: "Locality", dataType: "text" },
+  };
+  const before = await schema();
+  const layout = before.layouts[0];
+  for (const create of [
+    [createCity, createAddress],
+    [createAddress, createCity],
+  ]) {
+    await expect(
+      execute({ type: "layout.save", layout, create, patch: [], retire: [] }),
+    ).rejects.toMatchObject({ fieldErrors: { [create[1]?.tempId ?? ""]: [expect.any(String)] } });
+    expect(await schema()).toEqual(before);
+  }
+  await create();
+  const address = (await schema()).fields.find(({ apiName }) => apiName === definition.apiName);
+  if (!address) throw new Error("Missing address");
+  await execute({ type: "field.retire", fieldId: address.id });
+  const retired = await schema();
+  await expect(
+    execute({
+      type: "layout.save",
+      layout: retired.layouts[0],
+      create: [createCity],
+      patch: [],
+      retire: [],
+    }),
+  ).rejects.toMatchObject({ fieldErrors: { "draft:city": [expect.any(String)] } });
+  expect(await schema()).toEqual(retired);
+});
+
+it("refuses to place, patch or retire a derived address field directly", async () => {
+  const { schema, execute, create } = setup();
+  await create();
+  const before = await schema();
+  const part = before.fields.find(({ apiName }) => apiName === city);
+  const layout = before.layouts[0];
+  if (!layout || !part) throw new Error("Missing address part");
+  const batch = { type: "layout.save", layout, create: [], patch: [], retire: [] } as const;
+  for (const input of [
+    { ...batch, layout: withFieldPlaced(layout, part.id) },
+    { ...batch, patch: [{ fieldId: part.id, properties: { label: "Unusable" } }] },
+    { ...batch, retire: [part.id] },
+  ]) {
+    await expect(execute(input)).rejects.toMatchObject({ code: "validation" });
+    expect(await schema()).toEqual(before);
+  }
+});

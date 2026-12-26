@@ -324,6 +324,56 @@ describe("a field on a global set", () => {
     expect((await t.sets.read(id)).usedIn).toHaveLength(2);
   });
 
+  it("creates a field's set in the layout transaction and rolls it back on a rejected layout", async () => {
+    const t = setup();
+    const lead = await t.lead({ Industry: "ERP" });
+    const before = await t.port.readEffective(t.ctx.orgId, "Leads");
+    const layout = before.layouts[0];
+    if (!layout) throw new Error("Missing layout");
+    const field = await t.fieldOf("Leads", "Industry");
+    const svc = new CustomizationService(
+      t.ctx,
+      t.port,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (module) => t.sets.prepareFieldSets(module),
+    );
+    const command = {
+      type: "layout.save",
+      layout,
+      create: [],
+      patch: [{ fieldId: field.id, properties: {}, setName: "Industry options" }],
+      retire: [],
+    };
+    const expectedRevision = (await t.records.getModuleProjection("Leads")).revision;
+    await expect(
+      svc.execute(
+        "Leads",
+        {
+          expectedRevision,
+          command: {
+            ...command,
+            layout: { ...layout, sections: [] },
+          },
+        },
+        ["layout.save"],
+      ),
+    ).rejects.toMatchObject({ code: "validation" });
+    expect((await t.sets.list()).some(({ name }) => name === "Industry options")).toBe(false);
+    expect(await t.port.readEffective(t.ctx.orgId, "Leads")).toEqual(before);
+
+    const result = await svc.execute("Leads", { expectedRevision, command }, ["layout.save"]);
+    const saved = result.savedLayout?.sets?.[0];
+    if (!saved) throw new Error("Missing published set");
+    expect(await t.fieldOf("Leads", "Industry")).toMatchObject({ globalSet: saved.id });
+    expect((await t.records.get("Leads", lead.id)).fields.Industry).toBe("ERP");
+    expect((await t.port.readEffective(t.ctx.orgId, "Leads")).revision).toBe(before.revision + 1);
+  });
+
   it("cannot be a stage, a lead status or a text", async () => {
     const t = setup();
     for (const [module, name] of [

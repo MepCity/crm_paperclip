@@ -9,7 +9,7 @@ import { MAX_ROLLUP_CRITERIA, rollupFits, rollupSource } from "../records/rollup
 import { subformColumns, subformRows } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
-import { type RefusalKey, refusal } from "./refusals";
+import { atField, type RefusalKey, refusal, refusalAt } from "./refusals";
 import { invalid } from "./resolver";
 import type { EffectiveModuleDefinition, ReplacedValues } from "./types";
 
@@ -71,7 +71,10 @@ function assertStoredValuesFit(
       const cells = rows.flatMap((row) =>
         subformRows(row.fields[field.apiName]).map((fields) => ({ id: row.id, fields })),
       );
-      if (cells.length) assertStoredValuesFit({ fields: old }, { fields: kept }, cells);
+      if (cells.length)
+        atField(field.id ?? field.apiName, () =>
+          assertStoredValuesFit({ fields: old }, { fields: kept }, cells),
+        );
     }
     if (field.maxLength !== undefined && field.maxLength !== previous?.maxLength) {
       const limit = field.maxLength;
@@ -146,8 +149,13 @@ export class InMemorySchemaCoordinator {
       const removed = before.fields.filter((field) => !after.fields.some((f) => f.id === field.id));
       if (removed.length) {
         const dependencies = source.dependencies();
-        if (!dependencies.complete || removed.some((f) => dependencies.fieldIds.includes(f.id)))
-          invalid("Field has active or unknown dependencies.", "usedElsewhere");
+        const blocked = removed.find(
+          (f) => !dependencies.complete || dependencies.fieldIds.includes(f.id),
+        );
+        if (blocked)
+          atField(blocked.id, () =>
+            invalid("Field has active or unknown dependencies.", "usedElsewhere"),
+          );
         for (const field of removed) {
           const views = source.usedBy?.(field.apiName) ?? [];
           if (views.length)
@@ -194,7 +202,9 @@ export class InMemorySchemaCoordinator {
         const children = definition(rollup.module)?.fields ?? [];
         if (!rollupFits(field, parent, children)) {
           if (parent === module && rollup.module !== module)
-            throw refusal("rollup", "Unusable fields.", "rollupMisfit", { field: field.label });
+            throw refusalAt(field.id, "rollup", "Unusable fields.", "rollupMisfit", {
+              field: field.label,
+            });
           throw refusal("rollup", "Used by a rollup.", "usedByRollup", {
             field: field.label,
             module: definition(parent)?.pluralLabel ?? parent,
@@ -208,7 +218,9 @@ export class InMemorySchemaCoordinator {
             new Map(rollupSource(rollup, children).map((child) => [child.apiName, child])),
           );
         } catch {
-          throw refusal("rollup", "Unusable conditions.", "rollupCriteria", { field: field.label });
+          throw refusalAt(field.id, "rollup", "Unusable conditions.", "rollupCriteria", {
+            field: field.label,
+          });
         }
       }
   }

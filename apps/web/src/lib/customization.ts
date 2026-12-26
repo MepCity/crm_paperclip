@@ -44,5 +44,6 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
     moduleNameGuard(ctx.orgId),
     usesOf(ctx),
     (module) => maskedFieldsOf(ctx, module),
+    (module) => getGlobalSetService(ctx).prepareFieldSets(module),
   );
 }

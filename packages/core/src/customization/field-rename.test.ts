@@ -401,3 +401,53 @@ it("refuses an address when even one derived destination is reserved", async () 
     }),
   ).rejects.toMatchObject({ messageKey: "fieldNameReserved" });
 });
+
+it("rejects a layout draft opened before an address API name changed", async () => {
+  const { ctx, records, port, run, fieldId } = setup();
+  const module = "Leads";
+  await addTestFields(ctx, module, [
+    {
+      ...fieldBase,
+      apiName: "Delivery",
+      label: "Delivery",
+      dataType: "address",
+      massUpdate: false,
+      views: { ...fieldBase.views, quickCreate: false },
+    },
+  ]);
+  const id = await fieldId(module, "Delivery");
+  const { revision: expectedRevision } = await records.getModuleProjection(module);
+  const layout = port.readEffectiveSync(ctx.orgId, module).layouts[0];
+  await run(module, { type: "field.rename", fieldId: id, apiName: "Dropoff" });
+  const after = port.readEffectiveSync(ctx.orgId, module);
+  const { revision } = await records.getModuleProjection(module);
+  const audit = port.auditEntries(ctx.orgId, module);
+  const command = {
+    type: "layout.save",
+    layout,
+    create: [],
+    retire: [],
+    patch: [{ fieldId: id, properties: { label: "A changed address" } }],
+  };
+  const service = new CustomizationService(ctx, port, true);
+  await expect(
+    service.execute(module, { expectedRevision, command }, ["layout.save"]),
+  ).rejects.toMatchObject({ code: "schema_stale", revision });
+  expect(port.readEffectiveSync(ctx.orgId, module)).toEqual(after);
+  expect(port.auditEntries(ctx.orgId, module)).toEqual(audit);
+  await service.execute(module, { expectedRevision: revision, command }, ["layout.save"]);
+  const saved = port.readEffectiveSync(ctx.orgId, module);
+  expect(saved.fields.find((field) => field.id === id)).toMatchObject({
+    apiName: "Dropoff",
+    label: "A changed address",
+  });
+  expect(saved.fields.filter(({ addressPart }) => addressPart?.parent === "Dropoff")).toHaveLength(
+    8,
+  );
+  expect(
+    port
+      .auditEntries(ctx.orgId, module)
+      .slice(audit.length)
+      .map(({ operation }) => operation),
+  ).toEqual(["layout.save", "field.patch"]);
+});

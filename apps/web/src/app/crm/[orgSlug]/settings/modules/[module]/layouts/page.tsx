@@ -1,3 +1,4 @@
+import type { LayoutDefinition } from "@crm/core/customization";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireModuleConfiguration } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
@@ -22,8 +23,11 @@ export default async function ModuleLayoutsPage({
   const name = await requireSettingsModule(ctx, module);
 
   let editor: LayoutEditorData | undefined;
+  let layouts: readonly LayoutDefinition[] | undefined;
   if ((await getCustomizationService(ctx).prepare()).capabilities(name).layouts) {
-    editor = (await loadFieldEditor(ctx, name)).editor;
+    const loaded = await loadFieldEditor(ctx, name);
+    editor = loaded.editor;
+    layouts = loaded.effective.layouts;
   }
 
   return (
@@ -32,7 +36,15 @@ export default async function ModuleLayoutsPage({
       <LayoutsScreen
         orgSlug={orgSlug}
         module={name}
-        rows={[defaultLayoutRow()]}
+        rows={layouts?.map((layout) => ({
+          ...defaultLayoutRow(),
+          id: layout.id,
+          name:
+            layout.isDefault && ["Default", "Standard"].includes(layout.label)
+              ? "Standard"
+              : layout.label,
+        }))}
+        layouts={layouts}
         editor={editor}
         startEditing={(await searchParams).edit === "1"}
       />

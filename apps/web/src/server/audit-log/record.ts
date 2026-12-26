@@ -1,7 +1,8 @@
 import type { OrgContext } from "@crm/core";
 import { recordSettingChanges, type SettingChange } from "@crm/core/audit-log";
+import type { LayoutSaveResult } from "@crm/core/customization";
 import { settingChange, settingOf } from "./change";
-import { customizationChange, customizedNames } from "./customization";
+import { customizationChange, customizedNames, layoutSaveChanges } from "./customization";
 
 /**
  * Notes changes that are already stored. A failure here must not turn them into an error the user
@@ -47,13 +48,28 @@ export async function watchSettingRequest(
   return async (result: unknown): Promise<void> => {
     if (result instanceof Response && !result.ok) return;
     const body = await copy.json().catch(() => null);
-    const after = before && (await names());
     const change = settingChange(
       { method: request.method, pathname, params, query },
       body,
       result instanceof Response ? null : result,
     );
     if (!change) return;
+    const batch = layoutSaveChanges(body, result, before ?? new Map());
+    if (batch) {
+      const sets = (result as { savedLayout?: LayoutSaveResult }).savedLayout?.sets ?? [];
+      await noteSettings(
+        ctx,
+        ...batch.map((item) => ({ ...change, ...item })),
+        ...sets.map(({ id, name }) => ({
+          area: "global_sets" as const,
+          action: "created" as const,
+          targetId: id,
+          targetName: name,
+        })),
+      );
+      return;
+    }
+    const after = before && (await names());
     const customized = before && after && customizationChange(body, before, after);
     await noteSettings(ctx, customized ? { ...change, ...customized } : change);
   };

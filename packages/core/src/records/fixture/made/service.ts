@@ -189,6 +189,7 @@ function starterSnapshot(
     layouts: baseline.layouts.map((layout) => ({
       ...layout,
       id: baselineLayoutId(module),
+      label: "Standard",
       sections: layout.sections.map((section, index) => ({
         ...section,
         label: label(index === 0 ? "image" : "information"),

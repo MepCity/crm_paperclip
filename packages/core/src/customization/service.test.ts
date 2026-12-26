@@ -4,7 +4,11 @@ import { ConflictError, ForbiddenError, SchemaStaleError, ValidationError } from
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
-import { type CustomizationCommand, customizationCommandSchema } from "./commands";
+import {
+  type CustomizationCommand,
+  customizationCommandSchema,
+  type LayoutSaveCommand,
+} from "./commands";
 import { InMemorySchemaCoordinator, schemaRevision } from "./coordinator";
 import { fieldSections, withFieldPlaced } from "./layout-placement";
 import { InMemoryCustomizationAdapter } from "./memory";
@@ -477,4 +481,213 @@ describe("admin customization commands", () => {
       "Another reason",
     );
   });
+});
+
+describe("layout.save", () => {
+  function batch(t: ReturnType<typeof setup>, count = 2): LayoutSaveCommand {
+    const create = Array.from({ length: count }, (_, index) => ({
+      tempId: `draft-${index}`,
+      field: { ...scalarField, apiName: `Batch_${index}`, label: `Batch ${index}` },
+    }));
+    const layout = layoutSchema.parse(t.read().layouts[0]);
+    const section = required(layout.sections.find(({ id }) => id === fieldSections(layout)[0]?.id));
+    const ids = create.map(({ tempId }) => tempId).reverse();
+    required(section.columns[0]).unshift(...ids);
+    section.fields.unshift(...ids);
+    return {
+      type: "layout.save",
+      layout,
+      create,
+      patch: [],
+      retire: [],
+    } satisfies CustomizationCommand;
+  }
+
+  it("publishes mixed edits and preserves the supplied order in one revision", async () => {
+    const t = setup();
+    await t.execute({ type: "field.create", field: scalarField, placed: true });
+    const removed = required(
+      t.read().fields.find(({ apiName }) => apiName === scalarField.apiName),
+    ).id;
+    const command = batch(t);
+    for (const section of command.layout.sections) {
+      section.fields = section.fields.filter((id) => id !== removed);
+      section.columns = section.columns.map((column) => column.filter((id) => id !== removed));
+    }
+    const next = await t.execute({
+      ...command,
+      retire: [removed],
+      patch: [{ fieldId: "field:City", properties: { required: true } }],
+    });
+    expect(t.read().revision).toBe(2);
+    expect(next.revision).toBe(t.revision());
+    const created = required(next.savedLayout).created;
+    const ids = [created["draft-1"], created["draft-0"]];
+    expect(fieldSections(required(t.read().layouts[0]))[0]?.columns[0]?.slice(0, 2)).toEqual(ids);
+    expect(fieldSections(required(t.read().layouts[0]))[0]?.fields.slice(0, 2)).toEqual(ids);
+    expect(t.read().fields.find(({ apiName }) => apiName === "City")?.required).toBe(true);
+    expect(t.metadata.retiredFields(t.ctx.orgId, "Leads")).toEqual([
+      expect.objectContaining({ id: removed }),
+    ]);
+    expect(
+      t
+        .audit()
+        .slice(1)
+        .map(({ operation, revision }) => [operation, revision]),
+    ).toEqual([
+      ["layout.save", 2],
+      ["field.create", 2],
+      ["field.create", 2],
+      ["field.patch", 2],
+      ["field.retire", 2],
+    ]);
+    const restored = batch(t, 0);
+    const section = required(
+      restored.layout.sections.find(({ id }) => id === fieldSections(restored.layout)[0]?.id),
+    );
+    required(section.columns[0]).push(removed);
+    section.fields.push(removed);
+    await t.execute({
+      ...restored,
+      restore: [removed],
+      patch: [{ fieldId: removed, properties: { label: "Restored note" } }],
+    });
+    expect(t.read().fields.find(({ id }) => id === removed)?.label).toBe("Restored note");
+    expect(t.read().revision).toBe(3);
+  });
+
+  it("rolls everything back and identifies the failed box when publication rejects a field", async () => {
+    const t = setup();
+    const before = t.read();
+    const command = batch(t);
+    required(command.create[1]).field = {
+      ...scalarField,
+      apiName: "Empty_List",
+      dataType: "picklist",
+    };
+    await expect(t.execute(command)).rejects.toMatchObject({
+      fieldErrors: { "draft-1": [expect.stringContaining("at least one option")] },
+    });
+    expect(t.read()).toEqual(before);
+    expect(t.audit()).toEqual([]);
+  });
+
+  it("reports malformed and duplicate field entries without accepting any changes", async () => {
+    const t = setup();
+    const command = batch(t);
+    required(command.create[0]).field.label = " ";
+    required(command.create[1]).field.label = " ";
+    await expect(t.execute(command)).rejects.toMatchObject({
+      fieldErrors: { "draft-0": [expect.any(String)], "draft-1": [expect.any(String)] },
+    });
+    const duplicates = batch(t);
+    required(duplicates.create[1]).field.apiName = required(
+      duplicates.create[0],
+    ).field.apiName.toLowerCase();
+    await expect(t.execute(duplicates)).rejects.toMatchObject({
+      fieldErrors: { "draft-1": [expect.any(String)] },
+    });
+    expect(t.audit()).toEqual([]);
+    expect(t.read().revision).toBe(0);
+  });
+
+  it("preserves protected fields and attributes target refusals to their draft ids", async () => {
+    const t = setup();
+    const command = batch(t);
+    await expect(
+      t.execute({
+        ...command,
+        patch: [
+          {
+            fieldId: "field:Last_Name",
+            properties: { required: false },
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ fieldErrors: { "field:Last_Name": [expect.any(String)] } });
+    for (const { field } of command.create) {
+      field.dataType = "lookup";
+      field.lookup = { module: "Unavailable_Module" };
+    }
+    await expect(t.execute(command)).rejects.toMatchObject({
+      fieldErrors: {
+        "draft-0": [expect.any(String)],
+        "draft-1": [expect.any(String)],
+      },
+    });
+    expect(t.read().revision).toBe(0);
+    expect(t.audit()).toEqual([]);
+  });
+
+  it("enforces the route, caller's permissions, and revision", async () => {
+    const t = setup();
+    const command = batch(t);
+    const request = { expectedRevision: t.revision(), command };
+    const member = new CustomizationService({ ...t.ctx, role: "member" }, t.metadata, true);
+    await expect(member.execute("Leads", request, ["layout.save"])).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(t.service.execute("Leads", request, ["layout.patch"])).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await t.execute({ type: "module.patch", properties: { pluralLabel: "Prospects" } });
+    await expect(t.service.execute("Leads", request, ["layout.save"])).rejects.toBeInstanceOf(
+      SchemaStaleError,
+    );
+    expect(t.audit().map(({ operation }) => operation)).toEqual(["module.patch"]);
+  });
+
+  it("saves and resolves 70 fields in under three seconds", async () => {
+    const t = setup();
+    const command = batch(t, 70);
+    const start = performance.now();
+    const result = await t.execute(command);
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(Object.keys(required(result.savedLayout).created)).toHaveLength(70);
+    expect(t.read().fields.filter(({ apiName }) => apiName.startsWith("Batch_"))).toHaveLength(70);
+    expect(t.read().revision).toBe(1);
+    expect(t.audit()).toHaveLength(71);
+  });
+});
+
+it("keeps bulk option labels and the radio limit when publishing layout drafts", async () => {
+  const t = setup();
+  const layout = layoutSchema.parse(t.read().layouts[0]);
+  const options = Array.from({ length: 4 }, (_, index) => ({
+    displayValue: `Option ${index}`,
+    storedValue: `Value ${index}`,
+  }));
+  const draft = {
+    type: "layout.save",
+    layout,
+    patch: [],
+    retire: [],
+    create: [
+      {
+        tempId: "draft:radio",
+        field: {
+          ...scalarField,
+          dataType: "picklist",
+          apiName: "Priority",
+          label: "Priority",
+          picklist: options,
+          radio: { style: "radio", show: "all" },
+        },
+      },
+    ],
+  } satisfies LayoutSaveCommand;
+  await expect(t.execute(draft)).rejects.toMatchObject({
+    fieldErrors: { "draft:radio": [expect.stringContaining("at most 3 options")] },
+  });
+  const field = required(draft.create[0]).field;
+  field.picklist = [{ displayValue: "x".repeat(121), storedValue: "one" }];
+  await expect(t.execute(draft)).rejects.toMatchObject({
+    fieldErrors: { "draft:radio": [expect.any(String)] },
+  });
+  expect(t.read().revision).toBe(0);
+  field.picklist = options.slice(0, 3);
+  await t.execute(draft);
+  expect(t.read().fields.find(({ apiName }) => apiName === "Priority")?.picklist).toEqual(
+    options.slice(0, 3),
+  );
 });

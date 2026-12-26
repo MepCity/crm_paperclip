@@ -1,4 +1,5 @@
 import type { SettingChange } from "@crm/core/audit-log";
+import type { LayoutSaveCommand, LayoutSaveResult } from "@crm/core/customization";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 
 type Named = ReadonlyMap<string, string>;
@@ -48,4 +49,31 @@ export function customizationChange(
     targetId,
     targetName: targetId ? (after.get(targetId) ?? before.get(targetId)) : null,
   };
+}
+
+/** The successful batch supplies real ids, independent of any concurrent settings request. */
+export function layoutSaveChanges(
+  body: unknown,
+  result: unknown,
+  before: Named,
+): Pick<SettingChange, "action" | "targetId" | "targetName">[] | null {
+  const command = (body as { command?: LayoutSaveCommand } | null)?.command;
+  const saved = (result as { savedLayout?: LayoutSaveResult } | null)?.savedLayout;
+  if (command?.type !== "layout.save" || !saved) return null;
+  const after = new Map(saved.fields.map(({ id, label }) => [id, label]));
+  const field = (action: Action, targetId: string) => ({
+    action,
+    targetId,
+    targetName: after.get(targetId) ?? before.get(targetId) ?? null,
+  });
+  return [
+    { action: "updated", targetId: saved.layout.id, targetName: saved.layout.label },
+    ...command.create.flatMap(({ tempId }) => {
+      const id = saved.created[tempId];
+      return id ? [field("created", id)] : [];
+    }),
+    ...command.patch.map(({ fieldId }) => field("updated", fieldId)),
+    ...command.retire.map((id) => field("deleted", id)),
+    ...(command.restore ?? []).map((id) => field("restored", id)),
+  ];
 }

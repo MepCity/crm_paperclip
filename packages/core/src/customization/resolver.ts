@@ -36,7 +36,7 @@ import {
   UNIQUE_TYPES,
 } from "./field-types";
 import { canUseSet, type GlobalSets, noneOf, READY_SETS, setOptions } from "./global-sets";
-import { type RefusalKey, refusal, refusalText } from "./refusals";
+import { atField, type RefusalKey, refusal, refusalAt, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
   CustomizationField,
@@ -384,23 +384,27 @@ function assertFormulas(
     );
     if (error.key === "formulaField" && retired)
       throw refusal(retired.apiName, "Used by a formula.", "usedByFormula", { field: field.label });
-    throw refusal("formula", error.message, error.key, error.values);
+    throw refusalAt(field.apiName, "formula", error.message, error.key, error.values);
   };
   for (const field of fields) {
     if (!isCalculated(field)) continue;
-    if (field.formula && field.rollup) invalid("A field is worked out in one way.");
-    if (field.formula && !(FORMULA_RETURN_TYPES as readonly string[]).includes(field.dataType))
-      invalid("Unsupported formula return type.");
-    if (field.required || !field.readOnly || field.unique || field.massUpdate || field.percent)
-      invalid("Calculated values are given by the system.");
-    if (field.defaultValue != null || field.maxLength !== undefined)
-      invalid("A calculated field has no default value or length.");
+    atField(field.id, () => {
+      if (field.formula && field.rollup) invalid("A field is worked out in one way.");
+      if (field.formula && !(FORMULA_RETURN_TYPES as readonly string[]).includes(field.dataType))
+        invalid("Unsupported formula return type.");
+      if (field.required || !field.readOnly || field.unique || field.massUpdate || field.percent)
+        invalid("Calculated values are given by the system.");
+      if (field.defaultValue != null || field.maxLength !== undefined)
+        invalid("A calculated field has no default value or length.");
+    });
   }
   const rollups = fields.filter((field) => field.rollup && !field.rollup.subform);
   if (rollups.length && NO_ROLLUP_MODULES.has(module))
-    throw refusal("rollup", "Activities have no rollups.", "rollupModule");
+    throw refusalAt(rollups[0]?.id ?? "", "rollup", "Activities have no rollups.", "rollupModule");
   if (rollups.length > MAX_ROLLUPS)
-    throw refusal("rollup", "Too many rollups.", "rollupLimit", { max: String(MAX_ROLLUPS) });
+    throw refusalAt(rollups[MAX_ROLLUPS]?.id ?? "", "rollup", "Too many rollups.", "rollupLimit", {
+      max: String(MAX_ROLLUPS),
+    });
   orderedFormulas(fields, module, refuse);
   try {
     assertRefreshLimit(fields);
@@ -413,11 +417,18 @@ function assertFormulas(
 function assertMultiLookups(fields: readonly CustomizationField[], module: string): void {
   const lookups = fields.filter(isMultiLookup);
   if (lookups.length > MAX_MULTI_LOOKUPS)
-    throw refusal("dataType", "Too many multi-select lookups.", "multiLookupLimit", {
-      max: String(MAX_MULTI_LOOKUPS),
-    });
-  if (lookups.filter((field) => field.lookup?.module === module).length > 1)
-    throw refusal("lookup", "Second lookup to its own module.", "multiLookupSelf");
+    throw refusalAt(
+      lookups[MAX_MULTI_LOOKUPS]?.id ?? "",
+      "dataType",
+      "Too many multi-select lookups.",
+      "multiLookupLimit",
+      {
+        max: String(MAX_MULTI_LOOKUPS),
+      },
+    );
+  const self = lookups.filter((field) => field.lookup?.module === module)[1];
+  if (self)
+    throw refusalAt(self.id, "lookup", "Second lookup to its own module.", "multiLookupSelf");
 }
 
 /** Whether the field says how many files it holds, within what its type allows. */
@@ -430,12 +441,16 @@ function assertFileFields(fields: readonly CustomizationField[]): void {
   for (const [dataType, key] of [
     ["imageupload", "imageFieldLimit"],
     ["fileupload", "fileFieldLimit"],
-  ] as const)
-    if (fields.filter((field) => field.dataType === dataType).length > MAX_FILE_FIELDS)
-      throw refusal("dataType", "Too many file fields.", key, { max: String(MAX_FILE_FIELDS) });
+  ] as const) {
+    const excess = fields.filter((field) => field.dataType === dataType)[MAX_FILE_FIELDS];
+    if (excess)
+      throw refusalAt(excess.id, "dataType", "Too many file fields.", key, {
+        max: String(MAX_FILE_FIELDS),
+      });
+  }
   for (const field of fields)
     if (!uploadFits(field))
-      throw refusal("upload", "Unusable number of files.", "uploadLimit", {
+      throw refusalAt(field.id, "upload", "Unusable number of files.", "uploadLimit", {
         max: String(maxFilesOf(field.dataType)),
       });
 }
@@ -445,67 +460,75 @@ function assertSubforms(fields: readonly CustomizationField[], module: string): 
   const subforms = fields.filter(isSubform);
   if (!subforms.length) return;
   if (NO_SUBFORM_MODULES.has(module))
-    throw refusal("dataType", "No subforms here.", "subformModule");
+    throw refusalAt(subforms[0]?.id ?? "", "dataType", "No subforms here.", "subformModule");
   if (subforms.length > MAX_SUBFORMS)
-    throw refusal("dataType", "Too many subforms.", "subformLimit", { max: String(MAX_SUBFORMS) });
-  for (const { subform } of subforms) {
-    const { columns } = subform;
-    if (!columns.length || columns.length > MAX_SUBFORM_COLUMNS)
-      throw refusal("subform", "Unusable number of columns.", "subformColumns", {
-        max: String(MAX_SUBFORM_COLUMNS),
+    throw refusalAt(
+      subforms[MAX_SUBFORMS]?.id ?? "",
+      "dataType",
+      "Too many subforms.",
+      "subformLimit",
+      { max: String(MAX_SUBFORMS) },
+    );
+  for (const { id, subform } of subforms) {
+    atField(id, () => {
+      const { columns } = subform;
+      if (!columns.length || columns.length > MAX_SUBFORM_COLUMNS)
+        throw refusal("subform", "Unusable number of columns.", "subformColumns", {
+          max: String(MAX_SUBFORM_COLUMNS),
+        });
+      const names = columns.map((column) => column.apiName.toLowerCase());
+      const gone = new Set(["id", ...(subform.removed ?? []).map((name) => name.toLowerCase())]);
+      if (new Set(names).size !== names.length || names.some((name) => gone.has(name)))
+        throw refusal("subform", "Repeated column.", "subformColumnTaken");
+      const fixed = subform.type === "fixed";
+      for (const column of columns) {
+        const { dataType, formula, given } = column;
+        const options = column.picklist?.map((option) => option.storedValue) ?? [];
+        const choice = dataType === "picklist" || dataType === "multiselectpicklist";
+        const fits =
+          choice === options.length > 0 &&
+          new Set(options).size === options.length &&
+          (dataType === "lookup") === (column.lookup !== undefined) &&
+          (!formula || (FORMULA_RETURN_TYPES as readonly string[]).includes(dataType)) &&
+          !(formula && (column.required || column.maxLength || formula.autoRefresh)) &&
+          (!given || (fixed && dataType === "picklist" && !column.required)) &&
+          uploadFits(column) &&
+          (!column.percent || dataType === "double") &&
+          (column.decimalPlaces === undefined || DECIMAL_TYPES.has(dataType));
+        if (!fits)
+          throw refusal("subform", "Unusable column.", "subformColumn", { field: column.label });
+      }
+      const definitions = subformColumns({ subform });
+      orderedFormulas(definitions, module, (_field, error) => {
+        throw refusal("formula", error.message, error.key, error.values);
       });
-    const names = columns.map((column) => column.apiName.toLowerCase());
-    const gone = new Set(["id", ...(subform.removed ?? []).map((name) => name.toLowerCase())]);
-    if (new Set(names).size !== names.length || names.some((name) => gone.has(name)))
-      throw refusal("subform", "Repeated column.", "subformColumnTaken");
-    const fixed = subform.type === "fixed";
-    for (const column of columns) {
-      const { dataType, formula, given } = column;
-      const options = column.picklist?.map((option) => option.storedValue) ?? [];
-      const choice = dataType === "picklist" || dataType === "multiselectpicklist";
-      const fits =
-        choice === options.length > 0 &&
-        new Set(options).size === options.length &&
-        (dataType === "lookup") === (column.lookup !== undefined) &&
-        (!formula || (FORMULA_RETURN_TYPES as readonly string[]).includes(dataType)) &&
-        !(formula && (column.required || column.maxLength || formula.autoRefresh)) &&
-        (!given || (fixed && dataType === "picklist" && !column.required)) &&
-        uploadFits(column) &&
-        (!column.percent || dataType === "double") &&
-        (column.decimalPlaces === undefined || DECIMAL_TYPES.has(dataType));
-      if (!fits)
-        throw refusal("subform", "Unusable column.", "subformColumn", { field: column.label });
-    }
-    const definitions = subformColumns({ subform });
-    orderedFormulas(definitions, module, (_field, error) => {
-      throw refusal("formula", error.message, error.key, error.values);
+      const entered = columns.filter((column) => !column.given && !column.formula);
+      const given = columns.filter((column) => column.given);
+      const rows = subform.rows ?? [];
+      const rowsFit = fixed
+        ? given.length > 0 &&
+          rows.length >= 1 &&
+          rows.length <= MAX_FIXED_ROWS &&
+          new Set(rows.map((row) => row.id)).size === rows.length &&
+          rows.every(
+            ({ values }) =>
+              Object.keys(values).length === given.length &&
+              given.every(({ apiName, picklist }) =>
+                picklist?.some((option) => option.storedValue === values[apiName]),
+              ),
+          )
+        : !subform.rows;
+      if (!rowsFit)
+        throw refusal("subform", "Unusable rows.", "subformRows", { max: String(MAX_FIXED_ROWS) });
+      const bulk = columns.find((column) => column.apiName === subform.bulkAdd);
+      const title = columns.find((column) => column.apiName === subform.title);
+      if (
+        !entered.length ||
+        (subform.bulkAdd !== undefined && (fixed || bulk?.dataType !== "lookup")) ||
+        (subform.title !== undefined && !SUBFORM_TITLE_TYPES.has(title?.dataType ?? ""))
+      )
+        throw refusal("subform", "Unusable choice.", "subformChoice");
     });
-    const entered = columns.filter((column) => !column.given && !column.formula);
-    const given = columns.filter((column) => column.given);
-    const rows = subform.rows ?? [];
-    const rowsFit = fixed
-      ? given.length > 0 &&
-        rows.length >= 1 &&
-        rows.length <= MAX_FIXED_ROWS &&
-        new Set(rows.map((row) => row.id)).size === rows.length &&
-        rows.every(
-          ({ values }) =>
-            Object.keys(values).length === given.length &&
-            given.every(({ apiName, picklist }) =>
-              picklist?.some((option) => option.storedValue === values[apiName]),
-            ),
-        )
-      : !subform.rows;
-    if (!rowsFit)
-      throw refusal("subform", "Unusable rows.", "subformRows", { max: String(MAX_FIXED_ROWS) });
-    const bulk = columns.find((column) => column.apiName === subform.bulkAdd);
-    const title = columns.find((column) => column.apiName === subform.title);
-    if (
-      !entered.length ||
-      (subform.bulkAdd !== undefined && (fixed || bulk?.dataType !== "lookup")) ||
-      (subform.title !== undefined && !SUBFORM_TITLE_TYPES.has(title?.dataType ?? ""))
-    )
-      throw refusal("subform", "Unusable choice.", "subformChoice");
   }
 }
 
@@ -586,21 +609,25 @@ export function resolveEffectiveModule(
     "API name",
     "fieldNameTaken",
   );
-  const addressNames = overlay.fields
-    .filter(isAddress)
-    .flatMap((field) => [field.apiName, ...addressPartNames(field.apiName)]);
-  if (addressNames.some(isReservedFieldName))
-    invalid("The server uses this API name.", "fieldNameReserved");
-  const reserved = new Set(addressNames.map((name) => name.toLowerCase()));
-  if (
-    reserved.size !== addressNames.length ||
+  const reserved = new Set(
     [
       ...allFields.filter((field) => !isAddress(field)).map((field) => field.apiName),
       ...baseline.reservedApiNames,
       ...baseline.externalCriteriaFields,
-    ].some((name) => reserved.has(name.toLowerCase()))
-  )
-    invalid("Duplicate address API name.", "fieldNameTaken");
+    ].map((name) => name.toLowerCase()),
+  );
+  for (const field of overlay.fields.filter(isAddress)) {
+    atField(field.id, () => {
+      const names = [field.apiName, ...addressPartNames(field.apiName)];
+      if (names.some(isReservedFieldName))
+        invalid("The server uses this API name.", "fieldNameReserved");
+      for (const name of names) {
+        const folded = name.toLowerCase();
+        if (reserved.has(folded)) invalid("Duplicate address API name.", "fieldNameTaken");
+        reserved.add(folded);
+      }
+    });
+  }
   unique(baseline.externalCriteriaFields, "external criterion field");
   const reservedReferences = new Set([
     ...allFields.flatMap((field) => [field.id, field.apiName]),
@@ -610,71 +637,76 @@ export function resolveEffectiveModule(
     if (reservedReferences.has(name))
       invalid("External criterion field collides with a reserved name.");
   for (const field of overlay.fields) {
-    if (
-      !(ADDABLE_FIELD_TYPES as readonly string[]).includes(field.dataType) ||
-      !baseline.customFieldTypes.includes(field.dataType)
-    )
-      invalid("Unsupported custom field type.");
-    if (isAddress(field) && field.apiName.length > MAX_ADDRESS_API_NAME)
-      invalid("Address API name is too long.");
-    const multiple = isMultiLookup(field);
-    if (
-      (multiple || field.dataType === "lookup") !== (field.lookup !== undefined) ||
-      field.lookup?.modules
-    )
-      invalid("A lookup field needs exactly one target module.", "lookupTarget");
-    if (
-      (multiple ||
-        field.dataType === "multiselectpicklist" ||
-        field.dataType === "subform" ||
-        isFileField(field)) !==
-      (field.acceptsJsonArray === true)
-    )
-      invalid("Only multi-select fields, subforms and files hold lists.");
-    if (multiple !== (field.relatedLabel !== undefined))
-      invalid("A multi-select lookup needs a label in the related module.");
-    if ((field.dataType === "subform") !== (field.subform !== undefined))
-      throw refusal("subform", "A subform needs its fields.", "subformColumns", {
-        max: String(MAX_SUBFORM_COLUMNS),
-      });
-    if (field.subform && field.massUpdate) invalid("A subform has no mass update.");
-    if (isFileField(field) && field.massUpdate) invalid("Files have no mass update.");
-    if (multiple && field.massUpdate) invalid("A multi-select lookup has no mass update.");
-    if (
-      ["picklist", "multiselectpicklist"].includes(field.dataType) &&
-      !field.picklist?.length &&
-      !field.globalSet
-    )
-      invalid("A pick list needs at least one option.", "optionsMissing");
-    if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
-      invalid("An auto number field needs its format.");
-    if (field.dataType === "autonumber" && (!field.readOnly || field.required))
-      invalid("Auto numbers are given by the system.");
-    if (field.percent && field.dataType !== "double") invalid("Percent applies to decimal fields.");
+    atField(field.id, () => {
+      if (
+        !(ADDABLE_FIELD_TYPES as readonly string[]).includes(field.dataType) ||
+        !baseline.customFieldTypes.includes(field.dataType)
+      )
+        invalid("Unsupported custom field type.");
+      if (isAddress(field) && field.apiName.length > MAX_ADDRESS_API_NAME)
+        invalid("Address API name is too long.");
+      const multiple = isMultiLookup(field);
+      if (
+        (multiple || field.dataType === "lookup") !== (field.lookup !== undefined) ||
+        field.lookup?.modules
+      )
+        invalid("A lookup field needs exactly one target module.", "lookupTarget");
+      if (
+        (multiple ||
+          field.dataType === "multiselectpicklist" ||
+          field.dataType === "subform" ||
+          isFileField(field)) !==
+        (field.acceptsJsonArray === true)
+      )
+        invalid("Only multi-select fields, subforms and files hold lists.");
+      if (multiple !== (field.relatedLabel !== undefined))
+        invalid("A multi-select lookup needs a label in the related module.");
+      if ((field.dataType === "subform") !== (field.subform !== undefined))
+        throw refusal("subform", "A subform needs its fields.", "subformColumns", {
+          max: String(MAX_SUBFORM_COLUMNS),
+        });
+      if (field.subform && field.massUpdate) invalid("A subform has no mass update.");
+      if (isFileField(field) && field.massUpdate) invalid("Files have no mass update.");
+      if (multiple && field.massUpdate) invalid("A multi-select lookup has no mass update.");
+      if (
+        ["picklist", "multiselectpicklist"].includes(field.dataType) &&
+        !field.picklist?.length &&
+        !field.globalSet
+      )
+        invalid("A pick list needs at least one option.", "optionsMissing");
+      if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
+        invalid("An auto number field needs its format.");
+      if (field.dataType === "autonumber" && (!field.readOnly || field.required))
+        invalid("Auto numbers are given by the system.");
+      if (field.percent && field.dataType !== "double")
+        invalid("Percent applies to decimal fields.");
+    });
   }
   const byId = new Map(allFields.map((field) => [field.id, field]));
   const baselineById = new Map(baseline.fields.map((field) => [field.id, field]));
   for (const [fieldId, patch] of Object.entries(overlay.fieldPatches)) {
-    const field = byId.get(fieldId);
-    if (field?.lifecycle !== "active") invalid("Patch references an inactive or unknown field.");
-    const original = baselineById.get(fieldId);
-    for (const property of Object.keys(patch)) {
-      if (original && !original.customizable.includes(property as keyof typeof patch)) {
-        invalid("Field property is protected by the baseline.", "fieldProtected");
+    atField(fieldId, () => {
+      const field = byId.get(fieldId);
+      if (field?.lifecycle !== "active") invalid("Patch references an inactive or unknown field.");
+      const original = baselineById.get(fieldId);
+      for (const property of Object.keys(patch)) {
+        if (original && !original.customizable.includes(property as keyof typeof patch)) {
+          invalid("Field property is protected by the baseline.", "fieldProtected");
+        }
       }
-    }
-    if (original?.systemRequired && patch.required === false)
-      invalid("Cannot relax a system-required field.", "fieldProtected");
-    if (original?.readOnly && patch.readOnly === false)
-      invalid("Cannot make a system-owned field writable.", "fieldProtected");
-    if (original?.maxLength && patch.maxLength && patch.maxLength > original.maxLength) {
-      invalid("Cannot relax a baseline length invariant.", "fieldProtected");
-    }
-    if (patch.subform && patch.subform.type !== field.subform?.type)
-      invalid("The type of a subform is fixed.", "subformType");
-    const { globalSet = patch.picklist ? null : (field.globalSet ?? null), ...changes } = patch;
-    const { globalSet: _, ...kept } = field;
-    byId.set(fieldId, { ...kept, ...changes, ...(globalSet ? { globalSet } : {}) });
+      if (original?.systemRequired && patch.required === false)
+        invalid("Cannot relax a system-required field.", "fieldProtected");
+      if (original?.readOnly && patch.readOnly === false)
+        invalid("Cannot make a system-owned field writable.", "fieldProtected");
+      if (original?.maxLength && patch.maxLength && patch.maxLength > original.maxLength) {
+        invalid("Cannot relax a baseline length invariant.", "fieldProtected");
+      }
+      if (patch.subform && patch.subform.type !== field.subform?.type)
+        invalid("The type of a subform is fixed.", "subformType");
+      const { globalSet = patch.picklist ? null : (field.globalSet ?? null), ...changes } = patch;
+      const { globalSet: _, ...kept } = field;
+      byId.set(fieldId, { ...kept, ...changes, ...(globalSet ? { globalSet } : {}) });
+    });
   }
   const fields: CustomizationField[] = [];
   for (const own of byId.values()) {
@@ -684,49 +716,51 @@ export function resolveEffectiveModule(
     const settled = offeredDefault(valued);
     const field: CustomizationField =
       settled === undefined ? rest : { ...rest, defaultValue: settled };
-    if (field.picklist) {
-      if (field.dataType !== "picklist" && field.dataType !== "multiselectpicklist")
-        invalid("Picklist constraint on an unsupported type.");
-      unique(
-        field.picklist.map((option) => option.storedValue),
-        "picklist value",
-        "optionRepeated",
-      );
-    }
-    // Only what the organization changed: the baseline keeps its own exceptions.
-    const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
-    if (
-      isAddress(field) &&
-      (field.unique ||
-        field.massUpdate ||
-        field.views.quickCreate ||
-        field.defaultValue != null ||
-        field.maxLength !== undefined ||
-        field.decimalPlaces !== undefined ||
-        field.autoNumber ||
-        field.radio ||
-        field.formula ||
-        field.rollup ||
-        field.health)
-    )
-      invalid("Unsupported address property.");
-    if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
-      invalid("This field type cannot be unique.", "uniqueUnsupported");
-    if (field.autoNumber && field.dataType !== "autonumber")
-      invalid("Only an auto number has a number format.");
-    if (field.lifecycle === "active" && field.radio) {
-      if (field.dataType !== "picklist") invalid("Only a pick list can show radio buttons.");
-      if ((field.picklist?.length ?? 0) > MAX_RADIO_OPTIONS)
-        throw refusal("picklist", "Too many options.", "radioLimit", {
-          max: String(MAX_RADIO_OPTIONS),
-        });
-    }
-    if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
-      invalid("Decimal places need a decimal or currency field.");
-    if (field.lifecycle === "active" && changed.health && !isMarkableAsHealth(field))
-      invalid("This field cannot be marked as health data.", "healthUnsupported");
-    if (field.lifecycle === "active" && changed.defaultValue != null && settled != null)
-      assertDefault(field);
+    atField(field.id, () => {
+      if (field.picklist) {
+        if (field.dataType !== "picklist" && field.dataType !== "multiselectpicklist")
+          invalid("Picklist constraint on an unsupported type.");
+        unique(
+          field.picklist.map((option) => option.storedValue),
+          "picklist value",
+          "optionRepeated",
+        );
+      }
+      // Only what the organization changed: the baseline keeps its own exceptions.
+      const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
+      if (
+        isAddress(field) &&
+        (field.unique ||
+          field.massUpdate ||
+          field.views.quickCreate ||
+          field.defaultValue != null ||
+          field.maxLength !== undefined ||
+          field.decimalPlaces !== undefined ||
+          field.autoNumber ||
+          field.radio ||
+          field.formula ||
+          field.rollup ||
+          field.health)
+      )
+        invalid("Unsupported address property.");
+      if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
+        invalid("This field type cannot be unique.", "uniqueUnsupported");
+      if (field.autoNumber && field.dataType !== "autonumber")
+        invalid("Only an auto number has a number format.");
+      if (field.lifecycle === "active" && field.radio) {
+        if (field.dataType !== "picklist") invalid("Only a pick list can show radio buttons.");
+        if ((field.picklist?.length ?? 0) > MAX_RADIO_OPTIONS)
+          throw refusal("picklist", "Too many options.", "radioLimit", {
+            max: String(MAX_RADIO_OPTIONS),
+          });
+      }
+      if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
+        invalid("Decimal places need a decimal or currency field.");
+      if (field.lifecycle === "active" && changed.health && !isMarkableAsHealth(field))
+        invalid("This field cannot be marked as health data.", "healthUnsupported");
+      if (field.lifecycle === "active" && changed.defaultValue != null && settled != null)
+        assertDefault(field);
+    });
     if (field.lifecycle === "active") {
       // Strip baseline policy from the effective serializable field definition.
       const {
@@ -815,7 +849,12 @@ export function resolveEffectiveModule(
       unique(section.fields, "section field");
       for (const id of section.fields)
         if (!active.has(id) || active.get(id)?.addressPart)
-          invalid("Section references an inactive, unknown or composite member field.");
+          throw refusalAt(
+            id,
+            "customization",
+            "Section references an inactive, unknown or composite member field.",
+            "invalidChange",
+          );
       if (section.columns.flat().some((id) => !section.fields.includes(id)))
         invalid("Column field is not a section member.");
       if (
@@ -836,7 +875,9 @@ export function resolveEffectiveModule(
         (!field.views.edit && baselineById.get(field.id)?.views.edit !== false) ||
         !placed.includes(field.id)
       ) {
-        invalid("Required field is unreachable without a server value.", "requiredUnplaced");
+        atField(field.id, () =>
+          invalid("Required field is unreachable without a server value.", "requiredUnplaced"),
+        );
       }
     }
   }

@@ -14,7 +14,7 @@ import { subformColumns } from "../records/subform";
 import { addressPartsOf } from "./address-fields";
 import { fieldApiNameSchema } from "./commands";
 import { type FieldRename, renamedDefinition } from "./field-rename";
-import type { GlobalSet, GlobalSets } from "./global-sets";
+import { type GlobalSet, type GlobalSets, noneOf } from "./global-sets";
 import { refusal } from "./refusals";
 import {
   emptySnapshot,
@@ -36,6 +36,14 @@ import type {
   ModuleBaseline,
   ReplacedValues,
 } from "./types";
+
+type Audit = Omit<CustomizationAuditEntry, "revision">;
+type PublicationAudit = Audit | readonly Audit[];
+
+export type FieldSetPublication = {
+  fieldId: string;
+  create: () => GlobalSet;
+};
 
 export class CustomizationConflictError extends ConflictError {
   override name = "CustomizationConflictError";
@@ -412,14 +420,49 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     module: string,
     expectedRevision: CustomizationRevision,
     input: CustomizationPatch,
-    audit?: Omit<CustomizationAuditEntry, "revision">,
+    audit?: PublicationAudit,
     /** Compares the patch with other modules in the commit itself, where nothing can come between. */
     guard?: () => void,
+    fieldSets: readonly FieldSetPublication[] = [],
   ): Promise<EffectiveModuleDefinition> {
     if (this.storage.open) await this.storage.open(orgId);
     return this.storage.transact(orgId, () => {
       guard?.();
-      return this.publish(orgId, module, expectedRevision, input, audit);
+      if (!fieldSets.length) return this.prepare(orgId, module, expectedRevision, input, audit)();
+
+      const before = this.readEffectiveSync(orgId, module);
+      if (before.revision !== expectedRevision)
+        throw new CustomizationConflictError(expectedRevision, before.revision);
+      const fieldPatches = { ...input.fieldPatches };
+      const added: string[] = [];
+      try {
+        for (const { fieldId, create } of fieldSets) {
+          if (!this.storage.replaceGlobalSet)
+            invalid("The organization cannot create a global set.");
+          const set = create();
+          if (this.globalSets(orgId)?.has(set.id)) invalid("The global set already exists.");
+          this.storage.replaceGlobalSet(orgId, set.id, set);
+          added.push(set.id);
+          const properties = fieldPatches[fieldId];
+          const field = before.fields.find(({ id }) => id === fieldId);
+          fieldPatches[fieldId] = {
+            ...properties,
+            globalSet: set.id,
+            picklist: noneOf(properties?.picklist ?? field?.picklist),
+          };
+        }
+        return this.prepare(
+          orgId,
+          module,
+          expectedRevision,
+          { ...input, fieldPatches },
+          audit,
+          before,
+        )();
+      } catch (error) {
+        for (const id of added) this.storage.replaceGlobalSet?.(orgId, id, undefined);
+        throw error;
+      }
     });
   }
 
@@ -561,19 +604,13 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     });
   }
 
-  private publish(
-    ...publication: Parameters<InMemoryCustomizationAdapter["prepare"]>
-  ): EffectiveModuleDefinition {
-    return this.prepare(...publication)();
-  }
-
   /** Checks a publication; nothing changes before the returned function is called. */
   private prepare(
     orgId: string,
     module: string,
     expectedRevision: CustomizationRevision,
     input: CustomizationPatch,
-    audit?: Omit<CustomizationAuditEntry, "revision">,
+    audit?: PublicationAudit,
     /** The definition so far, where a set that changes with it has been replaced already. */
     before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
   ): () => EffectiveModuleDefinition {
@@ -675,7 +712,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     orgId: string,
     module: string,
     candidate: CustomizationSnapshot,
-    audit: Omit<CustomizationAuditEntry, "revision"> | undefined,
+    audit: PublicationAudit | undefined,
     before: EffectiveModuleDefinition,
     /** The fields a later built-in field of the same name gives way to. */
     own: readonly CustomizationField[],
@@ -694,21 +731,20 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         invalid("Only auto number fields can be numbered again.");
     this.publicationGuard?.(orgId, module, before, effective, patch.replaceValues ?? {});
     const entries = this.auditEntries(orgId, module);
-    const entry =
-      audit === undefined
-        ? undefined
-        : parse(
-            z.strictObject({
-              actorId: z.string().min(1),
-              operation: z.string().min(1),
-              targetIds: z.array(z.string().min(1)),
-              timestamp: z.iso.datetime(),
-              revision: z.int().positive(),
-            }),
-            { ...audit, revision: candidate.revision },
-          );
+    const added = (audit === undefined ? [] : "operation" in audit ? [audit] : audit).map((entry) =>
+      parse(
+        z.strictObject({
+          actorId: z.string().min(1),
+          operation: z.string().min(1),
+          targetIds: z.array(z.string().min(1)),
+          timestamp: z.iso.datetime(),
+          revision: z.int().positive(),
+        }),
+        { ...entry, revision: candidate.revision },
+      ),
+    );
     const stored = immutable(
-      structuredClone({ snapshot: candidate, audit: entry ? [...entries, entry] : entries }),
+      structuredClone({ snapshot: candidate, audit: [...entries, ...added] }),
     );
     // Only publish a detached, fully validated snapshot. Failure above changes nothing.
     return () => {

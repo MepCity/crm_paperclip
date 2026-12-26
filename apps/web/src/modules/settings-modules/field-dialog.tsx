@@ -55,6 +55,8 @@ export function FieldDialog({
   onSaveAsSet,
   onRefresh,
   onClose,
+  fixedKind = false,
+  applyDraft = false,
 }: {
   module: string;
   draft: FieldDraft;
@@ -75,6 +77,8 @@ export function FieldDialog({
   onSaveAsSet?: (name: string) => void;
   onRefresh: () => void;
   onClose: () => void;
+  fixedKind?: boolean;
+  applyDraft?: boolean;
 }) {
   const t = useUiTranslations();
   const copy = useSettingsLabel();
@@ -189,9 +193,9 @@ export function FieldDialog({
             : text("new")}
         </h2>
         <div className="flex flex-col gap-3 overflow-y-auto px-5 pb-4">
-          {draft.field ? (
+          {draft.field || fixedKind ? (
             <p className="text-sm text-text-muted">
-              {text("type")}: {copyKind(text, draft.kind) ?? draft.field.dataType}
+              {text("type")}: {copyKind(text, draft.kind) ?? draft.field?.dataType}
             </p>
           ) : (
             <label className="block text-sm text-text">
@@ -307,7 +311,7 @@ export function FieldDialog({
           {settings.stageOptions ? (
             <p className="text-sm text-text-muted">{text("stageOptions")}</p>
           ) : null}
-          {settings.globalSet && onChooseSet && onSaveAsSet ? (
+          {settings.globalSet && onChooseSet ? (
             <FieldSource
               draft={draft}
               sets={sets}
@@ -317,7 +321,16 @@ export function FieldDialog({
               busy={busy}
               onChoose={onChooseSet}
               onReplace={(replace) => set({ replace })}
-              onSaveAsSet={onSaveAsSet}
+              onSaveAsSet={
+                onSaveAsSet &&
+                ((name) => {
+                  if (applyDraft && invalid) {
+                    setChecked(true);
+                    return;
+                  }
+                  onSaveAsSet(name);
+                })
+              }
             />
           ) : null}
           {settings.options && !draft.globalSet ? (
@@ -371,7 +384,7 @@ export function FieldDialog({
               disabled={busy}
               className="rounded-md bg-primary px-4 py-1 text-sm font-semibold text-primary-text disabled:opacity-60"
             >
-              {t("common.actions.save")}
+              {applyDraft ? t("settings.layoutEditor.applyProperties") : t("common.actions.save")}
             </button>
           </div>
         </div>

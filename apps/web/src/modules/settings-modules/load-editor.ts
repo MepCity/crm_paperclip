@@ -5,7 +5,6 @@ import { type EffectiveModuleDefinition, schemaRevision } from "@crm/core/custom
 import { type GlobalSets, STATE_SET, setOptions } from "@crm/core/customization/global-sets";
 import {
   canRollUp,
-  isSubform,
   lookupTargetModules,
   NO_ROLLUP_MODULES,
   rollupDependents,
@@ -13,7 +12,7 @@ import {
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { madeModuleNames } from "@crm/core/records/made";
 import type { SetChoice } from "../global-sets/set-draft";
-import { columnField, type RelatedModule } from "./field-draft";
+import { type RelatedModule, relatedSubforms } from "./field-draft";
 import type { FieldEditorData } from "./fields-editor";
 import { SETTINGS_MODULES } from "./fields-model";
 
@@ -43,15 +42,6 @@ async function relatedModules(ctx: OrgContext, module: string): Promise<RelatedM
   );
   return found.filter(({ links }) => links.length);
 }
-
-/** The subforms of the module itself, whose rows a field can add up. */
-const ownSubforms = (module: string, effective: EffectiveModuleDefinition): RelatedModule[] =>
-  active(effective)
-    .filter(isSubform)
-    .map(({ apiName, label, subform }) => ({
-      ...{ module, links: [apiName], subform: label },
-      fields: subform.columns.map(columnField),
-    }));
 
 /** The states belong to the address fields and are too many for a list of choices. */
 const setChoices = (sets: GlobalSets | undefined): SetChoice[] =>
@@ -84,7 +74,7 @@ export async function loadFieldEditor(
       closed: active(effective).flatMap(({ id, apiName }) => (closed.has(apiName) ? [id] : [])),
       retired: [...port.retiredFields(ctx.orgId, module)],
       sets: setChoices(port.globalSets(ctx.orgId)),
-      related: [...ownSubforms(module, effective), ...related],
+      related: [...relatedSubforms(module, active(effective)), ...related],
       users: members
         .map(({ userId, name, email }) => ({ id: userId, name: name || email }))
         .sort((a, b) => a.name.localeCompare(b.name, "tr")),
