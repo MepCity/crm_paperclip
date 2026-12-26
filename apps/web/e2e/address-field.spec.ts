@@ -23,9 +23,10 @@ test("a made module saves an address, displays it and filters records by its cit
 
   await page.goto(`/crm/${slug}/settings/modules/${module}/fields`);
   await page.getByRole("button", { name: "Create and Edit Fields" }).click();
-  await page.getByLabel("Data type").selectOption({ label: "Address" });
-  await page.getByLabel("Field label").fill("Delivery location");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Data type").selectOption({ label: "Address" });
+  await dialog.getByLabel("Field label").fill("Delivery location");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("row", { name: /Delivery location/ })).toHaveCount(1);
 
   for (const [name, city] of [
