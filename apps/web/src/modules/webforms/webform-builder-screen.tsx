@@ -19,7 +19,10 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useSettingsLabel } from "@/i18n/settings-labels";
 import { messageOr } from "@/lib/api/client/message-or";
+import { FIELD_KINDS } from "@/modules/settings-modules/field-draft";
+import { typeLabel } from "@/modules/settings-modules/fields-model";
 import {
   addLocation,
   fetchEligibleFields,
@@ -64,7 +67,13 @@ export function WebformBuilderScreen({
   const t = useUiTranslations();
   const language = useUiLanguage();
   const adapter = useMetadataDisplayAdapter();
+  const settingsLabel = useSettingsLabel();
   const isTr = language === "tr";
+
+  const typeName = (type: string) =>
+    FIELD_KINDS.some((kind) => kind === type)
+      ? t(`settings.fieldEditor.kinds.${type as (typeof FIELD_KINDS)[number]}`)
+      : settingsLabel(typeLabel({ dataType: type } as Parameters<typeof typeLabel>[0]));
 
   const adapterRef = useRef(adapter);
   adapterRef.current = adapter;
@@ -550,7 +559,9 @@ export function WebformBuilderScreen({
                   : t("modules.webforms.builder.statusDraft")}
             </Badge>
             <Badge variant="neutral">
-              {settings.layout || t("modules.webforms.dialogs.standardLayout")}
+              {!settings.layout || settings.layout === "Standard Layout"
+                ? t("modules.webforms.dialogs.standardLayout")
+                : settings.layout}
             </Badge>
             <span className="text-xs text-muted-foreground ml-2">
               {form.draftVersion
@@ -700,8 +711,8 @@ export function WebformBuilderScreen({
                     )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className="text-[10px] text-muted-foreground uppercase px-1 rounded bg-muted">
-                      {eligible.dataType}
+                    <span className="text-[10px] text-muted-foreground px-1 rounded bg-muted">
+                      {typeName(eligible.dataType)}
                     </span>
                     {!inForm && !isReadOnly && (
                       <span className="text-primary font-bold px-1">+</span>
