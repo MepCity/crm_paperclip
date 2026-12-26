@@ -1,4 +1,5 @@
 import { MADE_NAME_FIELD, type MadeModuleName } from "@crm/core/records/made-modules";
+import { webformUsageList } from "@/components/records/webforms/webform-usage-list";
 import { Icons } from "@/components/ui/icon";
 import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventory/definition";
 import { activityLists, attachmentsList, notesList } from "../inventory/related-lists";
@@ -24,7 +25,12 @@ export function madeScreenDefinition(module: MadeModuleName): ModuleScreenDefini
     },
     form: { omitted: [...INVENTORY_OMITTED_FIELDS, "Record_Image"] },
     businessCard: ["Owner", "Email", "Modified_Time"],
-    relatedLists: [notesList(module), attachmentsList(module, 2), ...activityLists(module, 3)],
+    relatedLists: [
+      notesList(module),
+      attachmentsList(module, 2),
+      ...activityLists(module, 3),
+      webformUsageList(module, 6),
+    ],
   });
   definitions.set(module, definition);
   return definition;

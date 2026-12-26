@@ -100,6 +100,52 @@ test.describe("webforms public routes and ingestion", () => {
     await expect(page.getByText("Smithsonian").first()).toBeVisible();
   });
 
+  test("a form built for a custom module creates a record in that module", async ({ page }) => {
+    await signUpNewUser(page);
+    const { slug } = await createOrganization(page);
+    await page.goto(`/crm/${slug}/settings/modules/create`);
+    await page.getByRole("textbox", { name: "Plural Name" }).fill("Machines");
+    await page.getByRole("textbox", { name: "Singular Name" }).fill("Machine");
+    await page.getByRole("button", { name: "Save and Close" }).click();
+    await expect(page.getByRole("cell", { name: "Machines", exact: true }).first()).toBeVisible();
+
+    await page.goto(`/crm/${slug}/settings/webforms`);
+    await page.getByTestId("new-form-button").click();
+    await page.getByTestId("form-name-input").fill("Machine intake");
+    await page.getByTestId("form-module-select").click();
+    await page.getByTestId("module-search-input").fill("mach");
+    await page.getByRole("option", { name: "Machines", exact: true }).click();
+    await page.getByTestId("dialog-create-button").click();
+    await expect(page.getByTestId("form-field-Name")).toBeVisible();
+    await page.getByTestId("publish-form-button").click();
+    await expect(page.getByText("Published v1")).toBeVisible();
+
+    const formId = new URL(page.url()).pathname.split("/").at(-1);
+    const detail = await page.request.get(`/crm/v2.1/settings/webforms/${formId}`, {
+      headers: { "X-CRM-ORG": slug },
+    });
+    expect(detail.ok(), await detail.text()).toBe(true);
+    const { webform } = await detail.json();
+    expect(webform.module).toMatch(/^CustomModule[0-9]+$/);
+    expect(webform.publicKey).toBeTruthy();
+
+    await page.goto(`/f/${webform.publicKey}`);
+    await page.getByRole("textbox", { name: "Machine Name" }).fill("Bench drill");
+    // Hosted render tokens must be at least two seconds old.
+    await page.waitForTimeout(2100);
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await expect(page.locator("#thank-you-message")).toBeVisible();
+
+    await page.goto(`/crm/${slug}/tab/${webform.module}/list`);
+    await page.getByRole("link", { name: "Bench drill", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Bench drill", exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.locator("#related-list-webform-usage").getByText("Machine intake"),
+    ).toBeVisible();
+  });
+
   test("hosted form with redirect acknowledgement redirects to target URL", async ({
     page,
     pageErrors,

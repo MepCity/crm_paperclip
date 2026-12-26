@@ -14,7 +14,7 @@ html[data-mode="night"] {
 html[data-mode="auto"] {
   color-scheme: light dark;
 }
-html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet) {
+html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet:not(.ui-component)) {
   color-scheme: light;
   color: var(--color-text);
 }
@@ -50,7 +50,7 @@ html[data-mode]
 }
 
 html[data-mode],
-html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet),
+html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet:not(.ui-component)),
 html[data-mode]
   [data-written]:has(
     [style^="color:"],

@@ -46,7 +46,10 @@ export const webforms = pgTable(
       foreignColumns: [users.id],
     }).onDelete("restrict"),
     uniqueIndex("webforms_org_lower_name_idx").on(table.organizationId, sql`lower(${table.name})`),
-    check("webforms_module_check", sql`${table.module} in ('Leads', 'Contacts', 'Cases')`),
+    check(
+      "webforms_module_check",
+      sql`length(${table.module}) between 1 and 120 and ${table.module} ~ '^[A-Za-z][A-Za-z0-9_]*$'`,
+    ),
     check("webforms_status_check", sql`${table.status} in ('draft', 'active', 'inactive')`),
   ],
 );
@@ -224,7 +227,7 @@ export const webformAutoResponseRules = pgTable(
     ),
     check(
       "webform_auto_response_rules_module_check",
-      sql`${table.module} in ('Leads', 'Contacts', 'Cases')`,
+      sql`length(${table.module}) between 1 and 120 and ${table.module} ~ '^[A-Za-z][A-Za-z0-9_]*$'`,
     ),
   ],
 );

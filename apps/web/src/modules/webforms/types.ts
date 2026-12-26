@@ -11,6 +11,7 @@ export type {
   WebformLocation,
   WebformLocationStats,
   WebformModule,
+  WebformModuleOption,
   WebformRecordUsageItem,
   WebformSettings,
   WebformStatus,

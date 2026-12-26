@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { schema as dbSchema } from "@crm/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../database";
-import { ConflictError, ValidationError } from "../errors";
+import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import {
   DOTTED_DAY_FIRST_FORMAT,
   formatOptionsFromOrganization,
@@ -30,9 +30,11 @@ import {
   finishAcceptedSubmission,
   recordOwner,
   submittedAttribution,
+  submittedEmail,
   withDeferredAutomation,
 } from "./accept-submission";
 import { defaultModuleView, duplicateCriteria } from "./duplicate-match";
+import { availableWebformModule } from "./modules";
 import { checkRateLimit, consumeRenderToken, type RateLimitCheckResult } from "./rate-limit";
 import type { RenderTokenPayload } from "./tokens";
 import { computeClientHash, verifyChallenge, verifyRenderToken } from "./tokens";
@@ -44,7 +46,12 @@ import type {
   WebformSettings,
   WebformVersion,
 } from "./types";
-import { isSameOrigin, normalizeOrigin, webformSettingsSchema } from "./validation";
+import {
+  isFieldEligible,
+  isSameOrigin,
+  normalizeOrigin,
+  webformSettingsSchema,
+} from "./validation";
 
 const STOCK_FIELD_TR_LABELS: Record<string, string> = {
   Last_Name: "Soyadı",
@@ -158,6 +165,8 @@ export async function resolvePublicForm(publicKey: string): Promise<ResolvedPubl
     if (formRow?.status !== "active" || !formRow.publishedVersionId) {
       return null;
     }
+
+    if (!(await availableWebformModule(ctx, formRow.module))) return null;
 
     const [versionRow] = await tx
       .select()
@@ -711,11 +720,16 @@ async function ingest(
     }
 
     // 5. Input allowlist, hidden-field defaults and validation (§3.4)
-    const { fields: fieldDefs, fieldDependencies = [] } = await createFixtureRecordService(
-      ctx,
-    ).getModule(form.module);
-    const fieldDefMap = new Map(fieldDefs.map((f) => [f.apiName, f]));
-    // A field deleted after the form was published is no longer asked for or stored.
+    if (!(await availableWebformModule(ctx, form.module))) return { outcome: "unavailable" };
+    const records = createFixtureRecordService(ctx);
+    const metadata = await records.getModule(form.module).catch((error) => {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    });
+    if (!metadata) return { outcome: "unavailable" };
+    const { fields: fieldDefs, fieldDependencies = [] } = metadata;
+    const fieldDefMap = new Map(fieldDefs.filter(isFieldEligible).map((f) => [f.apiName, f]));
+    // A field removed or made ineligible after publish can no longer be stored.
     const formFields = activeVersion.fields.filter((f) => fieldDefMap.has(f.fieldApiName));
     const visibleFields = formFields.filter((f) => !f.hidden);
     const hiddenFields = formFields.filter((f) => f.hidden);
@@ -890,14 +904,20 @@ async function ingest(
     // 6. Duplicate check (§3.7)
     // Run unique-field check before create
     const duplicates = duplicateCriteria(form.module, fieldDefs, sanitizedRecordInput);
-    const isDuplicate =
-      duplicates !== null &&
-      (await createFixtureRecordService(ctx).count(form.module, {
-        viewId: defaultModuleView(form.module),
-        filters: duplicates,
-      })) > 0;
+    const duplicateCount = duplicates
+      ? await records
+          .count(form.module, {
+            viewId: defaultModuleView(form.module),
+            filters: duplicates,
+          })
+          .catch((error) => {
+            if (error instanceof NotFoundError) return null;
+            throw error;
+          })
+      : 0;
+    if (duplicateCount === null) return { outcome: "unavailable" };
 
-    if (isDuplicate) {
+    if (duplicateCount > 0) {
       await incrementStats("duplicatePendingApproval", submissionLocation);
       await tx.insert(dbSchema.webformSubmissions).values({
         organizationId: orgId,
@@ -935,6 +955,7 @@ async function ingest(
       };
     }
 
+    const email = submittedEmail(fieldDefMap.values(), sanitizedRecordInput);
     if (activeVersion.settings.doubleOptIn) {
       await incrementStats("pendingDoubleOptIn", submissionLocation);
       await tx.insert(dbSchema.webformSubmissions).values({
@@ -962,10 +983,7 @@ async function ingest(
       input.automation,
     );
 
-    const allVersionFields = new Set<string>([
-      ...activeVersion.fields.map((f) => f.fieldApiName),
-      "Owner",
-    ]);
+    const allVersionFields = new Set<string>([...formFields.map((f) => f.fieldApiName), "Owner"]);
 
     const actor: ActorRef = {
       kind: "webform",
@@ -1000,6 +1018,8 @@ async function ingest(
       );
     } catch (err) {
       await release();
+      if (err instanceof NotFoundError && !(await availableWebformModule(ctx, form.module)))
+        return { outcome: "unavailable" };
       if (err instanceof ConflictError) {
         await incrementStats("duplicatePendingApproval", submissionLocation);
         await tx.insert(dbSchema.webformSubmissions).values({
@@ -1093,7 +1113,7 @@ async function ingest(
       submissionId: submissionRow.id,
       ownerId: recordOwner(createdRecord) ?? ownerId,
       record: createdRecord,
-      submitted: sanitizedRecordInput,
+      email,
       attribution,
       now,
       queue: input.queue,

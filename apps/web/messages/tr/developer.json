@@ -277,6 +277,10 @@
     "how3": "GET dışındaki yöntemlerde Origin başlığı uygulamanın kendi adresi olmalıdır; tarayıcı bunu kendisi gönderir.",
     "example": "Örnek",
     "calls": {
+      "webforms": "Web formlarını ve özel modüller dahil, ayarlayabileceğiniz açık modülleri listeleyin.",
+      "createWebform": "Web formları listesinin döndürdüğü bir modülde form oluşturun.",
+      "webformFields": "İstenen modülün web formunda kullanılabilen alanları listeleyin.",
+      "webformUsage": "Görüntüleyebildiğiniz bir kaydı oluşturan veya güncelleyen web formu gönderimlerini listeleyin.",
       "search": "Tüm modüllerde kayıt arar",
       "bulk": "Bir görünümün kayıtlarını süzgeç ve sıralamayla sayfa sayfa verir",
       "count": "Bir görünümdeki kayıtları sayar",

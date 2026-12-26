@@ -41,7 +41,7 @@ test("webforms builder: create form → add fields → set required → publish 
 
   const moduleSearch = page.getByTestId("module-search-input");
   await expect(moduleSearch).toBeVisible();
-  await expect(page.getByTestId("module-option-Vendors")).toHaveCount(0); // Vendors excluded
+  await expect(page.getByTestId("module-option-Vendors")).toBeVisible();
 
   const leadOption = page.getByTestId("module-option-Leads");
   await expect(leadOption).toBeVisible();

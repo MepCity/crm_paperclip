@@ -6,9 +6,14 @@ import { getWebforms } from "@/lib/webforms";
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute(
-  async ({ ctx }) => ({
-    webforms: await getWebforms().listForms(ctx),
-  }),
+  async ({ ctx }) => {
+    const service = getWebforms();
+    const [webforms, modules] = await Promise.all([
+      service.listForms(ctx),
+      service.listModules(ctx),
+    ]);
+    return { webforms, modules };
+  },
   { permission: { admin: "manageWebforms" } },
 );
 

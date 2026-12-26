@@ -84,6 +84,7 @@ import {
   TEMPLATES,
   type TemplateId,
   templateOf,
+  themedComponentDesign,
 } from "./templates";
 import type { Named, StoredQueryChoice } from "./types";
 import "./component-editor.css";
@@ -129,7 +130,7 @@ export function ComponentEditor({
   const screens = useModuleScreens();
   const [saved, setSaved] = useState(component);
   const start = component.draft ?? component.published ?? emptyComponent();
-  const [store] = useState(() => new EditorStore(start.design, COMPONENT_SHEET));
+  const [store] = useState(() => new EditorStore(themedComponentDesign(start), COMPONENT_SHEET));
   const { selected, canUndo, canRedo, ...snapshot } = useSyncExternalStore(
     store.subscribe,
     store.snapshot,
@@ -154,19 +155,18 @@ export function ComponentEditor({
   const [from] = useState<OpenedFrom>({ kind: "trial", id: component.id });
 
   const definition = useMemo<ComponentDefinition>(
-    () => ({ version: 1, design, queries, variables }),
+    () => ({ version: 1, explicitColors: true, design, queries, variables }),
     [design, queries, variables],
   );
   const written = stableText([name.trim(), description.trim(), definition]);
-  const kept = useMemo(
-    () =>
-      stableText([
-        saved.name,
-        saved.description,
-        saved.draft ?? saved.published ?? emptyComponent(),
-      ]),
-    [saved],
-  );
+  const kept = useMemo(() => {
+    const definition = saved.draft ?? saved.published ?? emptyComponent();
+    return stableText([
+      saved.name,
+      saved.description,
+      { ...definition, explicitColors: true, design: themedComponentDesign(definition) },
+    ]);
+  }, [saved]);
   const dirty = written !== kept;
   useUnsavedWork(dirty);
   useEffect(() => {
@@ -212,7 +212,7 @@ export function ComponentEditor({
     [t],
   );
   const take = (next: ComponentDefinition) => {
-    store.replace(next.design);
+    store.replace(themedComponentDesign(next));
     setQueries(next.queries);
     setVariables(next.variables);
   };

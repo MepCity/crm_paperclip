@@ -1368,7 +1368,7 @@
   },
   "webforms": {
     "title": "Webforms",
-    "description": "Build embeddable online forms to capture records directly into Leads, Contacts, and Cases.",
+    "description": "Build embeddable online forms that create records directly in eligible modules.",
     "tabs": {
       "webforms": "Webforms",
       "rules": "Auto-response Rules",
@@ -1503,6 +1503,8 @@
       "approvals": "Approvals & Double Opt-in",
       "manualApproval": "Manual Approval:",
       "noneDirectCreation": "None (Direct Creation)",
+      "moduleDisabled": "This module is switched off. This web form cannot receive submissions.",
+      "moduleMissing": "This module was deleted. This web form cannot receive submissions.",
       "doubleOptIn": "Require double opt-in email verification before record creation",
       "publicKeySecurity": "Public Key Security",
       "endpointPublicKey": "Endpoint Public Key",
@@ -1600,7 +1602,7 @@
       "sec1Title": "1. What is a Webform?",
       "sec1Desc": "Webforms are embeddable forms that enable capturing information from visitors on your websites or landing pages directly into your CRM system.",
       "sec1Point1Title": "Supported Modules:",
-      "sec1Point1Desc": "Create records directly in Leads, Contacts, and Cases modules.",
+      "sec1Point1Desc": "Choose an eligible module from the module picker.",
       "sec1Point2Title": "Automatic Record Creation:",
       "sec1Point2Desc": "When a visitor submits the form, submitted values are validated on the server and a new record is created in the chosen module.",
       "sec1Point3Title": "Record Assignment:",

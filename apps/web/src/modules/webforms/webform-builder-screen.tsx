@@ -1,6 +1,7 @@
 "use client";
 
 import { foldCase } from "@crm/core/text";
+import { isWebformEmailField } from "@crm/core/webforms/types";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -158,6 +159,7 @@ export function WebformBuilderScreen({
         keep([detail.name, localizedFields, loadedSettings]);
       }
 
+      if (detail.moduleStatus === "disabled" || detail.moduleStatus === "missing") return;
       const [eligible, userList, ruleList] = await Promise.all([
         fetchEligibleFields(orgSlug, detail.module),
         fetchEligibleUsers(orgSlug),
@@ -492,6 +494,20 @@ export function WebformBuilderScreen({
     );
   }
 
+  if (form.moduleStatus === "disabled" || form.moduleStatus === "missing") {
+    return (
+      <div className="space-y-4 p-6">
+        <Link href={`/crm/${orgSlug}/settings/webforms`}>{t("modules.webforms.builder.back")}</Link>
+        <h1 className="text-lg font-semibold">{form.name}</h1>
+        <p role="status">
+          {form.moduleStatus === "disabled"
+            ? t("modules.webforms.builder.moduleDisabled")
+            : t("modules.webforms.builder.moduleMissing")}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
       {unsaved.dialog}
@@ -515,13 +531,7 @@ export function WebformBuilderScreen({
               placeholder={t("modules.webforms.builder.namePlaceholder")}
             />
             <Badge variant="neutral">
-              {form.module === "Leads"
-                ? t("shell.leads")
-                : form.module === "Contacts"
-                  ? t("shell.contacts")
-                  : form.module === "Cases"
-                    ? t("shell.cases")
-                    : form.module}
+              {adapter.getModulePlural(form.module, form.moduleLabel)}
             </Badge>
             <Badge
               variant={
@@ -1340,15 +1350,17 @@ export function WebformBuilderScreen({
                       </option>
                     </select>
                   </div>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      disabled
-                      checked={false}
-                      className="size-3.5 rounded border-border"
-                    />
-                    <span>{t("modules.webforms.builder.doubleOptIn")}</span>
-                  </label>
+                  {eligibleFields.some(isWebformEmailField) && (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        disabled
+                        checked={settings.doubleOptIn}
+                        className="size-3.5 rounded border-border"
+                      />
+                      <span>{t("modules.webforms.builder.doubleOptIn")}</span>
+                    </label>
+                  )}
                 </div>
 
                 {/* Public Endpoint Key Management */}
@@ -1407,6 +1419,7 @@ export function WebformBuilderScreen({
         formId={formId}
         formName={form.name}
         module={form.module}
+        moduleLabel={form.moduleLabel}
         status={form.status}
         publicKey={form.publicKey}
         isPublished={Boolean(form.publishedVersionId)}

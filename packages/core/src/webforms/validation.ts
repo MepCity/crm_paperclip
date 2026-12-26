@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { conditionSchema } from "../approvals/types";
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import {
   type EligibleField,
+  isWebformEmailField,
+  isWebformModule,
   WEBFORM_FONTS,
-  WEBFORM_MODULES,
   type WebformField,
+  type WebformModule,
   type WebformSettings,
 } from "./types";
 
@@ -51,9 +53,11 @@ export const webformSettingsSchema = z.object({
   style: webformStyleSchema.optional(),
 });
 
+export const webformModuleSchema = z.custom<WebformModule>(isWebformModule);
+
 export const createWebformSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  module: z.enum(WEBFORM_MODULES),
+  module: webformModuleSchema,
   layout: z.string().trim().max(120).optional(),
 });
 
@@ -69,7 +73,7 @@ export const createLocationSchema = z.object({
 });
 
 export const createAutoResponseRuleSchema = z.object({
-  module: z.enum(WEBFORM_MODULES),
+  module: webformModuleSchema,
   name: z.string().trim().min(1).max(120),
   criteria: conditionSchema.default({ kind: "all_records" }),
   templateId: z.string().nullable().optional().default(null),
@@ -86,7 +90,7 @@ export const updateAutoResponseRuleSchema = z.object({
 });
 
 export const reorderAutoResponseRulesSchema = z.object({
-  module: z.enum(WEBFORM_MODULES),
+  module: webformModuleSchema,
   ids: z.array(z.string().uuid()).min(1).max(200),
 });
 
@@ -166,6 +170,19 @@ export function validateForPublish(options: {
   eligibleFields: EligibleField[];
 }): void {
   const fieldMap = new Map(options.fields.map((f) => [f.fieldApiName, f]));
+
+  if (
+    options.settings.doubleOptIn &&
+    !options.eligibleFields.some(
+      (field) => isWebformEmailField(field) && fieldMap.has(field.apiName),
+    )
+  ) {
+    throw new ValidationError({
+      fields: [
+        errorText("webformOptInEmail", "Double opt-in requires an email field on the form."),
+      ],
+    });
+  }
 
   // 1. All layout-required fields must be present and marked required
   for (const eligible of options.eligibleFields) {

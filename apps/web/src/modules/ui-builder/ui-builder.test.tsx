@@ -13,6 +13,7 @@ import {
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
@@ -366,3 +367,55 @@ it("shows a clear message when the component of a web tab is unavailable", async
   ).toBeTruthy();
   expect(api.openComponent).toHaveBeenCalledWith("acme", { from: { kind: "web_tab", id: "tab1" } });
 });
+
+it.each([
+  ["en", "Records"],
+  ["tr", "Kayıtlar"],
+] as const)(
+  "uses theme colors for the stored ready design and preserves custom colors in %s",
+  (language, title) => {
+    const definition = templateOf("module", []);
+    const first = definition.design.root[0] ?? "";
+    const part = definition.design.nodes[first];
+    if (part?.type !== "text") throw new Error("Missing ready design heading.");
+    const renderDesign = (color: string, background: string, explicitColors?: true) =>
+      inApp(
+        <LanguageProvider language={language}>
+          <ComponentView
+            orgSlug="acme"
+            from={from}
+            opened={{
+              name: "People",
+              arguments: {},
+              definition: {
+                ...definition,
+                explicitColors,
+                design: {
+                  ...definition.design,
+                  page: { ...definition.design.page, style: { background } },
+                  nodes: {
+                    ...definition.design.nodes,
+                    [first]: { ...part, style: { ...part.style, color } },
+                  },
+                },
+              },
+            }}
+          />
+        </LanguageProvider>,
+      );
+    const { rerender } = render(renderDesign("#313949", "#ffffff"));
+    const heading = screen.getByText(title);
+    const sheet = heading.closest<HTMLElement>(".canvas-sheet.ui-component");
+    expect(sheet).not.toBeNull();
+    expect(heading.style.color).toBe("");
+    expect(sheet?.style.backgroundColor).toBe("");
+
+    rerender(renderDesign("#e05817", "#1c4872"));
+    expect(heading.style.color).toBe("rgb(224, 88, 23)");
+    expect(sheet?.style.backgroundColor).toBe("rgb(28, 72, 114)");
+
+    rerender(renderDesign("#313949", "#ffffff", true));
+    expect(heading.style.color).toBe("rgb(49, 57, 73)");
+    expect(sheet?.style.backgroundColor).toBe("rgb(255, 255, 255)");
+  },
+);

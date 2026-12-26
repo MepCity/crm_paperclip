@@ -277,6 +277,10 @@
     "how3": "For every method other than GET, the header Origin must be the application's own address; the browser sends it by itself.",
     "example": "Example",
     "calls": {
+      "webforms": "List web forms and the enabled modules you can set up, including custom modules.",
+      "createWebform": "Create a form in a module returned by the web forms list.",
+      "webformFields": "List fields that can be used on a web form for the requested module.",
+      "webformUsage": "List web form submissions that created or updated a record you can view.",
       "search": "Searches records of all modules",
       "bulk": "Gives the records of a view by page, with filters and an order",
       "count": "Counts the records of a view",

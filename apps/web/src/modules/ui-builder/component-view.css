@@ -1,6 +1,7 @@
 .ui-component {
   min-width: 0;
   color: var(--color-text);
+  background-color: var(--color-surface);
 }
 .ui-component-input,
 .ui-component-check {
@@ -71,4 +72,23 @@
   gap: 8px;
   padding: 6px 10px;
   border-top: 1px solid var(--color-border);
+}
+
+.ui-component
+  [data-component-ink]
+  :is(
+    .ui-component-input > span,
+    .ui-component-input > :is(input, textarea, select),
+    .ui-component-rows > p:not([data-failed])
+  ) {
+  color: inherit;
+}
+.ui-component
+  [data-component-fill]
+  :is(
+    .ui-component-input > :is(input, textarea, select),
+    .ui-component-rows,
+    .ui-component-rows th
+  ) {
+  background-color: transparent;
 }

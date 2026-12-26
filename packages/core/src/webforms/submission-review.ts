@@ -9,7 +9,7 @@ import { coveringMasks, withMasks } from "../masking/access";
 import { createRecordAccessChecker, type RecordAccessChecker } from "../records/access-policy";
 import type { FieldValue, RecordInput, RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
-import { fixtureModules } from "../records/fixture/registry";
+import { bundleOf } from "../records/fixture/made/store";
 import { concealed } from "../records/fixture/unseen-errors";
 import { getOrganizationTimeZone, userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -19,11 +19,13 @@ import {
   recordOwner,
   resolveSubmissionOwner,
   type SubmissionAttribution,
+  submittedEmail,
   withDeferredAutomation,
 } from "./accept-submission";
 import { defaultModuleView, duplicateCriteria } from "./duplicate-match";
 import { mapForm, mapVersion, type WebformAutomation } from "./ingestion";
-import { WEBFORM_MODULES, type Webform, type WebformModule, type WebformVersion } from "./types";
+import { assertAvailableWebformModule, availableWebformModule } from "./modules";
+import type { Webform, WebformModule, WebformVersion } from "./types";
 
 const table = dbSchema.webformSubmissions;
 
@@ -191,7 +193,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
     const values = Object.fromEntries(
       Object.entries(payloadOf(row)).filter(([name]) => !hidden.has(name)),
     );
-    const title = fixtureModules[form.module]?.displayNameField ?? "";
+    const title = bundleOf(form.module)?.displayNameField ?? "";
     return {
       id: submission.id,
       formId: form.id,
@@ -218,8 +220,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
     const access = await checkerOf(ctx);
     const kept = new Set((await keptRecords(ctx)).map(({ id }) => id));
     const { module, formId, state = "waiting" } = query;
-    if (module !== undefined && !WEBFORM_MODULES.includes(module as WebformModule))
-      throw new NotFoundError("Module does not support webforms.");
+    if (module !== undefined) await assertAvailableWebformModule(ctx, module);
     if (formId !== undefined && !UUID.test(formId)) throw new NotFoundError("Webform not found.");
     return withOrg(ctx, async (tx) => {
       const rows = await load(
@@ -261,7 +262,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
       perPage: 20,
       filters,
     });
-    const title = fixtureModules[module]?.displayNameField ?? "id";
+    const title = bundleOf(module)?.displayNameField ?? "id";
     const masks = coveringMasks(await deps.access(ctx), module, true);
     const shown = records.map((record) => ({ ...record, fields: withMasks(record.fields, masks) }));
     return shown.map(
@@ -327,8 +328,9 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
       const { module } = row.form;
       const hidden = access.hiddenFields(module);
       const readOnly = access.readOnlyFields(module);
+      const available = await availableWebformModule(ctx, module);
       const definitions = new Map(
-        (await fieldsOf(ctx, module)).map((field) => [field.apiName, field]),
+        (available ? await fieldsOf(ctx, module) : []).map((field) => [field.apiName, field]),
       );
       // Stored JSON has no field order; the form does.
       const order = row.version.fields.map((field) => field.fieldApiName);
@@ -347,8 +349,8 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
             editable: !readOnly.has(apiName) && definitions.get(apiName)?.readOnly !== true,
           })),
         hiddenFieldCount: submitted.filter(([name]) => hidden.has(name)).length,
-        matches: waiting ? await matchesOf(ctx, access, row) : [],
-        canCreate: canDecide && waiting && access.can(module, "create"),
+        matches: waiting && available ? await matchesOf(ctx, access, row) : [],
+        canCreate: canDecide && waiting && available && access.can(module, "create"),
       };
     },
 
@@ -390,6 +392,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
           const webformSubmission = { formName: form.name };
           let decision: SubmissionDecision = "rejected";
           let recordId: string | null = null;
+          if (input.action !== "reject") await assertAvailableWebformModule(ctx, form.module);
           if (input.action === "approve") {
             if (!access.can(form.module, "create"))
               throw new ForbiddenError(undefined, "permission_denied");
@@ -435,7 +438,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
               submissionId: id,
               ownerId: recordOwner(record) ?? ownerId,
               record,
-              submitted: payload,
+              email: submittedEmail(await fieldsOf(ctx, form.module), payload),
               attribution: submission.attribution as SubmissionAttribution | null,
               now,
               queue: deps.queue,

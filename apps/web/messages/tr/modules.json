@@ -1368,7 +1368,7 @@
   },
   "webforms": {
     "title": "Webformları",
-    "description": "Kayıtları doğrudan Adaylar, Kişiler ve Talepler modüllerine kaydetmek için gömülebilir çevrimiçi formlar oluşturun.",
+    "description": "Uygun modüllerde doğrudan kayıt oluşturmak için gömülebilir web formları hazırlayın.",
     "tabs": {
       "webforms": "Webformları",
       "rules": "Otomatik Yanıt Kuralları",
@@ -1503,6 +1503,8 @@
       "approvals": "Onaylar ve Çift Onay (Double Opt-in)",
       "manualApproval": "Manuel Onay:",
       "noneDirectCreation": "Yok (Doğrudan Oluşturma)",
+      "moduleDisabled": "Bu modül kapalı. Bu web formu gönderim alamaz.",
+      "moduleMissing": "Bu modül silindi. Bu web formu gönderim alamaz.",
       "doubleOptIn": "Kayıt oluşturulmadan önce çift onaylı e-posta doğrulaması iste",
       "publicKeySecurity": "Açık Anahtar Güvenliği",
       "endpointPublicKey": "Uç Nokta Açık Anahtarı",
@@ -1600,7 +1602,7 @@
       "sec1Title": "1. Web Formu Nedir?",
       "sec1Desc": "Web formları, web sitenizi veya açılış sayfalarınızı ziyaret eden kişilerin bilgilerini doğrudan CRM sisteminize aktarmanıza olanak tanıyan gömülebilir formlardır.",
       "sec1Point1Title": "Desteklenen Modüller:",
-      "sec1Point1Desc": "Müşteri Adayları (Leads), Kişiler (Contacts) ve Servis Dosyaları (Cases) modüllerine doğrudan kayıt oluşturabilirsiniz.",
+      "sec1Point1Desc": "Modül seçicisinden uygun bir modül seçin.",
       "sec1Point2Title": "Otomatik Kayıt Oluşturma:",
       "sec1Point2Desc": "Ziyaretçi formu doldurup gönderdiğinde, girilen bilgiler sunucu tarafından anında doğrulanır ve seçilen modülde yeni bir kayıt oluşturulur.",
       "sec1Point3Title": "Kayıt Atama:",

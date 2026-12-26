@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { messageOr } from "@/lib/api/client/message-or";
 import { regenerateKey } from "./api";
 import { getHostedUrl, getIframeEmbedCode, getScriptEmbedCode } from "./embed-snippets";
@@ -38,6 +39,7 @@ export interface WebformEmbedDialogProps {
   formId: string;
   formName: string;
   module: WebformModule;
+  moduleLabel?: string;
   status: WebformStatus;
   publicKey?: string | null;
   isPublished: boolean;
@@ -53,12 +55,14 @@ export function WebformEmbedDialog({
   formId,
   formName,
   module,
+  moduleLabel,
   status,
   publicKey,
   isPublished,
   onKeyRegenerated,
 }: WebformEmbedDialogProps) {
   const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
   const [activeTab, setActiveTab] = useState<EmbedTab>("script");
   const [currentKey, setCurrentKey] = useState<string>(publicKey ?? "");
   const [copied, setCopied] = useState(false);
@@ -122,15 +126,7 @@ export function WebformEmbedDialog({
                 <Heading slot="title" className="text-lg font-semibold text-foreground">
                   {t("modules.webforms.embed.title", { name: formName })}
                 </Heading>
-                <Badge variant="neutral">
-                  {module === "Leads"
-                    ? t("shell.leads")
-                    : module === "Contacts"
-                      ? t("shell.contacts")
-                      : module === "Cases"
-                        ? t("shell.cases")
-                        : module}
-                </Badge>
+                <Badge variant="neutral">{display.getModulePlural(module, moduleLabel)}</Badge>
                 <Badge variant={status === "active" ? "success" : "neutral"}>
                   {status === "active"
                     ? t("modules.webforms.builder.statusActive")

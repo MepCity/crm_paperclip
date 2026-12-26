@@ -1,9 +1,9 @@
 import type { Criteria, FieldDefinition, FieldValue } from "../records/contract";
-import { fixtureModules } from "../records/fixture/registry";
+import { bundleOf } from "../records/fixture/made/store";
 import type { WebformModule } from "./types";
 
 export function defaultModuleView(module: string): string {
-  const views = fixtureModules[module]?.views ?? [];
+  const views = bundleOf(module)?.views ?? [];
   return (views.find((view) => view.isDefault) ?? views[0])?.id ?? `all-${module.toLowerCase()}`;
 }
 

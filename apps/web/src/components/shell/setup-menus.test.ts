@@ -33,6 +33,9 @@ describe("the menu of a module", () => {
       ...["canvas", "wizards", "webforms", "layoutRules", "validationRules", "clientScripts"],
       ...["workflowRules", "assignmentRules", "blueprint", "approvals", "connected"],
     ]);
+    expect(ids("Vendors", person(all))).toContain("webforms");
+    expect(ids("CustomModule1", person(all))).toContain("webforms");
+    expect(ids("CustomModule1", person(all, { team: "manager" }))).not.toContain("webforms");
     expect(ids("Accounts", person(all))).not.toContain("webforms");
   });
 

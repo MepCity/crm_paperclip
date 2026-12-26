@@ -34,6 +34,7 @@ import { withoutMasks } from "../../masking/write";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { turnTaker } from "../../turns";
+import { webformModuleStatus } from "../../webforms/types";
 import { ABM_FIELDS } from "../abm";
 import {
   type ChildLevelResolver,
@@ -6260,6 +6261,11 @@ export function createFixtureRecordService(
           replayed = false;
           const key = createOpts?.idempotencyKey;
           const insert = () => {
+            if (
+              (isWebformActor || options?.source === "webform") &&
+              webformModuleStatus(module, state.made.get(module)) !== "available"
+            )
+              throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
             const record = insertRecord(module, normalized, createOpts, undefined, members);
             if (!createOpts?.webformSubmission)
               assertLayoutRules(module, record, undefined, writer);

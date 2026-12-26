@@ -49,10 +49,13 @@ describe("WebformUsageCardBody & Guard", () => {
   afterEach(() => {
     cleanup();
   });
-  it("strictly allows only Leads, Contacts, and Cases", () => {
+  it("allows web form targets and refuses other standard modules", () => {
     expect(isWebformUsageSupported("Leads")).toBe(true);
     expect(isWebformUsageSupported("Contacts")).toBe(true);
     expect(isWebformUsageSupported("Cases")).toBe(true);
+    expect(isWebformUsageSupported("Vendors")).toBe(true);
+    expect(isWebformUsageSupported("CustomModule1")).toBe(true);
+    expect(isWebformUsageSupported("CustomModule0")).toBe(false);
 
     expect(isWebformUsageSupported("Accounts")).toBe(false);
     expect(isWebformUsageSupported("Deals")).toBe(false);
