@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { ConflictError, errorText, isAppError, NotFoundError } from "../errors";
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
 import { isReservedFieldName } from "../records/reserved-names";
 import { subformColumns } from "../records/subform";
-import { fieldApiNameSchema, MAX_FIELD_API_NAME } from "./commands";
+import { fieldApiNameSchema } from "./commands";
 import { type FieldRename, renamedDefinition } from "./field-rename";
 import type { GlobalSet, GlobalSets } from "./global-sets";
 import { refusal } from "./refusals";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import { ADDABLE_FIELD_TYPES } from "./field-types";
 import {
   businessCardSchema,
@@ -16,7 +17,6 @@ const id = z.string().min(1);
 const MAX_LABEL = 100;
 const MAX_OPTION = 120;
 const MAX_MODULE_NAME = 50;
-export const MAX_FIELD_API_NAME = 120;
 const option = propertiesSchema.shape.picklist.unwrap().element;
 const typed = {
   label: id.max(MAX_LABEL),
@@ -35,13 +35,18 @@ export const fieldApiNameSchema = fieldSchema.shape.apiName
   .max(MAX_FIELD_API_NAME)
   .refine((name) => !(name in Object.prototype));
 
-export const newFieldSchema = fieldSchema.omit({ id: true, lifecycle: true }).extend({
-  ...typed,
-  // Every stored record object already answers to `constructor` or `toString`; such a field would
-  // seem filled on records that never had it, in search, filters and checks alike.
-  apiName: fieldApiNameSchema,
-  dataType: z.enum(ADDABLE_FIELD_TYPES),
-});
+export const newFieldSchema = fieldSchema
+  .omit({ id: true, lifecycle: true })
+  .extend({
+    ...typed,
+    // Every stored record object already answers to `constructor` or `toString`; such a field would
+    // seem filled on records that never had it, in search, filters and checks alike.
+    apiName: fieldSchema.shape.apiName.refine((name) => !(name in Object.prototype)),
+    dataType: z.enum(ADDABLE_FIELD_TYPES),
+  })
+  .refine(
+    ({ apiName, dataType }) => dataType === "address" || apiName.length <= MAX_FIELD_API_NAME,
+  );
 const layout = { layout: layoutSchema.optional() };
 export const customizationCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({

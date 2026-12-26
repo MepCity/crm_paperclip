@@ -1,5 +1,10 @@
 import { type CustomizationField, customizationCommandSchema } from "@crm/core/customization";
-import { NOW_DEFAULT, TODAY_DEFAULT } from "@crm/core/records";
+import {
+  addressPartNames,
+  MAX_FIELD_API_NAME,
+  NOW_DEFAULT,
+  TODAY_DEFAULT,
+} from "@crm/core/records";
 import { describe, expect, it } from "vitest";
 import {
   changesOf,
@@ -349,4 +354,17 @@ it("makes a free API name of any label", () => {
   expect(apiNameFromLabel("3. taraf")).toBe("Custom_3_Taraf");
   expect(apiNameFromLabel("说明")).toBe("Custom_Field");
   expect(apiNameFromLabel("Phone", ["phone", "Phone1"])).toBe("Phone2");
+});
+
+it("uses a bounded address name even when an existing field has one of its member names", () => {
+  const draft = { ...drafted("address"), label: "A".repeat(100) };
+  const initial = fieldOf(draft, []).apiName;
+  const taken = addressPartNames(initial).map((name) => name.toLowerCase());
+  const named = fieldOf(draft, taken).apiName;
+  expect(named).not.toBe(initial);
+  expect(
+    addressPartNames(named).every(
+      (name) => name.length <= MAX_FIELD_API_NAME && !taken.includes(name.toLowerCase()),
+    ),
+  ).toBe(true);
 });

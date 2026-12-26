@@ -22,6 +22,7 @@ import {
   ValidationError,
 } from "../../../errors";
 import type { OrgContext } from "../../../tenancy/types";
+import { isAddress, MAX_ADDRESS_API_NAME } from "../../address-fields";
 import {
   isMadeModule,
   MADE_NAME_FIELD,
@@ -218,7 +219,12 @@ function startingFields(input: unknown): CustomizationField[] {
   const fields = parse(z.array(newFieldSchema).max(MAX_STARTING_FIELDS), input ?? []);
   if (fields.some(({ dataType }) => LATER_FIELDS.has(dataType)))
     throw refusal("fields", "Unsupported field type.", "startingField");
-  return fields.map((field) => ({ ...field, id: randomUUID(), lifecycle: "active" }));
+  return fields.map((field) => ({
+    ...field,
+    apiName: isAddress(field) ? field.apiName.slice(0, MAX_ADDRESS_API_NAME) : field.apiName,
+    id: randomUUID(),
+    lifecycle: "active",
+  }));
 }
 
 function existing(store: FixtureStore, module: string): MadeModule {

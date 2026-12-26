@@ -1,5 +1,5 @@
 import { byName, COUNTRY_SET, INDUSTRY_SET, SOURCE_SET } from "@crm/core/customization/global-sets";
-import type { FieldDefinition } from "@crm/core/records";
+import { ADDRESS_PARTS, type FieldDefinition } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { PIPELINE_FIELD, STANDARD_PIPELINE } from "@crm/core/records/pipelines";
 import type { NameTranslations } from "@crm/core/translations/model";
@@ -77,6 +77,19 @@ const withRate = (text: string, rate: string) =>
 
 /** What a field says about the global set it takes its options from. */
 export type SetOptions = Pick<FieldDefinition, "globalSet" | "alphabetical">;
+
+/** The organization names the parent; each member has the shared name of its address part. */
+export function addressPartLabel(
+  field: Pick<FieldDefinition, "label" | "addressPart">,
+  language: UiLanguage,
+): string | undefined {
+  if (!field.addressPart) return undefined;
+  const { suffix } = field.addressPart;
+  const ending = ` - ${ADDRESS_PARTS[suffix][0]}`;
+  const labels = (language === "tr" ? turkish : english).metadata.addressParts;
+  if (field.label.endsWith(ending))
+    return `${field.label.slice(0, -ending.length)} - ${labels[suffix]}`;
+}
 /** The ready-made sets hold the options of these fields. */
 const SET_FIELDS: Readonly<Record<string, string>> = {
   [SOURCE_SET]: "Lead_Source",

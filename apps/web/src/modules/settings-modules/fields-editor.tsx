@@ -1,6 +1,7 @@
 "use client";
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
+import { addressPartNames, isAddress } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useId, useState, useTransition } from "react";
 import type { ValueUser } from "@/components/records/criteria/value-input";
@@ -108,7 +109,10 @@ export function useFieldDialog(
     const { field } = draft;
     const renumber = draft.renumber ? { renumber: true } : {};
     if (!field) {
-      const names = [...data.fields, ...data.retired].map((f) => f.apiName);
+      const names = [...data.fields, ...data.retired].flatMap((field) => [
+        field.apiName,
+        ...(isAddress(field) ? addressPartNames(field.apiName) : []),
+      ]);
       const added = fieldOf(draft, names);
       const layout =
         draft.section || draftLayout ? { layout: layoutFor(added.apiName, draft.section) } : {};

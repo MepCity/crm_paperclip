@@ -163,7 +163,7 @@ export function canDepend(
   module: string,
   field: Pick<
     FieldDefinition,
-    "apiName" | "dataType" | "picklist" | "readOnly" | "formula" | "rollup"
+    "apiName" | "dataType" | "picklist" | "readOnly" | "formula" | "rollup" | "addressPart"
   >,
   as: "parent" | "child",
 ): boolean {
@@ -174,6 +174,7 @@ export function canDepend(
     !field.readOnly &&
     !field.formula &&
     !field.rollup &&
+    !field.addressPart &&
     !NOT_MAPPED.has(field.apiName) &&
     !OPEN_PICKLIST_FIELDS.has(field.apiName) &&
     // The pipeline of a deal already says which stages it can have.

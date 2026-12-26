@@ -216,7 +216,7 @@ function FieldsScreenBody({
                   <td className="px-4 py-3">{r.custom ? copy("Custom") : ""}</td>
                   {editor ? (
                     <td className="px-4 py-3">
-                      {r.apiName === "Address" ? null : edit.actions(r)}
+                      {r.apiName === "Address" && !r.custom ? null : edit.actions(r)}
                     </td>
                   ) : null}
                 </tr>

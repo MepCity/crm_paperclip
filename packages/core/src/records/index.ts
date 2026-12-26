@@ -1,5 +1,6 @@
 export type { OrgContext } from "../tenancy/types";
 export type { CallStatus, MeetingParticipant } from "./activity-types";
+export * from "./address-fields";
 export {
   AUTO_NUMBER_TOKENS,
   type AutoNumberFormat,

@@ -18,7 +18,7 @@ import { settleDependencies } from "../records/field-dependencies";
 import { createFixtureRecordService } from "../records/fixture";
 import { concealed } from "../records/fixture/unseen-errors";
 import { isValidDateOnly } from "../records/fixture/validation";
-import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
+import { isOpenPicklist } from "../records/picklist-policy";
 import type { ChosenOwner } from "../records/thresholds";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { getOrganizationTimeZone, isSandbox, withOrg } from "../tenancy";
@@ -446,7 +446,7 @@ export function submittedValue(
     const stored = (value: string) =>
       field.picklist?.find(
         (option) => option.storedValue === value || option.displayValue === value,
-      )?.storedValue ?? (OPEN_PICKLIST_FIELDS.has(field.apiName) ? value : undefined);
+      )?.storedValue ?? (isOpenPicklist(field) ? value : undefined);
     const several = field.dataType === "multiselectpicklist";
     // A multi-select sends one value per chosen option.
     const values = (several && Array.isArray(sent) ? sent.map(String) : [text]).map(stored);

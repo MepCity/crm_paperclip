@@ -1,4 +1,5 @@
 import type { FieldDataType, FieldDefinition, ModuleMetadata } from "@crm/core/records";
+import { addressPartNames, MAX_ADDRESS_API_NAME } from "@crm/core/records";
 import { isReservedFieldName } from "@crm/core/records/reserved-names";
 import { foldCase } from "@crm/core/text";
 import { english } from "@/i18n/catalogs";
@@ -32,7 +33,11 @@ export function typeLabel(
 const LATIN: Readonly<Record<string, string>> = { ı: "i", ß: "ss", ø: "o", æ: "ae", ł: "l" };
 
 /** Letter-first API name derived from a display label, different from the names in use. */
-export function apiNameFromLabel(label: string, taken: Iterable<string> = []): string {
+export function apiNameFromLabel(
+  label: string,
+  taken: Iterable<string> = [],
+  address = false,
+): string {
   const latin = label
     .replace(/[ıßøæł]/g, (letter) => LATIN[letter] ?? letter)
     .normalize("NFD")
@@ -41,9 +46,12 @@ export function apiNameFromLabel(label: string, taken: Iterable<string> = []): s
   const joined = words.map((w) => w[0]?.toUpperCase() + w.slice(1)).join("_");
   const name = /^[A-Za-z]/.test(joined) ? joined : joined ? `Custom_${joined}` : "Custom_Field";
   const used = new Set([...taken].map((value) => value.toLowerCase()));
-  let free = name;
-  for (let n = 1; used.has(free.toLowerCase()) || isReservedFieldName(free); n++)
-    free = `${name}${n}`;
+  const candidate = (suffix: string) =>
+    `${address ? name.slice(0, MAX_ADDRESS_API_NAME - suffix.length) : name}${suffix}`;
+  const occupied = (name: string) => used.has(name.toLowerCase()) || isReservedFieldName(name);
+  let free = candidate("");
+  for (let n = 1; occupied(free) || (address && addressPartNames(free).some(occupied)); n++)
+    free = candidate(String(n));
   return free;
 }
 
@@ -166,6 +174,7 @@ export const TYPE_LABELS: Record<FieldDataType, string> = {
   RRULE: "Recurrence",
   autonumber: "Auto Number",
   text: "Single Line",
+  address: "Address",
   textarea: "Multi Line",
   email: "Email",
   phone: "Phone",
@@ -191,11 +200,12 @@ export const TYPE_LABELS: Record<FieldDataType, string> = {
 
 export function fieldRowsFromMetadata(meta: ModuleMetadata): FieldRow[] {
   return meta.fields
+    .filter((field) => !field.addressPart)
     .map((f) => ({
       apiName: f.apiName,
       label: f.label,
       dataType: typeLabel(f),
-      custom: false,
+      custom: f.custom ?? false,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));
 }
