@@ -406,3 +406,62 @@ describe("ways out of the application", () => {
     if (phone === "*") expect(fields.Annual_Revenue).toBe(101010101);
   });
 });
+
+describe("concurrent edits with field projection", () => {
+  it("compares the covered value and returns only the current mask", async () => {
+    const service = as("editor");
+    const { fields } = await service.get("Leads", id);
+    await system.update("Leads", id, { Phone: "+31212345678" });
+    await expect(
+      service.update(
+        "Leads",
+        id,
+        { Phone: "+44123456789" },
+        {
+          seen: { Phone: fields.Phone ?? null },
+        },
+      ),
+    ).rejects.toMatchObject({
+      code: "record_changed",
+      current: { Phone: "+3121*******" },
+    });
+    expect((await stored()).Phone).toBe("+31212345678");
+    const { fields: current } = await service.get("Leads", id);
+    await expect(
+      service.update(
+        "Leads",
+        id,
+        { Phone: "+44123456789" },
+        {
+          seen: { Phone: current.Phone ?? null },
+        },
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  it("leaves hidden field values and audit fields out of the conflict", async () => {
+    const snapshot = snapshotFor("editor", { fields: { Email: "hidden" } });
+    const editor = createFixtureRecordService(ctxFor("editor"), {
+      access: async () => ({
+        ...snapshot,
+        withheld: new Map([["Leads", new Set(["Modified_By"])]]),
+      }),
+    });
+    const { fields } = await editor.get("Leads", id);
+    await system.update("Leads", id, { Company: "New company", Email: "hidden@example.test" });
+    const error = await editor
+      .update(
+        "Leads",
+        id,
+        { Company: "Draft company" },
+        {
+          seen: { Company: fields.Company ?? null },
+        },
+      )
+      .catch((error: unknown) => error);
+    expect(error).toMatchObject({ code: "record_changed", current: { Company: "New company" } });
+    expect(error).not.toHaveProperty("current.Email");
+    expect(error).toHaveProperty("modifiedBy", undefined);
+    expect(JSON.stringify(error)).not.toContain("hidden@example.test");
+  });
+});

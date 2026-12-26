@@ -70,6 +70,7 @@ describe("LeadStatusRibbonSection", () => {
       expect(update.mutateAsync).toHaveBeenCalledWith({
         id: "lead-1",
         input: { Lead_Status: "Contacted" },
+        seen: { Lead_Status: value },
       }),
     );
     expect(onValueChange).toHaveBeenCalledWith("Contacted");

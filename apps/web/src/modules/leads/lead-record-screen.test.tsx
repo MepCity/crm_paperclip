@@ -289,7 +289,12 @@ describe("LeadRecordScreen", () => {
     await user.click(screen.getByRole("button", { name: "Choose lead status" }));
     await user.click(screen.getByRole("menuitemradio", { name: "Contacted" }));
     await waitFor(() =>
-      expect(updateSpy).toHaveBeenCalledWith("Leads", record.id, { Lead_Status: "Contacted" }),
+      expect(updateSpy).toHaveBeenCalledWith(
+        "Leads",
+        record.id,
+        { Lead_Status: "Contacted" },
+        { seen: { Lead_Status: record.fields.Lead_Status ?? null } },
+      ),
     );
     expect(screen.getAllByText("Contacted").length).toBeGreaterThan(0);
     updateSpy.mockClear();
@@ -665,7 +670,12 @@ it("inline save writes one field and reloads audit values", async () => {
   await user.type(input, "Inline Company");
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
-  expect(update).toHaveBeenCalledWith("Leads", record.id, { Company: "Inline Company" });
+  expect(update).toHaveBeenCalledWith(
+    "Leads",
+    record.id,
+    { Company: "Inline Company" },
+    { seen: { Company: record.fields.Company ?? null } },
+  );
   expect(get.mock.calls.length).toBeGreaterThanOrEqual(2);
   expect(within(details).getByRole("button", { name: "Edit Company value" }).textContent).toBe(
     "Inline Company",

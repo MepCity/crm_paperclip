@@ -6,6 +6,7 @@ import type { FieldDefinition, KanbanView, PicklistOption, RecordData } from "@c
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { formatFieldValue } from "@/components/records/field-format";
 import type { ModuleListBoardProps } from "@/components/records/list/module-list-screen";
 import { toast } from "@/components/ui/toast";
@@ -118,6 +119,7 @@ function CategorizedBoard({
   const format = useFormat();
   const router = useRouter();
   const service = useClientRecordService();
+  const conflict = useRecordConflict();
   const queryClient = useQueryClient();
   const mayCreate = useModulePermission(module, "create");
   const mayEdit = useModulePermission(module, "edit") && !field.readOnly;
@@ -205,11 +207,21 @@ function CategorizedBoard({
     };
   });
 
-  async function move(id: string, _from: string, to: string): Promise<BoardMoveResult> {
+  async function move(id: string, from: string, to: string): Promise<BoardMoveResult> {
     try {
-      await service.update(module, id, { [field.apiName]: to === UNACCOUNTED ? null : to });
+      const original = cards.get(from)?.records.find((record) => record.id === id);
+      const seen = from === UNACCOUNTED ? (original?.fields[field.apiName] ?? null) : from;
+      const saved = await conflict.save(
+        { [field.apiName]: to === UNACCOUNTED ? null : to },
+        { [field.apiName]: seen },
+        [field],
+        (input, seen) => service.update(module, id, input, { seen }),
+      );
+      if (!saved) return "cancelled";
       invalidateModuleLists(queryClient, orgSlug, module, id);
-      return "moved";
+      const value = saved.fields[field.apiName];
+      const destination = columnOf(typeof value === "string" ? value : null);
+      return destination === to ? "moved" : { to: destination };
     } catch (error) {
       toast({
         variant: "danger",
@@ -221,32 +233,35 @@ function CategorizedBoard({
   }
 
   return (
-    <RecordBoard
-      columns={columns}
-      createLabel={createLabel}
-      onCreate={
-        mayCreate
-          ? (key) => {
-              if (key === UNACCOUNTED) {
-                router.push(createHref);
-                return;
+    <>
+      {conflict.dialog}
+      <RecordBoard
+        columns={columns}
+        createLabel={createLabel}
+        onCreate={
+          mayCreate
+            ? (key) => {
+                if (key === UNACCOUNTED) {
+                  router.push(createHref);
+                  return;
+                }
+                writeRecordCreatePrefill(orgSlug, { module, fields: { [field.apiName]: key } });
+                const params = new URLSearchParams({ [field.apiName]: key });
+                router.push(`${createHref}?${params.toString()}`);
               }
-              writeRecordCreatePrefill(orgSlug, { module, fields: { [field.apiName]: key } });
-              const params = new URLSearchParams({ [field.apiName]: key });
-              router.push(`${createHref}?${params.toString()}`);
-            }
-          : undefined
-      }
-      onMove={move}
-      buildOptimisticCard={(card, target) => ({
-        ...card,
-        rows: card.rows.map((row) =>
-          row.fieldKey === field.apiName ? { ...row, text: target.label } : row,
-        ),
-      })}
-      loading={summary.isLoading || loading}
-      headerStyle={view.headerStyle}
-      selection={selection}
-    />
+            : undefined
+        }
+        onMove={move}
+        buildOptimisticCard={(card, target) => ({
+          ...card,
+          rows: card.rows.map((row) =>
+            row.fieldKey === field.apiName ? { ...row, text: target.label } : row,
+          ),
+        })}
+        loading={summary.isLoading || loading}
+        headerStyle={view.headerStyle}
+        selection={selection}
+      />
+    </>
   );
 }

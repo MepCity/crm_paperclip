@@ -1,5 +1,7 @@
 {
   "codes": {
+    "record_changed": "This record changed while you were editing",
+    "already_modified": "The record has already been modified.",
     "unauthenticated": "Sign in to continue.",
     "forbidden": "You do not have permission to do this.",
     "permission_denied": "You do not have permission to do this.",
@@ -49,6 +51,11 @@
   "messages": {
     "duplicateImportParent": "{file}: rows {first} and {row} have the same parent ID.",
     "chooseImportParent": "Choose the parent columns.",
+    "concurrentRowsRequired": "Send a list of rows.",
+    "concurrentRowIdRepeated": "Send each row ID once.",
+    "concurrentRowIdUnknown": "Unknown row ID.",
+    "concurrentRowDeleteInvalid": "To delete a row, send its ID and _delete as null.",
+    "concurrentSeenFields": "Send a seen value for every field being updated.",
     "unauthenticated": "Sign in to continue.",
     "forbidden": "You do not have permission to do this.",
     "notFound": "Not found.",

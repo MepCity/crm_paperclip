@@ -5,6 +5,7 @@ import { projectFrom } from "@crm/core/records/project-templates";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { useDealTeam } from "@/components/records/deal-team/use-deal-team";
 import { contactRolesOfDeal } from "@/components/records/detail/contact-roles-card-body";
 import {
@@ -82,11 +83,13 @@ export function DealRecordScreen({
   const contactRolesCount = useContactRolesCount(recordId);
   const hasTeam = Boolean(useDealTeam(recordId).data);
   const updateRecord = useUpdateRecord("Deals");
+  const { save, dialog } = useRecordConflict();
 
   const moduleRef = useRef<ModuleMetadata | null>(null);
   const recordRef = useRef<RecordData | null>(null);
   const beforeSaveRef = useRef<RecordDetailSlotsContext["beforeSave"] | undefined>(undefined);
 
+  const verifySeen = useRef<RecordInput>({});
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [verifyValues, setVerifyValues] = useState<StageChangeFormValues | null>(null);
   const [projectOf, setProjectOf] = useState<RecordData | null>(null);
@@ -131,21 +134,21 @@ export function DealRecordScreen({
   }, [queryClient, resolvedOrgSlug]);
 
   const persistDeal = useCallback(
-    async (input: RecordInput) => {
-      await updateRecord.mutateAsync({ id: recordId, input });
+    async (input: RecordInput, baseline: RecordInput) => {
+      const saved = await save(input, baseline, moduleRef.current?.fields ?? [], (changes, seen) =>
+        updateRecord.mutateAsync({ id: recordId, input: changes, seen }),
+      );
+      if (!saved) return false as const;
       invalidateHistory();
     },
-    [invalidateHistory, recordId, updateRecord],
+    [invalidateHistory, recordId, save, updateRecord],
   );
 
   const saveRecord = useCallback(
-    async (input: RecordInput) => {
+    async (input: RecordInput, baseline: RecordInput) => {
       const module = moduleRef.current;
       const record = recordRef.current;
-      if (!module || !record) {
-        await persistDeal(input);
-        return;
-      }
+      if (!module || !record) return persistDeal(input, baseline);
       const fromVerifyDialog =
         Object.hasOwn(input, "Amount") ||
         Object.hasOwn(input, "Closing_Date") ||
@@ -156,6 +159,7 @@ export function DealRecordScreen({
         const kind = stageOptionKind(module, next);
         if (next !== current && isClosedStageKind(kind)) {
           const initial = buildStageChangeInitialValues(record);
+          verifySeen.current = { ...record.fields, ...baseline };
           setVerifyValues({
             ...initial,
             stage: next,
@@ -172,7 +176,7 @@ export function DealRecordScreen({
           return;
         }
       }
-      await persistDeal(input);
+      return persistDeal(input, baseline);
     },
     [persistDeal],
   );
@@ -188,9 +192,9 @@ export function DealRecordScreen({
           <DealsStageOverview
             module={module}
             record={record}
-            saveRecord={async (input) => {
+            saveRecord={async (input, baseline) => {
               await beforeSave(input);
-              await saveRecord(input);
+              return saveRecord(input, baseline);
             }}
             isSaving={updateRecord.isPending}
             readOnly={!canChange(stageField)}
@@ -220,6 +224,7 @@ export function DealRecordScreen({
 
   return (
     <>
+      {dialog}
       {verifyOpen && verifyValues && verifyModule ? (
         <StageChangeDialog
           isOpen
@@ -237,7 +242,7 @@ export function DealRecordScreen({
             try {
               const input = stageChangeToRecordInput(values, verifyModule);
               await beforeSaveRef.current?.(input);
-              await persistDeal(input);
+              if ((await persistDeal(input, verifySeen.current)) === false) return false;
             } catch (error) {
               throw mapStageChangeError(error);
             }

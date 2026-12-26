@@ -146,6 +146,7 @@ export function DetailFieldRow({
         key={rowId}
         field={field}
         value={value}
+        seenValue={stored}
         users={inline.users}
         lookupOwnerNames={inline.ownerNames ?? ownerNames}
         onSave={inline.save}

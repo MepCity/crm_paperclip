@@ -29,6 +29,7 @@ import { PROJECTS } from "@crm/core/records/projects";
 import { retireService } from "@crm/core/records/retire-service";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
 import type { ChosenOwner } from "@crm/core/records/thresholds";
+import { PRODUCT_LINE_FIELDS, withAmountDiscount } from "@crm/core/records/write-conflict";
 import { onlyKeys } from "../only-keys";
 import {
   decodeActivityFilter,
@@ -97,8 +98,7 @@ export type OperationDeps = {
 export type OperationRequest = {
   params?: Record<string, string>;
   query: Record<string, string>;
-  /** The wrapper's request is used only for reading its optional JSON body. */
-  request?: { text(): Promise<string> };
+  request?: { text(): Promise<string>; headers?: Pick<Headers, "get"> };
   body?: unknown;
 };
 export type OperationResult =
@@ -174,8 +174,15 @@ async function writerOf(
   { records, members, assignOwner }: OperationDeps,
   input: OperationRequest,
   body: Record<string, unknown>,
+  conditionalUpdate = false,
 ) {
   const module = moduleOf(input);
+  const update =
+    conditionalUpdate &&
+    (input.request?.headers?.get("If-Unmodified-Since") != null || body.seen !== undefined)
+      ? await import("./update-options")
+      : undefined;
+  const condition = update?.unmodifiedSince(input.request?.headers);
   const metadata = await records.getModule(module);
   const rule = body.lar_id;
   if (rule !== undefined && typeof rule !== "string") invalid("lar_id");
@@ -201,10 +208,32 @@ async function writerOf(
     },
     async change(id: string, row: unknown) {
       const fields = decodeInput(row, metadata);
-      return written(
-        await records.update(module, id, fields, ...writeOptions(body)),
-        "record updated",
-      );
+      const [options] = writeOptions(body);
+      const seen =
+        body.seen === undefined ? undefined : update?.decodeSeen(body.seen, fields, metadata);
+      const patchRows =
+        !seen &&
+        metadata.fields.some(
+          (field) =>
+            Object.hasOwn(fields, field.apiName) &&
+            (field.subform || PRODUCT_LINE_FIELDS.has(field.apiName)),
+        );
+      const flags =
+        options || condition || seen || patchRows
+          ? ([
+              {
+                ...options,
+                ...(condition ? { unmodifiedSince: condition } : {}),
+                ...(seen ? { seen } : {}),
+                ...(patchRows ? { patchRows: true } : {}),
+              },
+            ] as const)
+          : ([] as const);
+      const changes =
+        !seen && metadata.fields.some(({ apiName }) => PRODUCT_LINE_FIELDS.has(apiName))
+          ? withAmountDiscount(fields)
+          : fields;
+      return written(await records.update(module, id, changes, ...flags), "record updated");
     },
   };
 }
@@ -848,7 +877,7 @@ export const operations = {
     async run(deps, input) {
       const body = await bodyWith(input, "data", ["data"]);
       const rows = rowsOf(body.data);
-      const { change } = await writerOf(deps, input, body);
+      const { change } = await writerOf(deps, input, body, true);
       const write = (row: unknown) => {
         const { id, ...fields } = object(row, "data");
         if (id === undefined || id === null || id === "") {
@@ -867,7 +896,7 @@ export const operations = {
     async run(deps, input) {
       const body = await bodyWith(input, "data", ["data", "lar_id", "duplicate_check_fields"]);
       const rows = rowsOf(body.data);
-      const { add, change, metadata } = await writerOf(deps, input, body);
+      const { add, change, metadata } = await writerOf(deps, input, body, true);
       const checked = checkedFields(metadata, body.duplicate_check_fields);
       const write = async (row: unknown) => {
         const found = await existing(deps.records, metadata, checked, decodeInput(row, metadata));
@@ -887,10 +916,10 @@ export const operations = {
     method: "PUT",
     path: "/crm/v2.2/{module}/{recordId}",
     async run(deps, input) {
-      const body = await bodyWith(input, "data", ["data"]);
+      const body = await bodyWith(input, "data", ["data", "seen"]);
       if (!Array.isArray(body.data) || body.data.length !== 1)
         invalid("data", "Send exactly one record.");
-      const { change } = await writerOf(deps, input, body);
+      const { change } = await writerOf(deps, input, body, true);
       return ok(await change(recordIdOf(input), body.data[0]));
     },
   },

@@ -2,6 +2,7 @@
 
 import type { FieldDefinition, RecordInput } from "@crm/core/records";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import type { EditorSave } from "@/components/records/conflict/use-record-conflict";
 import type { OwnerOption } from "../form/field-input";
 
 export interface InlineEditContextValue {
@@ -11,7 +12,7 @@ export interface InlineEditContextValue {
   activeId: string | null;
   activate: (id: string | null) => void;
   eligible: (field: FieldDefinition) => boolean;
-  save: (input: RecordInput) => Promise<void>;
+  save: (input: RecordInput, seen?: RecordInput) => EditorSave;
   /** The field with only the options the record's other values allow. */
   offered?: (field: FieldDefinition) => FieldDefinition;
   users?: readonly OwnerOption[];

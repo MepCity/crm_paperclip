@@ -6,6 +6,7 @@ import {
   ForbiddenError,
   isAppError,
   NotFoundError,
+  RecordChangedError,
   RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
@@ -13,6 +14,7 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
+import { isJsonObject } from "@crm/core/records";
 import { BUSY_RETRY_SECONDS, busyError, waitedForConnection } from "@crm/core/records/heavy-reads";
 
 const STATUS_BY_CODE = {
@@ -25,6 +27,8 @@ const STATUS_BY_CODE = {
   not_found: 404,
   conflict: 400,
   records_changed: 409,
+  record_changed: 409,
+  already_modified: 412,
   record_locked: 400,
   record_locked_for_approval: 409,
   file_too_large: 400,
@@ -78,6 +82,8 @@ const WIRE_CODES = {
   not_found: "not_found",
   conflict: "DUPLICATE_DATA",
   records_changed: "records_changed",
+  record_changed: "record_changed",
+  already_modified: "ALREADY_MODIFIED",
   record_locked: "RECORD_LOCKED",
   record_locked_for_approval: "record_locked_for_approval",
   validation: "INVALID_DATA",
@@ -122,7 +128,14 @@ export type WireErrorCode =
 export type WireErrorBody = {
   code: WireErrorCode;
   /** `restorable` is present only for a record in the Recycle Bin the reader could see. */
-  details: { fields?: FieldErrors; revision?: string; restorable?: boolean };
+  details: {
+    fields?: FieldErrors;
+    revision?: string;
+    restorable?: boolean;
+    current?: RecordChangedError["current"];
+    modifiedBy?: string;
+    modifiedTime?: string;
+  };
   message: string;
   status: "error";
 };
@@ -238,6 +251,17 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
         : new NotFoundError(parsed.message);
     case "conflict":
       return new ConflictError(parsed.message);
+    case "record_changed": {
+      const { current, modifiedBy, modifiedTime } = parsed.details;
+      if (
+        !isJsonObject(current) ||
+        !Object.keys(current).length ||
+        (modifiedBy !== undefined && typeof modifiedBy !== "string") ||
+        (modifiedTime !== undefined && typeof modifiedTime !== "string")
+      )
+        return new UnexpectedApiError(status);
+      return new RecordChangedError(current, modifiedBy, modifiedTime, parsed.message);
+    }
     case "record_locked":
       return new RecordLockedError(parsed.message);
     case "record_locked_for_approval":
@@ -293,9 +317,15 @@ export function encodeError(
         ? { revision: (error as SchemaStaleError).revision }
         : error.code === "validation"
           ? { fields: copyFieldErrors(localize.fields(error as ValidationError)) }
-          : error instanceof RecordDeletedError
-            ? { restorable: error.restorable }
-            : {};
+          : error instanceof RecordChangedError
+            ? {
+                current: error.current,
+                ...(error.modifiedBy === undefined ? {} : { modifiedBy: error.modifiedBy }),
+                ...(error.modifiedTime === undefined ? {} : { modifiedTime: error.modifiedTime }),
+              }
+            : error instanceof RecordDeletedError
+              ? { restorable: error.restorable }
+              : {};
     return {
       status,
       body: {

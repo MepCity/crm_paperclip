@@ -592,6 +592,12 @@ export interface ListResult {
 
 /** Required by schema-coordinated adapters; conversion supplies every target module token. */
 export interface RecordWriteOptions {
+  /** The projected values the editor saw, for exactly the fields it sends. */
+  seen?: RecordInput;
+  /** API update precondition, retaining the original precision of the header. */
+  unmodifiedSince?: { seconds: number; fraction: string };
+  /** API row replacements can omit cells of existing rows. */
+  patchRows?: boolean;
   expectedRevision?: string | Readonly<Record<string, string>>;
   /**
    * Source timestamps kept by a data import (ISO 8601, UTC). Only the import path sets them;

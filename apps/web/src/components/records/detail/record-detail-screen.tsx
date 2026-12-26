@@ -18,6 +18,10 @@ import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  type EditorSave,
+  useRecordConflict,
+} from "@/components/records/conflict/use-record-conflict";
 import { DeleteNote } from "@/components/records/delete-note";
 import { AbmCard } from "@/components/records/detail/abm-card";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
@@ -188,7 +192,7 @@ export type RecordDetailScreenProps = {
   buildRelatedLists?: (record: RecordData) => readonly RelatedListDefinition[];
   linkedContactSummaryPath?: (recordId: RecordId) => string;
   buildDetailSlots?: (context: RecordDetailSlotsContext) => RecordDetailSlots;
-  saveRecord?: (input: RecordInput) => Promise<void>;
+  saveRecord?: (input: RecordInput, seen: RecordInput) => EditorSave;
 };
 
 function useModuleListContext(
@@ -269,6 +273,7 @@ export function RecordDetailScreen({
   const [headerConfirmError, setHeaderConfirmError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const updateRecord = useUpdateRecord(moduleApiName);
+  const conflict = useRecordConflict();
   const deleteRecords = useDeleteRecords(moduleApiName);
   const refreshModuleLists = useRefreshModuleListData(moduleApiName);
   const [series, setSeries] = useState<SeriesInfo | null>(null);
@@ -563,14 +568,21 @@ export function RecordDetailScreen({
       })),
     }));
 
-  async function persistRecord(input: RecordInput) {
+  const seenOnPage = record.fields;
+  const conflictFields = (adaptedModule ?? module).fields;
+  async function persistRecord(input: RecordInput, seen = seenOnPage) {
     await scripts.allow(input);
-    if (saveRecordOverride) {
-      await saveRecordOverride(input);
-      return;
-    }
-    await updateRecord.mutateAsync({ id: recordId, input });
+    if (saveRecordOverride)
+      return (await saveRecordOverride(input, seen)) === false ? false : undefined;
+    const saved = await conflict.save(input, seen, conflictFields, (changes, baseline) =>
+      updateRecord.mutateAsync({ id: recordId, input: changes, seen: baseline }),
+    );
+    if (!saved) return false as const;
     await recordQuery.refetch();
+  }
+
+  async function saveFromAction(input: RecordInput) {
+    await persistRecord(input);
   }
 
   async function openDeleteDialog() {
@@ -626,7 +638,7 @@ export function RecordDetailScreen({
     module,
     record: displayRecord,
     orgSlug,
-    saveRecord: persistRecord,
+    saveRecord: saveFromAction,
     beforeSave: scripts.allow,
     canChange,
   });
@@ -1038,6 +1050,7 @@ export function RecordDetailScreen({
 
   return (
     <>
+      {conflict.dialog}
       {headerConfirm ? (
         <ConfirmDialog
           isOpen
@@ -1208,7 +1221,7 @@ export function RecordDetailScreen({
                   editHref: paths.edit(orgSlug, definition.tab, recordId),
                   orgSlug,
                   text: translator(language),
-                  save: persistRecord,
+                  save: saveFromAction,
                   navigate: (href) => router.push(href),
                   confirm: (request) => {
                     setHeaderConfirmError(null);

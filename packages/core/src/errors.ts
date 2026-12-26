@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { RecordInput } from "./records/contract";
 
 export type ErrorCode =
   | "unauthenticated"
@@ -9,6 +10,8 @@ export type ErrorCode =
   | "schema_stale"
   | "conflict"
   | "records_changed"
+  | "record_changed"
+  | "already_modified"
   | "validation"
   | "record_locked"
   | "record_locked_for_approval"
@@ -198,6 +201,19 @@ export class RecordsChangedError extends AppError {
     ),
   ) {
     super("records_changed", message);
+  }
+}
+
+export class RecordChangedError extends AppError {
+  override name = "RecordChangedError";
+
+  constructor(
+    readonly current: RecordInput,
+    readonly modifiedBy?: string,
+    readonly modifiedTime?: string,
+    message = "This record changed while you were editing.",
+  ) {
+    super("record_changed", message);
   }
 }
 

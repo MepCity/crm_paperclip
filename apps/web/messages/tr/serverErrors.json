@@ -1,5 +1,7 @@
 {
   "codes": {
+    "record_changed": "Bu kayıt siz düzenlerken değişti",
+    "already_modified": "Kayıt zaten değiştirilmiş.",
     "unauthenticated": "Devam etmek için oturum açın.",
     "forbidden": "Bu işlem için yetkiniz yok.",
     "permission_denied": "Bu işlem için yetkiniz yok.",
@@ -49,6 +51,11 @@
   "messages": {
     "duplicateImportParent": "{file}: {first}. ve {row}. satırlarda aynı üst kayıt kimliği var.",
     "chooseImportParent": "Üst kayıt sütunlarını seçin.",
+    "concurrentRowsRequired": "Bir satır listesi gönderin.",
+    "concurrentRowIdRepeated": "Her satır kimliğini bir kez gönderin.",
+    "concurrentRowIdUnknown": "Satır kimliği bulunamadı.",
+    "concurrentRowDeleteInvalid": "Bir satırı silmek için kimliğini gönderin ve _delete değerini null olarak belirtin.",
+    "concurrentSeenFields": "Güncellenen her alan için düzenleme öncesinde görülen değeri gönderin.",
     "unauthenticated": "Devam etmek için oturum açın.",
     "forbidden": "Bu işlem için yetkiniz yok.",
     "notFound": "Bulunamadı.",

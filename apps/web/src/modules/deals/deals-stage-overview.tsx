@@ -3,6 +3,7 @@
 import { formatDate } from "@crm/core/format";
 import type { ModuleMetadata, RecordData, RecordInput } from "@crm/core/records";
 import { useMemo, useState } from "react";
+import type { EditorSave } from "@/components/records/conflict/use-record-conflict";
 import {
   StageBar,
   type StageBarLabels,
@@ -42,7 +43,7 @@ function stageBarLabels(t: ReturnType<typeof useUiTranslations>): StageBarLabels
 export interface DealsStageOverviewProps {
   module: ModuleMetadata;
   record: RecordData;
-  saveRecord: (input: RecordInput) => Promise<void>;
+  saveRecord: (input: RecordInput, seen: RecordInput) => EditorSave;
   isSaving?: boolean;
   /** The viewer may not change the stage (record access, field access, a lock or an approval). */
   readOnly?: boolean;
@@ -60,6 +61,7 @@ export function DealsStageOverview({
   const module = useMemo(() => moduleForDeal(everyStage, record), [everyStage, record]);
   const stages = useMemo(() => buildStageBarStages(module), [module]);
   const currentStage = readStageValue(record);
+  const [verifyRecord, setVerifyRecord] = useState<RecordData | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingStage, setPendingStage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -77,10 +79,10 @@ export function DealsStageOverview({
   }, [record.fields.Closing_Date, orgFormat]);
 
   const dialogInitial = useMemo(() => {
-    const base = buildStageChangeInitialValues(record);
+    const base = buildStageChangeInitialValues(verifyRecord ?? record);
     if (pendingStage) base.stage = pendingStage;
     return base;
-  }, [pendingStage, record]);
+  }, [pendingStage, record, verifyRecord]);
 
   const showReasonForLoss =
     pendingStage !== null && stageOptionKind(module, pendingStage) === "lost";
@@ -88,13 +90,14 @@ export function DealsStageOverview({
   async function applyStage(stageValue: string) {
     const kind = stageOptionKind(module, stageValue);
     if (isClosedStageKind(kind)) {
+      setVerifyRecord(record);
       setPendingStage(stageValue);
       setDialogOpen(true);
       return;
     }
     setErrorMessage(null);
     try {
-      await saveRecord({ Stage: stageValue });
+      await saveRecord({ Stage: stageValue }, record.fields);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : t("crm.deals.updateFailedMessage"));
     }
@@ -103,7 +106,11 @@ export function DealsStageOverview({
   async function submitDialog(values: typeof dialogInitial) {
     setErrorMessage(null);
     try {
-      await saveRecord(stageChangeToRecordInput(values, module));
+      const saved = await saveRecord(
+        stageChangeToRecordInput(values, module),
+        (verifyRecord ?? record).fields,
+      );
+      return saved === false ? false : undefined;
     } catch (error) {
       throw mapStageChangeError(error);
     }
@@ -136,7 +143,10 @@ export function DealsStageOverview({
         isOpen={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open);
-          if (!open) setPendingStage(null);
+          if (!open) {
+            setPendingStage(null);
+            setVerifyRecord(null);
+          }
         }}
         stages={stages}
         initialValues={dialogInitial}
