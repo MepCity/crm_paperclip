@@ -82,7 +82,10 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     GET: lead,
     PUT: { ...lead, body: () => ({ utmSource: "probe" }) },
   },
-  "v2.1/[module]/[recordId]/approval": { GET: lead },
+  "v2.1/[module]/[recordId]/approval": {
+    GET: lead,
+    POST: { ...lead, body: () => ({ requestId: "00000000-0000-4000-8000-000000000001" }) },
+  },
   "v2.1/[module]/[recordId]/attributions": { GET: lead },
   "v2.1/[module]/[recordId]/cadences": { GET: lead },
   "v2.1/[module]/[recordId]/journeys": { GET: lead },

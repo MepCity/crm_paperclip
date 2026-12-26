@@ -12,7 +12,7 @@ export interface PlacedAction {
 }
 
 type FunctionAction = Extract<RuleAction, { kind: "function" }>;
-const sameCall = (a: FunctionAction, b: FunctionAction) => {
+export const sameFunctionCall = (a: FunctionAction, b: FunctionAction) => {
   const text = ({ functionId, arguments: list }: FunctionAction) =>
     JSON.stringify([
       functionId,
@@ -78,7 +78,7 @@ export async function checkFunctions(
   const old = before.flatMap((action) => (action.kind === "function" ? [action] : []));
   const admin = await isAdmin(tx, ctx);
   for (const { action, at } of all) {
-    const kept = old.find((other) => sameCall(other, action));
+    const kept = old.find((other) => sameFunctionCall(other, action));
     if (!kept && !admin) throw new ValidationError({ [at]: ["function_admin"] });
     action.runAs = kept?.runAs ?? ctx.userId;
     if (kept) continue;

@@ -19,6 +19,8 @@ import { getCustomizationCoordinator } from "./customization";
  */
 export function getApprovals(): ApprovalService {
   return getApprovalService({
+    storeActions: (...args) => getAutomation().storeApprovalActions(...args),
+    runActions: (orgId, runId) => getAutomation().runScheduled(orgId, runId),
     directory: accessApproverDirectory,
     systemRecords: (ctx: OrgContext, decision) =>
       createFixtureRecordService(ctx, {
@@ -49,5 +51,13 @@ export const assertUnlockedForRules = (
   module: string,
   ids: readonly string[],
   operation: "update" | "delete" = "update",
+  decisionRequestId?: string,
 ) =>
-  getApprovals().assertEditable({ ...ctx, userId: NOBODY, role: "member" }, module, ids, operation);
+  getApprovals().assertEditable(
+    { ...ctx, userId: NOBODY, role: "member" },
+    module,
+    ids,
+    operation,
+    undefined,
+    decisionRequestId,
+  );

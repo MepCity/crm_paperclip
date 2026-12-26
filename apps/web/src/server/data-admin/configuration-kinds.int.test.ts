@@ -146,7 +146,41 @@ const special = (userId: string): Record<string, Row> => ({
     created_by: userId,
   },
   inventory_template_shares: { user_id: userId },
-  approval_processes: { trigger: "create", kind: "approval", steps: [{ made: "step" }] },
+  approval_processes: {
+    trigger: "create",
+    kind: "approval",
+    description: "Two approval routes",
+    steps: [{ name: "Owner", approvers: { kind: "record_owner", refs: [] }, rule: "any" }],
+    rules: [
+      {
+        id: idOf("approval_rule_one"),
+        criteria: {
+          kind: "criteria",
+          criteria: { field: "Company", comparator: "equal", value: "Example" },
+        },
+        steps: [{ name: "Owner", approvers: { kind: "record_owner", refs: [] }, rule: "any" }],
+        flow: "sequential",
+        approverEdit: { kind: "off" },
+        editRejected: true,
+        rejectionScope: "all",
+        onApprove: [{ kind: "saved", actionId: idOf("automation_actions") }],
+        onReject: [],
+      },
+      {
+        id: idOf("approval_rule_two"),
+        criteria: { kind: "all_records" },
+        steps: [
+          { name: "Manager", approvers: { kind: "record_owner_manager", refs: [] }, rule: "any" },
+        ],
+        flow: "sequential",
+        approverEdit: { kind: "fields", fields: ["Description"] },
+        editRejected: false,
+        rejectionScope: "current",
+        onApprove: [],
+        onReject: [],
+      },
+    ],
+  },
   custom_buttons: {
     action: "function",
     url: "",

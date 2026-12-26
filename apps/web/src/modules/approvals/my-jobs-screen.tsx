@@ -386,7 +386,14 @@ export function MyJobsScreen({
                               <td className={`${tdCls} text-text-muted`}>
                                 {formatDate(item.submittedAt, format)}
                               </td>
-                              <td className={`${tdCls} text-text`}>{item.processName}</td>
+                              <td className={`${tdCls} text-text`}>
+                                {item.processName}
+                                {item.rulePosition && (
+                                  <p className="text-text-muted">
+                                    {t("approvals.rules.number", { count: item.rulePosition })}
+                                  </p>
+                                )}
+                              </td>
                               <td className={`${tdCls} text-text-muted`}>
                                 {display.getModuleSingular(item.module)}
                               </td>
@@ -429,9 +436,20 @@ export function MyJobsScreen({
                               <td className={`${tdCls} text-text-muted`}>
                                 {display.getModuleSingular(item.module)}
                               </td>
-                              <td className={`${tdCls} text-text`}>{item.processName}</td>
+                              <td className={`${tdCls} text-text`}>
+                                {item.processName}
+                                {item.rulePosition && (
+                                  <p className="text-text-muted">
+                                    {t("approvals.rules.number", { count: item.rulePosition })}
+                                  </p>
+                                )}
+                              </td>
                               <td className={`${tdCls} text-text-muted`}>
-                                {item.step}. {item.stepName}
+                                {item.openStages?.length
+                                  ? item.openStages
+                                      .map(({ step, name }) => `${step}. ${name}`)
+                                      .join(", ")
+                                  : `${item.step}. ${item.stepName}`}
                               </td>
                               <td className={`${tdCls} text-text-muted`}>{item.submitter.name}</td>
                               <td className={`${tdCls} text-text-muted`}>

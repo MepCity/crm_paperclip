@@ -4,6 +4,9 @@ import { getAccessSnapshot, keptRecords } from "../access/context";
 import { closedTeamModules } from "../access/evaluate";
 import { mayHearOf } from "../access/team-people";
 import { zoneOf } from "../automation/database";
+import type { AutomationEngine } from "../automation/engine";
+import { resolveActions } from "../automation/library";
+import type { ActionItem, RunAction } from "../automation/model";
 import { outgoingFields } from "../compliance/limits";
 import {
   ConflictError,
@@ -14,6 +17,7 @@ import {
   RecordLockedForApprovalError,
   ValidationError,
 } from "../errors";
+import { recordLabel } from "../feeds/service";
 import {
   getNotificationService,
   type NotificationKind,
@@ -35,9 +39,8 @@ import {
   type RecordWriteObserver,
   WriteObserverFailure,
 } from "../records/write-observer";
-import { withOrg, withReservedOrg } from "../tenancy";
+import { afterOrgTransaction, outsideOrg, withOrg, withReservedOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
-import { matchesCondition } from "./criteria";
 import { type ApproverDirectory, accessApproverDirectory } from "./directory";
 import { type FieldUpdateValidator, mapProcess, ProcessService } from "./process-service";
 
@@ -45,6 +48,14 @@ export type { ApproverDirectory } from "./directory";
 
 import type { NamedReason } from "./reasons";
 import { chosenReasons, loadRejectReasons } from "./reject-reasons";
+import {
+  advanceStages,
+  initialStages,
+  matchingProcess,
+  mayEditApproval,
+  rejectionTarget,
+  stageOpeningOrder,
+} from "./rules";
 import { isAdmin, iso, isoOrNull, isUuid, pgCode, type Row, rowsOf } from "./shared";
 import {
   type ActionKind,
@@ -57,11 +68,13 @@ import {
   type DecisionAction,
   type DecisionInput,
   decisionSchema,
+  FINAL_ACTION_KINDS,
   type Page,
   type ProcessKind,
   type ProcessStep,
   type RecordApprovalStatus,
   type RequestStatus,
+  type RuleSnapshot,
   type UserRef,
 } from "./types";
 
@@ -90,6 +103,8 @@ export type ApprovalServiceDeps = {
   systemRecords?: (ctx: OrgContext, decision?: ApprovalDecision) => SystemRecords;
   notifications?: NotificationService;
   directory?: ApproverDirectory;
+  storeActions?: AutomationEngine["storeApprovalActions"];
+  runActions?: AutomationEngine["runScheduled"];
 };
 
 type RequestRow = {
@@ -104,6 +119,11 @@ type RequestRow = {
   step: number;
   status: RequestStatus;
   decidedAt: string | null;
+  snapshot: RuleSnapshot | null;
+  openSteps: number[] | null;
+  approvedSteps: number[];
+  reopenedAt: number;
+  revision: number;
 };
 
 function mapRequest(row: Row): RequestRow {
@@ -119,11 +139,19 @@ function mapRequest(row: Row): RequestRow {
     step: Number(row.current_step),
     status: row.status as RequestStatus,
     decidedAt: isoOrNull(row.decided_at),
+    snapshot: (row.rule_snapshot as RuleSnapshot | null) ?? null,
+    openSteps: (row.open_steps as number[] | null) ?? null,
+    approvedSteps: (row.approved_steps as number[] | null) ?? [],
+    reopenedAt: Number(row.reopened_at_revision ?? 0),
+    revision: Number(row.decision_revision ?? 0),
   };
 }
 
 function ownerOf(fields: Readonly<Record<string, unknown>>): string | null {
-  const owner = fields.Owner;
+  return userIdOf(fields.Owner);
+}
+
+function userIdOf(owner: unknown): string | null {
   if (typeof owner === "string") return owner;
   if (owner && typeof owner === "object" && "id" in owner)
     return String((owner as { id: unknown }).id);
@@ -143,6 +171,15 @@ function listItem(row: Row): ApprovalListItem {
     recordLabel: String(row.record_label ?? ""),
     step,
     stepName: steps[step - 1]?.name ?? "",
+    ...(row.rule_position ? { rulePosition: Number(row.rule_position) } : {}),
+    ...(Array.isArray(row.open_steps)
+      ? {
+          openStages: (row.open_steps as number[]).map((step) => ({
+            step,
+            name: steps[step - 1]?.name ?? "",
+          })),
+        }
+      : {}),
     status: row.status as RequestStatus,
     submitter: { id: String(row.submitter_user_id), name: String(row.submitter_name ?? "") },
     submittedAt: iso(row.submitted_at),
@@ -184,7 +221,11 @@ function submissionId(event: RecordWriteEvent): string | null {
   return event.eventId ? derivedId("approval", event.eventId) : null;
 }
 
-const LIST_COLUMNS = sql`r.id, r.kind, r.process_id, p.name AS process_name, p.steps, r.record_module,
+const PROCESS_NAME = sql`coalesce(r.rule_snapshot->>'processName', p.name)`;
+const PENDING_STAGE = sql`a.step = ANY(coalesce(r.open_steps, ARRAY[r.current_step]))`;
+const LIST_COLUMNS = sql`r.id, r.kind, r.process_id, ${PROCESS_NAME} AS process_name,
+  coalesce(r.rule_snapshot->'steps', p.steps) AS steps, r.open_steps,
+  r.rule_snapshot->>'position' AS rule_position, r.record_module,
   r.record_id, r.record_label, r.current_step, r.status, r.submitter_user_id, su.name AS submitter_name,
   r.submitted_at, p.review_fields`;
 const LIST_JOINS = sql`FROM approval_requests r
@@ -219,83 +260,142 @@ export class ApprovalService {
    */
   writeObserver(ctx: OrgContext, decided: readonly string[] = []): RecordWriteObserver {
     return {
-      assertEditable: (input) => this.assertEditable(ctx, input.module, input.ids, input.operation),
+      assertEditable: (input) =>
+        this.assertEditable(ctx, input.module, input.ids, input.operation, input.fields),
       submit: (events, moves) => this.submitWrites(ctx, events, moves, decided),
-      afterWrite: async () => {},
+      afterWrite: (event) => this.runSubmissionActions(ctx, event),
     };
   }
 
-  /** §4.5: an open approval locks edits except for administrators and current approvers. */
+  /** The latest approval governs the lock, in addition to the normal record rights. */
   async assertEditable(
     ctx: OrgContext,
     module: string,
     ids: readonly string[],
     operation: "update" | "delete",
+    fields?: readonly string[],
+    decisionRequestId?: string,
   ): Promise<void> {
     if (ctx.role === "admin" || ids.length === 0) return;
     const locked = await withOrg(ctx, async (tx) => {
       const rows = rowsOf(
-        await tx.execute(
-          sql`SELECT r.id, r.current_step,
-                EXISTS (SELECT 1 FROM approval_request_approvers a
-                  WHERE a.organization_id = r.organization_id AND a.request_id = r.id
-                    AND a.step = r.current_step AND a.user_id = ${ctx.userId} AND a.state = 'pending') AS is_approver
-              FROM approval_requests r
-              WHERE r.organization_id = ${ctx.orgId} AND r.kind = 'approval' AND r.status = 'pending'
-                AND r.record_module = ${module} AND r.record_id = ANY(${pgTextArray(ids)}::text[])`,
-        ),
+        await tx.execute(sql`SELECT DISTINCT ON (r.record_id)
+          r.id, r.status, r.rule_snapshot, p.deleted_at,
+          EXISTS (SELECT 1 FROM approval_request_approvers a
+            WHERE a.organization_id = r.organization_id AND a.request_id = r.id
+              AND ${PENDING_STAGE} AND a.user_id = ${ctx.userId} AND a.state = 'pending') AS is_approver
+        FROM approval_requests r
+        JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
+        WHERE r.organization_id = ${ctx.orgId} AND r.kind = 'approval'
+          AND r.record_module = ${module} AND r.record_id = ANY(${pgTextArray(ids)}::text[])
+        ORDER BY r.record_id, (r.status = 'pending') DESC, r.submitted_at DESC, r.id DESC`),
       );
-      if (rows.length === 0) return false;
-      if (operation === "delete") return true;
-      return rows.some((row) => !row.is_approver);
+      return rows.some((row) => {
+        if (row.id === decisionRequestId || row.deleted_at) return false;
+        const rule = (row.rule_snapshot as RuleSnapshot | null) ?? null;
+        if (row.status === "pending")
+          return (
+            operation === "delete" ||
+            !mayEditApproval(rule, "pending", false, Boolean(row.is_approver), fields)
+          );
+        return (
+          operation === "update" &&
+          row.status === "rejected" &&
+          !mayEditApproval(rule, "rejected", false, false, fields)
+        );
+      });
     });
     if (locked) throw new RecordLockedForApprovalError();
   }
 
-  /**
-   * The open approval of a record, or null. The caller has already checked that the viewer may
-   * read the record; the rights follow the same rule as {@link assertEditable}.
-   */
   async recordStatus(
     ctx: OrgContext,
     module: string,
     recordId: string,
+    owner?: string | null,
   ): Promise<RecordApprovalStatus | null> {
+    const checker = createRecordAccessChecker(await getAccessSnapshot(ctx));
+    const hidden = checker.absentFields(module);
     return withOrg(ctx, async (tx) => {
-      const request = rowsOf(
-        await tx.execute(
-          sql`SELECT r.id, r.current_step, r.submitted_at, p.name AS process_name
-              FROM approval_requests r
-              JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
-              WHERE r.organization_id = ${ctx.orgId} AND r.kind = 'approval' AND r.status = 'pending'
-                AND r.record_module = ${module} AND r.record_id = ${recordId}
-              LIMIT 1`,
-        ),
+      const row = rowsOf(
+        await tx.execute(sql`SELECT r.*, ${PROCESS_NAME} AS process_name,
+          p.deleted_at, p.active AS process_active, r.decided_at >= now() - interval '180 days' AS within_resubmit
+        FROM approval_requests r
+        JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
+        WHERE r.organization_id = ${ctx.orgId} AND r.kind = 'approval'
+          AND r.record_module = ${module} AND r.record_id = ${recordId}
+        ORDER BY (r.status = 'pending') DESC, r.submitted_at DESC, r.id DESC LIMIT 1`),
       )[0];
-      if (!request) return null;
-      const approvers = rowsOf(
-        await tx.execute(
-          sql`SELECT a.user_id, u.name FROM approval_request_approvers a
-              JOIN users u ON u.id = a.user_id
-              WHERE a.organization_id = ${ctx.orgId} AND a.request_id = ${String(request.id)}
-                AND a.step = ${Number(request.current_step)} AND a.state = 'pending'
-              ORDER BY u.name, a.user_id`,
-        ),
-      ).map((row) => ({ id: String(row.user_id), name: String(row.name ?? "") }));
+      if (!row || row.deleted_at || (row.status !== "pending" && row.status !== "rejected"))
+        return null;
+      const request = mapRequest(row);
       const admin = ctx.role === "admin";
+      const rejected = row.status === "rejected";
+      const canResubmit =
+        rejected &&
+        Boolean(row.within_resubmit) &&
+        Boolean(row.process_active) &&
+        Boolean(request.snapshot) &&
+        (admin || request.submitter === ctx.userId || owner === ctx.userId);
+      if (rejected && !canResubmit && request.snapshot?.editRejected !== false) return null;
+      const active = rejected ? [] : (request.openSteps ?? [request.step]);
+      const assignments = active.length
+        ? rowsOf(
+            await tx.execute(sql`SELECT a.step, a.user_id, u.name
+        FROM approval_request_approvers a JOIN users u ON u.id = a.user_id
+        WHERE a.organization_id = ${ctx.orgId} AND a.request_id = ${request.id}
+          AND a.step = ANY(${pgTextArray(active.map(String))}::int[]) AND a.state = 'pending'
+        ORDER BY a.step, u.name, a.user_id`),
+          )
+        : [];
+      const ref = (row: Row) => ({ id: String(row.user_id), name: String(row.name ?? "") });
+      const approvers = [
+        ...new Map(assignments.map((row) => [String(row.user_id), ref(row)])).values(),
+      ];
+      const isApprover = approvers.some(({ id }) => id === ctx.userId);
+      const policy = request.snapshot?.approverEdit;
+      const editableFields =
+        !rejected && !admin && isApprover && policy?.kind === "fields"
+          ? policy.fields.filter((field) => !hidden.has(field))
+          : undefined;
       return {
-        requestId: String(request.id),
-        processName: String(request.process_name ?? ""),
-        submittedAt: iso(request.submitted_at),
+        requestId: request.id,
+        processName: String(row.process_name),
+        submittedAt: request.submittedAt,
         approvers,
-        canEdit: admin || approvers.some((approver) => approver.id === ctx.userId),
-        canDelete: admin,
+        canEdit:
+          editableFields?.length !== 0 &&
+          mayEditApproval(
+            request.snapshot,
+            rejected ? "rejected" : "pending",
+            admin,
+            isApprover,
+            editableFields,
+          ),
+        canDelete: rejected || admin,
+        ...(request.snapshot
+          ? {
+              rulePosition: request.snapshot.position,
+              ...(!request.snapshot.legacy
+                ? {
+                    stages: active.map((step) => ({
+                      step,
+                      name: request.snapshot?.steps[step - 1]?.name ?? "",
+                      approvers: assignments.filter((row) => Number(row.step) === step).map(ref),
+                    })),
+                  }
+                : {}),
+            }
+          : {}),
+        ...(rejected ? { status: "rejected", canResubmit } : {}),
+        ...(editableFields ? { editableFields } : {}),
       };
     });
   }
 
   async afterWrite(ctx: OrgContext, event: RecordWriteEvent): Promise<void> {
     await this.submitWrites(ctx, [event]);
+    await this.runSubmissionActions(ctx, event);
   }
 
   /**
@@ -335,6 +435,8 @@ export class ApprovalService {
     events: readonly RecordWriteEvent[],
     decided: readonly string[],
   ): Promise<void> {
+    // Hold these definitions until their requests are stored. A concurrent archive must then
+    // see and close any request created from the definition it just archived.
     const processes = await this.processes.activeProcesses(tx, ctx.orgId);
     const actionIds = events.flatMap((event) => submissionId(event) ?? []);
     // What a process holds for is the same whoever saves, so its days are the organization's.
@@ -360,6 +462,21 @@ export class ApprovalService {
         .map(mapRequest)
         .map((request) => [`${request.module}:${request.recordId}`, request]),
     );
+    const rejected = new Map(
+      rowsOf(
+        await tx.execute(sql`
+      SELECT latest.record_module, latest.record_id, latest.process_id
+      FROM (
+        SELECT DISTINCT ON (record_module, record_id)
+          record_module, record_id, process_id, status, rule_snapshot
+        FROM approval_requests WHERE organization_id = ${ctx.orgId} AND kind = 'approval'
+          AND record_id = ANY(${pgTextArray(recordIds)}::text[])
+        ORDER BY record_module, record_id, submitted_at DESC, id DESC
+      ) latest
+      WHERE latest.status = 'rejected' AND latest.rule_snapshot IS NOT NULL
+        AND latest.rule_snapshot->>'legacy' IS DISTINCT FROM 'true'`),
+      ).map((row) => [`${row.record_module}:${row.record_id}`, String(row.process_id)]),
+    );
     for (const event of events) {
       if (handled.has(submissionId(event) ?? "")) continue;
       const key = `${event.module}:${event.record.id}`;
@@ -375,15 +492,15 @@ export class ApprovalService {
           open.set(key, { ...existing, status: "waiting_review" });
         continue;
       }
-      const process = processes.find(
-        (candidate) =>
-          candidate.module === event.module &&
-          !decided.includes(candidate.id) &&
-          (candidate.trigger === "create_or_edit" ||
-            (candidate.trigger === "create") === (event.kind === "create")) &&
-          matchesCondition(event.record.fields, candidate.criteria, timeZone),
+      const retry = rejected.get(key);
+      // A correction can be saved before the user explicitly resubmits the rejected process.
+      const match = matchingProcess(
+        processes,
+        event,
+        retry ? [...decided, retry] : decided,
+        timeZone,
       );
-      if (process) open.set(key, await this.submit(tx, ctx, process, event));
+      if (match) open.set(key, await this.submit(tx, ctx, match.process, event, match.snapshot));
     }
   }
 
@@ -504,19 +621,48 @@ export class ApprovalService {
     ctx: OrgContext,
     process: ApprovalProcess,
     event: RecordWriteEvent,
+    snapshot: RuleSnapshot | null,
+    resubmittedFrom: string | null = null,
   ): Promise<RequestRow> {
+    if (snapshot && !snapshot.legacy) {
+      snapshot = await this.freezeActions(tx, ctx.orgId, snapshot);
+      const stages: string[][] = [];
+      for (const step of snapshot.steps)
+        stages.push(await this.resolveApprovers(tx, ctx.orgId, step, event));
+      snapshot = { ...snapshot, resolvedApprovers: stages };
+    }
+    const opening = snapshot && !snapshot.legacy ? initialStages(snapshot) : null;
     const status = process.kind === "review" ? "waiting_review" : "pending";
     const created = rowsOf(
       await tx.execute(
         sql`INSERT INTO approval_requests (organization_id, process_id, kind, record_module, record_id,
-              record_label, submitter_user_id, current_step, status)
+              record_label, submitter_user_id, current_step, status, rule_snapshot, open_steps, resubmitted_from)
             VALUES (${ctx.orgId}, ${process.id}, ${process.kind}, ${event.module}, ${event.record.id},
-              ${event.label.slice(0, 500)}, ${ctx.userId}, 1, ${status})
+              ${event.label.slice(0, 500)}, ${ctx.userId}, 1, ${status},
+              ${snapshot ? JSON.stringify(snapshot) : null}::jsonb,
+              ${opening ? pgTextArray(opening.map(String)) : null}::int[], ${resubmittedFrom})
             RETURNING *`,
       ),
     )[0];
     if (!created) throw new Error("Request insert returned no row");
     const request = mapRequest(created);
+    if (opening && snapshot) {
+      await this.logAction(
+        tx,
+        ctx.orgId,
+        request.id,
+        1,
+        ctx.userId,
+        "submitted",
+        null,
+        null,
+        submissionId(event),
+      );
+      const actions: ActionItem[] = [];
+      const advanced = await this.openStages(tx, ctx, request, opening, ctx.userId, actions);
+      await this.storeActions(tx, ctx, request, actions);
+      return advanced;
+    }
     let resolutionError: string | null = null;
     let approvers: string[] = [];
     try {
@@ -573,11 +719,37 @@ export class ApprovalService {
       ids = [...ids, ...(await this.directory.roleMembers(tx, orgId, refs))];
     } else if (kind === "groups") {
       ids = await this.directory.groupMembers(tx, orgId, refs);
+    } else if (kind === "record_owner" || kind === "user_field") {
+      const ref =
+        kind === "record_owner"
+          ? ownerOf(event.record.fields)
+          : userIdOf(event.record.fields[step.approvers.field ?? ""]);
+      if (ref && isUuid(ref))
+        ids = rowsOf(
+          await tx.execute(sql`SELECT user_id FROM memberships
+          WHERE organization_id = ${orgId} AND user_id = ${ref}`),
+        ).map((row) => String(row.user_id));
+    } else if (kind === "hierarchy") {
+      ids =
+        (await this.directory.hierarchy?.(
+          tx,
+          orgId,
+          ownerOf(event.record.fields),
+          step.approvers.levels ?? 1,
+        )) ?? [];
     } else {
       ids = await this.directory.ownerManagers(tx, orgId, ownerOf(event.record.fields));
     }
     // Nobody outside a team module decides about its records (ADR 0046).
-    return mayHearOf(tx, orgId, event.module, [...new Set(ids)]);
+    const selected = await mayHearOf(tx, orgId, event.module, [...new Set(ids)]);
+    if (kind !== "hierarchy") return selected;
+    const members = new Set(
+      rowsOf(
+        await tx.execute(sql`SELECT user_id FROM memberships
+      WHERE organization_id = ${orgId} AND user_id = ANY(${pgTextArray(selected.filter(isUuid))}::uuid[])`),
+      ).map((row) => String(row.user_id)),
+    );
+    return selected.filter((id) => members.has(id));
   }
 
   /**
@@ -588,15 +760,16 @@ export class ApprovalService {
     tx: Transaction,
     ctx: OrgContext,
     request: RequestRow,
-    process: ApprovalProcess,
+    process: Pick<ApprovalProcess, "kind">,
     step: number,
     approvers: readonly string[],
     actorId: string,
   ): Promise<void> {
-    await tx.execute(
-      sql`UPDATE approval_requests SET current_step = ${step}
+    if (!request.openSteps)
+      await tx.execute(
+        sql`UPDATE approval_requests SET current_step = ${step}
           WHERE organization_id = ${ctx.orgId} AND id = ${request.id}`,
-    );
+      );
     const next = { ...request, step };
     if (approvers.length === 0) {
       await this.logAction(
@@ -615,7 +788,7 @@ export class ApprovalService {
       await tx.execute(
         sql`INSERT INTO approval_request_approvers (organization_id, request_id, step, user_id)
             VALUES (${ctx.orgId}, ${request.id}, ${step}, ${userId})
-            ON CONFLICT (organization_id, request_id, step, user_id) DO UPDATE SET state = 'pending'`,
+            ON CONFLICT (organization_id, request_id, step, user_id) DO UPDATE SET state = 'pending', delegated_from_user_id = NULL`,
       );
     }
     await this.notifications.notify(tx, ctx.orgId, {
@@ -626,11 +799,198 @@ export class ApprovalService {
     });
   }
 
+  /** Freeze saved definitions with their library identity for the execution log. */
+  private async freezeActions(
+    tx: Transaction,
+    orgId: string,
+    rule: RuleSnapshot,
+  ): Promise<RuleSnapshot> {
+    const actions = [
+      ...rule.onApprove,
+      ...rule.onReject,
+      ...rule.steps.flatMap((step) => step.onApprove ?? []),
+    ];
+    const ids = [
+      ...new Set(actions.flatMap((action) => (action.kind === "saved" ? [action.actionId] : []))),
+    ];
+    const stored = await resolveActions(
+      tx,
+      orgId,
+      ids.map((actionId) => ({ kind: "saved", actionId })),
+    );
+    const savedActions = Object.fromEntries(
+      stored.flatMap((step) => {
+        const id = step.saved?.id ?? (step.action.kind === "saved" ? step.action.actionId : null);
+        return id ? [[id, step] as const] : [];
+      }),
+    );
+    const allowed = (actions: ActionItem[], kinds: readonly string[]) =>
+      actions.filter((action) => {
+        const frozen = action.kind === "saved" ? savedActions[action.actionId]?.action : action;
+        return frozen?.kind === "saved" || (frozen !== undefined && kinds.includes(frozen.kind));
+      });
+    return {
+      ...rule,
+      savedActions,
+      onApprove: allowed(rule.onApprove, FINAL_ACTION_KINDS),
+      onReject: allowed(rule.onReject, FINAL_ACTION_KINDS),
+      steps: rule.steps.map((step) => ({
+        ...step,
+        onApprove: allowed(step.onApprove ?? [], ["field_update"]),
+      })),
+    };
+  }
+
+  private async storeActions(
+    tx: Transaction,
+    ctx: OrgContext,
+    request: RequestRow,
+    actions: ActionItem[],
+  ) {
+    const frozen = actions.map(
+      (action): RunAction =>
+        action.kind === "saved"
+          ? (request.snapshot?.savedActions?.[action.actionId] ?? {
+              action,
+              state: "failed",
+              reason: "action_gone",
+            })
+          : { action, state: "pending" },
+    );
+    return this.deps.storeActions?.(
+      tx,
+      ctx,
+      {
+        requestId: request.id,
+        processId: request.processId,
+        module: request.module,
+        recordId: request.recordId,
+        label: request.label,
+        name: request.snapshot?.processName ?? "",
+      },
+      String(request.revision).padStart(10, "0"),
+      frozen,
+    );
+  }
+
+  private async runSubmissionActions(ctx: OrgContext, event: RecordWriteEvent) {
+    if (!this.deps.runActions) return;
+    const actionId = submissionId(event);
+    if (!actionId) return;
+    const rows = await withOrg(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`
+      SELECT run.id FROM automation_runs run JOIN approval_actions a
+        ON a.organization_id = run.organization_id AND a.request_id = run.approval_request_id
+      WHERE a.organization_id = ${ctx.orgId} AND a.id = ${actionId}
+        AND run.event_key = '0000000000' AND run.status = 'pending'`),
+      ),
+    );
+    for (const row of rows) await this.runCommitted(ctx, String(row.id));
+  }
+
+  private async runCommitted(ctx: OrgContext, runId: string) {
+    const work = () =>
+      outsideOrg(async () => this.deps.runActions?.(ctx.orgId, runId)).then(() => {});
+    const defer = afterOrgTransaction();
+    if (defer) defer(work);
+    else await work().catch((error) => console.error("Approval action run failed", error));
+  }
+
+  private async saveOpenStages(
+    tx: Transaction,
+    ctx: OrgContext,
+    request: RequestRow,
+    open: number[],
+  ) {
+    await tx.execute(sql`UPDATE approval_requests SET open_steps = ${pgTextArray(open.map(String))}::int[],
+      approved_steps = ${pgTextArray(request.approvedSteps.map(String))}::int[],
+      reopened_at_revision = ${request.reopenedAt},
+      current_step = ${open[0] ?? request.step}
+      WHERE organization_id = ${ctx.orgId} AND id = ${request.id}`);
+  }
+
+  /** Assign newly opened stages and advance past empty ones, recording each automatic approval. */
+  private async openStages(
+    tx: Transaction,
+    ctx: OrgContext,
+    request: RequestRow,
+    open: number[],
+    actor: string,
+    actions: ActionItem[],
+    newlyOpened = open,
+  ): Promise<RequestRow> {
+    const rule = request.snapshot;
+    if (!rule) throw new Error("Missing rule snapshot");
+    const candidates = [...new Set(rule.resolvedApprovers?.flat() ?? [])].filter(isUuid);
+    const members = new Set(
+      rowsOf(
+        await tx.execute(sql`SELECT user_id FROM memberships
+      WHERE organization_id = ${ctx.orgId} AND user_id = ANY(${pgTextArray(candidates)}::uuid[])
+      FOR KEY SHARE`),
+      ).map((row) => String(row.user_id)),
+    );
+    const readers = new Set(await mayHearOf(tx, ctx.orgId, request.module, [...members]));
+    const assignments = new Map(
+      (rule.resolvedApprovers ?? []).map((ids, index) => [
+        index + 1,
+        ids.filter((id) => readers.has(id)),
+      ]),
+    );
+    const opening = stageOpeningOrder(rule.flow, newlyOpened, assignments);
+    const approved = [...request.approvedSteps];
+    let last = request.step;
+    while (open.length && opening.length) {
+      const stage = opening.shift() as number;
+      const step = rule.steps[stage - 1];
+      const users = assignments.get(stage) ?? [];
+      if (users.length) {
+        await this.openStep(tx, ctx, request, { kind: "approval" }, stage, users, actor);
+        continue;
+      }
+      await this.logAction(tx, ctx.orgId, request.id, stage, null, "auto_approved", null, null);
+      last = stage;
+      approved.push(stage);
+      actions.push(...(step?.onApprove ?? []));
+      open = advanceStages(rule, open, stage);
+      if (rule.flow === "sequential" && open[0]) opening.push(open[0]);
+    }
+    const next = { ...request, openSteps: open, approvedSteps: approved, step: open[0] ?? last };
+    await this.saveOpenStages(tx, ctx, next, open);
+    if (open.length) return next;
+    await this.finishRule(tx, ctx, next, "approved", actor, actions);
+    return { ...next, status: "approved" };
+  }
+
+  private async finishRule(
+    tx: Transaction,
+    ctx: OrgContext,
+    request: RequestRow,
+    outcome: "approved" | "rejected",
+    actor: string,
+    actions: ActionItem[],
+  ) {
+    await tx.execute(sql`UPDATE approval_request_approvers SET state = 'skipped'
+      WHERE organization_id = ${ctx.orgId} AND request_id = ${request.id} AND state = 'pending'`);
+    await this.saveOpenStages(tx, ctx, request, []);
+    const rule = request.snapshot;
+    actions.push(...(outcome === "approved" ? (rule?.onApprove ?? []) : (rule?.onReject ?? [])));
+    await this.finalize(
+      tx,
+      ctx,
+      request,
+      { kind: "approval", onApprove: [], onReject: [] },
+      outcome,
+      actor,
+      [],
+    );
+  }
+
   private async finalize(
     tx: Transaction,
     ctx: OrgContext,
     request: RequestRow,
-    process: ApprovalProcess,
+    process: Pick<ApprovalProcess, "kind" | "onApprove" | "onReject">,
     outcome: "approved" | "rejected",
     actorId: string | null,
     later: (() => Promise<void>)[],
@@ -716,10 +1076,10 @@ export class ApprovalService {
   ): Promise<void> {
     await tx.execute(
       sql`INSERT INTO approval_actions (organization_id, id, request_id, step, actor_user_id, action, comment,
-            target_user_id, review_fields, reject_reasons, reject_reason_names)
+            target_user_id, review_fields, reject_reasons, reject_reason_names, acted_at)
           VALUES (${orgId}, coalesce(${id}::uuid, uuidv7()), ${requestId}, ${step}, ${actor}, ${action}, ${comment},
             ${target}, ${review && JSON.stringify(review.fields)}::jsonb, ${review && pgTextArray(review.reasons.map(({ id: reason }) => reason))}::text[],
-            ${review && namesOf(review.reasons)}::jsonb)`,
+            ${review && namesOf(review.reasons)}::jsonb, clock_timestamp())`,
     );
   }
 
@@ -731,11 +1091,11 @@ export class ApprovalService {
     return withOrg(ctx, async (tx) => {
       const rows = rowsOf(
         await tx.execute(
-          sql`SELECT r.kind, count(*)::int AS n
+          sql`SELECT r.kind, count(DISTINCT r.id)::int AS n
               FROM approval_request_approvers a
               JOIN approval_requests r ON r.organization_id = a.organization_id AND r.id = a.request_id
               WHERE a.organization_id = ${ctx.orgId} AND a.user_id = ${ctx.userId}
-                AND a.state = 'pending' AND a.step = r.current_step AND r.status IN ${OPEN_SQL}
+                AND a.state = 'pending' AND ${PENDING_STAGE} AND r.status IN ${OPEN_SQL}
                 AND r.status <> 'waiting_rereview' AND ${openModule(await this.closedFor(ctx))}
               GROUP BY r.kind`,
         ),
@@ -818,7 +1178,7 @@ export class ApprovalService {
       if (scope === "all" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
       const mine = sql`EXISTS (SELECT 1 FROM approval_request_approvers a
           WHERE a.organization_id = r.organization_id AND a.request_id = r.id AND a.user_id = ${ctx.userId}
-            AND ${exact ? sql`true` : status === "pending" ? sql`a.state = 'pending' AND a.step = r.current_step AND r.status <> 'waiting_rereview'` : sql`a.state IN ('approved', 'rejected', 'delegated')`})`;
+            AND ${exact ? sql`true` : status === "pending" ? sql`a.state = 'pending' AND ${PENDING_STAGE} AND r.status <> 'waiting_rereview'` : sql`a.state IN ('approved', 'rejected', 'delegated')`})`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS} ${LIST_JOINS}
@@ -828,7 +1188,7 @@ export class ApprovalService {
                 AND ${openModule(await this.closedFor(ctx))}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
                 ${recordLike ? sql`AND r.record_label ILIKE ${recordLike}` : sql``}
-                ${processLike ? sql`AND p.name ILIKE ${processLike}` : sql``}
+                ${processLike ? sql`AND ${PROCESS_NAME} ILIKE ${processLike}` : sql``}
                 ${params.submitter ? sql`AND r.submitter_user_id = ${params.submitter}::uuid` : sql``}
                 ${
                   params.owner
@@ -874,7 +1234,7 @@ export class ApprovalService {
     tx: Transaction,
     ctx: OrgContext,
     request: RequestRow,
-  ): Promise<{ pending: boolean; involved: boolean; admin: boolean } | null> {
+  ): Promise<{ pending: boolean; stages: number[]; involved: boolean; admin: boolean } | null> {
     if ((await this.closedFor(ctx)).includes(request.module)) return null;
     const admin = await isAdmin(tx, ctx);
     const rows = rowsOf(
@@ -883,12 +1243,16 @@ export class ApprovalService {
             WHERE organization_id = ${ctx.orgId} AND request_id = ${request.id} AND user_id = ${ctx.userId}`,
       ),
     );
-    const pending = rows.some(
-      (row) => row.state === "pending" && Number(row.step) === request.step,
-    );
+    const active = request.openSteps ?? [request.step];
+    const stages = rows
+      .flatMap((row) =>
+        row.state === "pending" && active.includes(Number(row.step)) ? [Number(row.step)] : [],
+      )
+      .sort((a, b) => a - b);
+    const pending = stages.length > 0;
     const involved = rows.length > 0 || request.submitter === ctx.userId;
     if (!admin && !involved) return null;
-    return { pending, involved, admin };
+    return { pending, stages, involved, admin };
   }
 
   private async loadRequest(
@@ -914,7 +1278,7 @@ export class ApprovalService {
       const rows = await tx.execute(
         sql`SELECT 1 FROM approval_requests r
             JOIN approval_request_approvers a ON a.organization_id = r.organization_id
-              AND a.request_id = r.id AND a.step = r.current_step
+              AND a.request_id = r.id AND ${PENDING_STAGE}
             WHERE r.organization_id = ${ctx.orgId} AND r.record_module = ${module}
               AND r.record_id = ${recordId} AND r.status IN ${OPEN_SQL}
               AND a.user_id = ${ctx.userId} AND a.state = 'pending' LIMIT 1`,
@@ -933,7 +1297,7 @@ export class ApprovalService {
         throw new NotFoundError();
       const header = rowsOf(
         await tx.execute(
-          sql`SELECT ${LIST_COLUMNS}, p.steps AS process_steps ${LIST_JOINS}
+          sql`SELECT ${LIST_COLUMNS} ${LIST_JOINS}
               WHERE r.organization_id = ${ctx.orgId} AND r.id = ${id}`,
         ),
       )[0];
@@ -963,7 +1327,7 @@ export class ApprovalService {
       return { request, relation, header, approvers, actions, reasons };
     });
     const { request, relation, header, approvers, actions, reasons } = loaded;
-    const steps = (header.process_steps ?? []) as ProcessStep[];
+    const steps = (header.steps ?? []) as ProcessStep[];
     const open = OPEN.includes(request.status);
     return {
       request: {
@@ -976,6 +1340,11 @@ export class ApprovalService {
         step: index + 1,
         name: step.name,
         rule: step.rule,
+        ...(request.openSteps
+          ? {
+              status: stageStatus(request, index + 1),
+            }
+          : {}),
         approvers: approvers
           .filter((row) => Number(row.step) === index + 1)
           .map((row) => ({
@@ -1006,6 +1375,13 @@ export class ApprovalService {
       rejectReasons: open
         ? reasons.flatMap(({ id: reason, name, active }) => (active ? [{ id: reason, name }] : []))
         : [],
+      ...(request.openSteps
+        ? {
+            decisionStages: open ? relation.stages : [],
+            revision: request.revision,
+            ...(request.snapshot ? { rejectionScope: request.snapshot.rejectionScope } : {}),
+          }
+        : {}),
       permissions: {
         canDecide: open && relation.pending && request.status !== "waiting_rereview",
         canRecall: open && (relation.admin || request.submitter === ctx.userId),
@@ -1053,13 +1429,24 @@ export class ApprovalService {
     if (!parsed.success) throw new ValidationError({ body: ["Send a valid decision."] });
     const input = parsed.data;
     const later: (() => Promise<void>)[] = [];
+    let runId: string | null | undefined;
     await withOrg(ctx, async (tx) => {
-      const request = await this.loadRequest(tx, ctx, id, true);
+      const loaded = await this.loadRequest(tx, ctx, id, true);
+      let request = loaded;
       const relation = await this.relation(tx, ctx, request);
       if (!relation) throw new NotFoundError();
       if (!OPEN.includes(request.status))
         throw new ConflictError("This request is already closed.");
-      const process = await this.loadProcess(tx, ctx, request.processId);
+      const stored = await this.loadProcess(tx, ctx, request.processId);
+      const rule = request.snapshot;
+      const process = rule
+        ? {
+            ...stored,
+            steps: rule.steps,
+            onApprove: rule.onApprove.filter((action) => action.kind === "field_update"),
+            onReject: rule.onReject.filter((action) => action.kind === "field_update"),
+          }
+        : stored;
       const comment = input.comment ? input.comment : null;
       if (action === "recall") {
         if (!relation.admin && request.submitter !== ctx.userId) throw new ForbiddenError();
@@ -1068,7 +1455,8 @@ export class ApprovalService {
               WHERE organization_id = ${ctx.orgId} AND request_id = ${id} AND state = 'pending'`,
         );
         await tx.execute(
-          sql`UPDATE approval_requests SET status = 'recalled', decided_at = now()
+          sql`UPDATE approval_requests SET status = 'recalled', decided_at = now(),
+                open_steps = CASE WHEN open_steps IS NULL THEN NULL ELSE ARRAY[]::integer[] END
               WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
         );
         await this.logAction(
@@ -1086,7 +1474,27 @@ export class ApprovalService {
       if (request.status === "waiting_rereview")
         throw new ConflictError("This item waits for the record owner to edit it again.");
       if (!relation.pending) throw new ForbiddenError();
-      const step = process.steps[request.step - 1];
+      const stage =
+        input.step ??
+        (relation.stages.length === 1 && (!request.openSteps || process.steps.length === 1)
+          ? relation.stages[0]
+          : undefined);
+      if (stage === undefined || !relation.stages.includes(stage))
+        throw new ValidationError({
+          step: [errorText("approvalChooseStage", "Choose one of your open stages.")],
+        });
+      if (
+        input.revision !== undefined &&
+        (input.revision > request.revision || input.revision < request.reopenedAt)
+      )
+        throw new ConflictError(
+          errorText("approvalDecisionStale", "This request changed. Reload it before deciding."),
+        );
+      request = { ...request, step: stage, revision: request.revision + 1 };
+      if (request.openSteps)
+        await tx.execute(sql`UPDATE approval_requests SET decision_revision = ${request.revision}
+        WHERE organization_id = ${ctx.orgId} AND id = ${request.id}`);
+      const step = process.steps[stage - 1];
       if (!step) throw new ConflictError("The process no longer has this step.");
 
       if (action === "delegate") {
@@ -1175,14 +1583,53 @@ export class ApprovalService {
           ),
         )[0]?.n ?? 0,
       );
-      const stepDone = action === "reject" || step.rule === "any" || remaining === 0;
+      const stepDone =
+        action === "reject" ||
+        (step.rule === "any" && step.approvers.kind !== "hierarchy") ||
+        remaining === 0;
       if (!stepDone) return;
       await tx.execute(
         sql`UPDATE approval_request_approvers SET state = 'skipped'
             WHERE organization_id = ${ctx.orgId} AND request_id = ${id} AND step = ${request.step}
               AND state = 'pending'`,
       );
-      if (action === "reject") {
+      if (rule && request.openSteps) {
+        const actions: ActionItem[] = [];
+        if (action === "reject") {
+          const target = rejectionTarget(rule, stage, input.returnTo);
+          if (target === null)
+            throw new ValidationError({
+              returnTo: [
+                errorText("approvalChooseReturn", "Choose a previous stage or end the request."),
+              ],
+            });
+          if (target === 0)
+            await this.finishRule(tx, ctx, request, "rejected", ctx.userId, actions);
+          else {
+            // Forget assignments at the returned stages, including delegates, while keeping history.
+            await tx.execute(sql`UPDATE approval_request_approvers SET state = 'skipped'
+              WHERE organization_id = ${ctx.orgId} AND request_id = ${id} AND step >= ${target}`);
+            request = {
+              ...request,
+              approvedSteps: request.approvedSteps.filter((step) => step < target),
+              reopenedAt: request.revision,
+            };
+            const opening = initialStages(rule, target);
+            const open = [...(request.openSteps ?? []).filter((step) => step < target), ...opening];
+            await this.openStages(tx, ctx, request, open, ctx.userId, actions, opening);
+          }
+        } else {
+          const open = advanceStages(rule, request.openSteps, stage);
+          request = { ...request, approvedSteps: [...request.approvedSteps, stage] };
+          actions.push(...(step.onApprove ?? []));
+          if (!open.length)
+            await this.finishRule(tx, ctx, request, "approved", ctx.userId, actions);
+          else if (rule.flow === "sequential")
+            await this.openStages(tx, ctx, request, open, ctx.userId, actions);
+          else await this.saveOpenStages(tx, ctx, request, open);
+        }
+        runId = await this.storeActions(tx, ctx, request, actions);
+      } else if (action === "reject") {
         await this.finalize(tx, ctx, request, process, "rejected", ctx.userId, later);
       } else if (request.step >= process.steps.length) {
         await this.finalize(tx, ctx, request, process, "approved", ctx.userId, later);
@@ -1195,9 +1642,90 @@ export class ApprovalService {
         await this.openStep(tx, ctx, request, process, request.step + 1, following, ctx.userId);
       }
     });
-    for (const work of later)
-      await work().catch((error) => console.error("Work after a decision failed", error));
+    if (runId) await this.runCommitted(ctx, runId);
+    const defer = afterOrgTransaction();
+    for (const work of later) {
+      if (defer) defer(work);
+      else
+        await outsideOrg(work).catch((error) =>
+          console.error("Work after a decision failed", error),
+        );
+    }
     return this.detail(ctx, id);
+  }
+
+  async resubmit(ctx: OrgContext, module: string, recordId: string, expectedId: string) {
+    const records = this.deps.systemRecords?.(ctx);
+    if (!records) throw new NotFoundError();
+    const record = await records.get(module, recordId);
+    if (!isUuid(expectedId)) throw new NotFoundError();
+    let runId: string | null | undefined;
+    await withOrg(ctx, async (tx) => {
+      const row = rowsOf(
+        await tx.execute(sql`SELECT r.*, r.decided_at >= now() - interval '180 days' AS within_resubmit
+        FROM approval_requests r WHERE r.organization_id = ${ctx.orgId}
+          AND r.record_module = ${module} AND r.record_id = ${record.id} AND r.kind = 'approval'
+        ORDER BY r.submitted_at DESC, r.id DESC LIMIT 1 FOR UPDATE`),
+      )[0];
+      if (
+        !row ||
+        row.id !== expectedId ||
+        row.status !== "rejected" ||
+        !row.within_resubmit ||
+        !row.rule_snapshot
+      )
+        throw new ConflictError(
+          errorText("approvalResubmitExpired", "This approval can no longer be resubmitted."),
+        );
+      const previous = mapRequest(row);
+      const later =
+        await tx.execute(sql`SELECT 1 FROM approval_requests WHERE organization_id = ${ctx.orgId}
+        AND record_module = ${module} AND record_id = ${recordId}
+        AND (status IN ${OPEN_SQL} OR (submitted_at, id) > (
+          SELECT submitted_at, id FROM approval_requests WHERE organization_id = ${ctx.orgId}
+            AND id = ${previous.id}
+        ))
+        LIMIT 1`);
+      if (later.rows.length)
+        throw new ConflictError(
+          errorText("approvalResubmitExpired", "This approval can no longer be resubmitted."),
+        );
+      if (
+        ctx.userId !== previous.submitter &&
+        ctx.userId !== ownerOf(record.fields) &&
+        ctx.role !== "admin"
+      )
+        throw new ForbiddenError();
+      const process = await this.loadProcess(tx, ctx, previous.processId, true);
+      if (!process.active || !process.rules || row.closed_from_status)
+        throw new ConflictError(
+          errorText("approvalResubmitUnavailable", "This approval process is unavailable."),
+        );
+      const event: RecordWriteEvent = {
+        module,
+        record,
+        label: recordLabel(record) ?? previous.label,
+        kind: "edit",
+        previous: record,
+      };
+      const match = matchingProcess(
+        [{ ...process, trigger: "create_or_edit" }],
+        event,
+        [],
+        ctx.orgTimeZone ?? (await zoneOf(tx, ctx.orgId)),
+      );
+      if (!match?.snapshot)
+        throw new ConflictError(
+          errorText("approvalResubmitNoMatch", "The record no longer matches this process."),
+        );
+      const request = await this.submit(tx, ctx, process, event, match.snapshot, previous.id);
+      const [run] = rowsOf(
+        await tx.execute(sql`SELECT id FROM automation_runs
+        WHERE organization_id = ${ctx.orgId} AND approval_request_id = ${request.id}`),
+      );
+      runId = run ? String(run.id) : null;
+    });
+    if (runId) await this.runCommitted(ctx, runId);
   }
 
   private async currentRecord(
@@ -1217,10 +1745,12 @@ export class ApprovalService {
     tx: Transaction,
     ctx: OrgContext,
     id: string,
+    activeOnly = false,
   ): Promise<ApprovalProcess> {
     const row = rowsOf(
       await tx.execute(
-        sql`SELECT * FROM approval_processes WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
+        sql`SELECT * FROM approval_processes WHERE organization_id = ${ctx.orgId} AND id = ${id}
+          ${activeOnly ? sql`AND active AND deleted_at IS NULL FOR SHARE` : sql``}`,
       ),
     )[0];
     if (!row) throw new NotFoundError();
@@ -1289,7 +1819,7 @@ export class ApprovalService {
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT x.id, x.request_id, x.step, x.action, x.comment, x.acted_at, r.kind, r.record_module,
-                r.record_id, r.record_label, p.name AS process_name,
+                r.record_id, r.record_label, ${PROCESS_NAME} AS process_name, r.rule_snapshot->>'position' AS rule_position,
                 x.actor_user_id, au.name AS actor_name, x.target_user_id, tu.name AS target_name
               FROM approval_actions x
               JOIN approval_requests r ON r.organization_id = x.organization_id AND r.id = x.request_id
@@ -1312,6 +1842,7 @@ export class ApprovalService {
           recordId: String(row.record_id),
           recordLabel: String(row.record_label ?? ""),
           processName: String(row.process_name),
+          ...(row.rule_position ? { rulePosition: Number(row.rule_position) } : {}),
           step: Number(row.step),
           action: row.action as ActionKind,
           actor: userRef(row.actor_user_id, row.actor_name),
@@ -1353,6 +1884,7 @@ export class ApprovalService {
         actions: [
           "submitted",
           "approved",
+          "auto_approved",
           "rejected",
           "delegated",
           "recalled",
@@ -1440,4 +1972,13 @@ export function configureApprovalService(deps: ApprovalServiceDeps): ApprovalSer
 export function getApprovalService(deps?: ApprovalServiceDeps): ApprovalService {
   shared ??= new ApprovalService(deps);
   return shared;
+}
+
+function stageStatus(
+  request: RequestRow,
+  stage: number,
+): "waiting" | "approved" | "closed" | "upcoming" {
+  if (request.status === "pending" && request.openSteps?.includes(stage)) return "waiting";
+  if (request.approvedSteps.includes(stage)) return "approved";
+  return request.status === "pending" ? "upcoming" : "closed";
 }

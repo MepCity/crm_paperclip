@@ -1,3 +1,7 @@
+import { approvalRuleSchema, FINAL_ACTION_KINDS, MAX_APPROVAL_RULES } from "../approvals/types";
+import { sameFunctionCall } from "../automation/action-checks";
+import type { ActionItem } from "../automation/model";
+import { ValidationError } from "../errors";
 import { type Item, type Items, knownSecrets, withholdsValue } from "./items";
 import { TABLE_KINDS, type TableKind } from "./kinds";
 import { hasMark, type JsonObject, unmarked } from "./marks";
@@ -61,6 +65,94 @@ function parentsFirst(items: readonly Item[]): Item[] {
   return sorted;
 }
 
+function actionGroups(rule: {
+  onApprove: readonly ActionItem[];
+  onReject: readonly ActionItem[];
+  steps: readonly { onApprove?: readonly ActionItem[] | undefined }[];
+}) {
+  return [rule.onApprove, rule.onReject, ...rule.steps.map(({ onApprove }) => onApprove ?? [])];
+}
+
+/** The transfer carries definitions, but cannot choose a person whose rights a new call inherits. */
+async function approvalRules(query: Query, job: TableWrite, row: JsonObject, old?: JsonObject) {
+  if (row.kind !== "approval" || row.rules == null) return null;
+  if (!Array.isArray(row.rules) || !row.rules.length || row.rules.length > MAX_APPROVAL_RULES)
+    throw new ValidationError({ rules: ["Send between one and 25 rules."] });
+  const previous = Array.isArray(old?.rules) ? old.rules : [];
+  let admin: boolean | undefined;
+  const ids = new Set<string>();
+  const normalized: JsonObject[] = [];
+  for (const item of row.rules) {
+    const rule = approvalRuleSchema.parse(item);
+    if (!rule.id || ids.has(rule.id))
+      throw new ValidationError({ rules: ["Send each rule once."] });
+    ids.add(rule.id);
+    const stored = item as JsonObject;
+    const found = previous.find(
+      (value) =>
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value) &&
+        value.id === rule.id,
+    );
+    const current = found ? approvalRuleSchema.parse(found) : undefined;
+    const original = current ? actionGroups(current) : [];
+    const groups = actionGroups(rule);
+    for (const [index, group] of groups.entries()) {
+      const only: readonly string[] = index < 2 ? FINAL_ACTION_KINDS : ["field_update"];
+      const earlier = original[index] ?? [];
+      const kinds: string[] = [];
+      for (const action of group) {
+        let kind = action.kind as string;
+        if (action.kind === "saved") {
+          const [target] = await query(
+            "SELECT kind FROM automation_actions WHERE organization_id = $1 AND id = $2 AND module = $3 FOR KEY SHARE",
+            [job.orgId, action.actionId, row.module],
+          );
+          if (!target)
+            throw new ValidationError({ rules: ["Choose a saved action of the module."] });
+          kind = String(target.kind);
+        }
+        if (!only.includes(kind))
+          throw new ValidationError({ rules: ["Choose a supported action."] });
+        kinds.push(kind);
+        const existing = earlier.find(
+          (before) =>
+            (action.kind === "function" &&
+              before.kind === "function" &&
+              sameFunctionCall(before, action)) ||
+            (action.kind === "saved" &&
+              before.kind === "saved" &&
+              before.actionId === action.actionId),
+        );
+        if (kind === "function" && !job.keepSwitches && !existing) {
+          admin ??=
+            (
+              await query(
+                "SELECT 1 FROM memberships WHERE organization_id = $1 AND user_id = $2 AND role = 'admin'",
+                [job.orgId, job.actorId],
+              )
+            ).length > 0;
+          if (!admin)
+            throw new ValidationError({ rules: ["Only administrators can add a function."] });
+        }
+        if (action.kind === "function" && !job.keepSwitches) {
+          action.runAs =
+            existing?.kind === "function" ? (existing.runAs ?? job.actorId) : job.actorId;
+        }
+      }
+      for (const unique of ["webhook", "function"])
+        if (kinds.filter((kind) => kind === unique).length > 1)
+          throw new ValidationError({ rules: ["Choose at most one webhook and one function."] });
+    }
+    normalized.push({
+      ...rule,
+      ...(stored.legacy === true ? { legacy: true } : {}),
+    } as JsonObject);
+  }
+  return normalized;
+}
+
 async function putOne(query: Query, kind: TableKind, item: Item, job: TableWrite) {
   const { orgId, actorId, now, current, salt } = job;
   const own = current.get(`${item.kind}/${item.key}`);
@@ -69,6 +161,7 @@ async function putOne(query: Query, kind: TableKind, item: Item, job: TableWrite
   const row: JsonObject = { ...unmarked(rowOf(item) ?? {}, secrets) };
   const stamp = now.toISOString();
   row.organization_id = orgId;
+  if (kind.kind === "approval_process") row.rules = await approvalRules(query, job, row, old);
   if (withholdsValue(kind.kind, row)) row.value = old?.value ?? null;
   // Without its secret it would call a wrong address.
   if (!job.keepSwitches && hasMark(row))

@@ -37,6 +37,8 @@ function toEvent(
       process: action.processName,
       processKind: action.kind,
       action: action.action,
+      ...(action.rulePosition ? { rulePosition: String(action.rulePosition) } : {}),
+      ...(action.stageName ? { stage: action.stageName } : {}),
       ...(action.targetName ? { target: action.targetName } : {}),
       ...(action.comment ? { comment: action.comment } : {}),
     },

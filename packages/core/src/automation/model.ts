@@ -322,7 +322,7 @@ export type StoredAction = SavedActionInput & Stored;
 
 /** Something that names a saved action. */
 export interface ActionUse {
-  kind: "workflow" | "blueprint" | "connected";
+  kind: "workflow" | "blueprint" | "connected" | "approval";
   id: string;
   name: string;
 }
@@ -400,7 +400,8 @@ export type RunTrigger =
   /** A blueprint transition; its actions belong to no rule. */
   | "transition"
   /** The save button of a wizard; as above. */
-  | "wizard";
+  | "wizard"
+  | "approval";
 export interface AutomationRun {
   id: string;
   /** Null for the actions of a blueprint or a wizard; `ruleName` is its name then. */

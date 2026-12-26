@@ -33,7 +33,7 @@ import { getSignals } from "./signals";
 const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
   const approvals = getApprovals();
   const lock: RecordWriteObserver["assertEditable"] = ({ module, ids, operation }) =>
-    assertUnlockedForRules(ctx, module, ids, operation);
+    assertUnlockedForRules(ctx, module, ids, operation, rule?.approval?.requestId);
   const service = createFixtureRecordService(ctx, {
     system: true,
     sharedMetadata: true,
@@ -44,7 +44,9 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
     ...(rule
       ? {
           writeObserver: combineWriteObservers(
-            { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
+            rule.approval
+              ? { assertEditable: lock, afterWrite: async () => {} }
+              : { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
             getJourneys().writeObserver(ctx, rule.observer.origin),
             getCadences().writeObserver(ctx),
             activityWriteObserver(ctx, activityAutomation),

@@ -15,6 +15,7 @@ import type {
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { LOCK_ACTIONS } from "@crm/core/records/locking";
 import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
@@ -97,8 +98,10 @@ import {
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
 import { recordLayoutState } from "@/lib/records/record-rules";
 import { openActivityCreate } from "@/modules/activity-add-new";
+import { resubmitRecordApproval } from "@/modules/approvals/api";
 import {
   RecordApprovalNotice,
+  recordApprovalKey,
   useRecordApproval,
 } from "@/modules/approvals/record-approval-notice";
 import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
@@ -278,6 +281,7 @@ export function RecordDetailScreen({
   const moduleQuery = useModule(moduleApiName);
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
+  const queryClient = useQueryClient();
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
   const [customButtons, buttonWindow] = useCustomButtons(orgSlug, moduleApiName);
   const detailButtons = splitButtons(customButtons.at("details"));
@@ -614,7 +618,10 @@ export function RecordDetailScreen({
   const canEdit = mayEdit && (!editForbidden || Boolean(lock.info?.lock?.editableFields.length));
   /** The bars above the cards save one field at once, so a refusal must be known beforehand. */
   const canChange = (field: FieldDefinition) =>
-    canEdit && !field.readOnly && !lock.holds(field.apiName);
+    canEdit &&
+    !field.readOnly &&
+    !lock.holds(field.apiName) &&
+    (approval?.editableFields?.includes(field.apiName) ?? true);
   const detailSlots = buildDetailSlots?.({
     module,
     record: displayRecord,
@@ -632,6 +639,7 @@ export function RecordDetailScreen({
   const canChangeOwner =
     (moduleFlags?.changeOwner ?? true) &&
     mayEdit &&
+    (approval?.editableFields?.includes("Owner") ?? true) &&
     !sharing?.ownerFixed &&
     !lock.forbids("change_owner");
   // The profile's convert tool is about leads. A document offers the targets the user may create.
@@ -779,7 +787,26 @@ export function RecordDetailScreen({
             }
           >
             {scripts.notices}
-            {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            {approval ? (
+              <RecordApprovalNotice
+                approval={approval}
+                resubmit={async () => {
+                  await resubmitRecordApproval(
+                    orgSlug,
+                    moduleApiName,
+                    recordId,
+                    approval.requestId,
+                  );
+                  await Promise.all([
+                    queryClient.invalidateQueries({
+                      queryKey: recordApprovalKey(orgSlug, moduleApiName, recordId),
+                    }),
+                    recordQuery.refetch(),
+                  ]);
+                  refreshModuleLists();
+                }}
+              />
+            ) : null}
             {moduleApiName === DEAL_REGISTRATIONS && (
               <RegistrationReview orgSlug={orgSlug} recordId={recordId} />
             )}
@@ -814,9 +841,7 @@ export function RecordDetailScreen({
               <InlineEditProvider
                 key={recordId}
                 eligible={(field) =>
-                  canEdit &&
-                  !field.readOnly &&
-                  !lock.holds(field.apiName) &&
+                  canChange(field) &&
                   field.apiName !== blueprint?.field &&
                   rules.inlineEditable(field)
                 }

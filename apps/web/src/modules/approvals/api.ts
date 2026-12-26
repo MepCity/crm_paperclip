@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api/client/fetch";
+import type { EditorChoices } from "@/modules/automation-rules/types";
 import type {
   ApprovalCounts,
   ApprovalDetail,
@@ -136,8 +137,14 @@ export async function fetchProcess(
 }
 
 /** Everyone a step may name; both process kinds share the list. */
-export async function fetchApproverOptions(orgSlug: string): Promise<ApproverOptions> {
-  return (await apiFetch(orgSlug, setupPath("approval", "/actions/options"))) as ApproverOptions;
+export async function fetchApproverOptions(
+  orgSlug: string,
+  module?: string,
+): Promise<ApproverOptions & Pick<EditorChoices, "savedActions" | "functions">> {
+  return (await apiFetch(
+    orgSlug,
+    setupPath("approval", `/actions/options${buildQuery({ module })}`),
+  )) as ApproverOptions & Pick<EditorChoices, "savedActions" | "functions">;
 }
 
 export async function saveProcess(
@@ -180,4 +187,20 @@ export async function fetchRecordApproval(
     `/crm/v2.1/${encodeURIComponent(module)}/${encodeURIComponent(recordId)}/approval`,
   )) as { approval: RecordApprovalStatus | null } | null;
   return res?.approval ?? null;
+}
+
+export async function resubmitRecordApproval(
+  orgSlug: string,
+  module: string,
+  recordId: string,
+  requestId: string,
+) {
+  await apiFetch(
+    orgSlug,
+    `/crm/v2.1/${encodeURIComponent(module)}/${encodeURIComponent(recordId)}/approval`,
+    {
+      method: "POST",
+      body: { requestId },
+    },
+  );
 }

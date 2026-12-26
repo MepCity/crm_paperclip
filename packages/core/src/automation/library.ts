@@ -136,7 +136,11 @@ export class ActionLibrary {
         FROM workflow_rules WHERE organization_id = ${ctx.orgId}
         UNION SELECT 'connected', id, name,
           jsonb_path_query(jsonb_build_array(published, draft), '$.**.actionId') #>> '{}'
-        FROM connected_workflows WHERE organization_id = ${ctx.orgId} ORDER BY name, id`),
+        FROM connected_workflows WHERE organization_id = ${ctx.orgId}
+        UNION SELECT 'approval', id, name,
+          jsonb_path_query(rules, '$.**.actionId') #>> '{}'
+        FROM approval_processes WHERE organization_id = ${ctx.orgId} AND deleted_at IS NULL
+        ORDER BY name, id`),
     )) {
       const list = uses.get(String(row.action_id)) ?? [];
       list.push({

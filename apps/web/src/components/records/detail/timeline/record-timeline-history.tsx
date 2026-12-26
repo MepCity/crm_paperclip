@@ -179,11 +179,18 @@ export function historyEventToTimeline(
         }),
   }));
   const webform = detail("webform");
-  const approvalTitle = () =>
-    t(
+  const approvalTitle = () => {
+    const title = t(
       `recordUi.history.${detail("processKind") === "review" ? "review" : "approval"}.${detail("action")}` as MessageKey,
       { process: detail("process"), target: detail("target") },
     );
+    const rule = detail("rulePosition");
+    return rule
+      ? [title, t("approvals.rules.number", { count: Number(rule) }), detail("stage")]
+          .filter(Boolean)
+          .join(" · ")
+      : title;
+  };
   const stateName = (side: "from" | "to") => {
     const displayValue = detail(`${side}Label`);
     const storedValue = detail(side) || NO_VALUE;

@@ -46,7 +46,7 @@ export function conditionCriteria({ all, rows, pattern }: ConditionDraft): RuleC
   };
 }
 
-const actionDrafts = (actions: readonly ActionItem[]) =>
+export const actionDrafts = (actions: readonly ActionItem[]) =>
   actions.map((action) => ({ key: newKey(), action }));
 
 export const branchDraft = (branch: RuleBranch): BranchDraft => ({

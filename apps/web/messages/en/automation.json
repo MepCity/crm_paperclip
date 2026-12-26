@@ -182,6 +182,7 @@
   "logResult": "Result",
   "dueAt": "Due {time}",
   "trigger": {
+    "approval": "Approval",
     "create": "Record created",
     "edit": "Record edited",
     "field": "Field changed",
@@ -298,6 +299,7 @@
     "does": "What it does",
     "unused": "Not used",
     "use": {
+      "approval": "Approval Process",
       "workflow": "Workflow rule",
       "blueprint": "Blueprint",
       "connected": "Connected workflow"

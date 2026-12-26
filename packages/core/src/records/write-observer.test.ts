@@ -119,6 +119,18 @@ describe("record write observer", () => {
     await expect(records.delete("Leads", [id])).rejects.toBeInstanceOf(
       RecordLockedForApprovalError,
     );
+    expect(spy.assertEditable).toHaveBeenCalledWith({
+      module: "Leads",
+      ids: [id],
+      operation: "update",
+      fields: ["Company"],
+    });
+    expect(spy.assertEditable).toHaveBeenCalledWith({
+      module: "Leads",
+      ids: [id],
+      operation: "update",
+      fields: ["Owner"],
+    });
     expect(spy.assertEditable).toHaveBeenCalledWith(
       expect.objectContaining({ operation: "delete", ids: [id] }),
     );

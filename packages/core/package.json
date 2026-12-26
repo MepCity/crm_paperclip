@@ -246,6 +246,7 @@
     "./definitions": "./src/definitions/index.ts",
     "./chat": "./src/chat/index.ts",
     "./approvals": "./src/approvals/index.ts",
+    "./approvals/types": "./src/approvals/types.ts",
     "./approvals/record-actions": "./src/approvals/record-actions.ts",
     "./approvals/reasons": "./src/approvals/reasons.ts",
     "./approvals/usage-model": "./src/approvals/usage-model.ts",

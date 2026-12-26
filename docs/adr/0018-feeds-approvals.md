@@ -281,3 +281,43 @@ the same change.
   the same visibility predicate (ADR 0017 §6).
 - Open questions kept for later evidence: spec Q1–Q5, Q7, Q8 (real wall
   layout and filters, approval item layout, delegation semantics, feed setup).
+
+### 9. Ordered approval rules (0360)
+
+Approval processes store an optional description and up to 25 ordered rules.
+A request takes the first rule that matches under the first eligible process.
+Each rule has up to ten stages. Any-stage and parallel flows open their
+stages together. Sequential flow opens one stage at a time. Stages that
+resolve to nobody are logged as automatically approved.
+
+The request retains the rule, its position, stage assignments resolved at
+submission, and the definitions of any saved actions. Membership and team
+access still apply when a stage opens. The request row lock serializes stage
+decisions and protects against stale decisions after a stage reopens.
+Rejection can end the request, return to the previous stage, or let the
+approver select a previous stage. Returning to a stage repeats the stages
+from that point and preserves the audit history. The submitter, owner, or
+administrator can resubmit with record edit permission within 180 days.
+Resubmission evaluates the current rules of the same active process.
+Saving a correction does not automatically restart the process that rejected
+the record. A different process may still handle the edit.
+
+New rule definitions default to no approver editing and allow edits after
+rejection. Administrators retain their existing access. Field-limited
+approvers must pass the shared record write guard and normal field permissions.
+Deactivation allows existing requests to complete. Archiving a process recalls
+its waiting requests and releases the lock.
+
+A decision commits its automation run with its history. The workflow runner
+performs stage field updates and final field updates, tasks, webhooks and
+functions after commit. Runs for the same request execute in decision order.
+Workflow retry and send markers apply to these runs. The installation backup
+captures the new columns with their existing tables. The configuration and
+organization copy paths carry rules with their process and leave requests in
+the source organization. Erasure clears the rule snapshot for affected
+records.
+
+Migration 0360 retains the old columns and the single-stage review path.
+Migrated approvals retain their original editing and approver resolution
+behavior. The legacy setup payload remains readable and writable for
+legacy single-rule definitions. The rule editor saves the ordered rule format.

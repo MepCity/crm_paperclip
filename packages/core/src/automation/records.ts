@@ -51,6 +51,7 @@ export type RuleRecordsFactory = (
     observer: RecordWriteObserver;
     /** Approval processes whose decision led to this rule; they must not start again. */
     decided: readonly string[];
+    approval?: { requestId: string; module: string; id: string };
   } | null,
 ) => RuleRecords & {
   /** Throws while an open approval locks the record, whoever triggered the rule. */

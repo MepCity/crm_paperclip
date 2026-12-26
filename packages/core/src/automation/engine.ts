@@ -347,6 +347,36 @@ export class AutomationEngine {
     if (id) this.inBackground(() => outsideOrg(() => this.runAll(ctx, [id])));
   }
 
+  /** Stores approval work in the same transaction as its decision. Recovery uses the usual queue. */
+  async storeApprovalActions(
+    tx: Transaction,
+    ctx: OrgContext,
+    source: {
+      requestId: string;
+      processId: string;
+      module: string;
+      recordId: string;
+      label: string;
+      name: string;
+    },
+    key: string,
+    actions: readonly RunAction[],
+  ): Promise<string | null> {
+    if (!actions.length) return null;
+    const [row] = rowsOf(
+      await tx.execute(sql`INSERT INTO automation_runs
+        (organization_id, event_key, approval_request_id, rule_name, module, record_id, record_label,
+          trigger, branch, status, actions, actor_user_id, root_id, path)
+      VALUES (${ctx.orgId}, ${key}, ${source.requestId}, ${source.name}, ${source.module},
+        ${source.recordId}, ${source.label}, 'approval', 0, 'pending',
+        ${JSON.stringify(actions)}::jsonb, ${ctx.userId}, ${randomUUID()},
+        ${JSON.stringify([`${DECISION}${source.processId}`])}::jsonb)
+      ON CONFLICT (organization_id, approval_request_id, event_key) WHERE approval_request_id IS NOT NULL
+      DO NOTHING RETURNING id`),
+    );
+    return row ? String(row.id) : null;
+  }
+
   private async startRules(
     ctx: OrgContext,
     event: RecordWriteEvent,
@@ -881,7 +911,8 @@ export class AutomationEngine {
           status = CASE WHEN ${FUNCTION_FAILED} THEN 'failed' ELSE ${status} END,
           actions = ${JSON.stringify(run.actions)}::jsonb, claimed_until = NULL,
           finished_at = ${this.now().toISOString()}::timestamptz
-        WHERE organization_id = ${orgId} AND id = ${run.id}`),
+        WHERE organization_id = ${orgId} AND id = ${run.id}
+          AND (approval_request_id IS NULL OR status IN ('pending', 'scheduled'))`),
     );
   }
 
@@ -894,6 +925,11 @@ export class AutomationEngine {
         await tx.execute(sql`UPDATE automation_runs
           SET claimed_until = ${new Date(now.getTime() + LEASE_MS).toISOString()}::timestamptz
           WHERE organization_id = ${orgId} AND id = ${runId} AND status = 'pending'
+            AND NOT EXISTS (SELECT 1 FROM automation_runs prior
+              WHERE prior.organization_id = automation_runs.organization_id
+                AND prior.approval_request_id = automation_runs.approval_request_id
+                AND prior.status = 'pending'
+                AND prior.event_key < automation_runs.event_key)
             AND (claimed_until IS NULL OR claimed_until < ${now.toISOString()}::timestamptz)
           RETURNING *`),
       ),
@@ -913,6 +949,7 @@ export class AutomationEngine {
         timeZone,
       );
     } catch (error) {
+      if (error instanceof CancelledApprovalRun) return;
       // Only the log could not be written; the lease lets the next round finish the run.
       console.error("Automation run failed", error);
       // A job waits longer each time the database fails it, so it gives the run back first.
@@ -934,13 +971,21 @@ export class AutomationEngine {
       name: run.ruleName,
       observer,
       decided: decidedIn(run.path),
+      ...(run.approvalRequestId
+        ? {
+            approval: { requestId: run.approvalRequestId, module: run.module, id: run.recordId },
+          }
+        : {}),
     });
     const snapshot = run.snapshot as Record<string, FieldValue> | null;
     const save = (extra?: Parameters<typeof automationTx<void>>[1]) =>
       automationTx(orgId, async (tx) => {
+        const updated =
+          await tx.execute(sql`UPDATE automation_runs SET actions = ${JSON.stringify(run.actions)}::jsonb
+          WHERE organization_id = ${orgId} AND id = ${run.id}
+            AND (approval_request_id IS NULL OR status = 'pending') RETURNING id`);
+        if (run.approvalRequestId && !updated.rows.length) throw new CancelledApprovalRun();
         await extra?.(tx);
-        await tx.execute(sql`UPDATE automation_runs SET actions = ${JSON.stringify(run.actions)}::jsonb
-          WHERE organization_id = ${orgId} AND id = ${run.id}`);
       });
     await this.updateTogether(run, records);
     await save();
@@ -983,7 +1028,7 @@ export class AutomationEngine {
         await save(also);
       } catch (error) {
         // The run stays open and is taken up again; the step did not fail on its own.
-        if (isDatabaseFailure(error)) throw error;
+        if (error instanceof CancelledApprovalRun || isDatabaseFailure(error)) throw error;
         // The record is safe already: note the failure and go on with the next action.
         Object.assign(step, failureOf(error));
         await save();
@@ -1025,6 +1070,9 @@ export class AutomationEngine {
     }
   }
 }
+
+/** Erasure removed the data that this approval action would have used. */
+class CancelledApprovalRun extends Error {}
 
 /** Whether a function of this run has failed before the run itself was closed. */
 const FUNCTION_FAILED = sql`EXISTS (SELECT 1 FROM function_runs f

@@ -11,6 +11,12 @@ export interface ApproverDirectory {
   /** Users who hold one of these organisation roles. */
   roleMembers(tx: Transaction, orgId: string, roleIds: readonly string[]): Promise<string[]>;
   groupMembers(tx: Transaction, orgId: string, groupIds: readonly string[]): Promise<string[]>;
+  hierarchy?(
+    tx: Transaction,
+    orgId: string,
+    ownerId: string | null,
+    levels: number,
+  ): Promise<string[]>;
   ownerManagers(tx: Transaction, orgId: string, ownerId: string | null): Promise<string[]>;
 }
 
@@ -31,8 +37,7 @@ const administrators = async (tx: Transaction, orgId: string): Promise<string[]>
  * through nested groups and roles (with subordinates). The owner's manager is every user in the
  * parent role of the owner's role or, in the reporting hierarchy, the person the owner reports to;
  * administrators stand in for the manager of people they look after. An unknown group or a
- * top-level owner yields no approver, and the approval service keeps such a request pending
- * instead of approving it.
+ * top-level owner can yield no approver.
  */
 export const accessApproverDirectory: ApproverDirectory = {
   async roleMembers(tx, orgId, roleIds) {
@@ -65,6 +70,24 @@ export const accessApproverDirectory: ApproverDirectory = {
       for (const user of resolveGroupUsers(id, groupMembers, tree, territories))
         if (members.has(user)) users.add(user);
     return [...users];
+  },
+  async hierarchy(tx, orgId, ownerId, levels) {
+    if (!ownerId || !isUuid(ownerId)) return [];
+    const tree = await treeOf(tx, orgId);
+    const seen = new Set([ownerId.toLowerCase()]);
+    const chain: string[] = [];
+    let id = ownerId.toLowerCase();
+    for (let level = 0; level < levels; level++) {
+      const managers = tree.managers(id);
+      const candidates = managers === "administrators" ? await administrators(tx, orgId) : managers;
+      const next = [...candidates].sort().find((candidate) => !seen.has(candidate));
+      if (!next) break;
+      chain.push(next);
+      seen.add(next);
+      if (managers === "administrators") break;
+      id = next;
+    }
+    return chain;
   },
   async ownerManagers(tx, orgId, ownerId) {
     if (!ownerId || !isUuid(ownerId)) return [];
