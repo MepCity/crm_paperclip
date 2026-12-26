@@ -3,7 +3,7 @@
 import { searchKey } from "@crm/core/text";
 import "@/components/parts.css";
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -96,16 +96,33 @@ export function RecordChoice({
     return () => window.removeEventListener("scroll", markScrollClose, true);
   }, [open, inline]);
   const selected = options.find((option) => option.value === value);
-  const items = options.map((option, index) => ({ ...option, id: String(index) }));
-  const selectedId = items.find((option) => option.value === value)?.id;
-  const filtered = items.filter((option) => {
+  const isOpen = open && !disabled;
+  const indexed = useMemo(
+    () =>
+      isOpen
+        ? options.map((option, index) => ({
+            ...option,
+            id: String(index),
+            labelKey: searchKey(option.label),
+            secondaryKey: owner ? searchKey(option.secondaryLabel ?? "") : "",
+          }))
+        : [],
+    [isOpen, options, owner],
+  );
+  const selectedId = useMemo(
+    () => indexed.find((option) => option.value === value)?.id,
+    [indexed, value],
+  );
+  const filtered = useMemo(() => {
     const needle = searchKey(query);
-    return (
-      option.value === null ||
-      searchKey(option.label).includes(needle) ||
-      (owner && searchKey(option.secondaryLabel ?? "").includes(needle))
+    if (!needle) return indexed;
+    return indexed.filter(
+      (option) =>
+        option.value === null ||
+        option.labelKey.includes(needle) ||
+        (owner && option.secondaryKey.includes(needle)),
     );
-  });
+  }, [indexed, owner, query]);
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const valueId = `${id}-value`;
@@ -250,7 +267,7 @@ export function RecordChoice({
               selectedKeys={selectedId === undefined ? [] : [selectedId]}
               onSelectionChange={(keys) => {
                 const key = keys === "all" ? selectedId : ([...keys][0] ?? selectedId);
-                const option = items.find((item) => item.id === key);
+                const option = key === undefined ? undefined : indexed[Number(key)];
                 if (option) {
                   onChange(option.value);
                   setOpen(false);

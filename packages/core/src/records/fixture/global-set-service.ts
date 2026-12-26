@@ -2,7 +2,7 @@ import { z } from "zod";
 import { closedSetups } from "../../access/team-setup";
 import { type AccessLoader, adminPermitted, configures } from "../../access-gate";
 import { schemaRevision } from "../../customization/coordinator";
-import { PICKLIST_COLORS } from "../../customization/field-types";
+import { MAX_OPTION_LENGTH, PICKLIST_COLORS } from "../../customization/field-types";
 import {
   COUNTRY_SET,
   canUseSet,
@@ -34,7 +34,7 @@ import { openRecordStore, readyStore } from "./open-store";
 import type { FixtureStore } from "./store";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const MAX_VALUE = 120;
+const MAX_VALUE = MAX_OPTION_LENGTH;
 const MAX_DESCRIPTION = 500;
 const color = z.enum(PICKLIST_COLORS).optional();
 const setInput = z.strictObject({

@@ -1,21 +1,28 @@
 "use client";
 
-import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
-import { COUNTRY_SET, MAX_SET_NAME, STATE_SET } from "@crm/core/customization/global-sets";
+import { MAX_OPTION_LENGTH, PICKLIST_COLORS } from "@crm/core/customization/field-types";
+import {
+  COUNTRY_SET,
+  MAX_SET_NAME,
+  STATE_SET,
+  valueLimit,
+} from "@crm/core/customization/global-sets";
 import type { GlobalSetDetails, ValueImpact } from "@crm/core/records/global-set-service";
 import { containsText } from "@crm/core/text";
 import { GripVertical, Maximize2, Minimize2, Plus, Settings, Trash2 } from "lucide-react";
-import { type DragEvent, type ReactNode, useEffect, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { picklistColor } from "@/components/records/picklist-color";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuButton, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { hasMultipleLines } from "../settings-modules/field-draft";
 import { MoveButtons, moved, PipelineModal, useChange } from "../settings-pipelines/parts";
 import { loadGlobalSet, loadValueImpact, saveGlobalSet } from "./actions";
 import { isReplaced } from "./replaced";
 import {
+  addSetLabels,
   type DraftValue,
   draftOfSet,
   emptySet,
@@ -25,7 +32,6 @@ import {
   removedValues,
   type SetDraft,
   setError,
-  withLabels,
   withoutValue,
   withRestored,
 } from "./set-draft";
@@ -142,18 +148,21 @@ function SetEditor({
   const [large, setLarge] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [notice, setNotice] = useState("");
+  const [valueError, setValueError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [impacts, setImpacts] = useState<ValueImpact[] | null>(null);
   const [replace, setReplace] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
 
+  const limit = valueLimit(set?.id);
   const change = (next: SetDraft) => {
     clear();
     setNotice("");
+    setValueError(null);
     setDraft(next);
   };
   const edit = (next: Partial<SetDraft>) => change({ ...draft, ...next });
-  const problem = setError(draft);
+  const problem = setError(draft, limit);
   const dirty = JSON.stringify(inputOf(draft)) !== JSON.stringify(inputOf(first));
 
   async function save() {
@@ -210,13 +219,32 @@ function SetEditor({
     );
 
   const shownError = error ?? (checked && problem ? t(problem.key, problem.values) : null);
-  const add = (labels: readonly string[]) => {
-    const { draft: next, added, skipped } = withLabels(draft, labels);
-    change(next);
+  const add = (labels: readonly string[]): string | null => {
+    const result = addSetLabels(draft, labels, { limit });
+    if (!result.ok) return t(result.error.key, result.error.values);
+    change(result.draft);
     setNotice(
-      skipped ? text("skipped", { count: added, skipped }) : text("added", { count: added }),
+      result.skipped
+        ? text("skipped", { count: result.added, skipped: result.skipped })
+        : text("added", { count: result.added }),
     );
     setPanel(null);
+    return null;
+  };
+  const pasteAt = (insertAt: number, pasted: string): string | undefined => {
+    const result = addSetLabels(draft, pasted.split(/\r\n|\r|\n/), { insertAt, limit });
+    if (!result.ok) {
+      setNotice("");
+      setValueError(t(result.error.key, result.error.values));
+      return undefined;
+    }
+    change(result.draft);
+    setNotice(
+      result.skipped
+        ? text("skipped", { count: result.added, skipped: result.skipped })
+        : text("added", { count: result.added }),
+    );
+    return result.lastAddedKey;
   };
 
   return (
@@ -308,7 +336,24 @@ function SetEditor({
             {notice}
           </p>
         ) : null}
-        <ValueRows draft={draft} tall={large} query={query} onQuery={setQuery} onChange={change} />
+        {valueError ? (
+          <p role="alert" className="mb-2 text-sm text-danger">
+            {valueError}
+          </p>
+        ) : null}
+        <ValueRows
+          draft={draft}
+          limit={limit}
+          tall={large}
+          query={query}
+          onQuery={setQuery}
+          onChange={change}
+          onPasteAt={pasteAt}
+          onLimitError={(message) => {
+            setNotice("");
+            setValueError(message);
+          }}
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -352,20 +397,37 @@ function SetEditor({
 
 function ValueRows({
   draft,
+  limit,
   tall,
   query,
   onQuery,
   onChange,
+  onPasteAt,
+  onLimitError,
 }: {
   draft: SetDraft;
+  limit: number;
   tall: boolean;
   query: string;
   onQuery: (query: string) => void;
   onChange: (draft: SetDraft) => void;
+  onPasteAt: (insertAt: number, pasted: string) => string | undefined;
+  onLimitError: (message: string) => void;
 }) {
   const t = useUiTranslations();
   const text = useText();
   const [dragged, setDragged] = useState<number | null>(null);
+  const inputRefs = useRef(new Map<string, HTMLInputElement>());
+  const pendingFocusRef = useRef<string | null>(null);
+  useEffect(() => {
+    const key = pendingFocusRef.current;
+    if (!key) return;
+    const node = inputRefs.current.get(key);
+    if (node) {
+      node.focus();
+      pendingFocusRef.current = null;
+    }
+  });
   const { values } = draft;
   const update = (key: string, next: Partial<DraftValue>) =>
     onChange({
@@ -428,11 +490,39 @@ function ValueRows({
                 <GripVertical className="size-4" aria-hidden="true" />
               </span>
               <input
+                ref={(node) => {
+                  if (node) inputRefs.current.set(one.key, node);
+                  else inputRefs.current.delete(one.key);
+                }}
                 aria-label={text("value", { number: index + 1 })}
                 value={one.label}
-                maxLength={120}
+                maxLength={MAX_OPTION_LENGTH}
                 className={`min-w-0 grow ${controlClass}`}
                 onChange={(event) => update(one.key, { label: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    if (values.length >= limit) {
+                      onLimitError(
+                        t("serverErrors.messages.globalSetValueLimit", { max: String(limit) }),
+                      );
+                      return;
+                    }
+                    const added = newValue();
+                    const next = [...values];
+                    next.splice(index + 1, 0, added);
+                    pendingFocusRef.current = added.key;
+                    onChange({ ...draft, values: next });
+                  }
+                }}
+                onPaste={(event) => {
+                  const pasted = event.clipboardData?.getData("text") ?? "";
+                  if (hasMultipleLines(pasted)) {
+                    event.preventDefault();
+                    const focusKey = onPasteAt(index, pasted);
+                    if (focusKey) pendingFocusRef.current = focusKey;
+                  }
+                }}
               />
               {draft.colors ? (
                 <>
@@ -615,11 +705,12 @@ function BulkValues({
   onAdd,
   onClose,
 }: {
-  onAdd: (labels: readonly string[]) => void;
+  onAdd: (labels: readonly string[]) => string | null;
   onClose: () => void;
 }) {
   const text = useText();
   const [lines, setLines] = useState("");
+  const [error, setError] = useState<string | null>(null);
   return (
     <PanelBox
       title={text("bulk")}
@@ -628,7 +719,10 @@ function BulkValues({
         <Button
           size="sm"
           isDisabled={!lines.trim()}
-          onPress={() => onAdd(lines.split(/\r?\n/).map((line) => line.trim().slice(0, 120)))}
+          onPress={() => {
+            const problem = onAdd(lines.split(/\r\n|\r|\n/));
+            if (problem) setError(problem);
+          }}
         >
           {text("bulkAdd")}
         </Button>
@@ -640,9 +734,17 @@ function BulkValues({
           className={`mt-1 w-full ${controlClass}`}
           rows={6}
           value={lines}
-          onChange={(event) => setLines(event.target.value)}
+          onChange={(event) => {
+            setLines(event.target.value);
+            if (error) setError(null);
+          }}
         />
       </label>
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
     </PanelBox>
   );
 }
