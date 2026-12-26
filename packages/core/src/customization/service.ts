@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { isClosedTeamModule } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { type AccessLoader, configures } from "../access-gate";
-import { errorText, ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
+import {
+  ConflictError,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  SchemaStaleError,
+} from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
 import type { PicklistOption } from "../records/contract";
@@ -436,6 +442,41 @@ export class CustomizationService {
     )
       throw refusal("customization", "The server keeps this field.", "fieldProtected");
     const stamp = { by: this.context.userId, at: this.now().toISOString() };
+    if (command.type === "field.rename") {
+      // A sandbox keeps production's masking rules, which still name the field there.
+      if (this.context.sandboxOf)
+        throw new ConflictError(
+          errorText("sandboxOnly", "This cannot be done inside a sandbox. Go back to production."),
+        );
+      const { orgId, userId: actorId } = this.context;
+      const hiddenModules =
+        this.context.role === "admin" || !this.snapshot
+          ? []
+          : [...(this.snapshot.teamModules?.keys() ?? [])].filter(
+              (name) => !this.mayCustomize(name),
+            );
+      try {
+        const next = await this.metadata.renameField(
+          orgId,
+          module,
+          current.revision,
+          command.fieldId,
+          command.apiName,
+          hiddenModules,
+          {
+            actorId,
+            operation: command.type,
+            targetIds: [command.fieldId],
+            timestamp: stamp.at,
+          },
+        );
+        return { revision: schemaRevision(next) };
+      } catch (error) {
+        if (error instanceof CustomizationConflictError)
+          throw new SchemaStaleError(this.metadata.revision(orgId, module));
+        throw error;
+      }
+    }
     const patch: CustomizationPatch = {};
     let guard: (() => void) | undefined;
     const targetIds: string[] = [];

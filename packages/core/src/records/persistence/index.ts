@@ -11,6 +11,7 @@ import { readBookingCalendar } from "../../calendar/booking-calendar";
 import { RecordsChangedError } from "../../errors";
 import { systemOrgContext } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
+import { renameStoredBindings } from "../fixture/field-uses";
 import { openRecordStore, type RecordPersistence } from "../fixture/open-store";
 import { createSeedState } from "../fixture/seed-state";
 import type { LoadedState, RecordUnit, StorePersistence } from "../fixture/store";
@@ -69,6 +70,7 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
             throw error;
           }
         },
+        renameField: (tx, rename) => renameStoredBindings(tx, ctx.orgId, rename),
         async exclusively(work) {
           return (await options.repository()).exclusive(ctx.orgId, async () => {
             locked = true;

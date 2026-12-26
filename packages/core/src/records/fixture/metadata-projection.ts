@@ -34,6 +34,7 @@ import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { activeTeams, dealTeamFields } from "./deal-team";
 import { withStageChanges } from "./deals/stage-changes";
+import { renameStoredField } from "./field-rename";
 import { globalSetsOf, withReplacedValues } from "./global-sets";
 import type { FixtureModuleStore } from "./hooks";
 import { bundleOf, hasModule, madeModulesOf, moduleNamesOf, withMadeParents } from "./made/store";
@@ -307,6 +308,11 @@ const recordStateStorage: CustomizationStorage = {
       },
     });
     store.modules = modules;
+  },
+  renameField(orgId, rename) {
+    const store = loadedStore(orgId);
+    if (!store) throw new Error("Organization records are not open.");
+    renameStoredField(store, rename);
   },
   transact(orgId, work) {
     const store = loadedStore(orgId);

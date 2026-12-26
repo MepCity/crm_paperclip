@@ -35,6 +35,10 @@ const propertyPatch = propertiesSchema
     (value) =>
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
+export const fieldApiNameSchema = fieldSchema.shape.apiName
+  .max(MAX_FIELD_API_NAME)
+  .refine((name) => !(name in Object.prototype));
+
 export const newFieldSchema = fieldSchema
   .omit({ id: true, lifecycle: true })
   .extend({
@@ -67,6 +71,7 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     renumber: z.literal(true).optional(),
     ...layout,
   }),
+  z.strictObject({ type: z.literal("field.rename"), fieldId: id, apiName: z.string() }),
   z.strictObject({ type: z.literal("field.retire"), fieldId: id, ...layout }),
   z.strictObject({ type: z.literal("field.restore"), fieldId: id, ...layout }),
   z.strictObject({
