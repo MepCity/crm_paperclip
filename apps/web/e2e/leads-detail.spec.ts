@@ -268,8 +268,10 @@ test.describe("Lead record detail page", () => {
       const parsed = parseCrmRequest(request.url(), request.method());
       if (parsed) seen.push(parsed);
     };
-    page.on("request", onRequest);
     await untilTakenOver(link);
+    // The list's own late requests do not belong to the record.
+    await page.waitForLoadState("networkidle");
+    page.on("request", onRequest);
     await link.click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
     const heading = page.locator("[data-record-header]").getByRole("heading", { level: 1 });

@@ -61,17 +61,19 @@ export const EARLY_PRESS_SCRIPT = `(() => {
         waiting.delete(first);
       else if (ready && settled) {
         waiting.delete(first);
-        setTimeout(() => again[item.kind](node, item));
+        again[item.kind](node, item);
       }
     }
-    if (waiting.size) timer = setTimeout(replay, 30);
+    // At once after the code took over: until then a box ticked early stands unticked again.
+    if (waiting.size) timer = setTimeout(replay);
   };
   const remember = (node, kind, value) => {
     waiting.delete(node);
     waiting.set(node, {
       node, kind, value, id: node.id, path: location.pathname, since: 0, until: Date.now() + PATIENCE,
     });
-    replay();
+    clearTimeout(timer);
+    timer = setTimeout(replay);
   };
   // Runs once the page's own code has had its turn: at the end of the event's way, or where that
   // code stops it. React stops the events of a part that it is still taking over.
