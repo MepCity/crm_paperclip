@@ -91,6 +91,7 @@ import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
+import { withCustomAddressDetails } from "@/lib/records/composite-address-detail";
 import { recordNavigationQuery } from "@/lib/records/list-page-query";
 import { recordFormat } from "@/lib/records/record-format";
 import {
@@ -553,8 +554,12 @@ export function RecordDetailScreen({
     adaptedModule ?? module,
     shownRecord,
   ).filter(visible);
-  const detailSections = rules
-    .sections({ ...(adaptedModule ?? module), layout: module.layout }, shownRecord)
+  const sectionMetadata = { ...(adaptedModule ?? module), layout: module.layout };
+  const detailSections = withCustomAddressDetails(
+    rules.sections(sectionMetadata, shownRecord),
+    sectionMetadata,
+    shownRecord,
+  )
     .flatMap((section) => {
       const shown = section.fields.filter(visible);
       return section.fields.length && !shown.length ? [] : [{ ...section, fields: shown }];

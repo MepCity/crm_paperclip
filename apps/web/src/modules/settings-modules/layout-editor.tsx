@@ -108,7 +108,9 @@ export function LayoutEditor({
   }, [layout]);
 
   const unplacedFields = useMemo(() => {
-    return fields.filter((f) => !placedFieldIds.has(f.id) && !closed.includes(f.id));
+    return fields.filter(
+      (f) => !f.addressPart && !placedFieldIds.has(f.id) && !closed.includes(f.id),
+    );
   }, [fields, closed, placedFieldIds]);
 
   const editor = useFieldDialog(

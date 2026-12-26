@@ -1554,7 +1554,12 @@ function LoadedRecordForm({
         </div>
       );
     }
-    if (addressRules.some((rule) => rule.longitude === field.apiName)) return null;
+    const paired = (rule: AddressFormRule) =>
+      rule.coordinates !== undefined ||
+      [byName.get(rule.latitude), byName.get(rule.longitude)].every(
+        (part) => part && !part.readOnly && !isLocked(part.apiName) && !part.masked,
+      );
+    if (addressRules.some((rule) => rule.longitude === field.apiName && paired(rule))) return null;
     const lookupTargets = lookupTargetModules(field);
     const labelLookup =
       config.variant === "activity" &&
@@ -1569,7 +1574,9 @@ function LoadedRecordForm({
       ? (referenceModule ?? lookupModules[field.apiName] ?? lookupTargets[0])
       : undefined;
     let input: ReactNode;
-    const latitudeRule = addressRules.find((rule) => rule.latitude === field.apiName);
+    const latitudeRule = addressRules.find(
+      (rule) => rule.latitude === field.apiName && paired(rule),
+    );
     if (latitudeRule) {
       const address = latitudeRule;
       const longitude = byName.get(address.longitude);
@@ -1825,7 +1832,7 @@ function LoadedRecordForm({
     if (
       isPutAway(name) ||
       (parts.length && parts.every(isPutAway)) ||
-      (canvasGroup && !parts.length)
+      ((canvasGroup || field.dataType === "address") && !parts.length)
     )
       return null;
     return (
@@ -2081,7 +2088,8 @@ function LoadedRecordForm({
           const addressRules = addressRulesList(rules);
           const groupsInSection = addressRules.flatMap((rule) => {
             const parent = byName.get(rule.field);
-            if (!parent || !sectionFieldNames.has(parent.apiName)) return [];
+            if (!parent || parent.dataType === "address" || !sectionFieldNames.has(parent.apiName))
+              return [];
             const subfieldApiNames = orderedAddressSubfieldApiNames(
               parent.apiName,
               rule,
@@ -2091,6 +2099,34 @@ function LoadedRecordForm({
             return [{ parent, rule, subfieldApiNames }];
           });
           if (sectionFields.length === 0 && groupsInSection.length === 0) return null;
+          const mixed = sectionFields.some((field) => field.dataType === "address");
+          const grouped = new Set(
+            groupsInSection.flatMap(({ rule, subfieldApiNames }) => [
+              ...subfieldApiNames,
+              rule.coordinates,
+            ]),
+          );
+          const renderColumn = (
+            column: readonly FieldDefinition[] | undefined,
+            position: FormRowColumn,
+          ) =>
+            column?.map((field) => {
+              if (field.addressPart || grouped.has(field.apiName)) return null;
+              return field.dataType === "address" ||
+                groupsInSection.some(({ parent }) => parent.apiName === field.apiName)
+                ? wizardRow(field.apiName, position)
+                : row(field, position);
+            });
+          const layout = columns.length === 1 ? "single" : "two-column";
+          const controls = () =>
+            layout === "single" ? (
+              renderColumn(columns[0], "full")
+            ) : (
+              <FormGrid
+                left={renderColumn(columns[0], "left")}
+                right={renderColumn(columns[1], "right")}
+              />
+            );
           if (groupsInSection.length > 0) {
             const copyGroups = groupsInSection.map((group) => ({
               id: group.parent.apiName,
@@ -2101,7 +2137,7 @@ function LoadedRecordForm({
               <FormSection
                 key={section.label}
                 title={adapter.getLayoutSectionLabel(metadata.apiName, section.label)}
-                layout="single"
+                layout={mixed ? layout : "single"}
                 headerEnd={
                   groupsInSection.length === 2 ? (
                     <CopyAddressMenu
@@ -2132,27 +2168,31 @@ function LoadedRecordForm({
                   ) : undefined
                 }
               >
-                <AddressFieldGroups
-                  groups={groupsInSection.map((group) => ({
-                    parent: group.parent,
-                    subfieldApiNames: group.subfieldApiNames,
-                  }))}
-                  disabled={saving}
-                  renderGroupFields={(parent) => {
-                    const group = groupsInSection.find(
-                      (item) => item.parent.apiName === parent.apiName,
-                    );
-                    if (!group) return null;
-                    const fieldsByApiName = new Map(
-                      sectionFields.map((field) => [field.apiName, field]),
-                    );
-                    return group.subfieldApiNames.map((apiName) => {
-                      const field = fieldsByApiName.get(apiName);
-                      return field ? row(field, "left", parent) : null;
-                    });
-                  }}
-                  onClearGroup={clearAddress}
-                />
+                {mixed ? (
+                  controls()
+                ) : (
+                  <AddressFieldGroups
+                    groups={groupsInSection.map((group) => ({
+                      parent: group.parent,
+                      subfieldApiNames: group.subfieldApiNames,
+                    }))}
+                    disabled={saving}
+                    renderGroupFields={(parent) => {
+                      const group = groupsInSection.find(
+                        (item) => item.parent.apiName === parent.apiName,
+                      );
+                      if (!group) return null;
+                      const fieldsByApiName = new Map(
+                        sectionFields.map((field) => [field.apiName, field]),
+                      );
+                      return group.subfieldApiNames.map((apiName) => {
+                        const field = fieldsByApiName.get(apiName);
+                        return field ? row(field, "left", parent) : null;
+                      });
+                    }}
+                    onClearGroup={clearAddress}
+                  />
+                )}
                 {subforms}
               </FormSection>
             );
@@ -2161,16 +2201,9 @@ function LoadedRecordForm({
             <FormSection
               key={section.label}
               title={adapter.getLayoutSectionLabel(metadata.apiName, section.label)}
-              layout={columns.length === 1 ? "single" : "two-column"}
+              layout={layout}
             >
-              {columns.length === 1 ? (
-                columns[0]?.map((field) => row(field, "full"))
-              ) : (
-                <FormGrid
-                  left={columns[0]?.map((field) => row(field, "left"))}
-                  right={columns[1]?.map((field) => row(field, "right"))}
-                />
-              )}
+              {controls()}
               {subforms}
             </FormSection>
           );

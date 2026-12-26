@@ -43,7 +43,7 @@ export default async function ModuleFieldsPage({
         placed: placed.has(f.id),
       });
       editorRows = effective.fields
-        .filter((f) => f.lifecycle === "active" && !loaded.closed?.includes(f.id))
+        .filter((f) => f.lifecycle === "active" && !f.addressPart && !loaded.closed?.includes(f.id))
         .map(row);
       editor = loaded;
     }
