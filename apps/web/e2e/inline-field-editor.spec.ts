@@ -109,7 +109,10 @@ test("inline Rating geometry, persistence, validation and keyboard cancellation"
   );
   await save.click();
   const request = await requestPromise;
-  expect(request.postDataJSON()).toEqual({ data: [{ Rating: "Active" }] });
+  expect(request.postDataJSON()).toEqual({
+    data: [{ Rating: "Active" }],
+    seen: { Rating: null },
+  });
   await expect(rating.getByRole("button", { name: "Edit Rating value" })).toHaveText("Active");
   // The server draws the page without the hidden list already, so nothing moves under the
   // pointer when the code of the page, held back here, comes.

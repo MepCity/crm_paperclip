@@ -28,9 +28,10 @@ test("publishes a form for one profile and uses the standard form below 640 pixe
   await page.getByRole("link", { name: "Lead form" }).click();
   await page.locator(".ce-left").getByRole("button", { name: "Last Name", exact: true }).click();
   // The message of the first save may still be there.
-  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  const message = page.getByText("Design saved", { exact: true });
+  await expect(message).toHaveCount(0, { timeout: 15_000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await (await saved).finished();
+  await expect(message).toBeAttached();
   await page.locator("button.ce-tool[title=Close]").click();
   await page.getByRole("switch", { name: /Lead form/ }).press("Space");
   await expect(page.getByRole("switch", { name: /Lead form/ })).toBeChecked();

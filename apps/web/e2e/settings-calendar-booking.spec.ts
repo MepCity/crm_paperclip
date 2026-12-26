@@ -106,7 +106,9 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
   await expect(saveHours).toHaveCount(0);
 
   await page.goto(`${root}/settings/booking`);
-  await page.getByRole("tab", { name: "Meetings", exact: true }).click();
+  const meetings = page.getByRole("tab", { name: "Meetings", exact: true });
+  await meetings.click();
+  await expect(meetings).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Create Calendar Booking" }).click();
   await page.getByRole("menuitem", { name: "Team Booking" }).click();
   await page.getByRole("textbox", { name: "Booking Form Name" }).fill("Public consultation");

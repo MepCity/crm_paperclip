@@ -385,8 +385,9 @@ function ActionFields({
             <input
               type="checkbox"
               checked={action.deal !== null}
+              // The first stage is filled in, so the fields have to be here.
+              disabled={action.deal === null && !stageField}
               onChange={(event) => {
-                if (event.target.checked) kit.load("Deals");
                 onChange({
                   ...action,
                   deal: event.target.checked

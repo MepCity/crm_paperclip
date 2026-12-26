@@ -186,7 +186,10 @@ test("a half-typed date blocks the write and keeps the stored day", async ({ pag
   await expect(date).toHaveValue("15.03.1996");
   const update = page.waitForRequest(isContactUpdate);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect((await update).postDataJSON()).toEqual({ data: [{ Date_of_Birth: "1996-03-15" }] });
+  expect((await update).postDataJSON()).toEqual({
+    data: [{ Date_of_Birth: "1996-03-15" }],
+    seen: { Date_of_Birth: "1990-03-15" },
+  });
   expect(writes).toHaveLength(1);
 });
 
@@ -197,7 +200,10 @@ test("clearing a stored date completely writes null", async ({ page }) => {
   await page.getByRole("textbox", { name: "Date of Birth", exact: true }).fill("");
   const update = page.waitForRequest(isContactUpdate);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect((await update).postDataJSON()).toEqual({ data: [{ Date_of_Birth: null }] });
+  expect((await update).postDataJSON()).toEqual({
+    data: [{ Date_of_Birth: null }],
+    seen: { Date_of_Birth: "1990-03-15" },
+  });
   await expect(page.locator("[data-record-header]")).toContainText("Cleared Date Contact");
 });
 

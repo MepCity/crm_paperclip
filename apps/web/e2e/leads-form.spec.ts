@@ -307,6 +307,7 @@ test("create and edit save with ADR write envelopes and changed fields only", as
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await updateRequest).postDataJSON()).toEqual({
     data: [{ Company: "Updated Form Company" }],
+    seen: { Company: "Form Company One" },
   });
   await expect(page.locator("[data-record-header]")).toContainText("Updated Form Company");
 });

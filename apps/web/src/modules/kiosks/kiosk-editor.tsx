@@ -16,7 +16,7 @@ import {
 } from "@crm/core/kiosks/model";
 import type { FieldDefinition, FieldValue, ModuleRecordReference } from "@crm/core/records";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
 import {
   leaveOpenForms,
@@ -131,6 +131,13 @@ export function KioskEditor({
       sources: recordSources(definition, kiosk.module, sourceTexts),
     };
   }, [definition, kiosk.module, fields, display, modules, users, functions, orgSlug, t]);
+  // A saved conversion without a deal comes without the fields a deal starts with.
+  const converts = definition.elements.some(
+    (element) => element.kind === "action" && element.action.kind === "convert",
+  );
+  useEffect(() => {
+    if (converts) kit.load("Deals");
+  }, [converts, kit]);
 
   const change = (next: KioskDefinition) => {
     setMessage("");
