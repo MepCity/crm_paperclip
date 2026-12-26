@@ -2,7 +2,7 @@
   "title": "İşlevler",
   "failures": "Hatalar",
   "schedules": "Programlar",
-  "intro": "İşlevler, CRM'e kendi adımlarınızı eklemenizi sağlayan küçük programlardır. İş akışı kuralları, programlar, düğmeler ve devreler bunları çalıştırabilir.",
+  "intro": "İşlevler, CRM'e kendi adımlarınızı eklemenizi sağlayan küçük programlardır. İş akışı kuralları, programlar, düğmeler, devreler ve kiosklar bunları çalıştırabilir.",
   "tabs": "İşlev sayfaları",
   "search": "İşlev ara",
   "allCategories": "Tüm Kategoriler",
@@ -31,10 +31,10 @@
     "signals": "Sinyaller"
   },
   "categoryHint": {
-    "standalone": "Düzenleyiciden ve devrelerden çalışır.",
+    "standalone": "Düzenleyiciden, devrelerden ve kiosklardan çalışır.",
     "automation": "İş akışı kurallarının eylemi olarak ve devrelerden çalışır.",
     "schedule": "Bir programın zamanlarında çalışır.",
-    "button": "Biri özel bir düğmeye bastığında çalışır."
+    "button": "Biri özel bir düğmeye bastığında veya bir kioskta çalışır."
   },
   "notAvailable": "{name} (kullanılamıyor)",
   "languageHint": "Burada yalnızca JavaScript güvenle çalıştırılabiliyor. Java, Python ve Node.js işlevleri kullanılamıyor.",
@@ -147,7 +147,8 @@
     "schedule": "Program",
     "automation": "İş akışı kuralı",
     "button": "Düğme",
-    "circuit": "Devre"
+    "circuit": "Devre",
+    "kiosk": "Kiosk"
   },
   "runDetails": "Çalıştırma ayrıntıları",
   "startValues": "Başlangıç değerleri",
@@ -164,7 +165,7 @@
   "restoreTitle": "Sürüm {version} geri yüklensin mi?",
   "restoreText": "Kodu ve bağımsız değişkenleri en yeni sürüm olur. Aradaki sürümler saklanır. Kaydedilmemiş değişiklikler kaybolur.",
   "uses": "Kullanıldığı yerler",
-  "usesNone": "Hiçbir program, iş akışı kuralı, kayıtlı eylem, devre veya düğme kullanmıyor.",
+  "usesNone": "Hiçbir program, iş akışı kuralı, kayıtlı eylem, devre, düğme veya kiosk kullanmıyor.",
   "usesHint": "İşlev kullanıldığı sürece kategorisi değiştirilemez.",
   "failuresEmpty": "Başarısız çalıştırma yok.",
   "failuresIntro": "Yürütülemeyen işlevler burada listelenir. Ada, modüle veya nedene göre arayabilirsiniz.",

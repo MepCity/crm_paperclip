@@ -5,6 +5,7 @@ import { isUuid, pgCode, rowsOf } from "../approvals/shared";
 import { parse } from "../automation/validate";
 import { refusalText } from "../customization/refusals";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
+import { type FunctionArgument, isFunctionAdmin } from "../functions";
 import type { RecordService } from "../records/contract";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
@@ -17,6 +18,7 @@ import {
   KIOSK_LIMITS,
   type Kiosk,
   type KioskDefinition,
+  type KioskFunctionInfo,
   type KioskPlace,
   type KioskUse,
   kioskHeadSchema,
@@ -34,6 +36,56 @@ export interface KioskSetupOptions {
   blueprintUses(
     ctx: OrgContext,
   ): Promise<ReadonlyMap<string, readonly (KioskUse & { module: string })[]>>;
+  /** Allowed functions of the organization; defaults to standalone and button functions in DB. */
+  functions?(ctx: OrgContext): Promise<ReadonlyMap<string, KioskFunctionInfo>>;
+  /** Whether the caller may connect or change function actions; defaults to administrators. */
+  isFunctionAdmin?(ctx: OrgContext): Promise<boolean>;
+}
+
+/** Allowed functions of the organization for kiosk validation. */
+export async function loadKioskFunctions(
+  ctx: OrgContext,
+): Promise<ReadonlyMap<string, KioskFunctionInfo>> {
+  return withOrg(ctx, async (tx) => {
+    const rows = rowsOf(
+      await tx.execute(sql`SELECT id, name, arguments FROM functions
+        WHERE organization_id = ${ctx.orgId} AND category IN ('standalone', 'button')`),
+    );
+    return new Map(
+      rows.map((row) => [
+        String(row.id),
+        {
+          id: String(row.id),
+          name: String(row.name),
+          arguments: row.arguments as readonly FunctionArgument[],
+          enabled: true,
+        },
+      ]),
+    );
+  });
+}
+
+/** Normalized signature of all function actions in a definition, to detect edits by non-admins. */
+function functionCallsOf(definition: KioskDefinition | null): string {
+  if (!definition) return "[]";
+  return JSON.stringify(
+    definition.elements
+      .flatMap((element) =>
+        element.kind === "action" && element.action.kind === "function"
+          ? [
+              [
+                element.id,
+                element.action.functionId,
+                element.action.wait,
+                [...element.action.arguments]
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map(({ name, from }) => [name, from]),
+              ],
+            ]
+          : [],
+      )
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  );
 }
 
 export interface KioskRow extends Kiosk {
@@ -266,6 +318,25 @@ export class KioskSetup {
       description = ${head.description}`;
   }
 
+  private async assertFunctionRights(
+    ctx: OrgContext,
+    before: Kiosk,
+    next: KioskDefinition,
+  ): Promise<void> {
+    const kept = functionCallsOf(before.draft ?? before.published) === functionCallsOf(next);
+    if (kept) return;
+    const may = await (this.options.isFunctionAdmin ?? isFunctionAdmin)(ctx);
+    if (!may)
+      throw new ValidationError({
+        elements: [
+          errorText(
+            "kioskFunctionAdmin",
+            "Only administrators can choose what function a kiosk runs.",
+          ),
+        ],
+      });
+  }
+
   /** Keeps unfinished work; people go on with the published version. */
   async saveDraft(
     ctx: OrgContext,
@@ -273,8 +344,9 @@ export class KioskSetup {
     revision: number,
     input: { head: unknown; definition: unknown },
   ): Promise<Kiosk> {
-    await this.get(ctx, id);
+    const kiosk = await this.get(ctx, id);
     const draft = parseKiosk(input.definition);
+    await this.assertFunctionRights(ctx, kiosk, draft);
     return this.change(
       ctx,
       id,
@@ -292,6 +364,7 @@ export class KioskSetup {
   ): Promise<Kiosk> {
     const kiosk = await this.get(ctx, id);
     const definition = parseKiosk(input.definition);
+    await this.assertFunctionRights(ctx, kiosk, definition);
     await this.assertPublishable(ctx, kiosk, definition);
     return this.change(
       ctx,
@@ -303,8 +376,16 @@ export class KioskSetup {
   }
 
   private async assertPublishable(ctx: OrgContext, kiosk: Kiosk, definition: KioskDefinition) {
-    const fields = await moduleFields(this.options.records(ctx), definition, kiosk.module);
-    assertKioskPublishable(definition, kiosk.module, fields);
+    const hasFunctions = definition.elements.some(
+      (element) => element.kind === "action" && element.action.kind === "function",
+    );
+    const [fields, functions] = await Promise.all([
+      moduleFields(this.options.records(ctx), definition, kiosk.module),
+      hasFunctions
+        ? (this.options.functions ?? loadKioskFunctions)(ctx)
+        : Promise.resolve(undefined),
+    ]);
+    assertKioskPublishable(definition, kiosk.module, fields, functions ? { functions } : {});
   }
 
   /** Goes back to the published version; a kiosk that never had one cannot. */

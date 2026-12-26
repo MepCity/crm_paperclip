@@ -1,7 +1,7 @@
 "use client";
 
 import { fits, isKioskWritable, type KioskValue, TEXTS } from "@crm/core/kiosks/model";
-import type { CriteriaValue, FieldDefinition } from "@crm/core/records";
+import { type CriteriaValue, type FieldDefinition, isFileField } from "@crm/core/records";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { isCriteriaToken } from "@/components/records/criteria/criteria-draft";
@@ -98,11 +98,13 @@ export function MergeText({
         }}
       >
         <option value="">{t("kiosks.insert")}</option>
-        {kit.references.map((field) => (
-          <option key={field.apiName} value={field.apiName}>
-            {field.label}
-          </option>
-        ))}
+        {kit.references
+          .filter((field) => !isFileField(field))
+          .map((field) => (
+            <option key={field.apiName} value={field.apiName}>
+              {field.label}
+            </option>
+          ))}
       </select>
     </div>
   );
@@ -125,6 +127,16 @@ export function ValueEditor({
   onChange: (value: KioskValue) => void;
 }) {
   const t = useUiTranslations();
+  if (isFileField(field))
+    return (
+      <ReferenceChoice
+        label={label}
+        value={value.kind === "ref" ? value.ref : ""}
+        kit={kit}
+        to={field}
+        onChange={(ref) => onChange({ kind: "ref", ref })}
+      />
+    );
   const day = field.dataType === "date" || field.dataType === "datetime";
   return (
     <div className="space-y-2">
@@ -249,11 +261,19 @@ export function FieldRows({
         className={controlClass}
         value=""
         onChange={(event) => {
-          if (event.target.value)
-            onChange([
-              ...rows,
-              { field: event.target.value, value: { kind: "fixed", value: null } },
-            ]);
+          const name = event.target.value;
+          if (!name) return;
+          const chosen = free.find((field) => field.apiName === name);
+          onChange([
+            ...rows,
+            {
+              field: name,
+              value:
+                chosen && isFileField(chosen)
+                  ? { kind: "ref", ref: "" }
+                  : { kind: "fixed", value: null },
+            },
+          ]);
         }}
       >
         <option value="">{t("kiosks.addField")}</option>

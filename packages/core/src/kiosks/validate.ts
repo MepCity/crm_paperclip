@@ -1,16 +1,20 @@
 import { taskParentField } from "../automation/model";
 import { criteriaProblem, finish, parse } from "../automation/validate";
+import { fitsArgument } from "../functions/model";
 import type { FieldDefinition, FieldValue } from "../records/contract";
+import { isFileField } from "../records/files";
 import { acceptsFieldValue } from "../records/fixture/validation";
 import { foldCase } from "../text";
 import { webAddress } from "../web-tabs/model";
 import {
   type FieldsOf,
   fits,
+  inputField,
   isKioskWritable,
   KIOSK_LIMITS,
   type KioskAction,
   type KioskDefinition,
+  type KioskFunctionInfo,
   type KioskValue,
   kioskDefinitionSchema,
   kioskReferences,
@@ -43,9 +47,20 @@ export function parseKiosk(input: unknown): KioskDefinition {
       element.items.filter(({ kind }) => kind === "input").length > KIOSK_LIMITS.inputs
     )
       problems[`elements.${element.id}.items`] = ["inputs"];
+    if (
+      element.kind === "action" &&
+      element.action.kind === "function" &&
+      repeated(element.action.arguments.map(({ name }) => name))
+    )
+      problems[`elements.${element.id}`] = ["repeated"];
   }
   finish(problems);
   return definition;
+}
+
+export interface PublishCheckOptions {
+  /** Allowed functions of the organization, by id. */
+  functions?: ReadonlyMap<string, KioskFunctionInfo>;
 }
 
 /** Everything that would stop a run in the middle, or keep it going for ever. */
@@ -53,6 +68,7 @@ export function assertKioskPublishable(
   definition: KioskDefinition,
   module: string | null,
   fieldsOf: FieldsOf,
+  options: PublishCheckOptions = {},
 ): void {
   const problems: Problems = {};
   const add = (path: string, code: string | null | undefined | false) => {
@@ -67,8 +83,14 @@ export function assertKioskPublishable(
   const byName = (name: string) =>
     new Map(fieldsOf(name).map((field) => [field.apiName, field] as const));
 
-  const text = (path: string, value: string) =>
-    add(path, tokensIn(value).some((token) => !references.has(token)) && "reference");
+  const text = (path: string, value: string, allowFiles = true) =>
+    add(
+      path,
+      tokensIn(value).some((token) => {
+        const found = references.get(token);
+        return !found || (!allowFiles && isFileField(found));
+      }) && "reference",
+    );
   const valueProblem = (value: KioskValue, field: FieldDefinition): string | null => {
     if (value.kind === "ref") {
       const from = references.get(value.ref);
@@ -78,6 +100,7 @@ export function assertKioskPublishable(
       return field.dataType === "date" || field.dataType === "datetime" ? null : "type";
     const fixed = value.value as FieldValue;
     if (fixed === null || fixed === "") return field.required ? "required" : null;
+    if (isFileField(field)) return "type";
     if (typeof fixed === "string" && TEXTS.has(field.dataType) && tokensIn(fixed).length)
       return tokensIn(fixed).every((token) => references.has(token)) ? null : "reference";
     if (!acceptsFieldValue(field, fixed)) return "value";
@@ -86,6 +109,10 @@ export function assertKioskPublishable(
       ? "value"
       : null;
   };
+  const ownerProblem = (to: KioskValue): string | null | false =>
+    to.kind === "ref"
+      ? references.get(to.ref)?.dataType !== "ownerlookup" && "reference"
+      : (to.kind !== "fixed" || typeof to.value !== "string" || !to.value) && "owner";
   const target = (path: string, ref: string, one = false) => {
     const source = sources.get(ref);
     add(path, !source ? "record" : one && source.many && "one_record");
@@ -113,13 +140,7 @@ export function assertKioskPublishable(
       }
       case "owner":
         target(path, item.target);
-        add(
-          path,
-          item.to.kind === "ref"
-            ? references.get(item.to.ref)?.dataType !== "ownerlookup" && "reference"
-            : (item.to.kind !== "fixed" || typeof item.to.value !== "string" || !item.to.value) &&
-                "owner",
-        );
+        add(path, ownerProblem(item.to));
         return;
       case "add_tags":
       case "remove_tags":
@@ -157,6 +178,64 @@ export function assertKioskPublishable(
         add(path, !webAddress(item.url) && "link");
         add(path, item.values.some((ref) => !references.has(ref)) && "reference");
         return;
+      case "function": {
+        if (!item.functionId) {
+          add(path, "function");
+          return;
+        }
+        if (repeated(item.arguments.map(({ name }) => name))) add(path, "repeated");
+        const fn = options.functions?.get(item.functionId);
+        if (options.functions && (!fn || fn.enabled === false)) {
+          add(path, "function_gone");
+          return;
+        }
+        for (const { name, from } of item.arguments) {
+          const atArg = `${path}.${name}`;
+          const def = fn?.arguments.find((candidate) => candidate.name === name);
+          if (fn && !def) {
+            add(atArg, "function_args");
+            continue;
+          }
+          if (from.kind === "value") {
+            if (def && !fitsArgument(def.type, from.value)) add(atArg, "type");
+          } else if (from.kind === "ref") {
+            const ref = references.get(from.ref);
+            add(atArg, !ref ? "reference" : isFileField(ref) && "type");
+          } else {
+            if (def && def.type !== "record") add(atArg, "type");
+            else target(atArg, from.target, true);
+          }
+        }
+        return;
+      }
+      case "convert": {
+        const source = target(path, item.target, true);
+        if (source && source.module !== "Leads") add(path, "leads_only");
+        if (item.owner) add(`${path}.owner`, ownerProblem(item.owner));
+        if (item.deal) {
+          const deals = byName("Deals");
+          const checkDeal = (
+            name: "Deal_Name" | "Closing_Date" | "Stage" | "Pipeline",
+            req: boolean,
+          ) => {
+            const value = item.deal?.fields[name];
+            if (!value) {
+              if (req) add(`${path}.${name}`, "required");
+              return;
+            }
+            const field = deals.get(name);
+            add(
+              `${path}.${name}`,
+              !field ? "field" : valueProblem(value, req ? { ...field, required: true } : field),
+            );
+          };
+          checkDeal("Deal_Name", true);
+          checkDeal("Closing_Date", true);
+          checkDeal("Stage", true);
+          if (item.deal.fields.Pipeline) checkDeal("Pipeline", false);
+        }
+        return;
+      }
       case "open_record":
         target(path, item.target, true);
         return;
@@ -189,10 +268,12 @@ export function assertKioskPublishable(
           const choice = item.type === "picklist" || item.type === "multiselectpicklist";
           if (choice && !item.options.length) add(path, "options");
           if (choice && repeated(item.options)) add(path, "repeated");
-          const field = kioskReferences(definition, module, fieldsOf).find(
-            ({ apiName }) => apiName === `input.${item.id}`,
-          );
-          if (item.value && field) add(path, valueProblem(item.value, field));
+          if (item.type === "file" && item.bind) {
+            const bound = byName(item.bind.module).get(item.bind.field);
+            if (!bound || !isFileField(bound)) add(path, "field");
+          }
+          const field = inputField(item, `input.${item.id}`, fieldsOf);
+          if (item.value) add(path, valueProblem(item.value, field));
           // Nobody could give the value, and the screen could never be left.
           if (item.readOnly && item.required && !item.value) add(path, "read_only_required");
         }
@@ -209,7 +290,7 @@ export function assertKioskPublishable(
           if (item.criteria) {
             add(path, criteriaProblem(item.criteria as never, known));
             for (const row of item.criteria.rows)
-              if (typeof row.value === "string") text(path, row.value);
+              if (typeof row.value === "string") text(path, row.value, false);
           }
         }
       }

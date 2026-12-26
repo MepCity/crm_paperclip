@@ -99,7 +99,10 @@
     "records": "Kayıt listesi"
   },
   "inputLimit": "Ekran başına en fazla {max} giriş alanı.",
-  "fileNote": "Dosya alanları henüz kullanılamıyor: kaydı oluşmadan önce dosyanın saklanacağı bir yer yok.",
+  "inputApiName": "API adı: {name}",
+  "bindFileField": "Modül alanından al",
+  "boundField": "Modül alanı",
+  "fileLimitHint": "En fazla {max} dosya.",
   "label": "Etiket",
   "type": "Tür",
   "types": {
@@ -118,7 +121,7 @@
     "double": "Ondalık",
     "percent": "Yüzde",
     "website": "URL",
-    "file": "Dosya (henüz kullanılamıyor)"
+    "file": "Dosya"
   },
   "options": "Seçenekler, her satıra bir tane",
   "tooltip": "İpucu",
@@ -184,15 +187,20 @@
     "open_record": "Kayıt aç",
     "open_link": "Bağlantı aç",
     "email": "E-posta bildirimi (henüz kullanılamıyor)",
-    "function": "İşlev (henüz kullanılamıyor)",
-    "convert": "Dönüştür (henüz kullanılamıyor)"
+    "function": "İşlev",
+    "convert": "Dönüştür"
   },
   "laterTitle": "Neden bazı eylemler kullanılamıyor?",
   "later": {
-    "email": "E-posta bildirimi: kiosk henüz e-posta gönderemiyor.",
-    "function": "İşlev: kiosk henüz işlev çağıramıyor.",
-    "convert": "Dönüştür: dönüştürmenin kendi soruları var ve kiosk bunları henüz yanıtlayamıyor."
+    "email": "E-posta bildirimi: kiosk henüz e-posta gönderemiyor."
   },
+  "functionAdmin": "Bir kioskta hangi işlevin çalışacağını yalnızca yöneticiler seçebilir.",
+  "noFunctions": "Kiosklardan çalıştırılabilecek bağımsız ya da düğme işlevi henüz yok.",
+  "waitForCompletion": "Tamamlanmayı bekle",
+  "functionHint": "Beklendiğinde işlevin yanıt için 10 saniyesi vardır ve döndürdüğü değer sonraki adımlarda kullanılabilir.",
+  "convertOwner": "Oluşturulan kayıtların sahibini seç",
+  "convertDeal": "Satış fırsatı oluştur",
+  "convertHint": "Dönüştürme yetkisi olmayan kişilerde ya da zaten dönüştürülmüş müşteri adaylarında, başarısızlık yolu yoksa bu adım atlanır.",
   "noteTitle": "Not başlığı",
   "noteText": "Not",
   "formHint": "Kişi modülün kısa formunu doldurur. Aşağıdaki değerler önceden doldurulur.",
@@ -226,7 +234,8 @@
     "userEmail": "Kişinin e-postası",
     "organization": "Kuruluş adı",
     "count": "kayıt sayısı",
-    "round": "tur"
+    "round": "tur",
+    "functionResult": "sonuç"
   },
   "places": "Açıldığı Yer",
   "recordPlace": "Bu kiosk, modülünün kayıt sayfasından özel bir düğme olarak açılır. Modül ayarlarındaki Düğmeler bölümünde görünen düğmeyle aynıdır.",
@@ -274,7 +283,11 @@
     "number": "bir tam sayı değeri seçin",
     "endless": "döngü olmadan geri dönüyor ve hiç bitmez; döngü kullanın",
     "nesting": "çok fazla iç içe döngü var",
-    "inputs": "bir ekranda çok fazla giriş alanı var"
+    "inputs": "bir ekranda çok fazla giriş alanı var",
+    "function": "bir işlev seçin",
+    "function_gone": "seçilen işlev silinmiş, devre dışı ya da burada kullanılamıyor",
+    "function_args": "işlevin artık taşımadığı bir bağımsız değişken var",
+    "leads_only": "yalnızca Müşteri Adayları kaydı dönüştürülebilir"
   },
   "run": {
     "failed": "Kiosk devam edemedi. Lütfen tekrar deneyin.",

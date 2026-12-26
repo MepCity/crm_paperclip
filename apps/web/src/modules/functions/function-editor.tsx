@@ -196,6 +196,7 @@ const USE_PATH = {
   schedule: "schedules",
   workflow: "workflow-rules",
   circuit: "circuits",
+  kiosk: "kiosk",
 } as const;
 
 export function FunctionEditor({

@@ -1,34 +1,65 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: references in kiosk texts look like this
 import { describe, expect, it } from "vitest";
 import { testOrg, testRecords } from "../blueprints/testing";
+import { compare } from "../configuration/diff";
+import type { Item } from "../configuration/items";
+import { pack, unpack } from "../copy-customization/package";
 import { ValidationError } from "../errors";
 import type { FieldDefinition } from "../records/contract";
 import {
   apiNameOf,
   type FieldsOf,
+  fits,
+  inputField,
   type KioskDefinition,
   type KioskElement,
+  type KioskFunctionInfo,
   kioskReferences,
   loopBody,
   outletsOf,
+  recordSources,
   withOutlet,
 } from "./model";
 import { act, decision, fixed, input, kiosk, loop, ref, screen } from "./testing";
-import { assertKioskPublishable, parseKiosk } from "./validate";
+import { assertKioskPublishable, type PublishCheckOptions, parseKiosk } from "./validate";
 import { KioskValues, newState } from "./values";
 
 const service = testRecords(testOrg());
+const fileField = (apiName: string, dataType: "fileupload" | "imageupload", maxFiles: number) =>
+  ({
+    apiName,
+    label: apiName,
+    dataType,
+    required: false,
+    readOnly: false,
+    unique: false,
+    massUpdate: false,
+    custom: true,
+    upload: { maxFiles },
+    views: { view: true, create: true, edit: true, quickCreate: true },
+  }) as FieldDefinition;
 const known = new Map(
   await Promise.all(
-    ["Leads", "Contacts", "Tasks"].map(
-      async (name) => [name, (await service.getModule(name)).fields] as const,
-    ),
+    ["Leads", "Contacts", "Accounts", "Deals", "Tasks"].map(async (name) => {
+      const base = (await service.getModule(name)).fields;
+      const extra =
+        name === "Leads"
+          ? [fileField("Brochure", "fileupload", 2), fileField("Photo", "imageupload", 8)]
+          : name === "Contacts"
+            ? [fileField("Resume", "fileupload", 5), fileField("Avatar", "imageupload", 3)]
+            : [];
+      return [name, [...base, ...extra]] as const;
+    }),
   ),
 );
 const fieldsOf: FieldsOf = (module) => known.get(module) ?? [];
-function problems(definition: KioskDefinition, module: string | null = "Leads") {
+function problems(
+  definition: KioskDefinition,
+  module: string | null = "Leads",
+  options?: PublishCheckOptions,
+) {
   try {
-    assertKioskPublishable(definition, module, fieldsOf);
+    assertKioskPublishable(definition, module, fieldsOf, options);
     return {};
   } catch (error) {
     if (!(error instanceof ValidationError)) throw error;
@@ -258,5 +289,396 @@ describe("values", () => {
       });
       expect(await values.value(ref("input.day"), moment)).toBe(expected);
     }
+  });
+
+  it("evaluates is_empty and is_not_empty for file inputs and converts waited function results", async () => {
+    const definition = kiosk(
+      screen("s1", "a1", [input("f1", { type: "file" })]),
+      act("a1", { kind: "function", functionId: "fn-1", arguments: [], wait: true }),
+    );
+    const makeValues = (inputs: Record<string, unknown>, functions: Record<string, unknown>) =>
+      new KioskValues({
+        ctx: testOrg(),
+        definition,
+        current: null,
+        service,
+        element: "d1",
+        now: new Date(),
+        state: { ...newState(null), inputs: inputs as never, functions },
+        people: async () => new Map(),
+      });
+    const empty = {
+      pattern: "1",
+      rows: [{ field: "input.f1", comparator: "is_empty", value: null }],
+    };
+    const filled = {
+      pattern: "1",
+      rows: [{ field: "input.f1", comparator: "is_not_empty", value: null }],
+    };
+    expect(await makeValues({ f1: null }, {}).meets(empty as never)).toBe(true);
+    expect(await makeValues({ f1: [] }, {}).meets(empty as never)).toBe(true);
+    expect(
+      await makeValues(
+        { f1: [{ id: "file-1", name: "a.pdf", size: 10, type: "application/pdf" }] },
+        {},
+      ).meets(filled as never),
+    ).toBe(true);
+    expect(await makeValues({ f1: null }, {}).meets(filled as never)).toBe(false);
+
+    const withFn = makeValues({}, { a1: 42 });
+    const count = {
+      apiName: "No_of_Employees",
+      label: "Count",
+      dataType: "integer",
+    } as FieldDefinition;
+    expect(await withFn.value(ref("function.a1"), count)).toBe(42);
+    expect(
+      await withFn.meets({
+        pattern: "1",
+        rows: [{ field: "function.a1", comparator: "equal", value: "42" }],
+      } as never),
+    ).toBe(true);
+  });
+});
+
+describe("file input, function and convert validation", () => {
+  const fnOk: KioskFunctionInfo = {
+    id: "00000000-0000-4000-8000-0000000000a1",
+    name: "Score",
+    arguments: [
+      { name: "company", type: "string", value: null },
+      { name: "lead", type: "record", value: null },
+      { name: "count", type: "number", value: 1 },
+    ],
+    enabled: true,
+  };
+  const fnDisabled: KioskFunctionInfo = {
+    ...fnOk,
+    id: "00000000-0000-4000-8000-0000000000a2",
+    enabled: false,
+  };
+  const fns = new Map([
+    [fnOk.id, fnOk],
+    [fnDisabled.id, fnDisabled],
+  ]);
+
+  it("caps file inputs at 5 or the bound field limit and enforces equal type and emptiness criteria", () => {
+    const unbound = inputField(input("f1", { type: "file" }), "f1", fieldsOf);
+    expect(unbound).toMatchObject({ dataType: "fileupload", upload: { maxFiles: 5 } });
+    const boundFile = inputField(
+      input("f2", { type: "file", bind: { module: "Leads", field: "Brochure" } }),
+      "f2",
+      fieldsOf,
+    );
+    expect(boundFile).toMatchObject({ dataType: "fileupload", upload: { maxFiles: 2 } });
+    const boundImage = inputField(
+      input("f3", { type: "file", bind: { module: "Leads", field: "Photo" } }),
+      "f3",
+      fieldsOf,
+    );
+    // Photo allows 8 images, capped at 5 on kiosk screens.
+    expect(boundImage).toMatchObject({ dataType: "imageupload", upload: { maxFiles: 5 } });
+
+    expect(fits(unbound, fileField("Resume", "fileupload", 5))).toBe(true);
+    expect(fits(unbound, fileField("Avatar", "imageupload", 3))).toBe(false);
+    expect(fits(boundImage, fileField("Avatar", "imageupload", 3))).toBe(true);
+    expect(fits(boundImage, fileField("Resume", "fileupload", 5))).toBe(false);
+    expect(fits(unbound, { apiName: "Company", dataType: "text" } as FieldDefinition)).toBe(false);
+
+    // Valid: write file to fileupload, image to imageupload, and check is_not_empty in decision.
+    expect(
+      problems(
+        parseKiosk(
+          kiosk(
+            screen("s1", "d1", [
+              input("f1", { type: "file" }),
+              input("p1", { type: "file", bind: { module: "Leads", field: "Photo" } }),
+            ]),
+            decision(
+              "d1",
+              [{ field: "input.f1", comparator: "is_not_empty", value: null, next: "a1" }],
+              null,
+            ),
+            act("a1", {
+              kind: "update",
+              target: "current",
+              fields: [
+                { field: "Brochure", value: ref("input.f1") },
+                { field: "Photo", value: ref("input.p1") },
+              ],
+            }),
+          ),
+        ),
+      ),
+    ).toEqual({});
+
+    // Invalid: file in equal comparator, file to image field, fixed string to file field, bad bind.
+    expect(
+      problems(
+        kiosk(
+          screen("s1", "d1", [input("f1", { type: "file" })]),
+          decision("d1", [{ field: "input.f1", comparator: "equal", value: "a.pdf", next: null }]),
+        ),
+      ),
+    ).toEqual({ "elements.d1.b0": ["criteria"] });
+    expect(
+      problems(
+        kiosk(
+          screen("s1", "a1", [input("f1", { type: "file" })]),
+          act("a1", {
+            kind: "update",
+            target: "current",
+            fields: [{ field: "Photo", value: ref("input.f1") }],
+          }),
+        ),
+      ),
+    ).toEqual({ "elements.a1.Photo": ["type"] });
+    expect(
+      problems(
+        kiosk(
+          screen("s1", null, [
+            input("f1", { type: "file", bind: { module: "Leads", field: "Company" } }),
+          ]),
+        ),
+      ),
+    ).toEqual({ "elements.s1.f1": ["field"] });
+  });
+
+  it("validates functions, disabled/deleted functions, and exposes return values only when waiting", () => {
+    const valid = kiosk(
+      screen("s1", "a1", [input("i1")]),
+      act(
+        "a1",
+        {
+          kind: "function",
+          functionId: fnOk.id,
+          arguments: [
+            { name: "company", from: { kind: "ref", ref: "current.Company" } },
+            { name: "lead", from: { kind: "record", target: "current" } },
+            { name: "count", from: { kind: "value", value: 3 } },
+          ],
+          wait: true,
+        },
+        "a2",
+      ),
+      act("a2", {
+        kind: "update",
+        target: "current",
+        fields: [{ field: "Description", value: ref("function.a1") }],
+      }),
+    );
+    expect(problems(parseKiosk(valid), "Leads", { functions: fns })).toEqual({});
+
+    // Without wait, function.a1 is not referable.
+    const noWait = kiosk(
+      act("a1", { kind: "function", functionId: fnOk.id, arguments: [], wait: false }, "a2"),
+      act("a2", {
+        kind: "update",
+        target: "current",
+        fields: [{ field: "Description", value: ref("function.a1") }],
+      }),
+    );
+    expect(problems(noWait, "Leads", { functions: fns })).toEqual({
+      "elements.a2.Description": ["reference"],
+    });
+
+    // Disabled and deleted functions fail validation before publishing.
+    expect(
+      problems(
+        kiosk(
+          act("a1", { kind: "function", functionId: fnDisabled.id, arguments: [], wait: false }),
+        ),
+        "Leads",
+        { functions: fns },
+      ),
+    ).toEqual({ "elements.a1": ["function_gone"] });
+    expect(
+      problems(
+        kiosk(
+          act("a1", { kind: "function", functionId: "missing-id", arguments: [], wait: false }),
+        ),
+        "Leads",
+        { functions: fns },
+      ),
+    ).toEqual({ "elements.a1": ["function_gone"] });
+    expect(
+      problems(
+        kiosk(
+          act("a1", {
+            kind: "function",
+            functionId: fnOk.id,
+            arguments: [{ name: "count", from: { kind: "value", value: "not-a-number" } }],
+            wait: false,
+          }),
+        ),
+        "Leads",
+        { functions: fns },
+      ),
+    ).toEqual({ "elements.a1.count": ["type"] });
+  });
+
+  it("validates convert actions for Leads only and exposes created contact, account and deal", () => {
+    const withDeal = kiosk(
+      act(
+        "c1",
+        {
+          kind: "convert",
+          target: "current",
+          owner: ref("user.id"),
+          deal: {
+            module: "Deals",
+            fields: {
+              Deal_Name: ref("current.Company"),
+              Closing_Date: { kind: "days", days: 14 },
+              Stage: fixed("Qualification"),
+            },
+          },
+        },
+        "u1",
+      ),
+      act(
+        "u1",
+        {
+          kind: "update",
+          target: "created.c1_contact",
+          fields: [{ field: "Description", value: fixed("Converted") }],
+        },
+        "o1",
+      ),
+      act("o1", { kind: "open_record", target: "created.c1_deal" }),
+    );
+    expect(problems(parseKiosk(withDeal), "Leads")).toEqual({});
+    expect(recordSources(withDeal, "Leads").map((s) => [s.ref, s.module])).toEqual([
+      ["current", "Leads"],
+      ["created.c1_contact", "Contacts"],
+      ["created.c1_account", "Accounts"],
+      ["created.c1_deal", "Deals"],
+    ]);
+
+    // Non-Leads module is refused.
+    expect(
+      problems(
+        kiosk(act("c1", { kind: "convert", target: "current", owner: null, deal: null })),
+        "Contacts",
+      ),
+    ).toEqual({ "elements.c1": ["leads_only"] });
+    // Without deal, created.c1_deal does not exist.
+    expect(
+      problems(
+        kiosk(
+          act("c1", { kind: "convert", target: "current", owner: null, deal: null }, "o1"),
+          act("o1", { kind: "open_record", target: "created.c1_deal" }),
+        ),
+        "Leads",
+      ),
+    ).toEqual({ "elements.o1": ["record"] });
+  });
+
+  it("tracks kiosk references in sandbox change sets and organization copy", () => {
+    const fnId = "00000000-0000-4000-8000-0000000000f1";
+    const ownerId = "00000000-0000-4000-8000-0000000000b1";
+    const receiverOwner = "00000000-0000-4000-8000-0000000000c1";
+    const fnItem: Item = {
+      kind: "function",
+      key: fnId,
+      module: null,
+      name: "Score",
+      value: { row: { id: fnId, api_name: "score", name: "Score", category: "standalone" } },
+    };
+    const kioskDef = kiosk(
+      screen("s1", "a1", [
+        input("f1", { type: "file", bind: { module: "CustomModule1", field: "Doc" } }),
+      ]),
+      act(
+        "a1",
+        {
+          kind: "function",
+          functionId: fnId,
+          arguments: [{ name: "api_key", from: { kind: "value", value: "top-secret-key" } }],
+          wait: true,
+        },
+        "c1",
+      ),
+      act("c1", {
+        kind: "convert",
+        target: "current",
+        owner: fixed(ownerId),
+        deal: null,
+      }),
+    );
+    const kioskItem: Item = {
+      kind: "kiosk",
+      key: "00000000-0000-4000-8000-0000000000k1",
+      module: "Leads",
+      name: "Convert flow",
+      value: {
+        row: {
+          id: "00000000-0000-4000-8000-0000000000k1",
+          api_name: "Convert_flow",
+          published: kioskDef,
+        },
+      },
+    };
+
+    // Sandbox change set: adding kiosk requires the new function.
+    const added = compare({
+      baseline: new Map(),
+      sandbox: new Map([
+        [`function/${fnId}`, fnItem],
+        [`kiosk/${kioskItem.key}`, kioskItem],
+      ]),
+      production: new Map(),
+      salt: "salt",
+      pages: null,
+    });
+    expect(added.find((c) => c.kind === "kiosk")?.needs).toContain(`function/${fnId}`);
+
+    // Deleting a function still used by a production kiosk reports an obstacle.
+    const removed = compare({
+      baseline: new Map([[`function/${fnId}`, "old"]]),
+      sandbox: new Map([[`kiosk/${kioskItem.key}`, kioskItem]]),
+      production: new Map([
+        [`function/${fnId}`, fnItem],
+        [`kiosk/${kioskItem.key}`, kioskItem],
+      ]),
+      salt: "salt",
+      pages: null,
+    });
+    expect(removed.find((c) => c.kind === "function")?.obstacles).toEqual([
+      { reason: "inUse", items: ["Convert flow"] },
+    ]);
+
+    // Organization copy masks secret function args, preserves functionId, maps owner and made module.
+    const madeModule: Item = {
+      kind: "module",
+      key: "CustomModule1",
+      module: "CustomModule1",
+      name: "Projects",
+      value: { names: null, hidden: false },
+    };
+    const packed = pack(
+      new Map([
+        [`module/CustomModule1`, madeModule],
+        [`function/${fnId}`, fnItem],
+        [`kiosk/${kioskItem.key}`, kioskItem],
+      ]),
+      "salt",
+      new Set([ownerId]),
+      new Set(),
+    );
+    const packedKiosk = JSON.stringify(packed.items.find((i) => i.kind === "kiosk"));
+    expect(packedKiosk).not.toContain("top-secret-key");
+    expect(packedKiosk).toContain(fnId);
+    const unpacked = unpack(packed.items, {
+      items: new Map(),
+      ownerId: receiverOwner,
+      profiles: new Set(),
+      roles: new Set(),
+      moduleNumbers: [4],
+    });
+    const finalKiosk = JSON.stringify(unpacked.put.find((i) => i.kind === "kiosk"));
+    expect(finalKiosk).toContain(fnId);
+    expect(finalKiosk).toContain(receiverOwner);
+    expect(finalKiosk).toContain("CustomModule5");
   });
 });

@@ -5,22 +5,42 @@ import { throughChannel } from "../access/channel";
 import { getAccessSnapshot } from "../access/context";
 import { can } from "../access/evaluate";
 import { iso, isUuid, type Row, rowsOf } from "../approvals/shared";
+import { uploadedKioskFiles } from "../attachments/record-files";
 import { parse } from "../automation/validate";
 import { BlockedAddressError, type WebhookSender } from "../automation/webhook";
 import {
   ConflictError,
   type ErrorText,
   errorText,
+  ForbiddenError,
   isAppError,
   NotFoundError,
   ValidationError,
 } from "../errors";
-import { coverValue } from "../masking/model";
-import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../records/contract";
+import type { KioskFunctionResult, KioskFunctionRun } from "../functions";
+import { toArgument } from "../functions/values";
+import { coverValue, isClosed, isMaskText } from "../masking/model";
+import type {
+  ConvertLeadInput,
+  FieldDefinition,
+  FieldValue,
+  ModuleRecordReference,
+  RecordData,
+  RecordInput,
+} from "../records/contract";
+import {
+  IMAGE_TYPES,
+  isFileField,
+  MAX_FIELD_FILES,
+  type RecordFile,
+  recordFiles,
+} from "../records/files";
 import type { FixtureRecordService } from "../records/fixture";
 import { validateInput, validateValueRules } from "../records/fixture/validation";
+import { PIPELINE_FIELD, pipelinesOf } from "../records/pipelines";
 import type { TagService } from "../records/tags";
 import { assertNotSandbox, type OrgContext, withOrg } from "../tenancy";
+import { sameText } from "../text";
 import { webAddress } from "../web-tabs/model";
 import {
   formFields,
@@ -34,11 +54,13 @@ import {
   type KioskDefinition,
   type KioskElement,
   type KioskElementOf,
+  type KioskFunctionInfo,
+  type KioskInput,
   type KioskItem,
   type KioskPlace,
   type KioskRecords,
 } from "./model";
-import { kioskMissing, moduleFields } from "./setup";
+import { kioskMissing, loadKioskFunctions, moduleFields } from "./setup";
 import { kioskOf, placeOf } from "./store";
 import { assertKioskPublishable, parseKiosk } from "./validate";
 import {
@@ -50,6 +72,15 @@ import {
   newState,
 } from "./values";
 
+export interface KioskFunctionService {
+  /** Looks up an allowed function for the organization; null or `enabled: false` is unavailable. */
+  get(ctx: OrgContext, id: string): Promise<KioskFunctionInfo | null>;
+  /** Lists all allowed functions of the organization, used when validating a test run. */
+  list?(ctx: OrgContext): Promise<ReadonlyMap<string, KioskFunctionInfo>>;
+  /** Runs or queues the function for the person who runs the kiosk. */
+  run(ctx: OrgContext, call: KioskFunctionRun): Promise<KioskFunctionResult>;
+}
+
 export interface KioskRunnerOptions {
   /** Throws unless the caller may customize modules; only for test runs. */
   assertManager(ctx: OrgContext): Promise<void>;
@@ -60,10 +91,14 @@ export interface KioskRunnerOptions {
     FixtureRecordService,
     "get" | "getModule" | "create" | "update" | "changeOwner" | "readAll"
   > &
-    Partial<Pick<FixtureRecordService, "atomically">>;
+    Partial<Pick<FixtureRecordService, "atomically" | "convertLead">>;
   tags(ctx: OrgContext): TagService;
   people(ctx: OrgContext): Promise<ReadonlyMap<string, { name: string; email: string }>>;
   webhook: WebhookSender;
+  /** Files uploaded by `ctx.userId` for `runId`; defaults to `uploadedKioskFiles`. */
+  kioskFiles?(ctx: OrgContext, runId: string, ids: readonly string[]): Promise<RecordFile[]>;
+  /** Function runner for kiosk function actions. */
+  functions?: KioskFunctionService;
   /** Whether a blueprint transition the person may take now asks for this kiosk. */
   askedByBlueprint(
     ctx: OrgContext,
@@ -109,6 +144,7 @@ export type KioskViewItem =
       kind: "details";
       id: string;
       module: string;
+      recordId?: string;
       fields: readonly { field: FieldDefinition; value: FieldValue }[];
       /** The record was not created or chosen. */
       empty: boolean;
@@ -199,6 +235,9 @@ const KEEP = "90 days";
 const kioskOff = (name: string) =>
   new ConflictError(errorText("kioskOff", `The kiosk "${name}" is not switched on.`, { name }));
 const failed = (text: ErrorText) => new ConflictError(text);
+/** Takes the failure path when one exists; otherwise skips the step with this message. */
+class SkipOrFailError extends ConflictError {}
+const FUNCTION_TIMEOUT_MS = 10_000;
 
 interface ModuleFields {
   module: string;
@@ -253,6 +292,83 @@ export class KioskRunner {
 
   private now(): Date {
     return this.options.now?.() ?? new Date();
+  }
+
+  private kioskFiles(
+    ctx: OrgContext,
+    runId: string,
+    ids: readonly string[],
+  ): Promise<RecordFile[]> {
+    return (this.options.kioskFiles ?? uploadedKioskFiles)(ctx, runId, ids);
+  }
+
+  private async inputFieldOf(ctx: OrgContext, item: KioskInput): Promise<FieldDefinition> {
+    if (item.type !== "file" || !item.bind) return inputField(item);
+    const { fields } = await this.options.records(ctx).getModule(item.bind.module);
+    return inputField(item, item.id, () => fields);
+  }
+
+  /** Checks that the caller may upload a file for `inputId` on the current screen of `runId`. */
+  async fileInputTarget(
+    ctx: OrgContext,
+    runId: string,
+    inputId: string,
+  ): Promise<{ image: boolean; maxFiles: number }> {
+    const run = await this.load(ctx, runId);
+    if (run.status !== "waiting")
+      throw new ConflictError(
+        errorText("kioskRunGone", "This run is no longer there. Start the kiosk again."),
+      );
+    if (!run.test) await this.assertOpen(ctx, run);
+    const element = this.element(run);
+    const item =
+      element?.kind === "screen"
+        ? element.items.find(
+            (candidate): candidate is KioskInput =>
+              candidate.kind === "input" &&
+              candidate.id === inputId &&
+              candidate.type === "file" &&
+              !candidate.readOnly,
+          )
+        : undefined;
+    if (!item) throw new ValidationError({ input: ["Name a file input on the current screen."] });
+    if (!item.bind) return { image: false, maxFiles: MAX_FIELD_FILES };
+    const access = await getAccessSnapshot(ctx);
+    const cat = catalogueNameOf(item.bind.module);
+    if (!can(access, cat, "create") && !can(access, cat, "edit"))
+      throw new ForbiddenError(undefined, "permission_denied");
+    const { fields } = await this.options.records(ctx).getModule(item.bind.module);
+    const bound = fields.find(({ apiName }) => apiName === item.bind?.field);
+    if (!bound || !isFileField(bound) || bound.readOnly)
+      throw new ValidationError({ field: ["Name an image or file field."] });
+    return {
+      image: bound.dataType === "imageupload",
+      maxFiles: Math.min(MAX_FIELD_FILES, bound.upload?.maxFiles ?? 1),
+    };
+  }
+
+  /** Finds a file that belongs to this caller's kiosk run so it can be viewed or downloaded. */
+  async findRunFile(ctx: OrgContext, runId: string, fileId: string): Promise<RecordFile | null> {
+    const run = await this.load(ctx, runId);
+    const [uploaded] = await this.kioskFiles(ctx, run.id, [fileId]);
+    if (uploaded) return uploaded;
+    for (const value of Object.values(run.state.inputs)) {
+      const found = recordFiles(value).find(({ id }) => id === fileId);
+      if (found) return found;
+    }
+    const element = run.status === "waiting" ? this.element(run) : undefined;
+    if (element?.kind === "screen") {
+      const values = this.values(ctx, run, element.name);
+      for (const item of element.items) {
+        if (item.kind !== "input" || item.type !== "file" || !item.value) continue;
+        const field = await this.inputFieldOf(ctx, item);
+        const found = recordFiles(await values.value(item.value, field)).find(
+          ({ id }) => id === fileId,
+        );
+        if (found) return found;
+      }
+    }
+    return null;
   }
 
   // ---- storage
@@ -369,8 +485,16 @@ export class KioskRunner {
       const kiosk = await this.kiosk(ctx, from.kiosk);
       const definition = parseKiosk(kiosk.draft ?? kiosk.published);
       // A trial of something unfinished would only fail in the middle.
-      const fields = await moduleFields(this.options.records(ctx), definition, kiosk.module);
-      assertKioskPublishable(definition, kiosk.module, fields);
+      const hasFunctions = definition.elements.some(
+        (element) => element.kind === "action" && element.action.kind === "function",
+      );
+      const [fields, functions] = await Promise.all([
+        moduleFields(this.options.records(ctx), definition, kiosk.module),
+        hasFunctions
+          ? (this.options.functions?.list?.(ctx) ?? loadKioskFunctions(ctx))
+          : Promise.resolve(undefined),
+      ]);
+      assertKioskPublishable(definition, kiosk.module, fields, functions ? { functions } : {});
       return this.begin(ctx, { ...kiosk, published: definition }, { kind: "test", id: "" }, record);
     }
     if (from.kind === "blueprint") {
@@ -640,9 +764,60 @@ export class KioskRunner {
     const required = () => [errorText("requiredField", "This field is required.")];
     for (const item of screen.items) {
       if (item.kind === "input") {
-        const field = inputField(item);
+        const field = await this.inputFieldOf(ctx, item);
         if (item.readOnly) {
           inputs[item.id] = item.value ? await values.value(item.value, field) : null;
+          continue;
+        }
+        if (item.type === "file") {
+          const typed = input.values[item.id];
+          if (typed === undefined || typed === null || (Array.isArray(typed) && !typed.length)) {
+            inputs[item.id] = null;
+            if (item.required) errors[item.id] = required();
+            continue;
+          }
+          if (!Array.isArray(typed) || recordFiles(typed).length !== typed.length) {
+            errors[item.id] = [errorText("kioskValue", "Invalid field type.")];
+            continue;
+          }
+          const ids = [...new Set(recordFiles(typed).map((file) => file.id))];
+          const max = field.upload?.maxFiles ?? MAX_FIELD_FILES;
+          if (ids.length > max) {
+            errors[item.id] = [
+              errorText("fileLimit", `At most ${max} files are possible.`, { max: String(max) }),
+            ];
+            continue;
+          }
+          const existing = new Map<string, RecordFile>();
+          if (item.value)
+            for (const file of recordFiles(await values.value(item.value, field)))
+              existing.set(file.id, file);
+          if (!run.state.loops.length)
+            for (const file of recordFiles(run.state.inputs[item.id])) existing.set(file.id, file);
+          const uploaded = await this.kioskFiles(ctx, run.id, ids);
+          const known = new Map<string, RecordFile>([
+            ...existing,
+            ...uploaded.map((file) => [file.id, file] as const),
+          ]);
+          const resolved: RecordFile[] = [];
+          let problem: ErrorText | undefined;
+          for (const id of ids) {
+            const file = known.get(id);
+            if (!file) {
+              problem = errorText(
+                "kioskFileGone",
+                "This file does not belong to this run or no longer exists. Upload it again.",
+              );
+              break;
+            }
+            if (field.dataType === "imageupload" && !IMAGE_TYPES.includes(file.type)) {
+              problem = errorText("imageOnly", "Choose a JPG, PNG or GIF image.");
+              break;
+            }
+            resolved.push({ id: file.id, name: file.name, size: file.size, type: file.type });
+          }
+          if (problem) errors[item.id] = [problem];
+          else inputs[item.id] = resolved.length ? (resolved as FieldValue) : null;
           continue;
         }
         fields.push(field);
@@ -868,11 +1043,19 @@ export class KioskRunner {
       };
     } catch (error) {
       const failure = failureOf(error, about);
-      run.state = {
-        ...run.state,
-        log: [...log, { ...entry, state: "failed", failure }],
-        ...(element.failure ? { at: element.failure.next } : { failure }),
-      };
+      if (error instanceof SkipOrFailError && !element.failure) {
+        run.state = {
+          ...run.state,
+          log: [...log, { ...entry, state: "skipped", failure }],
+          at: element.next,
+        };
+      } else {
+        run.state = {
+          ...run.state,
+          log: [...log, { ...entry, state: "failed", failure }],
+          ...(element.failure ? { at: element.failure.next } : { failure }),
+        };
+      }
     }
     await this.keep(ctx, run, run.state);
     return false;
@@ -917,7 +1100,52 @@ export class KioskRunner {
               { element: element.name, field: to.label },
             ),
           );
-        input[field] = await values.value(value, to);
+        const val = await values.value(value, to);
+        if (isFileField(to) && value.kind === "ref" && value.ref.startsWith("input.")) {
+          const files = recordFiles(val);
+          if (files.length) {
+            const inputId = value.ref.slice(6);
+            const screenInput = run.definition.elements
+              .flatMap((el) => (el.kind === "screen" ? el.items : []))
+              .find((item): item is KioskInput => item.kind === "input" && item.id === inputId);
+            const prefilled = new Map<string, RecordFile>();
+            if (screenInput?.value)
+              for (const file of recordFiles(
+                await values.value(screenInput.value, await this.inputFieldOf(ctx, screenInput)),
+              ))
+                prefilled.set(file.id, file);
+            const uploaded = await this.kioskFiles(
+              ctx,
+              run.id,
+              files.map((file) => file.id),
+            );
+            const allowed = new Map<string, RecordFile>([
+              ...prefilled,
+              ...uploaded.map((file) => [file.id, file] as const),
+            ]);
+            const checked: RecordFile[] = [];
+            for (const file of files) {
+              const found = allowed.get(file.id);
+              if (!found)
+                throw new ValidationError({
+                  [field]: [
+                    errorText(
+                      "kioskFileGone",
+                      "This file does not belong to this run or no longer exists. Upload it again.",
+                    ),
+                  ],
+                });
+              if (to.dataType === "imageupload" && !IMAGE_TYPES.includes(found.type))
+                throw new ValidationError({
+                  [field]: [errorText("imageOnly", "Choose a JPG, PNG or GIF image.")],
+                });
+              checked.push({ id: found.id, name: found.name, size: found.size, type: found.type });
+            }
+            input[field] = checked as FieldValue;
+            continue;
+          }
+        }
+        input[field] = val;
       }
       return input;
     };
@@ -995,6 +1223,10 @@ export class KioskRunner {
       }
       case "webhook":
         return this.call(ctx, run, element, action);
+      case "function":
+        return this.runFunction(ctx, run, element, action);
+      case "convert":
+        return this.convertLead(ctx, run, element, action, about);
       case "open_record": {
         const on = target(action.target);
         const [id] = on?.ids ?? [];
@@ -1076,6 +1308,245 @@ export class KioskRunner {
     }
   }
 
+  private async runFunction(
+    ctx: OrgContext,
+    run: Run,
+    element: KioskElementOf<"action">,
+    action: Extract<KioskAction, { kind: "function" }>,
+  ): Promise<Outcome> {
+    const functions = this.options.functions;
+    const fn = functions ? await functions.get(ctx, action.functionId) : null;
+    if (!fn || fn.enabled === false)
+      throw failed(
+        errorText(
+          "kioskFunctionGone",
+          "This function was deleted, disabled, or cannot be started from a kiosk.",
+        ),
+      );
+    const values = this.values(ctx, run, element.name);
+    const mapped: Record<string, unknown> = {};
+    for (const { name, from } of action.arguments) {
+      const def = fn.arguments.find((candidate) => candidate.name === name);
+      if (!def) continue;
+      if (from.kind === "value") mapped[name] = from.value;
+      else if (from.kind === "record") {
+        const on = values.targets(from.target);
+        const [id] = on?.ids ?? [];
+        if (on && id) await values.record(on.module, id);
+        mapped[name] = on && id ? { module: on.module, id } : null;
+      } else {
+        const raw = await values.rawRefer(from.ref);
+        mapped[name] = toArgument(def.type, raw);
+      }
+    }
+    let outcome: KioskFunctionResult;
+    try {
+      outcome = await (functions as KioskFunctionService).run(ctx, {
+        functionId: action.functionId,
+        ...(run.record ? { record: { module: run.record.module, id: run.record.id } } : {}),
+        values: mapped,
+        wait: action.wait,
+        stepKey: this.key(run, element.id),
+        timeoutMs: FUNCTION_TIMEOUT_MS,
+      });
+    } catch (error) {
+      if (isAppError(error) && error.code === "not_found")
+        throw failed(
+          errorText(
+            "kioskFunctionGone",
+            "This function was deleted, disabled, or cannot be started from a kiosk.",
+          ),
+        );
+      throw error;
+    }
+    if (!action.wait || outcome.queued) return { state: "done" };
+    if (!outcome.ok) {
+      if (outcome.reason === "time_limit")
+        throw failed(errorText("kioskFunctionTimeout", "The function did not finish in time."));
+      if (outcome.refusal) throw new ConflictError(outcome.refusal);
+      throw failed(errorText("kioskFunctionFailed", "The function failed."));
+    }
+    return {
+      state: "done",
+      functions: { ...run.state.functions, [element.id]: outcome.result ?? null },
+    };
+  }
+
+  private async convertLead(
+    ctx: OrgContext,
+    run: Run,
+    element: KioskElementOf<"action">,
+    action: Extract<KioskAction, { kind: "convert" }>,
+    about: (fields: ModuleFields) => void,
+  ): Promise<Outcome> {
+    const service = this.options.records(ctx);
+    const values = this.values(ctx, run, element.name);
+    const on = values.targets(action.target);
+    const [leadId] = on?.ids ?? [];
+    if (!on || !leadId || on.module !== "Leads") return { state: "skipped" };
+    if (!service.convertLead)
+      throw failed(
+        errorText("kioskNoConvertRight", "You do not have permission to convert leads."),
+      );
+    const access = await getAccessSnapshot(ctx);
+    const mayConvert =
+      access.profileKind === "administrator" || access.permissions.tools.convert.includes("Leads");
+    if (!mayConvert)
+      throw new SkipOrFailError(
+        errorText("kioskNoConvertRight", "You do not have permission to convert leads."),
+      );
+    const lead = await values.record("Leads", leadId);
+    if (lead.fields.Converted__s === true)
+      throw new SkipOrFailError(errorText("kioskLeadConverted", "This lead is already converted."));
+
+    // Match existing Accounts and Contacts using the same rules as Mass Convert / Convert Lead.
+    const textOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+    const company = textOf(lead.fields.Company);
+    const rawEmail = textOf(lead.fields.Email);
+    const email = isMaskText(rawEmail) ? "" : rawEmail;
+    let contactMatches: RecordData[] = [];
+    if (email) {
+      try {
+        const contactsMeta = await service.getModule("Contacts");
+        const emailField = contactsMeta.fields.find(({ apiName }) => apiName === "Email");
+        if (!isClosed(emailField)) {
+          const found = await service.readAll("Contacts", {
+            filters: { field: "Email", comparator: "contains", value: email },
+            fields: ["Email", "Account_Name"],
+          });
+          contactMatches = found.filter((row) => sameText(textOf(row.fields.Email), email));
+        }
+      } catch (error) {
+        if (isAppError(error) && error.code === "permission_denied")
+          throw new SkipOrFailError(
+            errorText("kioskNoConvertRight", "You do not have permission to convert leads."),
+          );
+        throw error;
+      }
+    }
+    if (contactMatches.length > 1)
+      throw failed(
+        errorText(
+          "kioskConvertChoice",
+          "Multiple matching accounts or contacts exist for this lead; convert it directly to choose.",
+        ),
+      );
+    const matchedContact = contactMatches[0];
+    const contactAccount =
+      matchedContact?.fields.Account_Name &&
+      typeof matchedContact.fields.Account_Name === "object" &&
+      "id" in matchedContact.fields.Account_Name
+        ? (matchedContact.fields.Account_Name as ModuleRecordReference)
+        : null;
+
+    let accountId: string | null = contactAccount?.id ?? null;
+    if (!accountId && company) {
+      try {
+        const found = await service.readAll("Accounts", {
+          filters: { field: "Account_Name", comparator: "contains", value: company },
+          fields: ["Account_Name"],
+        });
+        const matchedAccounts = found.filter((row) =>
+          sameText(textOf(row.fields.Account_Name), company),
+        );
+        if (matchedAccounts.length > 1)
+          throw failed(
+            errorText(
+              "kioskConvertChoice",
+              "Multiple matching accounts or contacts exist for this lead; convert it directly to choose.",
+            ),
+          );
+        accountId = matchedAccounts[0]?.id ?? null;
+      } catch (error) {
+        if (isAppError(error) && error.code === "permission_denied")
+          throw new SkipOrFailError(
+            errorText("kioskNoConvertRight", "You do not have permission to convert leads."),
+          );
+        throw error;
+      }
+    }
+
+    let ownerInput: Record<string, FieldValue> = {};
+    if (action.owner) {
+      const owner =
+        action.owner.kind === "ref"
+          ? (await values.refer(action.owner.ref)).value
+          : action.owner.kind === "fixed"
+            ? action.owner.value
+            : null;
+      if (typeof owner === "string" && owner) ownerInput = { Owner: owner };
+    }
+
+    let dealCreate: Record<string, FieldValue> | undefined;
+    if (action.deal) {
+      const dealsMeta = await service.getModule("Deals");
+      about({ module: "Deals", fields: dealsMeta.fields });
+      const dealName = await values.value(
+        action.deal.fields.Deal_Name,
+        await values.definitionOf("Deals", "Deal_Name"),
+      );
+      const closingDate = await values.value(
+        action.deal.fields.Closing_Date,
+        await values.definitionOf("Deals", "Closing_Date"),
+      );
+      const stage = await values.value(
+        action.deal.fields.Stage,
+        await values.definitionOf("Deals", "Stage"),
+      );
+      const allPipelines = pipelinesOf(dealsMeta);
+      let pipelineValue: FieldValue | undefined;
+      if (action.deal.fields.Pipeline) {
+        pipelineValue = await values.value(
+          action.deal.fields.Pipeline,
+          await values.definitionOf("Deals", PIPELINE_FIELD),
+        );
+      } else if (allPipelines.length) {
+        const chosen = allPipelines.find(({ isDefault }) => isDefault) ?? allPipelines[0];
+        if (chosen) pipelineValue = chosen.value;
+      }
+      dealCreate = {
+        ...ownerInput,
+        Deal_Name: dealName,
+        Closing_Date: closingDate,
+        Stage: stage,
+        ...(pipelineValue !== undefined && pipelineValue !== null
+          ? { [PIPELINE_FIELD]: pipelineValue }
+          : {}),
+      };
+    }
+
+    const convertInput: ConvertLeadInput = {
+      ...(accountId
+        ? { account: { reuseId: accountId } }
+        : company
+          ? { account: { create: ownerInput } }
+          : {}),
+      contact: matchedContact ? { reuseId: matchedContact.id } : { create: ownerInput },
+      ...(dealCreate ? { deal: { create: dealCreate } } : {}),
+    };
+    let result: Awaited<ReturnType<NonNullable<typeof service.convertLead>>>;
+    try {
+      result = await service.convertLead(leadId, convertInput);
+    } catch (error) {
+      if (isAppError(error) && error.code === "permission_denied")
+        throw new SkipOrFailError(
+          errorText("kioskNoConvertRight", "You do not have permission to convert leads."),
+        );
+      if (error instanceof ValidationError && error.fieldErrors.Converted__s?.length)
+        throw new SkipOrFailError(
+          errorText("kioskLeadConverted", "This lead is already converted."),
+        );
+      throw error;
+    }
+    const created: Record<string, { module: string; id: string }> = { ...run.state.created };
+    if (result.contactId)
+      created[`${element.id}_contact`] = { module: "Contacts", id: result.contactId };
+    if (result.accountId)
+      created[`${element.id}_account`] = { module: "Accounts", id: result.accountId };
+    if (result.dealId) created[`${element.id}_deal`] = { module: "Deals", id: result.dealId };
+    return { state: "done", created };
+  }
+
   // ---- what the person sees
 
   private async show(ctx: OrgContext, run: Run): Promise<KioskRunView> {
@@ -1152,7 +1623,7 @@ export class KioskRunner {
       case "text":
         return { kind: "text", id: item.id, text: await values.text(item.text) };
       case "input": {
-        const field = inputField(item);
+        const field = await this.inputFieldOf(ctx, item);
         const typed = run.state.inputs[item.id];
         // In a further round the screen is new; outside of loops it keeps what was typed.
         const value =
@@ -1174,7 +1645,14 @@ export class KioskRunner {
           const field = await values.definitionOf(target.module, name);
           fields.push({ field, value: coverValue(field, record.fields[name] ?? null) });
         }
-        return { kind: "details", id: item.id, module: target.module, fields, empty: false };
+        return {
+          kind: "details",
+          id: item.id,
+          module: target.module,
+          recordId: id,
+          fields,
+          empty: false,
+        };
       }
       case "records": {
         const { columns, rows, more } = await this.find(ctx, item, values);

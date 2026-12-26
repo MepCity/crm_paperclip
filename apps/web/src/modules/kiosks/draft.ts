@@ -194,12 +194,14 @@ export const ACTION_KINDS = [
   "create",
   "form",
   "webhook",
+  "function",
+  "convert",
   "open_record",
   "open_link",
 ] as const;
 export type ActionKind = (typeof ACTION_KINDS)[number];
 /** Shown with a reason, not to be chosen. */
-export const LATER_ACTIONS = ["email", "function", "convert"] as const;
+export const LATER_ACTIONS = ["email"] as const;
 
 const ACTIVITIES = { task: "Tasks", meeting: "Events", call: "Calls" } as const;
 export function actionKindOf(action: KioskAction): ActionKind {
@@ -248,6 +250,10 @@ export function newAction(
       return { kind, module: "Leads", fields: [] };
     case "webhook":
       return { kind, method: "POST", url: "", values: [] };
+    case "function":
+      return { kind, functionId: "", arguments: [], wait: false };
+    case "convert":
+      return { kind, target, owner: null, deal: null };
     case "open_record":
       return { kind, target };
     case "open_link":

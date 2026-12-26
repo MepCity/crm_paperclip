@@ -1,6 +1,7 @@
 import type {
   CreateKioskInput,
   KioskDefinition,
+  KioskFunctionInfo,
   KioskHead,
   RecordSource,
 } from "@crm/core/kiosks/model";
@@ -32,6 +33,8 @@ export interface BuilderKit {
   module: KioskModule | null;
   modules: readonly { id: KioskModule; label: string }[];
   users: readonly Named[];
+  /** Allowed functions of the organization; null when the person is not an administrator. */
+  functions: readonly KioskFunctionInfo[] | null;
   /** Empty until the module is loaded; asking for it loads it. */
   fieldsOf: (module: string) => readonly FieldDefinition[];
   load: (module: string) => void;

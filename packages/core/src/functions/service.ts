@@ -16,7 +16,7 @@ import { zonedDay } from "../format";
 import { JobExecutionError, type JobQueue, jobKey } from "../jobs";
 import { memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
-import { FUNCTION_KEEP_DAYS, FUNCTION_RUNS_LISTED } from "./limits";
+import { FUNCTION_KEEP_DAYS, FUNCTION_RUNS_LISTED, type FunctionLimits } from "./limits";
 import {
   type FunctionCategory,
   type FunctionCode,
@@ -31,6 +31,7 @@ import {
   functionCodeSchema,
   functionInputSchema,
   HIDDEN,
+  kioskFunction,
   type RunSource,
   type StoredFunction,
 } from "./model";
@@ -97,6 +98,8 @@ export interface QueuedRun {
   schedule?: { id: string; due: Date };
   automation?: { runId: string; step: number };
   circuitStepId?: string;
+  /** The step of a kiosk run that started this run, so a retry never starts it twice. */
+  kioskStepKey?: string;
   /** The failed run it repeats. */
   retryOf?: string;
 }
@@ -171,6 +174,7 @@ interface Claimed {
   record: { module: string; id: string } | null;
   automation: FinishedRun["automation"];
   circuitStepId: string | null;
+  limits?: Partial<FunctionLimits>;
 }
 
 /** Whether this person may write and run functions: administrators only. */
@@ -232,7 +236,9 @@ export class Functions {
             OR EXISTS (SELECT 1 FROM circuits c WHERE c.organization_id = f.organization_id
               AND ${circuitNames("functionId", sql`f.id`)})
             OR EXISTS (SELECT 1 FROM custom_buttons b
-              WHERE b.organization_id = f.organization_id AND b.function_id = f.id) AS used
+              WHERE b.organization_id = f.organization_id AND b.function_id = f.id)
+            OR EXISTS (SELECT 1 FROM kiosks k WHERE k.organization_id = f.organization_id
+              AND ${kioskNamesFunction(sql`f.id`)}) AS used
           FROM functions f LEFT JOIN LATERAL (
             SELECT created_at, status FROM function_runs
             WHERE organization_id = f.organization_id AND function_id = f.id
@@ -258,6 +264,21 @@ export class Functions {
       rowsOf(
         await tx.execute(sql`SELECT id, name, arguments FROM functions
           WHERE organization_id = ${ctx.orgId} AND category = ${category} ORDER BY lower(name), id`),
+      ).map((row) => ({
+        id: String(row.id),
+        name: String(row.name),
+        arguments: row.arguments as StoredFunction["arguments"],
+      })),
+    );
+  }
+
+  /** Functions of categories that a kiosk action may start. */
+  kioskChoices(ctx: OrgContext): Promise<Pick<StoredFunction, "id" | "name" | "arguments">[]> {
+    return this.managed(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT id, name, arguments FROM functions
+          WHERE organization_id = ${ctx.orgId} AND category IN ('standalone', 'button')
+          ORDER BY lower(name), id`),
       ).map((row) => ({
         id: String(row.id),
         name: String(row.name),
@@ -421,6 +442,8 @@ export class Functions {
           WHERE organization_id = ${orgId} AND config->>'functionId' = ${id}
         UNION ALL SELECT 'circuit', id, name, NULL FROM circuits
           WHERE organization_id = ${orgId} AND ${circuitNames("functionId", sql`${id}::uuid`)}
+        UNION ALL SELECT 'kiosk', id, name, NULL FROM kiosks
+          WHERE organization_id = ${orgId} AND ${kioskNamesFunction(sql`${id}::uuid`)}
         ORDER BY 1, 3`),
     ).map((row) => ({
       kind: row.kind as FunctionUse["kind"],
@@ -445,7 +468,7 @@ export class Functions {
         throw new ConflictError(
           errorText(
             "functionInUse",
-            "A schedule, a workflow rule, a saved action, a circuit or a button runs this function. Remove it there first.",
+            "A schedule, a workflow rule, a saved action, a circuit, a button or a kiosk runs this function. Remove it there first.",
           ),
         );
       // Its calls were made all the same: what the analysis counts stays, without what was in them.
@@ -559,6 +582,57 @@ export class Functions {
     };
   }
 
+  /**
+   * The one way in for a kiosk action: runs a standalone or button function for the person who
+   * runs the kiosk, with this person's rights and limits. With `wait` off, queues the run in the
+   * background; with `wait` on, waits up to `timeoutMs` (10 seconds) and returns its result.
+   * `stepKey` guarantees a repeated request never starts the same step twice.
+   */
+  async runForKiosk(
+    ctx: OrgContext,
+    { functionId, record, values = {}, wait, stepKey, timeoutMs = 10_000 }: KioskFunctionRun,
+  ): Promise<KioskFunctionResult> {
+    const fn = await withOrg(ctx, async (tx) =>
+      functionRow(await this.row(tx, ctx.orgId, functionId)),
+    );
+    if (!kioskFunction(fn.category))
+      throw new NotFoundError(errorText("functionNotFound", "Function not found."));
+    const { values: resolved, wrong } = argumentValues(fn.arguments, values);
+    if (wrong.length)
+      throw new ValidationError(Object.fromEntries(wrong.map((n) => [`values.${n}`, ["type"]])));
+    if (!wait) {
+      await withOrg(ctx, (tx) =>
+        this.enqueue(tx, ctx.orgId, {
+          functionId: fn.id,
+          source: "kiosk",
+          userId: ctx.userId,
+          values: resolved,
+          ...(record ? { record } : {}),
+          ...(stepKey ? { kioskStepKey: stepKey } : {}),
+        }),
+      );
+      return { runId: null, ok: true, reason: null, refusal: null, result: null, queued: true };
+    }
+    const run = await this.runNow(ctx, {
+      fn,
+      version: fn.version,
+      source: "kiosk",
+      given: values,
+      record,
+      ...(stepKey ? { kioskStepKey: stepKey } : {}),
+      limits: { totalMs: timeoutMs },
+    });
+    const refusal = run.message?.startsWith(CRM_ERROR) ? run.message.slice(CRM_ERROR.length) : null;
+    return {
+      runId: run.id,
+      ok: run.status === "done",
+      reason: run.reason,
+      refusal,
+      result: run.result,
+      queued: false,
+    };
+  }
+
   private async runNow(
     ctx: OrgContext,
     {
@@ -567,12 +641,16 @@ export class Functions {
       source,
       given,
       record,
+      kioskStepKey,
+      limits,
     }: {
       fn: StoredFunction;
       version: number | null;
-      source: "test" | "button";
+      source: "test" | "button" | "kiosk";
       given: Readonly<Record<string, unknown>>;
       record?: { module: string; id: string };
+      kioskStepKey?: string;
+      limits?: Partial<FunctionLimits>;
     },
   ): Promise<FunctionRun> {
     const { values, wrong } = argumentValues(fn.arguments, given);
@@ -582,13 +660,26 @@ export class Functions {
       const [row] = await withOrg(ctx, async (tx) =>
         rowsOf(
           await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, category, version,
-              source, status, user_id, arguments, record_module, record_id, created_at, started_at)
+              source, status, user_id, arguments, record_module, record_id, kiosk_step_key,
+              created_at, started_at)
             VALUES (${ctx.orgId}, ${fn.id}, ${fn.category}, ${version}, ${source}, 'running', ${ctx.userId},
               ${JSON.stringify(this.shown(values))}::jsonb, ${record?.module ?? null},
-              ${record?.id ?? null}, ${this.now().toISOString()}, ${this.now().toISOString()})
+              ${record?.id ?? null}, ${kioskStepKey ?? null},
+              ${this.now().toISOString()}, ${this.now().toISOString()})
+            ON CONFLICT (organization_id, kiosk_step_key) WHERE kiosk_step_key IS NOT NULL
+              DO NOTHING
             RETURNING id`),
         ),
       );
+      if (!row && kioskStepKey) {
+        const [existing] = await withOrg(ctx, async (tx) =>
+          rowsOf(
+            await tx.execute(sql`SELECT id FROM function_runs
+              WHERE organization_id = ${ctx.orgId} AND kiosk_step_key = ${kioskStepKey}`),
+          ),
+        );
+        if (existing) return withOrg(ctx, (tx) => this.readRun(tx, ctx.orgId, String(existing.id)));
+      }
       const id = String(row?.id);
       await this.execute(ctx.orgId, {
         id,
@@ -600,6 +691,7 @@ export class Functions {
         record: record ?? null,
         automation: null,
         circuitStepId: null,
+        ...(limits ? { limits } : {}),
       });
       return withOrg(ctx, (tx) => this.readRun(tx, ctx.orgId, id));
     });
@@ -675,14 +767,14 @@ export class Functions {
     const [row] = rowsOf(
       await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, category, source, status,
           user_id, input, arguments, schedule_id, due_at, automation_run_id, automation_step,
-          record_module, record_id, root_id, path, created_at, circuit_step_id, retry_of)
+          record_module, record_id, root_id, path, created_at, circuit_step_id, kiosk_step_key, retry_of)
         VALUES (${orgId}, ${run.functionId}, ${categoryOf(orgId, run.functionId)}, ${run.source}, 'queued', ${run.userId},
           ${JSON.stringify(run.values)}::jsonb, ${JSON.stringify(this.shown(run.values))}::jsonb,
           ${run.schedule?.id ?? null}, ${run.schedule?.due.toISOString() ?? null},
           ${run.automation?.runId ?? null}, ${run.automation?.step ?? null},
           ${run.record?.module ?? null}, ${run.record?.id ?? null}, ${run.chain?.rootId ?? null},
           ${JSON.stringify(run.chain?.path ?? [])}::jsonb, ${this.now().toISOString()},
-          ${run.circuitStepId ?? null}, ${run.retryOf ?? null})
+          ${run.circuitStepId ?? null}, ${run.kioskStepKey ?? null}, ${run.retryOf ?? null})
         ON CONFLICT DO NOTHING RETURNING id`),
     );
     if (!row) return false;
@@ -793,7 +885,7 @@ export class Functions {
   private async person(orgId: string, { userId, source }: Claimed): Promise<OrgContext | null> {
     const ctx = await memberContext(orgId, userId);
     if (!ctx) return null;
-    return source === "button" || (await isFunctionAdmin(ctx)) ? ctx : null;
+    return source === "button" || source === "kiosk" || (await isFunctionAdmin(ctx)) ? ctx : null;
   }
 
   /** Back to where it was before it was claimed. Throws while the database still fails. */
@@ -857,6 +949,7 @@ export class Functions {
           },
           call: gate.call,
           signal,
+          ...(run.limits ? { limits: run.limits } : {}),
         });
       }
     } catch (error) {
@@ -1011,6 +1104,17 @@ export interface ButtonResult {
   result: unknown;
 }
 
+export interface KioskFunctionRun extends ButtonRun {
+  wait: boolean;
+  /** Unique per kiosk run step so a repeated request never runs the function twice. */
+  stepKey?: string;
+  timeoutMs?: number;
+}
+export interface KioskFunctionResult extends Omit<ButtonResult, "runId"> {
+  runId: string | null;
+  queued: boolean;
+}
+
 const SELECT_RUNS = sql`SELECT r.*, f.name AS function_name, s.name AS schedule_name,
     EXISTS (SELECT 1 FROM function_runs again WHERE again.organization_id = r.organization_id
       AND again.retry_of = r.id) AS retried
@@ -1026,6 +1130,12 @@ const namesFunction = (id: SQL) => sql`jsonb_path_exists(branches,
 /** Whether a circuit names something, in what runs or in what is being edited. */
 export const circuitNames = (key: "functionId" | "circuitId", id: SQL) => sql`jsonb_path_exists(
   jsonb_build_array(published, draft), ${`$.**.${key} ? (@ == $id)`}::jsonpath,
+  jsonb_build_object('id', ${id}::text))`;
+
+/** Whether a kiosk names this function in its published version or draft. */
+export const kioskNamesFunction = (id: SQL) => sql`jsonb_path_exists(
+  jsonb_build_array(published, draft),
+  '$.**.action ? (@.kind == "function" && @.functionId == $id)',
   jsonb_build_object('id', ${id}::text))`;
 
 const sameCode = (a: FunctionCode, b: FunctionCode) =>

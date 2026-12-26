@@ -19,6 +19,8 @@ export {
   Functions,
   type FunctionsOptions,
   isFunctionAdmin,
+  type KioskFunctionResult,
+  type KioskFunctionRun,
   type RunsAgain,
   requireFunctionAdmin,
 } from "./service";

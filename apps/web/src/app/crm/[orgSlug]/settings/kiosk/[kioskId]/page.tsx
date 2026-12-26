@@ -1,12 +1,14 @@
 import { listMembers } from "@crm/core";
 import { profileChoices } from "@crm/core/access";
 import { isAppError } from "@crm/core/errors";
+import { isFunctionAdmin } from "@crm/core/functions";
 import { emptyKiosk, kioskModules } from "@crm/core/kiosks/model";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireOwnModule } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { getFunctions } from "@/lib/functions";
 import { getKioskSetup } from "@/lib/kiosks";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -31,13 +33,14 @@ export default async function KioskPage({
   const records = getRecordService(ctx);
   const modules = kioskModules(kiosk.draft ?? kiosk.published ?? emptyKiosk(), kiosk.module);
   for (const module of modules) await requireOwnModule(ctx, module);
-  const [places, members, profiles, fields] = await Promise.all([
+  const [places, members, profiles, fields, functions] = await Promise.all([
     kioskPlaces(ctx, kiosk),
     listMembers(ctx),
     profileChoices(ctx),
     Promise.all(
       modules.map(async (name) => [name, (await records.getModule(name)).fields] as const),
     ),
+    isFunctionAdmin(ctx).then((admin) => (admin ? getFunctions().kioskChoices(ctx) : null)),
   ]);
   return (
     <>
@@ -53,6 +56,7 @@ export default async function KioskPage({
           profiles={profiles
             .filter(({ kind }) => kind !== "administrator")
             .map(({ id, name }) => ({ id, name }))}
+          functions={functions}
         />
       </ApiProvider>
     </>

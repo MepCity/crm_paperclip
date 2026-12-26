@@ -79,15 +79,13 @@ export function FilesInput({
     change((files) => [...files, waiting]);
     try {
       const path = place?.subform ? `${place.subform}.${field.apiName}` : field.apiName;
-      const answer = (await uploadFile(
-        org ?? "",
-        `/crm/v2.2/${encodeURIComponent(place?.module ?? "")}/actions/upload_file?field=${encodeURIComponent(path)}`,
-        file,
-        {
-          signal: control.signal,
-          onProgress: (done) => setProgress((all) => ({ ...all, [waiting.id]: done })),
-        },
-      )) as { data: [RecordFile] };
+      const endpoint = place?.kioskRunId
+        ? `/crm/v2.2/kiosk_runs/${encodeURIComponent(place.kioskRunId)}/files?input=${encodeURIComponent(field.apiName)}`
+        : `/crm/v2.2/${encodeURIComponent(place?.module ?? "")}/actions/upload_file?field=${encodeURIComponent(path)}`;
+      const answer = (await uploadFile(org ?? "", endpoint, file, {
+        signal: control.signal,
+        onProgress: (done) => setProgress((all) => ({ ...all, [waiting.id]: done })),
+      })) as { data: [RecordFile] };
       if (control.signal.aborted) return;
       const [stored] = answer.data;
       rememberContent(queries, stored.id, new Blob([file], { type: stored.type }));

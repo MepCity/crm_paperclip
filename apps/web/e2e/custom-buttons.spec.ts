@@ -96,7 +96,7 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   await page.getByRole("button", { name: "More actions for Rename lead" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await confirm.click();
-  await expect(page.getByText(/a button runs this function/)).toBeVisible();
+  await expect(page.getByText(/a button or a kiosk runs this function/)).toBeVisible();
   await page.goto(`${settings}/kiosk`);
   await page.getByRole("button", { name: /^Delete/ }).click();
   await confirm.click();
@@ -122,3 +122,85 @@ async function openNewLead(page: Page, slug: string) {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/tab\/Leads\/\d+/);
 }
+
+test("kiosk uploads a file, runs a waiting function, and converts a lead", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const settings = `/crm/${org.slug}/settings`;
+  const save = page.getByRole("button", { name: "Save", exact: true });
+
+  // Create a standalone function that returns a deal name from the lead's company.
+  await page.goto(`${settings}/functions`);
+  await page.getByRole("button", { name: "Create Function" }).click();
+  const createFn = page.getByRole("dialog");
+  await createFn.getByLabel("Name", { exact: true }).fill("Deal label");
+  await createFn.getByLabel("Category").selectOption("standalone");
+  await createFn.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Add argument" }).click();
+  await page.getByLabel("Argument name").fill("company");
+  await page.getByLabel("Code of the function").fill('return "Deal: " + company;');
+  await save.click();
+  await expect(page.getByText("Saved as version 2.")).toBeVisible();
+
+  // Build a Leads kiosk with a file input, a waiting function action, a convert action, and open record.
+  await page.goto(`${settings}/kiosk`);
+  await page.getByRole("button", { name: "Get Started" }).click();
+  const createKiosk = page.getByRole("dialog");
+  await createKiosk.getByLabel("Kiosk Name *").fill("Qualify");
+  await createKiosk.getByRole("combobox").selectOption("Leads");
+  await createKiosk.getByRole("button", { name: "Next" }).click();
+
+  const panel = page.getByRole("complementary");
+  await page.getByRole("button", { name: "Add screen" }).click();
+  await panel.getByLabel("+ Add to the screen").selectOption("input");
+  await panel.getByLabel("Type").selectOption("file");
+
+  await page.getByRole("button", { name: "Add action" }).click();
+  await panel.getByLabel("What to do").selectOption("function");
+  await panel.getByLabel(/^Function/).selectOption({ label: "Deal label" });
+  await panel.getByLabel(/^Value of company/).selectOption("ref");
+  await panel.getByLabel("Value of company", { exact: true }).selectOption("current.Company");
+  await panel.getByLabel(/Wait for completion/).check();
+
+  await page.getByRole("button", { name: "Add action" }).click();
+  await panel.getByLabel("What to do").selectOption("convert");
+  await panel.getByLabel("Create a deal").check();
+  await panel.getByLabel("Deal Name *: comes from").selectOption("ref");
+  await panel.getByLabel("Deal Name *", { exact: true }).selectOption("function.action1");
+
+  await page.getByRole("button", { name: "Add action" }).click();
+  await panel.getByLabel("What to do").selectOption("open_record");
+  await panel
+    .getByRole("combobox", { name: "Record", exact: true })
+    .selectOption("created.action2_deal");
+
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+
+  // Place on Leads record page.
+  await page.getByRole("button", { name: /Kiosk Information/ }).click();
+  const places = page.getByRole("region", { name: "Where It Opens" });
+  await places.getByLabel("Title there").fill("Qualify lead");
+  await places.getByRole("button", { name: "Show It There" }).click();
+  await expect(places.getByText("The kiosk is shown there.")).toBeVisible();
+
+  // Function is listed as used by the kiosk and cannot be deleted.
+  await page.goto(`${settings}/functions`);
+  await page.getByRole("button", { name: "More actions for Deal label" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText(/kiosk runs this function/)).toBeVisible();
+
+  // Run the kiosk on a new lead: upload a file, execute the function, and convert into a deal.
+  await openNewLead(page, org.slug);
+  await page.getByRole("button", { name: "Qualify lead" }).click();
+  const dialog = page.getByRole("dialog", { name: "Qualify lead" });
+  await dialog
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "brief.txt", mimeType: "text/plain", buffer: Buffer.from("brief") });
+  await expect(dialog.getByText("brief.txt")).toBeVisible();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await expect(dialog.getByText("Finished.")).toBeVisible();
+  await expect(dialog.getByRole("link")).toBeVisible();
+});

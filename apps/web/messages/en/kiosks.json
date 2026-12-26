@@ -99,7 +99,10 @@
     "records": "List of records"
   },
   "inputLimit": "At most {max} input fields per screen.",
-  "fileNote": "File fields are not available yet: a kiosk has nowhere to keep a file before its record exists.",
+  "inputApiName": "API name: {name}",
+  "bindFileField": "Take from a module field",
+  "boundField": "Module field",
+  "fileLimitHint": "At most {max} files.",
   "label": "Label",
   "type": "Type",
   "types": {
@@ -118,7 +121,7 @@
     "double": "Decimal",
     "percent": "Percent",
     "website": "URL",
-    "file": "File (not available yet)"
+    "file": "File"
   },
   "options": "Options, one per line",
   "tooltip": "Tooltip",
@@ -184,15 +187,20 @@
     "open_record": "Open record",
     "open_link": "Open link",
     "email": "Email notification (not available yet)",
-    "function": "Function (not available yet)",
-    "convert": "Convert (not available yet)"
+    "function": "Function",
+    "convert": "Convert"
   },
   "laterTitle": "Why are some actions not available?",
   "later": {
-    "email": "Email notification: a kiosk cannot send emails yet.",
-    "function": "Function: a kiosk cannot call functions yet.",
-    "convert": "Convert: a conversion asks questions of its own that a kiosk cannot answer yet."
+    "email": "Email notification: a kiosk cannot send emails yet."
   },
+  "functionAdmin": "Only administrators can choose what function a kiosk runs.",
+  "noFunctions": "No standalone or button function exists yet.",
+  "waitForCompletion": "Wait for completion",
+  "functionHint": "When waiting, the function has 10 seconds to finish and its returned value can be used in later steps.",
+  "convertOwner": "Choose owner of created records",
+  "convertDeal": "Create a deal",
+  "convertHint": "Skipped without a failure path when the person may not convert leads or the lead is already converted.",
   "noteTitle": "Note title",
   "noteText": "Note",
   "formHint": "The person fills in the module's short form. The values below are filled in beforehand.",
@@ -226,7 +234,8 @@
     "userEmail": "Email of the person",
     "organization": "Organization name",
     "count": "number of records",
-    "round": "round"
+    "round": "round",
+    "functionResult": "result"
   },
   "places": "Where It Opens",
   "recordPlace": "This kiosk opens from the record page of its module, as a custom button. It is the same button as under Buttons in the module's settings.",
@@ -274,7 +283,11 @@
     "number": "choose a whole number",
     "endless": "leads back without a loop and would never end; use a loop",
     "nesting": "too many loops inside each other",
-    "inputs": "too many input fields on one screen"
+    "inputs": "too many input fields on one screen",
+    "function": "choose a function",
+    "function_gone": "the chosen function was deleted, disabled, or cannot be used here",
+    "function_args": "uses an argument the function no longer has",
+    "leads_only": "only a Leads record can be converted"
   },
   "run": {
     "failed": "The kiosk could not go on. Please try again.",

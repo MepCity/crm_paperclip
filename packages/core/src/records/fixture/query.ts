@@ -22,7 +22,7 @@ import type {
   RollingWindow,
   SortSpec,
 } from "../contract";
-import { isFileField } from "../files";
+import { isFileField, recordFiles } from "../files";
 import { isMultiLookup, linkedRefs, singleLookup } from "../multi-lookup";
 import { storedSearchKeys } from "./discovery";
 import { categoryStoredValues } from "./lead-status";
@@ -690,6 +690,12 @@ export function matches(
     return criteria.comparator === "not_equal" ? !any : any;
   }
   const definition = fields.get(criteria.field);
+  if (definition && isFileField(definition)) {
+    const count = recordFiles(record.fields[criteria.field]).length;
+    return criteria.comparator === "is_empty"
+      ? count === 0
+      : criteria.comparator === "is_not_empty" && count > 0;
+  }
   if (definition && isMultiLookup(definition))
     return matchesLinks(record, criteria, runtime, definition);
   const raw = plainText(fields.get(criteria.field), record.fields[criteria.field]);

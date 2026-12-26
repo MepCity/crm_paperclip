@@ -30,6 +30,8 @@ export interface KioskState {
   inputs: Readonly<Record<string, FieldValue>>;
   lists: Readonly<Record<string, { module: string; ids: readonly string[] }>>;
   created: Readonly<Record<string, { module: string; id: string }>>;
+  /** Return values of function actions that waited for completion. */
+  functions?: Readonly<Record<string, unknown>>;
   loops: readonly {
     id: string;
     round: number;
@@ -74,6 +76,7 @@ export const newState = (start: string | null): KioskState => ({
   inputs: {},
   lists: {},
   created: {},
+  functions: {},
   loops: [],
   rounds: 0,
   log: [],
@@ -181,7 +184,24 @@ export class KioskValues {
     if (kind === "input") {
       const input = this.inputs.get(id);
       if (!input) return typed("text", null);
+      if (input.type === "file" && input.bind) {
+        const bound = await this.definitionOf(input.bind.module, input.bind.field);
+        return {
+          field: inputField(input, ref, () => [bound]),
+          value: state.inputs[id] ?? null,
+        };
+      }
       return { field: inputField(input, ref), value: state.inputs[id] ?? null };
+    }
+    if (kind === "function") {
+      const raw = state.functions?.[id];
+      const value: FieldValue =
+        raw === undefined || raw === null
+          ? null
+          : typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean"
+            ? raw
+            : (JSON.stringify(raw) as FieldValue);
+      return typed("text", value);
     }
     if (kind === "user") {
       if (id === "id") return typed("ownerlookup", ctx.userId);
@@ -257,6 +277,12 @@ export class KioskValues {
     return template.replace(/\$\{([\w.]+)\}/g, (_whole, token: string) => shown.get(token) ?? "");
   }
 
+  /** The raw return value of a waited function, or the resolved value of any other reference. */
+  async rawRefer(ref: string): Promise<unknown> {
+    if (ref.startsWith("function.")) return this.options.state.functions?.[ref.slice(9)] ?? null;
+    return (await this.known(ref)).value;
+  }
+
   /** The value for a field, in the form the field keeps. */
   async value(source: KioskValue, to: FieldDefinition): Promise<FieldValue> {
     if (source.kind === "days") {
@@ -270,6 +296,51 @@ export class KioskValues {
     if (source.kind === "fixed") {
       const fixed = source.value as FieldValue;
       return typeof fixed === "string" ? this.text(fixed, undefined, true) : fixed;
+    }
+    if (source.ref.startsWith("function.")) {
+      const raw = this.options.state.functions?.[source.ref.slice(9)];
+      if (raw === undefined || raw === null) return null;
+      if (to.dataType === "boolean")
+        return typeof raw === "boolean"
+          ? raw
+          : raw === "true"
+            ? true
+            : raw === "false"
+              ? false
+              : (raw as FieldValue);
+      if (to.dataType === "integer" || to.dataType === "double" || to.dataType === "currency") {
+        const number =
+          typeof raw === "number"
+            ? raw
+            : typeof raw === "string" && raw.trim()
+              ? Number(raw)
+              : Number.NaN;
+        if (!Number.isFinite(number)) return raw as FieldValue;
+        return to.dataType === "integer" ? Math.round(number) : number;
+      }
+      if (to.dataType === "bigint")
+        return typeof raw === "string" || typeof raw === "number"
+          ? String(raw)
+          : (raw as FieldValue);
+      if (
+        [
+          "text",
+          "textarea",
+          "email",
+          "phone",
+          "website",
+          "picklist",
+          "ownerlookup",
+          "date",
+          "datetime",
+        ].includes(to.dataType)
+      )
+        return typeof raw === "string"
+          ? raw
+          : typeof raw === "object"
+            ? JSON.stringify(raw)
+            : String(raw);
+      return raw as FieldValue;
     }
     const { field, value } = await this.known(source.ref);
     if (value === null) return null;
@@ -317,7 +388,10 @@ export class KioskValues {
     for (const { field: ref } of criteria.rows) {
       const found = await this.known(ref);
       fields.set(ref, found.field);
-      values[ref] = found.value;
+      values[ref] =
+        ref.startsWith("function.") && found.value !== null && typeof found.value !== "string"
+          ? String(found.value)
+          : found.value;
     }
     const tree = criteriaTree(criteria);
     const { ctx, now } = this.options;

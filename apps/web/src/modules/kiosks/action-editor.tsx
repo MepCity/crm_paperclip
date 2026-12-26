@@ -1,10 +1,13 @@
 "use client";
 
+import type { FunctionArgument } from "@crm/core/functions/model";
 import type { KioskAction, KioskElement, KioskElementOf } from "@crm/core/kiosks/model";
+import { isFileField } from "@crm/core/records";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { ArgumentValue } from "@/modules/functions/value-input";
 import {
   ACTION_KINDS,
   type ActionKind,
@@ -15,7 +18,7 @@ import {
 } from "./draft";
 import { SourceChoice } from "./element-panel";
 import type { BuilderKit } from "./types";
-import { FieldRows, MergeText, ValueEditor } from "./value-editor";
+import { FieldRows, MergeText, ReferenceChoice, ValueEditor } from "./value-editor";
 
 function TagsInput({
   value,
@@ -198,6 +201,257 @@ function ActionFields({
         </>
       );
     }
+    case "function": {
+      const { functions } = kit;
+      if (!functions) return <p className="text-sm text-text-muted">{t("kiosks.functionAdmin")}</p>;
+      const chosen = functions.find(({ id }) => id === action.functionId);
+      const nonFileKit: BuilderKit = {
+        ...kit,
+        references: kit.references.filter((field) => !isFileField(field)),
+      };
+      const sourceOf = (name: string) => action.arguments.find((item) => item.name === name)?.from;
+      const setArg = (
+        name: string,
+        from: Extract<KioskAction, { kind: "function" }>["arguments"][number]["from"] | null,
+      ) =>
+        onChange({
+          ...action,
+          arguments: [
+            ...action.arguments.filter((item) => item.name !== name),
+            ...(from ? [{ name, from }] : []),
+          ],
+        });
+      const renderArg = ({ name, type }: FunctionArgument) => {
+        const from = sourceOf(name);
+        const label = t("functions.action.value", { name });
+        const mode = from?.kind ?? "";
+        return (
+          <div key={name} className="space-y-2 rounded-md border border-border p-3">
+            <Choice
+              label={`${label} (${t(`functions.types.${type}`)})`}
+              value={mode}
+              options={[
+                { id: "", label: t("functions.action.default") },
+                { id: "value", label: t("functions.action.fixed") },
+                { id: "ref", label: t("kiosks.source.ref") },
+                ...(type === "record"
+                  ? [{ id: "record", label: t("functions.action.record") }]
+                  : []),
+              ]}
+              onChange={(next) =>
+                setArg(
+                  name,
+                  next === ""
+                    ? null
+                    : next === "value"
+                      ? { kind: "value", value: null }
+                      : next === "record"
+                        ? { kind: "record", target: kit.sources.find((s) => !s.many)?.ref ?? "" }
+                        : { kind: "ref", ref: "" },
+                )
+              }
+            />
+            {from?.kind === "value" && (
+              <ArgumentValue
+                label={`${label}: ${t("functions.action.fixed")}`}
+                type={type}
+                value={from.value}
+                modules={kit.modules.map(({ id }) => id)}
+                onChange={(value) =>
+                  setArg(name, { kind: "value", value: value as typeof from.value })
+                }
+              />
+            )}
+            {from?.kind === "ref" && (
+              <ReferenceChoice
+                hideLabel
+                label={label}
+                value={from.ref}
+                kit={nonFileKit}
+                onChange={(ref) => setArg(name, { kind: "ref", ref })}
+              />
+            )}
+            {from?.kind === "record" && (
+              <SourceChoice
+                one
+                label={label}
+                value={from.target}
+                kit={kit}
+                onChange={(target) => setArg(name, { kind: "record", target })}
+              />
+            )}
+          </div>
+        );
+      };
+      return (
+        <>
+          <Choice
+            label={t("functions.function")}
+            value={action.functionId}
+            options={[
+              { id: "", label: t("functions.chooseFunction") },
+              ...functions.map(({ id, name }) => ({ id, label: name })),
+              ...(action.functionId && !chosen
+                ? [{ id: action.functionId, label: t("functions.action.gone") }]
+                : []),
+            ]}
+            onChange={(functionId) => onChange({ ...action, functionId, arguments: [] })}
+          />
+          {!functions.length && (
+            <p className="text-sm text-text-muted">{t("kiosks.noFunctions")}</p>
+          )}
+          {chosen?.arguments.map(renderArg)}
+          <label className="flex items-start gap-2 text-md text-text">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={action.wait}
+              onChange={(event) => onChange({ ...action, wait: event.target.checked })}
+            />
+            <span>
+              {t("kiosks.waitForCompletion")}
+              <span className="block text-sm text-text-muted">{t("kiosks.functionHint")}</span>
+            </span>
+          </label>
+        </>
+      );
+    }
+    case "convert": {
+      const deals = kit.fieldsOf("Deals");
+      const dealField = (name: string) => deals.find(({ apiName }) => apiName === name);
+      const nameField = dealField("Deal_Name");
+      const dateField = dealField("Closing_Date");
+      const stageField = dealField("Stage");
+      const pipelineField = dealField("Pipeline");
+      const firstStage = stageField?.picklist?.[0]?.storedValue ?? null;
+      const setDealField = (
+        key: "Deal_Name" | "Closing_Date" | "Stage" | "Pipeline",
+        value: NonNullable<
+          Extract<KioskAction, { kind: "convert" }>["deal"]
+        >["fields"]["Deal_Name"],
+      ) => {
+        if (!action.deal) return;
+        onChange({
+          ...action,
+          deal: {
+            ...action.deal,
+            fields: { ...action.deal.fields, [key]: value },
+          },
+        });
+      };
+      return (
+        <>
+          <SourceChoice
+            one
+            module="Leads"
+            value={action.target}
+            kit={kit}
+            onChange={(target) => onChange({ ...action, target })}
+          />
+          <label className="flex items-center gap-2 text-md text-text">
+            <input
+              type="checkbox"
+              checked={action.owner !== null}
+              onChange={(event) =>
+                onChange({
+                  ...action,
+                  owner: event.target.checked ? { kind: "ref", ref: "user.id" } : null,
+                })
+              }
+            />
+            {t("kiosks.convertOwner")}
+          </label>
+          {action.owner && (
+            <ValueEditor
+              label={t("automation.newOwner")}
+              module=""
+              field={{
+                apiName: "owner",
+                label: t("automation.newOwner"),
+                dataType: "ownerlookup",
+                required: true,
+                readOnly: false,
+                unique: false,
+                massUpdate: false,
+                custom: true,
+                views: { view: true, create: true, edit: true, quickCreate: true },
+              }}
+              value={action.owner}
+              kit={kit}
+              onChange={(owner) => onChange({ ...action, owner })}
+            />
+          )}
+          <label className="flex items-center gap-2 text-md text-text">
+            <input
+              type="checkbox"
+              checked={action.deal !== null}
+              onChange={(event) => {
+                if (event.target.checked) kit.load("Deals");
+                onChange({
+                  ...action,
+                  deal: event.target.checked
+                    ? {
+                        module: "Deals",
+                        fields: {
+                          Deal_Name: { kind: "fixed", value: "" },
+                          Closing_Date: { kind: "days", days: 30 },
+                          Stage: { kind: "fixed", value: firstStage },
+                        },
+                      }
+                    : null,
+                });
+              }}
+            />
+            {t("kiosks.convertDeal")}
+          </label>
+          {action.deal && (
+            <div className="space-y-3 rounded-md border border-border p-3">
+              {nameField && (
+                <ValueEditor
+                  label={`${nameField.label} *`}
+                  module="Deals"
+                  field={{ ...nameField, required: true }}
+                  value={action.deal.fields.Deal_Name}
+                  kit={kit}
+                  onChange={(value) => setDealField("Deal_Name", value)}
+                />
+              )}
+              {dateField && (
+                <ValueEditor
+                  label={`${dateField.label} *`}
+                  module="Deals"
+                  field={{ ...dateField, required: true }}
+                  value={action.deal.fields.Closing_Date}
+                  kit={kit}
+                  onChange={(value) => setDealField("Closing_Date", value)}
+                />
+              )}
+              {stageField && (
+                <ValueEditor
+                  label={`${stageField.label} *`}
+                  module="Deals"
+                  field={{ ...stageField, required: true }}
+                  value={action.deal.fields.Stage}
+                  kit={kit}
+                  onChange={(value) => setDealField("Stage", value)}
+                />
+              )}
+              {pipelineField?.picklist?.length ? (
+                <ValueEditor
+                  label={pipelineField.label}
+                  module="Deals"
+                  field={pipelineField}
+                  value={action.deal.fields.Pipeline ?? { kind: "fixed", value: null }}
+                  kit={kit}
+                  onChange={(value) => setDealField("Pipeline", value)}
+                />
+              ) : null}
+            </div>
+          )}
+          <p className="text-sm text-text-muted">{t("kiosks.convertHint")}</p>
+        </>
+      );
+    }
     case "webhook":
       return (
         <>
@@ -303,9 +557,18 @@ export function ActionEditor({
             const next = event.target.value as ActionKind;
             const module = ACTIVITY_MODULES[next];
             if (module) kit.load(module);
+            if (next === "convert") {
+              kit.load("Deals");
+              kit.load("Contacts");
+              kit.load("Accounts");
+            }
+            const defaultTarget =
+              next === "convert"
+                ? (kit.sources.find(({ many, module: m }) => !many && m === "Leads")?.ref ?? "")
+                : (kit.sources[0]?.ref ?? "");
             onChange({
               ...element,
-              action: newAction(next, kit.sources[0]?.ref ?? "", kit.fieldsOf),
+              action: newAction(next, defaultTarget, kit.fieldsOf),
             });
           }}
         >
