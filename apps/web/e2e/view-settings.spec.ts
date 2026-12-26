@@ -122,6 +122,8 @@ test.describe("Leads list View Settings", () => {
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
     const row = page.locator("tbody [data-part=row]").filter({ hasText: LONG_COMPANY });
     await expect(row).toHaveCount(1);
+    // The streamed document holds the row before the browser shows it.
+    await expect(row).toBeVisible();
     // The name links, so the data columns start at index 1 with Company.
     const companyCell = row.locator("[data-part=column]").nth(1).locator("[data-part=value]");
     const valueCell = row.locator("[data-part=column]").first().locator("[data-part=value]");
@@ -163,6 +165,7 @@ test.describe("Leads list View Settings", () => {
 
     await page.reload();
     await expect(row).toHaveCount(1);
+    await expect(row).toBeVisible();
     await expect(companyCell).toHaveCSS("white-space", "nowrap");
     const afterReload = requireBox(await row.boundingBox(), "row after reload");
     expectEdge(afterReload.height, 36);
