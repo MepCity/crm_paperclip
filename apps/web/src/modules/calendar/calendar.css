@@ -14,6 +14,10 @@
 .calendar-sidebar button {
   color: var(--color-rail-text);
 }
+.calendar-sidebar button[data-hovered] {
+  background: var(--color-rail-surface-raised);
+  opacity: 1;
+}
 .calendar-sidebar button[data-pressed],
 .calendar-sidebar button[aria-pressed="true"] {
   background: var(--color-rail-item-active);

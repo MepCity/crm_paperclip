@@ -84,6 +84,23 @@ function contrast(a: string, b: string): number {
   return high / low;
 }
 
+/** What a colour looks like at this opacity on a ground; a browser mixes the encoded values. */
+function blend(value: string, ground: string, opacity: number): string {
+  const encoded = (one: string) =>
+    linear(one).map((part) => {
+      const kept = Math.min(1, Math.max(0, part));
+      return kept <= 0.0031308 ? kept * 12.92 : 1.055 * kept ** (1 / 2.4) - 0.055;
+    });
+  const under = encoded(ground);
+  return `#${encoded(value)
+    .map((part, index) =>
+      Math.round((part * opacity + (under[index] ?? 0) * (1 - opacity)) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
 const night = rule("html[data-mode]");
 
 /** The colour of a token for a look, with `var()` followed to its end. */
@@ -131,7 +148,10 @@ const TEXTS: readonly (readonly [string, readonly string[]])[] = [
   ["--color-success", ["--color-surface"]],
   ["--color-form-error", ["--color-surface"]],
   ["--color-rail-text", ["--color-rail-surface", "--color-rail-surface-raised"]],
-  ["--color-rail-danger", ["--color-rail-surface"]],
+  [
+    "--color-rail-danger",
+    ["--color-rail-surface", "--color-rail-surface-raised", "--color-rail-item-active"],
+  ],
   ["--color-rail-item-active-text", ["--color-rail-item-active"]],
 ];
 
@@ -207,9 +227,59 @@ describe("contrast", () => {
     expect(
       contrast(colour("--color-rail-text", 0, lite), colour("--color-rail-surface", 0, lite)),
     ).toBeGreaterThanOrEqual(4.5);
-    expect(
-      contrast(colour("--color-rail-danger", 0, lite), colour("--color-rail-surface", 0, lite)),
-    ).toBeGreaterThanOrEqual(4.5);
+    for (const ground of [
+      "--color-rail-surface",
+      "--color-rail-surface-raised",
+      "--color-rail-item-active",
+    ])
+      expect(
+        contrast(colour("--color-rail-danger", 0, lite), colour(ground, 0, lite)),
+        `lite --color-rail-danger on ${ground}`,
+      ).toBeGreaterThanOrEqual(4.5);
+  });
+  test("calendar weekend colours reach 4.5:1 and stay recognisably red in light and dark themes", () => {
+    const isRed = (value: string) => {
+      const [r, g, b] = linear(value);
+      return r > g && r > b && r - Math.max(g, b) >= 0.1;
+    };
+    const lite = rule('html[data-menu="lite"]');
+    const railGrounds = [
+      "--color-rail-surface",
+      "--color-rail-surface-raised",
+      "--color-rail-item-active",
+    ] as const;
+    const pageGrounds = ["--color-surface", "--color-bg", "--color-surface-hover"] as const;
+    for (const side of [0, 1] as const) {
+      const danger = colour("--color-danger", side);
+      expect(isRed(danger), `--color-danger side ${side}: ${danger}`).toBe(true);
+      for (const ground of pageGrounds)
+        expect(
+          contrast(danger, colour(ground, side)),
+          `--color-danger on ${ground} (side ${side})`,
+        ).toBeGreaterThanOrEqual(4.5);
+      for (const [label, layer] of [
+        ["default", new Map<string, string>()],
+        ["lite", lite],
+        ...looks.slice(1),
+      ] as const) {
+        const railDanger = colour("--color-rail-danger", side, layer);
+        expect(isRed(railDanger), `${label} --color-rail-danger side ${side}: ${railDanger}`).toBe(
+          true,
+        );
+        for (const ground of railGrounds)
+          expect(
+            contrast(railDanger, colour(ground, side, layer)),
+            `${label} --color-rail-danger on ${ground} (side ${side})`,
+          ).toBeGreaterThanOrEqual(4.5);
+        // The days of the neighbouring months are drawn at 75%.
+        const ground = colour("--color-rail-surface", side, layer);
+        const faded = blend(railDanger, ground, 0.75);
+        expect(
+          contrast(faded, ground),
+          `${label} faded weekend day (side ${side})`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
   test.each(choicesOf("errorColor").slice(1))(
     "%s errors are readable by day and by night",

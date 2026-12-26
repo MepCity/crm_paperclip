@@ -91,7 +91,7 @@ html[data-mode]
   --color-rail-surface-raised: light-dark(#374d7f, #252d40);
   --color-rail-border: light-dark(#505d81, #3a4560);
   --color-rail-text: light-dark(#c2cbde, #c2cbde);
-  --color-rail-danger: light-dark(#ffa3a3, #ffa3a3);
+  --color-rail-danger: light-dark(#ffb0b0, #ffb0b0);
   --color-rail-icon: light-dark(#7d8aa7, #8b97b1);
   --color-rail-placeholder: light-dark(#7a859b, #8f99ae);
   --color-rail-scrollbar: light-dark(#aaaaaa, #566178);
@@ -315,7 +315,7 @@ html[data-menu="lite"] {
   --color-rail-surface-raised: light-dark(#e6eaf4, #252d40);
   --color-rail-border: light-dark(#ced0e1, #3a4560);
   --color-rail-text: light-dark(#313949, #c2cbde);
-  --color-rail-danger: light-dark(#a81b1b, #ffa3a3);
+  --color-rail-danger: light-dark(#991b1b, #ffb0b0);
   --color-rail-icon: light-dark(#616e88, #8b97b1);
   --color-rail-placeholder: light-dark(#616e88, #8f99ae);
   --color-rail-item-active: light-dark(#dfe4f5, #2b344a);
