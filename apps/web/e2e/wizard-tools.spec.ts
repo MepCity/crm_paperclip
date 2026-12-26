@@ -14,7 +14,7 @@ test("a wizard runs a bound query and a custom button before saving", async ({ p
   await page.goto(`${settings}/queries/new?name=Matching%20leads&apiName=Matching_leads`);
   await page.getByRole("radio", { name: "Query text" }).check();
   await page
-    .getByTestId("query-text")
+    .getByRole("textbox", { name: "Query text" })
     .fill("SELECT Last_Name FROM Leads WHERE Company = {{company}}");
   await save.click();
   await expect(page).toHaveURL(/\/settings\/queries\/[\da-f-]+$/);
@@ -35,11 +35,15 @@ test("a wizard runs a bound query and a custom button before saving", async ({ p
   await page.getByRole("button", { name: "Open screen" }).click();
   await page.getByRole("tab", { name: "Components" }).click();
   await page.getByRole("button", { name: "Query", exact: true }).click();
-  await page.getByLabel("Query", { exact: true }).selectOption({ label: "Matching leads" });
-  await page.getByLabel("Parameter company").selectOption({ label: "Company" });
+  await page
+    .getByRole("combobox", { name: "Query", exact: true })
+    .selectOption({ label: "Matching leads" });
+  await page.getByRole("combobox", { name: /company/ }).selectOption({ label: "Company" });
   await page.getByRole("button", { name: "Custom Button", exact: false }).click();
   await page.getByLabel("Button name").fill("Check");
-  await page.getByLabel("Function to run *").selectOption({ label: "Check form" });
+  await page
+    .getByRole("combobox", { name: /Function to run/ })
+    .selectOption({ label: "Check form" });
   await page.getByRole("button", { name: /Add button/i }).click();
   await page.getByLabel("Button name").fill("Finish");
   await page.getByLabel("Use this button to save the record").check();
