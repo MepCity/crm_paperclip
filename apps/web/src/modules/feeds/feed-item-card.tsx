@@ -45,7 +45,7 @@ export function FeedItemCard(props: FeedItemCardProps) {
   const when = formatDateTime(item.at, format);
   const recordLink = item.record ? (
     <Link
-      className="text-link"
+      className="text-primary"
       href={moduleRecordPath(orgSlug, item.record.module, item.record.id)}
     >
       {item.record.name ?? item.record.id}

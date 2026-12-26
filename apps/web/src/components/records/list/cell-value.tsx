@@ -56,7 +56,7 @@ export function CellValue(props: CellValueProps) {
         <Pictogram
           aria-hidden
           data-part="related-pictogram"
-          className="h-4 w-4 shrink-0 text-muted"
+          className="h-4 w-4 shrink-0 text-text-muted"
         />
         {content}
       </span>
