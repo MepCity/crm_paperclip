@@ -48,7 +48,11 @@ beforeEach(() => {
   permission.mockResolvedValue(undefined);
   mayStore.mockResolvedValue(true);
   ports.mockResolvedValue({
-    reports: { create, update },
+    reports: {
+      create,
+      update,
+      get: async () => ({ ok: true, value: { ...input, id: "existing" } }),
+    },
     organizationAddresses: { add },
   });
   for (const fn of [create, update, add])

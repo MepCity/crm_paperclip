@@ -147,3 +147,14 @@ test("the sort variant marks the trigger with the sort text role, the default do
     "record-control-sort",
   );
 });
+
+test("pressing the chosen option again keeps it and closes the panel", async () => {
+  const user = userEvent.setup();
+  const onSelect = vi.fn();
+  render(<Picker selectedId="apple" onSelect={onSelect} />);
+  const list = await openPanel(user);
+  await user.click(within(list).getByRole("option", { name: "Apple" }));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: /Fruit/ }).textContent).toContain("Apple");
+});

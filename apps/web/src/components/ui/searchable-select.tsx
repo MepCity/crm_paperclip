@@ -96,6 +96,8 @@ export function SearchableSelect<T extends object>({
   /** A plain ListBox does not dismiss its overlay, so the choice closes it here. */
   function choose(keys: Selection) {
     const key = firstKey(keys);
+    // Pressing the chosen option again takes it out of the list's own selection: it stays chosen.
+    if (key == null) return setOpen(false);
     const option = visible.find((item) => optionKey(item) === key);
     if (!option) return;
     onSelect(option);
