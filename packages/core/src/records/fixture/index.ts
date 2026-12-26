@@ -1088,6 +1088,7 @@ export function createFixtureRecordService(
 ): FixtureRecordService {
   const ctx = { ...context };
   const isWebformActor = options?.actor?.kind === "webform";
+  const recordAuthor = options?.actor?.kind === "webform" ? options.actor.createdBy : ctx.userId;
   const webformFormName = options?.actor?.kind === "webform" ? options.actor.formName : undefined;
   const isCadenceActor = options?.actor?.kind === "cadence";
   const cadenceActor = options?.actor?.kind === "cadence" ? options.actor : undefined;
@@ -4074,8 +4075,8 @@ export function createFixtureRecordService(
       ...(bundle.metadata.fields.some((field) => field.apiName === "Owner")
         ? { Owner: normalized.Owner ?? ctx.userId }
         : {}),
-      Created_By: ctx.userId,
-      Modified_By: ctx.userId,
+      Created_By: recordAuthor,
+      Modified_By: recordAuthor,
     });
     const sourceTimes = options?.sourceTimes;
     if (sourceTimes?.createdTime && "Created_Time" in fields)

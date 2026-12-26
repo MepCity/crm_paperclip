@@ -987,6 +987,7 @@ async function ingest(
 
     const actor: ActorRef = {
       kind: "webform",
+      createdBy: form.createdBy,
       formId: form.id,
       versionId: activeVersion.id,
       module: form.module,

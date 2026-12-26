@@ -266,6 +266,7 @@ describe("webforms backend integration", () => {
     // Create record service with webform actor
     const actor = {
       kind: "webform" as const,
+      createdBy: form.createdBy,
       formId: form.id,
       versionId,
       module: "Leads",
@@ -374,6 +375,11 @@ describe("webforms backend integration", () => {
     const records1 = createFixtureRecordService(org1.ctx);
     const recordInOrg1 = await records1.get("Leads", subRecordId);
     expect(recordInOrg1.fields.Last_Name).toBe("TenantTest");
+    // A visitor is nobody here: the record names the maker of the form.
+    expect(recordInOrg1.fields).toMatchObject({
+      Created_By: org1.ctx.userId,
+      Modified_By: org1.ctx.userId,
+    });
 
     // Verify record does NOT exist in org2
     const records2 = createFixtureRecordService(org2.ctx);

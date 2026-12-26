@@ -240,6 +240,7 @@ describe("scoring rules", () => {
     const form = createFixtureRecordService(ctx, {
       actor: {
         kind: "webform",
+        createdBy: ctx.userId,
         formId: "form-1",
         versionId: "v1",
         formName: "Contact us",

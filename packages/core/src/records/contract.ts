@@ -894,6 +894,8 @@ export type RecordServiceFactory = (ctx: OrgContext) => RecordService;
 
 export interface WebformActorRef {
   readonly kind: "webform";
+  /** Who made the form: a visitor is nobody here, so the record names this person as its creator. */
+  readonly createdBy: string;
   readonly formId: string;
   readonly versionId: string;
   readonly module?: string;
