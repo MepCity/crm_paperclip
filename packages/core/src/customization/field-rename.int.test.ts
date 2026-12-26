@@ -1,16 +1,19 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: CRM formula references in test definitions
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { addressPartNames } from "../records/address-fields";
 import { createFixtureRecordService } from "../records/fixture";
+import { recordFieldChanges } from "../records/fixture/field-changes";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { withOrg } from "../tenancy";
 import { createTestOrganization } from "../testing";
 import { CustomizationService } from "./service";
-import { addTestFields, fieldBase } from "./test-fields";
+import { addTestFields, fieldBase, type NewField, retireTestField } from "./test-fields";
 
 let db: Database;
 beforeAll(async () => {
@@ -165,4 +168,136 @@ it("rolls back refusals and restores the renamed field, values and audit after a
   expect(
     (await createFixtureRecordService(other).get("Leads", foreignRow.id)).fields,
   ).toHaveProperty("Reference_Code", input.Reference_Code);
+});
+
+it("reopens all renamed address keys, history, view and formula from durable state", async () => {
+  const { ctx } = await createTestOrganization();
+  const records = createFixtureRecordService(ctx);
+  const port = fixtureCustomizationPort();
+  const service = new CustomizationService(ctx, port, true);
+  const address: NewField = {
+    ...fieldBase,
+    apiName: "Site",
+    label: "Site address",
+    dataType: "address",
+    massUpdate: false,
+    views: { ...fieldBase.views, quickCreate: false },
+  };
+  await addTestFields(ctx, "Leads", [
+    address,
+    { ...address, apiName: "Archive" },
+    {
+      ...fieldBase,
+      apiName: "Place",
+      label: "Place",
+      dataType: "text",
+      readOnly: true,
+      massUpdate: false,
+      formula: { expression: "${Site_City}", blank: "empty" },
+    },
+  ]);
+  const row = await records.create("Leads", {
+    Last_Name: "Example",
+    Company: "Example",
+    Site_City: "Old City",
+    Site_Street_Address: "Market Street",
+    Archive_City: "Archive City",
+  });
+  await records.update("Leads", row.id, { Site_City: "New City" });
+  const view = await records.createView("Leads", {
+    name: "By site city",
+    columns: ["Site_City", "Site_Street_Address"],
+    criteria: { field: "Site_City", comparator: "equal", value: "New City" },
+    sort: { field: "Site_City", order: "asc" },
+    sharing: { access: "only_me", userIds: [], roleIds: [] },
+  });
+  const initial = await records.getModuleProjection("Leads");
+  const retiredId = initial.fields.find(({ apiName }) => apiName === "Archive")?.id ?? "";
+  await retireTestField(ctx, "Leads", "Archive");
+  const { revision, fields } = await records.getModuleProjection("Leads");
+  const fieldId = fields.find(({ apiName }) => apiName === "Site")?.id ?? "";
+  const rename = (apiName: string) =>
+    service.execute(
+      "Leads",
+      { expectedRevision: revision, command: { type: "field.rename", fieldId, apiName } },
+      ["field.rename"],
+    );
+  await expect(rename("archive_city")).rejects.toMatchObject({ messageKey: "fieldNameTaken" });
+
+  // A policy on a part still protects its data, even though the command names the parent.
+  await withOrg(ctx, (tx) =>
+    tx.execute(sql`INSERT INTO access_field_permissions
+    (organization_id, profile_id, module, field_api_name, access)
+    SELECT organization_id, id, 'Leads', 'Site_City', 'hidden' FROM access_profiles
+    WHERE organization_id = ${ctx.orgId} AND kind = 'standard'`),
+  );
+  await expect(rename("Depot")).rejects.toMatchObject({ messageKey: "fieldRenamePolicy" });
+  await withOrg(ctx, (tx) =>
+    tx.execute(sql`DELETE FROM access_field_permissions
+    WHERE organization_id = ${ctx.orgId} AND module = 'Leads' AND field_api_name = 'Site_City'`),
+  );
+
+  // Report bindings are refused, including when only a single part is named.
+  const report = await withOrg(
+    ctx,
+    async (tx) =>
+      (
+        await tx.execute(sql`INSERT INTO report_definitions
+    (organization_id, name, description, module, columns, idempotency_key, created_by, updated_by)
+    VALUES (${ctx.orgId}, 'Site report', '', 'Leads', '["Site_Street_Address"]',
+      'address-rename', ${ctx.userId}, ${ctx.userId})
+    RETURNING id`)
+      ).rows[0],
+  );
+  await expect(rename("Depot")).rejects.toMatchObject({
+    messageKey: "fieldRenameInUse",
+    messageValues: { uses: "Site report" },
+  });
+  await withOrg(ctx, (tx) =>
+    tx.execute(sql`UPDATE report_definitions SET columns = '["Last_Name"]'
+    WHERE organization_id = ${ctx.orgId} AND id = ${report?.id}`),
+  );
+
+  const saved = await rename("Depot");
+  forgetRecordStoresForTests();
+  const restarted = createFixtureRecordService(ctx);
+  const metadata = await restarted.getModuleProjection("Leads");
+  expect(metadata.revision).toBe(saved.revision);
+  expect(metadata.fields.find(({ id }) => id === fieldId)?.apiName).toBe("Depot");
+  expect(
+    metadata.fields
+      .filter((field) => field.addressPart?.parent === "Depot")
+      .map(({ apiName }) => apiName),
+  ).toEqual(addressPartNames("Depot"));
+  const stored = (await restarted.get("Leads", row.id)).fields;
+  expect(stored).toMatchObject({
+    Depot_City: "New City",
+    Depot_Street_Address: "Market Street",
+    Place: "New City",
+  });
+  expect(stored).not.toHaveProperty("Site_City");
+  expect(stored).not.toHaveProperty("Archive_City");
+  expect(await restarted.getView("Leads", view.id)).toMatchObject({
+    columns: ["Depot_City", "Depot_Street_Address"],
+    criteria: { field: "Depot_City", comparator: "equal", value: "New City" },
+    sort: { field: "Depot_City", order: "asc" },
+  });
+  expect(
+    (await restarted.list("Leads", { viewId: view.id, page: 1, perPage: 10 })).records.map(
+      ({ id }) => id,
+    ),
+  ).toEqual([row.id]);
+  expect(
+    (await recordFieldChanges(ctx, "Leads", "Depot_City")).get(row.id)?.changes,
+  ).toContainEqual(expect.objectContaining({ old: "Old City", new: "New City" }));
+  expect((await recordFieldChanges(ctx, "Leads", "Site_City")).get(row.id)?.changes).toEqual([]);
+  await service.execute(
+    "Leads",
+    {
+      expectedRevision: metadata.revision,
+      command: { type: "field.restore", fieldId: retiredId },
+    },
+    ["field.restore"],
+  );
+  expect((await restarted.get("Leads", row.id)).fields.Archive_City).toBe("Archive City");
 });

@@ -5,16 +5,17 @@ import type { CustomizationSnapshot, FieldProperties } from "./types";
 
 export interface FieldRename {
   module: string;
-  fieldId: string;
-  from: string;
+  /** The parent and any derived fields, by their stable identities. */
+  fieldIds: ReadonlySet<string>;
+  /** New API name by old API name. */
+  names: ReadonlyMap<string, string>;
   hiddenModules?: readonly string[];
-  to: string;
 }
 
 export const nameAfter =
-  ({ from, to }: FieldRename) =>
+  ({ names }: FieldRename) =>
   (name: string) =>
-    name === from ? to : name;
+    names.get(name) ?? name;
 
 /** Layouts, business cards, validation/layout rules and dependencies already use stable IDs. */
 export function renamedDefinition(
@@ -22,14 +23,15 @@ export function renamedDefinition(
   owner: string,
   rename: FieldRename,
 ): CustomizationSnapshot {
-  const { module, fieldId, from, to } = rename;
+  const { module, names, fieldIds } = rename;
+  const prefix = `${module}.`;
   const name = nameAfter(rename);
   const rewrite = <T extends Partial<FieldProperties>>(properties: T): T => {
     let next = properties;
     const { formula, rollup } = properties;
     if (owner === module && formula) {
       const expression = renameFormulaFields(formula.expression, (ref) =>
-        ref === `${module}.${from}` ? `${module}.${to}` : name(ref),
+        ref.startsWith(prefix) ? prefix + name(ref.slice(prefix.length)) : name(ref),
       );
       if (expression !== formula.expression)
         next = { ...next, formula: { ...formula, expression } };
@@ -37,9 +39,10 @@ export function renamedDefinition(
     if (rollup?.module === module) {
       const { field, aggregate, criteria, subform } = rollup;
       if (
-        field === from ||
+        names.has(field) ||
         (!subform &&
-          (aggregate === from || criteriaRows(criteria ?? null).some((row) => row.field === from)))
+          ((aggregate !== undefined && names.has(aggregate)) ||
+            criteriaRows(criteria ?? null).some((row) => names.has(row.field))))
       )
         next = {
           ...next,
@@ -55,7 +58,9 @@ export function renamedDefinition(
   };
   const fields = snapshot.fields.map((field) => {
     const next = rewrite(field);
-    return owner === module && field.id === fieldId ? { ...next, apiName: to } : next;
+    const apiName =
+      owner === module && fieldIds.has(field.id) ? name(field.apiName) : field.apiName;
+    return apiName === field.apiName ? next : { ...next, apiName };
   });
   const patches = Object.entries(snapshot.fieldPatches).map(
     ([id, properties]) => [id, rewrite(properties)] as const,
@@ -67,7 +72,8 @@ export function renamedDefinition(
       if (
         !Object.entries(pairs).some(
           ([key, value]) =>
-            (target === module && key === from) || (module === "Leads" && value === from),
+            (target === module && names.has(key)) ||
+            (module === "Leads" && value !== null && names.has(value)),
         )
       )
         continue;

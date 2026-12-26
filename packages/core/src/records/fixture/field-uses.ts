@@ -331,7 +331,7 @@ type StoredReport = Omit<Parameters<typeof reportFieldNames>[0], "columns"> & {
 async function tableUses(
   read: (statement: SQL) => Promise<Record<string, unknown>[]>,
   orgId: string,
-  target: string,
+  target: { module: string; names: ReadonlySet<string> },
   mentions: Mentions,
   { readyReports, values }: FieldUsesOptions,
   rename = false,
@@ -349,7 +349,7 @@ async function tableUses(
     if (rename && kind === "splitView") continue;
     const found =
       rename && kind === "pendingImport"
-        ? module === target.split(".")[0]
+        ? module === target.module
         : kind === "kiosk"
           ? (definition as (KioskDefinition | null)[]).some(
               (version) => version && mentions(version, module, kioskSources(version, module)),
@@ -359,8 +359,8 @@ async function tableUses(
               mentions(definition, module, linkSources(orgId, module)) ||
               (!values &&
                 !rename &&
-                JSON.stringify(definition).includes(
-                  `${linkSource(...(target.split(".") as [string, string]))}.`,
+                [...target.names].some((field) =>
+                  JSON.stringify(definition).includes(`${linkSource(target.module, field)}.`),
                 ))
             : mentions(definition, module);
     if (!found) continue;
@@ -385,16 +385,18 @@ async function tableUses(
         uses.push({ kind: "report", name: report.name, owners: reportModules(report) });
       continue;
     }
-    const found = new Set(
-      reportFieldNames(report).map(({ module, field }) => `${module}.${field}`),
-    );
     // The chart names fields the way the report does, so it is read as one more list of columns.
     const inChart = [...namedFields(chartOf.get(report.id), "-")].map((name) =>
       name.replace(/^-\./, ""),
     );
-    for (const { module, field } of reportFieldNames({ ...report, columns: inChart }))
-      found.add(`${module}.${field}`);
-    if (found.has(target) || (rename && mentions(chartOf.get(report.id), report.module)))
+    const references = [
+      ...reportFieldNames(report),
+      ...reportFieldNames({ ...report, columns: inChart }),
+    ];
+    if (
+      references.some(({ module, field }) => module === target.module && target.names.has(field)) ||
+      (rename && mentions(chartOf.get(report.id), report.module))
+    )
       uses.push({ kind: "report", name: report.name, owners: reportModules(report) });
   }
   if (rename) {
@@ -438,7 +440,7 @@ export async function fieldUses(
   const own = await port.readEffective(ctx.orgId, module);
   const field = own.fields.find(({ id }) => id === fieldId);
   if (!field) return [];
-  const target = `${module}.${field.apiName}`;
+  const target = { module, names: new Set([field.apiName]) };
   const others = port
     .customizedModules(ctx.orgId)
     .filter((name) => name !== module && port.organizationHas(ctx.orgId, name))
@@ -528,16 +530,18 @@ export async function fieldUses(
 
 /** A conservative check of structured bindings in definitions we do not publish with records. */
 function renameMentions(rename: FieldRename): Mentions {
-  const { module, fieldId, from } = rename;
+  const { module, fieldIds, names } = rename;
+  const links = new Set([...names.keys()].map((name) => linkSource(module, name)));
+  const refersToField = (field: string) => names.has(field) || fieldIds.has(field);
   const matches = (value: string, own: string | null, sources?: NamedFieldsOptions["sources"]) => {
     const dot = value.lastIndexOf(".");
-    if (dot < 0) return (own === module || own === null) && (value === from || value === fieldId);
+    if (dot < 0) return (own === module || own === null) && refersToField(value);
     const prefix = value.slice(0, dot);
-    if (prefix === linkSource(module, from)) return true;
+    if (links.has(prefix)) return true;
     const target = sources?.get(prefix) ?? prefix;
     const field = value.slice(dot + 1);
     return (
-      (field === fieldId || field === from) &&
+      refersToField(field) &&
       (target === module ||
         (!sources?.has(prefix) && (prefix.includes(">") || prefix.includes("<"))))
     );
@@ -596,23 +600,33 @@ export async function renameStoredBindings(
     const { sql: query, params } = dialect.sqlToQuery(statement);
     return (await tx.query(query, params)).rows;
   };
-  const { module, from, to, hiddenModules } = rename;
-  const uses = await tableUses(read, orgId, `${module}.${from}`, renameMentions(rename), {}, true);
+  const { module, names, fieldIds, hiddenModules } = rename;
+  const uses = await tableUses(
+    read,
+    orgId,
+    { module, names: new Set([...names.keys(), ...fieldIds]) },
+    renameMentions(rename),
+    {},
+    true,
+  );
 
   // Existing readers can hold snapshots keyed by the old name. Moving these policies underneath
   // such a reader would expose values when it next sees the updated record state.
-  const policies = await read(sql`
+  const { rows: policies } = await tx.query<{ policy: string }>(
+    `
     SELECT 'permissions' AS policy FROM access_field_permissions
-      WHERE organization_id = ${orgId} AND module = ${module} AND field_api_name IN (${from}, ${to})
+      WHERE organization_id = $1 AND module = $2 AND field_api_name = ANY($3::text[])
     UNION SELECT 'masking' FROM field_masking
-      WHERE organization_id = ${orgId} AND ((fields -> ${module}::text) ?| ARRAY[${from}, ${to}])
+      WHERE organization_id = $1 AND ((fields -> $2::text) ?| $3::text[])
     UNION SELECT 'compliance' FROM compliance_settings
-      WHERE organization_id = ${orgId} AND ((fields -> ${module}::text) ?| ARRAY[${from}, ${to}])
+      WHERE organization_id = $1 AND ((fields -> $2::text) ?| $3::text[])
     UNION SELECT 'team' FROM team_modules
-      WHERE organization_id = ${orgId} AND module = ${module}
+      WHERE organization_id = $1 AND module = $2
         AND EXISTS (SELECT 1 FROM jsonb_each(profiles) AS profile
-          WHERE (profile.value -> 'fields') ?| ARRAY[${from}, ${to}])
-  `);
+          WHERE (profile.value -> 'fields') ?| $3::text[])
+  `,
+    [orgId, module, [...names.keys(), ...names.values()]],
+  );
   const blockers = uses
     .filter(({ name }) => name)
     .map(({ kind, name, owners }) =>
@@ -654,11 +668,11 @@ export async function renameStoredBindings(
   );
   for (const split of splits.rows) {
     if (
-      split.field !== from &&
+      !(split.field !== null && names.has(split.field)) &&
       !split.parts.some(
         ({ columns, criteria }) =>
-          columns.includes(from) ||
-          criteriaRows(criteria ?? null).some(({ field }) => field === from),
+          columns?.some((column) => names.has(column)) ||
+          criteriaRows(criteria ?? null).some(({ field }) => names.has(field)),
       )
     )
       continue;
@@ -679,11 +693,12 @@ export async function renameStoredBindings(
 async function renameTranslations(
   tx: OrgTransaction,
   orgId: string,
-  { module, from, to }: FieldRename,
+  { module, names }: FieldRename,
 ) {
   const renameKey = (key: string) => {
     const [kind, owner, field, ...parts] = keyParts(key);
-    return owner === module && field === from && (kind === "Fields" || kind === "PicklistValues")
+    const to = field === undefined ? undefined : names.get(field);
+    return owner === module && to !== undefined && (kind === "Fields" || kind === "PicklistValues")
       ? nameKey(kind, owner, to, ...parts)
       : key;
   };

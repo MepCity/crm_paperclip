@@ -1,6 +1,8 @@
 import type { ApiUsage } from "@crm/core/api-usage";
 import type { Connection } from "@crm/core/connections/model";
 import type { StoredQuery } from "@crm/core/queries/model";
+import type { FieldDefinition } from "@crm/core/records";
+import { ADDRESS_PART_ORDER, addressPartName } from "@crm/core/records";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
@@ -342,7 +344,13 @@ const nameField = {
   views: { view: true, create: true, edit: true, quickCreate: false },
 } as const;
 
-const showNames = (language: "en" | "tr" = "en") =>
+const showNames = (
+  language: "en" | "tr" = "en",
+  fields: readonly (FieldDefinition & { id: string })[] = [
+    nameField,
+    { ...nameField, apiName: "Last_Name", id: "field:Last_Name", custom: false, unique: false },
+  ],
+) =>
   show(
     <ApiScreen
       orgSlug="example"
@@ -355,10 +363,7 @@ const showNames = (language: "en" | "tr" = "en") =>
       users={[]}
       modules={["Leads"]}
       module="Leads"
-      fields={[
-        nameField,
-        { ...nameField, apiName: "Last_Name", id: "field:Last_Name", custom: false, unique: false },
-      ]}
+      fields={fields}
       fieldRevision="v1:3"
       calls={[]}
     />,
@@ -429,4 +434,41 @@ it("searches localized field types and supports keyboard save, retry and cancel"
   expect(within(cell).queryByRole("textbox")).toBeNull();
   expect(document.activeElement).toBe(within(cell).getByRole("button", { name: /düzenle/ }));
   expect(renameApiField).toHaveBeenCalledTimes(1);
+});
+
+it("shows all address parts with copy controls and renames them through the parent pencil", async () => {
+  const user = userEvent.setup();
+  renameApiField.mockResolvedValue({ ok: true, value: { revision: "v1:4" } });
+  const parent = {
+    ...nameField,
+    id: "site",
+    apiName: "Site",
+    label: "Site address",
+    dataType: "address",
+    unique: false,
+    readOnly: true,
+    massUpdate: false,
+  } as const;
+  const parts = ADDRESS_PART_ORDER.map((suffix) => ({
+    ...nameField,
+    id: `${parent.id}:${suffix}`,
+    apiName: addressPartName(parent.apiName, suffix),
+    label: suffix,
+    addressPart: { parent: parent.apiName, suffix },
+  }));
+  showNames("en", [parent, ...parts]);
+  expect(screen.getAllByRole("button", { name: /^Edit / })).toHaveLength(1);
+  for (const { apiName } of parts)
+    expect(screen.getByRole("button", { name: `Copy ${apiName}` })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Edit Site" }));
+  await user.keyboard("Depot{Enter}");
+  expect(renameApiField).toHaveBeenCalledWith("example", "Leads", "v1:3", "site", "Depot");
+  expect(await screen.findByRole("button", { name: "Edit Depot" })).toBeTruthy();
+  for (const suffix of ADDRESS_PART_ORDER) {
+    expect(
+      screen.getByRole("button", { name: `Copy ${addressPartName("Depot", suffix)}` }),
+    ).toBeTruthy();
+    expect(screen.queryByText(addressPartName("Site", suffix))).toBeNull();
+  }
+  expect(screen.getAllByRole("button", { name: /^Edit / })).toHaveLength(1);
 });

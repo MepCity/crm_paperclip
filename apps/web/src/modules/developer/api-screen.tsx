@@ -5,7 +5,13 @@ import { CONNECTION_LIMITS } from "@crm/core/connections/model";
 import { formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
 import { QUERY_LIMITS } from "@crm/core/queries/model";
-import { type FieldDefinition, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "@crm/core/records";
+import {
+  addressPartName,
+  type FieldDefinition,
+  isAddress,
+  MAX_SELECTED_RECORDS,
+  RECORD_PAGE_SIZES,
+} from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { VARIABLE_LIMITS } from "@crm/core/variables/model";
 import { Check } from "lucide-react";
@@ -620,7 +626,7 @@ function Names({
                     <ApiNameCell
                       name={name}
                       rename={
-                        field.custom && id && revision
+                        field.custom && !field.addressPart && id && revision
                           ? async (apiName) => {
                               const result = await renameApiField(
                                 orgSlug,
@@ -630,10 +636,20 @@ function Names({
                                 apiName,
                               );
                               if (result.ok) {
+                                const names = { ...local?.names, [id]: apiName };
+                                if (isAddress(field)) {
+                                  for (const part of fields) {
+                                    if (part.id && part.addressPart?.parent === field.apiName)
+                                      names[part.id] = addressPartName(
+                                        apiName,
+                                        part.addressPart.suffix,
+                                      );
+                                  }
+                                }
                                 setSaved({
                                   base: revision,
                                   revision: result.value.revision,
-                                  names: { ...local?.names, [id]: apiName },
+                                  names,
                                 });
                                 if (!fits(apiName, label, shownType)) searchInput.current?.focus();
                                 router.refresh();

@@ -10,15 +10,21 @@ import type { FixtureStore } from "./store";
 
 /** Build the next state before publishing any collection, including in plain memory. */
 export function renameStoredField(store: FixtureStore, rename: FieldRename): void {
-  const { module, from, to } = rename;
+  const { module, names } = rename;
   const name = nameAfter(rename);
+  const destinations = new Set(names.values());
+  const usesName = (fields: Readonly<Record<string, unknown>>) =>
+    Object.keys(fields).some((field) => names.has(field));
   const rekey = <T>(fields: Readonly<Record<string, T>>) => {
-    if (Object.hasOwn(fields, to))
-      throw refusal("apiName", "Stored values already use this name.", "fieldRenameStoredValues");
-    const value = fields[from];
-    if (value === undefined) return fields;
-    const { [from]: ignored, ...rest } = fields;
-    return { ...rest, [to]: value };
+    let changed = false;
+    const entries = Object.entries(fields).map(([field, value]) => {
+      if (destinations.has(field))
+        throw refusal("apiName", "Stored values already use this name.", "fieldRenameStoredValues");
+      const newName = name(field);
+      changed ||= newName !== field;
+      return [newName, value] as const;
+    });
+    return changed ? Object.fromEntries(entries) : fields;
   };
   const row = (record: RecordData): RecordData => {
     const fields = rekey(record.fields);
@@ -35,7 +41,7 @@ export function renameStoredField(store: FixtureStore, rename: FieldRename): voi
     return filters ? { relatedModules: filters } : {};
   };
   const rows = <T extends { rows: readonly { field: string }[] }>(criteria: T | null): T | null =>
-    criteria?.rows.some(({ field }) => field === from)
+    criteria?.rows.some(({ field }) => names.has(field))
       ? { ...criteria, rows: criteria.rows.map((leaf) => ({ ...leaf, field: name(leaf.field) })) }
       : criteria;
   const rules = <T extends { criteria: Parameters<typeof rows>[0] }>(rule: T): T => {
@@ -86,15 +92,14 @@ export function renameStoredField(store: FixtureStore, rename: FieldRename): voi
       entry.writes.some(
         (write) =>
           write.module === module &&
-          (Object.hasOwn(write.record.fields, from) ||
-            Object.hasOwn(write.previous?.fields ?? {}, from) ||
+          (usesName(write.record.fields) ||
+            usesName(write.previous?.fields ?? {}) ||
             write.transition?.actions.some(
               (item) => JSON.stringify(item) !== JSON.stringify(action(item)),
             )),
       ) ||
       [...entry.deletions, ...(entry.restored ?? [])].some(
-        (move) =>
-          move.module === module && move.records?.some(({ fields }) => Object.hasOwn(fields, from)),
+        (move) => move.module === module && move.records?.some(({ fields }) => usesName(fields)),
       )
     )
       throw refusal("apiName", "Record automation is still running.", "fieldRenamePending");
@@ -116,11 +121,11 @@ export function renameStoredField(store: FixtureStore, rename: FieldRename): voi
   }
   const history = new Map(store.history);
   for (const [id, event] of history)
-    if (event.subject.module === module && event.changes.some(({ apiName }) => apiName === from))
+    if (event.subject.module === module && event.changes.some(({ apiName }) => names.has(apiName)))
       history.set(id, {
         ...event,
         changes: event.changes.map((change) =>
-          change.apiName === from ? { ...change, apiName: to } : change,
+          names.has(change.apiName) ? { ...change, apiName: name(change.apiName) } : change,
         ),
       });
   const views = new Map(store.views);
@@ -137,7 +142,7 @@ export function renameStoredField(store: FixtureStore, rename: FieldRename): voi
       view.relatedModules?.some(
         ({ module: relation, criteria }) =>
           relatedFilterRelations[relation].module === module &&
-          criteria.some(({ field }) => field === from),
+          criteria.some(({ field }) => names.has(field)),
       )
     )
       views.set(id, { ...view, ...related(view) });
@@ -212,7 +217,7 @@ export function renameStoredField(store: FixtureStore, rename: FieldRename): voi
     if (rule.kind === "guided") {
       if (
         rule.questions.some(({ inputs }) =>
-          inputs.some((input) => input.module === module && input.field === from),
+          inputs.some((input) => input.module === module && names.has(input.field)),
         )
       )
         cpq.set(id, {

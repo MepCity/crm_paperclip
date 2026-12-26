@@ -1,18 +1,36 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: formula field tokens are source text
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
+import {
+  ADDRESS_PART_ORDER,
+  addressPartName,
+  addressPartNames,
+  MAX_ADDRESS_API_NAME,
+} from "../records/address-fields";
 import type { Criteria, RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { recordFieldChanges } from "../records/fixture/field-changes";
-import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
+import {
+  fixtureCustomizationPort,
+  fixtureMetadataBaselines,
+} from "../records/fixture/metadata-projection";
+import { loadedStore } from "../records/fixture/open-store";
 import type { OrgContext } from "../tenancy/types";
 import type { CustomizationCommand } from "./commands";
+import { InMemorySchemaCoordinator } from "./coordinator";
+import { InMemoryCustomizationAdapter } from "./memory";
 import { CustomizationService } from "./service";
-import { addTestFields, everyField, fieldBase, retireTestField } from "./test-fields";
+import {
+  addTestFields,
+  everyField,
+  fieldBase,
+  type NewField,
+  retireTestField,
+} from "./test-fields";
 
 const measure = { ...fieldBase, apiName: "Measure", label: "Measure", dataType: "double" } as const;
 
-function setup() {
+function setup(schema?: InMemorySchemaCoordinator) {
   const ctx: OrgContext = {
     orgId: randomUUID(),
     orgName: "Example",
@@ -20,8 +38,8 @@ function setup() {
     userId: "owner",
     role: "admin",
   };
-  const records = createFixtureRecordService(ctx);
-  const port = fixtureCustomizationPort();
+  const records = createFixtureRecordService(ctx, schema ? { schema } : undefined);
+  const port = schema?.metadata ?? fixtureCustomizationPort();
   const run = async (module: string, command: CustomizationCommand, actor = ctx) => {
     const { revision: expectedRevision } = await records.getModuleProjection(module);
     return new CustomizationService(actor, port, true).execute(
@@ -188,4 +206,198 @@ it("keeps auto numbers in sequence and refuses protected, retired, invalid and u
   const second = await records.create("Leads", input);
   expect((await records.get("Leads", first.id)).fields.Serial_Number).toBe(first.fields.Number);
   expect(second.fields.Serial_Number).toBe("K-8/26");
+});
+
+const site: NewField = {
+  ...fieldBase,
+  apiName: "Site",
+  label: "Site address",
+  dataType: "address",
+  massUpdate: false,
+  views: { ...fieldBase.views, quickCreate: false },
+};
+
+it("moves all address parts and their references together, including in the recycle bin", async () => {
+  const { ctx, records, run, fieldId, port } = setup();
+  await addTestFields(ctx, "Leads", [
+    site,
+    {
+      ...fieldBase,
+      apiName: "Position_Sum",
+      label: "Position sum",
+      dataType: "double",
+      readOnly: true,
+      massUpdate: false,
+      formula: {
+        expression: "${Leads.Site_Coordinates_Latitude} + ${Site_Coordinates_Longitude}",
+        blank: "empty",
+      },
+    },
+  ]);
+  const parts = {
+    Country_Region: "United States",
+    Flat_House_No_Building_Apartment_Name: "Unit 5",
+    Street_Address: "Market Street",
+    City: "Old City",
+    State_Province: "Florida (United States)",
+    Zip_Postal_Code: "12345",
+    Coordinates_Latitude: 12.25,
+    Coordinates_Longitude: 20.5,
+  };
+  const values = (parent: string, city: string) =>
+    Object.fromEntries(
+      ADDRESS_PART_ORDER.map((part) => [
+        addressPartName(parent, part),
+        part === "City" ? city : parts[part],
+      ]),
+    );
+  const input: RecordInput = {
+    Last_Name: "Example",
+    Company: "Example",
+    ...values("Site", "Old City"),
+  };
+  const row = await records.create("Leads", input);
+  const removed = await records.create("Leads", input);
+  await records.delete("Leads", [removed.id]);
+  await records.update("Leads", row.id, { Site_City: "New City" });
+  const view = await records.createView("Leads", {
+    name: "Site cities",
+    columns: ["Site_City", "Site_Street_Address"],
+    criteria: { field: "Site_City", comparator: "equal", value: "New City" },
+    sort: { field: "Site_City", order: "asc" },
+    sharing: { access: "only_me", userIds: [], roleIds: [] },
+  });
+  const id = await fieldId("Leads", "Site");
+  const before = await records.getModuleProjection("Leads");
+  const newName = "A".repeat(MAX_ADDRESS_API_NAME);
+  const city = addressPartName(newName, "City");
+  await run("Leads", { type: "field.rename", fieldId: id, apiName: newName });
+  const after = await records.getModuleProjection("Leads");
+  const oldIds = before.fields
+    .filter((field) => field.addressPart?.parent === "Site")
+    .map(({ id }) => id);
+  const renamed = after.fields.filter((field) => field.addressPart?.parent === newName);
+  expect(renamed.map(({ id }) => id)).toEqual(oldIds);
+  expect(renamed.map(({ apiName }) => apiName)).toEqual(addressPartNames(newName));
+  expect(after.layout.flatMap(({ fields }) => fields)).toContain(newName);
+  const { fields } = await records.get("Leads", row.id);
+  expect(fields).toMatchObject({ ...values(newName, "New City"), Position_Sum: 32.75 });
+  for (const part of addressPartNames("Site")) expect(fields).not.toHaveProperty(part);
+  expect(await records.getView("Leads", view.id)).toMatchObject({
+    columns: [city, addressPartName(newName, "Street_Address")],
+    criteria: { field: city, comparator: "equal", value: "New City" },
+    sort: { field: city, order: "asc" },
+  });
+  expect(
+    (await records.list("Leads", { viewId: view.id, page: 1, perPage: 10 })).records.map(
+      ({ id }) => id,
+    ),
+  ).toEqual([row.id]);
+  expect((await recordFieldChanges(ctx, "Leads", city)).get(row.id)?.changes).toContainEqual(
+    expect.objectContaining({ old: "Old City", new: "New City" }),
+  );
+  expect((await recordFieldChanges(ctx, "Leads", "Site_City")).get(row.id)?.changes).toEqual([]);
+  const [deleted] = (await records.recycleBin.list({ module: "Leads" })).entries;
+  await records.recycleBin.restore([deleted?.id ?? ""]);
+  expect((await records.get("Leads", removed.id)).fields).toMatchObject(
+    values(newName, "Old City"),
+  );
+  expect(port.auditEntries(ctx.orgId, "Leads").at(-1)).toMatchObject({
+    operation: "field.rename",
+    targetIds: [id],
+  });
+});
+
+it("refuses direct part renames, long and reserved names, and address collisions with any field", async () => {
+  const { ctx, records, run, fieldId } = setup();
+  const text = { ...fieldBase, label: "Code", dataType: "text" } as const;
+  await addTestFields(ctx, "Leads", [
+    site,
+    { ...site, apiName: "Used" },
+    { ...site, apiName: "Archive" },
+    { ...text, apiName: "Active_City" },
+    { ...text, apiName: "Retired_City" },
+    { ...text, apiName: "Code" },
+  ]);
+  await retireTestField(ctx, "Leads", "Archive");
+  await retireTestField(ctx, "Leads", "Retired_City");
+  const id = await fieldId("Leads", "Site");
+  const part = await fieldId("Leads", "Site_City");
+  const scalar = await fieldId("Leads", "Code");
+  const { revision } = await records.getModuleProjection("Leads");
+  for (const [target, apiName, messageKey] of [
+    [part, "Other_City", "fieldProtected"],
+    [id, "X".repeat(MAX_ADDRESS_API_NAME + 1), "fieldNameLength"],
+    [id, "id", "fieldNameReserved"],
+    [id, "Invalid name", "fieldNameFormat"],
+    [id, "cItY", "fieldNameTaken"],
+    [id, "AcTiVe", "fieldNameTaken"],
+    [id, "retired", "fieldNameTaken"],
+    [id, "USED_city", "fieldNameTaken"],
+    [id, "archive_CITY", "fieldNameTaken"],
+    [scalar, "archive_city", "fieldNameTaken"],
+  ] as const) {
+    await expect(
+      run("Leads", { type: "field.rename", fieldId: target, apiName }),
+    ).rejects.toMatchObject({ messageKey });
+  }
+  expect((await records.getModuleProjection("Leads")).revision).toBe(revision);
+});
+
+it.each([
+  ["active parent", "Depot", false],
+  ["active part", "Depot_City", false],
+  ["deleted part", "Depot_City", true],
+] as const)(
+  "refuses stored values at a destination for the %s",
+  async (_, destination, deleted) => {
+    const { ctx, records, run, fieldId } = setup();
+    await addTestFields(ctx, "Leads", [site]);
+    const row = await records.create("Leads", {
+      Last_Name: "Example",
+      Company: "Example",
+      Site_City: "Old City",
+    });
+    if (deleted) await records.delete("Leads", [row.id]);
+    // Simulate a legacy value whose field definition is gone.
+    const store = loadedStore(ctx.orgId)?.modules.get("Leads");
+    const rows = deleted ? store?.deletedRecords : store?.records;
+    const stored = rows?.get(row.id);
+    if (!rows || !stored) throw new Error("Missing stored test record");
+    rows.set(row.id, { ...stored, fields: { ...stored.fields, [destination]: "Legacy" } });
+
+    const before = await records.getModuleProjection("Leads");
+    await expect(
+      run("Leads", {
+        type: "field.rename",
+        fieldId: await fieldId("Leads", "Site"),
+        apiName: "Depot",
+      }),
+    ).rejects.toMatchObject({ messageKey: "fieldRenameStoredValues" });
+    expect((await records.getModuleProjection("Leads")).revision).toBe(before.revision);
+    expect(rows.get(row.id)?.fields).toMatchObject({
+      [destination]: "Legacy",
+      Site_City: "Old City",
+    });
+  },
+);
+
+it("refuses an address when even one derived destination is reserved", async () => {
+  const baseline = fixtureMetadataBaselines().find(({ apiName }) => apiName === "Leads");
+  if (!baseline) throw new Error("Missing Leads baseline");
+  const port = new InMemoryCustomizationAdapter([
+    {
+      ...baseline,
+      reservedApiNames: [...baseline.reservedApiNames, "depot_city"],
+    },
+  ]);
+  const { run, fieldId } = setup(new InMemorySchemaCoordinator(port));
+  await run("Leads", { type: "field.create", field: site, placed: true });
+  await expect(
+    run("Leads", {
+      type: "field.rename",
+      fieldId: await fieldId("Leads", "Site"),
+      apiName: "Depot",
+    }),
+  ).rejects.toMatchObject({ messageKey: "fieldNameReserved" });
 });

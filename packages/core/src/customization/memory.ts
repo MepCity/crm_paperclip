@@ -1,10 +1,17 @@
 import { z } from "zod";
 import { ConflictError, errorText, isAppError, NotFoundError } from "../errors";
-import { MAX_FIELD_API_NAME } from "../records/address-fields";
+import {
+  ADDRESS_PART_ORDER,
+  addressPartName,
+  isAddress,
+  MAX_ADDRESS_API_NAME,
+  MAX_FIELD_API_NAME,
+} from "../records/address-fields";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
 import { isReservedFieldName } from "../records/reserved-names";
 import { subformColumns } from "../records/subform";
+import { addressPartsOf } from "./address-fields";
 import { fieldApiNameSchema } from "./commands";
 import { type FieldRename, renamedDefinition } from "./field-rename";
 import type { GlobalSet, GlobalSets } from "./global-sets";
@@ -437,35 +444,56 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         throw refusal("apiName", "Only active custom fields can be renamed.", "fieldProtected");
       const before = this.readEffectiveSync(orgId, module);
       if (field.apiName === apiName) return before;
-      if (apiName.length > MAX_FIELD_API_NAME)
+      const address = isAddress(field);
+      const max = address ? MAX_ADDRESS_API_NAME : MAX_FIELD_API_NAME;
+      if (apiName.length > max)
         throw refusal("apiName", "The API name is too long.", "fieldNameLength", {
-          max: String(MAX_FIELD_API_NAME),
+          max: String(max),
         });
+
+      const names = new Map([[field.apiName, apiName]]);
+      if (address)
+        for (const part of ADDRESS_PART_ORDER)
+          names.set(addressPartName(field.apiName, part), addressPartName(apiName, part));
+      const fieldIds = new Set([fieldId, ...addressPartsOf(field).map(({ id }) => id)]);
+      const destinations = new Set(names.values());
+      const folded = new Set([...destinations].map((name) => name.toLowerCase()));
       const baseline = this.baseline(module);
       if (
-        isReservedFieldName(apiName) ||
-        apiName in Object.prototype ||
-        baseline.reservedApiNames.includes(apiName) ||
-        baseline.externalCriteriaFields.includes(apiName)
+        [...destinations].some((name) => isReservedFieldName(name) || name in Object.prototype) ||
+        [...baseline.reservedApiNames, ...baseline.externalCriteriaFields].some((name) =>
+          address ? folded.has(name.toLowerCase()) : destinations.has(name),
+        )
       )
         throw refusal("apiName", "This API name is reserved.", "fieldNameReserved");
       if (!fieldApiNameSchema.safeParse(apiName).success)
         throw refusal("apiName", "This API name has invalid characters.", "fieldNameFormat");
+      // The resolver compares all address names case-insensitively, including those of retired fields.
+      const known = [
+        ...baseline.fields,
+        ...previous.fields,
+        ...previous.fields.flatMap(addressPartsOf),
+        ...before.fields,
+      ];
       if (
-        [...baseline.fields, ...previous.fields, ...before.fields].some(
-          (other) => other.apiName === apiName,
+        known.some(
+          (other) =>
+            !fieldIds.has(other.id) &&
+            (address || isAddress(other) || other.addressPart
+              ? folded.has(other.apiName.toLowerCase())
+              : destinations.has(other.apiName)),
         )
       )
         throw refusal("apiName", "The module already has this API name.", "fieldNameTaken");
       if (!this.storage.renameField || !this.publicationGuard)
         invalid("Field renames require coordinated record storage.");
       // Channel access can already have been evaluated against the field's old name.
-      if (before.fields.some((candidate) => candidate.id === fieldId && candidate.health))
+      if (before.fields.some((candidate) => fieldIds.has(candidate.id) && candidate.health))
         throw refusal("apiName", "This field is marked as health data.", "fieldRenamePolicy", {
           policy: "compliance",
           policyName: "Personal Data Settings",
         });
-      const rename = { module, fieldId, from: field.apiName, to: apiName, hiddenModules };
+      const rename = { module, fieldIds, names, hiddenModules };
       const stored = new Map(this.storage.modules(orgId));
       const definitions = new Map<string, EffectiveModuleDefinition>();
       for (const [owner, entry] of stored) {
