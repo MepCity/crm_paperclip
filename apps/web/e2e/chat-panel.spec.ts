@@ -429,8 +429,11 @@ test("channels, threads, pins, mentions, starred and advanced search dialogs wor
   await expect(rootMsg).toBeVisible();
 
   // Reply in thread
-  await rootMsg.hover();
-  await rootMsg.getByTestId("chat-action-reply").click();
+  // The list may still move under a resting pointer; a person points again.
+  await expect(async () => {
+    await rootMsg.hover();
+    await rootMsg.getByTestId("chat-action-reply").click({ timeout: 2_000 });
+  }).toPass();
   const threadPane = page.getByTestId("chat-thread-pane");
   await expect(threadPane).toBeVisible();
   await expect(threadPane.getByText("Root channel announcement")).toBeVisible();

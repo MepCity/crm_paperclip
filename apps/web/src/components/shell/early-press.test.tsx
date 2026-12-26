@@ -10,7 +10,7 @@ let root: Root | undefined;
 beforeAll(() => {
   // Only a browser can make trusted events; here a person's press is one with a click count.
   // biome-ignore lint/security/noGlobalEval: the script runs as the document would run it
-  (0, eval)(EARLY_PRESS_SCRIPT.replaceAll("event.isTrusted", "event.detail === 1"));
+  (0, eval)(EARLY_PRESS_SCRIPT.replaceAll("event.isTrusted", "Boolean(event.detail)"));
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -82,4 +82,56 @@ it("leaves links and submit buttons to the browser and forgets a press elsewhere
   await settle();
   expect(seen).toHaveBeenCalledTimes(4);
   expect(screen.getByRole("button", { name: "Pressed 0" })).toBeTruthy();
+});
+
+function Entries() {
+  const [ticks, setTicks] = useState<readonly string[]>([]);
+  const [text, setText] = useState("");
+  const [choice, setChoice] = useState("a");
+  return (
+    <>
+      {["One", "Two"].map((name) => (
+        <label key={name}>
+          <input
+            type="checkbox"
+            checked={ticks.includes(name)}
+            onChange={({ target }) =>
+              setTicks((now) => (target.checked ? [...now, name] : now.filter((it) => it !== name)))
+            }
+          />
+          {name}
+        </label>
+      ))}
+      <input
+        type="email"
+        aria-label="Name"
+        value={text}
+        onChange={({ target }) => setText(target.value)}
+      />
+      <select value={choice} onChange={({ target }) => setChoice(target.value)}>
+        <option value="a">A</option>
+        <option value="b">B</option>
+      </select>
+      <output>{`${ticks.join("+")} ${text} ${choice}`}</output>
+    </>
+  );
+}
+
+it("keeps every box ticked and every value entered before the code came", async () => {
+  const { hydrate } = draw(<Entries />);
+  for (const box of screen.getAllByRole("checkbox")) press(box, ["click"]);
+  const name = screen.getByRole<HTMLInputElement>("textbox");
+  const select = screen.getByRole<HTMLSelectElement>("combobox");
+  const byPerson = (type: string) => new UIEvent(type, { bubbles: true, detail: 1 });
+  name.value = "ada@example.test";
+  name.dispatchEvent(byPerson("input"));
+  select.value = "b";
+  select.dispatchEvent(byPerson("change"));
+  await hydrate();
+  await settle();
+  expect(screen.getByRole("status").textContent).toBe("One+Two ada@example.test b");
+  expect(name.value).toBe("ada@example.test");
+  expect(select.value).toBe("b");
+  for (const box of screen.getAllByRole<HTMLInputElement>("checkbox"))
+    expect(box.checked).toBe(true);
 });

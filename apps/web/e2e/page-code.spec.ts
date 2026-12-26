@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
@@ -68,24 +69,33 @@ test("a page whose code did not come offers to try again", async ({ page, pageEr
   pageErrors.splice(0, pageErrors.length, ...kept);
 });
 
-test("a press before the code of the page has come is kept until it has", async ({ page }) => {
+/** Opens a page whose code is held back until `press` is done. */
+async function early(
+  page: Page,
+  path: string,
+  press: () => Promise<void>,
+  seen: () => Promise<void>,
+) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(CODE, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  await press();
+  release();
+  await seen();
+  await page.unroute(CODE);
+}
+
+test("what a person does before the code of the page has come is kept until it has", async ({
+  page,
+}) => {
   await signUpNewUser(page);
   const { slug } = await createOrganization(page);
-  const early = async (path: string, press: () => Promise<void>, seen: () => Promise<void>) => {
-    let release = () => {};
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(CODE, async (route) => {
-      await released;
-      await route.continue();
-    });
-    await page.goto(path, { waitUntil: "commit" });
-    await press();
-    release();
-    await seen();
-    await page.unroute(CODE);
-  };
   const list = `/crm/${slug}/tab/Contacts/list`;
   await page.goto(list);
   const row = page.locator("tbody a[href*='/tab/Contacts/']").first();
@@ -93,14 +103,34 @@ test("a press before the code of the page has come is kept until it has", async 
   if (!record) throw new Error("Expected the address of a record");
 
   await early(
+    page,
     list,
     () => page.getByRole("button", { name: "Actions", exact: true }).click(),
     () => expect(page.getByRole("menuitem", { name: "Manage Tags", exact: true })).toBeVisible(),
   );
   const timeline = page.locator("[data-record-frame]").getByRole("tab", { name: "Timeline" });
   await early(
+    page,
     record,
     () => timeline.click(),
     () => expect(timeline).toHaveAttribute("aria-selected", "true"),
+  );
+});
+
+test("what a person types before the code of the page has come is kept", async ({ page }) => {
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  await early(
+    page,
+    "/sign-up",
+    async () => {
+      await field("Name").fill("Early Bird");
+      await field("Email").fill(`early-${crypto.randomUUID()}@example.test`);
+      await field("Password").fill("long-password-1");
+    },
+    async () => {
+      await untilTakenOver(field("Name"));
+      await field("Password").press("Enter");
+      await expect(page).toHaveURL("/orgs/new", { timeout: 60_000 });
+    },
   );
 });

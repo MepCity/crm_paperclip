@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath, moduleTagsPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
@@ -92,6 +93,13 @@ test("Solutions filter, alphabet, empty state and record route", async ({ page }
   }
 });
 
+/** The key works from the moment the menu holds the focus. */
+async function closeMenu(page: Page) {
+  await expect(page.locator("[role=menu]:focus, [role=menu] :focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 test("Solutions Actions menu and later-module controls stay inert", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
@@ -104,12 +112,10 @@ test("Solutions Actions menu and later-module controls stay inert", async ({ pag
   // The Create chevron offers the CSV import and opens on the first click.
   await list.getByRole("button", { name: "More", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Import Solutions" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await closeMenu(page);
   await list.getByRole("button", { name: "View Settings" }).click({ force: true });
   await expect(page.getByRole("menuitem", { name: "Manage Columns" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await closeMenu(page);
   expect(page.url()).toBe(before);
 
   // SL-14

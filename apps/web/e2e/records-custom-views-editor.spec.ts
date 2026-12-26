@@ -82,10 +82,14 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
   await edit.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Yes" }).click();
   await expect(pill).toHaveText("VIP contacts");
+  const kept = page.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes("as_dropdown")),
+  );
   await choose("Show custom views as Dropdown");
   const dropdown = page.getByRole("button", { name: "Custom views: VIP contacts" });
   await expect(dropdown).toBeVisible();
   await expect(pill).toHaveCount(0);
+  expect((await kept).ok()).toBe(true);
   await page.reload();
   await dropdown.click();
   await page.getByRole("menuitem", { name: "Show custom views as Tabs" }).click();

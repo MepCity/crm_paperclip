@@ -173,6 +173,8 @@ test("auth links keep the next path", async ({ page }) => {
 test("sign up can be completed from the keyboard", async ({ page }) => {
   const email = `keys-${crypto.randomUUID()}@example.test`;
   await page.goto("/sign-up");
+  // Until the scripts are ready the button is shut and the Tab key passes it by.
+  await expect(page.getByRole("button", { name: "Sign up" })).toBeEnabled();
   await page.getByRole("textbox", { name: "Name" }).focus();
   await page.keyboard.type("Keyboard User");
   await page.keyboard.press("Tab");
@@ -207,6 +209,8 @@ test("the language picked on a signed-out page lasts, and typed text survives it
 }) => {
   await page.goto("/sign-in");
   await page.getByRole("textbox", { name: "Email" }).fill("ada@example.test");
+  // Before the scripts are ready the choice sends a plain form, and the page comes anew.
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
   await page.getByRole("button", { name: "Türkçe" }).click();
   await expect(page.getByRole("heading", { name: "Oturum aç" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-posta" })).toHaveValue("ada@example.test");
