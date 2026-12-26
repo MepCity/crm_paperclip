@@ -110,7 +110,10 @@ describe("what a widget may be", () => {
     expect(accepts({ type: "button" })).toBe(false);
     expect(accepts({ type: "button", module: "Leads" })).toBe(true);
     expect(accepts({ module: "Leads" })).toBe(false);
-    expect(accepts({ type: "wizard" })).toBe(false);
+    for (const type of ["wizard", "blueprint"]) {
+      expect(accepts({ type })).toBe(true);
+      expect(accepts({ type, module: "Leads" })).toBe(false);
+    }
   });
   it("takes only plain addresses", () => {
     const outside = (page: string) => accepts({ hosting: "external", page });
