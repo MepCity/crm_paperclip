@@ -146,7 +146,7 @@ export interface FunctionSummary extends FunctionInput {
   updatedAt: string;
   updatedBy: string;
   lastRun: { at: string; status: FunctionRunStatus } | null;
-  /** Whether a schedule, a workflow rule, a saved action, a circuit or a button names it. */
+  /** Whether a schedule, a workflow rule, a saved action, a circuit, a button or a kiosk names it. */
   used: boolean;
 }
 export interface StoredFunction extends FunctionInput, FunctionCode {

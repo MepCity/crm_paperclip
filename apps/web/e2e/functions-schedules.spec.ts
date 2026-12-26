@@ -80,7 +80,7 @@ test("an administrator writes, tests and schedules a function; a member sees non
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(
     page.getByText(
-      /A schedule, a workflow rule, a saved action, a circuit or a button runs this function/,
+      /A schedule, a workflow rule, a saved action, a circuit, a button or a kiosk runs this function/,
     ),
   ).toBeVisible();
 
