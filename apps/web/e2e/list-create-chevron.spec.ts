@@ -1,5 +1,6 @@
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
+import { closeMenu } from "./support/menu";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -22,8 +23,7 @@ for (const module of modules) {
         timeout: 3000,
       });
       await expect(more).toHaveAttribute("aria-expanded", "true");
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("menu")).toHaveCount(0);
+      await closeMenu(page);
     }
   });
 }

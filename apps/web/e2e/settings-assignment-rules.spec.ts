@@ -1,5 +1,6 @@
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
+import { closeMenu } from "./support/menu";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -45,6 +46,8 @@ test("an assignment rule is built, kept, switched off and offered to imports", a
   await more.click();
   await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(async () => {
+    // A slow menu may have opened after the last try gave up on it.
+    if (await page.getByRole("menu").count()) await closeMenu(page);
     await more.click();
     await expect(page.getByRole("menuitem", { name: "Activate", exact: true })).toBeVisible({
       timeout: 1_000,

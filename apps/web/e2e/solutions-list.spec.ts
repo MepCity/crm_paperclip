@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath, moduleTagsPath } from "./support/crm-paths";
+import { closeMenu } from "./support/menu";
 import { createOrganization } from "./support/org";
 import { exerciseSystemFilters } from "./support/system-filters";
 import { expect, test } from "./support/test";
@@ -92,13 +92,6 @@ test("Solutions filter, alphabet, empty state and record route", async ({ page }
     await expect(page.locator("[data-record-frame]")).toBeVisible();
   }
 });
-
-/** The key works from the moment the menu holds the focus. */
-async function closeMenu(page: Page) {
-  await expect(page.locator("[role=menu]:focus, [role=menu] :focus")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-}
 
 test("Solutions Actions menu and later-module controls stay inert", async ({ page }) => {
   await signUpNewUser(page);
