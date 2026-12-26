@@ -60,7 +60,6 @@ test("one click on the chevron opens it even while another toolbar menu is open"
     await expect(page.getByRole("menuitem", { name: "Import Accounts" })).toBeVisible();
     await expect(page.getByRole("menu")).toHaveCount(1);
     await expect(more).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
+    await closeMenu(page);
   }
 });
