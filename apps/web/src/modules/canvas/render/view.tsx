@@ -282,7 +282,14 @@ function Drawn({ part, root, ruled }: { part: EditorPart; root: Root; ruled?: Ca
       );
     case "element":
       return (
-        <div {...root} className={named("canvas-leaf")}>
+        <div
+          {...root}
+          className={named("canvas-leaf")}
+          data-component-ink={(ruled?.color ?? part.style?.color) ? true : undefined}
+          data-component-fill={
+            (ruled?.background ?? part.style?.background ?? part.style?.gradient) ? true : undefined
+          }
+        >
           {parts.element?.(part)}
         </div>
       );

@@ -4,7 +4,7 @@ import type { ClientPermissions } from "@crm/core/access";
 import { isAutomationModule } from "@crm/core/automation/model";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import type { TeamspaceMenu } from "@crm/core/teamspaces/model";
-import { WEBFORM_MODULES } from "@crm/core/webforms/types";
+import { isWebformModule } from "@crm/core/webforms/types";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { type Icon, Icons } from "@/components/ui/icon";
@@ -60,7 +60,7 @@ export function moduleSetup(module: string, permissions: ClientPermissions | nul
           { id: "canvas", path: "canvas" },
           ...when(automated, { id: "wizards", path: "wizard" }),
         ),
-        ...when(admin.manageWebforms && (WEBFORM_MODULES as readonly string[]).includes(module), {
+        ...when(admin.manageWebforms && isWebformModule(module), {
           id: "webforms",
           path: "webforms",
         }),

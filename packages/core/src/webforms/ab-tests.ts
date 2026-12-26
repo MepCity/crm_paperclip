@@ -23,9 +23,10 @@ import {
   type SaveAbTest,
 } from "./ab-model";
 import { visitorMark } from "./ab-visitors";
+import { assertAvailableWebformModule, assertWebformSetup, canSetUpWebforms } from "./modules";
 import { getEligibleFieldsForModule } from "./service";
 import type { RenderTokenPayload } from "./tokens";
-import type { WebformField, WebformModule, WebformSettings, WebformStyle } from "./types";
+import type { WebformField, WebformSettings, WebformStyle } from "./types";
 import { validateForPublish } from "./validation";
 
 const tests = schema.webformAbTests;
@@ -172,7 +173,8 @@ async function checkDesigns(
 ): Promise<void> {
   const eligible = await getEligibleFieldsForModule(
     publicContext(form.organizationId),
-    form.module as WebformModule,
+    form.module,
+    true,
   );
   const known = new Map(eligible.map((field) => [field.apiName, field]));
   const locations = await tx
@@ -369,6 +371,7 @@ async function launch(
   userId: string | null,
   now: Date,
 ): Promise<TestRow> {
+  await assertAvailableWebformModule(publicContext(form.organizationId), form.module);
   // Another test may have begun since this one ended.
   await assertNoAbTestRuns(tx, form.organizationId, form.id);
   const published = await publishedVersion(tx, form);
@@ -809,7 +812,8 @@ export function createAbTestService() {
         .where(and(eq(tests.organizationId, ctx.orgId), id ? eq(tests.id, id) : undefined))
         .orderBy(sql`${tests.createdAt} desc`),
     );
-    return rows;
+    const allowed = await canSetUpWebforms(ctx);
+    return rows.filter(({ form }) => allowed(form.module));
   };
 
   const get = async (ctx: OrgContext, id: string, now = new Date()): Promise<AbTestView> => {
@@ -866,6 +870,7 @@ export function createAbTestService() {
     const timeZone = await getOrganizationTimeZone(ctx.orgId);
     await withOrg(ctx, async (tx) => {
       const { form, test } = await lock(tx, ctx.orgId, id);
+      await assertWebformSetup(ctx, form.module);
       await work(tx, form, test, timeZone);
     });
     return get(ctx, id, now);
@@ -904,6 +909,8 @@ export function createAbTestService() {
           .from(forms)
           .where(and(eq(forms.organizationId, ctx.orgId), eq(forms.id, input.formId)));
         if (!form) throw new NotFoundError();
+        await assertWebformSetup(ctx, form.module);
+        await assertAvailableWebformModule(ctx, form.module);
         const published = await publishedVersion(tx, form);
         if (!published)
           return refuse("abFormUnpublished", "Publish the form before you test variants of it.");
@@ -1026,6 +1033,7 @@ export function createAbTestService() {
       await assertNotSandbox(ctx.orgId);
       return step(ctx, id, now, async (tx, form, test) => {
         if (test.status !== "paused") wrongState();
+        await assertAvailableWebformModule(ctx, form.module);
         if (form.status !== "active")
           refuse("abFormInactive", "The form has to be published and active.");
         await change(tx, test, { status: "running", pausedByForm: false, ...touched(ctx, now) });
@@ -1070,7 +1078,8 @@ export function createAbTestService() {
 
     async remove(ctx: OrgContext, id: string): Promise<void> {
       await withOrg(ctx, async (tx) => {
-        const { test } = await lock(tx, ctx.orgId, id);
+        const { form, test } = await lock(tx, ctx.orgId, id);
+        await assertWebformSetup(ctx, form.module);
         if (test.status === "running" || test.status === "paused")
           refuse("abStopFirst", "Stop the test before you delete it.");
         await tx.delete(tests).where(testKey(ctx.orgId, id));

@@ -1,5 +1,5 @@
 import { build, type Draft, row } from "@crm/core/canvas/build";
-import type { CanvasText } from "@crm/core/canvas/model";
+import type { CanvasDefinition, CanvasText } from "@crm/core/canvas/model";
 import {
   type ComponentDefinition,
   type ComponentElement,
@@ -117,5 +117,45 @@ export function templateOf(
         ...{ run: search ? "event" : "auto", onLoad: !search, delay: 0 },
       },
     ],
+  };
+}
+
+/** Old ready designs could store the light theme's ink and paper as literal colors. */
+export function themedComponentDesign({
+  design,
+  explicitColors,
+}: ComponentDefinition): CanvasDefinition {
+  if (explicitColors) return design;
+  const [first, second] = design.root;
+  const title = first === undefined ? undefined : design.nodes[first];
+  if (title?.type !== "text") return design;
+  const starter = (["records", "search", "summary"] as const).find(
+    (key) => title.content.text === text(key).text,
+  );
+  if (!starter || title.style?.fontSize !== 18 || title.style.weight !== 600) return design;
+
+  const counter = second === undefined ? undefined : design.nodes[second];
+  const texts = [title];
+  if (
+    starter === "summary" &&
+    counter?.type === "text" &&
+    counter.content.text === text("count", "{{ answer.count }}").text
+  ) {
+    texts.push(counter);
+  }
+  const oldInk = texts.filter(({ style }) => style?.color === "#313949");
+  const oldPaper = design.page.style?.background === "#ffffff" && !design.page.style.gradient;
+  if (!oldInk.length && !oldPaper) return design;
+  return {
+    ...design,
+    page: oldPaper
+      ? { ...design.page, style: { ...design.page.style, background: undefined } }
+      : design.page,
+    nodes: {
+      ...design.nodes,
+      ...Object.fromEntries(
+        oldInk.map((part) => [part.id, { ...part, style: { ...part.style, color: undefined } }]),
+      ),
+    },
   };
 }

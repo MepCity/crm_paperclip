@@ -1,3 +1,4 @@
+import { webformUsageList } from "@/components/records/webforms/webform-usage-list";
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventory/definition";
@@ -70,5 +71,6 @@ export const vendorsScreenDefinition = (): ModuleScreenDefinition =>
       relatedRecordsList("Purchase_Orders", "Vendor_Name", 4),
       relatedRecordsList("Contacts", "Vendor_Name", 5),
       ...activityLists("Vendors", 6),
+      webformUsageList("Vendors", 9),
     ],
   });

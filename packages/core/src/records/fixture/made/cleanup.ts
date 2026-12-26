@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { setModuleAccess } from "../../../access/made-modules";
 import { withOrg } from "../../../tenancy";
 import type { OrgContext } from "../../../tenancy/types";
+import { followFormStatus } from "../../../webforms/ab-tests";
 
 /** What outside the record state is about a module and goes with it. */
 export interface ModuleSettingsUse {
@@ -66,6 +67,12 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
     await tx.execute(sql`DELETE FROM automation_actions WHERE ${own}`);
     await tx.execute(sql`DELETE FROM connected_workflows WHERE ${own}`);
     await tx.execute(sql`DELETE FROM assignment_rules WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM webform_auto_response_rules WHERE ${own}`);
+    // Keep the forms and their history accessible from settings, as with deleted processes.
+    const { rows: forms } = await tx.execute<{ id: string }>(sql`
+      UPDATE webforms SET status = 'inactive', updated_at = now()
+      WHERE ${own} AND status = 'active' RETURNING id`);
+    for (const { id } of forms) await followFormStatus(tx, ctx.orgId, id, false);
     await tx.execute(sql`DELETE FROM custom_links WHERE ${own}`);
     await tx.execute(sql`DELETE FROM kiosk_places WHERE organization_id = ${ctx.orgId}
       AND kind = 'button' AND target IN (SELECT id::text FROM custom_buttons WHERE ${own})`);

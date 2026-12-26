@@ -3,6 +3,7 @@ import { ValidationError } from "../errors";
 import {
   computeClientHash,
   createRenderToken,
+  createWebformSchema,
   derivePublicKey,
   derivePurposeKey,
   generateChallenge,
@@ -14,10 +15,13 @@ import {
   MAX_LOCATIONS_PER_FORM,
   normalizeOrigin,
   resolveLocation,
+  STANDARD_WEBFORM_MODULES,
+  submittedEmail,
   validateForPublish,
   verifyChallenge,
   verifyRenderToken,
   webformFieldSchema,
+  webformModuleStatus,
   webformSettingsSchema,
 } from "./index";
 import type { WebformField, WebformSettings } from "./types";
@@ -706,5 +710,53 @@ describe("Webforms core validation", () => {
         }
       }
     });
+  });
+});
+
+describe("webform module eligibility", () => {
+  it("accepts the standard modules and distinguishes enabled, disabled and missing made modules", () => {
+    expect(STANDARD_WEBFORM_MODULES).toEqual(["Leads", "Contacts", "Vendors", "Cases"]);
+    for (const module of STANDARD_WEBFORM_MODULES) {
+      expect(createWebformSchema.safeParse({ name: "Intake", module }).success).toBe(true);
+      expect(webformModuleStatus(module)).toBe("available");
+    }
+    for (const module of [
+      "Accounts",
+      "Deals",
+      "Products",
+      "CustomModule0",
+      "CustomModule01",
+      "CustomModule1_",
+    ]) {
+      expect(createWebformSchema.safeParse({ name: "Intake", module }).success).toBe(false);
+      expect(webformModuleStatus(module)).toBe("missing");
+    }
+    expect(createWebformSchema.safeParse({ name: "Intake", module: "CustomModule1" }).success).toBe(
+      true,
+    );
+    expect(webformModuleStatus("CustomModule1", { hidden: false })).toBe("available");
+    expect(webformModuleStatus("CustomModule1", { hidden: true })).toBe("disabled");
+    expect(webformModuleStatus("CustomModule1", { hidden: false, deletedTime: "2026-12-01" })).toBe(
+      "missing",
+    );
+    expect(webformModuleStatus("CustomModule1")).toBe("missing");
+  });
+
+  it("uses a submitted custom email and ignores text fields that happen to contain an address", () => {
+    const fields = [
+      { apiName: "TextAddress", dataType: "text" },
+      { apiName: "Reply_Address", dataType: "email" },
+      { apiName: "Email", dataType: "email" },
+    ] as const;
+    expect(submittedEmail(fields, { TextAddress: "text@example.test" })).toBeNull();
+    expect(submittedEmail(fields, { Reply_Address: "custom@example.test" })).toBe(
+      "custom@example.test",
+    );
+    expect(
+      submittedEmail(fields, {
+        Reply_Address: "custom@example.test",
+        Email: "standard@example.test",
+      }),
+    ).toBe("standard@example.test");
   });
 });

@@ -2,8 +2,36 @@ import type { ProcessCondition } from "../approvals/types";
 import type { FieldValue, PicklistOption } from "../records/contract";
 import type { FieldDependency } from "../records/field-dependencies";
 
-export const WEBFORM_MODULES = ["Leads", "Contacts", "Cases"] as const;
-export type WebformModule = (typeof WEBFORM_MODULES)[number];
+import { isMadeModule, type MadeModule, type MadeModuleName } from "../records/made-modules";
+
+export const STANDARD_WEBFORM_MODULES = ["Leads", "Contacts", "Vendors", "Cases"] as const;
+export type WebformModule = (typeof STANDARD_WEBFORM_MODULES)[number] | MadeModuleName;
+
+/** Whether the API name can support webforms. Made modules must also exist and be enabled. */
+export const isWebformModule = (module: unknown): module is WebformModule =>
+  typeof module === "string" &&
+  ((STANDARD_WEBFORM_MODULES as readonly string[]).includes(module) || isMadeModule(module));
+
+export type WebformModuleStatus = "available" | "disabled" | "missing";
+
+export function webformModuleStatus(
+  module: string,
+  made?: Pick<MadeModule, "hidden" | "deletedTime">,
+): WebformModuleStatus {
+  if (!isWebformModule(module)) return "missing";
+  if (!isMadeModule(module)) return "available";
+  if (!made || made.deletedTime) return "missing";
+  return made.hidden ? "disabled" : "available";
+}
+
+export interface WebformModuleOption {
+  apiName: WebformModule;
+  label?: string;
+  hasEmail: boolean;
+}
+
+export const isWebformEmailField = ({ dataType }: { dataType: string }): boolean =>
+  dataType.toLowerCase() === "email";
 
 export const WEBFORM_STATUSES = ["draft", "active", "inactive"] as const;
 export type WebformStatus = (typeof WEBFORM_STATUSES)[number];
@@ -79,6 +107,8 @@ export interface Webform {
 }
 
 export interface WebformDetail extends Webform {
+  moduleStatus?: WebformModuleStatus;
+  moduleLabel?: string;
   draftVersion: WebformVersion | null;
   publishedVersion: WebformVersion | null;
   locations: WebformLocation[];

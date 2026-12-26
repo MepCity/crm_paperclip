@@ -9,6 +9,7 @@ import type {
   WebformField,
   WebformLocation,
   WebformModule,
+  WebformModuleOption,
   WebformRecordUsageItem,
   WebformSettings,
 } from "./types";
@@ -35,12 +36,13 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json();
 }
 
-export async function fetchWebforms(orgSlug: string): Promise<Webform[]> {
+export async function fetchWebforms(
+  orgSlug: string,
+): Promise<{ webforms: Webform[]; modules: WebformModuleOption[] }> {
   const res = await fetch("/crm/v2.1/settings/webforms", {
     headers: headers(orgSlug),
   });
-  const data = await handleResponse<{ webforms: Webform[] }>(res);
-  return data.webforms;
+  return handleResponse(res);
 }
 
 export async function fetchWebform(orgSlug: string, id: string): Promise<WebformDetail> {
@@ -163,7 +165,7 @@ export async function removeLocation(orgSlug: string, id: string, origin: string
 
 export async function fetchEligibleFields(
   orgSlug: string,
-  module: WebformModule,
+  module: string,
 ): Promise<EligibleField[]> {
   const res = await fetch(`/crm/v2.1/settings/webforms/eligible_fields?module=${module}`, {
     headers: headers(orgSlug),

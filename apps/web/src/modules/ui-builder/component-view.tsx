@@ -38,6 +38,7 @@ import { type CanvasParts, CanvasSheet } from "@/modules/canvas/render/view";
 import { moduleEntry } from "@/modules/directory";
 import { type Ask, ComponentRun, type RunSnapshot } from "./component-run";
 import { askComponent } from "./run-api";
+import { themedComponentDesign } from "./templates";
 import "@/components/parts.css";
 
 const nothing = () => null;
@@ -76,7 +77,7 @@ export function ComponentView({
     return () => run.stop();
   }, [run]);
   const snapshot = useSyncExternalStore(run.subscribe, run.snapshot, run.snapshot);
-  const store = useMemo(() => fixedStore(definition.design), [definition]);
+  const store = useMemo(() => fixedStore(themedComponentDesign(definition)), [definition]);
 
   const perform = async (actions: readonly ElementAction[]) => {
     const say = (title: string, variant: "info" | "danger" = "info") => toast({ variant, title });

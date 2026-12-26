@@ -1,6 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { STANDARD_WEBFORM_MODULES } from "@crm/core/webforms/types";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { render as renderUi } from "@/test/render";
 import { WebformsListScreen } from "./webforms-list-screen";
@@ -34,15 +37,25 @@ vi.mock("@/lib/api/client/fetch", async (original) => ({
   ...(await original<typeof import("@/lib/api/client/fetch")>()),
   apiFetch: (...args: unknown[]) => submissions(...args),
 }));
-const render = (ui: ReactElement) => {
+const modules = [
+  ...STANDARD_WEBFORM_MODULES.map((apiName) => ({ apiName, hasEmail: true })),
+  { apiName: "CustomModule1", label: "Ölçümler", hasEmail: false },
+  { apiName: "CustomModule2", label: "Machines", hasEmail: true },
+];
+
+const render = (ui: ReactElement, language: "tr" | "en" = "en") => {
   submissions.mockResolvedValue({ submissions: [], total: 0, page: 1, perPage: 20 });
-  return renderUi(<ApiProvider orgSlug="test-org">{ui}</ApiProvider>);
+  return renderUi(
+    <LanguageProvider language={language}>
+      <ApiProvider orgSlug="test-org">{ui}</ApiProvider>
+    </LanguageProvider>,
+  );
 };
 
 describe("WebformsListScreen - Empty State & Dialog Parity", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockFetchWebforms.mockResolvedValue([]);
+    mockFetchWebforms.mockResolvedValue({ webforms: [], modules });
     mockFetchAutoResponseRules.mockResolvedValue([]);
     mockCreateWebform.mockResolvedValue({ id: "new-form-123" });
   });
@@ -149,45 +162,74 @@ describe("WebformsListScreen - Empty State & Dialog Parity", () => {
     });
   });
 
-  it("filters searchable module menu and excludes Vendors", async () => {
-    render(<WebformsListScreen orgSlug="test-org" />);
+  it.each([
+    { language: "en", vendors: "Vendors", search: "mach", custom: "CustomModule2" },
+    { language: "tr", vendors: "Tedarikçiler", search: "ölç", custom: "CustomModule1" },
+  ] as const)(
+    "shows eligible modules in order and searches their labels in $language",
+    async ({ language, vendors, search, custom }) => {
+      render(<WebformsListScreen orgSlug="test-org" />, language);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("new-form-button")).toBeDefined();
+      fireEvent.click(await screen.findByTestId("new-form-button"));
+      fireEvent.click(screen.getByTestId("form-module-select"));
+
+      expect(screen.getAllByRole("option").map((option) => option.dataset.testid)).toEqual(
+        modules.map(({ apiName }) => `module-option-${apiName}`),
+      );
+      expect(screen.getByTestId("module-option-Vendors").textContent).toBe(vendors);
+      expect(screen.queryByTestId("module-option-Accounts")).toBeNull();
+
+      fireEvent.change(screen.getByTestId("module-search-input"), { target: { value: search } });
+      expect(screen.getAllByRole("option")).toEqual([
+        screen.getByTestId(`module-option-${custom}`),
+      ]);
+    },
+  );
+
+  it("filters the form table by a searchable custom module label", async () => {
+    mockFetchWebforms.mockResolvedValue({
+      modules,
+      webforms: [
+        { id: "form-1", name: "Supplier intake", module: "Vendors", status: "draft" },
+        { id: "form-2", name: "Machine intake", module: "CustomModule2", status: "draft" },
+      ].map((form) => ({ ...form, createdAt: "2026-11-09T00:00:00Z" })),
     });
+    render(<WebformsListScreen orgSlug="test-org" />);
+    const table = await screen.findByTestId("webforms-table");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /All Modules/ }));
+    const list = await screen.findByRole("listbox");
+    await user.type(screen.getByRole("textbox", { name: "Search..." }), "machine");
+    within(list).getByRole("option", { name: "Machines" }).focus();
+    await user.keyboard("{Enter}");
+    expect(within(table).getByText("Machine intake")).toBeDefined();
+    expect(within(table).queryByText("Supplier intake")).toBeNull();
+  });
 
-    fireEvent.click(screen.getByTestId("new-form-button"));
-
-    const moduleTrigger = screen.getByTestId("form-module-select");
-    fireEvent.click(moduleTrigger);
-
-    // Vendors must stay excluded
-    expect(screen.queryByTestId("module-option-Vendors")).toBeNull();
-
-    // Leads, Contacts, Cases must be present
-    expect(screen.getByTestId("module-option-Leads")).toBeDefined();
-    expect(screen.getByTestId("module-option-Contacts")).toBeDefined();
-    expect(screen.getByTestId("module-option-Cases")).toBeDefined();
-
-    // Search filter
-    const searchInput = screen.getByTestId("module-search-input");
-    fireEvent.change(searchInput, { target: { value: "cont" } });
-
-    expect(screen.getByTestId("module-option-Contacts")).toBeDefined();
-    expect(screen.queryByTestId("module-option-Leads")).toBeNull();
-    expect(screen.queryByTestId("module-option-Cases")).toBeNull();
+  it("offers automatic responses only for modules with an email field", async () => {
+    render(<WebformsListScreen orgSlug="test-org" initialTab="auto-response-rules" />);
+    await waitFor(() => {
+      expect((screen.getByTestId("new-rule-button") as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId("new-rule-button"));
+    const select = screen.getByLabelText("Module", { selector: "select" });
+    expect(within(select).getByRole("option", { name: "Machines" })).toBeDefined();
+    expect(within(select).queryByRole("option", { name: "Ölçümler" })).toBeNull();
   });
 
   it("renders populated table when webforms exist", async () => {
-    mockFetchWebforms.mockResolvedValue([
-      {
-        id: "form-1",
-        name: "Website Contact Form",
-        module: "Leads",
-        status: "active",
-        createdAt: "2026-11-09T00:00:00Z",
-      },
-    ]);
+    mockFetchWebforms.mockResolvedValue({
+      modules,
+      webforms: [
+        {
+          id: "form-1",
+          name: "Website Contact Form",
+          module: "Leads",
+          status: "active",
+          createdAt: "2026-11-09T00:00:00Z",
+        },
+      ],
+    });
 
     render(<WebformsListScreen orgSlug="test-org" />);
 

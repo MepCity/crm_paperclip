@@ -3,6 +3,7 @@ export * from "./ab-tests";
 export * from "./ab-visitors";
 export * from "./accept-submission";
 export * from "./ingestion";
+export * from "./modules";
 export * from "./rate-limit";
 export * from "./service";
 export * from "./submission-review";

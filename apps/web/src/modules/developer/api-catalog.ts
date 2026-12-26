@@ -29,7 +29,12 @@ const RECORDS = [
 ] as const satisfies readonly (keyof typeof operations)[];
 
 const VARIABLES = "/crm/v2.2/settings/variables";
+const WEBFORMS = "/crm/v2.1/settings/webforms";
 const DEVELOPER = [
+  { id: "webforms", method: "GET", path: WEBFORMS },
+  { id: "createWebform", method: "POST", path: WEBFORMS },
+  { id: "webformFields", method: "GET", path: `${WEBFORMS}/eligible_fields` },
+  { id: "webformUsage", method: "GET", path: "/crm/v2.1/{module}/{recordId}/webform_usage" },
   { id: "variables", method: "GET", path: VARIABLES },
   { id: "createVariables", method: "POST", path: VARIABLES },
   { id: "variable", method: "GET", path: `${VARIABLES}/{variable}` },

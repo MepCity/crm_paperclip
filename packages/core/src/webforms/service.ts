@@ -1,15 +1,20 @@
 import { schema } from "@crm/db";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
+import { madeModulesSync, openModules } from "../records/fixture/made/service";
+import { loadedStore } from "../records/fixture/open-store";
 import { assertNotSandbox, withOrg } from "../tenancy";
-import type { OrgContext } from "../tenancy/types";
+import type { OrgContext, Transaction } from "../tenancy/types";
 import { assertNoAbTestRuns, followFormStatus, nextVersionNumber } from "./ab-tests";
+import { assertAvailableWebformModule, assertWebformSetup, canSetUpWebforms } from "./modules";
 import { waitingSubmission } from "./submission-review";
 import { derivePublicKey } from "./tokens";
 import {
   type EligibleField,
-  WEBFORM_MODULES,
+  isWebformEmailField,
+  isWebformModule,
+  STANDARD_WEBFORM_MODULES,
   type Webform,
   type WebformAnalyticsFilter,
   type WebformAnalyticsSummary,
@@ -20,9 +25,11 @@ import {
   type WebformLocation,
   type WebformLocationStats,
   type WebformModule,
+  type WebformModuleOption,
   type WebformRecordUsageItem,
   type WebformSettings,
   type WebformVersion,
+  webformModuleStatus,
 } from "./types";
 import {
   isFieldEligible,
@@ -35,9 +42,32 @@ import {
 /** The organization's own fields included; a form is not bound to one profile's field permissions. */
 export async function getEligibleFieldsForModule(
   ctx: OrgContext,
-  module: WebformModule,
+  module: string,
+  forPublish = false,
 ): Promise<EligibleField[]> {
+  await assertAvailableWebformModule(ctx, module);
   const { fields, fieldDependencies } = await createFixtureRecordService(ctx).getModule(module);
+  if (
+    forPublish &&
+    fields.some(
+      (field) =>
+        field.required &&
+        field.apiName !== "Owner" &&
+        !field.readOnly &&
+        field.views?.create !== false &&
+        field.defaultValue == null &&
+        !isFieldEligible(field),
+    )
+  ) {
+    throw new ValidationError({
+      fields: [
+        errorText(
+          "webformRequiredUnsupported",
+          "A required field cannot be filled through a web form.",
+        ),
+      ],
+    });
+  }
   return fields.filter(isFieldEligible).map((f) => ({
     apiName: f.apiName,
     label: f.label,
@@ -112,9 +142,63 @@ function mapAutoResponseRule(
   };
 }
 
+const formTable = schema.webforms;
+const rulesTable = schema.webformAutoResponseRules;
+
+async function assertRowSetup(
+  tx: Transaction,
+  ctx: OrgContext,
+  table: typeof formTable | typeof rulesTable,
+  id: string,
+): Promise<string> {
+  const [row] = await tx
+    .select({ module: table.module })
+    .from(table)
+    .where(and(eq(table.organizationId, ctx.orgId), eq(table.id, id)));
+  if (!row) throw new NotFoundError("Webform setting not found");
+  await assertWebformSetup(ctx, row.module);
+  return row.module;
+}
+
+async function requireResponseEmail(ctx: OrgContext, module: string): Promise<void> {
+  const fields = await getEligibleFieldsForModule(ctx, module);
+  if (!fields.some(isWebformEmailField))
+    throw new ValidationError({
+      module: [errorText("webformAutoResponseEmail", "Auto-response requires an email field.")],
+    });
+}
+
 export function createWebformService() {
   return {
-    getEligibleFields: getEligibleFieldsForModule,
+    async getEligibleFields(ctx: OrgContext, module: string): Promise<EligibleField[]> {
+      await assertWebformSetup(ctx, module);
+      return getEligibleFieldsForModule(ctx, module);
+    },
+
+    async listModules(ctx: OrgContext): Promise<WebformModuleOption[]> {
+      await openModules(ctx);
+      const allowed = await canSetUpWebforms(ctx);
+      const made = madeModulesSync(ctx.orgId);
+      const labels = new Map(made.map(({ apiName, plural }) => [apiName, plural]));
+      const candidates = [...STANDARD_WEBFORM_MODULES, ...labels.keys()]
+        .filter(isWebformModule)
+        .filter(
+          (module) =>
+            allowed(module) &&
+            webformModuleStatus(module, loadedStore(ctx.orgId)?.made.get(module)) === "available",
+        );
+      const records = createFixtureRecordService(ctx);
+      return Promise.all(
+        candidates.map(async (apiName) => {
+          const { fields } = await records.getModule(apiName);
+          return {
+            apiName,
+            label: labels.get(apiName),
+            hasEmail: fields.some((field) => isFieldEligible(field) && isWebformEmailField(field)),
+          };
+        }),
+      );
+    },
 
     async listForms(ctx: OrgContext): Promise<Webform[]> {
       return withOrg(ctx, async (tx) => {
@@ -123,7 +207,8 @@ export function createWebformService() {
           .from(schema.webforms)
           .where(eq(schema.webforms.organizationId, ctx.orgId))
           .orderBy(desc(schema.webforms.createdAt));
-        return rows.map(mapForm);
+        const allowed = await canSetUpWebforms(ctx);
+        return rows.filter(({ module }) => allowed(module)).map(mapForm);
       });
     },
 
@@ -136,7 +221,10 @@ export function createWebformService() {
             and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)),
           );
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertWebformSetup(ctx, formRow.module);
 
+        await openModules(ctx);
+        const made = madeModulesSync(ctx.orgId);
         const versions = await tx
           .select()
           .from(schema.webformVersions)
@@ -186,6 +274,13 @@ export function createWebformService() {
 
         return {
           ...mapForm(formRow),
+          moduleStatus: webformModuleStatus(
+            formRow.module,
+            loadedStore(ctx.orgId)?.made.get(formRow.module),
+          ),
+          moduleLabel:
+            made.find(({ apiName }) => apiName === formRow.module)?.plural ??
+            loadedStore(ctx.orgId)?.made.get(formRow.module)?.lastName,
           draftVersion: draftVersionRow ? mapVersion(draftVersionRow) : null,
           publishedVersion: publishedVersionRow ? mapVersion(publishedVersionRow) : null,
           locations: locations.map(mapLocation),
@@ -199,6 +294,7 @@ export function createWebformService() {
       ctx: OrgContext,
       input: { name: string; module: WebformModule; layout?: string },
     ): Promise<WebformDetail> {
+      await assertWebformSetup(ctx, input.module);
       return withOrg(ctx, async (tx) => {
         // Check uniqueness of name (case-insensitive)
         const [existing] = await tx
@@ -306,6 +402,7 @@ export function createWebformService() {
             and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)),
           );
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertWebformSetup(ctx, formRow.module);
 
         // If name changed, check uniqueness
         if (input.name && input.name.toLowerCase() !== formRow.name.toLowerCase()) {
@@ -323,6 +420,25 @@ export function createWebformService() {
           }
         }
 
+        if (input.fields !== undefined || input.settings?.doubleOptIn) {
+          const eligible = await getEligibleFieldsForModule(ctx, formRow.module);
+          const allowed = new Set(eligible.map(({ apiName }) => apiName));
+          if (input.fields?.some(({ fieldApiName }) => !allowed.has(fieldApiName)))
+            throw new ValidationError({
+              fields: [
+                errorText("webformFieldsUnavailable", "Choose fields available for this form."),
+              ],
+            });
+          if (input.settings?.doubleOptIn && !eligible.some(isWebformEmailField))
+            throw new ValidationError({
+              fields: [
+                errorText(
+                  "webformOptInEmail",
+                  "Double opt-in requires an email field on the form.",
+                ),
+              ],
+            });
+        }
         if (input.fields !== undefined) {
           for (const field of input.fields) {
             if (field.hidden && field.required) {
@@ -488,6 +604,7 @@ export function createWebformService() {
           .where(and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)))
           .for("update");
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertWebformSetup(ctx, formRow.module);
         await assertNoAbTestRuns(tx, ctx.orgId, formId);
         if (!formRow.draftVersionId) throw new NotFoundError("No draft version to publish");
 
@@ -513,10 +630,7 @@ export function createWebformService() {
             ),
           );
 
-        const eligibleFields = await getEligibleFieldsForModule(
-          ctx,
-          formRow.module as WebformModule,
-        );
+        const eligibleFields = await getEligibleFieldsForModule(ctx, formRow.module, true);
 
         // Validate draft before publish
         validateForPublish({
@@ -605,6 +719,8 @@ export function createWebformService() {
             and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)),
           );
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertWebformSetup(ctx, formRow.module);
+        await assertAvailableWebformModule(ctx, formRow.module);
         if (!formRow.publishedVersionId) {
           throw new ValidationError(
             { form: ["Cannot activate a form without a published version."] },
@@ -626,6 +742,7 @@ export function createWebformService() {
 
     async deactivate(ctx: OrgContext, formId: string): Promise<Webform> {
       return withOrg(ctx, async (tx) => {
+        await assertRowSetup(tx, ctx, formTable, formId);
         const [updated] = await tx
           .update(schema.webforms)
           .set({ status: "inactive", updatedAt: new Date(), updatedBy: ctx.userId })
@@ -639,6 +756,7 @@ export function createWebformService() {
 
     async deleteForm(ctx: OrgContext, formId: string): Promise<void> {
       return withOrg(ctx, async (tx) => {
+        await assertRowSetup(tx, ctx, formTable, formId);
         // The cascade would silently drop what visitors sent and nobody has looked at yet.
         const [waiting] = await tx
           .select({ count: count() })
@@ -683,13 +801,15 @@ export function createWebformService() {
     ): Promise<{ publicKey: string; keyHash: string }> {
       return withOrg(ctx, async (tx) => {
         const [formRow] = await tx
-          .select({ id: schema.webforms.id })
+          .select({ module: schema.webforms.module })
           .from(schema.webforms)
           .where(
             and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)),
           );
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertWebformSetup(ctx, formRow.module);
 
+        await assertAvailableWebformModule(ctx, formRow.module);
         const now = new Date();
         const { publicKey: rawKey, keyHash } = derivePublicKey(ctx.orgId, formId, now);
 
@@ -723,6 +843,7 @@ export function createWebformService() {
     // Locations
     async listLocations(ctx: OrgContext, formId: string): Promise<WebformLocation[]> {
       return withOrg(ctx, async (tx) => {
+        await assertRowSetup(tx, ctx, formTable, formId);
         const rows = await tx
           .select()
           .from(schema.webformLocations)
@@ -743,6 +864,7 @@ export function createWebformService() {
       input: { origin: string; label?: string },
     ): Promise<WebformLocation> {
       return withOrg(ctx, async (tx) => {
+        await assertRowSetup(tx, ctx, formTable, formId);
         const normalized = normalizeOrigin(input.origin);
 
         const existing = await tx
@@ -786,6 +908,7 @@ export function createWebformService() {
 
     async removeLocation(ctx: OrgContext, formId: string, origin: string): Promise<void> {
       return withOrg(ctx, async (tx) => {
+        await assertRowSetup(tx, ctx, formTable, formId);
         const normalized = normalizeOrigin(origin);
         const res = await tx
           .delete(schema.webformLocations)
@@ -803,8 +926,13 @@ export function createWebformService() {
     // Auto-response rules
     async listAutoResponseRules(
       ctx: OrgContext,
-      module?: WebformModule,
+      module?: string,
     ): Promise<WebformAutoResponseRule[]> {
+      if (module !== undefined) {
+        await assertWebformSetup(ctx, module);
+        await assertAvailableWebformModule(ctx, module);
+      }
+      const allowed = await canSetUpWebforms(ctx);
       return withOrg(ctx, async (tx) => {
         const condition = module
           ? and(
@@ -819,7 +947,7 @@ export function createWebformService() {
           .where(condition)
           .orderBy(asc(schema.webformAutoResponseRules.position));
 
-        return rows.map(mapAutoResponseRule);
+        return rows.filter(({ module }) => allowed(module)).map(mapAutoResponseRule);
       });
     },
 
@@ -835,6 +963,7 @@ export function createWebformService() {
             ),
           );
         if (!row) throw new NotFoundError("Auto-response rule not found");
+        await assertWebformSetup(ctx, row.module);
         return mapAutoResponseRule(row);
       });
     },
@@ -850,6 +979,8 @@ export function createWebformService() {
         active?: boolean;
       },
     ): Promise<WebformAutoResponseRule> {
+      await assertWebformSetup(ctx, input.module);
+      await requireResponseEmail(ctx, input.module);
       return withOrg(ctx, async (tx) => {
         // If position not supplied, put at the end
         let pos = input.position;
@@ -900,6 +1031,8 @@ export function createWebformService() {
       },
     ): Promise<WebformAutoResponseRule> {
       return withOrg(ctx, async (tx) => {
+        const module = await assertRowSetup(tx, ctx, rulesTable, id);
+        if (input.active === true) await requireResponseEmail(ctx, module);
         const updates: Partial<typeof schema.webformAutoResponseRules.$inferInsert> = {
           updatedAt: new Date(),
           updatedBy: ctx.userId,
@@ -927,6 +1060,7 @@ export function createWebformService() {
 
     async deleteAutoResponseRule(ctx: OrgContext, id: string): Promise<void> {
       return withOrg(ctx, async (tx) => {
+        await assertRowSetup(tx, ctx, rulesTable, id);
         const res = await tx
           .delete(schema.webformAutoResponseRules)
           .where(
@@ -944,6 +1078,8 @@ export function createWebformService() {
       module: WebformModule,
       ruleIds: string[],
     ): Promise<WebformAutoResponseRule[]> {
+      await assertWebformSetup(ctx, module);
+      await assertAvailableWebformModule(ctx, module);
       return withOrg(ctx, async (tx) => {
         for (let i = 0; i < ruleIds.length; i++) {
           const ruleId = ruleIds[i];
@@ -983,12 +1119,13 @@ export function createWebformService() {
     ): Promise<WebformAnalyticsSummary> {
       return withOrg(ctx, async (tx) => {
         const [formRow] = await tx
-          .select({ id: schema.webforms.id, name: schema.webforms.name })
+          .select({ name: schema.webforms.name, module: schema.webforms.module })
           .from(schema.webforms)
           .where(
             and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)),
           );
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertWebformSetup(ctx, formRow.module);
 
         const conditions = [
           eq(schema.webformDailyStats.organizationId, ctx.orgId),
@@ -1180,9 +1317,7 @@ export function createWebformService() {
       module: string,
       recordId: string,
     ): Promise<WebformRecordUsageItem[]> {
-      if (!WEBFORM_MODULES.includes(module as WebformModule)) {
-        throw new ValidationError({ module: ["Invalid module for webform usage"] });
-      }
+      await assertAvailableWebformModule(ctx, module);
 
       return withOrg(ctx, async (tx) => {
         const rows = await tx

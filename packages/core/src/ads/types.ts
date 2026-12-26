@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { webformModuleSchema } from "../webforms/validation";
 
 export const campaignStatusSchema = z.enum(["active", "paused"]);
 export type CampaignStatus = z.infer<typeof campaignStatusSchema>;
@@ -81,21 +82,29 @@ export const updateAdItemSchema = z.object({
 });
 export type UpdateAdItemInput = z.infer<typeof updateAdItemSchema>;
 
-export const recordAttributionInputSchema = z.object({
-  recordModule: attributionModuleSchema,
-  recordId: z.string().min(1),
-  gclid: z.string().max(255).nullable().optional(),
-  utmSource: z.string().max(255).nullable().optional(),
-  utmMedium: z.string().max(255).nullable().optional(),
-  utmCampaign: z.string().max(255).nullable().optional(),
-  utmTerm: z.string().max(255).nullable().optional(),
-  utmContent: z.string().max(255).nullable().optional(),
-  campaignId: z.string().uuid().nullable().optional(),
-  adGroupId: z.string().uuid().nullable().optional(),
-  keywordId: z.string().uuid().nullable().optional(),
-  adItemId: z.string().uuid().nullable().optional(),
-  source: attributionSourceSchema.default("webform"),
-});
+export const recordAttributionInputSchema = z
+  .object({
+    recordModule: z.union([attributionModuleSchema, webformModuleSchema]),
+    recordId: z.string().min(1),
+    gclid: z.string().max(255).nullable().optional(),
+    utmSource: z.string().max(255).nullable().optional(),
+    utmMedium: z.string().max(255).nullable().optional(),
+    utmCampaign: z.string().max(255).nullable().optional(),
+    utmTerm: z.string().max(255).nullable().optional(),
+    utmContent: z.string().max(255).nullable().optional(),
+    campaignId: z.string().uuid().nullable().optional(),
+    adGroupId: z.string().uuid().nullable().optional(),
+    keywordId: z.string().uuid().nullable().optional(),
+    adItemId: z.string().uuid().nullable().optional(),
+    source: attributionSourceSchema.default("webform"),
+  })
+  .refine(
+    ({ recordModule, source }) =>
+      source === "webform" || attributionModuleSchema.safeParse(recordModule).success,
+    {
+      path: ["recordModule"],
+    },
+  );
 export type RecordAttributionInput = z.infer<typeof recordAttributionInputSchema>;
 
 export interface AdsSettings {

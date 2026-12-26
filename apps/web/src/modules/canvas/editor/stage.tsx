@@ -263,7 +263,7 @@ export function Stage({
               parts={first.parts}
               language={language}
               editing={!preview}
-              className="ce-page"
+              className={store.kind.kind === "component" ? "ce-page ui-component" : "ce-page"}
               staticContent={Boolean(print && preview)}
               style={
                 printHeight === undefined

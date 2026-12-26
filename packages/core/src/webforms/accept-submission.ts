@@ -5,13 +5,13 @@ import { matchesCondition } from "../approvals/criteria";
 import type { ProcessCondition } from "../approvals/types";
 import type { JobQueue } from "../jobs/types";
 import { createJourneysService } from "../journeys";
-import type { RecordData } from "../records/contract";
+import type { FieldDefinition, RecordData } from "../records/contract";
 import { isJsonObject } from "../records/json";
 import type { RuleAssignment } from "../records/thresholds";
 import { organizationSystemContext } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import type { WebformAutomation } from "./ingestion";
-import type { Webform, WebformSettings } from "./types";
+import { isWebformEmailField, type Webform, type WebformSettings } from "./types";
 
 export const WEBFORM_AUTO_RESPONSE_JOB_KIND = "webform.auto_response";
 export const WEBFORM_AUTO_RESPONSE_JOB_VERSION = 1;
@@ -104,13 +104,29 @@ export async function withDeferredAutomation<T>(
   return result;
 }
 
+/** Prefer the standard email, then the first email field the visitor completed. */
+export function submittedEmail(
+  fields: Iterable<Pick<FieldDefinition, "apiName" | "dataType">>,
+  submitted: Readonly<Record<string, unknown>>,
+): string | null {
+  let first: string | null = null;
+  for (const field of fields) {
+    if (!isWebformEmailField(field)) continue;
+    const value = submitted[field.apiName];
+    if (typeof value !== "string" || !value.trim()) continue;
+    if (field.apiName === "Email") return value.trim();
+    first ??= value.trim();
+  }
+  return first;
+}
+
 export interface AcceptedSubmission {
   form: Webform;
   settings: WebformSettings;
   submissionId: string;
   ownerId: string;
   record: RecordData;
-  submitted: Readonly<Record<string, unknown>>;
+  email: string | null;
   attribution: SubmissionAttribution | null;
   now: Date;
   queue?: JobQueue;
@@ -129,7 +145,7 @@ export async function finishAcceptedSubmission(
     submissionId,
     ownerId,
     record,
-    submitted,
+    email,
     attribution,
     now,
     queue,
@@ -176,24 +192,23 @@ export async function finishAcceptedSubmission(
     }
 
     // Auto-response rules
-    const autoRules = await tx
-      .select()
-      .from(dbSchema.webformAutoResponseRules)
-      .where(
-        and(
-          eq(dbSchema.webformAutoResponseRules.organizationId, orgId),
-          eq(dbSchema.webformAutoResponseRules.module, form.module),
-          eq(dbSchema.webformAutoResponseRules.active, true),
-        ),
-      )
-      .orderBy(asc(dbSchema.webformAutoResponseRules.position));
+    const autoRules = email
+      ? await tx
+          .select()
+          .from(dbSchema.webformAutoResponseRules)
+          .where(
+            and(
+              eq(dbSchema.webformAutoResponseRules.organizationId, orgId),
+              eq(dbSchema.webformAutoResponseRules.module, form.module),
+              eq(dbSchema.webformAutoResponseRules.active, true),
+            ),
+          )
+          .orderBy(asc(dbSchema.webformAutoResponseRules.position))
+      : [];
 
-    // Extract submitted email address
-    const submittedEmail = typeof submitted.Email === "string" ? submitted.Email.trim() : null;
-
-    if (autoRules.length > 0 && submittedEmail) {
+    if (autoRules.length > 0 && email) {
       // Frequency check: at most 1 per recipient per form per 24 h
-      const limitBucket = `auto_resp:${form.id}:${submittedEmail.toLowerCase()}`;
+      const limitBucket = `auto_resp:${form.id}:${email.toLowerCase()}`;
       const dayMs = 24 * 60 * 60 * 1000;
       const windowStartDay = new Date(Math.floor(now.getTime() / dayMs) * dayMs);
 

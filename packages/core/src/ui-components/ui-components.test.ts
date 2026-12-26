@@ -122,6 +122,14 @@ describe("a component", () => {
     for (const item of bad) expect(componentDefinitionSchema.safeParse(item).success).toBe(false);
   });
 
+  it("reads older designs and retains the marker for deliberately chosen colors", () => {
+    const themed = component([text("Records")]);
+    const { explicitColors, ...legacy } = themed;
+    expect(componentDefinitionSchema.parse(legacy)).toEqual(legacy);
+    expect(componentDefinitionSchema.parse(themed).explicitColors).toBe(true);
+    expect(explicitColors).toBe(true);
+  });
+
   it("is ready when every name, query and action leads somewhere", () => {
     const ready = component(
       [

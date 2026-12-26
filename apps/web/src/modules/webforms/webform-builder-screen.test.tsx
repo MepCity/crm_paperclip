@@ -253,3 +253,30 @@ describe("WebformBuilderScreen", () => {
     expect(screen.getByDisplayValue("Gönder")).toBeDefined();
   });
 });
+
+it.each([
+  ["en", "disabled", "This module is switched off."],
+  ["tr", "missing", "Bu modül silindi."],
+] as const)(
+  "keeps the settings page accessible in %s when the module is %s",
+  async (language, moduleStatus, message) => {
+    cleanup();
+    const api = await import("./api");
+    vi.clearAllMocks();
+    const detail = {
+      ...mockWebformDetail,
+      module: "CustomModule1",
+      moduleStatus,
+    } as unknown as WebformDetail;
+    vi.mocked(api.fetchWebform).mockResolvedValueOnce(detail);
+    render(
+      <LanguageProvider language={language}>
+        <WebformBuilderScreen orgSlug="test-org" formId={detail.id} />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText(message, { exact: false })).toBeDefined();
+    expect(screen.getByRole("heading", { name: detail.name })).toBeDefined();
+    expect(api.fetchEligibleFields).not.toHaveBeenCalled();
+    cleanup();
+  },
+);

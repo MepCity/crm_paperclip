@@ -1,6 +1,7 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { createAdsService } from "../ads/service";
 import {
   addTestFields,
   everyField,
@@ -9,13 +10,20 @@ import {
   retireTestField,
 } from "../customization/test-fields";
 import { getDb } from "../database";
-import { ForbiddenError } from "../errors";
+import { ForbiddenError, NotFoundError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
+import { MadeModuleService, madeStepsInDatabase } from "../records/fixture/made";
 import { setOrganizationTimeZone } from "../tenancy";
 import { createTestOrganization } from "../testing";
-import { createRenderToken, generateChallenge, resolvePublicForm, submitWebform } from "./index";
+import {
+  createRenderToken,
+  generateChallenge,
+  recordOwner,
+  resolvePublicForm,
+  submitWebform,
+} from "./index";
 import { createWebformService } from "./service";
-import type { WebformField } from "./types";
+import { isWebformModule, type WebformField } from "./types";
 import { webformSettingsSchema } from "./validation";
 
 describe("webforms backend integration", () => {
@@ -1105,6 +1113,140 @@ describe("webforms backend integration", () => {
         const { fields } = await createFixtureRecordService(ctx).get("Contacts", accepted.recordId);
         expect(fields).toMatchObject({ Salutation: "Mr." });
         expect(fields.Lead_Source ?? null).toBeNull();
+      }
+    },
+  );
+});
+
+describe("webforms for additional modules", () => {
+  it.each([
+    { module: "Vendors", title: "Vendor_Name" },
+    { module: "made", title: "Name" },
+  ] as const)(
+    "accepts and attributes a public submission to $module",
+    async ({ module, title }) => {
+      const { ctx } = await createTestOrganization();
+      const other = (await createTestOrganization()).ctx;
+      const forms = createWebformService();
+      const made = new MadeModuleService(ctx, {
+        steps: madeStepsInDatabase,
+        builtInNames: new Map(),
+      });
+      const apiName =
+        module === "made"
+          ? (await made.create({ singular: "Machine", plural: "Machines", profileIds: [] })).apiName
+          : module;
+      if (!isWebformModule(apiName)) throw new Error("Expected an eligible module.");
+
+      if (module === "made") {
+        await expect(
+          forms.createForm(other, { name: "Foreign intake", module: apiName }),
+        ).rejects.toBeInstanceOf(NotFoundError);
+        await expect(forms.getEligibleFields(other, apiName)).rejects.toBeInstanceOf(NotFoundError);
+        await addTestFields(ctx, apiName, [
+          {
+            ...fieldBase,
+            apiName: "Serial_Code",
+            label: "Serial code",
+            dataType: "text",
+            unique: true,
+          },
+          { ...fieldBase, apiName: "Reply_Address", label: "Reply address", dataType: "email" },
+          {
+            ...fieldBase,
+            apiName: "Series",
+            label: "Series",
+            dataType: "picklist",
+            picklist: [{ displayValue: "Series A", storedValue: "a" }],
+          },
+        ]);
+        const options = await forms.listModules(ctx);
+        expect(options.map(({ apiName }) => apiName)).toEqual([
+          "Leads",
+          "Contacts",
+          "Vendors",
+          "Cases",
+          apiName,
+        ]);
+        expect(options.at(-1)).toMatchObject({ label: "Machines", hasEmail: true });
+      }
+      const form = await forms.createForm(ctx, { name: "Intake", module: apiName });
+      await expect(forms.getForm(other, form.id)).rejects.toBeInstanceOf(NotFoundError);
+      const field = (fieldApiName: string): WebformField => ({
+        fieldApiName,
+        label: fieldApiName,
+        required: true,
+        hidden: false,
+      });
+      const extraFields =
+        module === "made"
+          ? [field("Serial_Code"), field("Reply_Address"), field("Series")]
+          : [field("Email")];
+      await forms.updateDraft(ctx, form.id, { fields: [field(title), ...extraFields] });
+      const published = await forms.publish(ctx, form.id);
+      const { publicKey } = await forms.getForm(ctx, form.id);
+      const versionId = published.publishedVersion?.id;
+      if (!publicKey || !versionId) throw new Error("Expected a published form and its key.");
+      const send = (values: Record<string, string>) =>
+        submitWebform({
+          publicKey,
+          ip: "192.0.2.40",
+          origin: "https://example.test",
+          data: {
+            _token: createRenderToken({
+              orgId: ctx.orgId,
+              formId: form.id,
+              versionId,
+              issuedAt: Date.now() - 5000,
+            }),
+            _hp: "",
+            ...values,
+          },
+        });
+
+      const values: Record<string, string> =
+        module === "made"
+          ? { Serial_Code: "S-10", Reply_Address: "intake@example.test", Series: "a" }
+          : { Email: "intake@example.test" };
+      expect((await send({ ...values, [title]: "" })).outcome).toBe("invalid");
+      if (module === "made")
+        expect(
+          (await send({ ...values, [title]: "Invalid choice", Series: "unknown" })).outcome,
+        ).toBe("invalid");
+      const accepted = await send({ ...values, [title]: "New request", utm_source: "campaign" });
+      expect(accepted.outcome).toBe("accepted");
+      if (!accepted.recordId) throw new Error("Expected a record.");
+      const record = await createFixtureRecordService(ctx).get(apiName, accepted.recordId);
+      expect(record.fields).toMatchObject({ [title]: "New request", ...values });
+      expect(recordOwner(record)).toBe(ctx.userId);
+      expect(await forms.getRecordWebformUsage(ctx, apiName, record.id)).toMatchObject([
+        { formId: form.id, outcome: "accepted" },
+      ]);
+      expect(await createAdsService().getRecordAttributions(ctx, apiName, record.id)).toMatchObject(
+        [{ recordModule: apiName, utmSource: "campaign" }],
+      );
+
+      if (module === "made") {
+        expect((await send({ ...values, [title]: "Duplicate request" })).outcome).toBe(
+          "duplicate_pending_approval",
+        );
+        await made.arrange([{ apiName, visible: false }]);
+        expect(await forms.listModules(ctx)).not.toContainEqual(
+          expect.objectContaining({ apiName }),
+        );
+        expect(await forms.getForm(ctx, form.id)).toMatchObject({ moduleStatus: "disabled" });
+        expect(await resolvePublicForm(publicKey)).toBeNull();
+        expect(await send({ ...values, [title]: "Stopped" })).toMatchObject({
+          outcome: "unavailable",
+        });
+        await made.delete(apiName);
+        expect(await forms.getForm(ctx, form.id)).toMatchObject({
+          moduleStatus: "missing",
+          status: "inactive",
+        });
+        expect(await send({ ...values, [title]: "Deleted" })).toMatchObject({
+          outcome: "unavailable",
+        });
       }
     },
   );

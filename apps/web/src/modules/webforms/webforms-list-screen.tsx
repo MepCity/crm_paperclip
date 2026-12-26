@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDate } from "@crm/core/format";
+import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -9,9 +10,12 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { SelectItem } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import { AbTestsPanel } from "./ab-tests-panel";
@@ -27,25 +31,12 @@ import {
   reorderAutoResponseRules,
   updateAutoResponseRule,
 } from "./api";
-import type { Webform, WebformAutoResponseRule, WebformModule } from "./types";
+import type { Webform, WebformAutoResponseRule, WebformModule, WebformModuleOption } from "./types";
 import {
   AbTestingIllustration,
   FormAnalyticsIllustration,
   FormCreationIllustration,
 } from "./webforms-illustrations";
-
-const MODULE_OPTIONS: WebformModule[] = ["Leads", "Contacts", "Cases"];
-
-function getModuleLabel(mod: WebformModule, t: ReturnType<typeof useUiTranslations>): string {
-  switch (mod) {
-    case "Leads":
-      return t("shell.leads");
-    case "Contacts":
-      return t("shell.contacts");
-    case "Cases":
-      return t("shell.cases");
-  }
-}
 
 type Tab = "webforms" | "ab-tests" | "auto-response-rules";
 
@@ -57,12 +48,21 @@ interface WebformsListScreenProps {
 export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: WebformsListScreenProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
+  const display = useMetadataDisplayAdapter();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [testedForm, setTestedForm] = useState<string>();
 
   // Webforms state
   const [forms, setForms] = useState<Webform[]>([]);
+  const [modules, setModules] = useState<WebformModuleOption[]>([]);
+  const [formModuleFilter, setFormModuleFilter] = useState("All");
+  const visibleForms = forms.filter(
+    ({ module }) => formModuleFilter === "All" || formModuleFilter === module,
+  );
+  const moduleLabel = (module: string) =>
+    display.getModulePlural(module, modules.find(({ apiName }) => apiName === module)?.label);
+  const responseModules = modules.filter(({ hasEmail }) => hasEmail);
   const [loadingForms, setLoadingForms] = useState(true);
   const [formsError, setFormsError] = useState<string | null>(null);
 
@@ -105,7 +105,8 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
       setLoadingForms(true);
       setFormsError(null);
       const res = await fetchWebforms(orgSlug);
-      setForms(res);
+      setForms(res.webforms);
+      setModules(res.modules);
     } catch (err) {
       setFormsError(messageOr(err, t("loadErrors.webforms.loadList")));
     } finally {
@@ -207,7 +208,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
       setCreateError(null);
       const created = await createWebform(orgSlug, {
         name: formName.trim(),
-        module: formModule as WebformModule,
+        module: formModule,
         layout: formLayout,
       });
       handleCloseCreateDialog();
@@ -287,27 +288,42 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
     }
   };
 
-  const handleMoveRule = async (index: number, direction: "up" | "down") => {
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= rules.length) return;
-    const reordered = [...rules];
-    const [moved] = reordered.splice(index, 1);
-    if (!moved) return;
-    reordered.splice(targetIndex, 0, moved);
-    setRules(reordered);
-    const mod =
-      ruleModuleFilter === "All" ? ("Leads" as WebformModule) : (ruleModuleFilter as WebformModule);
-    await reorderAutoResponseRules(
-      orgSlug,
-      mod,
-      reordered.map((r) => r.id),
-    );
+  const ruleNeighbor = (index: number, direction: "up" | "down") => {
+    const module = rules[index]?.module;
+    return direction === "up"
+      ? rules.findLastIndex((rule, at) => at < index && rule.module === module)
+      : rules.findIndex((rule, at) => at > index && rule.module === module);
   };
 
-  const filteredModules = MODULE_OPTIONS.filter((mod) => {
-    const label = getModuleLabel(mod, t).toLowerCase();
-    return label.includes(moduleSearchQuery.trim().toLowerCase());
-  });
+  const handleMoveRule = async (index: number, direction: "up" | "down") => {
+    const targetIndex = ruleNeighbor(index, direction);
+    const moved = rules[index];
+    const target = rules[targetIndex];
+    if (!moved || !target) return;
+    const reordered = [...rules];
+    reordered[index] = target;
+    reordered[targetIndex] = moved;
+    setRules(reordered);
+    try {
+      await reorderAutoResponseRules(
+        orgSlug,
+        moved.module,
+        reordered.filter((rule) => rule.module === moved.module).map((rule) => rule.id),
+      );
+    } catch (err) {
+      setRules((current) => (current === reordered ? rules : current));
+      setRulesError(messageOr(err, t("loadErrors.webforms.saveRule")));
+    }
+  };
+
+  const filteredModules = modules
+    .map(({ apiName }) => apiName)
+    .filter((module) => foldCase(moduleLabel(module)).includes(foldCase(moduleSearchQuery.trim())));
+  const allModules = t("modules.webforms.rules.allModules");
+  const filterOptions = [
+    { id: "All", label: allModules },
+    ...modules.map(({ apiName }) => ({ id: apiName, label: moduleLabel(apiName) })),
+  ];
 
   return (
     <div className="relative flex flex-col rounded-xl border border-border bg-surface shadow-xs overflow-hidden min-h-[580px]">
@@ -360,7 +376,11 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
       </div>
 
       {activeTab === "ab-tests" && (
-        <AbTestsPanel orgSlug={orgSlug} forms={forms} newFor={testedForm} />
+        <AbTestsPanel
+          orgSlug={orgSlug}
+          forms={forms.filter(({ module }) => modules.some(({ apiName }) => apiName === module))}
+          newFor={testedForm}
+        />
       )}
 
       {/* Webforms Tab Content */}
@@ -368,9 +388,28 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
         <div className={forms.length > 0 ? "flex flex-col gap-4 p-6" : ""}>
           {forms.length > 0 && (
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                {t("modules.webforms.list.count", { count: forms.length })}
-              </span>
+              <div className="flex items-center gap-4">
+                <SearchableSelect
+                  label={t("modules.webforms.dialogs.module")}
+                  hideLabel
+                  valueText={
+                    formModuleFilter === "All" ? allModules : moduleLabel(formModuleFilter)
+                  }
+                  options={filterOptions}
+                  optionKey={({ id }) => id}
+                  optionText={({ label }) => label}
+                  selectedKey={formModuleFilter}
+                  onSelect={({ id }) => setFormModuleFilter(id)}
+                  searchLabel={t("modules.webforms.dialogs.searchModulesPlaceholder")}
+                  searchPlaceholder={t("modules.webforms.dialogs.searchModulesPlaceholder")}
+                  panelTitle={t("modules.webforms.dialogs.module")}
+                >
+                  {({ id, label }) => <SelectItem id={id}>{label}</SelectItem>}
+                </SearchableSelect>
+                <span className="text-sm text-muted-foreground">
+                  {t("modules.webforms.list.count", { count: visibleForms.length })}
+                </span>
+              </div>
               <Button
                 variant="primary"
                 onClick={handleOpenCreateDialog}
@@ -496,7 +535,14 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {forms.map((form) => (
+                  {visibleForms.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-3">
+                        {t("common.empty")}
+                      </td>
+                    </tr>
+                  )}
+                  {visibleForms.map((form) => (
                     <tr key={form.id} className="hover:bg-muted/20 transition-colors">
                       <td className="px-4 py-3 font-semibold">
                         <Link
@@ -507,11 +553,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                         </Link>
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {form.module === "Leads"
-                          ? t("shell.leads")
-                          : form.module === "Contacts"
-                            ? t("shell.contacts")
-                            : t("shell.cases")}
+                        {moduleLabel(form.module)}
                       </td>
                       <td className="px-4 py-3">
                         <Badge
@@ -545,7 +587,8 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                           >
                             {t("modules.webforms.list.analytics")}
                           </Button>
-                          {form.publishedVersionId ? (
+                          {form.publishedVersionId &&
+                          modules.some(({ apiName }) => apiName === form.module) ? (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -569,6 +612,10 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                           <Button
                             variant="ghost"
                             size="sm"
+                            isDisabled={
+                              form.status !== "active" &&
+                              !modules.some(({ apiName }) => apiName === form.module)
+                            }
                             onClick={() => handleToggleActivate(form)}
                           >
                             {form.status === "active"
@@ -609,18 +656,23 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                 className="h-8 rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value="All">{t("modules.webforms.rules.allModules")}</option>
-                <option value="Leads">{t("shell.leads")}</option>
-                <option value="Contacts">{t("shell.contacts")}</option>
-                <option value="Cases">{t("shell.cases")}</option>
+                {responseModules.map(({ apiName }) => (
+                  <option key={apiName} value={apiName}>
+                    {moduleLabel(apiName)}
+                  </option>
+                ))}
               </select>
             </div>
             <Button
               variant="primary"
+              isDisabled={!responseModules.length}
               onClick={() => {
                 setEditingRule(null);
                 setRuleName("");
                 setRuleModule(
-                  ruleModuleFilter === "All" ? "Leads" : (ruleModuleFilter as WebformModule),
+                  responseModules.find(({ apiName }) => apiName === ruleModuleFilter)?.apiName ??
+                    responseModules[0]?.apiName ??
+                    "Leads",
                 );
                 setRuleActive(true);
                 setRuleDialogOpen(true);
@@ -663,7 +715,9 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                     <tr key={rule.id} className="hover:bg-muted/20 transition-colors">
                       <td className="px-4 py-3 text-muted-foreground text-xs">{idx + 1}</td>
                       <td className="px-4 py-3 font-semibold text-foreground">{rule.name}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{rule.module}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {moduleLabel(rule.module)}
+                      </td>
                       <td className="px-4 py-3 text-muted-foreground text-xs">
                         {rule.criteria.kind === "all_records"
                           ? t("modules.webforms.rules.allSubmissions")
@@ -681,7 +735,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                           <Button
                             variant="ghost"
                             size="sm"
-                            isDisabled={idx === 0}
+                            isDisabled={ruleNeighbor(idx, "up") === -1}
                             onClick={() => handleMoveRule(idx, "up")}
                           >
                             ↑
@@ -689,7 +743,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                           <Button
                             variant="ghost"
                             size="sm"
-                            isDisabled={idx === rules.length - 1}
+                            isDisabled={ruleNeighbor(idx, "down") === -1}
                             onClick={() => handleMoveRule(idx, "down")}
                           >
                             ↓
@@ -794,7 +848,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                   >
                     <span className={formModule ? "text-foreground" : "text-muted-foreground"}>
                       {formModule
-                        ? getModuleLabel(formModule, t)
+                        ? moduleLabel(formModule)
                         : t("modules.webforms.dialogs.chooseModule")}
                     </span>
                     <Icons.chevronDown
@@ -843,7 +897,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                             }`}
                             data-testid={`module-option-${mod}`}
                           >
-                            <span>{getModuleLabel(mod, t)}</span>
+                            <span>{moduleLabel(mod)}</span>
                             {formModule === mod && <Icons.check className="size-4 text-primary" />}
                           </button>
                         ))}
@@ -951,9 +1005,11 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                       onChange={(e) => setRuleModule(e.target.value as WebformModule)}
                       className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                     >
-                      <option value="Leads">{t("shell.leads")}</option>
-                      <option value="Contacts">{t("shell.contacts")}</option>
-                      <option value="Cases">{t("shell.cases")}</option>
+                      {responseModules.map(({ apiName }) => (
+                        <option key={apiName} value={apiName}>
+                          {moduleLabel(apiName)}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 )}

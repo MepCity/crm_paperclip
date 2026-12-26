@@ -33,7 +33,7 @@ import { useFormat } from "@/lib/format-context";
 import { AbPreview, AbProblem, AbStatusBadge } from "./ab-test-parts";
 import { runAbAction, saveAbTest } from "./ab-tests-api";
 import { fetchEligibleFields } from "./api";
-import type { EligibleField, WebformField, WebformModule } from "./types";
+import type { EligibleField, WebformField } from "./types";
 import { WebformStyleFields } from "./webform-style-fields";
 
 type Variant = SaveAbTest["variants"][number];
@@ -99,7 +99,7 @@ export function AbTestEditor({
   const unsaved = useUnsavedChanges(changed);
 
   useEffect(() => {
-    fetchEligibleFields(orgSlug, test.formModule as WebformModule)
+    fetchEligibleFields(orgSlug, test.formModule)
       .then(setEligible)
       .catch((cause) => setError(messageOr(cause, t("modules.webforms.abTests.loadFailed"))));
   }, [orgSlug, test.formModule, t]);

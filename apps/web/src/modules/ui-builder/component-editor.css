@@ -4,6 +4,12 @@
   min-height: 0;
   overflow: auto;
 }
+.ui-builder-stage .ce-scroller {
+  background: var(--color-bg);
+}
+.ui-builder-stage .ce-empty {
+  color: var(--color-text-muted);
+}
 .ui-builder-stage .ce-page {
   padding: 24px;
 }

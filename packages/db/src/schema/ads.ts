@@ -195,7 +195,9 @@ export const recordAttributions = pgTable(
     index("record_attributions_org_campaign_idx").on(table.organizationId, table.campaignId),
     check(
       "record_attributions_module_check",
-      sql`${table.recordModule} in ('Leads', 'Contacts', 'Deals', 'Accounts', 'Cases')`,
+      sql`${table.recordModule} in ('Leads', 'Contacts', 'Deals', 'Accounts', 'Cases')
+        or (${table.source} = 'webform' and length(${table.recordModule}) between 1 and 120
+          and ${table.recordModule} ~ '^[A-Za-z][A-Za-z0-9_]*$')`,
     ),
     check(
       "record_attributions_source_check",

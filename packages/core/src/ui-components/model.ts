@@ -69,6 +69,7 @@ export const componentDefinitionSchema = z
   .object({
     version: z.literal(1),
     design: definitionSchema,
+    explicitColors: z.literal(true).optional(),
     variables: z.array(variableSchema).max(UI_COMPONENT_LIMITS.variables),
     queries: z.array(querySchema).max(UI_COMPONENT_LIMITS.queries),
   })
@@ -85,11 +86,14 @@ export type ElementAction = z.infer<typeof elementActionSchema>;
 export interface ComponentDefinition {
   version: 1;
   design: CanvasDefinition;
+  /** Present once the editor records only colors the author actually chose. */
+  explicitColors?: true;
   variables: readonly ComponentVariable[];
   queries: readonly ComponentQuery[];
 }
 export const emptyComponent = (): ComponentDefinition => ({
   version: 1,
+  explicitColors: true,
   design: { ...emptyDefinition(COMPONENT_SHEET), page: { gap: 12, maxWidth: null } },
   variables: [],
   queries: [],

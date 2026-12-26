@@ -1,5 +1,5 @@
+import { availableWebformModule } from "@crm/core/webforms";
 import { notFound } from "next/navigation";
-import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { loadWizardDrafts } from "@/server/wizard-drafts";
 import { ScreensOf } from "../module-pages";
 import { type RouteProps, renderModuleRoute, requireModulePage } from "../module-route";
@@ -23,8 +23,8 @@ export const moduleDraftsPage = (props: RouteProps) =>
   ));
 
 export async function moduleSubmissionsPage(props: RouteProps) {
-  const { definition } = await requireModulePage(await props.params);
-  if (!isWebformUsageSupported(definition.apiName)) notFound();
+  const { definition, context } = await requireModulePage(await props.params);
+  if (!(await availableWebformModule(context, definition.apiName))) notFound();
   return renderModuleRoute(props, "submissions", ({ route, module }) => (
     <ScreensOf module={module.apiName}>
       <SubmissionsPage orgSlug={route.orgSlug} />
