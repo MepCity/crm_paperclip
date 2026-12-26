@@ -109,6 +109,12 @@ test("edit preserves target modules and changing type clears the old record in t
     "Tasks",
     "task-1",
     expect.objectContaining({ Who_Id: null, What_Id: null }),
+    {
+      seen: {
+        Who_Id: expect.objectContaining({ id: "lead-1", module: "Leads" }),
+        What_Id: expect.objectContaining({ id: "deal-1", module: "Deals" }),
+      },
+    },
   );
 });
 

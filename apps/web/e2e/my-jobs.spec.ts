@@ -110,7 +110,7 @@ test("two ordered rules route a request to two parallel approvers", async ({ pag
   await page.getByRole("button", { name: "+ Add Step" }).click();
   const secondStage = page.getByRole("group", { name: "Step 2", exact: true });
   await secondStage.getByRole("checkbox", { name: /Standard Manager/ }).check();
-  await page.getByLabel("Stage order", { exact: true }).selectOption("parallel");
+  await page.getByRole("combobox", { name: "Stage order", exact: true }).selectOption("parallel");
   const approved = page.getByRole("region", { name: "Actions", exact: true });
   await approved.getByLabel(/When Approved:.*Add Action/i).selectOption("field_update");
   await approved.getByLabel("Field", { exact: true }).selectOption("Next_Step");
@@ -128,7 +128,9 @@ test("two ordered rules route a request to two parallel approvers", async ({ pag
   await expect(page.getByRole("heading", { name: /Large deals/ })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Value 1", { exact: true })).toHaveValue("50000");
-  await expect(page.getByLabel("Stage order", { exact: true })).toHaveValue("parallel");
+  await expect(page.getByRole("combobox", { name: "Stage order", exact: true })).toHaveValue(
+    "parallel",
+  );
   await expect(approved.getByLabel("Value", { exact: true })).toHaveValue("Send contract");
   await page.getByRole("button", { name: "Rule 2", exact: true }).click();
   await expect(page.getByLabel("Step 1 approver type")).toHaveValue("record_owner");

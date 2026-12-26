@@ -89,7 +89,7 @@ test("a contact inline editor keeps its draft and guard when returning from a co
   const edit = moduleRecordEditPath(slug, "Contacts", id);
   await Promise.all([page.goto(detail), other.goto(edit)]);
   const row = page.locator('[data-detail-field="Phone"]').first();
-  await row.getByRole("button", { name: "Edit Phone" }).click();
+  await row.getByRole("button", { name: "Edit Phone", exact: true }).click();
   await row.getByRole("textbox").fill("1234567891");
   await other.getByRole("textbox", { name: "Phone", exact: true }).fill("1234567892");
   await save(other).click();

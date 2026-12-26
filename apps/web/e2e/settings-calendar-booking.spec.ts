@@ -202,7 +202,10 @@ async function chooseTime(page: Page, except?: string) {
   const cells = grid.locator(
     '[role="button"]:not([data-disabled]):not([data-unavailable]):not([data-outside-month])',
   );
-  await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0);
+  // The month has been read: it offers a day, or says that it has none.
+  await expect(
+    cells.first().or(page.getByText("No times are available this month.", { exact: true })),
+  ).toBeVisible();
   if ((await cells.count()) === 0) await page.getByRole("button", { name: "Next Month" }).click();
   await cells.first().click();
   const radios = page.getByRole("radio");

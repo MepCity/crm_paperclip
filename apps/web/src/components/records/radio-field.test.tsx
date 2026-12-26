@@ -69,7 +69,7 @@ it("saves the choice made in place", async () => {
   );
   await userEvent.click(screen.getByRole("radio", { name: "Gümüş" }));
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(save).toHaveBeenCalledWith({ Grade: "silver" });
+  expect(save).toHaveBeenCalledWith({ Grade: "silver" }, { Grade: "gold" });
 });
 
 it("shows every option with the chosen one marked, or the chosen one alone", () => {
