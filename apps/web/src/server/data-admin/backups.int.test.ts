@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { OrgContext } from "@crm/core";
+import { saveApiUsageNotices } from "@crm/core/api-usage";
 import { listAudit } from "@crm/core/audit-log";
 import { addTestFields, everyField } from "@crm/core/customization/test-fields";
 import { createBackupService, readStorage } from "@crm/core/data-admin";
@@ -124,6 +125,8 @@ it("packs every module and file, for administrators only", async () => {
   const converted = await service.create("Leads", { Last_Name: "Gone", Company: "Conv" } as never);
   await service.convertLead(converted.id, { contact: { create: { Last_Name: "Gone" } } });
 
+  const noticeSettings = { enabled: false, thresholds: [75, 95], recipients: [ctx.userId] };
+  await saveApiUsageNotices(ctx, noticeSettings);
   const id = await backups.start(ctx);
   await expect(backups.start(ctx)).rejects.toMatchObject({ messageKey: "backupPending" });
   expect(await run(ctx)).toMatchObject({ done: 1, failures: [] });
@@ -135,6 +138,7 @@ it("packs every module and file, for administrators only", async () => {
   const response = await download(admin, ctx.orgSlug, id);
   expect(response.headers.get("content-disposition")).toMatch(/CRM_Data_\d{4}-\d\d-\d\d_1\.zip/);
   const data = await unpack(response);
+  expect(JSON.parse(data["Settings/ApiUsageNotifications.json"] ?? "null")).toEqual(noticeSettings);
   // A cell never starts a formula, and the comma stays inside its cell.
   expect(data["Data/Leads.csv"]).toContain("'=cmd|'/c calc'!A1");
   expect(data["Data/Leads.csv"]).toContain('"Çınar, Ltd"');

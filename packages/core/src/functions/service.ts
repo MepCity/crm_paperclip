@@ -1,21 +1,15 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { getAccessSnapshot } from "../access/context";
+import { countApiCall } from "../api-usage/counter";
 import { iso, isoOrNull, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { peopleNames } from "../automation/people";
 import { isDatabaseFailure } from "../database-failure";
-import {
-  type AppError,
-  ConflictError,
-  errorText,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-} from "../errors";
+import { type AppError, ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { zonedDay } from "../format";
 import { JobExecutionError, type JobQueue, jobKey } from "../jobs";
 import { memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import { isFunctionAdmin, requireFunctionAdmin } from "./admin";
 import { FUNCTION_KEEP_DAYS, FUNCTION_RUNS_LISTED } from "./limits";
 import {
   type FunctionCategory,
@@ -173,13 +167,7 @@ interface Claimed {
   circuitStepId: string | null;
 }
 
-/** Whether this person may write and run functions: administrators only. */
-export async function isFunctionAdmin(ctx: OrgContext): Promise<boolean> {
-  return (await getAccessSnapshot(ctx)).profileKind === "administrator";
-}
-export async function requireFunctionAdmin(ctx: OrgContext): Promise<void> {
-  if (!(await isFunctionAdmin(ctx))) throw new ForbiddenError();
-}
+export { isFunctionAdmin, requireFunctionAdmin } from "./admin";
 
 /** Functions people write: storing, versions and every way of running them (ADR 0032). */
 export class Functions {
@@ -839,6 +827,23 @@ export class Functions {
               path: [...run.chain.path, `${STEP}${run.fn.id}`],
             }),
           tools: this.options.tools,
+          track: (person, [operation, target], ok) => {
+            if (operation === "invokeUrl") return;
+            const method =
+              operation === "update" || operation === "setVariable"
+                ? "PUT"
+                : operation === "create" || operation === "raiseSignal"
+                  ? "POST"
+                  : "GET";
+            const record = ["get", "search", "create", "update"].includes(operation);
+            countApiCall(person, {
+              method,
+              route: `/crm/internal/functions/${operation}`,
+              ...(record && ok && typeof target === "string" ? { module: target } : {}),
+              application: { id: `function:${run.fn.id}`, name: run.fn.name },
+              ok,
+            });
+          },
           describeError: this.options.describeError ?? (async (_ctx, { message }) => ({ message })),
         });
         const names = await withOrg(ctx, (tx) => peopleNames(tx, [ctx.userId]));

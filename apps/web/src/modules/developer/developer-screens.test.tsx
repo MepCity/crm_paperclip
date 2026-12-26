@@ -13,7 +13,7 @@ import { ApiScreen } from "./api-screen";
 import { ConnectionsScreen } from "./connections-screen";
 import { QueryEditor } from "./query-editor";
 
-const { router, connections, queries } = vi.hoisted(() => ({
+const { router, connections, notices, queries } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
   connections: {
     saveConnection: vi.fn(),
@@ -21,6 +21,7 @@ const { router, connections, queries } = vi.hoisted(() => ({
     testConnection: vi.fn(),
     loadConnectionUses: vi.fn(),
   },
+  notices: { saveApiNotices: vi.fn() },
   queries: {
     saveQuery: vi.fn(),
     removeQuery: vi.fn(),
@@ -31,6 +32,7 @@ const { router, connections, queries } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./connection-actions", () => connections);
+vi.mock("./api-notice-actions", () => notices);
 vi.mock("./query-actions", () => queries);
 
 const show = (ui: ReactElement, language: "tr" | "en" = "tr") =>
@@ -137,11 +139,51 @@ it("adds up the calls of the REST API", async () => {
   const usage: ApiUsage = {
     hours: [
       { hour: "2026-12-01T08:00:00.000Z", done: 0, failed: 0 },
-      { hour: "2026-12-01T09:00:00.000Z", done: 1_200, failed: 3 },
+      { hour: "2026-12-01T09:00:00.000Z", done: 1_221, failed: 3 },
     ],
     rows: [
-      { ...row, module: "Leads", userId: "ada", done: 1_000 },
-      { ...row, module: "Contacts", userId: "gone", done: 200, failed: 3 },
+      {
+        ...row,
+        applicationId: "crm",
+        applicationName: "",
+        module: "Leads",
+        userId: "ada",
+        done: 1_000,
+      },
+      {
+        ...row,
+        applicationId: "oauth:1",
+        applicationName: "Connector",
+        module: "Contacts",
+        userId: "gone",
+        done: 200,
+        failed: 3,
+      },
+      {
+        ...row,
+        applicationId: "oauth:1",
+        applicationName: "Connector",
+        module: "Leads",
+        userId: "ada",
+        done: 12,
+      },
+      {
+        ...row,
+        route: "/crm/internal/functions/get",
+        applicationId: "function:1",
+        applicationName: "Sync leads",
+        module: "Leads",
+        userId: "ada",
+        done: 5,
+      },
+      ...Array.from({ length: 4 }, (_, index) => ({
+        ...row,
+        applicationId: `widget:${index}`,
+        applicationName: `Widget ${index}`,
+        module: "",
+        userId: "ada",
+        done: 1,
+      })),
     ],
   };
   show(
@@ -150,6 +192,8 @@ it("adds up the calls of the REST API", async () => {
       tab="usage"
       span="day"
       usage={usage}
+      credits={null}
+      notices={null}
       days={7}
       users={users}
       modules={["Leads"]}
@@ -160,11 +204,30 @@ it("adds up the calls of the REST API", async () => {
   );
   const table = (name: string) => within(screen.getByRole("region", { name }));
   expect(table("API Kullanım Deseni").getAllByRole("listitem")).toHaveLength(1);
-  expect(table("Sürümler").getByText("1.203")).toBeTruthy();
+  expect(table("Sürümler").getByText("1.219")).toBeTruthy();
+  const apps = table("Uygulamalara Göre Krediler");
+  expect(apps.getByText("CRM")).toBeTruthy();
+  expect(apps.getAllByText("Connector")).toHaveLength(1);
+  expect(apps.getByText("215")).toBeTruthy();
+  expect(apps.getAllByRole("listitem")).toHaveLength(5);
+  await userEvent.click(apps.getByRole("button", { name: "Tümünü görüntüle" }));
+  expect(apps.getAllByRole("listitem")).toHaveLength(7);
+  const functions = table("Kredi / İşlevlere Göre");
+  expect(functions.getByText("Sync leads")).toBeTruthy();
   expect(table("Modüle Göre Krediler").getByText("Müşteri Adayları")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Tablo" }));
-  expect(screen.getByRole("cell", { name: "Ada" })).toBeTruthy();
+  expect(screen.getAllByRole("cell", { name: "Ada" })).toHaveLength(2);
   expect(screen.queryByRole("region", { name: "Sürümler" })).toBeNull();
+  expect(apps.getByRole("cell", { name: "Connector" })).toBeTruthy();
+  const version = screen.getByRole("combobox", { name: "Sürüm" });
+  await userEvent.selectOptions(version, "v2.2");
+  expect(apps.queryByRole("cell", { name: "Sync leads" })).toBeNull();
+  expect(functions.queryByRole("cell", { name: "5" })).toBeNull();
+  await userEvent.selectOptions(version, "");
+  expect(apps.getByRole("cell", { name: "Sync leads" })).toBeTruthy();
+  expect(functions.getByRole("cell", { name: "5" })).toBeTruthy();
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Süre" }), "week");
+  expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/api?tab=usage&span=week");
 });
 
 it("lists the parts without records and marks modules made here among the API names", async () => {
@@ -174,6 +237,8 @@ it("lists the parts without records and marks modules made here among the API na
       tab="names"
       span="day"
       usage={null}
+      credits={null}
+      notices={null}
       days={7}
       users={users}
       modules={["Leads", "CustomModule1"]}
@@ -186,4 +251,78 @@ it("lists the parts without records and marks modules made here among the API na
   expect(screen.getAllByText("Özelleştirilmiş")).toHaveLength(1);
   await userEvent.type(screen.getByRole("searchbox"), "workq");
   expect(screen.getAllByRole("row")).toHaveLength(2);
+});
+
+it("configures credit notices with distinct thresholds and the enabling administrator", async () => {
+  const user = userEvent.setup();
+  notices.saveApiNotices.mockImplementation(async (_org: string, value: unknown) => ({
+    ok: true,
+    value,
+  }));
+  show(
+    <ApiScreen
+      orgSlug="acme"
+      tab="usage"
+      span="day"
+      usage={{ hours: [], rows: [] }}
+      credits={null}
+      notices={{
+        userId: "admin",
+        settings: { enabled: false, thresholds: [80, 100], recipients: [] },
+      }}
+      days={7}
+      users={[
+        { id: "admin", name: "Administrator" },
+        { id: "operator", name: "Operator" },
+      ]}
+      modules={[]}
+      module=""
+      fields={[]}
+      calls={[]}
+    />,
+  );
+
+  const open = () => user.click(screen.getByRole("button", { name: "Bildirimleri Yapılandır" }));
+  await open();
+  const dialog = within(await screen.findByRole("dialog", { name: "Bildirimleri Yapılandır" }));
+  const on = dialog.getByRole<HTMLInputElement>("switch", {
+    name: "Kredi bildirimlerini etkinleştir",
+  });
+  const admin = dialog.getByRole<HTMLInputElement>("checkbox", { name: "Administrator" });
+  const save = dialog.getByRole("button", { name: "Kaydet" });
+  expect(on.checked).toBe(false);
+  expect(
+    dialog.getByRole<HTMLInputElement>("spinbutton", { name: "Eşik 1 (%)" }).valueAsNumber,
+  ).toBe(80);
+  expect(
+    dialog.getByRole<HTMLInputElement>("spinbutton", { name: "Eşik 2 (%)" }).valueAsNumber,
+  ).toBe(100);
+  expect(dialog.queryByText(/e-posta/i)).toBeNull();
+
+  await user.click(on);
+  expect(admin.checked).toBe(true);
+  await user.click(dialog.getByRole("button", { name: "Eşik ekle" }));
+  const third = dialog.getByRole("spinbutton", { name: "Eşik 3 (%)" });
+  await user.type(third, "80");
+  await user.click(save);
+  expect(dialog.getByRole("alert").textContent).toContain("birbirinden farklı");
+  expect(notices.saveApiNotices).not.toHaveBeenCalled();
+
+  await user.clear(third);
+  await user.type(third, "90");
+  await user.click(admin);
+  await user.click(save);
+  expect(dialog.getByRole("alert").textContent).toContain("En az bir alıcı seçin.");
+  await user.click(dialog.getByRole("checkbox", { name: "Operator" }));
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(notices.saveApiNotices).toHaveBeenCalledWith("acme", {
+    enabled: true,
+    thresholds: [80, 100, 90],
+    recipients: ["operator"],
+  });
+  await open();
+  expect(
+    within(await screen.findByRole("dialog")).getByRole<HTMLInputElement>("switch").checked,
+  ).toBe(true);
 });

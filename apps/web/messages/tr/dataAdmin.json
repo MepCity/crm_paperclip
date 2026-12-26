@@ -365,6 +365,7 @@
       "sharing_rule": "Paylaşım kuralı",
       "variable_group": "Değişken grubu",
       "variable": "Değişken",
+      "api_usage_notices": "API kredi bildirimleri",
       "query": "Sorgu",
       "function": "İşlev",
       "static_resource": "Statik kaynak",

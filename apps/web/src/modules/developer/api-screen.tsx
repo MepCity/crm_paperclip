@@ -1,6 +1,6 @@
 "use client";
 
-import type { ApiUsage, UsageRow } from "@crm/core/api-usage";
+import type { ApiUsage, ApiUsageNoticeSettings, UsageRow } from "@crm/core/api-usage";
 import { CONNECTION_LIMITS } from "@crm/core/connections/model";
 import { formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
@@ -30,6 +30,7 @@ import { PageHead, PageLinks, Pills } from "@/modules/automation-rules/list-part
 import type { Named } from "@/modules/automation-rules/types";
 import { panelClass } from "@/modules/functions/shared";
 import type { ApiCallEntry } from "./api-catalog";
+import { ApiNoticeDialog } from "./api-notice-dialog";
 import type { ApiTab } from "./api-tabs";
 
 const SPANS = ["day", "week"] as const;
@@ -41,6 +42,8 @@ export function ApiScreen({
   tab,
   span,
   usage,
+  credits,
+  notices,
   days,
   users,
   modules,
@@ -52,6 +55,8 @@ export function ApiScreen({
   tab: ApiTab;
   span: (typeof SPANS)[number];
   usage: ApiUsage | null;
+  credits: { used: number; limit: number } | null;
+  notices: { settings: ApiUsageNoticeSettings; userId: string } | null;
   /** Days the counts are kept. */
   days: number;
   users: readonly Named[];
@@ -86,9 +91,17 @@ export function ApiScreen({
         />
       )}
       {tab === "usage" && usage && (
-        <Usage base={base} span={span} days={days} usage={usage} users={users} />
+        <Usage
+          base={base}
+          orgSlug={orgSlug}
+          span={span}
+          days={days}
+          usage={usage}
+          users={users}
+          notices={notices}
+        />
       )}
-      {tab === "credits" && usage && <Credits usage={usage} />}
+      {tab === "credits" && credits && <Credits {...credits} />}
       {tab === "limits" && <Limits />}
       {tab === "names" && <Names base={base} modules={modules} module={module} fields={fields} />}
       {tab === "calls" && <Calls calls={calls} />}
@@ -133,12 +146,16 @@ const total = (items: readonly { done: number; failed: number }[]) =>
 
 function Usage({
   base,
+  orgSlug,
+  notices,
   span,
   usage,
   days,
   users,
 }: {
   base: string;
+  orgSlug: string;
+  notices: { settings: ApiUsageNoticeSettings; userId: string } | null;
   span: (typeof SPANS)[number];
   usage: ApiUsage;
   /** Days the counts are kept. */
@@ -149,13 +166,31 @@ function Usage({
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
-  const [version, setVersion] = useState("");
+  const [selectedVersion, setVersion] = useState("");
+  const [configuring, setConfiguring] = useState(false);
+  const [noticeUpdate, setNoticeUpdate] = useState<{
+    previous: ApiUsageNoticeSettings;
+    saved: ApiUsageNoticeSettings;
+  }>();
   const [look, setLook] = useState<"cards" | "table">("cards");
   const names = new Map(users.map(({ id, name }) => [id, name]));
-  const versions = [...new Set(usage.rows.map(({ route }) => versionOf(route)))].sort();
+  const versions = [...new Set(usage.rows.map(({ route }) => versionOf(route)))]
+    .filter((id) => id !== "internal")
+    .sort();
+  const version = versions.includes(selectedVersion) ? selectedVersion : "";
+  const versionName = (id: string) => (id === "internal" ? t("developer.api.internalVersion") : id);
   const rows = usage.rows.filter(({ route }) => !version || versionOf(route) === version);
   const by = (keyOf: (row: UsageRow) => { id: string; label: string }) =>
     linesOf(rows, keyOf).sort((a, b) => b.used - a.used);
+  const applicationOf = ({ applicationId: id, applicationName }: UsageRow) => ({
+    id,
+    label:
+      id === "crm"
+        ? t("developer.api.crmApplication")
+        : applicationName || t("developer.api.unknownApplication"),
+  });
+  const applicationLines = by(applicationOf);
+  const functionLines = applicationLines.filter(({ id }) => id.startsWith("function:"));
   const moduleName = (module: string) =>
     module ? display.getModulePlural(module) : t("developer.api.noModule");
   const userName = (id: string) => names.get(id) ?? t("developer.common.unknown");
@@ -184,7 +219,7 @@ function Usage({
           <option value="">{t("developer.api.allVersions")}</option>
           {versions.map((id) => (
             <option key={id} value={id}>
-              {id}
+              {versionName(id)}
             </option>
           ))}
         </select>
@@ -197,16 +232,18 @@ function Usage({
           ]}
           onChange={setLook}
         />
-        <Button
-          variant="secondary"
-          laterModule="P3"
-          unavailableReason={t("developer.api.noNotices")}
-        >
-          {t("developer.api.notices")}
-        </Button>
+        {notices && (
+          <Button variant="secondary" onPress={() => setConfiguring(true)}>
+            {t("developer.api.notices")}
+          </Button>
+        )}
       </div>
       <p className="max-w-3xl text-sm text-text-muted">{t("developer.api.counted", { days })}</p>
-      {look === "table" ? (
+      <dl>
+        <dt className="text-sm text-text-muted">{t("developer.api.total")}</dt>
+        <dd className="text-xl font-semibold text-text">{formatNumber(total(rows), format)}</dd>
+      </dl>
+      {look === "table" && (
         <Table>
           <TableHeader>
             <TableRow>
@@ -230,16 +267,16 @@ function Usage({
             )}
           </TableBody>
         </Table>
-      ) : (
-        <>
-          <dl>
-            <dt className="text-sm text-text-muted">{t("developer.api.total")}</dt>
-            <dd className="text-xl font-semibold text-text">{formatNumber(total(rows), format)}</dd>
-          </dl>
-          <div className="grid gap-4 lg:grid-cols-2">
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {look === "cards" && (
+          <>
             <UsageCard
               title={t("developer.api.byVersion")}
-              lines={by(({ route }) => ({ id: versionOf(route), label: versionOf(route) }))}
+              lines={by(({ route }) => ({
+                id: versionOf(route),
+                label: versionName(versionOf(route)),
+              }))}
             />
             <UsageCard
               title={t("developer.api.byRoute")}
@@ -265,41 +302,97 @@ function Usage({
                   .reverse()}
               />
             )}
-          </div>
-        </>
+          </>
+        )}
+        <UsageCard
+          title={t("developer.api.byApplication")}
+          lines={applicationLines}
+          column={look === "table" ? t("developer.api.application") : undefined}
+        />
+        <UsageCard
+          title={t("developer.api.byFunction")}
+          lines={functionLines}
+          column={look === "table" ? t("developer.api.function") : undefined}
+        />
+      </div>
+      {configuring && notices && (
+        <ApiNoticeDialog
+          orgSlug={orgSlug}
+          settings={
+            noticeUpdate?.previous === notices.settings ? noticeUpdate.saved : notices.settings
+          }
+          userId={notices.userId}
+          users={users}
+          onClose={() => setConfiguring(false)}
+          onSaved={(saved) => {
+            setNoticeUpdate({ previous: notices.settings, saved });
+            setConfiguring(false);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );
 }
 
 /** The largest amounts as bars; the rest on request. */
-function UsageCard({ title, lines }: { title: string; lines: readonly Line[] }) {
+function UsageCard({
+  title,
+  lines,
+  column,
+}: {
+  title: string;
+  lines: readonly Line[];
+  column?: string | undefined;
+}) {
   const t = useUiTranslations();
   const format = useFormat();
   const [all, setAll] = useState(false);
-  const most = Math.max(1, ...lines.map(({ used }) => used));
+  const visible = all ? lines : lines.slice(0, TOP);
+  const most = lines.reduce((max, { used }) => Math.max(max, used), 1);
   return (
     <section aria-label={title} className="space-y-3 rounded-md border border-border p-4">
       <h3 className="text-md font-semibold text-text">{title}</h3>
-      {lines.length === 0 && (
-        <p className="text-sm text-text-muted">{t("developer.api.noCalls")}</p>
+      {column ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{column}</TableHead>
+              <TableHead>{t("developer.api.credits")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody columnCount={2} emptyMessage={t("developer.api.noCalls")}>
+            {visible.map(({ id, label, used }) => (
+              <TableRow key={id}>
+                <TableCell>{label}</TableCell>
+                <TableCell>{formatNumber(used, format)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <>
+          {lines.length === 0 && (
+            <p className="text-sm text-text-muted">{t("developer.api.noCalls")}</p>
+          )}
+          <ul className="space-y-2">
+            {visible.map(({ id, label, used }) => (
+              <li key={id} className="space-y-1 text-sm">
+                <div className="flex justify-between gap-3">
+                  <span className="min-w-0 break-words text-text">{label}</span>
+                  <span className="text-text-muted">{formatNumber(used, format)}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-surface-hover">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${(used / most) * 100}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      <ul className="space-y-2">
-        {(all ? lines : lines.slice(0, TOP)).map(({ id, label, used }) => (
-          <li key={id} className="space-y-1 text-sm">
-            <div className="flex justify-between gap-3">
-              <span className="min-w-0 break-words text-text">{label}</span>
-              <span className="text-text-muted">{formatNumber(used, format)}</span>
-            </div>
-            <div className="h-1.5 rounded-full bg-surface-hover">
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${(used / most) * 100}%` }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
       {lines.length > TOP && !all && (
         <Button variant="ghost" size="sm" onPress={() => setAll(true)}>
           {t("developer.api.showAll")}
@@ -309,7 +402,7 @@ function UsageCard({ title, lines }: { title: string; lines: readonly Line[] }) 
   );
 }
 
-function Credits({ usage }: { usage: ApiUsage }) {
+function Credits({ used, limit }: { used: number; limit: number }) {
   const t = useUiTranslations();
   const format = useFormat();
   return (
@@ -318,9 +411,9 @@ function Credits({ usage }: { usage: ApiUsage }) {
       <dl className="max-w-xl divide-y divide-border rounded-md border border-border text-md">
         {(
           [
-            ["creditLimit", t("developer.api.unlimited")],
-            ["creditsUsed", formatNumber(total(usage.rows), format)],
-            ["creditsLeft", t("developer.api.unlimited")],
+            ["creditLimit", formatNumber(limit, format)],
+            ["creditsUsed", formatNumber(used, format)],
+            ["creditsLeft", formatNumber(Math.max(0, limit - used), format)],
           ] as const
         ).map(([id, value]) => (
           <div key={id} className="flex justify-between gap-4 p-4">

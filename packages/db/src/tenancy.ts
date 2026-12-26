@@ -253,6 +253,8 @@ export const developerTableContracts: readonly TableContract[] = [
   { name: "queries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "connections", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "api_usage", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "api_usage_notice_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "api_usage_notice_recipients", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Clients people connected and their tokens (ADR 0062). */

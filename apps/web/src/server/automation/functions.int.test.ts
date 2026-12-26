@@ -1,4 +1,5 @@
 import { getDb, type OrgContext, removeMember, setOrganizationTimeZone, withOrg } from "@crm/core";
+import { readApiUsage } from "@crm/core/api-usage";
 import { MAX_CHAIN, type RuleAction, type WorkflowRuleInput } from "@crm/core/automation";
 import type { AppError, ValidationError } from "@crm/core/errors";
 import {
@@ -197,6 +198,18 @@ describe("a test run", () => {
     const made = (run.result as { made: string }).made;
     expect((await records.get("Leads", made)).fields.Created_By).toBe(ctx.userId);
     expect(await functions.runs(ctx)).toMatchObject([{ id: run.id, version: 2 }]);
+    const { rows } = await readApiUsage(ctx, 24);
+    expect(
+      rows.filter(({ applicationId }) => applicationId === `function:${run.functionId}`),
+    ).toMatchObject(
+      ["create", "get", "search", "update"].map((operation) => ({
+        applicationName: "Function 1",
+        route: `/crm/internal/functions/${operation}`,
+        module: "Leads",
+        done: 1,
+        failed: 0,
+      })),
+    );
   });
 
   it("gets the same refusals as a form, and may go on after them", async () => {

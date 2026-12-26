@@ -390,16 +390,19 @@ export class ClientScripts {
   }
 
   /** The script as somebody's page runs it; null when it is off or gone. */
-  async running(ctx: OrgContext, id: string): Promise<Pick<ClientScript, "id" | "module"> | null> {
+  async running(
+    ctx: OrgContext,
+    id: string,
+  ): Promise<Pick<ClientScript, "id" | "module" | "name"> | null> {
     if (!isUuid(id) || !(await clientCodeEnabled(ctx))) return null;
     const [row] = await withOrg(ctx, async (tx) =>
       rowsOf(
-        await tx.execute(sql`SELECT id, module FROM client_scripts
+        await tx.execute(sql`SELECT id, module, name FROM client_scripts
           WHERE organization_id = ${ctx.orgId} AND id = ${id} AND active`),
       ),
     );
     return row && !(await closedModules(ctx)).has(String(row.module))
-      ? { id: String(row.id), module: String(row.module) }
+      ? { id: String(row.id), module: String(row.module), name: String(row.name) }
       : null;
   }
 

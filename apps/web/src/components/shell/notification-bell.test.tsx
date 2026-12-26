@@ -5,13 +5,23 @@ import { apiFetch } from "@/lib/api/client/fetch";
 import { NOTIFICATION_ARRIVED } from "@/lib/display/events";
 import { NotificationBell } from "./notification-bell";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/api/client/fetch", () => ({
   apiFetch: vi.fn(async (_org: string, path: string) =>
     path.endsWith("unseen_count")
       ? { count: 0 }
       : {
           items: [
+            {
+              id: "api-limit",
+              kind: "api_usage_threshold",
+              actor: null,
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: { percent: 80, used: 8, limit: 10 },
+            },
             {
               id: "task-assigned",
               kind: "task_assigned",
@@ -122,6 +132,17 @@ test("the bell identifies an assigned task", async () => {
   render(<NotificationBell orgSlug="org" />);
   await userEvent.click(screen.getByRole("button", { name: "Signals" }));
   expect(await screen.findByRole("button", { name: "A task was assigned to you" })).toBeTruthy();
+});
+
+test("an API credit notice gives the usage and opens the API dashboard", async () => {
+  render(<NotificationBell orgSlug="org" />);
+  await userEvent.click(screen.getByRole("button", { name: "Signals" }));
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: "API usage reached the 80% threshold: 8 of 10 daily credits used.",
+    }),
+  );
+  expect(push).toHaveBeenCalledWith("/crm/org/settings/api");
 });
 
 test("approval and review notifications are sentences, never their internal kind", async () => {

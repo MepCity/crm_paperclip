@@ -100,6 +100,19 @@ export const TABLE_KINDS: readonly TableKind[] = [
   { ...byId, ...right("queries", "administrator"), kind: "query", table: "queries" },
   {
     ...byId,
+    ...right("apis-sdks", "administrator"),
+    kind: "api_usage_notices",
+    table: "api_usage_notice_settings",
+    children: [
+      {
+        table: "api_usage_notice_recipients",
+        parent: "settings_id",
+        primaryKey: ["settings_id", "user_id"],
+      },
+    ],
+  },
+  {
+    ...byId,
     ...right("functions", "administrator"),
     kind: "function",
     table: "functions",

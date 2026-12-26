@@ -1,6 +1,7 @@
 import path from "node:path";
 import { type OrgContext, withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, throughChannel } from "@crm/core/access";
+import { readApiUsage } from "@crm/core/api-usage";
 import { setClientCodeEnabled } from "@crm/core/client-code";
 import {
   complianceSettings,
@@ -16,8 +17,9 @@ import { saveTrustedDomain } from "@crm/core/security";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { POST as clientCall } from "@/app/crm/v2.2/client_code/calls/route";
 import { getTransferService } from "@/lib/api/transfer-route";
-import { answerCall, getClientScripts, keptBack } from "@/lib/client-code";
+import { answerCall, getClientScripts, getWidgets, keptBack } from "@/lib/client-code";
 import { getFeedService } from "@/lib/feeds";
 import { getFunctions } from "@/lib/functions";
 import { getRecordService } from "@/lib/records";
@@ -258,6 +260,42 @@ describe("code of somebody else", () => {
   const outside = { thirdParty: true };
   const asked = async (...query: unknown[]) =>
     answerCall(ctx, { source: { kind: "script", id: script }, request: query });
+
+  it("attributes the same API endpoint to the script or widget making the call", async () => {
+    const widget = await getWidgets().create(ctx, {
+      name: "Map viewer",
+      description: "",
+      type: "web_tab",
+      module: null,
+      hosting: "external",
+      page: "https://example.com/map",
+      hosts: [],
+    });
+    const headers = new Headers(org.admin.headers);
+    headers.set("X-CRM-ORG", ctx.orgSlug);
+    headers.set("Origin", origin);
+    const route = "/crm/v2.2/client_code/calls";
+    for (const source of [
+      { kind: "script", id: script },
+      { kind: "widget", id: widget.id },
+    ]) {
+      const res = await clientCall(
+        new Request(`${origin}${route}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ source, request: ["get", "Leads", free] }),
+        }),
+        {},
+      );
+      expect(res.status).toBe(200);
+      expect((await res.json()).value.id).toBe(free);
+    }
+    const { rows } = await readApiUsage(ctx, 24);
+    expect(rows.filter((row) => row.route === route)).toMatchObject([
+      { applicationId: `script:${script}`, applicationName: "Reader", done: 1 },
+      { applicationId: `widget:${widget.id}`, applicationName: "Map viewer", done: 1 },
+    ]);
+  });
 
   it("reads nothing kept back through a client script", async () => {
     await limit({});

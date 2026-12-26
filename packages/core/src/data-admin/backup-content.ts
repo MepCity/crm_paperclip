@@ -1,7 +1,8 @@
 import { once } from "node:events";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
+import { apiUsageNoticesForBackup } from "../api-usage/notices";
 import { BlobNotFoundError, type BlobStore } from "../attachments/blob-store";
 import { openRecordFile } from "../attachments/record-files";
 import { NotFoundError } from "../errors";
@@ -147,8 +148,8 @@ const isRowsField = (field: FieldDefinition) => field.dataType === "subform" || 
 
 /**
  * Writes the archives of one organization into `directory`. Only fields of the module metadata
- * reach a CSV, so nothing the server keeps for itself can, and nothing outside the record store
- * and its files is read at all: accounts, password hashes, sessions and keys are not here.
+ * reach a record CSV. The settings entry contains the API notice configuration.
+ * Accounts, password hashes, sessions and keys are kept out of the archive.
  * Modules are read one after the other; each is consistent in itself.
  */
 export async function writeBackup(
@@ -257,6 +258,16 @@ export async function writeBackup(
   };
 
   try {
+    const apiNotices = await apiUsageNoticesForBackup(ctx);
+    if (apiNotices) {
+      await checkpoint();
+      const content = Buffer.from(JSON.stringify(apiNotices));
+      await data.add(
+        "Settings/ApiUsageNotifications.json",
+        Readable.from([content]),
+        content.length,
+      );
+    }
     for (const module of await storedModuleNames(ctx)) {
       await checkpoint();
       const { fields } = await records.getModule(module);

@@ -14,6 +14,7 @@ export const NOTIFICATION_KINDS = [
   "journey_notification",
   "activity_reminder",
   "task_assigned",
+  "api_usage_threshold",
   "data_backup",
   "document_merge",
   /** What a customer did (ADR 0039); its row names the signal, which holds the content. */
