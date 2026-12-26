@@ -54,6 +54,7 @@ import { apiNameFromLabel } from "./fields-model";
 export const FIELD_KINDS = [
   "text",
   "textarea",
+  "address",
   "email",
   "phone",
   "website",
@@ -331,12 +332,13 @@ export function kindOf(
 export function settingsOf(kind: FieldKind, field?: CustomizationField) {
   const given = kind === "autonumber" || kind === "formula" || kind === "rollup";
   const rows = kind === "subform";
+  const address = kind === "address";
   const files = isFileField({ dataType: kind as FieldDataType });
   const stage = Boolean(field?.picklist?.some((option) => option.stage));
   const system = Boolean(field?.id.startsWith("field:"));
   return {
     required: !given,
-    readOnly: !given,
+    readOnly: !given && !address,
     unique: (UNIQUE_TYPES as ReadonlySet<string>).has(kind) || kind === "percent",
     maxLength: LENGTHS[kind],
     decimals: DECIMALS[kind] !== undefined && kind !== "formula" && kind !== "rollup" && !system,
@@ -356,8 +358,8 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     subform: rows && (!field || field.subform !== undefined),
     /** The most files the type allows. */
     files: files ? maxFilesOf(kind) : undefined,
-    quickCreate: !given && !rows && !files,
-    defaultValue: !given && !rows && !files && !stage && !LINKS.has(kind),
+    quickCreate: !given && !rows && !files && !address,
+    defaultValue: !given && !rows && !files && !address && !stage && !LINKS.has(kind),
     onCreation: kind === "date" || kind === "datetime",
     health:
       !system &&
@@ -898,7 +900,7 @@ function propertiesOf(draft: FieldDraft) {
 /** The field a create command adds. */
 export function fieldOf(draft: FieldDraft, taken: Iterable<string>) {
   return {
-    apiName: apiNameFromLabel(draft.label, taken),
+    apiName: apiNameFromLabel(draft.label, taken, draft.kind === "address"),
     dataType: DATA_TYPE(draft),
     unique: false,
     massUpdate: settingsOf(draft.kind).quickCreate && draft.kind !== "multiselectlookup",
@@ -915,6 +917,7 @@ export function changesOf(draft: FieldDraft, field: CustomizationField): Partial
   const next = {
     ...propertiesOf(draft),
     ...(field.globalSet && !draft.globalSet ? { globalSet: null } : {}),
+    ...(draft.kind === "address" ? { readOnly: field.readOnly } : {}),
     views: { ...field.views, quickCreate: draft.quickCreate },
   };
   return Object.fromEntries(

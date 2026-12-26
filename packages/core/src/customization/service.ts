@@ -4,6 +4,7 @@ import type { AccessSnapshot } from "../access/types";
 import { type AccessLoader, configures } from "../access-gate";
 import { errorText, ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
+import { isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
 import type { PicklistOption } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
@@ -27,7 +28,7 @@ import {
   setOptions,
   withoutNone,
 } from "./global-sets";
-import { withFieldPlaced } from "./layout-placement";
+import { withFieldPlaced, withFieldRemoved } from "./layout-placement";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
 import { refusal, refusalText, usedRefusal } from "./refusals";
 import { invalid } from "./resolver";
@@ -197,7 +198,17 @@ export class CustomizationService {
   /** What has to be changed before the field can be deleted. */
   async fieldUses(module: string, fieldId: string): Promise<readonly FieldUse[]> {
     this.assertAllowed(module);
-    return (await this.usesOf?.(module, fieldId)) ?? [];
+    if (!this.usesOf) return [];
+    const current = await this.metadata.readEffective(this.context.orgId, module);
+    const field = current.fields.find(({ id }) => id === fieldId);
+    const ids = [fieldId];
+    if (field && isAddress(field))
+      ids.push(
+        ...current.fields
+          .filter((part) => part.addressPart?.parent === field.apiName)
+          .map(({ id }) => id),
+      );
+    return (await Promise.all(ids.map((id) => this.usesOf?.(module, id) ?? []))).flat();
   }
 
   /** The set a field is to take its values from; a default outside of it is refused. */
@@ -444,6 +455,9 @@ export class CustomizationService {
         if (isReservedFieldName(command.field.apiName))
           throw refusal("fields", "The server uses this API name.", "fieldNameReserved");
         const id = randomUUID();
+        const apiName = isAddress(command.field)
+          ? command.field.apiName.slice(0, MAX_ADDRESS_API_NAME)
+          : command.field.apiName;
         const shown = current.layouts[0];
         if (command.placed && !command.layout && shown)
           setLayout(withFieldPlaced(shown, command.field.apiName));
@@ -459,6 +473,7 @@ export class CustomizationService {
         patch.addFields = [
           {
             ...command.field,
+            apiName,
             ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
             id,
             lifecycle: "active",
@@ -504,11 +519,19 @@ export class CustomizationService {
             "fieldInUse",
             uses,
           );
+        const field = current.fields.find(({ id }) => id === command.fieldId);
+        if (field && isAddress(field) && !command.layout && current.layouts[0])
+          setLayout(withFieldRemoved(current.layouts[0], field.id));
         patch.retireFields = [command.fieldId];
         targetIds.push(command.fieldId);
         break;
       }
-      case "field.restore":
+      case "field.restore": {
+        const retired = this.metadata
+          .retiredFields(this.context.orgId, module)
+          .find(({ id }) => id === command.fieldId);
+        if (retired && isAddress(retired) && !command.layout && current.layouts[0])
+          setLayout(withFieldPlaced(current.layouts[0], retired.id));
         patch.restoreFields = [command.fieldId];
         guard = () => {
           // The module the field pointed to may have been deleted in the meantime.
@@ -521,6 +544,7 @@ export class CustomizationService {
         };
         targetIds.push(command.fieldId);
         break;
+      }
       case "module.patch": {
         const { defaultLayoutId, ...labels } = command.properties;
         if (defaultLayoutId !== undefined && defaultLayoutId !== current.layouts[0]?.id)

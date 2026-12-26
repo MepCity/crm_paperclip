@@ -315,6 +315,7 @@ export function encodeField(
   return {
     id: field.id ?? baselineFieldId(field.apiName),
     custom_field: field.custom ?? false,
+    ...(field.addressPart ? { address_part: field.addressPart } : {}),
     api_name: field.apiName,
     field_label: field.label,
     data_type: field.formula
@@ -480,6 +481,7 @@ export function decodeField(field: WireField): FieldDefinition {
     ...(field.tooltip ? { tooltip: field.tooltip } : {}),
     ...(field.masked ? { masked: { type: field.masked.data_type, open: field.masked.open } } : {}),
     ...(field.custom_field ? { custom: true } : {}),
+    ...(field.address_part ? { addressPart: field.address_part } : {}),
     ...(field.auto_number
       ? {
           autoNumber: {

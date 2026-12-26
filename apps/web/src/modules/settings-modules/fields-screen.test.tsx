@@ -117,6 +117,42 @@ describe("FieldsScreen", () => {
       expect(values()).not.toContain("CustomModule2.Yard");
     });
 
+    it.each([
+      ["en", "Create and Edit Fields", "Address", "Data type", "Field label", "Save"],
+      ["tr", "Alanları Oluştur ve Düzenle", "Adres", "Veri türü", "Alan etiketi", "Kaydet"],
+    ] as const)("adds an address in %s", async (language, open, address, type, label, save) => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      render(
+        <LanguageProvider language={language}>
+          <FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />
+        </LanguageProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: open }));
+      const dialog = screen.getByRole("dialog");
+      await userEvent.selectOptions(
+        within(dialog).getByLabelText(type),
+        within(dialog).getByRole("option", { name: address }),
+      );
+      expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
+      await userEvent.type(within(dialog).getByLabelText(label), "Site");
+      await userEvent.click(within(dialog).getByRole("button", { name: save }));
+      const [, request] = (fetchMock.mock.calls[0] ?? []) as unknown as [string, RequestInit];
+      expect(JSON.parse(String(request.body))).toMatchObject({
+        expectedRevision: "r1",
+        command: {
+          type: "field.create",
+          field: {
+            apiName: "Site",
+            dataType: "address",
+            unique: false,
+            views: { quickCreate: false },
+          },
+          layout: { sections: [{ fields: ["f1", "Site"] }] },
+        },
+      });
+    });
+
     it("offers every type it can add and sends a revisioned create command", async () => {
       const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
       vi.stubGlobal("fetch", fetchMock);

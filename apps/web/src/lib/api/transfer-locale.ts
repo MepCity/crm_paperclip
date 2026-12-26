@@ -8,6 +8,7 @@ import type { NameTranslations } from "@crm/core/translations/model";
 import { english, type MessageKey, translator, turkish } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
 import {
+  addressPartLabel,
   isActivityContact,
   optionTexts,
   shownModuleNames,
@@ -22,7 +23,8 @@ const turkishFields = turkish.metadata.fields as Record<string, string>;
 
 /** Label of a built-in field in one language; custom or renamed fields keep their own label. */
 function builtInLabel(language: UiLanguage, module: string, field: FieldDefinition): string {
-  if (language === "en" || ("custom" in field && field.custom)) return field.label;
+  if (language === "en") return field.label;
+  if (field.custom) return addressPartLabel(field, language) ?? field.label;
   if (isActivityContact(module, field)) return turkish.metadata.fields.Activity_Contact_Name;
   const byName = englishFields[field.apiName];
   const direct = turkishFields[field.apiName];
@@ -194,7 +196,8 @@ export function createTransferLocale(
     option: PicklistOption,
   ) => {
     const key = `${wording}:${module}:${field.apiName}`;
-    if (!texts.has(key)) texts.set(key, optionTexts(translations, wording, module, field.apiName));
+    if (!texts.has(key))
+      texts.set(key, optionTexts(translations, wording, module, field.apiName, field.globalSet));
     return texts.get(key)?.(option);
   };
   return {
@@ -207,7 +210,7 @@ export function createTransferLocale(
       const turkishLabel = builtInLabel("tr", module, field);
       const translated = ownLabel(module, field);
       const own = translated === undefined ? [] : [translated];
-      if ("custom" in field && field.custom) return own;
+      if (field.custom) return field.addressPart ? [...own, turkishLabel] : own;
       const aliases = [...own, turkishLabel, ...referenceWording(turkishLabel)];
       const scalar: Record<string, string[]> = {
         Employees: ["Çalışan Sayısı"],

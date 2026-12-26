@@ -255,6 +255,7 @@
     "label": "Field label",
     "type": "Data type",
     "kinds": {
+      "address": "Address",
       "text": "Single Line",
       "textarea": "Multi Line",
       "email": "Email",

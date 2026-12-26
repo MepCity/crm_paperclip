@@ -129,6 +129,16 @@
       "plural": "Proje Şablonları"
     }
   },
+  "addressParts": {
+    "Country_Region": "Ülke / Bölge",
+    "Flat_House_No_Building_Apartment_Name": "Daire / Ev No. / Bina / Apartman Adı",
+    "Street_Address": "Adres",
+    "City": "Şehir",
+    "State_Province": "İl / İlçe",
+    "Zip_Postal_Code": "Posta Kodu",
+    "Coordinates_Latitude": "Enlem",
+    "Coordinates_Longitude": "Boylam"
+  },
   "fields": {
     "Deal": "Satış Fırsatı",
     "Contact": "Kişi",

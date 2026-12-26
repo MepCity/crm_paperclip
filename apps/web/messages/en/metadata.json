@@ -129,6 +129,16 @@
       "plural": "Project Templates"
     }
   },
+  "addressParts": {
+    "Country_Region": "Country / Region",
+    "Flat_House_No_Building_Apartment_Name": "Flat / House No./ Building / Apartment Name",
+    "Street_Address": "Street Address",
+    "City": "City",
+    "State_Province": "State / Province",
+    "Zip_Postal_Code": "Zip / Postal Code",
+    "Coordinates_Latitude": "Latitude",
+    "Coordinates_Longitude": "Longitude"
+  },
   "fields": {
     "Deal": "Deal",
     "Contact": "Contact",

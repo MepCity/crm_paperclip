@@ -194,6 +194,8 @@ export function createRecordAccessChecker(
   ) => AccessLevel | null = (module, fields) => listedAccess(module, fields, snapshot.userId),
   /** What a record gives beyond its owner, sharing and territories. */
   granted?: RecordAccessGrant,
+  /** Composite fields pass profile restrictions to each of their scalar members. */
+  membersOf?: (module: string, parent: string) => readonly string[],
 ): RecordAccessChecker {
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
@@ -204,7 +206,10 @@ export function createRecordAccessChecker(
       ...(snapshot.fieldAccess?.get(module)?.keys() ?? []),
       ...(snapshot.withheld?.get(module) ?? []),
     ])
-      if (permittedAccess(snapshot, module, field) === mode) found.add(field);
+      if (permittedAccess(snapshot, module, field) === mode) {
+        found.add(field);
+        for (const member of membersOf?.(rawModule, field) ?? []) found.add(member);
+      }
     return found;
   };
   const maskCache = new Map<string, ReadonlyMap<string, FieldMask>>();

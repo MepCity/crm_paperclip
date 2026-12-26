@@ -5,6 +5,7 @@ import type { FieldDataType, FieldDefinition, PicklistColor } from "../records/c
 export const ADDABLE_FIELD_TYPES = [
   "text",
   "textarea",
+  "address",
   "email",
   "phone",
   "website",
@@ -53,6 +54,7 @@ export const UNIQUE_TYPES: ReadonlySet<string> = new Set([
 ]);
 export const DECIMAL_TYPES: ReadonlySet<string> = new Set(["currency", "double"]);
 export const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
+  "address",
   "lookup",
   "multiselectlookup",
   "ownerlookup",
@@ -68,6 +70,7 @@ export const BUSINESS_CARD_LIMIT = 5;
 
 /** Rows, pictures, files and opaque schedules do not fit into one line of the card. */
 const NOT_ON_CARD: ReadonlySet<string> = new Set([
+  "address",
   "subform",
   "profileimage",
   "imageupload",

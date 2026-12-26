@@ -48,7 +48,9 @@ export function quickCreateFields(metadata: ModuleMetadata): FieldDefinition[] {
 /** Records that need line items cannot be made from a few fields. */
 export function canQuickCreate(metadata: ModuleMetadata): boolean {
   const fields = quickCreateFields(metadata);
-  return fields.length > 0 && fields.every((field) => field.dataType !== "subform");
+  return (
+    fields.length > 0 && fields.every((field) => field.dataType !== "subform" && !field.addressPart)
+  );
 }
 
 function startValues(

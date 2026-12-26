@@ -58,6 +58,7 @@ import {
   selectActivitySummary,
   validateActivityFilter,
 } from "../activities";
+import { addressPartNames, isAddress } from "../address-fields";
 import {
   APPOINTMENTS,
   appointmentStatus,
@@ -801,7 +802,14 @@ function effectiveBundle(
         )
       );
     }),
-    retired: new Set(schema.metadata.retiredFields(orgId, module).map((field) => field.apiName)),
+    retired: new Set(
+      schema.metadata
+        .retiredFields(orgId, module)
+        .flatMap((field) => [
+          field.apiName,
+          ...(isAddress(field) ? addressPartNames(field.apiName) : []),
+        ]),
+    ),
     ...(effective.conversionMapping ? { conversionMapping: effective.conversionMapping } : {}),
   };
   effectiveBundles.set(effective, result);
@@ -1586,6 +1594,13 @@ export function createFixtureRecordService(
           grantedByProject(snapshot.userId, record, shared?.own.level),
           shared?.level(record[0], record[1]) ?? "none",
         ),
+      (module, parent) =>
+        registered(module) &&
+        bundleFor(module).metadata.fields.some(
+          (field) => field.apiName === parent && isAddress(field),
+        )
+          ? addressPartNames(parent)
+          : [],
     );
   /** The viewer's own rights, without what others shared with them. */
   let viewer: { own: RecordAccessChecker; snapshot: AccessSnapshot } | undefined;

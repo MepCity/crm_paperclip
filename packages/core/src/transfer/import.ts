@@ -26,7 +26,7 @@ import type {
 import { isFileField } from "../records/files";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
-import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
+import { isOpenPicklist } from "../records/picklist-policy";
 import { isRestricted } from "../records/restrictions";
 import { isBlankRow, type SubformRow, subformRows } from "../records/subform";
 import { organisationTaxes, type TaxDefinition } from "../records/tax";
@@ -555,7 +555,7 @@ async function convert(
     const option = matchPicklistOption(field.picklist, raw.trim(), optionLabels);
     if (option) return option.storedValue;
     // Address state fields are free text: the options only suggest values.
-    if (OPEN_PICKLIST_FIELDS.has(field.apiName)) return raw.trim();
+    if (isOpenPicklist(field)) return raw.trim();
     throw new RowError("invalid_value", field.apiName);
   }
   if (field.dataType === "multiselectpicklist" && field.picklist?.length) {

@@ -255,6 +255,7 @@
     "label": "Alan etiketi",
     "type": "Veri türü",
     "kinds": {
+      "address": "Adres",
       "text": "Tek Satır",
       "textarea": "Çok Satır",
       "email": "E-posta",

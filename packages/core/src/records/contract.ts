@@ -3,6 +3,7 @@ import type { ErrorText } from "../errors";
 import type { FieldMask } from "../masking/model";
 import type { OrgContext } from "../tenancy/types";
 import type { RecordAbm } from "./abm";
+import type { AddressPart } from "./address-fields";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type {
   BookingPreferences,
@@ -84,6 +85,7 @@ export type FieldDataType =
   | "autonumber"
   | "text"
   | "textarea"
+  | "address"
   | "email"
   | "phone"
   | "website"
@@ -228,6 +230,8 @@ export interface FieldDefinition {
    * viewer may see it. Set only in what a viewer gets.
    */
   masked?: { type: FieldDataType; open: boolean } & Partial<Pick<FieldMask, "style" | "count">>;
+  /** Identifies a scalar member of a custom address. */
+  addressPart?: { parent: string; suffix: AddressPart };
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }
