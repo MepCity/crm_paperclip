@@ -4,7 +4,7 @@ import type {
   LayoutDefinition,
   LayoutSaveCommand,
 } from "@crm/core/customization";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LayoutEditor } from "./layout-editor";
@@ -549,15 +549,65 @@ describe("LayoutsScreen with Editor Integration", () => {
   });
 });
 
-function drop(source: Element, target: Element) {
-  const dataTransfer = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
-  fireEvent.dragStart(source, { dataTransfer });
-  fireEvent.dragOver(target, { dataTransfer, clientY: 100 });
-  expect(
-    target.closest("[data-drop-active]") ?? target.querySelector("[data-drop-active]"),
-  ).toBeTruthy();
-  fireEvent.drop(target, { dataTransfer });
-  fireEvent.dragEnd(source, { dataTransfer });
+const canvas = () => document.querySelector<HTMLElement>("[data-layout-canvas]") as HTMLElement;
+
+function canvasGeometry(height = 680) {
+  return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const surface = canvas();
+    if (this === surface) return new DOMRect(300, 40, 700, height);
+    const sections = [...surface.querySelectorAll("[data-section]")];
+    const sectionIndex = sections.indexOf(this.closest("[data-section]") as HTMLElement);
+    const top = 100 + sectionIndex * 200 - surface.scrollTop;
+    if (this.hasAttribute("data-section")) return new DOMRect(320, top, 660, 176);
+    const gapIndex = [...surface.querySelectorAll("[data-section-drop]")].indexOf(this);
+    if (gapIndex >= 0) return new DOMRect(320, 84 + gapIndex * 200 - surface.scrollTop, 660, 16);
+    const col = this.closest<HTMLElement>("[data-column]");
+    if (col) {
+      const left = col.dataset.column === "0" ? 330 : 660;
+      const width = col.parentElement?.children.length === 1 ? 640 : 310;
+      const fields = [...col.querySelectorAll("[data-field-id]")];
+      if (this.hasAttribute("data-field-id"))
+        return new DOMRect(left, top + 32 + fields.indexOf(this) * 34, width, 34);
+      if (this.hasAttribute("data-column-end"))
+        return new DOMRect(left, top + 32 + fields.length * 34, width, 24);
+      return new DOMRect(left, top + 26, width, 150);
+    }
+    return new DOMRect(0, 0, 280, height);
+  });
+}
+
+const transfer = () => ({ setData: vi.fn(), effectAllowed: "", dropEffect: "" });
+
+function dragAt(
+  type: "dragover" | "drop",
+  target: Element,
+  dataTransfer: ReturnType<typeof transfer>,
+  x: number,
+  y: number,
+) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+  Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+  fireEvent(target, event);
+  return event;
+}
+
+function drop(source: Element, target: Element, point?: { x: number; y: number }) {
+  const geometry = canvasGeometry();
+  try {
+    const dataTransfer = transfer();
+    const rect = target.getBoundingClientRect();
+    const x = point?.x ?? rect.left + rect.width / 2;
+    const y = point?.y ?? rect.top + (target.hasAttribute("data-field-id") ? 4 : rect.height / 2);
+    fireEvent.dragStart(source, { dataTransfer });
+    expect(dragAt("dragover", target, dataTransfer, x, y).defaultPrevented).toBe(true);
+    expect(document.querySelector("[data-drop-active]")).toBeTruthy();
+    expect(dragAt("drop", target, dataTransfer, x, y).defaultPrevented).toBe(true);
+    fireEvent.dragEnd(source, { dataTransfer });
+  } finally {
+    geometry.mockRestore();
+  }
 }
 
 function mount(extra: Partial<React.ComponentProps<typeof LayoutEditor>> = {}) {
@@ -770,5 +820,251 @@ it("stages a field's global set in the batch without writing from the properties
   const body = fetched.mock.calls[0]?.[1]?.body;
   expect(JSON.parse(String(body)).command).toMatchObject({
     patch: [{ fieldId: field.id, setName: "Condition" }],
+  });
+});
+
+it("drops in empty canvas space, in the lower half of a section, and back on the palette", async () => {
+  mount();
+  const surface = canvas();
+  drop(screen.getByRole("button", { name: "New Section" }), surface, { x: 540, y: 670 });
+  await waitFor(() => expect(document.activeElement).toBe(sectionName("New Section")));
+  expect([...surface.querySelectorAll("[data-section]")].at(-1)).toBe(
+    sectionName("New Section").closest("[data-section]"),
+  );
+  const first = surface.querySelector('[data-section="sec-info"]');
+  const tail = screen.getByRole("button", { name: "Move section New Section" });
+  if (!first) throw new Error("Missing section");
+  drop(tail, first, { x: 620, y: 238 });
+  expect([...surface.querySelectorAll("[data-section]")][1]).toBe(
+    sectionName("New Section").closest("[data-section]"),
+  );
+
+  const email = box("field:Email");
+  const palette = document.querySelector("[data-layout-palette]");
+  if (!email || !palette) throw new Error("Missing field or palette");
+  drop(email, palette);
+  const unused = screen.getByRole("button", { name: "Add Email to layout" });
+  expect(box("field:Email")).toBeNull();
+  drop(unused, surface, { x: 720, y: 680 });
+  expect(column("sec-other", 0).lastElementChild?.previousElementSibling).toBe(box("field:Email"));
+});
+
+it("updates the drop marker under a stationary pointer during edge scrolling", () => {
+  const layout = {
+    ...mockLayout,
+    sections: [
+      ...mockLayout.sections,
+      { id: "extra", label: "Extra", columnCount: 1, columns: [[]], fields: [] },
+    ],
+  };
+  mount({ initialLayout: layout });
+  const surface = canvas();
+  Object.defineProperties(surface, {
+    clientHeight: { value: 540 },
+    scrollHeight: { value: 900 },
+  });
+  canvasGeometry(540);
+  const frames: FrameRequestCallback[] = [];
+  const schedule = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((next) => frames.push(next));
+  const dataTransfer = transfer();
+  const newSection = screen.getByRole("button", { name: "New Section" });
+  fireEvent.dragStart(newSection, { dataTransfer });
+  dragAt("dragover", surface, dataTransfer, 520, 570);
+  expect(surface.querySelector("[data-drop-active]")?.getAttribute("data-section-drop")).toBe("2");
+  for (let step = 0; step < 4; step++) {
+    const tick = frames.shift();
+    if (!tick) throw new Error("Missing animation frame");
+    act(() => tick(performance.now() + 200));
+  }
+  expect(surface.scrollTop).toBeGreaterThan(18);
+  expect(surface.querySelector("[data-drop-active]")?.getAttribute("data-section-drop")).toBe("3");
+  schedule.mockRestore();
+  dragAt("drop", surface, dataTransfer, 520, 570);
+  expect([...surface.querySelectorAll("[data-section]")].at(-1)).toBe(
+    sectionName("New Section").closest("[data-section]"),
+  );
+});
+
+it("edits and stages addresses as whole fields without exposing their parts", async () => {
+  const address: CustomizationField = {
+    ...mockFields[0],
+    id: "saved-address",
+    apiName: "Site",
+    label: "Site",
+    dataType: "address",
+    massUpdate: false,
+    readOnly: true,
+  } as CustomizationField;
+  const part: CustomizationField = {
+    ...address,
+    id: "saved-address:City",
+    apiName: "Site_City",
+    label: "Site - City",
+    dataType: "text",
+    readOnly: false,
+    addressPart: { parent: "Site", suffix: "City" },
+  };
+  const retired: CustomizationField = {
+    ...address,
+    id: "retired-address",
+    apiName: "Archive",
+    label: "Archive",
+    lifecycle: "retired",
+  };
+  const layout = {
+    ...mockLayout,
+    sections: mockLayout.sections.map((section) =>
+      section.id === "sec-other"
+        ? { ...section, fields: [address.id], columns: [[address.id]] }
+        : section,
+    ),
+  };
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method ? Response.json({}, { status: 500 }) : Response.json({ uses: [] }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  mount({ fields: [...mockFields, address, part], retired: [retired], initialLayout: layout });
+
+  expect(screen.queryByText(part.label)).toBeNull();
+  expect(screen.queryByRole("button", { name: `Add ${part.label} to layout` })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Address" }));
+  const addressLabel = screen
+    .getAllByRole<HTMLInputElement>("textbox", { name: "Field label" })
+    .find((input) => input.value === "");
+  if (!addressLabel) throw new Error("Missing new address");
+  await waitFor(() => expect(document.activeElement).toBe(addressLabel));
+  await userEvent.type(addressLabel, "Delivery");
+  await userEvent.click(fieldMenu("Delivery"));
+  await userEvent.click(screen.getByRole("button", { name: "Edit Properties" }));
+  const properties = screen.getByRole("dialog", { name: "New Custom Field" });
+  await userEvent.type(
+    within(properties).getByRole("textbox", { name: "Help text" }),
+    "Loading entrance",
+  );
+  await userEvent.click(within(properties).getByRole("checkbox", { name: "Required" }));
+  await userEvent.click(within(properties).getByRole("button", { name: "Done" }));
+
+  await userEvent.click(tile("text"));
+  const scalarLabel = screen
+    .getAllByRole<HTMLInputElement>("textbox", { name: "Field label" })
+    .find((input) => input.value === "");
+  if (!scalarLabel) throw new Error("Missing new text field");
+  await waitFor(() => expect(document.activeElement).toBe(scalarLabel));
+  await userEvent.type(scalarLabel, "Delivery City");
+  await userEvent.click(fieldMenu("Site"));
+  await userEvent.click(screen.getByRole("button", { name: "Remove Field" }));
+  const confirm = await screen.findByRole("button", { name: "Delete Field" });
+  await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+  await userEvent.click(confirm);
+  await userEvent.click(screen.getByRole("button", { name: "Restore Archive" }));
+  expect(box(address.id)).toBeNull();
+  expect(box(retired.id)).toBeTruthy();
+  expect(box(part.id)).toBeNull();
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method)).toHaveLength(0);
+
+  await userEvent.click(saveButton());
+  const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  expect(writes).toHaveLength(1);
+  const { command } = JSON.parse(String(writes[0]?.[1]?.body)) as { command: LayoutSaveCommand };
+  expect(command).toMatchObject({
+    create: [
+      {
+        field: {
+          dataType: "address",
+          apiName: "Delivery",
+          required: true,
+          tooltip: "Loading entrance",
+        },
+      },
+      { field: { dataType: "text", apiName: "Delivery_City1" } },
+    ],
+    retire: [address.id],
+    restore: [retired.id],
+  });
+  const placed = command.layout.sections.flatMap(({ columns }) => columns.flat());
+  expect(placed).not.toContain(part.id);
+  expect(placed).toContain(retired.id);
+});
+
+it("bulk adds radio options in the layout properties, enforces the limit, and saves once", async () => {
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+    Response.json({}, { status: 500 }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  mount();
+  await userEvent.click(tile("radio"));
+  const properties = screen.getByRole("dialog", { name: "New Custom Field" });
+  await userEvent.type(
+    within(properties).getByRole("textbox", { name: "Field label" }),
+    "Priority",
+  );
+  await userEvent.click(within(properties).getByRole("button", { name: "Add Options in Bulk" }));
+  const bulk = screen.getByRole("dialog", { name: "Add Options in Bulk" });
+  const lines = within(bulk).getByRole("textbox");
+  fireEvent.change(lines, { target: { value: "Low\nNormal\nHigh\nUrgent" } });
+  await userEvent.click(within(bulk).getByRole("button", { name: "Add" }));
+  expect(within(bulk).getByRole("alert").textContent).toBe(
+    "A radio field can have at most 3 options.",
+  );
+  fireEvent.change(lines, { target: { value: "Low\nNormal\nHigh" } });
+  await userEvent.click(within(bulk).getByRole("button", { name: "Add" }));
+  expect(screen.queryByRole("dialog", { name: "Add Options in Bulk" })).toBeNull();
+  await userEvent.click(within(properties).getByRole("button", { name: "Done" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.click(saveButton());
+  const { command } = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(command.create[0].field.picklist).toEqual([
+    { displayValue: "Low", storedValue: "Low" },
+    { displayValue: "Normal", storedValue: "Normal" },
+    { displayValue: "High", storedValue: "High" },
+  ]);
+});
+
+it("keeps an address edit when another tab renames its API name and the layout refreshes", async () => {
+  const address: CustomizationField = {
+    ...mockFields[0],
+    id: "address-id",
+    apiName: "Old_Site",
+    label: "Site",
+    dataType: "address",
+    massUpdate: false,
+  } as CustomizationField;
+  const layout = {
+    ...mockLayout,
+    sections: mockLayout.sections.map((section) =>
+      section.id === "sec-other"
+        ? { ...section, fields: [address.id], columns: [[address.id]] }
+        : section,
+    ),
+  };
+  const fetchMock = vi
+    .fn<(url: string, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ code: "SCHEMA_REVISION_MISMATCH" }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 500 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const view = mount({ fields: [...mockFields, address], initialLayout: layout });
+  await userEvent.clear(labelInput());
+  await userEvent.type(labelInput(), "Site revised");
+  await userEvent.click(saveButton());
+  expect(await screen.findByText(/The layout changed since this page loaded/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  view.rerender(
+    <LayoutEditor
+      orgSlug="acme"
+      module="Leads"
+      initialLayout={layout}
+      initialRevision="v1:1"
+      fields={[...mockFields, { ...address, apiName: "New_Site" }]}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(labelInput().getAttribute("value")).toBe("Site revised");
+  await userEvent.click(saveButton());
+  expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({
+    expectedRevision: "v1:1",
+    command: { patch: [{ fieldId: address.id, properties: { label: "Site revised" } }] },
   });
 });

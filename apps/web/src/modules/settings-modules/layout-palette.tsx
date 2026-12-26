@@ -109,7 +109,12 @@ export function LayoutPalette({
   }, [unused, retired, errors]);
 
   return (
-    <aside className="flex min-h-0 shrink-0 flex-col bg-overlay text-white min-[1024px]:w-74">
+    <aside
+      className="flex min-h-0 shrink-0 flex-col bg-overlay text-white data-drop-active:ring-2 data-drop-active:ring-primary data-drop-active:ring-inset min-[1024px]:w-74"
+      data-layout-palette
+      data-drop-active={drag.landing === "palette" || undefined}
+      {...(!busy ? drag.palette : {})}
+    >
       <button
         type="button"
         className="flex items-center justify-between px-4 py-2 text-sm font-semibold min-[1024px]:hidden"

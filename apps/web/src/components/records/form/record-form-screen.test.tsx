@@ -1,3 +1,4 @@
+import { CustomizationService } from "@crm/core/customization";
 import {
   ConflictError,
   ForbiddenError,
@@ -7,18 +8,22 @@ import {
 } from "@crm/core/errors";
 import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
+import { withCustomAddressDetails } from "@/lib/records/composite-address-detail";
 import { contactsFormRules } from "@/modules/contacts/contacts-form-rules";
 import { dealsFormRules } from "@/modules/deals/deals-form-rules";
+import { buildInventoryDetailSections } from "@/modules/inventory/detail-sections";
 import { leadsFormRules, leadsFormFields as names } from "@/modules/leads/leads-form-rules";
 import { tasksFormRules } from "@/modules/tasks/tasks-form-rules";
 import { render } from "@/test/render";
 import { FORM_SAVE_GENERIC_ERROR_MESSAGE } from "./form-save-error";
+import { canQuickCreate } from "./quick-create-dialog";
 import { type RecordFormConfig, RecordFormScreen } from "./record-form-screen";
 
 import { SelectUserDialog } from "./select-user-dialog";
@@ -464,6 +469,99 @@ test.each([
     );
   },
 );
+
+test("a custom address renders the shared inputs and saves scalar values", async () => {
+  const ctx = {
+    orgId: "form-custom-address",
+    orgSlug: "address",
+    orgName: "Address",
+    userId: "form-author",
+    role: "admin" as const,
+  };
+  const fixture = createFixtureRecordService(ctx);
+  const module = "Leads";
+  const { revision } = await fixture.getModuleProjection(module);
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    module,
+    {
+      expectedRevision: revision,
+      command: {
+        type: "field.create",
+        placed: true,
+        field: {
+          apiName: "Depot",
+          label: "Depot location",
+          dataType: "address",
+          readOnly: false,
+          required: true,
+          unique: false,
+          massUpdate: false,
+          views: { view: true, create: true, edit: true, quickCreate: false },
+        },
+      },
+    },
+    ["field.create"],
+  );
+  expect(canQuickCreate(await fixture.getModule(module))).toBe(false);
+  const service = createClientRecordService(fixture, {
+    listUsers: async () => [
+      { userId: ctx.userId, name: "Form Author", email: "author@example.test" },
+    ],
+  });
+  const navigate = vi.fn();
+  render(
+    <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+      <RecordFormScreen
+        config={{
+          module,
+          rules: leadsFormRules,
+          navigate,
+          paths: { detail: (id) => id, create: "create", cancel: "origin" },
+        }}
+        currentUserId={ctx.userId}
+      />
+    </ApiProvider>,
+  );
+  const group = within(await screen.findByRole("group", { name: "Depot location" }));
+  const user = await required();
+  const country = group.getByRole("button", { name: "Country / Region" });
+  const state = group.getByRole("button", { name: "State / Province" });
+  await user.click(state);
+  expect(screen.getAllByRole("option")).toHaveLength(1);
+  await user.keyboard("{Escape}");
+  await user.click(country);
+  await user.click(screen.getByRole("option", { name: "Türkiye" }));
+  await user.click(state);
+  await user.type(screen.getByRole("textbox", { name: "Search" }), "Ankara");
+  await user.click(screen.getByRole("option", { name: "Ankara" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(navigate).not.toHaveBeenCalled();
+  await user.type(group.getByLabelText("Street Address"), "Market Street");
+  await user.type(group.getByLabelText("City"), "Ankara");
+  await user.type(group.getByLabelText("Latitude"), "39.92");
+  await user.type(group.getByLabelText("Longitude"), "32.85");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+  const [id] = navigate.mock.calls[0] ?? [];
+  const record = await fixture.get(module, id);
+  expect(record.fields).toMatchObject({
+    Depot_Street_Address: "Market Street",
+    Depot_City: "Ankara",
+    Depot_Country_Region: "Türkiye",
+    Depot_State_Province: "Ankara",
+    Depot_Coordinates_Latitude: 39.92,
+    Depot_Coordinates_Longitude: 32.85,
+  });
+  const metadata = await fixture.getModule(module);
+  const sections = withCustomAddressDetails(
+    buildInventoryDetailSections(metadata, record),
+    metadata,
+    record,
+  );
+  expect(
+    sections.flatMap(({ fields }) => fields).find(({ field }) => field.apiName === "Depot"),
+  ).toMatchObject({ value: "Türkiye, Market Street, Ankara, Ankara" });
+});
 
 test("country/state show null only without a country, preserve saved inventory values", async () => {
   const record = {

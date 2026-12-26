@@ -1,3 +1,4 @@
+import { MAX_OPTION_LENGTH } from "@crm/core/customization/field-types";
 import { COUNTRY_SET, INDUSTRY_SET, SOURCE_SET } from "@crm/core/customization/global-sets";
 import type { PicklistColor, PicklistOption } from "@crm/core/records";
 import type { GlobalSetDetails, GlobalSetInput } from "@crm/core/records/global-set-service";
@@ -63,11 +64,21 @@ export interface SetError {
   values?: Record<string, string>;
 }
 /** The first thing that keeps the set from being saved. */
-export function setError({ name, values }: SetDraft): SetError | null {
+export function setError({ name, values }: SetDraft, limit?: number): SetError | null {
   if (!name.trim()) return { key: "settings.globalSets.errors.name" };
   if (!values.length) return { key: "settings.globalSets.errors.empty" };
   if (values.some(({ label }) => !label.trim()))
     return { key: "settings.globalSets.errors.valueEmpty" };
+  if (values.some(({ label }) => label.trim().length > MAX_OPTION_LENGTH))
+    return {
+      key: "settings.globalSets.errors.valueLength",
+      values: { max: String(MAX_OPTION_LENGTH) },
+    };
+  if (limit !== undefined && values.length > limit)
+    return {
+      key: "serverErrors.messages.globalSetValueLimit",
+      values: { max: String(limit) },
+    };
   const seen = new Set<string>();
   for (const { label } of values) {
     const text = label.trim().toLocaleLowerCase("tr");
@@ -93,26 +104,89 @@ export const withRestored = (draft: SetDraft, keysBack: ReadonlySet<string>): Se
   unused: draft.unused.filter(({ key }) => !keysBack.has(key)),
 });
 
+export type AddLabelsResult =
+  | { ok: true; draft: SetDraft; added: number; skipped: number; lastAddedKey?: string }
+  | { ok: false; error: SetError };
+
+const isStarterEmptyValue = (item: DraftValue) =>
+  item.value === undefined && !item.label.trim() && !item.color;
+
+/**
+ * Adds names that are not in the list yet, enforcing the same length and count limits as save.
+ * Restores matching unused values; replaces untouched empty rows. When `insertAt` is given,
+ * inserts in place of an empty row or right after a filled row.
+ */
+export function addSetLabels(
+  draft: SetDraft,
+  labels: readonly string[],
+  { insertAt, limit }: { insertAt?: number; limit?: number } = {},
+): AddLabelsResult {
+  const names = labels.map((label) => label.trim()).filter(Boolean);
+  if (!names.length) return { ok: true, draft, added: 0, skipped: 0 };
+  if (names.some((name) => name.length > MAX_OPTION_LENGTH)) {
+    return {
+      ok: false,
+      error: {
+        key: "settings.globalSets.errors.valueLength",
+        values: { max: String(MAX_OPTION_LENGTH) },
+      },
+    };
+  }
+  let unused = draft.unused;
+  const fresh: DraftValue[] = [];
+  const kept = draft.values.filter((item) => !isStarterEmptyValue(item));
+  const check = [...kept];
+  let skipped = 0;
+  for (const name of names) {
+    if (check.some(({ label }) => sameText(label, name))) {
+      skipped++;
+      continue;
+    }
+    const back = unused.find(({ label }) => sameText(label, name));
+    const entry = back ?? newValue(name);
+    if (back) unused = unused.filter((item) => item !== back);
+    check.push(entry);
+    fresh.push(entry);
+  }
+  if (!fresh.length) return { ok: true, draft, added: 0, skipped };
+  let values: DraftValue[];
+  if (insertAt === undefined) {
+    values = [...kept, ...fresh];
+  } else {
+    const before: DraftValue[] = [];
+    const after: DraftValue[] = [];
+    draft.values.forEach((item, index) => {
+      if (isStarterEmptyValue(item)) return;
+      if (index <= insertAt) before.push(item);
+      else after.push(item);
+    });
+    values = [...before, ...fresh, ...after];
+  }
+  if (limit !== undefined && values.length > limit) {
+    return {
+      ok: false,
+      error: {
+        key: "serverErrors.messages.globalSetValueLimit",
+        values: { max: String(limit) },
+      },
+    };
+  }
+  return {
+    ok: true,
+    draft: { ...draft, values, unused },
+    added: fresh.length,
+    skipped,
+    lastAddedKey: fresh.at(-1)?.key,
+  };
+}
+
 /** Adds the names that are not in the list yet; an unused value with the name comes back. */
 export function withLabels(
   draft: SetDraft,
   labels: readonly string[],
 ): { draft: SetDraft; added: number; skipped: number } {
-  let next: SetDraft = {
-    ...draft,
-    values: draft.values.filter(({ label, value }) => value || label.trim()),
-  };
-  let added = 0;
-  const names = labels.map((label) => label.trim()).filter(Boolean);
-  for (const name of names) {
-    if (next.values.some(({ label }) => sameText(label, name))) continue;
-    const back = next.unused.find(({ label }) => sameText(label, name));
-    next = back
-      ? withRestored(next, new Set([back.key]))
-      : { ...next, values: [...next.values, newValue(name)] };
-    added++;
-  }
-  return { draft: next, added, skipped: names.length - added };
+  const result = addSetLabels(draft, labels);
+  return result.ok ? result : { draft, added: 0, skipped: 0 };
 }
 
 /** The stored values the draft takes out of the set as it was loaded. */

@@ -18,6 +18,7 @@ import {
   ValidationError,
 } from "../errors";
 import type { KioskFunctionResult, KioskFunctionRun } from "../functions";
+import { FUNCTION_LIMITS } from "../functions/limits";
 import { toArgument } from "../functions/values";
 import { coverValue, isClosed, isMaskText } from "../masking/model";
 import type {
@@ -237,7 +238,6 @@ const kioskOff = (name: string) =>
 const failed = (text: ErrorText) => new ConflictError(text);
 /** Takes the failure path when one exists; otherwise skips the step with this message. */
 class SkipOrFailError extends ConflictError {}
-const FUNCTION_TIMEOUT_MS = 10_000;
 
 interface ModuleFields {
   module: string;
@@ -1347,7 +1347,7 @@ export class KioskRunner {
         values: mapped,
         wait: action.wait,
         stepKey: this.key(run, element.id),
-        timeoutMs: FUNCTION_TIMEOUT_MS,
+        timeoutMs: FUNCTION_LIMITS.totalMs,
       });
     } catch (error) {
       if (isAppError(error) && error.code === "not_found")

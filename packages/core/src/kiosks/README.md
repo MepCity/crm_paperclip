@@ -17,7 +17,7 @@ loops and actions.
   administrators connect or change function actions. Runs with the caller's identity, permissions,
   log (`source: "kiosk"`), and button limits; `kiosk_step_key` prevents duplicate execution on
   repeated requests. `wait` ("Wait for completion" / "Tamamlanmayı bekle") is off by default; when
-  enabled, execution waits up to 10 seconds and exposes `function.<elementId>` to later elements.
+  enabled, execution waits up to 30 seconds and exposes `function.<elementId>` to later elements.
   Deleted or disabled functions are reported before publishing and follow the failure path at run
   time. Where-used (`Functions.uses`) blocks deleting or recategorizing functions referenced by
   kiosks.

@@ -15,6 +15,7 @@ const dataType = z.enum([
   "autonumber",
   "text",
   "textarea",
+  "address",
   "email",
   "phone",
   "website",

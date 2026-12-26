@@ -58,6 +58,29 @@ test("builds a new module with six field types and saves a record through the re
       await column.locator('[data-field-id] input[value=""]').fill(label);
     }
   }
+  // The column, the section body and the palette accept real mouse drops.
+  const equipment = measurements.locator("[data-field-id]").filter({
+    has: page.locator('input[value="Equipment Code"]'),
+  });
+  const right = measurements.locator('[data-column="1"]');
+  await equipment.locator("[data-field-handle]").dragTo(right.locator("[data-column-end]"));
+  await expect(right.locator('input[value="Equipment Code"]')).toBeVisible();
+  await editor
+    .getByRole("button", { name: "Move section Measurements", exact: true })
+    .dragTo(editor.locator("[data-section]").nth(1), { targetPosition: { x: 12, y: 12 } });
+  await expect(
+    editor.locator("[data-section]").nth(1).getByLabel("Section Name Measurements"),
+  ).toBeVisible();
+
+  const nameField = editor.locator('[data-field-id="field:Name"]');
+  const unused = editor.getByRole("button", { name: "Add Inspection Name to layout", exact: true });
+  await nameField
+    .locator("[data-field-handle]")
+    .dragTo(editor.locator("[data-unused-fields]").locator("summary"));
+  await expect(unused).toBeVisible();
+  await unused.dragTo(measurements.locator('[data-column="0"] [data-column-end]'));
+  await expect(measurements.locator('[data-field-id="field:Name"]')).toBeVisible();
+
   expect(requests).toEqual([]);
   await editor.getByRole("button", { name: "Save and Close", exact: true }).click();
   await expect(editor).toHaveCount(0);
@@ -79,7 +102,7 @@ test("builds a new module with six field types and saves a record through the re
     Reading: "72",
   };
   for (const [label, value] of Object.entries(record))
-    await page.getByLabel(label, { exact: true }).fill(value);
+    await page.getByRole("textbox", { name: label, exact: true }).fill(value);
   await page.locator("#record-form-Condition").click();
   await page.getByRole("option", { name: "Ready", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();

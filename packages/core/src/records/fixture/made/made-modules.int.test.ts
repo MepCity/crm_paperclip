@@ -9,6 +9,7 @@ import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as admin from "../../../access";
+import { CustomizationService } from "../../../customization/service";
 import { NotFoundError } from "../../../errors";
 import { withOrg } from "../../../tenancy";
 import type { OrgContext } from "../../../tenancy/types";
@@ -16,6 +17,7 @@ import { addAccessTestMember, createTestOrganization } from "../../../testing";
 import { createRecordPersistence, installRecordPersistence } from "../../persistence";
 import type { WriterInput } from "../../persistence/crash-probe/writer";
 import { createFixtureRecordService } from "../index";
+import { fixtureCustomizationPort } from "../metadata-projection";
 import { forgetRecordStoresForTests } from "../open-store";
 import { type MadeModuleOptions, MadeModuleService, madeStepsInDatabase } from "./index";
 
@@ -100,6 +102,60 @@ describe("made modules in the database", () => {
     // Ids go on where they stopped, so nothing deleted shares one.
     const next = await records(ctx).create(made.apiName, { Name: "Road" });
     expect(BigInt(next.id)).toBeGreaterThan(BigInt(kept.id));
+  });
+
+  it("keeps a made module address and its record values across retire, restart and restore", async () => {
+    const { ctx } = await createTestOrganization();
+    const { apiName: module } = await service(ctx).create(projects());
+    const change = new CustomizationService(fresh(ctx), fixtureCustomizationPort(), true);
+    const store = records(fresh(ctx));
+    const { revision } = await store.getModuleProjection(module);
+    const created = await change.execute(
+      module,
+      {
+        expectedRevision: revision,
+        command: {
+          type: "field.create",
+          placed: true,
+          field: {
+            apiName: "Site",
+            label: "Project site",
+            dataType: "address",
+            readOnly: false,
+            required: false,
+            unique: false,
+            massUpdate: false,
+            views: { view: true, create: true, edit: true, quickCreate: false },
+          },
+        },
+      },
+      ["field.create"],
+    );
+    const value = { Name: "Bridge", Site_City: "Ankara", Site_Coordinates_Latitude: 39.92 };
+    const record = await store.create(module, value);
+    const projection = await store.getModuleProjection(module);
+    const fieldId = projection.fields.find(({ apiName }) => apiName === "Site")?.id ?? "";
+    const retired = await change.execute(
+      module,
+      {
+        expectedRevision: created.revision,
+        command: { type: "field.retire", fieldId },
+      },
+      ["field.retire"],
+    );
+    forgetRecordStoresForTests();
+    const reopened = records(fresh(ctx));
+    expect((await reopened.get(module, record.id)).fields).not.toHaveProperty("Site_City");
+    await change.execute(
+      module,
+      {
+        expectedRevision: retired.revision,
+        command: { type: "field.restore", fieldId },
+      },
+      ["field.restore"],
+    );
+    forgetRecordStoresForTests();
+    expect((await records(fresh(ctx)).get(module, record.id)).fields).toMatchObject(value);
   });
 
   it("gives rights to the chosen profiles only", async () => {

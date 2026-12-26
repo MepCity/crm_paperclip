@@ -5,6 +5,7 @@ import type { FieldDataType, FieldDefinition, PicklistColor } from "../records/c
 export const ADDABLE_FIELD_TYPES = [
   "text",
   "textarea",
+  "address",
   "email",
   "phone",
   "website",
@@ -27,6 +28,8 @@ export const ADDABLE_FIELD_TYPES = [
 ] as const satisfies readonly FieldDataType[];
 /** The reference lets a radio field offer no more options than this. */
 export const MAX_RADIO_OPTIONS = 3;
+/** Longest text an option of a pick list or global set can carry. */
+export const MAX_OPTION_LENGTH = 120;
 /** The colours an option can have, in the order they are offered. */
 export const PICKLIST_COLORS = [
   "gray",
@@ -51,6 +54,7 @@ export const UNIQUE_TYPES: ReadonlySet<string> = new Set([
 ]);
 export const DECIMAL_TYPES: ReadonlySet<string> = new Set(["currency", "double"]);
 export const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
+  "address",
   "lookup",
   "multiselectlookup",
   "ownerlookup",
@@ -66,6 +70,7 @@ export const BUSINESS_CARD_LIMIT = 5;
 
 /** Rows, pictures, files and opaque schedules do not fit into one line of the card. */
 const NOT_ON_CARD: ReadonlySet<string> = new Set([
+  "address",
   "subform",
   "profileimage",
   "imageupload",

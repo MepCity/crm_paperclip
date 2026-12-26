@@ -55,22 +55,26 @@ nothing can be left behind for somebody else.
 
 ## Limits of one run
 
-| Limit | Value |
-| --- | --- |
-| Computing time, waiting for records not counted | 5 s |
-| Time in total | 30 s |
-| Memory of the engine | 32 MB |
-| Depth | 256 KB of stack |
-| Log | 64 KB, 1000 lines |
-| Result | 64 KB |
-| Record requests; of these writes | 100; 50 |
-| Records per search | 100 |
-| Code; arguments | 100 KB; 64 KB |
+| Limit | Button, kiosk, related list, signal, automation, circuit and editor test | Schedule |
+| --- | --- | --- |
+| Computing time, excluding time waiting for requests | 10 s | 120 s |
+| Total time | 30 s | 15 minutes |
+| Engine memory | 64 MB | 128 MB |
+| Requests, including writes and calls to other functions | 5,000 | 100,000 |
+
+Tests of schedule functions use the editor limits because the editor waits for the result in its
+web request. A kiosk step can set a shorter wait. Both groups have a 256 KB stack, 10 levels of
+nested function calls, a 64 KB or 1,000-line log, a 64 KB result, 100 KB of code and 64 KB of
+editor-supplied arguments. A request can be 256 KB and its answer 4 MB. Searches and related lists
+default to 100 records per page and accept up to 200.
 
 The engine checks time while it computes; the application ends the process if it does not answer in
-time. Two functions started by people and two in the background run at once, one of them per
-organization in the background. The process has a low priority. Others in the background wait on the
-job queue; a person is asked to try again.
+time. Two interactive and two short background runs can execute per process, with one short
+background run per organization per process. Schedules have one separate slot per process and
+one active run per organization across workers. The worker renews the job lease during the run.
+Shutdown or loss of the lease stops the engine and lets any record write already in progress finish.
+The process has a low priority, and the application yields between requests. Other background runs
+wait on the job queue. A person who finds the interactive slots full is asked to try again.
 
 A stopped run keeps what it had changed before, like every failed run. The log says how far it got.
 
@@ -80,6 +84,23 @@ A stopped run keeps what it had changed before, like every failed run. The log s
 screens, with the access snapshot of **one named person**. Field permissions, sharing, validation,
 layout rules, approval and record locks and blueprints hold because nothing goes around them. There
 is no delete: a loop with a mistake would empty a module.
+
+- `crm.search(module, { perPage: 200 })` and
+  `crm.related(module, id, relatedModule, { field, page, perPage, fields })` return
+  `{ records, more }`. A related read requires access to the parent and follows a lookup on the
+  related module. Give the lookup's API name as `field` when more than one visible lookup targets
+  the parent module.
+- For `crm.create` and `crm.update`, a single-target lookup accepts an ID string or an object
+  with `id`, also in subform rows. A lookup with several targets requires `{ id, module }`.
+- `crm.users()` returns `{ id, name, email, active }` for each person in the user's directory.
+  People limited to picking subordinates see themselves and their subordinates. An unrestricted
+  directory also shows former members as inactive, using the users API's name and email rules.
+- `crm.call("Api_Name", { argument: value })` runs the same organization's latest saved
+  code in any category. Calls share the original person, context, limits and log. The callee uses
+  defaults for omitted arguments and rejects mismatched types. The call returns the callee's
+  result as a JSON value, including when the callee uses `await`. The caller can catch a callee's
+  error. Uncaught errors with source lines identify the callee. Calls in code do not prevent a
+  function from being deleted. A later call to that name fails with a function-not-found error.
 
 | Started by | Acts as |
 | --- | --- |
@@ -111,7 +132,8 @@ Code, versions, arguments, logs and results stay in tables with tenant row secur
 the administrators' pages. They are not in the audit log, the job payload or the server's own log.
 Values of arguments whose name says they are secret (password, token, key and the Turkish words) are
 stored as `•••` and replaced in the log, the result and the error text. This catches a value printed
-as it is, not one the code changed first. Runs are kept 90 days, the last 100 versions of a function.
+as it is, including arguments received by called functions. Runs are kept 90 days, the last 100
+versions of a function.
 
 Saving checks the syntax and makes a new version when code or arguments changed. Restoring an old
 version makes a new one too, so nothing is lost.
@@ -119,8 +141,9 @@ version makes a new one too, so nothing is lost.
 ## Runs
 
 `function_runs` is both the history and the claim: a run goes from `queued` to `running` in one
-statement, so whoever comes second does nothing. The job (`function_run`) is not repeated after a
-crash, because half of its writes may exist: the run is shown as interrupted.
+claim transaction, so whoever comes second does nothing. An expired lease does not replay
+`function_run` because some of its writes may exist. The run is shown as interrupted. The sweep
+uses the source's total time and a finishing allowance for runs left without an active job.
 
 A rule's function runs after the rule, on the queue: saving a record does not wait for it. The rule's
 log says it was handed over and turns to failed if the function fails.

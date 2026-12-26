@@ -4,6 +4,16 @@ import { FORMULA_ERRORS } from "../records/formula";
 /** Why a definition or a view is refused, for the person who asked; keys of the error catalog. */
 export const REFUSAL_TEXTS = {
   invalidChange: "This change is not possible.",
+  fieldNameFormat: "Start with a letter and use only letters, numbers and underscores.",
+  fieldNameLength: "Enter an API name with at most {max} characters.",
+  fieldRenameStoredValues: "Stored records already have values under this API name.",
+  fieldRenamePending:
+    "Wait for the pending record automation to finish before renaming this field.",
+  fieldRenameSetting: "This field is used in {settingName}.",
+  fieldRenamePolicy: "This field is used in {policyName}.",
+  fieldRenameTranslation:
+    "Translations already use the new API name. Update the translations first.",
+  fieldRenameInUse: "The field cannot be renamed while it is used by: {uses}.",
   fieldNameTaken: "This module already has, or had, a field with this name.",
   fieldNameReserved: "The product uses this API name itself. Choose another one.",
   moduleNameTaken: "Another module already has this name.",
@@ -133,7 +143,7 @@ export function refusal(
 /** Something else names the field or its value. What is in a closed team module has no name. */
 export function usedRefusal(
   field: string,
-  key: "fieldInUse" | "valueInUse",
+  key: "fieldInUse" | "fieldRenameInUse" | "valueInUse",
   uses: readonly { kind: string; name: string; module?: string }[],
   values: Record<string, string> = {},
 ): ValidationError {

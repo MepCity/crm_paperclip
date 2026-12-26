@@ -89,6 +89,7 @@ type CanvasProps = {
   heading: string;
   layout: LayoutDefinition;
   byId: ReadonlyMap<string, CustomizationField>;
+  writableAddresses: ReadonlySet<string>;
   closed: readonly string[];
   drag: LayoutDragControls;
   errors: Record<string, string[]>;
@@ -112,30 +113,23 @@ export const sectionClosed = (section: Section, closed: readonly string[]) => {
 export function LayoutCanvas(props: CanvasProps) {
   const { text, heading, layout, closed, drag, busy } = props;
   const sections = layout.sections.filter((section) => !sectionClosed(section, closed));
-  const draggingSections =
-    drag.dragging?.type === "section" || drag.dragging?.type === "newSection";
-  const gap = (index: number) => (
+  const gap = (index: number, end = false) => (
     <div
       data-section-drop={index}
-      className={`relative h-3 rounded-sm before:absolute before:inset-x-0 before:top-1/2 before:h-0.5 data-drop-active:before:bg-primary ${draggingSections ? "h-6" : ""}`}
-      {...(!busy ? drag.target(`section:${index}`, { type: "section", index }) : {})}
+      data-drop-active={
+        drag.landing === `section:${index}` || (end && drag.landing === "empty-canvas") || undefined
+      }
+      className={`relative h-4 shrink-0 rounded-sm before:pointer-events-none before:absolute before:inset-x-0 before:top-2 before:h-0.5 data-drop-active:before:bg-primary ${end ? "min-h-16 flex-1" : ""}`}
     />
   );
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Pointer scrolling during drag supplements native keyboard actions.
     <div
       ref={drag.scroll}
-      onDragOver={drag.autoScroll}
-      onDragLeave={(event) => {
-        if (
-          !(event.relatedTarget instanceof Node) ||
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          drag.stopScroll();
-      }}
+      {...(!busy ? drag.canvas : {})}
       className="min-h-0 min-w-0 flex-1 overflow-auto bg-surface-muted"
+      data-layout-canvas
     >
-      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-7">
+      <main className="mx-auto flex min-h-full max-w-6xl flex-col px-4 py-5 sm:px-8 sm:py-7">
         <h2 className="mb-2 text-xl font-semibold text-text">{heading}</h2>
         {sections.map((section) => (
           <Fragment key={section.id}>
@@ -143,8 +137,8 @@ export function LayoutCanvas(props: CanvasProps) {
             <LayoutSection {...props} section={section} />
           </Fragment>
         ))}
-        {gap(layout.sections.length)}
         {!sections.length ? <p className="text-sm text-text-muted">{text("newSection")}</p> : null}
+        {gap(layout.sections.length, true)}
       </main>
     </div>
   );
@@ -172,6 +166,7 @@ function LayoutSection(props: CanvasProps & { section: Section }) {
   return (
     <section
       data-section={section.id}
+      data-field-drop={accepts || undefined}
       data-layout-item={section.id}
       className="rounded-lg border border-dashed border-border bg-surface p-3 sm:p-4"
     >
@@ -272,30 +267,21 @@ function LayoutSection(props: CanvasProps & { section: Section }) {
         {section.columns.map((column, c) => {
           const position = { section: section.id, column: c };
           const visible = column.filter((id) => !closed.includes(id) && byId.has(id));
-          const drop =
-            !busy && accepts
-              ? drag.target(`column:${section.id}:${c}`, { type: "column", position })
-              : undefined;
           return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: Field tiles and their menus provide keyboard placement.
-            <div
+            <fieldset
               key={c === 0 ? "left" : "right"}
               data-column={c}
-              className="min-w-0"
-              onDragOver={drop?.onDragOver}
-              onDragLeave={drop?.onDragLeave}
-              onDrop={drop?.onDrop}
+              aria-label={text("column", { number: c + 1 })}
+              className="min-w-0 border-0 p-0"
               onFocus={() => selectPosition(position)}
             >
               {visible.map((id) => {
                 const field = byId.get(id);
-                return field ? (
-                  <FieldBox key={id} {...props} field={field} column={c} accepts={accepts} />
-                ) : null;
+                return field ? <FieldBox key={id} {...props} field={field} column={c} /> : null;
               })}
               <div
                 data-column-end
-                data-drop-active={drop?.["data-drop-active"]}
+                data-drop-active={drag.landing === `column:${section.id}:${c}` || undefined}
                 className="min-h-4 border-t-2 border-transparent data-drop-active:border-primary"
               >
                 {!visible.length && accepts ? (
@@ -304,7 +290,7 @@ function LayoutSection(props: CanvasProps & { section: Section }) {
                   </p>
                 ) : null}
               </div>
-            </div>
+            </fieldset>
           );
         })}
       </div>
@@ -316,13 +302,11 @@ function FieldBox({
   field,
   section,
   column,
-  accepts,
   ...props
 }: CanvasProps & {
   field: CustomizationField;
   section: Section;
   column: number;
-  accepts: boolean;
 }) {
   const {
     layout,
@@ -350,15 +334,15 @@ function FieldBox({
   const type = (FIELD_KINDS as readonly string[]).includes(kind)
     ? t(`settings.fieldEditor.kinds.${kind}`)
     : copy(typeLabel(field));
-  const position = { section: section.id, column, before: field.id };
   const items = section.columns[column] ?? [];
   const index = items.indexOf(field.id);
   const otherColumn = column === 0 ? 1 : 0;
   const choices = fieldSections(layout).filter((item) => !sectionClosed(item, closed));
+  const accepts = choices.some(({ id }) => id === section.id);
   const requiredAllowed =
     !field.id.startsWith("system:") &&
     field.views.create &&
-    !field.readOnly &&
+    (!field.readOnly || (kind === "address" && props.writableAddresses.has(field.apiName))) &&
     settingsOf(kind, field).required;
   const fieldErrors = errors[field.id];
   const move = (indexTo: number) =>
@@ -372,8 +356,8 @@ function FieldBox({
       data-field-id={field.id}
       data-layout-item={field.id}
       className="border-t-2 border-transparent pb-0.5 data-drop-active:border-primary"
-      {...(!busy ? drag.source({ type: "field", id: field.id }) : {})}
-      {...(!busy && accepts ? drag.target(`field:${field.id}`, { type: "column", position }) : {})}
+      data-drop-active={drag.landing === `field:${field.id}` || undefined}
+      {...(!busy ? drag.source({ type: "field", id: field.id, fromCanvas: true }) : {})}
     >
       <div
         className={`flex min-h-12 items-center gap-1.5 rounded-md border bg-surface px-2 py-1 ${fieldErrors ? "border-error" : "border-border"} ${field.required ? "border-l-4 border-l-error" : ""}`}
@@ -387,6 +371,7 @@ function FieldBox({
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
           aria-describedby={fieldErrors ? errorId : undefined}
           disabled={busy}
+          {...(!busy ? drag.source({ type: "field", id: field.id, fromCanvas: true }) : {})}
           onKeyDown={(event) => {
             if (!event.altKey) return;
             if (event.key === "ArrowUp") move(index - 1);

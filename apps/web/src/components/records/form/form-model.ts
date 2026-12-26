@@ -7,7 +7,10 @@ import type {
   RecordInput,
 } from "@crm/core/records";
 import {
+  addressPartName,
+  addressPartNames,
   fieldDefaultValue,
+  isAddress,
   isBlankRow,
   isSubform,
   isSystemGiven,
@@ -32,10 +35,12 @@ export function buildFormModel(
   readOnlyFields?: readonly string[],
 ): FormSectionModel[] {
   const fields = new Map(metadata.fields.map((field) => [field.apiName, field]));
+  const placedFields = (name: string) =>
+    fields.get(name)?.dataType === "address" ? [name, ...addressPartNames(name)] : [name];
   return metadata.layout.map((section) => ({
     label: section.label,
     columns: section.columns.map((column) =>
-      column.flatMap((name) => {
+      column.flatMap(placedFields).flatMap((name) => {
         const field = fields.get(name);
         if (!field) return [];
         const isReadOnlyEdit = mode === "edit" && Boolean(readOnlyFields?.includes(name));
@@ -267,7 +272,7 @@ export interface AddressFormRule {
   field: string;
   latitude: string;
   longitude: string;
-  coordinates: string;
+  coordinates?: string;
   country: string;
   state: string;
   /** Writable sub-fields in render/copy/clear order when metadata names are not suffix-derived. */
@@ -430,6 +435,15 @@ export function resolveFormRules(
   rules: FormRules,
   context: { mode: FormMode; metadata: ModuleMetadata; record?: RecordData },
 ): FormRules {
+  const addresses = context.metadata.fields.filter(isAddress).map(({ apiName: field }) => ({
+    field,
+    country: addressPartName(field, "Country_Region"),
+    state: addressPartName(field, "State_Province"),
+    latitude: addressPartName(field, "Coordinates_Latitude"),
+    longitude: addressPartName(field, "Coordinates_Longitude"),
+    subfields: addressPartNames(field),
+  }));
+  if (addresses.length) rules = { ...rules, addresses: [...addressRulesList(rules), ...addresses] };
   const conditional = rules.stageConditionalFields;
   if (!conditional?.length) return rules;
   const omitted = [...(rules.omitted ?? [])];

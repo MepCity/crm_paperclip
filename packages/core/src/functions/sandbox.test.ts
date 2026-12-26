@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { functionLimits } from "./limits";
 import { type CodeTask, requireClosedNetwork, runCode, runnerArguments } from "./sandbox";
 
 const QUICK = { computeMs: 400 };
@@ -18,6 +19,25 @@ const run = (code: string, more: Partial<CodeTask> = {}) =>
     limits: QUICK,
     ...more,
   });
+
+it("gives only scheduled runs the longer limits", () => {
+  for (const source of ["test", "button", "kiosk", "automation", "circuit"] as const)
+    expect(functionLimits(source)).toMatchObject({
+      totalMs: 30_000,
+      computeMs: 10_000,
+      memoryBytes: 64 * 1024 ** 2,
+      calls: 5_000,
+    });
+  const scheduled = functionLimits("schedule");
+  expect(scheduled).toMatchObject({
+    totalMs: 900_000,
+    computeMs: 120_000,
+    memoryBytes: 128 * 1024 ** 2,
+    calls: 100_000,
+  });
+  expect(runnerArguments()).toContain("--wasm-max-mem-pages=1024");
+  expect(runnerArguments(scheduled.memoryBytes)).toContain("--wasm-max-mem-pages=2048");
+});
 
 describe("what a function can do", () => {
   it("computes, logs, asks for records and gives back a result", async () => {
@@ -69,6 +89,19 @@ describe("what a function can do", () => {
         { call: async () => JSON.stringify(refused) },
       ),
     ).toMatchObject({ value: ["CrmError", "validation", "Check", "wrong"] });
+  });
+
+  it("carries a response larger than one megabyte without raising the result limit", async () => {
+    const value = "x".repeat(2 * 1024 * 1024);
+    const call = async () => JSON.stringify({ value });
+    expect(await run('return crm.get("Leads", "1").length;', { call })).toMatchObject({
+      ok: true,
+      value: value.length,
+    });
+    expect(await run('return crm.get("Leads", "1");', { call })).toMatchObject({
+      ok: false,
+      reason: "output_limit",
+    });
   });
 
   it("only reads the code when it is checked", async () => {
@@ -260,8 +293,8 @@ describe("attacks: using everything up", () => {
        return size / 10`,
       { limits: { computeMs: 4_000 } },
     );
-    expect(outcome.ok && Number(outcome.value)).toBeGreaterThan(10);
-    expect(outcome.ok && Number(outcome.value)).toBeLessThan(33);
+    expect(outcome.ok && Number(outcome.value)).toBeGreaterThan(32);
+    expect(outcome.ok && Number(outcome.value)).toBeLessThan(67);
   });
 
   it.each([

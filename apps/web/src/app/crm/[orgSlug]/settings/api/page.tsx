@@ -32,16 +32,12 @@ export default async function ApiPage({
   const tab = apiTabs.find((id) => id === one(asked.tab)) ?? "usage";
   const span = one(asked.span) === "week" ? "week" : "day";
   const module = modules.find((name) => name === one(asked.module)) ?? "";
-  const [usage, credits, notices, users, fields] = await Promise.all([
+  const [usage, credits, notices, users, projection] = await Promise.all([
     tab === "usage" ? readApiUsage(ctx, span === "week" ? USAGE_DAYS * 24 : 24) : null,
     tab === "credits" ? readApiCredits(ctx) : null,
     tab === "usage" ? readApiUsageNotices(ctx) : null,
     tab === "usage" ? loadUsers(ctx) : [],
-    tab === "names" && module
-      ? getRecordService(ctx)
-          .getModule(module)
-          .then((found) => found.fields)
-      : [],
+    tab === "names" && module ? getRecordService(ctx).getModuleProjection(module) : null,
   ]);
   return (
     <>
@@ -57,7 +53,8 @@ export default async function ApiPage({
         users={users}
         modules={modules}
         module={module}
-        fields={fields}
+        fields={projection?.fields ?? []}
+        fieldRevision={projection?.revision}
         calls={apiCatalog}
       />
     </>

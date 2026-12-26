@@ -29,7 +29,7 @@ import {
 import { validateCriteria, withLineItemFilterFields } from "./query";
 import type { FixtureStore } from "./store";
 
-/** A saved view of the organization; fields are API names, which never change. */
+/** A saved view of the organization, with columns and criteria keyed by API name. */
 export interface CustomView extends Omit<ViewDetails, "locked"> {
   id: string;
   module: string;

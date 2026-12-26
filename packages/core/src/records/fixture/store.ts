@@ -2,6 +2,7 @@ import type { AsyncLocalStorage } from "node:async_hooks";
 import type { OrgTransaction } from "@crm/db/tenancy";
 import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
+import type { FieldRename } from "../../customization/field-rename";
 import type { GlobalSet } from "../../customization/global-sets";
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
@@ -179,6 +180,8 @@ export interface StorePersistence {
     revision: number,
     also?: CommitWork,
   ): Promise<number>;
+  /** Rewrites or checks name bindings in tables outside the record state, in its commit. */
+  renameField(tx: OrgTransaction, rename: FieldRename): Promise<void>;
   /** Runs `work` while no other process can commit; only from the store's own write queue. */
   exclusively<T>(work: () => Promise<T>): Promise<T>;
   /** Whether memory can no longer be trusted to match the database after this failure. */

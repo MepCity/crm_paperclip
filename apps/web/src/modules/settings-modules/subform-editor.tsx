@@ -33,6 +33,7 @@ const button =
   "flex items-center gap-1 rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted disabled:opacity-30";
 const icon = "rounded p-1 text-text-muted hover:bg-surface-muted disabled:opacity-30";
 const NO_COLUMN: readonly FieldKind[] = [
+  "address",
   "radio",
   "multiselectlookup",
   "autonumber",

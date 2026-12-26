@@ -157,7 +157,15 @@ export function LayoutEditor({
     ],
     [module, active, closed, loadedRelated],
   );
-  const byId = useMemo(() => new Map(active.map((field) => [field.id, field])), [active]);
+  const byId = useMemo(
+    () => new Map(active.filter((field) => !field.addressPart).map((field) => [field.id, field])),
+    [active],
+  );
+  const writableAddresses = new Set(
+    active.flatMap((field) =>
+      field.addressPart && !field.readOnly ? [field.addressPart.parent] : [],
+    ),
+  );
   const base = useMemo(
     () => new Map([...stored.fields, ...stored.retired].map((field) => [field.id, field])),
     [stored.fields, stored.retired],
@@ -172,10 +180,14 @@ export function LayoutEditor({
     (section) => !sectionClosed(section, closed),
   );
   const placed = new Set(layout.sections.flatMap((section) => section.columns.flat()));
-  const unused = active.filter((field) => !placed.has(field.id) && !closed.includes(field.id));
-  const removed = stored.retired.filter((field) => !draft.restore.includes(field.id));
+  const unused = [...byId.values()].filter(
+    (field) => !placed.has(field.id) && !closed.includes(field.id),
+  );
+  const removed = stored.retired.filter(
+    (field) => !field.addressPart && !draft.restore.includes(field.id),
+  );
   for (const field of stored.fields)
-    if (draft.retire.includes(field.id) && !closed.includes(field.id))
+    if (!field.addressPart && draft.retire.includes(field.id) && !closed.includes(field.id))
       removed.push({ ...field, lifecycle: "retired" });
 
   function focusItem(id: string, select = false, control?: string) {
@@ -230,7 +242,7 @@ export function LayoutEditor({
   }
 
   function placeExisting(id: string, target?: FieldPosition) {
-    if (closed.includes(id)) return;
+    if (closed.includes(id) || base.get(id)?.addressPart) return;
     update((current) => {
       const section = visibleSections[0];
       const placement =
@@ -256,6 +268,9 @@ export function LayoutEditor({
     if (destination.type === "column") {
       if (item.type === "newField") addField(item.kind, destination.position);
       if (item.type === "field") placeExisting(item.id, destination.position);
+    } else if (destination.type === "palette") {
+      const field = item.type === "field" ? byId.get(item.id) : undefined;
+      if (field) removeFromLayout(field);
     } else {
       if (item.type === "newSection") insertSection(destination.index);
       if (item.type === "section") {
@@ -323,6 +338,11 @@ export function LayoutEditor({
           : {}),
       };
     }, id);
+  }
+
+  function removeFromLayout(field: CustomizationField) {
+    if (isCustomField(field.id)) removal.ask(field, base.get(field.id)?.lifecycle === "active");
+    else remove(field.id, false);
   }
 
   function applyProperties(id: string, edited: FieldDraft, setName?: string) {
@@ -548,6 +568,7 @@ export function LayoutEditor({
                 heading={heading}
                 layout={layout}
                 byId={byId}
+                writableAddresses={writableAddresses}
                 closed={closed}
                 drag={drag}
                 errors={errors}
@@ -570,11 +591,7 @@ export function LayoutEditor({
                     initial: created ? { ...created, section } : draftOf(field, section, timeZone),
                   });
                 }}
-                removeField={(field) =>
-                  isCustomField(field.id)
-                    ? removal.ask(field, base.get(field.id)?.lifecycle === "active")
-                    : remove(field.id, false)
-                }
+                removeField={removeFromLayout}
                 focusItem={focusItem}
               />
             </div>

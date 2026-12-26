@@ -10,7 +10,7 @@ import {
 import { isFileField, recordFiles } from "../files";
 import { isJsonArray, isJsonObject } from "../json";
 import { isMultiLookup, MAX_LINKED_RECORDS, singleLookup } from "../multi-lookup";
-import { OPEN_PICKLIST_FIELDS } from "../picklist-policy";
+import { isOpenPicklist } from "../picklist-policy";
 import { isSubform, subformRows } from "../subform";
 import { coordinateRange } from "../value-rules";
 import { checkRows, rowListErrors } from "./subforms";
@@ -121,6 +121,7 @@ export function validateInput(
     }
     if (
       field.required &&
+      field.dataType !== "address" &&
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
@@ -161,7 +162,7 @@ export function validateInput(
         errors[field.apiName] = ["Value is too long."];
       else if (
         field.picklist &&
-        !OPEN_PICKLIST_FIELDS.has(field.apiName) &&
+        !isOpenPicklist(field) &&
         value !== null &&
         !(Array.isArray(value)
           ? value.every((item) => field.picklist?.some((option) => option.storedValue === item))

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMarkableAsHealth } from "../compliance/model";
 import { errorText, ValidationError } from "../errors";
+import { addressPartNames, isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
 import { assertRefreshLimit, orderedFormulas } from "../records/calculated";
 import type { Criteria, FieldDefinition, ListView } from "../records/contract";
 import { isCalculated } from "../records/contract";
@@ -14,6 +15,7 @@ import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
 import { isMadeModule, withPlural } from "../records/made-modules";
 import { isMultiLookup, MAX_MULTI_LOOKUPS } from "../records/multi-lookup";
 import { PIPELINE_FIELD_ID, STAGE_FIELD_ID } from "../records/pipelines";
+import { isReservedFieldName } from "../records/reserved-names";
 import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import {
   isSubform,
@@ -25,6 +27,7 @@ import {
   subformColumns,
 } from "../records/subform";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
+import { addressPartsOf } from "./address-fields";
 import {
   ADDABLE_FIELD_TYPES,
   DECIMAL_TYPES,
@@ -113,6 +116,7 @@ const unruled = (field: CustomizationField | undefined): boolean =>
   !field || field.apiName === "Tag" || UNRULED_TYPES.has(field.dataType);
 const UNRULED_TYPES: ReadonlySet<string> = new Set([
   "subform",
+  "address",
   "profileimage",
   "ALARM",
   "RRULE",
@@ -177,6 +181,7 @@ const NO_PRIMARY_TYPES: ReadonlySet<string> = new Set([
   "lookup",
   "multiselectlookup",
   "textarea",
+  "address",
   "fileupload",
 ]);
 export const MAX_LAYOUT_RULES = 10;
@@ -594,8 +599,9 @@ export function resolveEffectiveModule(
       invalid("System-required baseline field must be required.");
   }
   const allFields = [...baseline.fields, ...overlay.fields];
+  const knownFields = [...allFields, ...overlay.fields.flatMap(addressPartsOf)];
   unique(
-    allFields.map((field) => field.id),
+    knownFields.map((field) => field.id),
     "field identity",
   );
   unique(
@@ -603,6 +609,25 @@ export function resolveEffectiveModule(
     "API name",
     "fieldNameTaken",
   );
+  const reserved = new Set(
+    [
+      ...allFields.filter((field) => !isAddress(field)).map((field) => field.apiName),
+      ...baseline.reservedApiNames,
+      ...baseline.externalCriteriaFields,
+    ].map((name) => name.toLowerCase()),
+  );
+  for (const field of overlay.fields.filter(isAddress)) {
+    atField(field.id, () => {
+      const names = [field.apiName, ...addressPartNames(field.apiName)];
+      if (names.some(isReservedFieldName))
+        invalid("The server uses this API name.", "fieldNameReserved");
+      for (const name of names) {
+        const folded = name.toLowerCase();
+        if (reserved.has(folded)) invalid("Duplicate address API name.", "fieldNameTaken");
+        reserved.add(folded);
+      }
+    });
+  }
   unique(baseline.externalCriteriaFields, "external criterion field");
   const reservedReferences = new Set([
     ...allFields.flatMap((field) => [field.id, field.apiName]),
@@ -618,6 +643,8 @@ export function resolveEffectiveModule(
         !baseline.customFieldTypes.includes(field.dataType)
       )
         invalid("Unsupported custom field type.");
+      if (isAddress(field) && field.apiName.length > MAX_ADDRESS_API_NAME)
+        invalid("Address API name is too long.");
       const multiple = isMultiLookup(field);
       if (
         (multiple || field.dataType === "lookup") !== (field.lookup !== undefined) ||
@@ -701,6 +728,21 @@ export function resolveEffectiveModule(
       }
       // Only what the organization changed: the baseline keeps its own exceptions.
       const changed = overlay.fieldPatches[field.id] ?? (baselineById.has(field.id) ? {} : field);
+      if (
+        isAddress(field) &&
+        (field.unique ||
+          field.massUpdate ||
+          field.views.quickCreate ||
+          field.defaultValue != null ||
+          field.maxLength !== undefined ||
+          field.decimalPlaces !== undefined ||
+          field.autoNumber ||
+          field.radio ||
+          field.formula ||
+          field.rollup ||
+          field.health)
+      )
+        invalid("Unsupported address property.");
       if (field.lifecycle === "active" && changed.unique && !UNIQUE_TYPES.has(field.dataType))
         invalid("This field type cannot be unique.", "uniqueUnsupported");
       if (field.autoNumber && field.dataType !== "autonumber")
@@ -757,7 +799,7 @@ export function resolveEffectiveModule(
         label,
         dataType,
         required,
-        readOnly,
+        readOnly: isAddress(field) || readOnly,
         unique: isUnique,
         massUpdate,
         views,
@@ -781,9 +823,10 @@ export function resolveEffectiveModule(
         ...(subform ? { subform } : {}),
         ...(upload ? { upload } : {}),
       });
+      fields.push(...addressPartsOf(field).map((part) => withSetValues(part, sets)));
     }
   }
-  assertFormulas(fields, allFields, baseline.apiName);
+  assertFormulas(fields, knownFields, baseline.apiName);
   assertMultiLookups(fields, baseline.apiName);
   assertSubforms(fields, baseline.apiName);
   assertFileFields(fields);
@@ -805,11 +848,11 @@ export function resolveEffectiveModule(
     for (const section of layout.sections) {
       unique(section.fields, "section field");
       for (const id of section.fields)
-        if (!active.has(id))
+        if (!active.has(id) || active.get(id)?.addressPart)
           throw refusalAt(
             id,
             "customization",
-            "Section references an inactive or unknown field.",
+            "Section references an inactive, unknown or composite member field.",
             "invalidChange",
           );
       if (section.columns.flat().some((id) => !section.fields.includes(id)))
@@ -824,9 +867,10 @@ export function resolveEffectiveModule(
     for (const id of placed)
       if (!active.has(id)) invalid("Layout references an inactive or unknown field.");
     for (const field of fields) {
-      if (!field.required || baselineById.get(field.id)?.serverValue) continue;
+      if (!field.required || field.addressPart || baselineById.get(field.id)?.serverValue) continue;
+      const writable = isAddress(field) ? !byId.get(field.id)?.readOnly : !field.readOnly;
       if (
-        field.readOnly ||
+        !writable ||
         !field.views.create ||
         (!field.views.edit && baselineById.get(field.id)?.views.edit !== false) ||
         !placed.includes(field.id)
@@ -857,12 +901,12 @@ export function resolveEffectiveModule(
     unique(view.columns, "view column");
     viewWithApiNames({ fields, externalCriteriaFields: baseline.externalCriteriaFields }, view);
   }
-  assertValidationRules(overlay.validationRules, active, allFields);
-  assertLayoutRules(overlay.layoutRules, active, allFields, layouts[0]);
+  assertValidationRules(overlay.validationRules, active, knownFields);
+  assertLayoutRules(overlay.layoutRules, active, knownFields, layouts[0]);
   const fieldDependencies = resolvedDependencies(
     overlay.fieldDependencies,
     active,
-    allFields,
+    knownFields,
     baseline.apiName,
   );
   assertPipelines(overlay.pipelines, active);

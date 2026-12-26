@@ -197,7 +197,7 @@
   "functionAdmin": "Bir kioskta hangi işlevin çalışacağını yalnızca yöneticiler seçebilir.",
   "noFunctions": "Kiosklardan çalıştırılabilecek bağımsız ya da düğme işlevi henüz yok.",
   "waitForCompletion": "Tamamlanmayı bekle",
-  "functionHint": "Beklendiğinde işlevin yanıt için 10 saniyesi vardır ve döndürdüğü değer sonraki adımlarda kullanılabilir.",
+  "functionHint": "Beklendiğinde işlevin yanıt için {seconds} saniyesi vardır ve döndürdüğü değer sonraki adımlarda kullanılabilir.",
   "convertOwner": "Oluşturulan kayıtların sahibini seç",
   "convertDeal": "Satış fırsatı oluştur",
   "convertHint": "Dönüştürme yetkisi olmayan kişilerde ya da zaten dönüştürülmüş müşteri adaylarında, başarısızlık yolu yoksa bu adım atlanır.",

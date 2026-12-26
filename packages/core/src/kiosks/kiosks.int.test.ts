@@ -1162,10 +1162,10 @@ describe("function actions", () => {
       log: [{ state: "failed", failure: { key: "kioskFunctionGone" } }],
     });
 
-    // Timeout (10s limit) takes the failure path with kioskFunctionTimeout.
+    // Reaching the 30-second limit takes the failure path.
     disabledFunctionIds.clear();
     fakeRunCode = async (task) => {
-      expect(task.limits?.totalMs).toBe(10_000);
+      expect(task.limits?.totalMs).toBe(30_000);
       return { ok: false, reason: "time_limit", log: [], computeMs: 5_000 };
     };
     const { run: run2 } = await open(def);

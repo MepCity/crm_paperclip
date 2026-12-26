@@ -197,7 +197,7 @@
   "functionAdmin": "Only administrators can choose what function a kiosk runs.",
   "noFunctions": "No standalone or button function exists yet.",
   "waitForCompletion": "Wait for completion",
-  "functionHint": "When waiting, the function has 10 seconds to finish and its returned value can be used in later steps.",
+  "functionHint": "When waiting, the function has {seconds} seconds to finish and its returned value can be used in later steps.",
   "convertOwner": "Choose owner of created records",
   "convertDeal": "Create a deal",
   "convertHint": "Skipped without a failure path when the person may not convert leads or the lead is already converted.",

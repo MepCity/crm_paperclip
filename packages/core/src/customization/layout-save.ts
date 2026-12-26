@@ -1,4 +1,6 @@
 import { errorText, type FieldErrorInput, ValidationError } from "../errors";
+import { isAddress } from "../records/address-fields";
+import { addressPartsOf } from "./address-fields";
 import {
   type CustomizationCommand,
   customizationRequestSchema,
@@ -6,6 +8,7 @@ import {
 } from "./commands";
 import { schemaRevision } from "./coordinator";
 import type { GlobalSet } from "./global-sets";
+import { sectionOf, withFieldPlaced, withFieldRemoved } from "./layout-placement";
 import type { FieldSetPublication } from "./memory";
 import { atField, errorField, refusal, refusalText } from "./refusals";
 import { parse } from "./schema";
@@ -17,7 +20,10 @@ import type {
   LayoutDefinition,
 } from "./types";
 
-export type FieldCommand = Extract<CustomizationCommand, { type: `field.${string}` }>;
+export type FieldCommand = Exclude<
+  Extract<CustomizationCommand, { type: `field.${string}` }>,
+  { type: "field.rename" }
+>;
 type Audit = Omit<CustomizationAuditEntry, "revision">;
 
 export type LayoutSaveResult = {
@@ -95,7 +101,17 @@ export async function saveLayoutDraft({
   createSet?: (field: CustomizationField, name: string) => GlobalSet;
 }): Promise<{ revision: string; savedLayout: LayoutSaveResult }> {
   const known = new Map([...current.fields, ...retired].map((field) => [field.id, field]));
-  const names = new Map([...known.values()].map(({ apiName, id }) => [apiName.toLowerCase(), id]));
+  const names = new Map<string, string>();
+  const partOwners = new Map<string, string>();
+  function reserveNames(field: CustomizationField, draftId?: string) {
+    const parts = addressPartsOf(field);
+    const all = [field, ...parts];
+    if (draftId && all.some(({ apiName }) => names.has(apiName.toLowerCase())))
+      throw refusal(draftId, "The API name is already in use.", "fieldNameTaken");
+    for (const { apiName } of all) names.set(apiName.toLowerCase(), field.id);
+    for (const { id } of parts) partOwners.set(id, field.id);
+  }
+  for (const field of known.values()) if (!field.addressPart) reserveNames(field);
   const edits: ReadonlyArray<readonly [string, FieldCommand, string?]> = [
     ...command.create.map(
       ({ tempId, ...input }) => [tempId, { type: "field.create", ...input }] as const,
@@ -146,15 +162,12 @@ export async function saveLayoutDraft({
       if (edit.type === "field.create") {
         if (before || draftId in Object.prototype)
           throw refusal(draftId, "Temporary identity already exists.", "invalidChange");
-        const name = edit.field.apiName.toLowerCase();
-        if (names.has(name))
-          throw refusal(draftId, "The API name is already in use.", "fieldNameTaken");
-        names.set(name, draftId);
       } else {
         const restore =
           edit.type === "field.restore" || (edit.type === "field.patch" && restoring.has(draftId));
         if (
           before?.lifecycle !== (restore ? "retired" : "active") ||
+          before.addressPart ||
           (edit.type === "field.patch" && retiring.has(draftId))
         )
           throw refusal(draftId, "The field is no longer available.", "invalidChange");
@@ -201,6 +214,7 @@ export async function saveLayoutDraft({
       }
       if (guard) guards.push([draftId, guard]);
       if (one.addFields) {
+        for (const field of one.addFields) reserveNames(field, draftId);
         created.set(draftId, id);
         patch.addFields = [...(patch.addFields ?? []), ...one.addFields];
         changeSet(one.addFields[0]?.globalSet, 1, draftId);
@@ -234,10 +248,17 @@ export async function saveLayoutDraft({
   }
   if (Object.keys(errors).length) throw new ValidationError(errors);
 
-  const layout = remapLayout(command.layout, created);
+  let layout: LayoutDefinition = remapLayout(command.layout, created);
+  for (const id of command.retire) {
+    const field = known.get(id);
+    if (field && isAddress(field)) layout = withFieldRemoved(layout, id);
+  }
+  for (const id of command.restore ?? []) {
+    const field = known.get(id);
+    if (field && isAddress(field) && !sectionOf(layout, id)) layout = withFieldPlaced(layout, id);
+  }
   patch.layouts = [layout];
   const ids = new Map([...created].map(([draft, id]) => [id, draft]));
-  for (const field of patch.addFields ?? []) names.set(field.apiName.toLowerCase(), field.id);
   const next = await publish(
     patch,
     audit,
@@ -261,7 +282,8 @@ export async function saveLayoutDraft({
       Object.keys(error.fieldErrors).find((key) => known.has(key) || names.has(key.toLowerCase()));
     if (!field || field === "customization") throw error;
     const id =
-      known.has(field) || ids.has(field) ? field : (names.get(field.toLowerCase()) ?? field);
+      partOwners.get(field) ??
+      (known.has(field) || ids.has(field) ? field : (names.get(field.toLowerCase()) ?? field));
     throw new ValidationError({
       [ids.get(id) ?? id]: [messageOf(error)],
     });

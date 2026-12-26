@@ -11,6 +11,7 @@ import {
 } from "./client-provider";
 import type { ModuleNames } from "./module-names";
 import {
+  addressPartLabel,
   isActivityContact,
   optionTexts,
   shownModuleNames,
@@ -39,7 +40,7 @@ export interface MetadataDisplayAdapter {
   getModulePlural(moduleApiName: string, fallback?: string): string;
   getFieldLabel(
     moduleApiName: string,
-    field: { apiName: string; label: string; custom?: boolean },
+    field: Pick<FieldDefinition, "apiName" | "label" | "custom" | "addressPart">,
   ): string;
   /** A label a screen has in its messages for a field of a module; `key` says which one. */
   getFieldText(moduleApiName: string, fieldApiName: string, key: MessageKey): string;
@@ -129,13 +130,11 @@ export function createMetadataDisplayAdapter(
 
   function getFieldLabel(
     _moduleApiName: string,
-    field: { apiName: string; label: string; custom?: boolean },
+    field: Pick<FieldDefinition, "apiName" | "label" | "custom" | "addressPart">,
   ): string {
     const translated = translatedField(translations, _moduleApiName, field);
     if (translated !== undefined) return translated;
-    if (field.custom) {
-      return field.label;
-    }
+    if (field.custom) return addressPartLabel(field, language) ?? field.label;
     if (
       ["Meetings", "Events"].includes(_moduleApiName) &&
       ["Title", "Event_Title"].includes(field.apiName) &&

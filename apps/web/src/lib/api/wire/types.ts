@@ -1,6 +1,7 @@
 import type {
   Comparator,
   FieldDataType,
+  FieldDefinition,
   FieldValue,
   RollupFunction,
   SavedListFilter,
@@ -21,6 +22,7 @@ export type WireCriteria =
   | { field: { api_name: string }; comparator: Comparator; value: WireCriteriaValue }
   | { group_operator: "AND" | "OR"; group: readonly WireCriteria[] };
 export type WireField = {
+  address_part?: FieldDefinition["addressPart"];
   id: string;
   custom_field: boolean;
   accepts_json_array?: boolean;

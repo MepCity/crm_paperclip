@@ -2,8 +2,15 @@ import { randomUUID } from "node:crypto";
 import { isClosedTeamModule } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { type AccessLoader, configures } from "../access-gate";
-import { errorText, ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
+import {
+  ConflictError,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  SchemaStaleError,
+} from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
+import { isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
 import type { PicklistOption } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
@@ -28,7 +35,7 @@ import {
   setOptions,
   withoutNone,
 } from "./global-sets";
-import { withFieldPlaced } from "./layout-placement";
+import { withFieldPlaced, withFieldRemoved } from "./layout-placement";
 import {
   type FieldCommand,
   type LayoutSaveResult,
@@ -211,7 +218,17 @@ export class CustomizationService {
   /** What has to be changed before the field can be deleted. */
   async fieldUses(module: string, fieldId: string): Promise<readonly FieldUse[]> {
     this.assertAllowed(module);
-    return (await this.usesOf?.(module, fieldId)) ?? [];
+    if (!this.usesOf) return [];
+    const current = await this.metadata.readEffective(this.context.orgId, module);
+    const field = current.fields.find(({ id }) => id === fieldId);
+    const ids = [fieldId];
+    if (field && isAddress(field))
+      ids.push(
+        ...current.fields
+          .filter((part) => part.addressPart?.parent === field.apiName)
+          .map(({ id }) => id),
+      );
+    return (await Promise.all(ids.map((id) => this.usesOf?.(module, id) ?? []))).flat();
   }
 
   /** The set a field is to take its values from; a default outside of it is refused. */
@@ -432,6 +449,41 @@ export class CustomizationService {
       throw new SchemaStaleError(schemaRevision(current));
     if (module === "Attachments" && "ruleId" in command) invalid("Files have no rules.");
     const stamp = { by: this.context.userId, at: this.now().toISOString() };
+    if (command.type === "field.rename") {
+      // A sandbox keeps production's masking rules, which still name the field there.
+      if (this.context.sandboxOf)
+        throw new ConflictError(
+          errorText("sandboxOnly", "This cannot be done inside a sandbox. Go back to production."),
+        );
+      const { orgId, userId: actorId } = this.context;
+      const hiddenModules =
+        this.context.role === "admin" || !this.snapshot
+          ? []
+          : [...(this.snapshot.teamModules?.keys() ?? [])].filter(
+              (name) => !this.mayCustomize(name),
+            );
+      try {
+        const next = await this.metadata.renameField(
+          orgId,
+          module,
+          current.revision,
+          command.fieldId,
+          command.apiName,
+          hiddenModules,
+          {
+            actorId,
+            operation: command.type,
+            targetIds: [command.fieldId],
+            timestamp: stamp.at,
+          },
+        );
+        return { revision: schemaRevision(next) };
+      } catch (error) {
+        if (error instanceof CustomizationConflictError)
+          throw new SchemaStaleError(this.metadata.revision(orgId, module));
+        throw error;
+      }
+    }
     const patch: CustomizationPatch = {};
     let guard: (() => void) | undefined;
     const targetIds: string[] = [];
@@ -457,7 +509,7 @@ export class CustomizationService {
         retired,
         actorId: this.context.userId,
         timestamp: stamp.at,
-        plan: (field) => this.planField(module, beforeEdits, field, false),
+        plan: (field) => this.planField(module, beforeEdits, field, true),
         publish: (patch, audit, guard, sets) =>
           this.publish(module, current, patch, audit, guard, sets),
         createSet: command.patch.some(({ setName }) => setName)
@@ -493,6 +545,8 @@ export class CustomizationService {
               remapLayout(layout, new Map([[command.field.apiName, planned.id]])),
             );
         }
+        const layout = planned.patch.layouts?.[0];
+        if (layout) setLayout(layout);
         targetIds.push(planned.id);
         break;
       }
@@ -607,7 +661,7 @@ export class CustomizationService {
     module: string,
     current: EffectiveModuleDefinition,
     command: FieldCommand,
-    checkCapacity = true,
+    inBatch = false,
   ) {
     if (
       "fieldId" in command &&
@@ -620,6 +674,7 @@ export class CustomizationService {
       throw refusal("customization", "The server keeps this field.", "fieldProtected");
     const patch: CustomizationPatch = {};
     let guard: (() => void) | undefined;
+    const shown = !inBatch && !command.layout ? current.layouts[0] : undefined;
     const id = "fieldId" in command ? command.fieldId : randomUUID();
     const renumber = (fieldId: string) => {
       const { orgTimeZone, timeZone = DEFAULT_ORGANIZATION_TIME_ZONE } = this.context;
@@ -632,7 +687,7 @@ export class CustomizationService {
         guard = () => this.assertTargets(module, command.field);
         const { globalSet } = command.field;
         if (globalSet) {
-          const set = this.joinSet(globalSet, command.field, command.field, checkCapacity);
+          const set = this.joinSet(globalSet, command.field, command.field, !inBatch);
           this.assertSetDefault(
             [...(command.field.picklist ?? []), ...setOptions(set)],
             command.field.defaultValue,
@@ -641,6 +696,9 @@ export class CustomizationService {
         patch.addFields = [
           {
             ...command.field,
+            ...(isAddress(command.field)
+              ? { apiName: command.field.apiName.slice(0, MAX_ADDRESS_API_NAME) }
+              : {}),
             ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
             id,
             lifecycle: "active",
@@ -666,7 +724,7 @@ export class CustomizationService {
             current,
             command,
             withRemovedColumns(current, command),
-            checkCapacity,
+            !inBatch,
           ),
         );
         if (command.renumber) renumber(command.fieldId);
@@ -680,10 +738,18 @@ export class CustomizationService {
             "fieldInUse",
             uses,
           );
+        const field = current.fields.find(({ id }) => id === command.fieldId);
+        if (shown && field && isAddress(field))
+          patch.layouts = [withFieldRemoved(shown, command.fieldId)];
         patch.retireFields = [command.fieldId];
         break;
       }
-      case "field.restore":
+      case "field.restore": {
+        const retired = this.metadata
+          .retiredFields(this.context.orgId, module)
+          .find((field) => field.id === command.fieldId);
+        if (shown && retired && isAddress(retired))
+          patch.layouts = [withFieldPlaced(shown, command.fieldId)];
         patch.restoreFields = [command.fieldId];
         guard = () => {
           // The module the field pointed to may have been deleted in the meantime.
@@ -695,6 +761,7 @@ export class CustomizationService {
           );
         };
         break;
+      }
     }
     return { patch, guard, id };
   }

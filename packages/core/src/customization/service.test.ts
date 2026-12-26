@@ -611,3 +611,45 @@ describe("layout.save", () => {
     expect(t.audit()).toHaveLength(71);
   });
 });
+
+it("keeps bulk option labels and the radio limit when publishing layout drafts", async () => {
+  const t = setup();
+  const layout = layoutSchema.parse(t.read().layouts[0]);
+  const options = Array.from({ length: 4 }, (_, index) => ({
+    displayValue: `Option ${index}`,
+    storedValue: `Value ${index}`,
+  }));
+  const draft = {
+    type: "layout.save",
+    layout,
+    patch: [],
+    retire: [],
+    create: [
+      {
+        tempId: "draft:radio",
+        field: {
+          ...scalarField,
+          dataType: "picklist",
+          apiName: "Priority",
+          label: "Priority",
+          picklist: options,
+          radio: { style: "radio", show: "all" },
+        },
+      },
+    ],
+  } satisfies LayoutSaveCommand;
+  await expect(t.execute(draft)).rejects.toMatchObject({
+    fieldErrors: { "draft:radio": [expect.stringContaining("at most 3 options")] },
+  });
+  const field = required(draft.create[0]).field;
+  field.picklist = [{ displayValue: "x".repeat(121), storedValue: "one" }];
+  await expect(t.execute(draft)).rejects.toMatchObject({
+    fieldErrors: { "draft:radio": [expect.any(String)] },
+  });
+  expect(t.read().revision).toBe(0);
+  field.picklist = options.slice(0, 3);
+  await t.execute(draft);
+  expect(t.read().fields.find(({ apiName }) => apiName === "Priority")?.picklist).toEqual(
+    options.slice(0, 3),
+  );
+});

@@ -45,7 +45,7 @@ return "changed";
     arguments: [],
     code: `const counts = {};
 for (let page = 1; ; page++) {
-  const { records, more } = crm.search("Deals", { page, perPage: 100 });
+  const { records, more } = crm.search("Deals", { page, perPage: 200 });
   for (const { Stage } of records) counts[Stage] = (counts[Stage] ?? 0) + 1;
   if (!more || page === 50) break;
 }

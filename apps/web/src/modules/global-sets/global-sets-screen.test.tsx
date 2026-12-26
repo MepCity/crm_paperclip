@@ -1,5 +1,5 @@
 import type { GlobalSetDetails, GlobalSetRow } from "@crm/core/records/global-set-service";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
@@ -171,5 +171,36 @@ describe("global sets", () => {
     await user.click(button("Edit Countries and States List"));
     await user.selectOptions(await screen.findByRole("combobox"), "States");
     expect(await screen.findByDisplayValue("States__s")).toBeDefined();
+  });
+
+  it("adds a row on Enter, splits multi-line paste in place, and refuses overlong bulk values", async () => {
+    const user = show("tr");
+    await user.click(button("Genel Ayar Oluştur"));
+    const first = screen.getByRole("textbox", { name: "Seçenek 1" });
+    first.focus();
+    await user.keyboard("{Enter}");
+    expect(actions.saveGlobalSet).not.toHaveBeenCalled();
+    const second = screen.getByRole("textbox", { name: "Seçenek 2" });
+    expect(document.activeElement).toBe(second);
+
+    fireEvent.paste(second, {
+      clipboardData: { getData: () => "Marmara\nEge\nSeçenek 1" },
+    });
+    expect(screen.getByRole("status").textContent).toBe(
+      "2 seçenek eklendi, 1 seçenek zaten listede.",
+    );
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>("textbox", { name: /^Seçenek \d+$/ })
+        .map((el) => el.value),
+    ).toEqual(["Seçenek 1", "Marmara", "Ege", "Seçenek 2"]);
+
+    await user.click(button("Değer ayarları"));
+    await user.click(await screen.findByRole("menuitem", { name: "Toplu Seçenek Ekle" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Her seçeneği ayrı bir satıra yazın." }), {
+      target: { value: "a".repeat(121) },
+    });
+    await user.click(button("Seçenekleri ekle"));
+    expect(screen.getByRole("alert").textContent).toBe("Her değer en fazla 120 karakter olabilir.");
   });
 });

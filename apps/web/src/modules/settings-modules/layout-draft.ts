@@ -10,6 +10,7 @@ import {
   MAX_SUBFORMS,
   NO_SUBFORM_MODULES,
 } from "@crm/core/customization/field-types";
+import { addressPartNames, isAddress } from "@crm/core/records";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import {
   draftError,
@@ -87,15 +88,28 @@ export function fieldPreviews(
   draft: LayoutDraft,
   fields: readonly CustomizationField[],
   retired: readonly CustomizationField[],
-) {
+): CustomizationField[] {
+  const retiring = new Set(
+    fields.filter(({ id }) => draft.retire.includes(id)).map(({ apiName }) => apiName),
+  );
   const live = [
-    ...fields.filter(({ id }) => !draft.retire.includes(id)),
+    ...fields.filter(
+      (field) =>
+        !retiring.has(field.apiName) &&
+        (!field.addressPart || !retiring.has(field.addressPart.parent)),
+    ),
     ...retired.filter(({ id }) => draft.restore.includes(id)),
   ];
-  const names = new Set([...fields, ...retired].map(({ apiName }) => apiName));
+  const names = new Set(
+    [...fields, ...retired].flatMap((field) => [
+      field.apiName,
+      ...(isAddress(field) ? addressPartNames(field.apiName) : []),
+    ]),
+  );
   const added = Object.entries(draft.create).map(([id, field]) => {
     const next = fieldOf(field, names);
     names.add(next.apiName);
+    if (isAddress(next)) for (const part of addressPartNames(next.apiName)) names.add(part);
     return { ...next, id, label: field.label, lifecycle: "active" as const };
   });
   return [

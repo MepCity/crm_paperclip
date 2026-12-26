@@ -138,10 +138,14 @@ export class InMemorySchemaCoordinator {
     readonly metadata: InMemoryCustomizationAdapter,
     private readonly sourceOf?: (orgId: string, module: string) => SchemaRecordSource | undefined,
   ) {
-    metadata.setPublicationGuard((orgId, module, before, after, replaced) => {
+    metadata.setPublicationGuard((orgId, module, before, after, replaced, renamed) => {
       if (this.committing) invalid("Cannot publish metadata during a record commit.");
       const source = this.sources.get(orgId)?.get(module) ?? this.sourceOf?.(orgId, module);
       if (!source) invalid("Record compatibility source is not registered.");
+      if (renamed) {
+        this.assertRollups(orgId, module, after, renamed);
+        return;
+      }
       const removed = before.fields.filter((field) => !after.fields.some((f) => f.id === field.id));
       if (removed.length) {
         const dependencies = source.dependencies();
@@ -179,12 +183,17 @@ export class InMemorySchemaCoordinator {
   }
 
   /** The rollups of the module and those of others that read its records have to stay right. */
-  private assertRollups(orgId: string, module: string, after: EffectiveModuleDefinition): void {
+  private assertRollups(
+    orgId: string,
+    module: string,
+    after: EffectiveModuleDefinition,
+    renamed?: ReadonlyMap<string, EffectiveModuleDefinition>,
+  ): void {
     const definition = (name: string) =>
       name === module
         ? after
         : this.metadata.organizationHas(orgId, name)
-          ? this.read(orgId, name)
+          ? (renamed?.get(name) ?? this.read(orgId, name))
           : undefined;
     for (const parent of new Set([module, ...this.metadata.customizedModules(orgId)]))
       for (const field of definition(parent)?.fields ?? []) {

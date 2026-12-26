@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ADDABLE_FIELD_TYPES } from "./field-types";
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
+import { ADDABLE_FIELD_TYPES, MAX_OPTION_LENGTH } from "./field-types";
 import { MAX_SET_NAME } from "./global-sets";
 import {
   businessCardSchema,
@@ -15,29 +16,36 @@ import {
 const id = z.string().min(1);
 /** What the field dialog lets anyone type; stored built-in definitions are not bound by it. */
 const MAX_LABEL = 100;
-const MAX_OPTION = 120;
 const MAX_MODULE_NAME = 50;
-const MAX_API_NAME = 120;
 const option = propertiesSchema.shape.picklist.unwrap().element;
 const typed = {
   label: id.max(MAX_LABEL),
   picklist: z
-    .array(option.extend({ displayValue: id.max(MAX_OPTION), storedValue: id.max(MAX_OPTION) }))
+    .array(
+      option.extend({
+        displayValue: id.max(MAX_OPTION_LENGTH),
+        storedValue: id.max(MAX_OPTION_LENGTH),
+      }),
+    )
     .optional(),
 };
 const propertyPatch = propertiesSchema
   .extend(typed)
   .partial()
   .refine((value) => Object.values(value).every((entry) => entry !== undefined));
-export const newFieldSchema = fieldSchema.omit({ id: true, lifecycle: true }).extend({
+export const fieldApiNameSchema = fieldSchema.shape.apiName
+  .max(MAX_FIELD_API_NAME)
+  .refine((name) => !(name in Object.prototype));
+
+const newField = fieldSchema.omit({ id: true, lifecycle: true }).extend({
   ...typed,
-  // Every stored record object already answers to `constructor` or `toString`; such a field would
-  // seem filled on records that never had it, in search, filters and checks alike.
-  apiName: fieldSchema.shape.apiName
-    .max(MAX_API_NAME)
-    .refine((name) => !(name in Object.prototype)),
+  // Every stored record object already answers to `constructor` or `toString`.
+  apiName: fieldSchema.shape.apiName.refine((name) => !(name in Object.prototype)),
   dataType: z.enum(ADDABLE_FIELD_TYPES),
 });
+const fieldNameFits = ({ apiName, dataType }: z.infer<typeof newField>) =>
+  dataType === "address" || apiName.length <= MAX_FIELD_API_NAME;
+export const newFieldSchema = newField.refine(fieldNameFits, { path: ["apiName"] });
 const layout = { layout: layoutSchema.optional() };
 const createField = {
   field: newFieldSchema,
@@ -59,6 +67,7 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     ...layout,
   }),
   z.strictObject({ type: z.literal("field.patch"), ...patchField, ...layout }),
+  z.strictObject({ type: z.literal("field.rename"), fieldId: id, apiName: z.string() }),
   z.strictObject({ type: z.literal("field.retire"), fieldId: id, ...layout }),
   z.strictObject({ type: z.literal("field.restore"), fieldId: id, ...layout }),
   z.strictObject({
@@ -83,7 +92,9 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
       z.strictObject({
         tempId: id,
         ...createField,
-        field: newFieldSchema.extend({ label: typed.label.trim().min(1) }),
+        field: newField
+          .extend({ label: typed.label.trim().min(1) })
+          .refine(fieldNameFits, { path: ["apiName"] }),
       }),
     ),
     patch: z.array(
