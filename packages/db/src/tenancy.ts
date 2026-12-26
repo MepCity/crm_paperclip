@@ -451,6 +451,104 @@ export const incentiveTableContracts: readonly TableContract[] = [
   { name: "incentive_history", privileges: ["SELECT", "INSERT"] },
 ];
 
+const TABLE_PRIVILEGES = [
+  "SELECT",
+  "INSERT",
+  "UPDATE",
+  "DELETE",
+  "TRUNCATE",
+  "REFERENCES",
+  "TRIGGER",
+];
+
+/**
+ * What the check below asks about every table, by the oid of the table. Each question is put once
+ * for all tables: asked table by table, the thousands of round trips kept whoever came first after
+ * a start waiting.
+ */
+async function catalogFacts(client: pg.PoolClient, tables: readonly number[]) {
+  const ask = async <Row extends object>(sql: string, ...values: unknown[]) => {
+    const { rows } = await client.query<Row & { of_table: number }>(sql, [tables, ...values]);
+    const byTable = new Map<number, Row[]>();
+    for (const row of rows) {
+      const known = byTable.get(row.of_table);
+      if (known) known.push(row);
+      else byTable.set(row.of_table, [row]);
+    }
+    return byTable;
+  };
+  return {
+    access: await ask<{ writes: boolean; any: boolean }>(
+      `select t as of_table,
+      has_any_column_privilege(current_user,t,'INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(current_user,t,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as writes,
+      has_any_column_privilege(current_user,t,'SELECT,INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(current_user,t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as any
+      from unnest($1::oid[]) t`,
+    ),
+    keys: await ask<{
+      indisprimary: boolean;
+      indisunique: boolean;
+      first: number;
+      columns: string[];
+    }>(
+      `select i.indrelid as of_table, i.indisprimary, i.indisunique, i.indkey[0] as first,
+      (select array_agg(a.attname::text order by k.ord) from unnest(i.indkey::smallint[]) with ordinality k(num,ord)
+       join pg_attribute a on a.attrelid=i.indrelid and a.attnum=k.num where k.ord <= i.indnkeyatts) as columns
+      from pg_index i where i.indrelid=any($1::oid[]) and (i.indisunique or i.indisprimary)`,
+    ),
+    foreignKeys: await ask<{ first: number; target_first: boolean }>(
+      `select con.conrelid as of_table, con.conkey[1] as first,
+      a.attname='organization_id' as target_first
+      from pg_constraint con join pg_class target on target.oid=con.confrelid
+      join pg_attribute a on a.attrelid=target.oid and a.attnum=con.confkey[1]
+      where con.conrelid=any($1::oid[]) and con.contype='f'
+      and exists(select 1 from pg_attribute ta where ta.attrelid=target.oid and ta.attname='organization_id' and not ta.attisdropped)`,
+    ),
+    policies: await ask<{
+      polcmd: string;
+      polpermissive: boolean;
+      app_only: boolean;
+      using_expression: string | null;
+      check_expression: string | null;
+    }>(
+      `select polrelid as of_table, polcmd, polpermissive,
+      polroles = array[(select oid from pg_roles where rolname='crm_app')] as app_only,
+      pg_get_expr(polqual, polrelid) as using_expression,
+      pg_get_expr(polwithcheck, polrelid) as check_expression
+      from pg_policy where polrelid=any($1::oid[])`,
+    ),
+    grants: await ask<{
+      privilege: string;
+      allowed: boolean;
+      auth_allowed: boolean;
+      grantable: boolean;
+    }>(
+      `select t as of_table, privilege,
+      has_table_privilege(current_user,t,privilege) as allowed,
+      has_table_privilege('crm_auth',t,privilege) as auth_allowed,
+      has_table_privilege(current_user,t,privilege || ' WITH GRANT OPTION') as grantable
+      from unnest($1::oid[]) t cross join unnest($2::text[]) privilege`,
+      TABLE_PRIVILEGES,
+    ),
+    columnGrants: await ask<{
+      auth_allowed: boolean;
+      references_allowed: boolean;
+      select_allowed: boolean;
+      insert_allowed: boolean;
+      update_allowed: boolean;
+    }>(
+      `select attrelid as of_table,
+      has_column_privilege('crm_auth',attrelid,attnum,'SELECT,INSERT,UPDATE,REFERENCES') as auth_allowed,
+      has_column_privilege(current_user,attrelid,attnum,'REFERENCES') as references_allowed,
+      has_column_privilege(current_user,attrelid,attnum,'SELECT') as select_allowed,
+      has_column_privilege(current_user,attrelid,attnum,'INSERT') as insert_allowed,
+      has_column_privilege(current_user,attrelid,attnum,'UPDATE') as update_allowed
+      from pg_attribute where attrelid=any($1::oid[]) and attnum>0 and not attisdropped`,
+    ),
+  };
+}
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -560,28 +658,24 @@ export async function assertRuntimeCatalog(
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     left join pg_attribute a on a.attrelid=c.oid and a.attname='organization_id' and not a.attisdropped
     where n.nspname='public' and c.relkind in ('r','p','v','m','f')`);
+  const facts = await catalogFacts(
+    client,
+    catalog.rows.map((table) => table.oid),
+  );
   for (const table of catalog.rows) {
-    const name = `public.${pgIdentifier(table.relname)}`;
+    const of = <Row>(rows: Map<number, Row[]>) => rows.get(table.oid) ?? [];
+    const [access] = of(facts.access);
+    if (!access) return unsafe();
     const contract = contracts.get(table.relname);
     // The migration level is read at every start (0258); names and file hashes, never written.
     if (!contract && table.relname === "crm_migrations") {
-      const writes = await client.query(
-        `select has_any_column_privilege(current_user,$1,'INSERT,UPDATE,REFERENCES')
-        or has_table_privilege(current_user,$1,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed`,
-        [name],
-      );
-      if (writes.rows[0]?.allowed) unsafe();
+      if (access.writes) unsafe();
       continue;
     }
     if (!contract) {
       // Identity roots are explicitly classified; every new tenant table must be registered.
       if (table.tenant_column && !identityTables.has(table.relname)) unsafe();
-      const access = await client.query(
-        `select has_any_column_privilege(current_user,$1,'SELECT,INSERT,UPDATE,REFERENCES')
-        or has_table_privilege(current_user,$1,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed`,
-        [name],
-      );
-      if (access.rows[0]?.allowed) unsafe();
+      if (access.any) unsafe();
       continue;
     }
     contracts.delete(table.relname);
@@ -595,48 +689,26 @@ export async function assertRuntimeCatalog(
       !table.uuid
     )
       unsafe();
-    const keys = await client.query(
-      `select i.indisprimary, i.indisunique,
-      i.indkey[0] = $2::smallint as tenant_first,
-      (select array_agg(a.attname::text order by k.ord) from unnest(i.indkey::smallint[]) with ordinality k(num,ord)
-       join pg_attribute a on a.attrelid=i.indrelid and a.attnum=k.num where k.ord <= i.indnkeyatts) as columns
-      from pg_index i where i.indrelid=$1 and (i.indisunique or i.indisprimary)`,
-      [table.oid, table.tenant_column],
-    );
+    const keys = of(facts.keys);
     if (
-      !keys.rows.some((key) => key.indisprimary) ||
-      keys.rows.some(
+      !keys.some((key) => key.indisprimary) ||
+      keys.some(
         (key) =>
-          !key.tenant_first ||
+          key.first !== table.tenant_column ||
           (key.indisprimary && table.has_id && key.columns.join(",") !== "organization_id,id"),
       )
     )
       unsafe();
-    const foreignKeys = await client.query(
-      `select con.conkey[1]=$2::smallint as source_first,
-      a.attname='organization_id' as target_first
-      from pg_constraint con join pg_class target on target.oid=con.confrelid
-      join pg_attribute a on a.attrelid=target.oid and a.attnum=con.confkey[1]
-      where con.conrelid=$1 and con.contype='f'
-      and exists(select 1 from pg_attribute ta where ta.attrelid=target.oid and ta.attname='organization_id' and not ta.attisdropped)`,
-      [table.oid, table.tenant_column],
-    );
-    if (foreignKeys.rows.some((key) => !key.source_first || !key.target_first)) unsafe();
-    const policies = await client.query(
-      `select polcmd, polpermissive,
-      polroles = array[(select oid from pg_roles where rolname='crm_app')] as app_only,
-      pg_get_expr(polqual, polrelid) as using_expression,
-      pg_get_expr(polwithcheck, polrelid) as check_expression
-      from pg_policy where polrelid=$1`,
-      [table.oid],
-    );
+    if (of(facts.foreignKeys).some((key) => key.first !== table.tenant_column || !key.target_first))
+      unsafe();
+    const policies = of(facts.policies);
     // Accept the canonical ADR policy only. Queue claim exceptions need their own reviewed guard.
     const canonical = (value: string | null) =>
       value?.replace(/\s|public\.|\(|\)/g, "") ===
       "organization_id=SELECTcurrent_org_idAScurrent_org_id";
     if (
-      policies.rows.length !== 1 ||
-      policies.rows.some(
+      policies.length !== 1 ||
+      policies.some(
         (policy) =>
           policy.polcmd !== "*" ||
           !policy.polpermissive ||
@@ -646,41 +718,19 @@ export async function assertRuntimeCatalog(
       )
     )
       unsafe();
-    for (const privilege of [
-      "SELECT",
-      "INSERT",
-      "UPDATE",
-      "DELETE",
-      "TRUNCATE",
-      "REFERENCES",
-      "TRIGGER",
-    ]) {
-      const grants = await client.query(
-        `select has_table_privilege(current_user,$1,$2) as allowed,
-        has_table_privilege('crm_auth',$1,$2) as auth_allowed,
-        has_table_privilege(current_user,$1,$3) as grantable`,
-        [name, privilege, `${privilege} WITH GRANT OPTION`],
-      );
-      const expected = contract.privileges.some((value) => value === privilege);
-      if (
-        grants.rows[0]?.allowed !== expected ||
-        grants.rows[0]?.auth_allowed ||
-        grants.rows[0]?.grantable
-      )
-        unsafe();
-    }
-    const columnGrants = await client.query(
-      `select attname,
-      has_column_privilege('crm_auth',attrelid,attnum,'SELECT,INSERT,UPDATE,REFERENCES') as auth_allowed,
-      has_column_privilege(current_user,attrelid,attnum,'REFERENCES') as references_allowed,
-      has_column_privilege(current_user,attrelid,attnum,'SELECT') as select_allowed,
-      has_column_privilege(current_user,attrelid,attnum,'INSERT') as insert_allowed,
-      has_column_privilege(current_user,attrelid,attnum,'UPDATE') as update_allowed
-      from pg_attribute where attrelid=$1 and attnum>0 and not attisdropped`,
-      [table.oid],
-    );
+    const grants = of(facts.grants);
     if (
-      columnGrants.rows.some(
+      grants.length !== TABLE_PRIVILEGES.length ||
+      grants.some(
+        (grant) =>
+          grant.allowed !== contract.privileges.some((value) => value === grant.privilege) ||
+          grant.auth_allowed ||
+          grant.grantable,
+      )
+    )
+      unsafe();
+    if (
+      of(facts.columnGrants).some(
         (grant) =>
           grant.auth_allowed ||
           grant.references_allowed ||
@@ -692,11 +742,6 @@ export async function assertRuntimeCatalog(
       unsafe();
   }
   if (contracts.size) unsafe();
-}
-
-/** One identifier quoting path; input must come from trusted adapter metadata. */
-function pgIdentifier(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
 }
 
 const transactionBrand: unique symbol = Symbol("OrgTransaction");

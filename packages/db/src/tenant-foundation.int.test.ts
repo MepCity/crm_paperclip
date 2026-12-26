@@ -189,6 +189,12 @@ describe("catalog startup rejects drift", () => {
     ["bypass role", "alter role crm_app bypassrls"],
     ["unregistered tenant table", "create table unregistered_probe(organization_id uuid)"],
     ["credential grant", "grant select(password) on accounts to crm_app"],
+    ["grant option", "grant select on tenant_probe to crm_app with grant option"],
+    ["column reference grant", "grant references(value) on tenant_probe to crm_app"],
+    [
+      "foreign key without the tenant first",
+      "alter table tenant_probe add foreign key (id,organization_id) references tenant_probe(organization_id,id)",
+    ],
   ];
   for (const [label, sql] of cases)
     it(`rejects ${label}`, async () => {
