@@ -20,15 +20,21 @@ export const CANVAS_LIMITS = {
   rules: 50,
   versions: 50,
   designs: 300,
+  templates: 10,
+  home: 50,
   name: 80,
   text: 2000,
   /** Characters of an import file. */
   file: 1024 * 1024,
 } as const;
 
-export const CANVAS_KINDS = ["detail", "list", "form", "print"] as const;
+export const CANVAS_KINDS = ["detail", "list", "form", "print", "templates", "home"] as const;
 export type CanvasKind = (typeof CANVAS_KINDS)[number];
-export const hasCanvasLayout = (kind: CanvasKind): boolean => kind === "detail" || kind === "form";
+export const isFormCanvas = (kind: SheetKind["kind"]): boolean =>
+  kind === "form" || kind === "templates";
+export const hasCanvasLayout = (kind: CanvasKind): boolean =>
+  kind === "detail" || isFormCanvas(kind);
+export const CANVAS_HOME_MODULE = "Home";
 export const FIELD_STATES = ["normal", "hover", "focus", "error", "disabled"] as const;
 export const LIST_STYLES = ["custom", "tile", "table"] as const;
 export type ListStyle = (typeof LIST_STYLES)[number];
@@ -173,7 +179,13 @@ export function accepts(
   if (place.kind === "component") return COMPONENT_PARTS.includes(type);
   if (place.kind === "detail") return DETAIL_PARTS.includes(type);
   if (place.kind === "print") return type !== "button" && DETAIL_PARTS.includes(type);
-  if (place.kind === "form")
+  if (place.kind === "home")
+    return (
+      type === "homeComponent" ||
+      type === "tabs" ||
+      (type !== "field" && type !== "sealed" && LIST_PARTS.includes(type))
+    );
+  if (isFormCanvas(place.kind))
     return !["button", "related", "block", "grid"].includes(type) && DETAIL_PARTS.includes(type);
   if (place.listStyle === "table")
     return parent === null
@@ -263,6 +275,15 @@ export interface CanvasSummary extends CanvasPlace {
   profileIds: readonly string[];
   /** The module or layout it was made for is gone. */
   orphaned: boolean;
+  templateId?: string | null;
+  templateViews?: readonly TemplateViewSummary[];
+}
+export interface TemplateViewSummary {
+  id: string;
+  module: string;
+  layoutId: string;
+  saved: boolean;
+  publishedName: string | null;
 }
 export interface CanvasForEditor extends CanvasSummary {
   definition: EditorDefinition;

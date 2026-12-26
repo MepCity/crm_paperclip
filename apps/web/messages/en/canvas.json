@@ -25,11 +25,11 @@
     "templates": "Create Form Template"
   },
   "later": {
-    "home": "Designing the home page is not available yet. The home page can be arranged with its own settings.",
-    "templates": "A library of saved templates is not available yet. A new design starts from the ready-made ones, and any design can be copied or exported.",
     "mobile": "A design for the mobile app is not available yet."
   },
   "kinds": {
+    "home": "Home View",
+    "templates": "Form Template",
     "list": "List View",
     "form": "Form View",
     "print": "Print View",
@@ -72,6 +72,14 @@
     "createdBy": "Created By"
   },
   "empty": {
+    "templates": {
+      "title": "No form templates",
+      "text": "Create a template to share one design across modules."
+    },
+    "home": {
+      "title": "No home designs",
+      "text": "Create a home page to arrange and share its components."
+    },
     "form": {
       "title": "No form design",
       "text": "Create a form design, activate it and assign it to profiles."
@@ -90,6 +98,8 @@
     }
   },
   "create": {
+    "templates": "Create Form Template",
+    "home": "Create Home Page",
     "form": "Create Form Page",
     "print": "Create Print View",
     "detail": "New record page design",
@@ -135,12 +145,14 @@
     }
   },
   "fresh": {
+    "button": "Button",
     "section": "New section",
     "tab": "New tab",
     "column": "New column",
     "text": "Text"
   },
   "parts": {
+    "homeComponent": "Home Component",
     "section": "Section",
     "box": "Box",
     "row": "Row",
@@ -554,5 +566,42 @@
     "center": "Align Center",
     "autoWidth": "Auto Width",
     "cuttingLines": "Cutting Lines"
+  },
+  "template": {
+    "published": "Template published",
+    "hide": "Hide element",
+    "editor": "Template",
+    "mapping": "Mapping",
+    "associated": "Associated Modules",
+    "associate": "Associate Modules",
+    "sample": "Sample Module",
+    "proceed": "Proceed to map",
+    "yes": "Yes, Select Modules",
+    "later": "Later",
+    "ask": "Would you like to associate modules with this template?",
+    "publish": "Publish",
+    "saved": "Saved",
+    "unsaved": "Not saved",
+    "save": "Save {module}",
+    "na": "N/A",
+    "mapField": "Map field {field}",
+    "destination": "Mapped field",
+    "editStyle": "Edit Style",
+    "highlight": "Highlight Style Overrides",
+    "restoreStyle": "Restore Styles",
+    "restoreAll": "Restore All Styles",
+    "unsync": "Unsync from Template",
+    "unsyncHint": "Enter a new name for the independent form design.",
+    "clone": "Clone",
+    "delete": "The template and the linked form designs below will be deleted. Their profiles will use the standard form."
+  },
+  "home": {
+    "territory": "Territories",
+    "subordinates": "Subordinates",
+    "imageUrl": "Image address",
+    "imageAlt": "Alternative text",
+    "buttonUrl": "Button link",
+    "canvasLists": "Canvas List Designs",
+    "queries": "Associated Queries"
   }
 }

@@ -366,3 +366,49 @@ it("takes one item of every kind over to another organization", async () => {
     expect(JSON.stringify(arrived), table).not.toContain(source.ctx.userId);
   }
 });
+
+it("copies a template with its linked form and a shared Canvas home through an export key", async () => {
+  const source = (await createTestOrganization()).ctx;
+  const target = (await createTestOrganization()).ctx;
+  const [template, view, home] = [randomUUID(), randomUUID(), randomUUID()];
+  const definition = JSON.stringify({
+    version: 1,
+    page: { gap: 8, maxWidth: null },
+    root: [],
+    nodes: {},
+    rules: [],
+  });
+  await admin.$client.query(
+    `INSERT INTO canvas_designs (organization_id, id, kind, module, layout_id, name,
+        definition, template_id, home_subjects)
+     VALUES ($1, $2, 'templates', 'Leads', 'Leads:layout:default', 'Form template', $5, NULL, '[]'),
+            ($1, $3, 'form', 'Contacts', 'Contacts:layout:default', 'Form template', $5, $2, '[]'),
+            ($1, $4, 'home', 'Home', NULL, 'Home design', $5, NULL, $6)`,
+    [
+      source.orgId,
+      template,
+      view,
+      home,
+      definition,
+      JSON.stringify([{ kind: "user", id: source.userId }]),
+    ],
+  );
+  await admin.$client.query(
+    `INSERT INTO canvas_template_views (organization_id, template_id, id, module, layout_id, saved)
+     VALUES ($1, $2, $3, 'Contacts', 'Contacts:layout:default', true)`,
+    [source.orgId, template, view],
+  );
+  await sendConfiguration(source, (await createTransferKey(target)).key);
+  const { incoming } = await transferOverview(target);
+  await receiveConfiguration(target, incoming?.source?.sentAt ?? "");
+  expect(await content(target.orgId, "canvas_template_views")).toEqual(
+    await content(source.orgId, "canvas_template_views"),
+  );
+  const designs = await content(target.orgId, "canvas_designs");
+  expect(designs.find(({ id }) => id === view)).toMatchObject({
+    kind: "form",
+    template_id: template,
+  });
+  expect(designs.find(({ id }) => id === home)).toMatchObject({ kind: "home" });
+  expect(JSON.stringify(designs)).not.toContain(source.userId);
+});

@@ -41,7 +41,13 @@ export function fromFile(text: string): CanvasFile | null {
     if (file?.format !== FORMAT || file.version !== 1) return null;
     const { kind, module, listStyle, name, definition } = file;
     if (typeof module !== "string" || typeof name !== "string" || !definition) return null;
-    if (kind === "detail" || kind === "form" || kind === "print")
+    if (
+      kind === "detail" ||
+      kind === "form" ||
+      kind === "print" ||
+      kind === "home" ||
+      kind === "templates"
+    )
       return { kind, module, layoutId: null, listStyle: null, name, definition };
     if (
       kind === "list" &&

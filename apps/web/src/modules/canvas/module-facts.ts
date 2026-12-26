@@ -1,6 +1,6 @@
 "use client";
 
-import type { CanvasBlock, CanvasText } from "@crm/core/canvas/model";
+import { CANVAS_HOME_MODULE, type CanvasBlock, type CanvasText } from "@crm/core/canvas/model";
 import type { FieldDefinition, ModuleApiName } from "@crm/core/records";
 import { useMemo } from "react";
 import { english, turkish } from "@/i18n/catalogs";
@@ -76,13 +76,26 @@ export function bothLanguages(space: "sections" | "relatedLists", label: string)
 
 /** What a design of this module can show; null while it loads. */
 export function useModuleFacts(module: string): ModuleFacts | null {
-  const query = useModule(module as ModuleApiName);
+  const home = module === CANVAS_HOME_MODULE;
+  const query = useModule(module as ModuleApiName, { enabled: !home });
   const adapter = useMetadataDisplayAdapter();
   const recordLabel = useRecordLabel();
   const permissions = usePermissions();
   const t = useUiTranslations();
   const lookups = useCustomLookups();
   return useMemo(() => {
+    if (home)
+      return {
+        module,
+        fields: [],
+        standard: [],
+        sections: [],
+        nameField: "",
+        cardFields: [],
+        lists: [],
+        actions: [],
+        blocks: [],
+      };
     const definition = resolveModuleScreenByApiName(module);
     if (!query.data || !definition) return null;
     const metadata = adapter.adaptModule(query.data);
@@ -162,7 +175,7 @@ export function useModuleFacts(module: string): ModuleFacts | null {
       actions: actionsOf(definition).map(({ id, label }) => ({ id, label: recordLabel(label) })),
       blocks,
     };
-  }, [adapter, lookups, module, permissions, query.data, recordLabel, t]);
+  }, [adapter, home, lookups, module, permissions, query.data, recordLabel, t]);
 }
 
 const OTHER = { en: english.canvas.editor.otherFields, tr: turkish.canvas.editor.otherFields };

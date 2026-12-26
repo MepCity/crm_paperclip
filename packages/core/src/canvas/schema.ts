@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { homeComponentSchema, isHomeLink } from "../home-pages/model";
 import { CANVAS_BLOCKS, CANVAS_ICONS, CANVAS_LIMITS, FIELD_STATES } from "./model";
 
 import { LABEL_SHEETS } from "./print";
@@ -188,6 +189,8 @@ export const partSchemas = {
       ...base,
       type: z.literal("image"),
       image: z.enum(["record", "owner"]),
+      source: z.string().max(2000).refine(isHomeLink).optional(),
+      alt: textSchema.optional(),
       size: int(16, 240),
       round: z.boolean(),
     })
@@ -205,6 +208,7 @@ export const partSchemas = {
       ...base,
       type: z.literal("button"),
       action: reference,
+      href: z.string().max(2000).refine(isHomeLink).optional(),
       caption: textSchema.optional(),
       look: z.enum(["primary", "secondary", "link"]),
       icon: z.enum(CANVAS_ICONS).optional(),
@@ -212,6 +216,9 @@ export const partSchemas = {
     .strict(),
   related: z.object({ ...base, type: z.literal("related"), list: reference }).strict(),
   block: z.object({ ...base, type: z.literal("block"), block: z.enum(CANVAS_BLOCKS) }).strict(),
+  homeComponent: z
+    .object({ ...base, type: z.literal("homeComponent"), component: homeComponentSchema })
+    .strict(),
   element: z.object({ ...base, type: z.literal("element"), element: elementSchema }).strict(),
 } as const;
 
@@ -232,6 +239,7 @@ export const partSchema = z.discriminatedUnion("type", [
   partSchemas.related,
   partSchemas.block,
   partSchemas.element,
+  partSchemas.homeComponent,
 ]);
 
 /**

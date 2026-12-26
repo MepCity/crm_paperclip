@@ -198,6 +198,17 @@ const storedDefinitions = (orgId: string) => {
       FROM wizards WHERE ${mine("wizards")}
     UNION ALL SELECT 'canvas', name, module, definition
       FROM canvas_designs WHERE ${mine("canvas_designs")}
+    UNION ALL SELECT 'canvas', t.name, v.module, jsonb_build_object('fields',
+        jsonb_path_query_array(v.draft, '$.fields.*.target ? (@ != null)'), 'module', v.module)
+      FROM canvas_template_views v JOIN canvas_designs t
+        ON t.organization_id = v.organization_id AND t.id = v.template_id
+      WHERE ${mine("v")}
+    UNION ALL SELECT 'canvas', home.name, listing.module, listing.definition
+      FROM canvas_designs home
+      CROSS JOIN LATERAL jsonb_each(home.definition->'nodes') node
+      JOIN canvas_designs listing ON listing.organization_id = home.organization_id
+        AND listing.kind = 'list' AND listing.id::text = node.value->'component'->>'canvasId'
+      WHERE ${mine("home")} AND home.kind = 'home' AND node.value->>'type' = 'homeComponent'
     UNION ALL SELECT 'component', name, module, jsonb_build_object('fields',
         jsonb_path_query_array(given, '$.*.field'))
       FROM (

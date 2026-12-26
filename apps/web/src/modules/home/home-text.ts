@@ -35,7 +35,7 @@ export function homeComponentTitle(
   if (component.kind === "view" && READY_LISTS.some((id) => id === component.id))
     return t(`homePages.lists.${component.id as ReadyList}`);
   if (result?.state === "records") return display.getNamedLabel(result.name, !result.systemDefined);
-  if (result?.state === "kiosk") return result.title;
+  if (result?.state === "kiosk" || result?.state === "widget") return result.title;
   if (component.kind === "report" && result?.state === "report") {
     const { table } = result;
     const id = currentReportId(component.reportId);

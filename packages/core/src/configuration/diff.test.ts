@@ -167,3 +167,27 @@ describe("something that became private in production", () => {
     expect(run([shared], [query("a", "new")], [own])).toEqual([]);
   });
 });
+
+it("deploys a form detachment with its template association change and uses Home customization rights", () => {
+  const template = item("canvas_design", "template", { kind: "templates" });
+  const linked = item("canvas_design", "form", { kind: "form", template_id: "template" });
+  const home = item("canvas_design", "home", { kind: "home" });
+  const previous = {
+    ...template,
+    value: { ...template.value, children: { canvas_template_views: [{ id: "form" }] } },
+  };
+  const independent = item("canvas_design", "form", { kind: "form", template_id: null });
+  const changes = run(
+    [previous, linked],
+    [template, independent, home],
+    [previous, linked],
+    ["canvas"],
+  );
+  expect(withNeeds(changes, ["canvas_design/form"])).toEqual(
+    new Set(["canvas_design/form", "canvas_design/template"]),
+  );
+  expect(withNeeds(changes, ["canvas_design/template"])).toEqual(
+    new Set(["canvas_design/template", "canvas_design/form"]),
+  );
+  expect(changes.find(({ id }) => id === "canvas_design/home")?.right).toBe("customizeHome");
+});

@@ -143,6 +143,8 @@ export type AccessSnapshot = {
   defaults: ReadonlyMap<string, AccessLevel>;
   /** Everybody below the viewer in the hierarchy the organisation chose (`hierarchy.ts`). */
   subordinateUserIds: ReadonlySet<string>;
+  isSubordinateOf?(userId: string): boolean;
+  territoryIds?: ReadonlySet<string>;
   /** Groups the viewer belongs to, directly or through a role or another group. */
   groupIds?: ReadonlySet<string>;
   /** Whether other roles, held by somebody or not, or other people report to the viewer. */

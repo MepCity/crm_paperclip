@@ -1,4 +1,5 @@
 import {
+  CANVAS_HOME_MODULE,
   CANVAS_KINDS,
   type CanvasPlace,
   hasCanvasLayout,
@@ -7,9 +8,8 @@ import {
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
-import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { designLayouts, designPeople } from "@/lib/canvas-page";
+import { canvasSettings, designLayouts, designPeople } from "@/lib/canvas-page";
 import { titleMetadata } from "@/lib/page-language";
 import { NewDesign } from "@/modules/canvas/open-editor";
 
@@ -24,21 +24,24 @@ export default async function NewCanvasPage({
 }) {
   const [{ orgSlug }, { kind: requestedKind, module, style, layout: requestedLayout }] =
     await Promise.all([params, searchParams]);
-  const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
+  const { ctx, modules, home } = await canvasSettings(orgSlug);
+  const kind = CANVAS_KINDS.find((item) => item === requestedKind);
+  if (!kind || (kind === "home" ? !home : !modules)) notFound();
   const [layouts, people, t] = await Promise.all([
-    designLayouts(ctx),
+    kind === "home" ? [] : designLayouts(ctx),
     designPeople(ctx),
     getUiTranslations(),
   ]);
-  const layout = layouts.find((item) => item.module === module);
+  const layout =
+    kind === "home"
+      ? { module: CANVAS_HOME_MODULE, layoutId: null }
+      : layouts.find(
+          (item) =>
+            item.module === module &&
+            (!hasCanvasLayout(kind) || !requestedLayout || requestedLayout === item.layoutId),
+        );
   const listStyle = LIST_STYLES.find((id) => id === style) ?? "custom";
-  const kind = CANVAS_KINDS.find((item) => item === requestedKind);
-  if (
-    !layout ||
-    !kind ||
-    (hasCanvasLayout(kind) && requestedLayout && requestedLayout !== layout.layoutId)
-  )
-    notFound();
+  if (!layout) notFound();
   const place: CanvasPlace = {
     kind,
     module: layout.module,
@@ -49,7 +52,7 @@ export default async function NewCanvasPage({
     <>
       <PageTitle title={t("canvas.title")} />
       <ApiProvider key={orgSlug} orgSlug={orgSlug}>
-        <NewDesign orgSlug={orgSlug} place={place} people={people} />
+        <NewDesign orgSlug={orgSlug} place={place} people={people} layouts={layouts} />
       </ApiProvider>
     </>
   );

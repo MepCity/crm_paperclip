@@ -8,6 +8,7 @@ import {
   type CanvasDefinition,
   type CanvasPlace,
   type EditorDefinition,
+  isFormCanvas,
   isSealedRule,
   type TreeProblem,
   treeProblem,
@@ -46,11 +47,19 @@ export function parseEditorDefinition(
   if ((place.kind === "print") !== Boolean(definition.page.print))
     throw refuse("canvasInvalid", "This is not a valid design.");
   const formFields = new Set<string>();
+  if (place.kind === "home" && definition.rules.length)
+    throw refuse("canvasInvalid", "This is not a valid design.");
   for (const part of Object.values(definition.nodes)) {
-    if (part.type !== "field") continue;
-    if (part.states && place.kind !== "form")
+    if (
+      place.kind !== "home" &&
+      ((part.type === "image" && (part.source !== undefined || part.alt !== undefined)) ||
+        (part.type === "button" && part.href !== undefined))
+    )
       throw refuse("canvasInvalid", "This is not a valid design.");
-    if (place.kind === "form" && formFields.has(part.field))
+    if (part.type !== "field") continue;
+    if (part.states && !isFormCanvas(place.kind))
+      throw refuse("canvasInvalid", "This is not a valid design.");
+    if (isFormCanvas(place.kind) && formFields.has(part.field))
       throw refuse("canvasInvalid", "This is not a valid design.");
     formFields.add(part.field);
   }
@@ -106,6 +115,7 @@ export function assertRequiredFormFields(
   definition: CanvasDefinition,
   fields: readonly FieldDefinition[],
   readable?: ReadonlySet<string>,
+  module?: string,
 ): void {
   const placed = new Set<string>();
   const hidden = new Set<string>();
@@ -124,6 +134,15 @@ export function assertRequiredFormFields(
       .filter(({ apiName }) => !readable || readable.has(apiName))
       .map((field) => field.label)
       .join(", ");
+    if (module)
+      throw names
+        ? refuse("canvasTemplateRequired", `${module}: place the required fields ${names}.`, {
+            module,
+            fields: names,
+          })
+        : refuse("canvasTemplateRequiredHidden", `${module}: required fields are missing.`, {
+            module,
+          });
     if (names)
       throw refuse("canvasRequired", `Place the required fields: ${names}.`, { fields: names });
     throw refuse("canvasRequiredHidden", "Some required fields are missing from the design.");

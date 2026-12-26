@@ -33,7 +33,8 @@ export interface CanvasListViewProps {
   ownerNames: Readonly<Record<string, string>>;
   format: FormatOptions;
   emptyMessage: string;
-  footer: RecordTableFooterProps;
+  footer: RecordTableFooterProps | null;
+  hideSelection?: boolean;
 }
 
 /** The page of the list, each record drawn by the design. */
@@ -50,6 +51,7 @@ export function CanvasListView({
   format,
   emptyMessage,
   footer,
+  hideSelection = false,
 }: CanvasListViewProps) {
   const t = useUiTranslations();
   const language = useUiLanguage();
@@ -140,7 +142,7 @@ export function CanvasListView({
       data-part="canvas-list"
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
     >
-      {rows.length && !table ? (
+      {rows.length && !table && !hideSelection ? (
         <div className="border-b border-panel-border px-3 py-2">{selectAll(false)}</div>
       ) : null}
       {rows.length ? (
@@ -152,19 +154,25 @@ export function CanvasListView({
             listStyle={design.listStyle ?? "custom"}
             label={label}
             isSelected={(id) => selected.has(id)}
-            selectAll={selectAll(true)}
-            select={(row) => (
-              <Checkbox
-                hideLabel
-                label={t("records.list.selectRow", { text: row.label })}
-                isSelected={selected.has(row.id)}
-                onChange={(checked) =>
-                  onSelectedIdsChange(
-                    checked ? [...selectedIds, row.id] : selectedIds.filter((id) => id !== row.id),
+            selectAll={hideSelection ? undefined : selectAll(true)}
+            select={
+              hideSelection
+                ? undefined
+                : (row) => (
+                    <Checkbox
+                      hideLabel
+                      label={t("records.list.selectRow", { text: row.label })}
+                      isSelected={selected.has(row.id)}
+                      onChange={(checked) =>
+                        onSelectedIdsChange(
+                          checked
+                            ? [...selectedIds, row.id]
+                            : selectedIds.filter((id) => id !== row.id),
+                        )
+                      }
+                    />
                   )
-                }
-              />
-            )}
+            }
             columnLabel={(column) =>
               byName.get(firstField(definition.nodes, column) ?? "")?.label ?? ""
             }
@@ -173,7 +181,7 @@ export function CanvasListView({
       ) : (
         <p className="flex-1 p-6 text-center text-sm text-text-empty">{emptyMessage}</p>
       )}
-      <RecordTableFooter {...footer} />
+      {footer && <RecordTableFooter {...footer} />}
     </section>
   );
 }

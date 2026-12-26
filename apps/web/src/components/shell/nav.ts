@@ -144,6 +144,8 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
   if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
   if (id === "price-rules") return permissions.features.priceRules?.view ?? false;
+  if (id === "canvas")
+    return permissions.admin.moduleCustomization || permissions.admin.customizeHome;
   if (id === "translations") return permissions.profile.kind === "administrator";
   // Team modules are set up by their own administrators and by whoever makes one.
   if (id === "modules-and-fields" && setsUpTeamModules(permissions)) return true;

@@ -57,6 +57,8 @@
     "agents": "No agents found."
   },
   "kinds": {
+    "widget": "Widget",
+    "query": "Query",
     "dashboard": "Dashboard component",
     "view": "View",
     "report": "Report",

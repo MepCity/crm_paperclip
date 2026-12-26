@@ -56,6 +56,7 @@ async function readModule(ctx: OrgContext, module: string): Promise<CanvasModule
     const formLayout = new Set(all.layout.flatMap((section) => section.fields));
     return {
       fields: seen.fields,
+      label: seen.pluralLabel,
       formFields: all.fields.filter(
         (field) =>
           formLayout.has(field.apiName) &&
@@ -84,6 +85,7 @@ let service: CanvasService | undefined;
 export const getCanvas = (): CanvasService =>
   (service ??= createCanvasService({
     assertManager: (ctx) => requireActionPermission(ctx, { admin: "moduleCustomization" }),
+    assertHomeManager: (ctx) => requireActionPermission(ctx, { admin: "customizeHome" }),
     module: readModule,
     fieldNames: async (ctx, module) =>
       (await whole(ctx, module)).fields.map((field) => field.apiName),

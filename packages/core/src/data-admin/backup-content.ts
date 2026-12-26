@@ -5,6 +5,7 @@ import { PassThrough, Readable } from "node:stream";
 import { apiUsageNoticesForBackup } from "../api-usage/notices";
 import { BlobNotFoundError, type BlobStore } from "../attachments/blob-store";
 import { openRecordFile } from "../attachments/record-files";
+import { canvasForBackup } from "../canvas/backup";
 import { NotFoundError } from "../errors";
 import { exportPathFinders } from "../path-finder/configuration";
 import type { FieldDefinition, RecordService, RecordViewReader } from "../records/contract";
@@ -260,7 +261,11 @@ export async function writeBackup(
   };
 
   try {
-    const apiNotices = await apiUsageNoticesForBackup(ctx);
+    const [apiNotices, pathFinders, canvas] = await Promise.all([
+      apiUsageNoticesForBackup(ctx),
+      exportPathFinders(ctx),
+      canvasForBackup(ctx),
+    ]);
     if (apiNotices) {
       await checkpoint();
       const content = Buffer.from(JSON.stringify(apiNotices));
@@ -271,7 +276,6 @@ export async function writeBackup(
       );
     }
     await checkpoint();
-    const pathFinders = await exportPathFinders(ctx);
     if (pathFinders.length) {
       await data.add(
         "Configuration/PathFinder.json",
@@ -279,6 +283,21 @@ export async function writeBackup(
           yield Buffer.from(
             JSON.stringify(pathFinders.map((finder) => ({ ...finder, status: "draft" }))),
           );
+        })(),
+      );
+    }
+
+    if (canvas.length) {
+      await checkpoint();
+      await data.add(
+        "Configuration/Canvas.json",
+        (async function* () {
+          yield Buffer.from('{"version":1,"designs":[');
+          for (const [index, row] of canvas.entries()) {
+            if (index) yield Buffer.from(",");
+            yield Buffer.from(JSON.stringify(row));
+          }
+          yield Buffer.from("]}");
         })(),
       );
     }

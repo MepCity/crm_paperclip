@@ -5,13 +5,15 @@ import {
   type HomeComponent,
   MANAGER_HOME_DASHBOARD,
 } from "@crm/core/home-pages/model";
+import dynamic from "next/dynamic";
 import { NoteContent } from "@/components/records/notes/note-content";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { ComponentView } from "@/modules/analytics/component-view";
 import { dashboardPath, recordsPath } from "@/modules/analytics/paths";
+import { WidgetFrame } from "@/modules/client-code/widget-frame";
 import { EMAIL_BODY_CLASS } from "@/modules/emails/rich-text-editor";
 import { startKiosk } from "@/modules/kiosks/run-api";
 import { useKiosk } from "@/modules/kiosks/run-dialog";
@@ -21,6 +23,10 @@ import { ReportTable } from "@/modules/reports/report-table";
 import { Activities } from "./activities";
 import { ListCard, type ListSetup } from "./list-card";
 import type { HomeResult } from "./port";
+
+const QueryResultTable = dynamic(() =>
+  import("@/modules/developer/query-result").then((module) => module.QueryResultTable),
+);
 
 const LINK = "text-sm text-primary hover:underline";
 
@@ -88,6 +94,7 @@ export function HomeComponentBody({
   editing: boolean;
 }) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
   if (component.kind === "text")
     return (
       <NoteContent
@@ -196,6 +203,17 @@ export function HomeComponentBody({
           onRefresh={onRefresh}
         />
       );
+    case "widget":
+      return (
+        <WidgetFrame
+          orgSlug={orgSlug}
+          widgetId={result.widgetId}
+          language={language}
+          place={{ kind: "home" }}
+        />
+      );
+    case "query":
+      return <QueryResultTable result={result.result} users={[]} />;
     case "kiosk":
       return (
         <KioskCard

@@ -11,6 +11,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { componentTitle, dashboardTitle } from "@/modules/analytics/labels";
+import { designName } from "@/modules/canvas/names";
 import type { HomeChoices } from "./port";
 
 export const HOME_DRAG_TYPE = "application/x-home-component";
@@ -28,7 +29,7 @@ const ADVANCED: readonly NewHomeComponent[] = [
   { kind: "text", title: "", html: "", width: 4, height: 2 },
   { kind: "links", title: "", links: [], width: 4, height: 2 },
 ];
-type PaletteTab = (typeof TABS)[number];
+type PaletteTab = (typeof TABS)[number] | "canvasLists" | "queries";
 interface Group {
   id: string;
   name: string | null;
@@ -40,18 +41,28 @@ export function ComponentPalette({
   orgSlug,
   isFull,
   onAdd,
+  canvas = false,
+  compact = false,
+  renderItem,
 }: {
   orgSlug: string;
   isFull: boolean;
-  onAdd(component: NewHomeComponent): void;
+  onAdd(component: NewHomeComponent, name: string): void;
+  renderItem?(component: NewHomeComponent, name: string): ReactNode;
+  canvas?: boolean;
+  compact?: boolean;
 }): ReactNode {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const [tab, setTab] = useState<PaletteTab>("dashboards");
   const [search, setSearch] = useState("");
   const { data, isError, refetch } = useQuery({
-    queryKey: ["home-choices", orgSlug],
-    queryFn: async () => (await apiFetch(orgSlug, "/crm/v2.2/home_choices")) as HomeChoices,
+    queryKey: ["home-choices", orgSlug, canvas],
+    queryFn: async () =>
+      (await apiFetch(
+        orgSlug,
+        `/crm/v2.2/home_choices${canvas ? "?canvas=1" : ""}`,
+      )) as HomeChoices,
   });
 
   function groupsOf(choices: HomeChoices): Group[] {
@@ -88,6 +99,52 @@ export function ComponentPalette({
             },
           })),
         }));
+      case "canvasLists":
+        return choices.modules.map(({ apiName, views, designs }) => ({
+          id: apiName,
+          name: display.getModulePlural(apiName),
+          items: (designs ?? []).flatMap((design) => {
+            const view = views.find(({ isDefault }) => isDefault) ?? views[0];
+            return view
+              ? [
+                  {
+                    name: designName(t, design),
+                    component: {
+                      kind: "view",
+                      title: "",
+                      module: apiName,
+                      viewId: view.id,
+                      canvasId: design.id,
+                      width: 6,
+                      height: 3,
+                    },
+                  },
+                ]
+              : [];
+          }),
+        }));
+      case "widgets":
+        return [
+          {
+            id: tab,
+            name: null,
+            items: (choices.widgets ?? []).map(({ id, name }) => ({
+              name,
+              component: { kind: "widget", title: "", widgetId: id, width: 6, height: 3 },
+            })),
+          },
+        ];
+      case "queries":
+        return [
+          {
+            id: tab,
+            name: null,
+            items: (choices.queries ?? []).map(({ id, name }) => ({
+              name,
+              component: { kind: "query", title: "", queryId: id, width: 6, height: 3 },
+            })),
+          },
+        ];
       case "reports":
         return [
           {
@@ -141,7 +198,7 @@ export function ComponentPalette({
   return (
     <aside
       aria-label={t("homePages.components")}
-      className="flex w-72 shrink-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      className={`flex shrink-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 ${compact ? "min-w-0" : "w-72"}`}
     >
       <h2 className="font-semibold">{t("homePages.components")}</h2>
       <select
@@ -153,9 +210,16 @@ export function ComponentPalette({
           setSearch("");
         }}
       >
-        {TABS.map((id) => (
+        {(canvas
+          ? ([...TABS.filter((id) => id !== "agents"), "canvasLists", "queries"] as const)
+          : TABS
+        ).map((id) => (
           <option key={id} value={id}>
-            {t(`homePages.tabs.${id}`)}
+            {t(
+              id === "canvasLists" || id === "queries"
+                ? `canvas.home.${id}`
+                : `homePages.tabs.${id}`,
+            )}
           </option>
         ))}
       </select>
@@ -192,21 +256,28 @@ export function ComponentPalette({
                   const key = JSON.stringify(component);
                   return (
                     <li key={key}>
-                      <button
-                        type="button"
-                        aria-label={t("homePages.add", { name })}
-                        disabled={isFull}
-                        draggable={!isFull}
-                        onDragStart={(event) => {
-                          event.dataTransfer.setData(HOME_DRAG_TYPE, key);
-                          event.dataTransfer.effectAllowed = "copy";
-                        }}
-                        onClick={() => onAdd(component)}
-                        className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-md hover:bg-surface-hover disabled:opacity-50"
-                      >
-                        <span className="min-w-0 break-words">{name}</span>
-                        <Icons.plus className="size-3.5 shrink-0" aria-hidden />
-                      </button>
+                      {renderItem &&
+                      !isFull &&
+                      component.kind !== "text" &&
+                      component.kind !== "links" ? (
+                        renderItem(component, name)
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={t("homePages.add", { name })}
+                          disabled={isFull}
+                          draggable={!isFull && !canvas}
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData(HOME_DRAG_TYPE, key);
+                            event.dataTransfer.effectAllowed = "copy";
+                          }}
+                          onClick={() => onAdd(component, name)}
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-md hover:bg-surface-hover disabled:opacity-50"
+                        >
+                          <span className="min-w-0 break-words">{name}</span>
+                          <Icons.plus className="size-3.5 shrink-0" aria-hidden />
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -217,7 +288,11 @@ export function ComponentPalette({
           <p className="text-sm text-text-muted">
             {tab === "advanced" || (all.length && search)
               ? t("homePages.noMatch")
-              : t(`homePages.empty.${tab}`)}
+              : t(
+                  tab === "canvasLists" || tab === "queries"
+                    ? "homePages.noMatch"
+                    : `homePages.empty.${tab}`,
+                )}
           </p>
         )}
       </div>

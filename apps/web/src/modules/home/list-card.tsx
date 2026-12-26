@@ -3,6 +3,7 @@
 import { formatNumber } from "@crm/core/format";
 import type { HomeComponent, HomeList } from "@crm/core/home-pages/model";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { type CSSProperties, useState } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { ColumnResizeHandle } from "@/components/records/list/column-resize-handle";
@@ -22,6 +23,10 @@ import { useReportPresenter } from "@/modules/reports/report-table";
 import { DueBadge } from "./due-badge";
 import type { HomeListState, HomeResult, HomeResults } from "./port";
 import { RowActions } from "./row-actions";
+
+const CanvasListView = dynamic(() =>
+  import("@/modules/canvas/list/canvas-list-view").then((module) => module.CanvasListView),
+);
 
 /** Of a list on a page people look at; null while the page is being built. */
 export interface ListSetup {
@@ -140,7 +145,7 @@ function ListRows({
             <Icons.close aria-hidden className="size-3.5" />
           </Button>
         )}
-        {setup && (
+        {setup && !list.canvas && (
           <span className="ml-auto">
             <ViewSettingsMenu
               onManageColumns={() => setManaging(true)}
@@ -169,105 +174,132 @@ function ListRows({
           {problem}
         </p>
       )}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full border-collapse text-left text-sm" aria-label={label}>
-          <thead className="sticky top-0 bg-surface">
-            <tr className="border-b border-border">
-              {actions && (
-                <th scope="col">
-                  <span className="sr-only">{t("homePages.rows.actions")}</span>
-                </th>
-              )}
-              {columns.map((column) => {
-                const sorted = sort !== null && column.field?.apiName === sort.field;
-                return (
-                  <th
-                    key={column.field?.apiName ?? column.label}
-                    scope="col"
-                    // Without the name of the handle at its edge.
-                    aria-label={presenter.columnLabel(column)}
-                    aria-sort={
-                      sorted ? (sort.order === "asc" ? "ascending" : "descending") : undefined
-                    }
-                    style={sizeOf(column.field?.apiName)}
-                    className="relative truncate whitespace-nowrap px-2 py-1.5 font-semibold text-text-muted"
-                  >
-                    {presenter.columnLabel(column)}
-                    {sorted && <span aria-hidden> *</span>}
-                    {setup && column.field && (
-                      <ColumnResizeHandle
-                        label={presenter.columnLabel(column)}
-                        width={kept[column.field.apiName]}
-                        onDraft={(width) =>
-                          setDraft(
-                            width === null || !column.field
-                              ? null
-                              : { field: column.field.apiName, width },
-                          )
-                        }
-                        onResize={(width) => column.field && resize(column.field.apiName, width)}
-                      />
-                    )}
+      {list.canvas ? (
+        <CanvasListView
+          design={list.canvas}
+          label={label}
+          fields={columns.flatMap(({ field }) =>
+            field ? [{ ...field, label: display.getFieldLabel(module, field) }] : [],
+          )}
+          records={rows.map(({ id, values }) => ({
+            id,
+            fields: Object.fromEntries(
+              columns.flatMap(({ field }, index) =>
+                field ? [[field.apiName, values[index] ?? null]] : [],
+              ),
+            ),
+          }))}
+          linkField={list.nameField ?? ""}
+          recordHref={(id) => moduleRecordPath(orgSlug, module, id)}
+          selectedIds={[]}
+          onSelectedIdsChange={() => {}}
+          hideSelection
+          ownerNames={result.ownerNames}
+          format={format}
+          footer={null}
+          emptyMessage={t("records.list.emptyModule", { plural: display.getModulePlural(module) })}
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto">
+          <table className="w-full border-collapse text-left text-sm" aria-label={label}>
+            <thead className="sticky top-0 bg-surface">
+              <tr className="border-b border-border">
+                {actions && (
+                  <th scope="col">
+                    <span className="sr-only">{t("homePages.rows.actions")}</span>
                   </th>
+                )}
+                {columns.map((column) => {
+                  const sorted = sort !== null && column.field?.apiName === sort.field;
+                  return (
+                    <th
+                      key={column.field?.apiName ?? column.label}
+                      scope="col"
+                      // Without the name of the handle at its edge.
+                      aria-label={presenter.columnLabel(column)}
+                      aria-sort={
+                        sorted ? (sort.order === "asc" ? "ascending" : "descending") : undefined
+                      }
+                      style={sizeOf(column.field?.apiName)}
+                      className="relative truncate whitespace-nowrap px-2 py-1.5 font-semibold text-text-muted"
+                    >
+                      {presenter.columnLabel(column)}
+                      {sorted && <span aria-hidden> *</span>}
+                      {setup && column.field && (
+                        <ColumnResizeHandle
+                          label={presenter.columnLabel(column)}
+                          width={kept[column.field.apiName]}
+                          onDraft={(width) =>
+                            setDraft(
+                              width === null || !column.field
+                                ? null
+                                : { field: column.field.apiName, width },
+                            )
+                          }
+                          onResize={(width) => column.field && resize(column.field.apiName, width)}
+                        />
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const texts = row.values.map((value, index) =>
+                  presenter.cell(columns[index]?.field ?? null, value, row.currencies?.[index]),
+                );
+                return (
+                  <tr key={row.id} className="group border-b border-border last:border-b-0">
+                    {actions && (
+                      <td className="w-px whitespace-nowrap">
+                        <RowActions
+                          orgSlug={orgSlug}
+                          module={module}
+                          id={row.id}
+                          name={texts[name] || EMPTY_FIELD_DISPLAY}
+                          access={list.access[row.id]}
+                          // Of a call the list does not know whether it is still planned.
+                          completed={module !== "Tasks" || list.done.includes(row.id)}
+                          pencil
+                          onProblem={setProblem}
+                        />
+                      </td>
+                    )}
+                    {texts.map((text, index) => (
+                      <td
+                        key={columns[index]?.field?.apiName ?? columns[index]?.label}
+                        style={sizeOf(columns[index]?.field?.apiName)}
+                        className={`px-2 py-1.5 ${cell}`}
+                      >
+                        {setup?.badges &&
+                        columns[index]?.field?.apiName === "Due_Date" &&
+                        !columns[index]?.field?.masked ? (
+                          <DueBadge
+                            day={row.values[index] ?? null}
+                            done={list.done.includes(row.id)}
+                          />
+                        ) : index === name ? (
+                          <Link href={moduleRecordPath(orgSlug, module, row.id)}>
+                            {text || EMPTY_FIELD_DISPLAY}
+                          </Link>
+                        ) : (
+                          text || EMPTY_FIELD_DISPLAY
+                        )}
+                      </td>
+                    ))}
+                  </tr>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const texts = row.values.map((value, index) =>
-                presenter.cell(columns[index]?.field ?? null, value, row.currencies?.[index]),
-              );
-              return (
-                <tr key={row.id} className="group border-b border-border last:border-b-0">
-                  {actions && (
-                    <td className="w-px whitespace-nowrap">
-                      <RowActions
-                        orgSlug={orgSlug}
-                        module={module}
-                        id={row.id}
-                        name={texts[name] || EMPTY_FIELD_DISPLAY}
-                        access={list.access[row.id]}
-                        // Of a call the list does not know whether it is still planned.
-                        completed={module !== "Tasks" || list.done.includes(row.id)}
-                        pencil
-                        onProblem={setProblem}
-                      />
-                    </td>
-                  )}
-                  {texts.map((text, index) => (
-                    <td
-                      key={columns[index]?.field?.apiName ?? columns[index]?.label}
-                      style={sizeOf(columns[index]?.field?.apiName)}
-                      className={`px-2 py-1.5 ${cell}`}
-                    >
-                      {setup?.badges &&
-                      columns[index]?.field?.apiName === "Due_Date" &&
-                      !columns[index]?.field?.masked ? (
-                        <DueBadge
-                          day={row.values[index] ?? null}
-                          done={list.done.includes(row.id)}
-                        />
-                      ) : index === name ? (
-                        <Link href={moduleRecordPath(orgSlug, module, row.id)}>
-                          {text || EMPTY_FIELD_DISPLAY}
-                        </Link>
-                      ) : (
-                        text || EMPTY_FIELD_DISPLAY
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!rows.length && (
-          <p className="py-6 text-center text-sm text-text-muted">
-            {t("records.list.emptyModule", { plural: display.getModulePlural(module) })}
-          </p>
-        )}
-      </div>
+            </tbody>
+          </table>
+          {!rows.length && (
+            <p className="py-6 text-center text-sm text-text-muted">
+              {t("records.list.emptyModule", { plural: display.getModulePlural(module) })}
+            </p>
+          )}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 pt-2 text-sm text-text-muted">
         <span>
           {t("records.list.totalRecords")}{" "}

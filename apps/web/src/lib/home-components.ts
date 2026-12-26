@@ -1,7 +1,8 @@
 import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { fieldsOf } from "@crm/core/canvas/access";
 import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards";
-import { ForbiddenError, NotFoundError } from "@crm/core/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { startOfZonedDay, zonedDay } from "@crm/core/format";
 import {
   APPOINTMENTS_TODAY,
@@ -12,6 +13,7 @@ import {
   type HomeLists,
   type HomePeriod,
 } from "@crm/core/home-pages/model";
+import { getQuery, queryTextById } from "@crm/core/queries";
 import {
   type Criteria,
   CURRENCY_FIELD,
@@ -33,10 +35,14 @@ import {
 import type { ReportResult } from "@/modules/reports/port";
 import { loadQueue } from "@/modules/workqueue/queues";
 import { isQueueSortable } from "@/modules/workqueue/sort";
+import { answerQuery } from "@/server/developer/queries";
 import { permissionAllows } from "./access/route-permission";
+import { getCanvas } from "./canvas";
+import { getWidgets } from "./client-code";
 import { findDashboard, runComponents } from "./dashboards/dashboards";
 import { runStoredReport } from "./definitions/reports";
 import { loadUserFormat } from "./format-settings";
+import { getHomePages } from "./home-pages";
 import { getKioskRunner } from "./kiosks";
 import { getPageRecords, getRecordHistoryService } from "./records";
 
@@ -55,6 +61,7 @@ export interface HomeLook {
   list?: HomeListState | null;
   /** The columns and page sizes the person chose, by component. */
   lists?: HomeLists;
+  designId?: string;
 }
 
 type Part<K extends HomeComponent["kind"]> = Extract<HomeComponent, { kind: K }>;
@@ -66,7 +73,7 @@ type Part<K extends HomeComponent["kind"]> = Extract<HomeComponent, { kind: K }>
 export async function runHomeComponents(
   ctx: OrgContext,
   components: readonly HomeComponent[],
-  { activities: chosen = HOME_ACTIVITIES, list = null, lists = {} }: HomeLook = {},
+  { activities: chosen = HOME_ACTIVITIES, list = null, lists = {}, designId }: HomeLook = {},
 ): Promise<HomeResults> {
   const snapshot = await getAccessSnapshot(ctx);
   const service = getPageRecords(ctx);
@@ -118,12 +125,18 @@ export async function runHomeComponents(
       records.flatMap(({ id, $access }) => ($access ? [[id, $access] as const] : [])),
     );
 
-  async function view({ id, module, viewId }: Part<"view">): Promise<HomeResult> {
+  async function view({ id, module, viewId, canvasId }: Part<"view">): Promise<HomeResult> {
     if (!maySee(module)) return FORBIDDEN;
-    const [{ fields }, views] = await Promise.all([
+    const [{ fields }, views, canvas] = await Promise.all([
       service.getModule(module),
       service.listViews(module),
+      canvasId
+        ? getCanvas()
+            .listDesigns(ctx, module)
+            .then((designs) => designs.find(({ id }) => id === canvasId))
+        : undefined,
     ]);
+    if (canvasId && !canvas) return FORBIDDEN;
     // Another person's private view is not in the list, so it reads as missing.
     const { perPage = HOME_ROWS, columns: wantedColumns } = lists[id] ?? {};
     const today = viewId === APPOINTMENTS_TODAY;
@@ -131,9 +144,21 @@ export async function runHomeComponents(
     if (!found) return MISSING;
     const sortable = fields.filter(isQueueSortable);
     const sort = sortable.some(({ apiName }) => apiName === list?.sort?.field) ? list?.sort : null;
+    const byField = new Set(fields.map(({ apiName }) => apiName));
+    const canvasFields = canvas
+      ? [
+          ...new Set([
+            ...fieldsOf(canvas.definition),
+            ...found.columns,
+            "Owner",
+            nameField(module, byField) ?? "",
+          ]),
+        ].filter((name) => byField.has(name))
+      : undefined;
     const query = {
       viewId: found.id,
       perPage,
+      ...(canvasFields?.length ? { fields: canvasFields } : {}),
       ...(today ? { filters: TODAYS_APPOINTMENTS } : {}),
       ...(sort ? { sort } : {}),
     };
@@ -152,9 +177,14 @@ export async function runHomeComponents(
     const known = (names: readonly string[]) =>
       names.flatMap((name) => fields.find((field) => field.apiName === name) ?? []);
     const chosenColumns = known(wantedColumns ?? []);
-    const columns = chosenColumns.length ? chosenColumns : known(found.columns);
+    const columns = canvasFields
+      ? known(canvasFields)
+      : chosenColumns.length
+        ? chosenColumns
+        : known(found.columns);
     return {
       state: "records",
+      ...(canvas ? { canvas } : {}),
       viewId: found.id,
       name: found.name,
       systemDefined: found.systemDefined,
@@ -296,6 +326,49 @@ export async function runHomeComponents(
     };
   }
 
+  let widgets: ReturnType<ReturnType<typeof getWidgets>["offered"]> | undefined;
+  async function widget({ widgetId }: Part<"widget">): Promise<HomeResult> {
+    widgets ??= getWidgets().offered(ctx, null);
+    const found = (await widgets).find(({ id }) => id === widgetId);
+    return found ? { state: "widget", widgetId, title: found.name } : FORBIDDEN;
+  }
+
+  let openedHome: ReturnType<ReturnType<typeof getHomePages>["personal"]> | undefined;
+  async function query({ id, queryId }: Part<"query">): Promise<HomeResult> {
+    let text: string;
+    if (designId) {
+      openedHome ??= getHomePages().personal(ctx);
+      const { current } = await openedHome;
+      if (
+        current.id !== designId ||
+        !current.canvas ||
+        !current.components.some(
+          (component) =>
+            component.kind === "query" && component.id === id && component.queryId === queryId,
+        )
+      )
+        return FORBIDDEN;
+      text = await queryTextById(ctx, queryId);
+    } else {
+      // A designer can preview a query they can already open directly.
+      text = (await getQuery(ctx, queryId)).text;
+    }
+    const start = performance.now();
+    const result = await answerQuery(ctx, text, {}).catch((error) => {
+      if (
+        error instanceof ValidationError &&
+        ["queryModule", "queryField", "queryFieldKind"].includes(error.messageKey ?? "")
+      )
+        return null;
+      throw error;
+    });
+    if (!result) return FORBIDDEN;
+    return {
+      state: "query",
+      result: { ...result, milliseconds: Math.round(performance.now() - start) },
+    };
+  }
+
   const run = (component: HomeComponent): Promise<HomeResult> | null => {
     switch (component.kind) {
       case "dashboard":
@@ -310,6 +383,10 @@ export async function runHomeComponents(
         return activities();
       case "kiosk":
         return kiosk(component);
+      case "query":
+        return query(component);
+      case "widget":
+        return widget(component);
       default:
         // Text and links are in the page itself.
         return null;

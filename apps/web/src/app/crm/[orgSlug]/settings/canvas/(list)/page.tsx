@@ -3,9 +3,8 @@ import type { ModuleApiName } from "@crm/core/records";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { ofOpenModules } from "@/lib/access/own-module";
-import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCanvas } from "@/lib/canvas";
-import { designLayouts, designPeople } from "@/lib/canvas-page";
+import { canvasSettings, designLayouts, designPeople } from "@/lib/canvas-page";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { CanvasHome } from "@/modules/canvas/canvas-home";
@@ -21,15 +20,17 @@ export default async function CanvasPage({
   searchParams: Promise<{ tab?: string | string[]; rules?: string }>;
 }) {
   const [{ orgSlug }, { tab, rules: rulesOpen }] = await Promise.all([params, searchParams]);
-  const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
-  const [designs, rules, layouts, profiles, people, t] = await Promise.all([
-    ofOpenModules(ctx, getCanvas().list(ctx)),
-    getCanvas().rules(ctx),
-    designLayouts(ctx),
-    listProfiles(ctx),
+  const { ctx, modules: managesModules, home } = await canvasSettings(orgSlug);
+  const [moduleDesigns, homeDesigns, rules, layouts, profiles, people, t] = await Promise.all([
+    managesModules ? ofOpenModules(ctx, getCanvas().list(ctx)) : [],
+    home ? getCanvas().list(ctx, "home") : [],
+    managesModules && (rulesOpen === "1" || tab === "rules") ? getCanvas().rules(ctx) : [],
+    managesModules ? designLayouts(ctx) : [],
+    managesModules ? listProfiles(ctx) : [],
     designPeople(ctx),
     getUiTranslations(),
   ]);
+  const designs = [...moduleDesigns, ...homeDesigns];
   const modules = new Map(designs.map((design) => [design.id, design.module]));
   const records = getRecordService(ctx);
   const labels = new Map(
@@ -64,7 +65,9 @@ export default async function CanvasPage({
         profiles={profiles.map(({ id, name }) => ({ id, name }))}
         people={people}
         tab={homeTab(tab)}
-        showRules={rulesOpen === "1" || tab === "rules"}
+        managesModules={managesModules}
+        managesHome={home}
+        showRules={managesModules && (rulesOpen === "1" || tab === "rules")}
       />
     </>
   );

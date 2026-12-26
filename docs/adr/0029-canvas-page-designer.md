@@ -9,11 +9,12 @@ a sheet, without code. Reference behaviour: section "Canvas" of the live compari
 
 A design is **data of our own shape**, never HTML, CSS text or script (`packages/core/src/canvas`).
 
-- `canvas_designs`: kind (`detail`, `list`, `form` or `print`), module, layout for detail and form,
+- `canvas_designs`: kind (`detail`, `list`, `form`, `print`, `templates` or `home`), module, layout for detail, form and templates,
   style for list, name, on/off, `revision` and the `definition` (JSON).
 - `canvas_versions`: every saved definition with who and when; the newest 50 are kept.
 - `canvas_assignments`: which detail or form design a profile gets for a module and layout. No row means the
   standard page.
+- `canvas_template_views`: the destination layouts and current mapping and style edits of a template.
 - `canvas_ready`: one row per organization once its ready-made list designs have been added, so a
   deleted one does not come back.
 
@@ -87,16 +88,11 @@ saved with the assignment they were made from and are refused in the same way.
 A person can switch between the designed and the standard page of a module; the choice is
 remembered per person. If a design cannot be read, the standard page is shown.
 
-## 7. Not in this version
+## 7. Scope of the editor
 
-Home, form, print and template designers and the mobile sheet are shown but unavailable. Custom
-CSS properties, uploaded images, client scripts, queries and reusable components are left out.
-Export is a file instead of the reference's timed key. Rules belong to one design and travel with
-its versions and exports; the reference keeps them per module.
-
-> Note, 2026-12-23: client scripts (ADR 0034), stored queries (ADR 0035) and interface components
-> (ADR 0041) exist now as features of their own. The designs of this ADR still cannot hold queries or
-> components, and the home, form, print and template designers are still unavailable.
+The mobile designer remains unavailable. Canvas styles use the style panel and its design tokens.
+Rules belong to one design and travel with its versions and exports. Design files and organization
+configuration exports use their existing export workflows.
 
 ## Form and print views
 
@@ -111,3 +107,20 @@ Standard or an active design. A record preview prints one record. A list preview
 to 100 selected records, or the current page when no records are selected. Paper,
 orientation and margins are applied through the browser's print stylesheet. Label grids
 use the selected sheet arrangement and draw cutting lines when enabled.
+
+## Form templates and Home View
+
+A form template uses a sample layout for fields. The layout picker uses the one layout per module
+supported by CRM metadata. Automatic mapping requires the same field type. A match by label also
+requires an unambiguous destination. A field without a match stays N/A. Each destination layout stores field mappings,
+hidden elements, style differences, and a saved state. Publishing checks every destination and
+writes ordinary form designs together. Profiles keep their assignments across publications.
+Turning off a template suppresses its linked forms. Detaching a form gives it its own name and
+keeps its current definition and assignments. Design files carry the reusable sheet. Organization
+configuration transfers also carry mappings and links. Backups include the current designs,
+mappings, audience and assignments in `Configuration/Canvas.json`.
+
+Home designs share the Canvas editor and use the Home page menu and its remembered choice. The
+audience controls who can choose the page. Each component still uses the viewer's own access to
+the underlying data. Canvas Home pages are loaded through the existing Home read, and only that
+page type loads the Canvas renderer. At viewport widths below 640 pixels the design stacks.

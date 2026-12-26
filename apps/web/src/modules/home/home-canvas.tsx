@@ -10,7 +10,7 @@ import {
   type HomeLists,
 } from "@crm/core/home-pages/model";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -57,6 +57,7 @@ function useHomeResults(
   components: readonly HomeComponent[],
   { period, columns }: Pick<HomeActivities, "period" | "columns">,
   setups: HomeLists = {},
+  designId?: string,
 ) {
   // What only changes how a list looks needs no new records.
   const lists = Object.fromEntries(
@@ -65,7 +66,7 @@ function useHomeResults(
     ),
   );
   const read = components.filter(({ kind }) => kind !== "text" && kind !== "links");
-  const key = ["home", orgSlug, period, columns, lists, read.map(contentOf).sort()];
+  const key = ["home", orgSlug, period, columns, lists, read.map(contentOf).sort(), designId];
   const { data, isError } = useQuery({
     queryKey: key,
     queryFn: async () =>
@@ -73,7 +74,7 @@ function useHomeResults(
         (await apiFetch(orgSlug, "/crm/v2.2/home_components", {
           method: "POST",
           read: true,
-          body: { components: read, period, columns, lists },
+          body: { components: read, period, columns, lists, ...(designId ? { designId } : {}) },
         })) as { results: HomeResults }
       ).results,
     enabled: read.length > 0,
@@ -89,6 +90,7 @@ export function HomeCanvas({
   activities: remembered = HOME_ACTIVITIES,
   page = null,
   editing = null,
+  layout,
 }: {
   orgSlug: string;
   components: readonly HomeComponent[];
@@ -97,6 +99,10 @@ export function HomeCanvas({
   /** The page of the person and how they set up its lists; null while it is being built. */
   page?: { id: string; lists: HomeLists } | null;
   editing?: GridEditing<HomeComponent> | null;
+  layout?: (
+    items: readonly HomeComponent[],
+    card: (component: HomeComponent) => ReactNode,
+  ) => ReactNode;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
@@ -112,7 +118,13 @@ export function HomeCanvas({
       ? { ...component, viewId: lists[component.id]?.view ?? component.viewId }
       : component,
   );
-  const { data, isError } = useHomeResults(orgSlug, shown, activities, lists);
+  const { data, isError } = useHomeResults(
+    orgSlug,
+    shown,
+    activities,
+    lists,
+    layout ? page?.id : undefined,
+  );
   function setUp(component: HomeComponent, next: HomeList) {
     if (!page) return;
     setLists((all) => ({ ...all, [component.id]: next }));
@@ -133,6 +145,35 @@ export function HomeCanvas({
     // The list already shows the choice; that it is not remembered is no reason to interrupt.
     void rememberHomeActivities(orgSlug, next).catch(() => undefined);
   }
+  const body = (component: HomeComponent) => {
+    const result = data?.[component.id];
+    return (
+      <HomeComponentBody
+        orgSlug={orgSlug}
+        component={component}
+        result={
+          layout && result?.state === "unavailable" && result.reason === "missing"
+            ? { state: "unavailable", reason: "forbidden" }
+            : result
+        }
+        failed={isError}
+        title={titleOf(component)}
+        list={
+          page && component.kind === "view"
+            ? {
+                value: lists[component.id] ?? {},
+                onChange: (next) => setUp(component, next),
+                badges: classic && component.module === "Tasks",
+              }
+            : null
+        }
+        activities={activities}
+        onActivities={choose}
+        onRefresh={refresh}
+        editing={editing !== null}
+      />
+    );
+  };
   return (
     <>
       {problem && (
@@ -140,78 +181,66 @@ export function HomeCanvas({
           {problem}
         </p>
       )}
-      <GridFrame
-        items={shown}
-        titleOf={titleOf}
-        heading={(component, title) =>
-          isTasks(component) ? (
-            <MenuTrigger>
+      {layout ? (
+        layout(shown, (component) => (
+          <article className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3">
+            <h2 className="font-semibold">{titleOf(component)}</h2>
+            {body(component)}
+          </article>
+        ))
+      ) : (
+        <GridFrame
+          items={shown}
+          titleOf={titleOf}
+          heading={(component, title) =>
+            isTasks(component) ? (
+              <MenuTrigger>
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  className="gap-1 px-1"
+                  aria-label={t("homePages.chooseView", { name: title })}
+                >
+                  <span className="text-xs font-bold tracking-wider text-text-muted">{title}</span>
+                  <Icons.chevronDown aria-hidden className="size-3" />
+                </Button>
+                <Menu
+                  selectionMode="single"
+                  selectedKeys={[lists[component.id]?.view ?? HOME_TASK_VIEWS[0]]}
+                  onAction={(key) => {
+                    const view = HOME_TASK_VIEWS.find((id) => id === key);
+                    // Columns belong to the view they were chosen for.
+                    const { columns: _, ...kept } = lists[component.id] ?? {};
+                    if (view) setUp(component, { ...kept, view });
+                  }}
+                >
+                  {HOME_TASK_VIEWS.map((id) => (
+                    <MenuItem key={id} id={id}>
+                      {t(`homePages.taskViews.${id}`)}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </MenuTrigger>
+            ) : null
+          }
+          deleteMessage={(name) => t("homePages.deleteComponentText", { name })}
+          editing={editing && { ...editing, arrange: true }}
+          tools={(component, title) =>
+            ["text", "links", "activities"].includes(component.kind) ? null : (
               <Button
-                variant="ghost"
+                variant="icon"
                 size="compact"
-                className="gap-1 px-1"
-                aria-label={t("homePages.chooseView", { name: title })}
+                aria-label={t("homePages.refresh", { name: title })}
+                onPress={refresh}
               >
-                <span className="text-xs font-bold tracking-wider text-text-muted">{title}</span>
-                <Icons.chevronDown aria-hidden className="size-3" />
+                <Icons.refresh className="size-3.5" aria-hidden />
               </Button>
-              <Menu
-                selectionMode="single"
-                selectedKeys={[lists[component.id]?.view ?? HOME_TASK_VIEWS[0]]}
-                onAction={(key) => {
-                  const view = HOME_TASK_VIEWS.find((id) => id === key);
-                  // Columns belong to the view they were chosen for.
-                  const { columns: _, ...kept } = lists[component.id] ?? {};
-                  if (view) setUp(component, { ...kept, view });
-                }}
-              >
-                {HOME_TASK_VIEWS.map((id) => (
-                  <MenuItem key={id} id={id}>
-                    {t(`homePages.taskViews.${id}`)}
-                  </MenuItem>
-                ))}
-              </Menu>
-            </MenuTrigger>
-          ) : null
-        }
-        deleteMessage={(name) => t("homePages.deleteComponentText", { name })}
-        editing={editing && { ...editing, arrange: true }}
-        tools={(component, title) =>
-          ["text", "links", "activities"].includes(component.kind) ? null : (
-            <Button
-              variant="icon"
-              size="compact"
-              aria-label={t("homePages.refresh", { name: title })}
-              onPress={refresh}
-            >
-              <Icons.refresh className="size-3.5" aria-hidden />
-            </Button>
-          )
-        }
-      >
-        {(component) => (
-          <HomeComponentBody
-            orgSlug={orgSlug}
-            component={component}
-            result={data?.[component.id]}
-            failed={isError}
-            title={titleOf(component)}
-            list={
-              page && component.kind === "view"
-                ? {
-                    value: lists[component.id] ?? {},
-                    onChange: (next) => setUp(component, next),
-                    badges: classic && component.module === "Tasks",
-                  }
-                : null
-            }
-            activities={activities}
-            onActivities={choose}
-            onRefresh={refresh}
-            editing={editing !== null}
-          />
-        )}
-      </GridFrame>
+            )
+          }
+        >
+          {body}
+        </GridFrame>
+      )}
     </>
   );
 }

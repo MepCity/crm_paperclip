@@ -3,11 +3,13 @@ import { getAccessSnapshot } from "../access/context";
 import { iso, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { audienceChoices, isInAudience, knownSubjects } from "../audience";
 import { parse } from "../automation/validate";
+import { type CanvasDefinition, walkParts } from "../canvas/model";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { sanitizeNoteHtml } from "../records/note-html";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { foldCase } from "../text";
+import { homeAudienceSchema, isInHomeAudience } from "./audience";
 import {
   CLASSIC_COMPONENTS,
   HOME_ACTIVITIES,
@@ -176,20 +178,66 @@ export function createHomePages(deps: HomePageDependencies) {
   };
 
   const personal = async (ctx: OrgContext) => {
-    const [pages, [row]] = await withOrg(ctx, async (tx) => [
-      await readPages(tx, ctx),
-      rowsOf(
-        await tx.execute(sql`SELECT * FROM home_page_users
-          WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}`),
+    const [stored, snapshot] = await Promise.all([
+      withOrg(ctx, (tx) =>
+        tx.execute(sql`
+          SELECT coalesce((SELECT jsonb_agg(page ORDER BY page.id) FROM (
+            SELECT id, kind, name, subjects, enabled, components, NULL::jsonb AS canvas
+            FROM home_pages WHERE organization_id = ${ctx.orgId}
+            UNION ALL
+            SELECT id, kind, name, home_subjects, enabled, '[]'::jsonb, definition
+            FROM canvas_designs WHERE organization_id = ${ctx.orgId} AND kind = 'home' AND enabled
+              AND jsonb_array_length(home_subjects) > 0
+          ) page), '[]'::jsonb) AS pages,
+          (SELECT to_jsonb(preferences) FROM home_page_users preferences
+            WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}) AS preferences`),
       ),
+      getAccessSnapshot(ctx),
     ]);
-    const snapshot = await getAccessSnapshot(ctx);
-    const given = pages.filter(
-      (page) => page.id !== "manager" && page.enabled && isInAudience(snapshot, page.subjects),
-    );
-    const manager = pages.find(
-      (page) => page.id === "manager" && page.enabled && snapshot.managesRoles,
-    );
+    const [saved] = rowsOf(stored);
+    const pages = (saved?.pages as Row[] | undefined) ?? [];
+    const row = saved?.preferences as Row | null | undefined;
+    const given = pages.flatMap<{
+      id: string;
+      name: string;
+      components: HomeComponent[];
+      canvas?: CanvasDefinition;
+    }>((page) => {
+      if (page.kind === "manager" || page.enabled !== true) return [];
+      if (page.kind === "home") {
+        const subjects = homeAudienceSchema.safeParse(page.subjects);
+        if (!subjects.success || !isInHomeAudience(snapshot, subjects.data)) return [];
+        const canvas = page.canvas as CanvasDefinition;
+        const hidden = new Set<string>();
+        const components: HomeComponent[] = [];
+        walkParts(canvas, (part, parent) => {
+          if (("hidden" in part && part.hidden) || (parent && hidden.has(parent.id)))
+            hidden.add(part.id);
+          else if (part.type === "homeComponent")
+            components.push({ ...part.component, id: part.id });
+        });
+        return [{ id: String(page.id), name: String(page.name), components, canvas }];
+      }
+      return isInAudience(snapshot, page.subjects as HomePage["subjects"])
+        ? [
+            {
+              id: String(page.id),
+              name: String(page.name),
+              components: page.components as HomeComponent[],
+              canvas: undefined,
+            },
+          ]
+        : [];
+    });
+    const storedManager = pages.find((page) => page.kind === "manager");
+    const manager =
+      snapshot.managesRoles && (!storedManager || storedManager.enabled === true)
+        ? {
+            ...MANAGER,
+            components:
+              (storedManager?.components as HomeComponent[] | undefined) ?? MANAGER.components,
+          }
+        : undefined;
     return { given, manager, row };
   };
 
@@ -290,8 +338,8 @@ export function createHomePages(deps: HomePageDependencies) {
       const classic = [...CLASSIC_COMPONENTS].sort((a, b) => place(a) - place(b));
       const activities = homeActivitiesSchema.safeParse(row?.activities ?? {});
       const lists = (row?.lists ?? {}) as Record<string, unknown>;
-      const pages = [
-        ...given.map(({ id, name, components }) => ({ id, name, components })),
+      const pages: (PersonalHome["current"] & { name: string | null })[] = [
+        ...given,
         { id: "classic", name: null, components: classic },
         { id: "own", name: null, components: own },
         ...(manager ? [{ id: "manager", name: null, components: manager.components }] : []),
@@ -302,7 +350,11 @@ export function createHomePages(deps: HomePageDependencies) {
       const current = chosen ?? pages.find(({ id }) => id === first) ?? (pages[0] as never);
       return {
         pages: pages.map(({ id, name }) => ({ id, name })),
-        current: { id: current.id, components: current.components },
+        current: {
+          id: current.id,
+          components: current.components,
+          ...(current.canvas ? { canvas: current.canvas } : {}),
+        },
         revision: Number(row?.revision ?? 0),
         activities: activities.success ? activities.data : HOME_ACTIVITIES,
         lists: Object.fromEntries(

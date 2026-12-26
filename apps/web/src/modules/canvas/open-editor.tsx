@@ -1,11 +1,13 @@
 "use client";
 
+import type { TemplateView } from "@crm/core/canvas";
 import {
   type CanvasDefinition,
   type CanvasForEditor,
   type CanvasPlace,
   emptyDefinition,
   isContainer,
+  isFormCanvas,
 } from "@crm/core/canvas/model";
 import { PLAIN_STATE } from "@crm/core/canvas/rules";
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { fitCanvas } from "./actions";
+import type { ModuleLayout } from "./create-dialog";
 import { CanvasEditor, type EditorDesign } from "./editor/editor";
 import { FullScreen } from "./full-screen";
 import { dropImport, heldImport } from "./import-store";
@@ -49,11 +52,19 @@ export function OpenDesign({
   design,
   people,
   openRule,
+  layouts = [],
+  mode,
+  initialView,
+  initialViews,
 }: {
   orgSlug: string;
   design: CanvasForEditor;
   people: People;
   openRule?: string;
+  layouts?: readonly ModuleLayout[];
+  mode?: string;
+  initialView?: string;
+  initialViews?: readonly TemplateView[];
 }) {
   const t = useUiTranslations();
   const facts = useModuleFacts(design.module);
@@ -65,6 +76,10 @@ export function OpenDesign({
       facts={facts}
       people={people}
       openRule={openRule}
+      layouts={layouts}
+      mode={mode}
+      initialView={initialView}
+      initialViews={initialViews}
       design={{
         id,
         revision,
@@ -81,13 +96,16 @@ export function NewDesign({
   orgSlug,
   place,
   people,
+  layouts,
 }: {
   orgSlug: string;
   place: CanvasPlace;
   people: People;
+  layouts: readonly ModuleLayout[];
 }) {
   const t = useUiTranslations();
   const facts = useModuleFacts(place.module);
+  const records = useSampleRecords(place.module, place.kind === "list" ? 3 : 1);
   const [design, setDesign] = useState<EditorDesign | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dropped, setDropped] = useState(0);
@@ -95,6 +113,11 @@ export function NewDesign({
   useEffect(() => {
     const held = heldImport();
     if (!held) return;
+    if (held.place.kind !== place.kind) {
+      dropImport();
+      setReading(false);
+      return;
+    }
     let open = true;
     fitCanvas(orgSlug, place, held.definition)
       .catch(() => null)
@@ -121,7 +144,13 @@ export function NewDesign({
   if (design)
     return (
       <>
-        <CanvasEditor orgSlug={orgSlug} facts={facts} people={people} design={design} />
+        <CanvasEditor
+          orgSlug={orgSlug}
+          facts={facts}
+          people={people}
+          design={design}
+          layouts={layouts}
+        />
         {dropped ? (
           <div role="status" className="canvas-import-note">
             {t("canvas.import.dropped", { count: dropped })}
@@ -137,6 +166,7 @@ export function NewDesign({
       orgSlug={orgSlug}
       place={place}
       facts={facts}
+      records={records}
       problem={problem}
       onChoose={(definition) => setDesign({ id: null, revision: 0, name: "", place, definition })}
     />
@@ -147,25 +177,28 @@ function Gallery({
   orgSlug,
   place,
   facts,
+  records,
   problem,
   onChoose,
 }: {
   orgSlug: string;
   place: CanvasPlace;
   facts: ModuleFacts;
+  records: ReturnType<typeof useSampleRecords>;
   problem: string | null;
   onChoose: (definition: CanvasDefinition) => void;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const { listStyle } = place;
-  const records = useSampleRecords(place.module, place.kind === "list" ? 3 : 1);
   const rows = useSampleParts(facts, records, place.kind);
   const cards = useMemo(() => {
     const ids: readonly ReadyId[] =
-      place.kind === "form" || place.kind === "print"
-        ? ["plain", "blank"]
-        : [...(listStyle ? READY_LISTS : READY_PAGES), "blank"];
+      place.kind === "home"
+        ? ["blank"]
+        : isFormCanvas(place.kind) || place.kind === "print"
+          ? ["plain", "blank"]
+          : [...(listStyle ? READY_LISTS : READY_PAGES), "blank"];
     return ids.map((id) => ({
       id,
       definition: listStyle
@@ -173,7 +206,7 @@ function Gallery({
         : place.kind === "detail"
           ? readyPage(id, facts)
           : id === "plain"
-            ? readyLayout(place.kind === "form" ? "form" : "print", facts)
+            ? readyLayout(isFormCanvas(place.kind) ? "form" : "print", facts)
             : emptyDefinition(place),
     }));
   }, [facts, listStyle, place]);
@@ -181,8 +214,8 @@ function Gallery({
     <FullScreen>
       <header className="ce-top">
         <span className="ce-badge">
-          {t(listStyle ? `canvas.styles.${listStyle}` : `canvas.kinds.${place.kind}`)} ·{" "}
-          {display.getModulePlural(place.module)}
+          {t(listStyle ? `canvas.styles.${listStyle}` : `canvas.kinds.${place.kind}`)}
+          {place.kind === "home" ? null : ` · ${display.getModulePlural(place.module)}`}
         </span>
         <span className="grow" />
         <Link

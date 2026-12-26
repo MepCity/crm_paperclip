@@ -2,6 +2,7 @@
 
 import type { PersonalHome as Home, HomeComponent } from "@crm/core/home-pages/model";
 import { useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
@@ -126,7 +127,7 @@ function HomeMenu({
   const [reordering, setReordering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const { id, components } = home.current;
+  const { id, components, canvas } = home.current;
   const own = id === "own";
   const classic = id === "classic";
   const changes = own || (customizes && !classic);
@@ -164,13 +165,19 @@ function HomeMenu({
           {changes && (
             <MenuItem
               onAction={() =>
-                own ? onCustomize() : router.push(`${customizePath(orgSlug)}/${id}`)
+                own
+                  ? onCustomize()
+                  : router.push(
+                      canvas
+                        ? `/crm/${orgSlug}/settings/canvas/${id}`
+                        : `${customizePath(orgSlug)}/${id}`,
+                    )
               }
             >
               {t("homePages.addComponent")}
             </MenuItem>
           )}
-          {(changes || classic) && components.length > 1 && (
+          {!canvas && (changes || classic) && components.length > 1 && (
             <MenuItem onAction={() => setReordering(true)}>{t("homePages.reorder")}</MenuItem>
           )}
           {onFullScreen && <MenuItem onAction={onFullScreen}>{t("homePages.fullScreen")}</MenuItem>}
@@ -188,6 +195,10 @@ function HomeMenu({
     </>
   );
 }
+
+const DesignedHome = dynamic(() =>
+  import("@/modules/canvas/designed-home").then((module) => module.DesignedHome),
+);
 
 const customizePath = (orgSlug: string) => `/crm/${orgSlug}/settings/home-customization`;
 const CUSTOMIZE = "customize";
@@ -306,6 +317,15 @@ export function PersonalHome({
           <HomeOnboarding orgSlug={orgSlug} userName={userName} onSkip={() => choose("own")} />
         ) : editing ? (
           <OwnEditor orgSlug={orgSlug} home={home} onClose={() => setEditing(false)} />
+        ) : current.canvas ? (
+          <section aria-label={name} className="px-4 py-6 sm:px-8">
+            <DesignedHome
+              key={current.id}
+              orgSlug={orgSlug}
+              home={home}
+              definition={current.canvas}
+            />
+          </section>
         ) : current.components.length ? (
           <section aria-label={name} className="px-8 py-6">
             <HomeCanvas
@@ -319,8 +339,8 @@ export function PersonalHome({
         ) : (
           <p className="py-24 text-center text-text-muted">{t("homePages.emptyOwn")}</p>
         )}
-        {!editing && <HomeKiosks orgSlug={orgSlug} />}
-        {!editing && <HomeWidgets orgSlug={orgSlug} />}
+        {!editing && !current.canvas && <HomeKiosks orgSlug={orgSlug} />}
+        {!editing && !current.canvas && <HomeWidgets orgSlug={orgSlug} />}
       </div>
     </ApiProvider>
   );

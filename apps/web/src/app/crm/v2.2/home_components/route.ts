@@ -30,7 +30,10 @@ export const POST = apiRoute(
     });
     const list = parseInput(listSchema, body?.list);
     const lists = parseInput(homeListsSchema.default({}), body?.lists);
-    return { results: await runHomeComponents(ctx, components, { activities, list, lists }) };
+    const designId = parseInput(z.uuid().optional(), body?.designId);
+    return {
+      results: await runHomeComponents(ctx, components, { activities, list, lists, designId }),
+    };
   },
   { permission: { memberOnly: "Each component is read with the rights of the person who asks." } },
 );

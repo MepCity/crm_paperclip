@@ -1,5 +1,6 @@
 "use client";
 
+import type { TemplateView } from "@crm/core/canvas";
 import type { Draft } from "@crm/core/canvas/build";
 import { CANVAS_LIMITS, type CanvasPlace, type EditorDefinition } from "@crm/core/canvas/model";
 import {
@@ -30,23 +31,30 @@ import { Button as TriggerButton } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Menu, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
+import { ComponentForm } from "@/modules/home/component-form";
+import { ComponentPalette, type NewHomeComponent } from "@/modules/home/component-palette";
 import { createCanvas, loadCanvas, saveCanvas } from "../actions";
+import type { ModuleLayout } from "../create-dialog";
+import { DesignedHome } from "../designed-home";
 import { download, toFile } from "../file";
 import { FullScreen } from "../full-screen";
+import { OpenHomeSharing } from "../home-sharing";
 import type { ModuleFacts } from "../module-facts";
 import { useSampleParts, useSampleRecords } from "../sample";
+import { TemplateMapping } from "../template-mapping";
 import type { CanvasResult, People, SavedCanvas, StaleSave } from "../types";
 import { VersionsDialog } from "../versions-dialog";
 import { contrastProblems } from "./contrast-check";
 import { TextBox } from "./controls";
 import { Inspector } from "./inspector";
 import { partLabel } from "./labels";
-import { LeftPanel, type LeftTab } from "./left-panel";
+import { Item, LeftPanel, type LeftTab } from "./left-panel";
 import { type DragStart, Stage } from "./stage";
 import { EditorStore } from "./store";
 import { clipOf, slotFor, typeOf } from "./tree";
@@ -75,12 +83,20 @@ export function CanvasEditor({
   facts,
   people,
   openRule,
+  layouts = [],
+  mode,
+  initialView,
+  initialViews,
 }: {
   orgSlug: string;
   design: EditorDesign;
   facts: ModuleFacts;
   people: People;
   openRule?: string;
+  layouts?: readonly ModuleLayout[];
+  mode?: string;
+  initialView?: string;
+  initialViews?: readonly TemplateView[];
 }) {
   const t = useUiTranslations();
   const language = useUiLanguage();
@@ -105,7 +121,14 @@ export function CanvasEditor({
   const [name, setName] = useState(design.name);
   const [tab, setTab] = useState<LeftTab>(openRule ? "rules" : "data");
   const [zoom, setZoom] = useState(1);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(mode === "preview");
+  const [mapping, setMapping] = useState(mode === "mapping" || mode === "associate");
+  const [adding, setAdding] = useState(mode === "associate");
+  const [askModules, setAskModules] = useState(false);
+  const [mappingDirty, setMappingDirty] = useState(false);
+  const [leaveMapping, setLeaveMapping] = useState(false);
+  const [share, setShare] = useState(false);
+  const [homeItem, setHomeItem] = useState<NewHomeComponent | null>(null);
   const [width, setWidth] = useState<keyof typeof WIDTHS>("full");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -117,13 +140,13 @@ export function CanvasEditor({
   const records = useSampleRecords(place.module, place.kind === "list" ? 4 : 1);
   const rows = useSampleParts(facts, records, place.kind);
   const dirty = snapshot.dirty || name !== stored.name;
-  useUnsavedWork(dirty);
+  useUnsavedWork(dirty || mappingDirty);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !mappingDirty) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  }, [dirty, mappingDirty]);
 
   // Reading three hundred colours may lag behind the pointer; the sheet may not.
   const settled = useDeferredValue(definition);
@@ -189,6 +212,7 @@ export function CanvasEditor({
     if (result.ok) {
       if (how.copy !== undefined) setName(result.value.name);
       accept(result.value, sent);
+      if (!id && place.kind === "templates") setAskModules(true);
       toast({ variant: "success", title: t("canvas.editor.saved") });
     } else if (result.stale) setStale(result.stale);
     else setProblem(result.fields?.name?.[0] ?? result.message);
@@ -223,68 +247,157 @@ export function CanvasEditor({
   }, [selected]);
 
   const empty = definition.root.length === 0;
+  const template = place.kind === "templates";
+  const home = place.kind === "home";
   const step = ZOOMS.indexOf(zoom);
   const weak = problems[0];
+  const sheet = (
+    <div className="ce-main" data-preview={preview || undefined}>
+      {preview ? null : (
+        <>
+          <nav className="ce-rail" aria-label={t("canvas.editor.panels")}>
+            {TABS.filter(({ id }) => !home || id !== "rules").map(({ id, Icon }) => (
+              <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
+                <Icon aria-hidden width={18} height={18} />
+                {t(`canvas.editor.${id}`)}
+              </button>
+            ))}
+          </nav>
+          <aside className="ce-left" aria-label={t(`canvas.editor.${tab}`)}>
+            <LeftPanel
+              store={store}
+              facts={facts}
+              listStyle={place.listStyle}
+              tab={tab}
+              onAdd={add}
+              dragRef={dragRef}
+              onKeyDown={onKeyDown}
+              openRule={openRule}
+              homeData={
+                home ? (
+                  <ComponentPalette
+                    orgSlug={orgSlug}
+                    compact
+                    canvas
+                    isFull={
+                      Object.values(definition.nodes).filter(({ type }) => type === "homeComponent")
+                        .length >= 20
+                    }
+                    onAdd={(component) => setHomeItem(component)}
+                    renderItem={(component, label) => (
+                      <Item
+                        label={label}
+                        dragRef={dragRef}
+                        onAdd={add}
+                        draft={() => ({
+                          type: "homeComponent",
+                          name: label.slice(0, 60),
+                          component: { ...component, id: "new" },
+                        })}
+                      />
+                    )}
+                  />
+                ) : undefined
+              }
+            />
+          </aside>
+        </>
+      )}
+      {home && preview ? (
+        <div
+          className="overflow-auto"
+          style={{ width: WIDTHS[width] ?? undefined, marginInline: "auto" }}
+        >
+          <DesignedHome orgSlug={orgSlug} definition={definition} preview />
+        </div>
+      ) : (
+        <Stage
+          store={store}
+          facts={facts}
+          rows={rows}
+          listStyle={place.listStyle}
+          zoom={zoom}
+          width={preview ? WIDTHS[width] : null}
+          preview={preview}
+          onKeyDown={onKeyDown}
+          onDropped={onDropped}
+          dragRef={dragRef}
+        />
+      )}
+      {preview ? null : (
+        <aside className="ce-right" aria-label={t("canvas.editor.inspector")}>
+          <Inspector
+            store={store}
+            part={selected ? definition.nodes[selected] : undefined}
+            facts={facts}
+            listStyle={place.listStyle}
+            problems={problems}
+          />
+        </aside>
+      )}
+    </div>
+  );
   return (
-    <FullScreen onKeyDown={onWindowKeyDown}>
+    <FullScreen onKeyDown={mapping ? undefined : onWindowKeyDown}>
       <header className="ce-top">
         <span className="ce-badge">
           {t(place.listStyle ? `canvas.styles.${place.listStyle}` : `canvas.kinds.${place.kind}`)}
-          {" · "}
-          {display.getModulePlural(place.module)}
+          {home ? null : ` · ${display.getModulePlural(place.module)}`}
         </span>
-        <div className="ce-tools">
-          <IconButton label={t("canvas.editor.undo")} off={!canUndo} onClick={() => store.undo()}>
-            <Undo2 aria-hidden />
-          </IconButton>
-          <IconButton label={t("canvas.editor.redo")} off={!canRedo} onClick={() => store.redo()}>
-            <Redo2 aria-hidden />
-          </IconButton>
-          <IconButton
-            label={t("canvas.editor.zoomOut")}
-            off={step <= 0}
-            onClick={() => setZoom(ZOOMS[step - 1] ?? zoom)}
-          >
-            <ZoomOut aria-hidden />
-          </IconButton>
-          <button
-            type="button"
-            className="ce-zoom"
-            onClick={() => setZoom(1)}
-            aria-label={t("canvas.editor.zoomReset")}
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <IconButton
-            label={t("canvas.editor.zoomIn")}
-            off={step >= ZOOMS.length - 1}
-            onClick={() => setZoom(ZOOMS[step + 1] ?? zoom)}
-          >
-            <ZoomIn aria-hidden />
-          </IconButton>
-          <button
-            type="button"
-            className="ce-preview"
-            aria-pressed={preview}
-            onClick={() => setPreview(!preview)}
-          >
-            <Eye aria-hidden /> {t("canvas.editor.preview")}
-          </button>
-          {preview && place.kind !== "print" ? (
-            <select
-              aria-label={t("canvas.editor.previewWidth")}
-              value={width}
-              onChange={(event) => setWidth(event.target.value as keyof typeof WIDTHS)}
+        {!mapping && (
+          <div className="ce-tools">
+            <IconButton label={t("canvas.editor.undo")} off={!canUndo} onClick={() => store.undo()}>
+              <Undo2 aria-hidden />
+            </IconButton>
+            <IconButton label={t("canvas.editor.redo")} off={!canRedo} onClick={() => store.redo()}>
+              <Redo2 aria-hidden />
+            </IconButton>
+            <IconButton
+              label={t("canvas.editor.zoomOut")}
+              off={step <= 0}
+              onClick={() => setZoom(ZOOMS[step - 1] ?? zoom)}
             >
-              {(Object.keys(WIDTHS) as (keyof typeof WIDTHS)[]).map((id) => (
-                <option key={id} value={id}>
-                  {t(`canvas.widths.${id}`)}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-        {weak ? (
+              <ZoomOut aria-hidden />
+            </IconButton>
+            <button
+              type="button"
+              className="ce-zoom"
+              onClick={() => setZoom(1)}
+              aria-label={t("canvas.editor.zoomReset")}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <IconButton
+              label={t("canvas.editor.zoomIn")}
+              off={step >= ZOOMS.length - 1}
+              onClick={() => setZoom(ZOOMS[step + 1] ?? zoom)}
+            >
+              <ZoomIn aria-hidden />
+            </IconButton>
+            <button
+              type="button"
+              className="ce-preview"
+              aria-pressed={preview}
+              onClick={() => setPreview(!preview)}
+            >
+              <Eye aria-hidden /> {t("canvas.editor.preview")}
+            </button>
+            {preview && place.kind !== "print" ? (
+              <select
+                aria-label={t("canvas.editor.previewWidth")}
+                value={width}
+                onChange={(event) => setWidth(event.target.value as keyof typeof WIDTHS)}
+              >
+                {(Object.keys(WIDTHS) as (keyof typeof WIDTHS)[]).map((id) => (
+                  <option key={id} value={id}>
+                    {t(`canvas.widths.${id}`)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+        )}
+        {weak && !mapping ? (
           <button
             type="button"
             className="ce-weak"
@@ -296,17 +409,33 @@ export function CanvasEditor({
             <TriangleAlert aria-hidden /> {t("canvas.contrast.count", { count: problems.length })}
           </button>
         ) : null}
-        <input
-          className="ce-name"
-          aria-label={t("canvas.editor.name")}
-          placeholder={t("canvas.editor.name")}
-          maxLength={CANVAS_LIMITS.name}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button size="sm" isDisabled={empty || !dirty} isPending={busy} onPress={() => void save()}>
-          {t("common.actions.save")}
-        </Button>
+        {mapping ? (
+          <span className="ce-name">{stored.name}</span>
+        ) : (
+          <input
+            className="ce-name"
+            aria-label={t("canvas.editor.name")}
+            placeholder={t("canvas.editor.name")}
+            maxLength={CANVAS_LIMITS.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        )}
+        {!mapping && (
+          <Button
+            size="sm"
+            isDisabled={(!template && !home && empty) || !dirty}
+            isPending={busy}
+            onPress={() => void save()}
+          >
+            {t("common.actions.save")}
+          </Button>
+        )}
+        {home && stored.id && (
+          <Button size="sm" variant="secondary" isDisabled={dirty} onPress={() => setShare(true)}>
+            {t("homePages.shareTitle")}
+          </Button>
+        )}
         <MenuTrigger>
           <TriggerButton className="ce-more" aria-label={t("records.actions.moreOptions")}>
             ⋯
@@ -328,7 +457,7 @@ export function CanvasEditor({
         </MenuTrigger>
         <IconButton
           label={t("common.actions.close")}
-          onClick={() => (dirty && !empty ? setLeaving(true) : close())}
+          onClick={() => ((dirty && !empty) || mappingDirty ? setLeaving(true) : close())}
         >
           <X aria-hidden />
         </IconButton>
@@ -338,55 +467,100 @@ export function CanvasEditor({
           {problem}
         </p>
       ) : null}
-      <div className="ce-main" data-preview={preview || undefined}>
-        {preview ? null : (
-          <>
-            <nav className="ce-rail" aria-label={t("canvas.editor.panels")}>
-              {TABS.map(({ id, Icon }) => (
-                <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
-                  <Icon aria-hidden width={18} height={18} />
-                  {t(`canvas.editor.${id}`)}
-                </button>
-              ))}
-            </nav>
-            <aside className="ce-left" aria-label={t(`canvas.editor.${tab}`)}>
-              <LeftPanel
-                store={store}
-                facts={facts}
-                listStyle={place.listStyle}
-                tab={tab}
-                onAdd={add}
-                dragRef={dragRef}
-                onKeyDown={onKeyDown}
-                openRule={openRule}
-              />
-            </aside>
-          </>
-        )}
-        <Stage
-          store={store}
-          facts={facts}
-          rows={rows}
-          listStyle={place.listStyle}
-          zoom={zoom}
-          width={preview ? WIDTHS[width] : null}
-          preview={preview}
-          onKeyDown={onKeyDown}
-          onDropped={onDropped}
-          dragRef={dragRef}
-        />
-        {preview ? null : (
-          <aside className="ce-right" aria-label={t("canvas.editor.inspector")}>
-            <Inspector
-              store={store}
-              part={selected ? definition.nodes[selected] : undefined}
+      {template && stored.id ? (
+        <Tabs
+          className="ce-template-tabs"
+          selectedKey={mapping ? "mapping" : "template"}
+          onSelectionChange={(key) => {
+            if (key === "template" && mappingDirty) setLeaveMapping(true);
+            else setMapping(key === "mapping");
+          }}
+        >
+          <TabList aria-label={t("canvas.kinds.templates")}>
+            <Tab id="template">{t("canvas.template.editor")}</Tab>
+            <Tab id="mapping" isDisabled={dirty}>
+              {t("canvas.template.mapping")}
+            </Tab>
+          </TabList>
+          <TabPanel id="template" className="ce-template-panel">
+            {sheet}
+          </TabPanel>
+          <TabPanel id="mapping" className="ce-template-panel">
+            <TemplateMapping
+              orgSlug={orgSlug}
+              id={stored.id}
+              revision={stored.revision}
+              definition={definition}
               facts={facts}
-              listStyle={place.listStyle}
-              problems={problems}
+              layouts={layouts}
+              adding={adding}
+              setAdding={setAdding}
+              initialView={initialView}
+              initialViews={stored.revision === design.revision ? initialViews : undefined}
+              onDirty={setMappingDirty}
+              onRevision={(revision) => setStored((current) => ({ ...current, revision }))}
             />
-          </aside>
-        )}
-      </div>
+          </TabPanel>
+        </Tabs>
+      ) : (
+        sheet
+      )}
+      {leaveMapping && (
+        <ConfirmDialog
+          isOpen
+          title={t("canvas.leave.title")}
+          message={t("canvas.leave.message")}
+          confirmLabel={t("canvas.leave.confirm")}
+          cancelLabel={t("canvas.leave.stay")}
+          tone="danger"
+          onOpenChange={(open) => !open && setLeaveMapping(false)}
+          onConfirm={() => {
+            setMappingDirty(false);
+            setMapping(false);
+            setLeaveMapping(false);
+          }}
+        />
+      )}
+      {homeItem && (
+        <ComponentForm
+          component={homeItem}
+          onClose={() => setHomeItem(null)}
+          onApply={(component) => {
+            add(
+              { type: "homeComponent", component: { ...component, id: "new" } },
+              component.title || t("canvas.parts.homeComponent"),
+            );
+            setHomeItem(null);
+          }}
+        />
+      )}
+      {share && stored.id && (
+        <OpenHomeSharing
+          orgSlug={orgSlug}
+          id={stored.id}
+          onClose={() => setShare(false)}
+          onSaved={(result) => {
+            accept(result, definition);
+            setName(result.name);
+            setShare(false);
+          }}
+        />
+      )}
+      {askModules && (
+        <ConfirmDialog
+          isOpen
+          title={t("canvas.template.associate")}
+          message={t("canvas.template.ask")}
+          confirmLabel={t("canvas.template.yes")}
+          cancelLabel={t("canvas.template.later")}
+          onOpenChange={(open) => !open && setAskModules(false)}
+          onConfirm={() => {
+            setAskModules(false);
+            setMapping(true);
+            setAdding(true);
+          }}
+        />
+      )}
       <p id="canvas-editor-help" className="sr-only">
         {t("canvas.editor.help")}
       </p>

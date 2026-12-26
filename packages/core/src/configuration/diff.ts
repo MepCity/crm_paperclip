@@ -93,6 +93,24 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
     },
   );
   const changed = new Map(rows.map((row) => [row.id, row]));
+  const formLinks = new Map<string, Set<string>>();
+  const linkChanges = (from: string, to: string) => {
+    const links = formLinks.get(from) ?? new Set<string>();
+    links.add(to);
+    formLinks.set(from, links);
+  };
+  for (const { id, real, copy, item } of rows) {
+    if (item.kind !== "canvas_design") continue;
+    const before = (real?.value.row as JsonObject | undefined)?.template_id;
+    const after = (copy?.value.row as JsonObject | undefined)?.template_id;
+    if (before === after) continue;
+    for (const parent of [before, after]) {
+      const template = `canvas_design/${parent}`;
+      if (typeof parent !== "string" || !changed.has(template)) continue;
+      linkChanges(id, template);
+      linkChanges(template, id);
+    }
+  }
   const added = new Map<string, Names>();
   const gone = new Map<string, Names>();
   for (const { id, copy, real } of rows) {
@@ -116,7 +134,7 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
   });
 
   return rows.map(({ id, item, copy, real, conflict }): Change => {
-    const needs = new Set<string>();
+    const needs = new Set(formLinks.get(id));
     const obstacles: Obstacle[] = [];
     if (copy)
       for (const other of rows)
@@ -165,7 +183,7 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
       module: item.module,
       name: item.name,
       action: !copy ? "removed" : real ? "changed" : "added",
-      ...kindInfo(item.kind),
+      ...kindInfo(item.kind, (item.value.row as JsonObject | undefined)?.kind),
       parts: changedParts(real, copy, salt),
       conflict,
       needs: [...needs],

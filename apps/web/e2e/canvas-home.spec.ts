@@ -1,0 +1,36 @@
+import { signUpNewUser } from "./support/auth";
+import { createOrganization } from "./support/org";
+import { expect, test } from "./support/test";
+
+test("opens a shared canvas home from the existing page menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1450, height: 900 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/settings/canvas?tab=home`);
+  await page.getByRole("button", { name: "Create Home Page", exact: true }).first().click();
+  await page.getByRole("button", { name: "Use Blank", exact: true }).click();
+  await page.getByRole("button", { name: "Components", exact: true }).click();
+  await page.getByRole("button", { name: "Section", exact: true }).click();
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name of the design", exact: true }).fill("Operations");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Share Home Page", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Home Page", exact: true });
+  await dialog.getByRole("button", { name: "Profiles", exact: true }).click();
+  await page.getByRole("option", { name: "Administrator", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("switch", { name: "Operations is on", exact: true }).press("Space");
+  await expect(page.getByRole("switch", { name: "Operations is on", exact: true })).toBeChecked();
+  await page.goto(`/crm/${org.slug}`);
+  await page.getByRole("button", { name: "Home page: Operations", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Classic View", exact: true }).click();
+  await page.getByRole("button", { name: "Home page: Classic View", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Operations", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Operations", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 639, height: 900 });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "New section", exact: true })).toBeVisible();
+});

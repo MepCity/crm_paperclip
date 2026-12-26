@@ -1,6 +1,11 @@
 "use client";
 
-import { type CanvasKind, type CanvasSummary, hasCanvasLayout } from "@crm/core/canvas/model";
+import {
+  CANVAS_HOME_MODULE,
+  type CanvasKind,
+  type CanvasSummary,
+  hasCanvasLayout,
+} from "@crm/core/canvas/model";
 import { formatDateTime } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
@@ -31,13 +36,16 @@ import {
   renameCanvas,
   restoreCanvasVersion,
   setCanvasEnabled,
+  unsyncCanvasTemplate,
 } from "./actions";
 import { AssignDialog, type ProfileName } from "./assign-dialog";
 import { CreateDialog, type ModuleLayout } from "./create-dialog";
 import { download, fromFile, toFile } from "./file";
+import { OpenHomeSharing } from "./home-sharing";
 import { HOME_TABS, type HomeTab } from "./home-tabs";
 import { holdImport } from "./import-store";
 import { designName, newDesignPath } from "./names";
+import { UnsyncDialog } from "./template-mapping";
 import type { CanvasResult, People } from "./types";
 import { VersionsDialog } from "./versions-dialog";
 
@@ -59,6 +67,8 @@ export function CanvasHome({
   people,
   tab: firstTab,
   showRules = false,
+  managesModules = true,
+  managesHome = true,
 }: {
   orgSlug: string;
   designs: readonly CanvasSummary[];
@@ -69,9 +79,12 @@ export function CanvasHome({
   tab: HomeTab;
   /** The rules of all designs, opened from the link on the tabs. */
   showRules?: boolean;
+  managesModules?: boolean;
+  managesHome?: boolean;
 }) {
   const t = useUiTranslations();
   const base = `/crm/${orgSlug}/settings/canvas`;
+  const tabs = HOME_TABS.filter((id) => (id === "home" ? managesHome : managesModules));
   return (
     <section
       aria-label={t("canvas.title")}
@@ -84,15 +97,15 @@ export function CanvasHome({
           <Rules orgSlug={orgSlug} rules={rules} designs={designs} />
         </>
       ) : (
-        <Tabs defaultSelectedKey={firstTab}>
+        <Tabs defaultSelectedKey={tabs.includes(firstTab) ? firstTab : tabs[0]}>
           <TabList aria-label={t("canvas.title")}>
-            {HOME_TABS.map((id) => (
+            {tabs.map((id) => (
               <Tab key={id} id={id}>
                 {t(`canvas.tabs.${id}`)}
               </Tab>
             ))}
           </TabList>
-          {HOME_TABS.map((id) => (
+          {tabs.map((id) => (
             <TabPanel key={id} id={id}>
               <div className="space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -101,18 +114,14 @@ export function CanvasHome({
                     <Link href={`${base}?rules=1`}>{t("canvas.rules.manage")}</Link>
                   ) : null}
                 </div>
-                {id === "list" || id === "detail" || id === "form" || id === "print" ? (
-                  <Designs
-                    orgSlug={orgSlug}
-                    kind={id}
-                    designs={designs.filter((item) => item.kind === id)}
-                    layouts={layouts}
-                    profiles={profiles}
-                    people={people}
-                  />
-                ) : (
-                  <Later text={t(`canvas.later.${id}`)} button={t(`canvas.new.${id}`)} />
-                )}
+                <Designs
+                  orgSlug={orgSlug}
+                  kind={id}
+                  designs={designs.filter((item) => item.kind === id)}
+                  layouts={layouts}
+                  profiles={profiles}
+                  people={people}
+                />
               </div>
             </TabPanel>
           ))}
@@ -122,17 +131,10 @@ export function CanvasHome({
   );
 }
 
-/** A designer that does not exist yet, said plainly. */
-function Later({ text, button }: { text: string; button: string }) {
-  return (
-    <div className="max-w-xl space-y-3 rounded-lg border border-dashed border-border p-6">
-      <p className="text-md text-text-muted">{text}</p>
-      <Button isDisabled>{button}</Button>
-    </div>
-  );
-}
-
-type Asked = { kind: "delete" | "copy" | "rename" | "versions"; design: CanvasSummary };
+type Asked = {
+  kind: "delete" | "copy" | "rename" | "versions" | "share" | "unsync" | "disableView";
+  design: CanvasSummary;
+};
 
 function Designs({
   orgSlug,
@@ -158,6 +160,10 @@ function Designs({
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const home = kind === "home";
+  const template = kind === "templates";
+  const hasProfiles = kind === "form" || kind === "detail";
+  const hasLayoutColumn = hasProfiles || kind === "list";
   const [asked, setAsked] = useState<Asked | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -191,14 +197,14 @@ function Designs({
       return;
     }
     const layoutId = layouts.find((item) => item.module === read.module)?.layoutId;
-    if (!layoutId) {
+    if (!home && !layoutId) {
       setProblem(t("canvas.import.noModule"));
       return;
     }
     const place = {
       kind,
       module: read.module,
-      layoutId: hasCanvasLayout(kind) ? layoutId : null,
+      layoutId: hasCanvasLayout(kind) ? (layoutId ?? null) : null,
       listStyle: read.listStyle,
     };
     holdImport({ place, name: read.name, definition: read.definition });
@@ -215,6 +221,17 @@ function Designs({
     download(toFile(result.value, name, result.value.definition), name);
   };
 
+  const create = () =>
+    home
+      ? router.push(
+          newDesignPath(orgSlug, {
+            kind,
+            module: CANVAS_HOME_MODULE,
+            layoutId: null,
+            listStyle: null,
+          }),
+        )
+      : setCreating(true);
   return (
     <div className="space-y-4">
       {kind === "detail" ? (
@@ -237,16 +254,18 @@ function Designs({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <Choice
-          hideLabel
-          label={t("canvas.list.module")}
-          value={module}
-          options={[
-            { id: "", label: t("canvas.list.allModules") },
-            ...modules.map((id) => ({ id, label: display.getModulePlural(id) })),
-          ]}
-          onChange={setModule}
-        />
+        {!home && (
+          <Choice
+            hideLabel
+            label={t("canvas.list.module")}
+            value={module}
+            options={[
+              { id: "", label: t("canvas.list.allModules") },
+              ...modules.map((id) => ({ id, label: display.getModulePlural(id) })),
+            ]}
+            onChange={setModule}
+          />
+        )}
         <div className="grow" />
         {kind === "detail" || kind === "form" ? (
           <Button
@@ -272,7 +291,7 @@ function Designs({
         <Button variant="secondary" onPress={() => file.current?.click()}>
           {t("canvas.import.title")}
         </Button>
-        <Button onPress={() => setCreating(true)}>{t(`canvas.new.${kind}`)}</Button>
+        <Button onPress={create}>{t(`canvas.new.${kind}`)}</Button>
       </div>
       {problem ? (
         <p role="alert" className="text-md text-danger">
@@ -284,13 +303,17 @@ function Designs({
           <TableHeader>
             <TableRow>
               <TableHead>{t("canvas.list.name")}</TableHead>
-              <TableHead>{t("canvas.list.module")}</TableHead>
-              {kind !== "print" ? (
+              {!home && (
+                <TableHead>
+                  {t(template ? "canvas.template.sample" : "canvas.list.module")}
+                </TableHead>
+              )}
+              {hasLayoutColumn ? (
                 <TableHead>
                   {t(hasCanvasLayout(kind) ? "canvas.list.layout" : "canvas.create.type")}
                 </TableHead>
               ) : null}
-              {hasCanvasLayout(kind) ? <TableHead>{t("canvas.list.profiles")}</TableHead> : null}
+              {hasProfiles ? <TableHead>{t("canvas.list.profiles")}</TableHead> : null}
               <TableHead>{t("canvas.list.createdBy")}</TableHead>
               <TableHead>{t("canvas.list.modified")}</TableHead>
               <TableHead>{t("canvas.list.enabled")}</TableHead>
@@ -300,31 +323,46 @@ function Designs({
             </TableRow>
           </TableHeader>
           <TableBody
-            columnCount={kind === "print" ? 6 : hasCanvasLayout(kind) ? 8 : 7}
+            columnCount={home ? 5 : hasProfiles ? 8 : hasLayoutColumn ? 7 : 6}
             emptyMessage={t("canvas.editor.nothingFound")}
           >
             {shown.map((item) => {
               const name = designName(t, item);
               const by = item.updatedBy ? people[item.updatedBy] : undefined;
+              const target = item.templateId
+                ? `${base}/${item.templateId}?mode=mapping&view=${item.id}`
+                : `${base}/${item.id}`;
               return (
                 <TableRow key={item.id}>
                   <TableCell>
-                    {item.orphaned ? name : <Link href={`${base}/${item.id}`}>{name}</Link>}
+                    {item.orphaned ? name : <Link href={target}>{name}</Link>}
+                    {item.templateViews?.length ? (
+                      <ul className="mt-1 space-y-1 pl-3">
+                        {item.templateViews.map((view) => (
+                          <li key={view.id}>
+                            <Link href={`${target}?mode=mapping&view=${view.id}`}>
+                              {display.getModulePlural(view.module)}
+                            </Link>
+                            {view.publishedName ? ` · ${view.publishedName}` : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                     <span className="block text-text-muted">
                       {item.orphaned
                         ? t("canvas.list.orphaned")
                         : t("canvas.list.counts", { parts: item.parts, rules: item.rules })}
                     </span>
                   </TableCell>
-                  <TableCell>{display.getModulePlural(item.module)}</TableCell>
-                  {kind !== "print" ? (
+                  {!home && <TableCell>{display.getModulePlural(item.module)}</TableCell>}
+                  {hasLayoutColumn ? (
                     <TableCell>
                       {item.listStyle
                         ? t(`canvas.styles.${item.listStyle}`)
                         : t("canvas.list.standardLayout")}
                     </TableCell>
                   ) : null}
-                  {hasCanvasLayout(kind) ? (
+                  {hasProfiles ? (
                     <TableCell>
                       {item.profileIds.map((id) => profileNames.get(id) ?? "").join(", ") || (
                         <span className="text-text-muted">{t("canvas.list.nobody")}</span>
@@ -360,9 +398,11 @@ function Designs({
                       hideLabel
                       label={t("canvas.list.enable", { name })}
                       isSelected={item.enabled}
-                      isDisabled={busy}
+                      isDisabled={busy || Boolean(item.templateId && !item.enabled)}
                       onChange={(enabled) =>
-                        quick(() => setCanvasEnabled(orgSlug, item.id, enabled))
+                        item.templateId
+                          ? setAsked({ kind: "disableView", design: item })
+                          : quick(() => setCanvasEnabled(orgSlug, item.id, enabled, item.revision))
                       }
                     />
                   </TableCell>
@@ -380,37 +420,74 @@ function Designs({
                           <MenuItem
                             id="edit"
                             isDisabled={item.orphaned}
-                            onAction={() => router.push(`${base}/${item.id}`)}
+                            onAction={() => router.push(target)}
                           >
                             {t("common.actions.edit")}
                           </MenuItem>
-                          <MenuItem
-                            id="rename"
-                            onAction={() => setAsked({ kind: "rename", design: item })}
-                          >
-                            {t("canvas.list.rename")}
-                          </MenuItem>
-                          <MenuItem
-                            id="copy"
-                            onAction={() => setAsked({ kind: "copy", design: item })}
-                          >
-                            {t("canvas.list.copy")}
-                          </MenuItem>
-                          <MenuItem
-                            id="versions"
-                            onAction={() => setAsked({ kind: "versions", design: item })}
-                          >
-                            {t("canvas.versions.title")}
-                          </MenuItem>
-                          <MenuItem id="export" onAction={() => void exportDesign(item)}>
-                            {t("canvas.list.export")}
-                          </MenuItem>
-                          <MenuItem
-                            id="delete"
-                            onAction={() => setAsked({ kind: "delete", design: item })}
-                          >
-                            {t("common.actions.delete")}
-                          </MenuItem>
+                          {item.templateId ? (
+                            <MenuItem
+                              id="unsync"
+                              onAction={() => setAsked({ kind: "unsync", design: item })}
+                            >
+                              {t("canvas.template.unsync")}
+                            </MenuItem>
+                          ) : (
+                            <>
+                              {template && (
+                                <MenuItem
+                                  id="associate"
+                                  isDisabled={item.orphaned}
+                                  onAction={() => router.push(`${target}?mode=associate`)}
+                                >
+                                  {t("canvas.template.associate")}
+                                </MenuItem>
+                              )}
+                              {home && (
+                                <MenuItem
+                                  id="share"
+                                  onAction={() => setAsked({ kind: "share", design: item })}
+                                >
+                                  {t("homePages.shareTitle")}
+                                </MenuItem>
+                              )}
+                              {(template || home) && (
+                                <MenuItem
+                                  id="preview"
+                                  isDisabled={item.orphaned}
+                                  onAction={() => router.push(`${target}?mode=preview`)}
+                                >
+                                  {t("canvas.editor.preview")}
+                                </MenuItem>
+                              )}
+                              <MenuItem
+                                id="rename"
+                                onAction={() => setAsked({ kind: "rename", design: item })}
+                              >
+                                {t("canvas.list.rename")}
+                              </MenuItem>
+                              <MenuItem
+                                id="copy"
+                                onAction={() => setAsked({ kind: "copy", design: item })}
+                              >
+                                {t(template ? "canvas.template.clone" : "canvas.list.copy")}
+                              </MenuItem>
+                              <MenuItem
+                                id="versions"
+                                onAction={() => setAsked({ kind: "versions", design: item })}
+                              >
+                                {t("canvas.versions.title")}
+                              </MenuItem>
+                              <MenuItem id="export" onAction={() => void exportDesign(item)}>
+                                {t("canvas.list.export")}
+                              </MenuItem>
+                              <MenuItem
+                                id="delete"
+                                onAction={() => setAsked({ kind: "delete", design: item })}
+                              >
+                                {t("common.actions.delete")}
+                              </MenuItem>
+                            </>
+                          )}
                         </MenuGroup>
                       </Menu>
                     </MenuTrigger>
@@ -424,7 +501,7 @@ function Designs({
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-12 text-center">
           <h3 className="text-lg font-semibold text-text">{t(`canvas.empty.${kind}.title`)}</h3>
           <p className="max-w-lg text-md text-text-muted">{t(`canvas.empty.${kind}.text`)}</p>
-          <Button onPress={() => setCreating(true)}>{t(`canvas.new.${kind}`)}</Button>
+          <Button onPress={create}>{t(`canvas.new.${kind}`)}</Button>
         </div>
       )}
       {creating ? (
@@ -452,14 +529,33 @@ function Designs({
           tone="danger"
           title={t("canvas.remove.title", { name: designName(t, asked.design) })}
           message={t(
-            asked.design.profileIds.length ? "canvas.remove.inUse" : "canvas.remove.message",
+            template
+              ? "canvas.template.delete"
+              : asked.design.profileIds.length
+                ? "canvas.remove.inUse"
+                : "canvas.remove.message",
           )}
+          details={
+            template ? (
+              <ul>
+                {asked.design.templateViews
+                  ?.filter((view) => view.publishedName)
+                  .map((view) => (
+                    <li key={view.id}>
+                      {display.getModulePlural(view.module)} · {view.publishedName}
+                    </li>
+                  ))}
+              </ul>
+            ) : undefined
+          }
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           busy={busy}
           onOpenChange={(open) => !open && setAsked(null)}
           onConfirm={async () => {
-            setProblem(await run(() => deleteCanvas(orgSlug, asked.design.id)));
+            setProblem(
+              await run(() => deleteCanvas(orgSlug, asked.design.id, asked.design.revision)),
+            );
             setAsked(null);
           }}
         />
@@ -483,6 +579,37 @@ function Designs({
           }
         />
       ) : null}
+      {asked?.kind === "share" && (
+        <OpenHomeSharing
+          orgSlug={orgSlug}
+          id={asked.design.id}
+          onClose={() => setAsked(null)}
+          onSaved={() => {
+            setAsked(null);
+            router.refresh();
+          }}
+        />
+      )}
+      {(asked?.kind === "unsync" || asked?.kind === "disableView") && asked.design.templateId && (
+        <UnsyncDialog
+          name={asked.design.name}
+          onClose={() => setAsked(null)}
+          onSave={async (name) => {
+            const parent = await loadCanvas(orgSlug, asked.design.templateId ?? "");
+            if (!parent.ok) return parent.message;
+            return run(() =>
+              unsyncCanvasTemplate(
+                orgSlug,
+                parent.value.id,
+                parent.value.revision,
+                asked.design.id,
+                name,
+                asked.kind === "disableView",
+              ),
+            );
+          }}
+        />
+      )}
       {asked?.kind === "versions" ? (
         <VersionsDialog
           orgSlug={orgSlug}

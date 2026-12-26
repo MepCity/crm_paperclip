@@ -9,6 +9,7 @@ import type {
   CanvasPlace,
   CanvasVersion,
   EditorDefinition,
+  TemplateViewSummary,
 } from "@crm/core/canvas/model";
 import { isAppError, type ValidationError } from "@crm/core/errors";
 import { requireActionPermission } from "@/lib/access/action-guard";
@@ -57,7 +58,6 @@ export async function createCanvas(
   input: { place: CanvasPlace; name: string; definition: EditorDefinition; from?: string },
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     const id = await getCanvas().create(ctx, input);
     const design = await getCanvas().get(ctx, id);
     await note(ctx, "created", design);
@@ -72,7 +72,6 @@ export async function saveCanvas(
   input: { name?: string; definition: EditorDefinition },
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     const design = await getCanvas().save(ctx, id, revision, input);
     await note(ctx, "updated", design);
     return saved(design);
@@ -86,7 +85,6 @@ export async function renameCanvas(
   name: string,
 ): Promise<CanvasResult<null>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     await note(ctx, "updated", await getCanvas().rename(ctx, id, revision, name));
     return null;
   });
@@ -98,7 +96,6 @@ export async function copyCanvas(
   name: string,
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     const design = await getCanvas().get(ctx, await getCanvas().copy(ctx, id, name));
     await note(ctx, "cloned", design);
     return saved(design);
@@ -109,19 +106,22 @@ export async function setCanvasEnabled(
   orgSlug: string,
   id: string,
   enabled: boolean,
+  revision?: number,
 ): Promise<CanvasResult<null>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
-    const design = await getCanvas().setEnabled(ctx, id, enabled);
+    const design = await getCanvas().setEnabled(ctx, id, enabled, revision);
     await note(ctx, enabled ? "activated" : "deactivated", design);
     return null;
   });
 }
 
-export async function deleteCanvas(orgSlug: string, id: string): Promise<CanvasResult<null>> {
+export async function deleteCanvas(
+  orgSlug: string,
+  id: string,
+  revision?: number,
+): Promise<CanvasResult<null>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
-    await note(ctx, "deleted", await getCanvas().remove(ctx, id));
+    await note(ctx, "deleted", await getCanvas().remove(ctx, id, revision));
     return null;
   });
 }
@@ -131,7 +131,6 @@ export async function loadCanvas(
   id: string,
 ): Promise<CanvasResult<CanvasForEditor>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     return getCanvas().get(ctx, id);
   });
 }
@@ -141,7 +140,6 @@ export async function loadCanvasVersions(
   id: string,
 ): Promise<CanvasResult<CanvasVersion[]>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     return getCanvas().versions(ctx, id);
   });
 }
@@ -152,7 +150,6 @@ export async function loadCanvasVersion(
   revision: number,
 ): Promise<CanvasResult<EditorDefinition>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     return getCanvas().version(ctx, id, revision);
   });
 }
@@ -164,7 +161,6 @@ export async function restoreCanvasVersion(
   old: number,
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     const design = await getCanvas().restore(ctx, id, revision, old);
     await note(ctx, "restored", design);
     return saved(design);
@@ -178,7 +174,6 @@ export async function fitCanvas(
   definition: unknown,
 ): Promise<CanvasResult<{ definition: EditorDefinition; dropped: number }>> {
   return managed(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     return getCanvas().fit(ctx, place, definition);
   });
 }
@@ -208,4 +203,59 @@ export async function assignCanvas(
     await note(ctx, "updated", { id: layoutId, name, module });
     return stored;
   });
+}
+
+export async function loadTemplateViews(orgSlug: string, id: string) {
+  return managed(orgSlug, (ctx) => getCanvas().templateViews(ctx, id));
+}
+
+export async function associateCanvasTemplate(
+  orgSlug: string,
+  id: string,
+  revision: number,
+  views: readonly Pick<TemplateViewSummary, "module" | "layoutId">[],
+) {
+  return managed(orgSlug, (ctx) => getCanvas().associateTemplate(ctx, id, revision, views));
+}
+
+export async function saveCanvasTemplateView(
+  orgSlug: string,
+  id: string,
+  revision: number,
+  view: string,
+  draft: unknown,
+) {
+  return managed(orgSlug, (ctx) => getCanvas().saveTemplateView(ctx, id, revision, view, draft));
+}
+
+export async function publishCanvasTemplate(orgSlug: string, id: string, revision: number) {
+  return managed(orgSlug, (ctx) => getCanvas().publishTemplate(ctx, id, revision));
+}
+
+export async function unsyncCanvasTemplate(
+  orgSlug: string,
+  id: string,
+  revision: number,
+  view: string,
+  name: string,
+  disable = false,
+) {
+  return managed(orgSlug, (ctx) =>
+    getCanvas().unsyncTemplateView(ctx, id, revision, view, name, disable),
+  );
+}
+
+export async function loadCanvasHomeSharing(orgSlug: string, id: string) {
+  return managed(orgSlug, (ctx) => getCanvas().homeSharing(ctx, id));
+}
+
+export async function shareCanvasHome(
+  orgSlug: string,
+  id: string,
+  revision: number,
+  input: unknown,
+) {
+  return managed(orgSlug, async (ctx) =>
+    saved(await getCanvas().shareHome(ctx, id, revision, input)),
+  );
 }

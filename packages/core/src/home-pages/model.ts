@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type AudienceSubject, audienceSchema } from "../audience/model";
+import type { CanvasDefinition } from "../canvas/model";
 import { webAddress } from "../web-tabs/model";
 
 /** Shared with the browser. A switched-off page counts like any other. */
@@ -46,7 +47,15 @@ const place = {
  */
 export const homeComponentSchema = z.discriminatedUnion("kind", [
   z.object({ ...place, kind: z.literal("dashboard"), dashboardId: id, componentId: id }),
-  z.object({ ...place, kind: z.literal("view"), module: id, viewId: id }),
+  z.object({
+    ...place,
+    kind: z.literal("view"),
+    module: id,
+    viewId: id,
+    canvasId: z.uuid().optional(),
+  }),
+  z.object({ ...place, kind: z.literal("widget"), widgetId: z.uuid() }),
+  z.object({ ...place, kind: z.literal("query"), queryId: z.uuid() }),
   z.object({ ...place, kind: z.literal("report"), reportId: id }),
   z.object({ ...place, kind: z.literal("activities") }),
   z.object({ ...place, kind: z.literal("pipeline") }),
@@ -150,7 +159,7 @@ export const CLASSIC_TASK_LIST = "openTasks";
 export interface PersonalHome {
   /** In the order of the switcher; pages built by the organization come first. */
   pages: readonly { id: string; name: string | null }[];
-  current: { id: string; components: readonly HomeComponent[] };
+  current: { id: string; components: readonly HomeComponent[]; canvas?: CanvasDefinition };
   /** Of the person's own page. */
   revision: number;
   activities: HomeActivities;
