@@ -33,7 +33,7 @@
     "customization": {
       "name": "Modül Özelleştirmesi",
       "text": "Modülleri, alanları ve düzenleri inceler ve düzenler.",
-      "about": "Modüllerin yapısını gösterir ve değiştirir: özel alan ekler, alanların ayarlarını ve seçeneklerini değiştirir, düzendeki bölümleri yerleştirir, genel ayarları (ortak seçim listelerini) yönetir. Alan ya da modül silmez. Değişiklikleri yalnızca modül özelleştirme izni olanlar yapabilir."
+      "about": "Modüller ve özel alanlar oluşturur, form düzenlerini ve genel seçim listelerini düzenler, özel görünümleri yönetir. Bu sunucudan alan veya modül silinemez."
     },
     "automation": {
       "name": "İş Akışı ve Proses Otomasyonu",
@@ -241,5 +241,244 @@
     "withdrawNamed": "{client} erişimini geri çek",
     "confirmTitle": "{client} erişimi geri çekilsin mi?",
     "confirmText": "Uygulama hemen erişimini yitirir. Yeniden kullanmak için baştan bağlamanız gerekir."
-  }
+  },
+  "builder": {
+    "createModules": {
+      "title": "Modül oluştur",
+      "description": "Özel modül oluşturur ve kalıcı API adını döndürür. Profil kimliklerini kullanın."
+    },
+    "updateModules": {
+      "title": "Modülü yeniden adlandır",
+      "description": "Modül etiketlerini değiştirir. Revizyonu getModuleByApiName ile alın."
+    },
+    "createCustomView": {
+      "title": "Özel görünüm oluştur",
+      "description": "Sütunlar, ölçütler ve paylaşım ayarlarıyla kayıtlı liste oluşturur. Varsayılan olarak özeldir."
+    },
+    "updateCustomView": {
+      "title": "Özel görünümü güncelle",
+      "description": "Düzenlenebilir özel görünümün ayarlarını değiştirir."
+    },
+    "deleteCustomView": {
+      "title": "Özel görünümü sil",
+      "description": "Düzenlenebilir özel görünümü siler."
+    },
+    "getCustomViewById": {
+      "title": "Özel görünümü getir",
+      "description": "Görünümün sütunlarını, ölçütlerini, sırasını ve paylaşımını okur."
+    },
+    "createLayoutRules": {
+      "title": "Düzen kuralı oluştur",
+      "description": "getLayoutRules aracından alınan revizyonda kural ekler."
+    },
+    "getLayoutRules": {
+      "title": "Düzen kurallarını listele",
+      "description": "Düzen kurallarını ve modül revizyonunu listeler."
+    },
+    "updateLayoutRuleById": {
+      "title": "Düzen kuralını güncelle",
+      "description": "Kuralı değiştirir veya etkinliğini ayarlar. rule veya active değerinden birini gönderin."
+    },
+    "deleteLayoutRuleById": {
+      "title": "Düzen kuralını sil",
+      "description": "Belirtilen modül revizyonundaki kuralı siler."
+    },
+    "getFunctions": {
+      "title": "İşlevleri listele",
+      "description": "İşlevleri ve revizyonlarını listeler."
+    },
+    "getFunctionCode": {
+      "title": "İşlev kodunu getir",
+      "description": "JavaScript kodunu, argümanları ve revizyonu okur."
+    },
+    "createFunctions": {
+      "title": "İşlev oluştur",
+      "description": "İsteğe bağlı başlangıç koduyla bir işlev oluşturur. {limits}"
+    },
+    "updateFunction": {
+      "title": "İşlevi güncelle",
+      "description": "Belirtilen revizyonda ayrıntıları, JavaScript kodunu veya ikisini kaydeder. Çağrılar ve sınırlar için createFunctions aracına bakın. Kod hemen kullanıma girer."
+    },
+    "deleteFunction": {
+      "title": "İşlevi sil",
+      "description": "İşlevi, başvuruları kaldırıldıktan sonra siler."
+    },
+    "getCustomButtons": {
+      "title": "Özel düğmeleri listele",
+      "description": "Modülün düğme tanımlarını ve revizyonlarını listeler."
+    },
+    "createCustomButton": {
+      "title": "Özel düğme oluştur",
+      "description": "Forma, kayda veya listeye düğme ekler."
+    },
+    "updateCustomButton": {
+      "title": "Özel düğmeyi güncelle",
+      "description": "Belirtilen revizyonda düğmenin ayarlarını değiştirir."
+    },
+    "deleteCustomButton": {
+      "title": "Özel düğmeyi sil",
+      "description": "Düğmeyi modülünden siler."
+    },
+    "getCustomLinks": {
+      "title": "Özel bağlantıları listele",
+      "description": "Modülün bağlantı tanımlarını ve revizyonlarını listeler."
+    },
+    "createCustomLink": {
+      "title": "Özel bağlantı oluştur",
+      "description": "Adresinde kayıt alanlarını kullanabilen bağlantı ekler."
+    },
+    "updateCustomLink": {
+      "title": "Özel bağlantıyı güncelle",
+      "description": "Belirtilen revizyonda bağlantının ayarlarını değiştirir."
+    },
+    "deleteCustomLinkWithParameterId": {
+      "title": "Özel bağlantıyı sil",
+      "description": "Modüldeki bağlantıyı kimliğiyle siler."
+    },
+    "getWidgets": {
+      "title": "Widget’ları listele",
+      "description": "Widget’ları, barındırma ayarlarını, sürümlerini ve revizyonlarını listeler."
+    },
+    "postWidgets": {
+      "title": "Widget oluştur",
+      "description": "Dahili barındırma için metin dosyalarını ve HTML giriş yolunu page alanında gönderin. Harici barındırma için URL’yi page alanında gönderin."
+    },
+    "putWidgets": {
+      "title": "Widget’ı güncelle",
+      "description": "Widget ayarlarını değiştirir. Dahili arşivi korumak için files alanını boş bırakın."
+    },
+    "deleteWidgets": {
+      "title": "Widget’ı sil",
+      "description": "Widget’ı yerleşimleri kaldırıldıktan sonra siler."
+    },
+    "getClientScripts": {
+      "title": "İstemci betiklerini listele",
+      "description": "Betik ayarlarını ve revizyonlarını listeler. JavaScript için getClientScriptCode aracını kullanın."
+    },
+    "getClientScriptCode": {
+      "title": "İstemci betiği kodunu getir",
+      "description": "Kaydedilmiş JavaScript kodunu ve betik ayarlarını okur."
+    },
+    "postClientScripts": {
+      "title": "İstemci betiği oluştur",
+      "description": "Sayfa olayı veya komut için JavaScript kaydeder. Kodda page, crm, event ve log kullanılabilir."
+    },
+    "putClientScripts": {
+      "title": "İstemci betiğini güncelle",
+      "description": "Belirtilen revizyonda kodu ve betik ayarlarını değiştirir."
+    },
+    "deleteClientScripts": {
+      "title": "İstemci betiğini sil",
+      "description": "İstemci betiğini siler."
+    },
+    "getWebTabs": {
+      "title": "Web sekmelerini listele",
+      "description": "Web sekmelerini, kaynaklarını, profillerini ve revizyonlarını listeler."
+    },
+    "postWebTabs": {
+      "title": "Web sekmesi oluştur",
+      "description": "URL, widget kimliği veya yayımlanmış bileşen kimliğiyle sekme oluşturur. Dahili kaynak için url alanını boş metin olarak gönderin."
+    },
+    "putWebTabs": {
+      "title": "Web sekmesini güncelle",
+      "description": "Belirtilen revizyonda sekmenin kaynağını ve ayarlarını değiştirir."
+    },
+    "deleteWebTabs": {
+      "title": "Web sekmesini sil",
+      "description": "Web sekmesini siler."
+    },
+    "getHomePages": {
+      "title": "Ana sayfaları listele",
+      "description": "Yapılandırılabilen ana sayfaları listeler."
+    },
+    "getHomePageById": {
+      "title": "Ana sayfayı getir",
+      "description": "Ana sayfanın bileşenlerini, hedef kitlesini ve revizyonunu okur."
+    },
+    "postHomePages": {
+      "title": "Ana sayfa oluştur",
+      "description": "Bileşenleri ve hedef kitlesi olan ortak ana sayfa oluşturur."
+    },
+    "putHomePages": {
+      "title": "Ana sayfayı güncelle",
+      "description": "Ana sayfanın ayarlarını değiştirir. Yönetici sayfası yalnızca bileşenleri alır."
+    },
+    "deleteHomePage": {
+      "title": "Ana sayfayı sil",
+      "description": "Özel ana sayfayı siler."
+    },
+    "getAllKiosks": {
+      "title": "Kioskları listele",
+      "description": "Kioskları, durumlarını ve revizyonlarını listeler."
+    },
+    "getKiosk": {
+      "title": "Kiosku getir",
+      "description": "Kiosku, taslağını, yayımlanmış tanımını ve revizyonunu okur."
+    },
+    "createKiosk": {
+      "title": "Kiosk oluştur",
+      "description": "Bir akıştan kiosk taslağı oluşturur. start ve next öğe kimlikleridir. next null ise akış biter. Örnek: {example}"
+    },
+    "updateKiosk": {
+      "title": "Kiosku güncelle",
+      "description": "Belirtilen revizyonda kiosk taslağını değiştirir."
+    },
+    "activateKiosk": {
+      "title": "Kiosku etkinleştir",
+      "description": "Taslağı doğrular ve yayımlar. Taslak yoksa yayımlanmış sürümü yeniden etkinleştirir."
+    },
+    "deactivateKiosk": {
+      "title": "Kiosku devre dışı bırak",
+      "description": "Kiosku, onu açan bir yerleşim kalmadığında devre dışı bırakır."
+    },
+    "deleteKiosk": {
+      "title": "Kiosku sil",
+      "description": "Kiosku yerleşimleri kaldırıldıktan sonra siler."
+    },
+    "getAllWizards": {
+      "title": "Sihirbazları listele",
+      "description": "Sihirbazları ve revizyonlarını listeler."
+    },
+    "getWizardDetails": {
+      "title": "Sihirbaz ayrıntılarını getir",
+      "description": "Sihirbazın tam tanımını ve revizyonunu okur."
+    },
+    "createWizard": {
+      "title": "Sihirbaz oluştur",
+      "description": "getLayouts aracından alınan düzen kimliğiyle sihirbaz oluşturur. Zorunlu alanları ve kaydetme düğmesini ekleyin. Leads örneği: {example}"
+    },
+    "updateWizard": {
+      "title": "Sihirbazı güncelle",
+      "description": "Belirtilen revizyonda sihirbazı ve tanımını değiştirir."
+    },
+    "deleteWizards": {
+      "title": "Sihirbazı sil",
+      "description": "Sihirbazı ve taslaklarını siler."
+    },
+    "getComponents": {
+      "title": "Arayüz bileşenlerini listele veya getir",
+      "description": "Bileşenleri ve revizyonlarını listeler. Kimlik verilirse bileşenin tam tanımını okur."
+    },
+    "createComponent": {
+      "title": "Arayüz bileşeni oluştur",
+      "description": "Bileşen taslağı oluşturur. Boş taslak için definition alanını göndermeyin."
+    },
+    "updateComponent": {
+      "title": "Arayüz bileşenini güncelle",
+      "description": "Belirtilen revizyonda bileşenin tam taslağını kaydeder."
+    },
+    "publishComponent": {
+      "title": "Arayüz bileşenini yayımla",
+      "description": "Web sekmelerinde ve düğmelerde kullanılacak bileşeni doğrular ve yayımlar."
+    },
+    "deleteComponent": {
+      "title": "Arayüz bileşenini sil",
+      "description": "Bileşeni yerleşimleri kaldırıldıktan sonra siler."
+    },
+    "createFields": {
+      "title": "Alan ekle",
+      "description": "En fazla 100 alanı tek işlemde ekler. Her alan için tek alanla aynı anahtarları kullanın. Seçim listelerinde options veya global_picklist, aramalarda lookup_module gerekir. Örnek: {example}"
+    }
+  },
+  "functionHelp": "Adlandırılmış argümanlar, context ve log ile eşzamansız JavaScript gövdesi. await ile çağırın: {calls}. Sınırlar: {codeBytes} bayt kod, {argumentsCount} argüman/{argumentBytes} bayt, {computeMs} ms hesaplama/{totalMs} ms toplam, {memoryBytes} bayt bellek/{stackBytes} bayt yığın, {callCount} çağrı/{writes} yazma, arama sayfası başına {perPage} satır, istek/yanıt için {requestBytes}/{answerBytes} bayt, {resultBytes} bayt sonuç ve {logLines} günlük satırı/{logBytes} bayt."
 }

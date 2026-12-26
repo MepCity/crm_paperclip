@@ -1,6 +1,8 @@
+import type { SettingChange } from "@crm/core/audit-log";
 import {
   type CustomizationCommand,
   type CustomizationField,
+  type CustomizationService,
   type EffectiveModuleDefinition,
   type LayoutDefinition,
   schemaRevision,
@@ -55,25 +57,47 @@ export async function openSetup(tools: ToolContext, name: string) {
     ...setup,
     layout,
     service,
-    /** Publishes one command, which the service checks, and notes it like the settings pages. */
-    async execute(
-      command: { type: CustomizationCommand["type"] } & Record<string, unknown>,
-    ): Promise<void> {
-      const { orgId } = tools.ctx;
-      const body = { expectedRevision: schemaRevision(setup.effective), command };
-      const before = await customizedNames(orgId, apiName);
-      await service.execute(apiName, body, [command.type]).catch((error: unknown) => {
-        // By code: the service may come from another copy of the error classes.
-        if (!isAppError(error) || error.code !== "schema_stale") throw error;
-        throw new ConflictError(
-          `Somebody changed ${apiName} at the same moment, and nothing of this call was saved. Read it again and repeat the call if it still fits.`,
-        );
-      });
-      const change = customizationChange(body, before, await customizedNames(orgId, apiName));
-      if (change)
-        await noteSettings(tools.ctx, { area: "modules_fields", module: apiName, ...change });
-    },
+    execute: (command: SetupCommand) =>
+      executeSetup(tools, service, apiName, schemaRevision(setup.effective), command),
   };
+}
+
+type SetupCommand = { type: CustomizationCommand["type"] } & Record<string, unknown>;
+
+export async function executeSetup(
+  { ctx }: ToolContext,
+  service: CustomizationService,
+  module: string,
+  expectedRevision: string,
+  command: SetupCommand,
+  area: SettingChange["area"] = "modules_fields",
+) {
+  const body = { expectedRevision, command };
+  const before = await customizedNames(ctx.orgId, module);
+  const result = await service.execute(module, body, [command.type]).catch((error: unknown) => {
+    if (!isAppError(error) || error.code !== "schema_stale") throw error;
+    throw new ConflictError(
+      `Somebody changed ${module} since it was read, and nothing of this call was saved. Read it again and repeat the call if it still fits.`,
+    );
+  });
+  if (result.addedFields) {
+    const names = await customizedNames(ctx.orgId, module);
+    await noteSettings(
+      ctx,
+      ...result.addedFields.map((targetId) => ({
+        area,
+        module,
+        action: "created" as const,
+        targetId,
+        targetName: names.get(targetId),
+      })),
+    );
+  } else {
+    const after = await customizedNames(ctx.orgId, module);
+    const change = customizationChange(body, before, after);
+    if (change) await noteSettings(ctx, { area, module, ...change });
+  }
+  return result;
 }
 export type OpenSetup = Awaited<ReturnType<typeof openSetup>>;
 

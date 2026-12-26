@@ -17,9 +17,12 @@ import {
 import { callLimit } from "@crm/core/mcp/limits";
 import { schemaGate } from "@crm/core/schema-gate";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import type { UiLanguage } from "@/i18n/resolve-language";
+import { errorLanguage } from "@/lib/api/server";
 import { maintenanceResponse } from "@/server/maintenance";
 import { instructionsOf, toolsOf } from "./servers";
 import { answerText, changedText, type McpTool, refusalText, toolContext } from "./tool";
+import { toolWords } from "./tool-words";
 
 /** Bytes of one request to a server that only reads. */
 export const REQUEST_LIMIT = 256 * 1024;
@@ -155,7 +158,8 @@ async function serve(
   // The library answers these by itself, without the tool.
   if (called && usable.includes(called) && !called.input.safeParse(params?.arguments ?? {}).success)
     countCall(asked, connection, called, false);
-  const handler = createMcpHandler(() => mcpServer(asked, connection, usable), {
+  const language = method === "tools/list" ? await errorLanguage(connection.ctx.userId) : "en";
+  const handler = createMcpHandler(() => mcpServer(asked, connection, usable, language), {
     maxRequestBodySize: requestLimit(asked.server),
     onerror: (error) => console.warn("MCP request refused:", error.message.slice(0, 200)),
   });
@@ -181,25 +185,26 @@ function countCall(
   });
 }
 
-function mcpServer(
+export function mcpServer(
   { server, orgSlug }: { orgSlug: string; server: McpServerEntry },
   connection: Connection,
   tools: readonly McpTool[],
+  language: UiLanguage = "en",
 ): McpServer {
   const { ctx } = connection;
   const mcp = new McpServer(
     { name: server.name, version: "1.0.0", title: `${server.name} (${ctx.orgName})` },
     { instructions: instructionsOf(server.name) },
   );
-  for (const tool of tools)
+  for (const tool of tools) {
+    const words = toolWords(tool, language);
     mcp.registerTool(
       tool.name,
       {
-        title: tool.title,
-        description: tool.description,
+        ...words,
         inputSchema: tool.input,
         annotations: {
-          title: tool.title,
+          title: words.title,
           readOnlyHint: tool.access === "read",
           ...(tool.effect
             ? { destructiveHint: tool.effect.destructive, idempotentHint: tool.effect.idempotent }
@@ -214,7 +219,9 @@ function mcpServer(
         try {
           // The limits for programs and for somebody else's software hold together (ADR 0042).
           const text = await throughChannel("api", () =>
-            throughChannel("external", async () => toText(await tool.run(toolContext(ctx), input))),
+            throughChannel("external", async () =>
+              toText(await tool.run(toolContext(ctx), input), tool.answerLimit),
+            ),
           );
           count(true);
           return { content: [{ type: "text" as const, text }] };
@@ -229,5 +236,6 @@ function mcpServer(
         }
       },
     );
+  }
   return mcp;
 }

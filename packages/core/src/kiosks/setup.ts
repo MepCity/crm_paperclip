@@ -247,12 +247,15 @@ export class KioskSetup {
     );
   }
 
-  async create(ctx: OrgContext, raw: unknown): Promise<Kiosk> {
+  async create(ctx: OrgContext, raw: unknown, initial?: unknown): Promise<Kiosk> {
     await this.options.assertManager(ctx);
     const input = parse(createKioskSchema, raw);
     await assertSetupOpen(ctx, [input.module]);
     if (input.module) await this.options.records(ctx).getModule(input.module);
-    return this.insert(ctx, { ...input, draft: emptyKiosk() });
+    const draft = initial === undefined ? emptyKiosk() : parseKiosk(initial);
+    await assertSetupOpen(ctx, kioskModules(draft, input.module));
+    await this.assertFunctionRights(ctx, { draft: null, published: null }, draft);
+    return this.insert(ctx, { ...input, draft });
   }
 
   /** A copy is a draft that opens from nowhere. `name` is what the screen calls it. */
@@ -320,7 +323,7 @@ export class KioskSetup {
 
   private async assertFunctionRights(
     ctx: OrgContext,
-    before: Kiosk,
+    before: Pick<Kiosk, "draft" | "published">,
     next: KioskDefinition,
   ): Promise<void> {
     const kept = functionCallsOf(before.draft ?? before.published) === functionCallsOf(next);
@@ -396,8 +399,14 @@ export class KioskSetup {
   }
 
   /** On only with a version that still works; off only while nothing opens it. */
-  async setEnabled(ctx: OrgContext, id: string, enabled: boolean): Promise<Kiosk> {
+  async setEnabled(
+    ctx: OrgContext,
+    id: string,
+    enabled: boolean,
+    revision?: number,
+  ): Promise<Kiosk> {
     const kiosk = await this.get(ctx, id);
+    if (revision !== undefined && kiosk.revision !== revision) throw stale();
     if (enabled) {
       if (!kiosk.published)
         throw new ConflictError(

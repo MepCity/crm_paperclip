@@ -629,6 +629,7 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   uploadedFiles?: (ids: readonly string[]) => Promise<readonly RecordFile[]>;
   /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
   listRoleIds?: () => Promise<readonly string[]>;
+  assertViewUnused?: (module: string, id: string) => Promise<void>;
   /** The organization's profile ids; a lock can exempt only profiles that exist. */
   listProfileIds?: () => Promise<readonly string[]>;
   /** The organization's group ids; a record is shared only with groups that exist. */
@@ -5817,7 +5818,7 @@ export function createFixtureRecordService(
       assertWebformCanMutate();
       const acc = await accessFor();
       assertKnown(acc, module);
-      await customViews.remove(module, id, viewViewer(module, acc));
+      await customViews.remove(module, id, viewViewer(module, acc), options?.assertViewUnused);
     },
     async list(module, query) {
       assertWebformCanRead();

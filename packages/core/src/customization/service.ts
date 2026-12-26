@@ -205,6 +205,7 @@ export class CustomizationService {
     id: string,
     field: Pick<CustomizationField, "apiName" | "dataType" | "formula" | "rollup">,
     given: Pick<Partial<CustomizationField>, "picklist" | "defaultValue">,
+    adding = 1,
   ) {
     const { orgId } = this.context;
     const set = this.metadata.globalSets(orgId)?.get(id);
@@ -212,7 +213,7 @@ export class CustomizationService {
     if (!canUseSet(field)) throw refusal("globalSet", "Unusable field.", "globalSetField");
     if (withoutNone(given.picklist).length)
       throw refusal("picklist", "The set has the values.", "globalSetOwnsValues");
-    if ((this.metadata.fieldsOnSets(orgId).get(id)?.length ?? 0) >= MAX_SET_FIELDS)
+    if ((this.metadata.fieldsOnSets(orgId).get(id)?.length ?? 0) + adding > MAX_SET_FIELDS)
       throw refusal("globalSet", "Too many fields.", "globalSetFieldLimit", {
         max: String(MAX_SET_FIELDS),
       });
@@ -407,7 +408,7 @@ export class CustomizationService {
     module: string,
     input: unknown,
     allowed: readonly CustomizationCommand["type"][],
-  ): Promise<{ revision: string }> {
+  ): Promise<{ revision: string; addedFields?: readonly string[] }> {
     this.assertAllowed(module);
     const { command, expectedRevision } = parse(customizationRequestSchema, input);
     if (!allowed.includes(command.type)) invalid("Command is not supported by this route.");
@@ -428,56 +429,70 @@ export class CustomizationService {
     const patch: CustomizationPatch = {};
     let guard: (() => void) | undefined;
     const targetIds: string[] = [];
+    let addedFields: readonly string[] | undefined;
     const setLayout = (layout: LayoutDefinition) => {
       if (module === "Attachments" || layout.id !== current.layouts[0]?.id || !layout.isDefault)
         invalid("Only the existing default layout can be changed.");
       patch.layouts = [layout];
       targetIds.push(layout.id);
     };
-    const renumber = (fieldId: string) => {
+    const renumber = (...fieldIds: string[]) => {
       const { orgTimeZone, timeZone = DEFAULT_ORGANIZATION_TIME_ZONE } = this.context;
-      patch.renumber = { fieldIds: [fieldId], timeZone: orgTimeZone ?? timeZone };
+      patch.renumber = { fieldIds, timeZone: orgTimeZone ?? timeZone };
     };
     if ("layout" in command && command.layout) setLayout(command.layout);
     switch (command.type) {
-      case "field.create": {
-        if (isReservedFieldName(command.field.apiName))
-          throw refusal("fields", "The server uses this API name.", "fieldNameReserved");
-        const id = randomUUID();
+      case "field.create":
+      case "fields.create": {
+        const entries = command.type === "field.create" ? [command] : command.fields;
         const shown = current.layouts[0];
-        if (command.placed && !command.layout && shown)
+        if (command.type === "field.create" && command.placed && !command.layout && shown)
           setLayout(withFieldPlaced(shown, command.field.apiName));
-        guard = () => this.assertTargets(module, command.field);
-        const { globalSet } = command.field;
-        if (globalSet) {
-          const set = this.joinSet(globalSet, command.field, command.field);
-          this.assertSetDefault(
-            [...(command.field.picklist ?? []), ...setOptions(set)],
-            command.field.defaultValue,
-          );
-        }
-        patch.addFields = [
-          {
-            ...command.field,
-            ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
+        const ids = new Map<string, string>();
+        const numbered: string[] = [];
+        const counts = new Map<string, number>();
+        for (const { field } of entries)
+          if (field.globalSet) counts.set(field.globalSet, (counts.get(field.globalSet) ?? 0) + 1);
+        patch.addFields = entries.map(({ field, renumber: assignNumbers }) => {
+          if (isReservedFieldName(field.apiName))
+            throw refusal("fields", "The server uses this API name.", "fieldNameReserved");
+          if (ids.has(field.apiName)) invalid("Give each new field a different API name.");
+          const id = randomUUID();
+          ids.set(field.apiName, id);
+          if (assignNumbers) numbered.push(id);
+          return {
+            ...field,
+            ...(field.subform ? { subform: withRemoved(field.subform) } : {}),
             id,
             lifecycle: "active",
-          },
-        ];
-        // A create can place the generated identity using the new API name only.
+          };
+        });
+        guard = () => {
+          for (const { field } of entries) {
+            this.assertTargets(module, field);
+            if (field.globalSet) {
+              const set = this.joinSet(field.globalSet, field, field, counts.get(field.globalSet));
+              this.assertSetDefault(
+                [...(field.picklist ?? []), ...setOptions(set)],
+                field.defaultValue,
+              );
+            }
+          }
+        };
+        // Layouts refer to new fields by API name until their identities are generated here.
+        const identity = (value: string) => ids.get(value) ?? value;
         if (patch.layouts)
           patch.layouts = patch.layouts.map((layout) => ({
             ...layout,
             sections: layout.sections.map((section) => ({
               ...section,
-              fields: section.fields.map((value) => (value === command.field.apiName ? id : value)),
-              columns: section.columns.map((column) =>
-                column.map((value) => (value === command.field.apiName ? id : value)),
-              ),
+              fields: section.fields.map(identity),
+              columns: section.columns.map((column) => column.map(identity)),
             })),
           }));
-        if (command.renumber) renumber(id);
-        targetIds.push(id);
+        if (numbered.length) renumber(...numbered);
+        if (command.type === "fields.create") addedFields = [...ids.values()];
+        targetIds.push(...ids.values());
         break;
       }
       case "field.patch": {
@@ -627,6 +642,6 @@ export class CustomizationService {
           throw new SchemaStaleError(this.metadata.revision(this.context.orgId, module));
         throw error;
       });
-    return { revision: schemaRevision(next) };
+    return { revision: schemaRevision(next), ...(addedFields ? { addedFields } : {}) };
   }
 }

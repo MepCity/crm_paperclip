@@ -1,5 +1,6 @@
-import { inflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { ValidationError } from "../errors";
+import { zip } from "../transfer/xlsx";
 import { CLIENT_CODE_LIMITS } from "./model";
 import { filledText } from "./texts";
 
@@ -77,6 +78,28 @@ export function widgetPath(name: string): string | null {
   return parts.every((part) => part && part !== "." && part !== ".." && !/[. ]$/.test(part))
     ? path
     : null;
+}
+
+/** Packages text using the same archive format and limits as a widget upload. */
+export function packWidgetText(files: readonly { path: string; content: string }[]): Uint8Array {
+  if (files.length > CLIENT_CODE_LIMITS.widgetFiles)
+    throw refused("widgetArchiveFiles", { max: CLIENT_CODE_LIMITS.widgetFiles });
+  const entries = files.map(({ path, content }) => {
+    if (!widgetPath(path)) throw refused("widgetArchiveName", { name: path.slice(0, 100) });
+    return { name: path, text: content };
+  });
+  const size = entries.reduce((total, { text }) => total + Buffer.byteLength(text), 0);
+  if (size > CLIENT_CODE_LIMITS.widgetBytes)
+    throw refused("widgetArchiveSize", { max: CLIENT_CODE_LIMITS.widgetBytes / 1024 ** 2 });
+  const archive = zip(entries, (data) => deflateRawSync(data));
+  if (archive.byteLength > CLIENT_CODE_LIMITS.widgetArchiveBytes) {
+    const max = CLIENT_CODE_LIMITS.widgetArchiveBytes / 1024 ** 2;
+    const message = filledText("widgetArchiveUploadSize", "The archive may be at most {max} MB.", {
+      max,
+    });
+    throw new ValidationError({ files: [message] }, message);
+  }
+  return archive;
 }
 
 /**

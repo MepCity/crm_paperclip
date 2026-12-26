@@ -6,7 +6,7 @@ import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationCommandSchema } from "./commands";
 import { InMemorySchemaCoordinator, schemaRevision } from "./coordinator";
-import { fieldSections } from "./layout-placement";
+import { fieldSections, withFieldPlaced } from "./layout-placement";
 import { InMemoryCustomizationAdapter } from "./memory";
 import { layoutSchema } from "./schema";
 import { CustomizationService } from "./service";
@@ -111,6 +111,44 @@ describe("admin customization commands", () => {
       ),
     ).toBe(true);
     expect(Object.isFrozen(t.audit()[0])).toBe(true);
+  });
+
+  it("publishes a batch of fields and their layout together in one revision", async () => {
+    const t = setup();
+    const before = t.read();
+    const fields = [
+      { field: scalarField },
+      { field: { ...scalarField, apiName: "Another_Note", label: "Another note" } },
+    ] as const;
+    const layout = fields.reduce(
+      (layout, { field }) => withFieldPlaced(layout, field.apiName),
+      required(before.layouts[0]),
+    );
+    const command = {
+      type: "fields.create" as const,
+      fields: [...fields],
+      layout: layoutSchema.parse(layout),
+    };
+    await expect(
+      t.execute({
+        ...command,
+        fields: [fields[0], { field: { ...fields[1].field, apiName: scalarField.apiName } }],
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(t.read()).toEqual(before);
+    expect(t.audit()).toEqual([]);
+
+    await t.execute(command);
+    const after = t.read();
+    const ids = after.fields
+      .filter(({ apiName }) => fields.some(({ field }) => field.apiName === apiName))
+      .map(({ id }) => id);
+    expect(ids).toHaveLength(2);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(after.layouts[0]?.sections.flatMap(({ fields }) => fields)).toEqual(
+      expect.arrayContaining(ids),
+    );
+    expect(t.audit()).toEqual([expect.objectContaining({ operation: "fields.create" })]);
   });
 
   it("rejects stale commands without audit or metadata side effects", async () => {
