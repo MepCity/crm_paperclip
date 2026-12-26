@@ -1,4 +1,5 @@
 import { signUpNewUser } from "./support/auth";
+import { untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -53,6 +54,8 @@ test("a page whose code did not come offers to try again", async ({ page, pageEr
   await page.goto(`/crm/${slug}/tab/Contacts/list`);
   const row = page.locator("tbody a[href*='/tab/Contacts/']").first();
   await expect(row).toBeVisible();
+  // Before that a link is followed by the browser itself, with a new document.
+  await untilTakenOver(row);
   await page.route(CODE, (route) => route.abort());
   await row.click();
   const message = page.getByRole("alertdialog", { name: "This page could not be opened." });
@@ -63,4 +66,41 @@ test("a page whose code did not come offers to try again", async ({ page, pageEr
   // The files that were kept from coming, as the browser tells of them.
   const kept = pageErrors.filter((error) => !error.includes("net::ERR_FAILED"));
   pageErrors.splice(0, pageErrors.length, ...kept);
+});
+
+test("a press before the code of the page has come is kept until it has", async ({ page }) => {
+  await signUpNewUser(page);
+  const { slug } = await createOrganization(page);
+  const early = async (path: string, press: () => Promise<void>, seen: () => Promise<void>) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(CODE, async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    await press();
+    release();
+    await seen();
+    await page.unroute(CODE);
+  };
+  const list = `/crm/${slug}/tab/Contacts/list`;
+  await page.goto(list);
+  const row = page.locator("tbody a[href*='/tab/Contacts/']").first();
+  const record = await row.getAttribute("href");
+  if (!record) throw new Error("Expected the address of a record");
+
+  await early(
+    list,
+    () => page.getByRole("button", { name: "Actions", exact: true }).click(),
+    () => expect(page.getByRole("menuitem", { name: "Manage Tags", exact: true })).toBeVisible(),
+  );
+  const timeline = page.locator("[data-record-frame]").getByRole("tab", { name: "Timeline" });
+  await early(
+    record,
+    () => timeline.click(),
+    () => expect(timeline).toHaveAttribute("aria-selected", "true"),
+  );
 });

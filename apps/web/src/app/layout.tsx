@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { CSSProperties, ReactNode } from "react";
 import { DisplayProvider } from "@/components/display/display-provider";
 import { wordStyle } from "@/components/display/display-words";
+import { EARLY_PRESS_SCRIPT } from "@/components/shell/early-press";
 import { ToastProvider } from "@/components/ui/toast";
 import { translator } from "@/i18n/catalogs";
 import { PageLanguage } from "@/i18n/language";
@@ -39,6 +40,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {...displayAttributes(personal ? settings : null)}
       {...(personal ? { style: wordStyle(words) as CSSProperties } : {})}
     >
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant of our own */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_PRESS_SCRIPT }} />
+      </head>
       <body>
         <PageLanguage language={language}>
           <DisplayProvider userId={user?.id ?? null} initial={settings} words={words}>

@@ -8,6 +8,7 @@ import {
   moduleRecordEditPath,
   moduleRecordPath,
 } from "./support/crm-paths";
+import { untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
 import { isShellBackgroundRequest } from "./support/shell-requests";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -268,6 +269,7 @@ test.describe("Lead record detail page", () => {
       if (parsed) seen.push(parsed);
     };
     page.on("request", onRequest);
+    await untilTakenOver(link);
     await link.click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
     const heading = page.locator("[data-record-header]").getByRole("heading", { level: 1 });
