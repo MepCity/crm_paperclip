@@ -155,7 +155,7 @@ describe("approval setup", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it("reorders, deactivates through the cache version and refuses to delete used processes", async () => {
+  it("reorders, lets deactivated requests finish and unlocks records when a process is archived", async () => {
     const s = await setup();
     const one = await makeProcess(s, { name: "One", trigger: "create" });
     const two = await makeProcess(s, { name: "Two", trigger: "create" });
@@ -165,14 +165,15 @@ describe("approval setup", () => {
     await s.write(s.b, s.deal("1"));
     const request = await onlyRequest(s, s.c);
     expect(request.processName).toBe("Two");
-    await expect(s.service.processes.remove(s.admin, "approval", two.id)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
-    // Deactivating invalidates the cache: no new request for the next record.
+    // Deactivation prevents new requests while the existing one stays pending.
     await s.service.processes.update(s.admin, "approval", two.id, { active: false });
     await s.service.processes.update(s.admin, "approval", one.id, { active: false });
     await s.write(s.b, s.deal("2"));
     expect((await s.service.listQueue(s.c, { type: "approval" })).items).toHaveLength(1);
+    await s.service.processes.remove(s.admin, "approval", two.id);
+    expect((await s.service.detail(s.c, request.id)).request.status).toBe("recalled");
+    await expect(s.service.assertEditable(s.b, "Deals", ["1"], "update")).resolves.toBeUndefined();
+    expect(s.updates).toEqual([]);
     await s.service.processes.remove(s.admin, "approval", one.id);
   });
 });

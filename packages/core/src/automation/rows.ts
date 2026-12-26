@@ -51,6 +51,7 @@ export const actionRow = (row: Row): StoredAction => ({
 /** A run with what only the engine needs. */
 export interface StoredRun extends AutomationRun {
   actions: RunAction[];
+  approvalRequestId: string | null;
   snapshot: Record<string, unknown> | null;
   scheduledId: string | null;
   actorUserId: string;
@@ -60,6 +61,7 @@ export interface StoredRun extends AutomationRun {
 
 export const runRow = (row: Row): StoredRun => ({
   id: String(row.id),
+  approvalRequestId: row.approval_request_id ? String(row.approval_request_id) : null,
   ruleId: row.rule_id === null ? null : String(row.rule_id),
   ruleName: String(row.rule_name),
   module: String(row.module),

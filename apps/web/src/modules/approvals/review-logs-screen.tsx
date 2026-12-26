@@ -164,7 +164,9 @@ export function ReviewLogsScreen({ orgSlug, type = "review" }: ReviewLogsScreenP
       setOpen: setActionOpen,
       options: [
         { id: "", label: t("approvals.logs.allActions") },
-        ...meta.actions.map((a) => ({ id: a, label: actionLabel(a) })),
+        ...meta.actions
+          .filter((action) => type === "approval" || action !== "auto_approved")
+          .map((action) => ({ id: action, label: actionLabel(action) })),
       ],
       value: actionFilter,
       onSelect: setActionFilter,
@@ -267,7 +269,14 @@ export function ReviewLogsScreen({ orgSlug, type = "review" }: ReviewLogsScreenP
                     <td className="px-4 py-3 text-text-muted">
                       {display.getModuleSingular(item.module)}
                     </td>
-                    <td className="px-4 py-3 text-text">{item.processName}</td>
+                    <td className="px-4 py-3 text-text">
+                      {item.processName}
+                      {item.rulePosition && (
+                        <p className="text-text-muted">
+                          {t("approvals.rules.number", { count: item.rulePosition })}
+                        </p>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-text-muted">
                       {t("approvals.logs.stepNumber", { step: item.step })}
                     </td>

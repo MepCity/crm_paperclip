@@ -18,7 +18,7 @@ export function ApproverPicker({
   options,
   onChange,
 }: {
-  kind: Exclude<ApproverKind, "record_owner_manager">;
+  kind: Extract<ApproverKind, "users" | "roles" | "groups">;
   refs: readonly string[];
   step: number;
   options: ApproverOptions;

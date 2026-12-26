@@ -165,8 +165,12 @@ const storedDefinitions = (orgId: string) => {
     UNION ALL SELECT 'assignmentRule', name, module, entries
       FROM assignment_rules WHERE ${mine("assignment_rules")}
     UNION ALL SELECT kind, name, module, jsonb_build_object('criteria', criteria, 'reviewFields',
-        review_fields, 'onApprove', on_approve, 'onReject', on_reject)
+        review_fields, 'onApprove', on_approve, 'onReject', on_reject, 'rules', rules)
       FROM approval_processes WHERE ${mine("approval_processes")} AND deleted_at IS NULL
+    UNION ALL SELECT 'approval', p.name, r.record_module, r.rule_snapshot
+      FROM approval_requests r JOIN approval_processes p
+        ON p.organization_id = r.organization_id AND p.id = r.process_id
+      WHERE r.organization_id = ${orgId} AND (r.status = 'pending' OR r.closed_from_status = 'pending')
     UNION ALL SELECT 'cadence', cadences.name, cadences.module, jsonb_build_array(steps, exit_rules)
       FROM cadences JOIN cadence_versions version
         ON version.organization_id = cadences.organization_id AND version.cadence_id = cadences.id

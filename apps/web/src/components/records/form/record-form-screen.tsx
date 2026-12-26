@@ -47,6 +47,7 @@ import {
 import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
+import { useRecordApproval } from "@/modules/approvals/record-approval-notice";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { useFormScripts } from "@/modules/client-code/use-form-scripts";
 import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
@@ -309,9 +310,16 @@ function LoadedRecordForm({
     config.module,
   );
   const lock = useRecordLock(orgSlug, metadata, editedId ? sourceRecord : undefined);
+  const approval = useRecordApproval(orgSlug, config.module, editedId);
   /** The fields the record's lock keeps, as one text so that it only changes with them. */
   const heldFields = metadata.fields
-    .flatMap(({ apiName }) => (lock.holds(apiName) ? apiName : []))
+    .flatMap(({ apiName }) =>
+      lock.holds(apiName) ||
+      approval?.canEdit === false ||
+      (approval?.editableFields && !approval.editableFields.includes(apiName))
+        ? [apiName]
+        : [],
+    )
     .join(" ");
   const rules = useMemo(() => {
     const resolved = resolveFormRules(config.rules, { mode, metadata, record: sourceRecord });

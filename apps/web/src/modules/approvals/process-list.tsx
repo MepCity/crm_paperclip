@@ -255,13 +255,19 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
                       >
                         {process.name}
                       </Link>
+                      {kind === "approval" && process.description && (
+                        <p className="mt-0.5 whitespace-pre-wrap text-sm text-text-muted">
+                          {process.description}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-text-muted">
                       {display.getModulePlural(process.module)}
                     </td>
                     <td className="px-4 py-3 text-text-muted">{triggerLabel(process.trigger)}</td>
-                    {/* A process here is one rule: its conditions and the steps that follow. */}
-                    {kind === "approval" && <td className="px-4 py-3 text-text-muted">1</td>}
+                    {kind === "approval" && (
+                      <td className="px-4 py-3 text-text-muted">{process.rules?.length ?? 1}</td>
+                    )}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <Switch

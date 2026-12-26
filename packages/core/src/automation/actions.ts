@@ -259,8 +259,8 @@ async function startFunction(
 ): Promise<StepResult> {
   const { ctx, run, record, index, functions } = step;
   const { functionId, runAs } = action;
-  // Only saving a workflow rule checks whose rights a function gets; no other owner of actions does.
-  if (!run.ruleId) return { state: "failed", reason: "function_gone" };
+  // The setup of workflows and approvals validates whose rights the function gets.
+  if (!run.ruleId && !run.approvalRequestId) return { state: "failed", reason: "function_gone" };
   // A function has one turn in a chain, like a rule: it cannot start itself again.
   if (run.path.includes(`function:${functionId}`))
     return { state: "skipped", reason: "loop_limit" };

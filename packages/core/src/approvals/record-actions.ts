@@ -8,6 +8,8 @@ export type RecordApprovalAction = {
   kind: "approval" | "review";
   action: "submitted" | "approved" | "rejected" | "delegated" | "recalled" | "auto_approved";
   processName: string;
+  rulePosition?: number;
+  stageName?: string;
   actor: { id: string; name: string } | null;
   targetName: string | null;
   /** Only for administrators, the submitter and the approvers of the request. */
@@ -29,7 +31,10 @@ export function recordApprovalActions(
     const admin = await isAdmin(tx, ctx);
     const rows = rowsOf(
       await tx.execute(sql`
-        SELECT x.id, r.kind, x.action, x.comment, x.acted_at, p.name AS process_name,
+        SELECT x.id, r.kind, x.action, x.comment, x.acted_at,
+          coalesce(r.rule_snapshot->>'processName', p.name) AS process_name,
+          r.rule_snapshot->>'position' AS rule_position,
+          r.rule_snapshot->'steps'->(x.step - 1)->>'name' AS stage_name,
           x.actor_user_id, au.name AS actor_name, tu.name AS target_name,
           (r.submitter_user_id = ${ctx.userId} OR EXISTS (
             SELECT 1 FROM approval_request_approvers v WHERE v.organization_id = r.organization_id
@@ -49,6 +54,8 @@ export function recordApprovalActions(
       kind: row.kind as RecordApprovalAction["kind"],
       action: row.action as RecordApprovalAction["action"],
       processName: String(row.process_name),
+      ...(row.rule_position ? { rulePosition: Number(row.rule_position) } : {}),
+      ...(row.stage_name ? { stageName: String(row.stage_name) } : {}),
       actor: row.actor_user_id
         ? { id: String(row.actor_user_id), name: String(row.actor_name ?? "") }
         : null,

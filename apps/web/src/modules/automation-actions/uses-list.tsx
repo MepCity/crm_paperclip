@@ -8,6 +8,7 @@ const USE_PATH: Record<ActionUse["kind"], string> = {
   workflow: "workflow-rules",
   blueprint: "blueprint",
   connected: "connected-workflow",
+  approval: "approval-processes",
 };
 
 export function UsesList({ orgSlug, uses }: { orgSlug: string; uses: readonly ActionUse[] }) {

@@ -182,6 +182,7 @@
   "logResult": "Sonuç",
   "dueAt": "Planlanan: {time}",
   "trigger": {
+    "approval": "Onay",
     "create": "Kayıt oluşturuldu",
     "edit": "Kayıt düzenlendi",
     "field": "Alan değişti",
@@ -298,6 +299,7 @@
     "does": "Ne yapar",
     "unused": "Kullanılmıyor",
     "use": {
+      "approval": "Onay Süreci",
       "workflow": "İş akışı kuralı",
       "blueprint": "Şema",
       "connected": "Bağlı iş akışı"

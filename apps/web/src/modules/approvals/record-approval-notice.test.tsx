@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import * as api from "./api";
@@ -59,6 +60,36 @@ describe("RecordApprovalNotice", () => {
     renderProbe("Deals", "tr");
     expect(await screen.findByText("Bu kayıt onay bekliyor (Big deals).")).toBeDefined();
     expect(screen.queryByText(/yalnız onaylayanlar/)).toBeNull();
+  });
+
+  it("shows each open stage with its own approver and the matched rule", async () => {
+    vi.mocked(api.fetchRecordApproval).mockResolvedValue({
+      ...pending,
+      rulePosition: 2,
+      stages: [
+        { step: 1, name: "First stage", approvers: [{ id: "a", name: "Approver A" }] },
+        { step: 3, name: "Third stage", approvers: [{ id: "b", name: "Approver B" }] },
+      ],
+    });
+    renderProbe("Deals");
+    expect(await screen.findByText("Rule 2")).toBeDefined();
+    expect(screen.getByText("First stage — Approver A")).toBeDefined();
+    expect(screen.getByText("Third stage — Approver B")).toBeDefined();
+  });
+
+  it("offers resubmission in Turkish for an eligible rejection", async () => {
+    const user = userEvent.setup();
+    const resubmit = vi.fn(async () => {});
+    render(
+      <LanguageProvider language="tr">
+        <RecordApprovalNotice
+          approval={{ ...pending, status: "rejected", canResubmit: true }}
+          resubmit={resubmit}
+        />
+      </LanguageProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Yeniden Gönder" }));
+    await waitFor(() => expect(resubmit).toHaveBeenCalledTimes(1));
   });
 
   it("asks nothing for a module no process can watch", async () => {

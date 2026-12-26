@@ -2332,9 +2332,11 @@ export function createFixtureRecordService(
     module: string,
     ids: readonly string[],
     operation: "update" | "delete",
+    fields?: readonly string[],
   ) => {
     await recordRestrictions()?.assertEditable(ctx, { module, ids });
-    if (observer) await observer.assertEditable({ module, ids, operation });
+    if (observer)
+      await observer.assertEditable({ module, ids, operation, ...(fields ? { fields } : {}) });
   };
   type ObservedWrite = {
     module: string;
@@ -3861,7 +3863,7 @@ export function createFixtureRecordService(
     mayShare: async (id) => [null, "open"].includes(await sharing.refusal(DEAL_TEAM_MODULE, id)),
     assertEditable: async (id) => {
       await assertRecordLevel(DEAL_TEAM_MODULE, [id], "edit");
-      await assertUnlocked(DEAL_TEAM_MODULE, [id], "update");
+      await assertUnlocked(DEAL_TEAM_MODULE, [id], "update", [DEAL_TEAM_KEY]);
     },
     writable: (record) => {
       try {
@@ -3946,7 +3948,7 @@ export function createFixtureRecordService(
     marks: RecordInput = {},
   ) => {
     const unique = [...new Set(ids)];
-    await assertUnlocked(module, unique, "update");
+    await assertUnlocked(module, unique, "update", Object.keys(input));
     await loadBooking(module, input, unique);
     await writeBatch(module, ids, { ...input, ...marks }, mechanism);
   };
@@ -3974,7 +3976,7 @@ export function createFixtureRecordService(
       assertModuleWritable(module);
       if (reader?.readOnlyFields(module).has(field.apiName))
         throw new ForbiddenError(undefined, "field_forbidden");
-      await assertUnlocked(module, ids, "update");
+      await assertUnlocked(module, ids, "update", [field.apiName]);
       await writeBatch(module, ids, (record) => {
         const input = { [field.apiName]: change(record) };
         assertNoConvertedLead(module, input, record.fields);
@@ -6322,7 +6324,7 @@ export function createFixtureRecordService(
       assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
       await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
-      await assertUnlocked(module, [id], "update");
+      await assertUnlocked(module, [id], "update", Object.keys(normalized));
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
         options?.webformSubmission

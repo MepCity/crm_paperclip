@@ -4,6 +4,7 @@ import type { NamedReason } from "@crm/core/approvals/reasons";
 import { type FormatOptions, formatDateTime } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useEffect, useState } from "react";
+import { controlClass } from "@/components/records/criteria/control-class";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue } from "@/components/records/field-format";
 import {
   SelectUserDialog,
@@ -227,6 +228,12 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
   // Decision dialogs state
   const [approveDialogOpen, setApproveDialogOpen] = useState(false);
   const [approveComment, setApproveComment] = useState("");
+  const [chosenStage, setChosenStage] = useState<number>();
+  const [returnTo, setReturnTo] = useState(0);
+  const stages = detail?.decisionStages ?? [];
+  const stage = chosenStage && stages.includes(chosenStage) ? chosenStage : stages[0];
+  const stageInput =
+    stage && detail?.revision !== undefined ? { step: stage, revision: detail.revision } : {};
 
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [rejectComment, setRejectComment] = useState("");
@@ -244,6 +251,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
     // Clicking through rows quickly must not show an earlier row's answer.
     let current = true;
     setDetail(null);
+    setChosenStage(undefined);
     setLoading(true);
     setError(null);
     fetchApprovalDetail(orgSlug, approvalId)
@@ -259,6 +267,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
     try {
       setSubmitting(true);
       await decideApprovalAction(orgSlug, approvalId, "approve", {
+        ...stageInput,
         comment: approveComment.trim() || undefined,
       });
       setApproveDialogOpen(false);
@@ -283,6 +292,8 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
       setSubmitting(true);
       setRejectError(null);
       await decideApprovalAction(orgSlug, approvalId, "reject", {
+        ...stageInput,
+        ...(detail?.rejectionScope === "choose" ? { returnTo } : {}),
         comment: trimmed,
         ...(rejectedFields.length ? { rejectedFields } : {}),
         ...(reasons.length ? { reasons } : {}),
@@ -300,7 +311,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
   const handleDelegate = async (targetUserId: string) => {
     try {
       setSubmitting(true);
-      await decideApprovalAction(orgSlug, approvalId, "delegate", { targetUserId });
+      await decideApprovalAction(orgSlug, approvalId, "delegate", { ...stageInput, targetUserId });
       setDelegateDialogOpen(false);
       onDecided();
     } catch (err) {
@@ -423,17 +434,22 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                       {t("approvals.detail.process")}
                     </span>
                     <span className="font-semibold text-text">{detail.request.processName}</span>
+                    {detail.request.rulePosition && (
+                      <p>{t("approvals.rules.number", { count: detail.request.rulePosition })}</p>
+                    )}
                   </div>
                   <div>
                     <span className="text-xs text-text-muted block">
                       {t("approvals.detail.currentStep")}
                     </span>
                     <span className="font-semibold text-text">
-                      {t("approvals.detail.stepOf", {
-                        step: detail.request.step,
-                        count: detail.request.stepCount,
-                        name: detail.request.stepName,
-                      })}
+                      {detail.request.openStages?.length
+                        ? detail.request.openStages.map(({ name }) => name).join(", ") || "—"
+                        : t("approvals.detail.stepOf", {
+                            step: detail.request.step,
+                            count: detail.request.stepCount,
+                            name: detail.request.stepName,
+                          })}
                     </span>
                   </div>
                 </div>
@@ -446,10 +462,12 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                 <h3 className="text-sm font-semibold text-text">{t("approvals.detail.steps")}</h3>
                 <div className="space-y-4">
                   {detail.steps.map((st) => {
-                    const isCurrent =
-                      st.step === detail.request.step && OPEN_STATUSES.has(detail.request.status);
-                    const isPast =
-                      st.step < detail.request.step || detail.request.status === "approved";
+                    const isCurrent = st.status
+                      ? st.status === "waiting"
+                      : st.step === detail.request.step && OPEN_STATUSES.has(detail.request.status);
+                    const isPast = st.status
+                      ? st.status === "approved"
+                      : st.step < detail.request.step || detail.request.status === "approved";
                     return (
                       <div
                         key={st.step}
@@ -523,6 +541,9 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-text">
                               {t(`approvals.action.${act.action}`)}
+                              {detail.request.rulePosition && act.action !== "submitted" && (
+                                <> — {detail.steps.find(({ step }) => step === act.step)?.name}</>
+                              )}
                             </span>
                             <span className="text-text-muted">
                               — {act.actor?.name ?? t("approvals.system")}
@@ -570,6 +591,24 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
             )}
             {detail.permissions.canDecide && (
               <>
+                {stages.length > 1 && (
+                  <label className="text-sm">
+                    {t("approvals.rules.decisionStage")}
+                    <select
+                      className={`${controlClass} block`}
+                      value={stage}
+                      onChange={(event) => setChosenStage(Number(event.target.value))}
+                    >
+                      {detail.steps
+                        .filter(({ step }) => stages.includes(step))
+                        .map(({ step, name }) => (
+                          <option key={step} value={step}>
+                            {name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <Button
                   variant="secondary"
                   onPress={() => setDelegateDialogOpen(true)}
@@ -581,6 +620,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                   variant="danger"
                   onPress={() => {
                     setRejectComment("");
+                    setReturnTo(0);
                     setRejectError(null);
                     setRejectedFields([]);
                     setReasons([]);
@@ -656,6 +696,25 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
             />
           )}
           <p className="text-sm text-text-muted">{t("approvals.detail.rejectText")}</p>
+          {detail?.rejectionScope === "choose" && (
+            <label className="text-sm">
+              {t("approvals.rules.returnTo")}
+              <select
+                className={`${controlClass} block`}
+                value={returnTo}
+                onChange={(event) => setReturnTo(Number(event.target.value))}
+              >
+                <option value={0}>{t("approvals.rules.rejectAll")}</option>
+                {detail.steps
+                  .filter(({ step }) => stage !== undefined && step < stage)
+                  .map(({ step, name }) => (
+                    <option key={step} value={step}>
+                      {name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           <TextArea
             label={t("approvals.detail.rejectComment")}
             value={rejectComment}

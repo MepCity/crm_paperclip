@@ -1,4 +1,5 @@
-import { signUpNewUser } from "./support/auth";
+import { createStandardManagerUser } from "@crm/core/testing";
+import { signIn, signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -90,27 +91,35 @@ test("My Jobs screen, review logs and approval/review process settings screens",
   expect(failed).toEqual([]);
 });
 
-test("an administrator sets up an approval process and decides a request", async ({ page }) => {
+test("two ordered rules route a request to two parallel approvers", async ({ page, browser }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const list = `/crm/${org.slug}/settings/approval-processes`;
+  const second = await createStandardManagerUser(org.slug);
   const process = page.getByRole("link", { name: "Large deals", exact: true });
 
   await page.goto(list);
   await page.getByRole("link", { name: "Create Approval Process" }).click();
   await page.getByLabel("Process name").fill("Large deals");
+  await page.getByLabel("Description").fill("Uses two review routes");
   await page.getByLabel("Records that meet these conditions").check();
   await page.getByLabel("Field 1", { exact: true }).selectOption("Amount");
   await page.getByLabel("Operator 1").selectOption("greater_equal");
   await page.getByLabel("Value 1", { exact: true }).fill("50000");
   await page.getByRole("checkbox", { name: /Test User/ }).check();
   await page.getByRole("button", { name: "+ Add Step" }).click();
-  await page.getByLabel("Step 2 approver type").selectOption("roles");
-  await page.getByRole("checkbox", { name: "Administrators" }).check();
-  const approved = page.getByRole("group", { name: "When Approved" });
-  await approved.getByRole("button", { name: "+ Add Field Update" }).click();
-  await approved.getByLabel("Field to update 1").selectOption("Next_Step");
-  await approved.getByLabel("New value 1").fill("Send contract");
+  const secondStage = page.getByRole("group", { name: "Step 2", exact: true });
+  await secondStage.getByRole("checkbox", { name: /Standard Manager/ }).check();
+  await page.getByLabel("Stage order", { exact: true }).selectOption("parallel");
+  const approved = page.getByRole("region", { name: "Actions", exact: true });
+  await approved.getByLabel(/When Approved:.*Add Action/i).selectOption("field_update");
+  await approved.getByLabel("Field", { exact: true }).selectOption("Next_Step");
+  await approved.getByLabel("Value", { exact: true }).fill("Send contract");
+  await page.getByRole("button", { name: "Add Rule" }).click();
+  await page.getByLabel("Step 1 approver type").selectOption("record_owner");
+  await page.getByRole("button", { name: "Reorder Rules" }).click();
+  await expect(page.getByRole("button", { name: "Save New Order" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(list);
 
@@ -119,8 +128,10 @@ test("an administrator sets up an approval process and decides a request", async
   await expect(page.getByRole("heading", { name: /Large deals/ })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Value 1", { exact: true })).toHaveValue("50000");
-  await expect(page.getByLabel("Step 2 approver type")).toHaveValue("roles");
-  await expect(approved.getByLabel("New value 1")).toHaveValue("Send contract");
+  await expect(page.getByLabel("Stage order", { exact: true })).toHaveValue("parallel");
+  await expect(approved.getByLabel("Value", { exact: true })).toHaveValue("Send contract");
+  await page.getByRole("button", { name: "Rule 2", exact: true }).click();
+  await expect(page.getByLabel("Step 1 approver type")).toHaveValue("record_owner");
 
   const headers = { "X-CRM-ORG": org.slug, Origin: new URL(page.url()).origin };
   const create = async (module: string, data: object): Promise<string> => {
@@ -140,19 +151,38 @@ test("an administrator sets up an approval process and decides a request", async
     Amount: 60000,
   });
 
-  await page.goto(`/crm/${org.slug}/tab/Approvals`);
-  const row = page.getByRole("button", { name: "Approval deal" });
-  for (const step of ["1 of 2 (Step 1)", "2 of 2 (Step 2)"]) {
-    await page.getByRole("tab", { name: /Reviews/ }).click();
+  const other = await browser.newContext();
+  try {
+    const reviewer = await other.newPage();
+    await signIn(reviewer, second);
+    const jobs = `/crm/${org.slug}/tab/Approvals`;
+    await reviewer.goto(jobs);
+    await reviewer.getByRole("tab", { name: /Approvals/ }).click();
+    await reviewer.getByRole("button", { name: "Approval deal" }).click();
+    const reviewerPanel = reviewer.getByTestId("item-detail-panel");
+    await expect(reviewerPanel.getByText("Step 1, Step 2", { exact: true })).toBeVisible();
+    await expect(reviewerPanel.getByText("Rule 1", { exact: true })).toBeVisible();
+
+    // The second approver can decide before the first stage.
+    await reviewerPanel.getByRole("button", { name: "Approve", exact: true }).click();
+    const secondDialog = reviewer.getByRole("dialog").filter({ hasText: "Approve Record" }).last();
+    await secondDialog.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(secondDialog).toHaveCount(0);
+    const inProgress = await page.request.get(`/crm/v2.1/Deals/${deal}/approval`, { headers });
+    expect((await inProgress.json()).approval.stages).toMatchObject([{ step: 1, name: "Step 1" }]);
+
+    await page.goto(jobs);
     await page.getByRole("tab", { name: /Approvals/ }).click();
+    const row = page.getByRole("button", { name: "Approval deal" });
     await row.click();
-    await expect(page.getByText(step)).toBeVisible();
-    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    const panel = page.getByTestId("item-detail-panel");
+    await panel.getByRole("button", { name: "Approve", exact: true }).click();
     const dialog = page.getByRole("dialog").filter({ hasText: "Approve Record" }).last();
     await dialog.getByRole("button", { name: "Approve", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+  } finally {
+    await other.close();
   }
-  await expect(row).toHaveCount(0);
   const stored = await page.request.get(`/crm/v2.2/Deals/${deal}`, { headers });
   expect((await stored.json()).data[0].Next_Step).toBe("Send contract");
 

@@ -61,6 +61,7 @@ export interface RecordWriteObserver {
     module: string;
     ids: readonly string[];
     operation: "update" | "delete";
+    fields?: readonly string[];
   }): Promise<void>;
   /**
    * Work that is a condition of the write (the approval request). Receives all writes, deletes

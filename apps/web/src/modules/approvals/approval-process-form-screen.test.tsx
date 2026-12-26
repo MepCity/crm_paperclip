@@ -19,10 +19,11 @@ const GROUP = "22222222-2222-4222-8222-222222222222";
 function serve(stored?: ApprovalProcess) {
   return stubServer({
     [`GET ${PATH}/actions/options`]: () => ({
-      users: [{ id: "user-1", name: "Ada Admin", email: "ada@example.test" }],
+      users: [{ id: "user-1", name: "Approver One", email: "approver-one@example.test" }],
       roles: [{ id: "11111111-1111-4111-8111-111111111111", name: "Sales Manager" }],
       groups: [{ id: GROUP, name: "Finance" }],
     }),
+    [`GET ${PATH}/actions/options?module=Deals`]: () => ({ functions: [], savedActions: [] }),
     [`GET ${PATH}/process-1`]: () => stored,
     [`POST ${PATH}`]: (call) => ({ ...testProcess(), ...(call.body as object) }),
     [`PATCH ${PATH}/process-1`]: (call) => ({ ...testProcess(), ...(call.body as object) }),
@@ -54,41 +55,53 @@ describe("process form", () => {
     await user.selectOptions(screen.getByLabelText("Match conditions"), "or");
     await user.selectOptions(screen.getByLabelText("Field 2"), "Stage");
     await user.selectOptions(screen.getByLabelText("Value 2"), "Closed Won");
-    await user.click(screen.getByRole("checkbox", { name: /Ada Admin/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Approver One/ }));
     await user.click(screen.getByRole("button", { name: "+ Add Step" }));
     await user.selectOptions(screen.getByLabelText("Step 2 approver type"), "groups");
     await user.click(screen.getByRole("checkbox", { name: "Finance" }));
     await user.selectOptions(screen.getByLabelText("Step 2 rule"), "all");
-    const approved = within(screen.getByRole("group", { name: "When Approved" }));
-    await user.click(approved.getByRole("button", { name: "+ Add Field Update" }));
-    await user.selectOptions(approved.getByLabelText("Field to update 1"), "Next_Step");
-    await user.type(approved.getByLabelText("New value 1"), "Send contract");
+    await user.selectOptions(screen.getByLabelText("Stage order"), "parallel");
+    const approved = within(screen.getByRole("region", { name: /^Actions$/ }));
+    await user.selectOptions(
+      approved.getByLabelText(/When Approved:.*Add Action/i),
+      "field_update",
+    );
+    await user.selectOptions(approved.getByLabelText("Field"), "Next_Step");
+    await user.type(approved.getByLabelText("Value"), "Send contract");
     await user.click(save());
 
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/crm/test-org/settings/approval-processes"),
     );
-    expect(saved(server)).toEqual({
+    expect(saved(server)).toMatchObject({
       name: "Discounts",
       module: "Deals",
       trigger: "create_or_edit",
       active: true,
-      criteria: {
-        kind: "criteria",
-        criteria: {
-          groupOperator: "or",
-          group: [
-            { field: "Amount", comparator: "greater_equal", value: 50000 },
-            { field: "Stage", comparator: "equal", value: "Closed Won" },
+      description: "",
+      rules: [
+        {
+          criteria: {
+            kind: "criteria",
+            criteria: {
+              groupOperator: "or",
+              group: [
+                { field: "Amount", comparator: "greater_equal", value: 50000 },
+                { field: "Stage", comparator: "equal", value: "Closed Won" },
+              ],
+            },
+          },
+          steps: [
+            { name: "Step 1", approvers: { kind: "users", refs: ["user-1"] }, rule: "any" },
+            { name: "Step 2", approvers: { kind: "groups", refs: [GROUP] }, rule: "all" },
           ],
+          onApprove: [{ kind: "field_update", field: "Next_Step", value: "Send contract" }],
+          onReject: [],
+          flow: "parallel",
+          approverEdit: { kind: "off" },
+          editRejected: true,
         },
-      },
-      steps: [
-        { name: "Step 1", approvers: { kind: "users", refs: ["user-1"] }, rule: "any" },
-        { name: "Step 2", approvers: { kind: "groups", refs: [GROUP] }, rule: "all" },
       ],
-      onApprove: [{ kind: "field_update", field: "Next_Step", value: "Send contract" }],
-      onReject: [],
     });
   });
 
@@ -135,7 +148,33 @@ describe("process form", () => {
     await waitFor(() => expect(save()).toHaveProperty("disabled", false));
     await user.click(save());
     await waitFor(() => expect(saved(server, "PATCH")).toBeTruthy());
-    expect(saved(server, "PATCH")).toMatchObject({ name: "Renamed", criteria });
+    expect(saved(server, "PATCH")).toMatchObject({ name: "Renamed", rules: [{ criteria }] });
+  });
+
+  it("edits two rules independently and saves their new order explicitly", async () => {
+    const user = userEvent.setup();
+    const server = serve();
+    render(<ApprovalProcessFormScreen orgSlug="test-org" />);
+    await user.type(await screen.findByLabelText("Process name"), "Ordered rules");
+    await user.type(screen.getByLabelText("Description"), "Two routes for approval");
+    expect(screen.queryByRole("button", { name: "Reorder Rules" })).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Step 1 approver type"), "record_owner");
+    await user.click(screen.getByRole("button", { name: "Add Rule" }));
+    await user.selectOptions(screen.getByLabelText("Step 1 approver type"), "hierarchy");
+    await user.type(screen.getByLabelText("Number of levels"), "0");
+    await user.click(screen.getByRole("button", { name: "Reorder Rules" }));
+    await user.click(screen.getByRole("button", { name: "Move rule 2 up" }));
+    expect(saved(server)).toBeUndefined();
+    await user.click(screen.getByRole("button", { name: "Save New Order" }));
+    await waitFor(() =>
+      expect(saved(server)).toMatchObject({
+        description: "Two routes for approval",
+        rules: [
+          { steps: [{ approvers: { kind: "hierarchy", levels: 10 } }] },
+          { steps: [{ approvers: { kind: "record_owner" } }] },
+        ],
+      }),
+    );
   });
 
   it.each(PROCESS_MODULES)("offers the fields of %s", async (module) => {

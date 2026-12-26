@@ -414,6 +414,8 @@ export function ActionList({
   deleting,
   functions = true,
   only = KINDS,
+  limit,
+  single = [],
   onChange,
 }: {
   label: string;
@@ -424,12 +426,20 @@ export function ActionList({
   functions?: boolean;
   /** Offers these kinds alone. */
   only?: readonly RuleAction["kind"][];
+  limit?: number;
+  single?: readonly RuleAction["kind"][];
   onChange: (actions: ActionDraft[]) => void;
 }) {
   const t = useUiTranslations();
+  const used = actions.map(({ action }) =>
+    action.kind === "saved"
+      ? choices.savedActions?.find(({ id }) => id === action.actionId)?.kind
+      : action.kind,
+  );
   const kinds = KINDS.filter(
     (kind) =>
       only.includes(kind) &&
+      (!single.includes(kind) || !used.includes(kind)) &&
       (!deleting || AFTER_DELETE.includes(kind)) &&
       (kind !== "function" || (functions && choices.functions !== undefined)) &&
       (kind !== "circuit" || (functions && choices.circuits !== undefined)) &&
@@ -485,6 +495,7 @@ export function ActionList({
       <select
         aria-label={`${label}: ${t("automation.addAction")}`}
         className={controlClass}
+        disabled={limit !== undefined && actions.length >= limit}
         value=""
         onChange={(event) => {
           const kind = kinds.find((candidate) => candidate === event.target.value);
