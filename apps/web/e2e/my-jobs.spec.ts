@@ -113,7 +113,7 @@ test("two ordered rules route a request to two parallel approvers", async ({ pag
   await page.getByRole("combobox", { name: "Stage order", exact: true }).selectOption("parallel");
   const approved = page.getByRole("region", { name: "Actions", exact: true });
   await approved.getByLabel(/When Approved:.*Add Action/i).selectOption("field_update");
-  await approved.getByLabel("Field", { exact: true }).selectOption("Next_Step");
+  await approved.getByRole("combobox", { name: "Field", exact: true }).selectOption("Next_Step");
   await approved.getByLabel("Value", { exact: true }).fill("Send contract");
   await page.getByRole("button", { name: "Add Rule" }).click();
   await page.getByLabel("Step 1 approver type").selectOption("record_owner");

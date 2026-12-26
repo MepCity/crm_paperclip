@@ -101,7 +101,9 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
   const root = `/crm/${org.slug}`;
   await page.goto(`${root}/settings/business-hours`);
   await page.getByRole("button", { name: "Configure Business Hours" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const saveHours = page.getByRole("button", { name: "Save", exact: true });
+  await saveHours.click();
+  await expect(saveHours).toHaveCount(0);
 
   await page.goto(`${root}/settings/booking`);
   await page.getByRole("tab", { name: "Meetings", exact: true }).click();
@@ -112,6 +114,8 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
   await page.getByRole("group", { name: "Host Information" }).getByRole("checkbox").first().check();
   await page.getByLabel("Minimum Notice Minutes").selectOption("hours");
   await page.getByLabel("Minimum Notice", { exact: true }).fill("1");
+  // The sample activities of a new organization fill the first days.
+  await page.getByLabel("How Far Ahead People Can Book (Days)").fill("60");
   await page.getByRole("checkbox", { name: "Allow the Booker to Reschedule" }).check();
   await page.getByRole("checkbox", { name: "Allow the Booker to Cancel" }).check();
   await page
