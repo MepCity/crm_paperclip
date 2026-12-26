@@ -21,7 +21,6 @@ import {
   type FinderDetail,
   type FinderSummary,
   type PathFinderStage,
-  READY_PATH_FINDER,
   stagesOf,
   TOUCHPOINT_TYPES,
   type TouchpointModule,
@@ -155,11 +154,6 @@ export async function getPathFinder(ctx: OrgContext, id: string): Promise<Finder
 
 export async function assertPathFinderAdmin(ctx: OrgContext): Promise<void> {
   if ((await getAccessSnapshot(ctx)).profileKind !== "administrator") throw new ForbiddenError();
-}
-
-export async function insertReadyPathFinder(tx: Transaction, orgId: string): Promise<void> {
-  await tx.execute(sql`INSERT INTO path_finders (organization_id, name, stages)
-    VALUES (${orgId}, ${READY_PATH_FINDER.name}, ${JSON.stringify(READY_PATH_FINDER.stages)}::jsonb)`);
 }
 
 async function uniqueName<T>(work: () => Promise<T>): Promise<T> {

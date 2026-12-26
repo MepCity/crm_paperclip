@@ -2,7 +2,7 @@ import { schema } from "@crm/db";
 import { sql } from "drizzle-orm";
 import type { WorkflowRuleInput } from "../automation/model";
 import type { JourneyState } from "../journeys/types";
-import { insertReadyPathFinder } from "../path-finder";
+import { insertReadyPathFinder } from "../path-finder/ready";
 import type { Transaction } from "./types";
 
 const bigDealRule = (templateId: string | undefined): WorkflowRuleInput => ({
