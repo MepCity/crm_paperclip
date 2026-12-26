@@ -350,7 +350,14 @@ export function createFixtureCustomViews(
         return copy(present(view, find(module, id, viewer).category, viewer));
       });
     },
-    remove(module: string, id: string, viewer: ViewViewer) {
+    async remove(
+      module: string,
+      id: string,
+      viewer: ViewViewer,
+      assertUnused?: (module: string, id: string) => Promise<void>,
+    ) {
+      editable(module, id, viewer);
+      await assertUnused?.(module, id);
       return store.transact(() => {
         editable(module, id, viewer);
         const views = new Map(store.views);

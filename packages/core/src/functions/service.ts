@@ -303,14 +303,16 @@ export class Functions {
     return row?.category === "automation" ? functionRow(row) : null;
   }
 
-  async create(ctx: OrgContext, raw: unknown): Promise<StoredFunction> {
+  async create(ctx: OrgContext, raw: unknown, initialCode?: unknown): Promise<StoredFunction> {
     const input = parseInput(functionInputSchema, raw);
+    const code = initialCode === undefined ? undefined : await this.checkedCode(ctx, initialCode);
     return this.managed(ctx, async (tx) => {
       const [row] = rowsOf(
         await tx.execute(sql`INSERT INTO functions (organization_id, name, api_name, description,
-            category, created_by, updated_by)
+            category, created_by, updated_by, code, arguments)
           VALUES (${ctx.orgId}, ${input.name}, ${input.apiName}, ${input.description},
-            ${input.category}, ${ctx.userId}, ${ctx.userId}) RETURNING *`),
+            ${input.category}, ${ctx.userId}, ${ctx.userId},
+            ${code?.code.replaceAll("\0", "") ?? ""}, ${JSON.stringify(code?.arguments ?? [])}::jsonb) RETURNING *`),
       );
       const created = functionRow(row as Row);
       await this.storeVersion(tx, ctx, created, null);
@@ -341,14 +343,7 @@ export class Functions {
     });
   }
 
-  /** Stores the code; a change makes a new version. Refuses code that cannot be read. */
-  async save(
-    ctx: OrgContext,
-    id: string,
-    raw: unknown,
-    revision: number,
-    restoredFrom: number | null = null,
-  ): Promise<StoredFunction> {
+  private async checkedCode(ctx: OrgContext, raw: unknown): Promise<FunctionCode> {
     const input = parseInput(functionCodeSchema, raw);
     await requireFunctionAdmin(ctx);
     const checked = await this.run({ ...this.taskOf(ctx, input, {}), checkOnly: true });
@@ -362,18 +357,42 @@ export class Functions {
         }),
       );
     }
+    return input;
+  }
+
+  /** Stores the code; a change makes a new version. Refuses code that cannot be read. */
+  async save(
+    ctx: OrgContext,
+    id: string,
+    raw: unknown,
+    revision: number,
+    restoredFrom: number | null = null,
+    details?: FunctionInput,
+  ): Promise<StoredFunction> {
+    const input = await this.checkedCode(ctx, raw);
+    const next = details && parseInput(functionInputSchema, details);
     return this.managed(ctx, async (tx) => {
       const current = functionRow(await this.row(tx, ctx.orgId, id, sql`FOR UPDATE`));
       if (current.revision !== revision) throw stale();
-      if (sameCode(current, input)) return current;
+      if (
+        next &&
+        current.category !== next.category &&
+        (await this.usesIn(tx, ctx.orgId, id)).length
+      )
+        throw new ValidationError({ category: ["in_use"] });
+      const changed = !sameCode(current, input);
+      if (!changed && !next) return current;
+      const head = next ?? current;
       const [row] = rowsOf(
         await tx.execute(sql`UPDATE functions SET code = ${input.code.replaceAll("\0", "")},
-            arguments = ${JSON.stringify(input.arguments)}::jsonb, version = version + 1,
+            arguments = ${JSON.stringify(input.arguments)}::jsonb, version = version + ${changed ? 1 : 0},
+            name = ${head.name}, api_name = ${head.apiName}, description = ${head.description},
+            category = ${head.category},
             revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
           WHERE organization_id = ${ctx.orgId} AND id = ${id} RETURNING *`),
       );
       const saved = functionRow(row as Row);
-      await this.storeVersion(tx, ctx, saved, restoredFrom);
+      if (changed) await this.storeVersion(tx, ctx, saved, restoredFrom);
       return saved;
     });
   }

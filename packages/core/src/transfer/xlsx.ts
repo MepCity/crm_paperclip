@@ -23,8 +23,11 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Stored (uncompressed) archive: every spreadsheet program reads it and it needs no library. */
-export function zip(files: readonly { name: string; text: string }[]): Uint8Array {
+/** Stores UTF-8 files in a ZIP, optionally using raw deflate for entries that compress. */
+export function zip(
+  files: readonly { name: string; text: string }[],
+  deflate?: (input: Uint8Array) => Uint8Array,
+): Uint8Array {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   const directory: Uint8Array[] = [];
@@ -37,13 +40,18 @@ export function zip(files: readonly { name: string; text: string }[]): Uint8Arra
   for (const file of files) {
     const name = encoder.encode(file.name);
     const data = encoder.encode(file.text);
+    const smaller = deflate?.(data);
+    const compressed = smaller && smaller.length < data.length;
+    const body = compressed ? smaller : data;
     const crc = crc32(data);
     /** Version, flags, method, time, date (1980-01-01), checksum and sizes. */
     const common = (view: DataView, at: number) => {
       view.setUint16(at, 20, true);
+      view.setUint16(at + 2, 0x0800, true);
+      view.setUint16(at + 4, compressed ? 8 : 0, true);
       view.setUint16(at + 8, 0x21, true);
       view.setUint32(at + 10, crc, true);
-      view.setUint32(at + 14, data.length, true);
+      view.setUint32(at + 14, body.length, true);
       view.setUint32(at + 18, data.length, true);
       view.setUint16(at + 22, name.length, true);
     };
@@ -51,7 +59,7 @@ export function zip(files: readonly { name: string; text: string }[]): Uint8Arra
       view.setUint32(0, 0x04034b50, true);
       common(view, 4);
     });
-    parts.push(local, name, data);
+    parts.push(local, name, body);
     directory.push(
       header(46, (view) => {
         view.setUint32(0, 0x02014b50, true);
@@ -61,7 +69,7 @@ export function zip(files: readonly { name: string; text: string }[]): Uint8Arra
       }),
       name,
     );
-    offset += local.length + name.length + data.length;
+    offset += local.length + name.length + body.length;
   }
   const directorySize = directory.reduce((sum, part) => sum + part.length, 0);
   const end = header(22, (view) => {

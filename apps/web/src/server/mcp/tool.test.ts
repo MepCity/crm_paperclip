@@ -19,6 +19,16 @@ describe("the answer of a tool", () => {
     expect([done, note]).toEqual([true, expect.stringContaining("stored")]);
   });
 
+  it("returns an oversized saved item's identity and supports a larger definition answer", () => {
+    const code = "x".repeat(ANSWER_LIMIT);
+    expect(JSON.parse(changedText({ id: "saved", revision: 3, code }))).toMatchObject({
+      id: "saved",
+      revision: 3,
+      done: true,
+    });
+    expect(answerText({ code }, 2 * ANSWER_LIMIT)).toBe(JSON.stringify({ code }));
+  });
+
   it("keeps a fault of ours to itself", () => {
     expect(refusalText(new Error("password=1"))).toBeNull();
     expect(refusalText(new ForbiddenError("No."))).toBe("No.");

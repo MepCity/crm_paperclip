@@ -1,13 +1,29 @@
+import { randomUUID } from "node:crypto";
 import type { CustomizationField } from "@crm/core/customization";
 import { ADDABLE_FIELD_TYPES, PICKLIST_COLORS } from "@crm/core/customization/field-types";
 import { STATE_SET, setOptions } from "@crm/core/customization/global-sets";
-import { sectionOf, withFieldPlaced } from "@crm/core/customization/layout-placement";
+import {
+  fieldSections,
+  sectionOf,
+  withFieldPlaced,
+} from "@crm/core/customization/layout-placement";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
-import { FORMULA_RETURN_TYPES } from "@crm/core/records";
+import {
+  FORMULA_RETURN_TYPES,
+  MAX_FIXED_ROWS,
+  MAX_SUBFORM_COLUMNS,
+  MAX_SUBFORM_ROWS,
+  ROLLUP_FUNCTIONS,
+  rollupSource,
+  rollupType,
+  SUBFORM_COLUMN_TYPES,
+  SUBFORM_TITLE_TYPES,
+} from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { sameText } from "@crm/core/text";
 import { z } from "zod";
 import { type MessageKey, translator } from "@/i18n/catalogs";
+import { decodeCriteria } from "@/lib/api/wire/codec";
 import { getGlobalSetService } from "@/lib/customization";
 import {
   changesOf,
@@ -16,14 +32,18 @@ import {
   type FieldDraft,
   type FieldKind,
   fieldOf,
+  formulaError,
   kindOf,
+  newColumn,
   newDraft,
   newOption,
   settingsOf,
   withGlobalSet,
   withKind,
 } from "@/modules/settings-modules/field-draft";
+import { addSection } from "@/modules/settings-modules/layouts-api";
 import { defineTool, type ToolContext } from "../tool";
+import { builderWords } from "../tool-words";
 import { brief } from "./brief";
 import {
   fieldInput,
@@ -34,14 +54,14 @@ import {
   openSetup,
   readSetup,
 } from "./module-setup";
-import { describeField } from "./modules";
+import { describeField, readModule } from "./modules";
 
-/** Kinds a client can add. Subforms and rollup summaries are left to the settings page. */
 const KINDS = [
-  ...ADDABLE_FIELD_TYPES.filter((type) => type !== "subform"),
+  ...ADDABLE_FIELD_TYPES,
   "percent",
   "radio",
   "formula",
+  "rollup",
 ] as const satisfies readonly FieldKind[];
 
 export const colorInput = z.enum(PICKLIST_COLORS).optional();
@@ -72,9 +92,7 @@ const settingsInput = {
   default_value: z
     .union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string()).max(100), z.null()])
     .optional()
-    .describe(
-      'Value of new records: stored value or name of an option, a list of them for multiselectpicklist, YYYY-MM-DD for a date, "creation" for the day or moment the record is created. null for none.',
-    ),
+    .describe('Default: option label or stored value, YYYY-MM-DD, "creation", or null.'),
   related_list_title: labelInput
     .optional()
     .describe("multiselectlookup only: title of the list on the pages of the linked records."),
@@ -138,6 +156,8 @@ const DIALOG = {
   number_existing_records: "autoNumber",
   max_files: "files",
   formula: "formula",
+  subform: "subform",
+  rollup: "rollup",
   options: "options",
   global_picklist: "globalSet",
   lookup_module: "target",
@@ -291,6 +311,8 @@ export function fullField(setup: ModuleSetup, name: string) {
     ...(globalSet ? { global_picklist: globalSet } : {}),
     ...(autoNumber ? { auto_number: autoNumber } : {}),
     ...(upload ? { max_files: upload.maxFiles } : {}),
+    ...(field.rollup ? { rollup: field.rollup } : {}),
+    ...(field.subform ? { subform: field.subform } : {}),
     ...(formula
       ? {
           formula: {
@@ -325,87 +347,322 @@ export const getFieldsWithID = defineTool({
   run: async (tools, { module, field }) => fullField(await readSetup(tools, module), field),
 });
 
-export const createFields = defineTool({
-  name: "createFields",
-  title: "Add a field",
-  description: `Adds one custom field to a module and puts it into a section of the layout, so it is on the form at once. The API name follows from the label and never changes. A pick list needs options or global_picklist; a lookup and a multiselectlookup need lookup_module; a radio field has at most 3 options; a formula needs formula. No tool deletes a field. Example: {"module":"Leads","label":"Budget range","type":"picklist","options":[{"label":"Low"},{"label":"High","color":"green"}],"default_value":"Low"}`,
-  access: "execute",
-  effect: { destructive: false, idempotent: false },
-  input: z.strictObject({
-    module: moduleName,
-    label: labelInput.describe("Name of the field on the form."),
-    type: z
-      .enum(KINDS)
-      .describe(
-        "text is one line, textarea several; integer up to 9 digits, bigint longer; double has decimals; ownerlookup is a user; multiselectlookup links several records.",
-      ),
-    section: z
-      .string()
-      .max(200)
-      .optional()
-      .describe("Name or id of a layout section (getLayoutById). Without it: the first one."),
-    options: z
-      .array(z.strictObject({ label: optionLabel, color: colorInput }))
-      .min(1)
-      .max(500)
-      .optional()
-      .describe("picklist, multiselectpicklist and radio, in the order they are shown."),
-    global_picklist: z
-      .string()
-      .max(120)
-      .optional()
-      .describe("Id of a global picklist that gives the options instead."),
-    lookup_module: moduleName.optional(),
-    ...settingsInput,
-  }),
-  module: ({ module }) => module,
-  async run(tools, input) {
-    const setup = await openSetup(tools, input.module);
-    const { effective, layout } = setup;
-    const module = effective.apiName;
-    checkApplies(input.type, input);
-    const needs = settingsOf(input.type);
-    const missing = {
-      ...(needs.options && !input.options && !input.global_picklist
-        ? { options: ["Give the options, or a global_picklist."] }
-        : {}),
-      ...(input.options && input.global_picklist
-        ? { options: ["Give either options or a global_picklist."] }
-        : {}),
-      ...(needs.target && !input.lookup_module
-        ? { lookup_module: ["Name the module the field leads to."] }
-        : {}),
-      ...(needs.formula && !input.formula ? { formula: ["Give the formula."] } : {}),
-    };
-    if (Object.keys(missing).length) throw new ValidationError(missing);
-    const section = input.section ? findSection(setup, layout, input.section).id : undefined;
-    let draft = withSettings(
-      { ...withKind(newDraft("", input.lookup_module ?? ""), input.type), label: input.label },
-      input,
-    );
-    if (input.options)
-      draft = {
+const options = z
+  .array(z.strictObject({ label: optionLabel, color: colorInput }))
+  .min(1)
+  .max(500);
+const shape = {
+  label: labelInput,
+  type: z.enum(KINDS),
+  options: options.optional(),
+  global_picklist: z.string().max(120).optional(),
+  lookup_module: moduleName.optional(),
+  ...settingsInput,
+};
+const column = z.strictObject({
+  label: labelInput,
+  type: z.enum([...SUBFORM_COLUMN_TYPES, "percent", "formula"]),
+  options: options.optional(),
+  lookup_module: shape.lookup_module,
+  required: settingsInput.required,
+  max_length: settingsInput.max_length,
+  decimal_places: settingsInput.decimal_places,
+  max_files: settingsInput.max_files,
+  formula: settingsInput.formula,
+  tooltip: settingsInput.tooltip,
+  given: z.boolean().default(false),
+});
+const subform = z.strictObject({
+  type: z.enum(["standard", "fixed"]).default("standard"),
+  columns: z.array(column).min(1).max(MAX_SUBFORM_COLUMNS),
+  max_rows: z.int().min(1).max(MAX_SUBFORM_ROWS).optional(),
+  reorder: z.boolean().optional(),
+  bulk_add: labelInput.optional().describe("Label of the lookup column used to add rows."),
+  title: labelInput.optional().describe("Label of the column that names rows."),
+  rows: z
+    .array(z.record(labelInput, optionLabel))
+    .max(MAX_FIXED_ROWS)
+    .optional()
+    .describe("Fixed rows, keyed by the given column label, with its option label as value."),
+});
+const rollup = z.strictObject({
+  module: moduleName,
+  field: fieldInput.describe("API name of the source lookup or subform."),
+  function: z.enum(ROLLUP_FUNCTIONS),
+  aggregate: fieldInput.optional(),
+  subform: z.literal(true).optional(),
+  criteria: z.looseObject({}).optional().describe("Wire criteria as in createCustomView."),
+});
+const creationFields = z.strictObject({
+  ...shape,
+  section: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Existing section name or ID; default is the first field section."),
+  new_section: labelInput.optional().describe("Create a section with this label."),
+  subform: brief(
+    subform,
+    z.looseObject({}),
+    "Subform: type standard or fixed, columns [{label,type,...field settings,given?}], max_rows, reorder, bulk_add, title, and fixed rows [{columnLabel:optionLabel}].",
+  ).optional(),
+  rollup: rollup.optional(),
+});
+const creation = creationFields.refine(
+  ({ section, new_section }) => !section || !new_section,
+  "Supply section or new_section.",
+);
+
+function makeDraft(input: z.output<z.ZodObject<typeof shape>>, columnDraft = false): FieldDraft {
+  checkApplies(input.type, input);
+  const needs = settingsOf(input.type);
+  const missing = {
+    ...(needs.options && !input.options && !input.global_picklist
+      ? { options: ["Give the options, or a global_picklist."] }
+      : {}),
+    ...(input.options && input.global_picklist
+      ? { options: ["Give either options or a global_picklist."] }
+      : {}),
+    ...(needs.target && !input.lookup_module
+      ? { lookup_module: ["Name the module the field leads to."] }
+      : {}),
+    ...(needs.formula && !input.formula ? { formula: ["Give the formula."] } : {}),
+  };
+  if (Object.keys(missing).length) throw new ValidationError(missing);
+  const draft = withSettings(
+    {
+      ...withKind(newDraft("", input.lookup_module ?? "", columnDraft), input.type),
+      label: input.label,
+    },
+    input,
+  );
+  return input.options
+    ? {
         ...draft,
         options: input.options.map(({ label, color }) => ({
           ...newOption(label),
           ...(color ? { color } : {}),
         })),
-      };
-    draft = await withSet(tools, module, draft, input.global_picklist);
-    draft = withDefault(draft, input.default_value);
-    checkDraft(draft, setup);
-    const retired = fixtureCustomizationPort().retiredFields(tools.ctx.orgId, module);
-    const field = fieldOf(
-      draft,
-      [...effective.fields, ...retired].map(({ apiName }) => apiName),
+      }
+    : draft;
+}
+
+function subformDraft(draft: FieldDraft, input: z.output<typeof subform>): FieldDraft {
+  const { columns, type, rows, max_rows, reorder } = input;
+  if (type === "standard" && (rows || columns.some(({ given }) => given)))
+    throw new ValidationError({ subform: ["Use rows and given columns only in a fixed subform."] });
+  if (type === "fixed" && (input.bulk_add || max_rows !== undefined || reorder))
+    throw new ValidationError({ subform: ["Fixed subforms cannot add or reorder rows."] });
+  const drafted = columns.map(({ given, ...input }) => {
+    if (given && input.type !== "picklist")
+      throw new ValidationError({ subform: ["A given column must be a picklist."] });
+    return newColumn(makeDraft(input, true), given);
+  });
+  const keyOf = (label: string | undefined, allowed: (kind: FieldKind) => boolean) => {
+    if (!label) return "";
+    const column = drafted.find(({ draft }) => sameText(draft.label, label));
+    if (!column || !allowed(column.draft.kind))
+      throw new ValidationError({ subform: [`Choose an eligible column instead of "${label}".`] });
+    return column.key;
+  };
+  const rowValues = (values: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(values).map(([label, value]) => {
+        const column = drafted.find(({ draft, given }) => given && sameText(draft.label, label));
+        const option = column?.draft.options.find(({ label }) => sameText(label, value));
+        if (!column || !option)
+          throw new ValidationError({
+            subform: [`"${label}" must be a given column with an option "${value}".`],
+          });
+        return [column.key, option.key];
+      }),
     );
-    await setup.execute({
-      type: "field.create",
-      field,
-      layout: withFieldPlaced(layout, field.apiName, section),
-      ...(draft.renumber ? { renumber: true } : {}),
-    });
-    return { added: true, ...fullField(await readSetup(tools, module), field.apiName) };
+  return {
+    ...draft,
+    subform: {
+      ...draft.subform,
+      type,
+      columns: drafted,
+      maxRows: max_rows?.toString() ?? draft.subform.maxRows,
+      reorder: reorder ?? draft.subform.reorder,
+      title: keyOf(input.title, (kind) => SUBFORM_TITLE_TYPES.has(kind)),
+      bulkAdd: keyOf(input.bulk_add, (kind) => kind === "lookup"),
+      rows: (rows ?? []).map((values) => ({ id: randomUUID(), values: rowValues(values) })),
+    },
+  };
+}
+
+async function draftCreation(
+  tools: ToolContext,
+  setup: ModuleSetup,
+  input: z.output<typeof creation>,
+) {
+  checkApplies(input.type, input);
+  let draft = makeDraft(input);
+  const module = setup.effective.apiName;
+  draft = await withSet(tools, module, draft, input.global_picklist);
+  draft = withDefault(draft, input.default_value);
+  if (input.type === "subform") {
+    if (!input.subform) throw new ValidationError({ subform: ["Specify the subform columns."] });
+    draft = subformDraft(draft, input.subform);
+  }
+  let criteria: ReturnType<typeof decodeCriteria> | undefined;
+  if (input.type === "rollup") {
+    const { rollup } = input;
+    if (!rollup) throw new ValidationError({ rollup: ["Specify the rollup source and function."] });
+    const fields =
+      rollup.module === module
+        ? setup.shown.fields
+        : (await readModule(tools, rollup.module)).fields;
+    const source = rollupSource(
+      rollup,
+      fields.filter(({ masked }) => !masked || masked.open),
+    );
+    criteria = rollup.criteria ? decodeCriteria(rollup.criteria) : undefined;
+    const visible = new Set(source.map(({ apiName }) => apiName));
+    const canRead = (one: ReturnType<typeof decodeCriteria>): boolean =>
+      "group" in one ? one.group.every(canRead) : visible.has(one.field);
+    if (criteria && !canRead(criteria))
+      throw new ValidationError({ rollup: ["Use visible source fields in the criteria."] });
+    const link = fields.find(
+      ({ apiName, masked }) => apiName === rollup.field && (!masked || masked.open),
+    );
+    if (
+      !link ||
+      (rollup.subform ? rollup.module !== module || !link.subform : link.lookup?.module !== module)
+    )
+      throw new ValidationError({
+        rollup: ["Use a visible subform of this module or a lookup that points to it."],
+      });
+    const type = rollupType(
+      rollup.function,
+      source.find(({ apiName }) => apiName === rollup.aggregate),
+    );
+    if (!type)
+      throw new ValidationError({ rollup: ["Choose an aggregate field that fits the function."] });
+    draft = {
+      ...draft,
+      rollup: {
+        ...rollup,
+        aggregate: rollup.aggregate ?? "",
+        subform: rollup.subform ?? false,
+        criteria: null,
+      },
+      rollupType: type,
+    };
+  }
+  if (draft.kind === "formula") {
+    const visible = new Set(
+      setup.shown.fields.filter(({ masked }) => !masked || masked.open).map(({ id }) => id),
+    );
+    const problem = formulaError(
+      draft,
+      setup.effective.fields.filter(({ id }) => visible.has(id)),
+      module,
+    );
+    if (problem) throw new ValidationError({}, translator("en")(problem.key, problem.values));
+  }
+  checkDraft(draft, setup);
+  const retired = fixtureCustomizationPort().retiredFields(tools.ctx.orgId, module);
+  const field = fieldOf(
+    draft,
+    [...setup.effective.fields, ...retired].map(({ apiName }) => apiName),
+  );
+  if (field.rollup && criteria) field.rollup = { ...field.rollup, criteria };
+  return { field, ...(draft.renumber ? { renumber: true as const } : {}) };
+}
+
+const fieldList = z
+  .array(brief(creation, z.looseObject({}), "Same field settings as a single field."))
+  .min(1)
+  .max(100);
+const createInput = z
+  .strictObject({
+    module: moduleName,
+    ...creationFields.partial().shape,
+    fields: fieldList.optional(),
+  })
+  .refine(
+    ({ module: _module, fields, ...single }) =>
+      fields
+        ? Object.keys(single).length === 0
+        : Boolean(single.label && single.type && !(single.section && single.new_section)),
+    "Supply fields, or one field with label and type. Use section or new_section.",
+  );
+
+export const createFields = defineTool({
+  name: "createFields",
+  ...builderWords("createFields"),
+  access: "execute",
+  effect: { destructive: false, idempotent: false },
+  input: createInput,
+  module: ({ module }) => module,
+  async run(tools, { module: name, fields, ...single }) {
+    const setup = await openSetup(tools, name);
+    const module = setup.effective.apiName;
+    const requested = fields ?? [single as z.output<typeof creation>];
+    let layout = setup.layout;
+    const staged: (CustomizationField & { custom: true })[] = [];
+    const created: Awaited<ReturnType<typeof draftCreation>>[] = [];
+    const sections = new Map<string, string>();
+    for (const input of requested) {
+      let section = input.section ? findSection(setup, setup.layout, input.section).id : undefined;
+      if (input.new_section) {
+        const key = input.new_section.toLocaleLowerCase("tr");
+        section = sections.get(key);
+        if (!section) {
+          if (layout.sections.some(({ label }) => sameText(label, input.new_section ?? "")))
+            throw new ValidationError({
+              new_section: ["This section already exists. Use section."],
+            });
+          layout = addSection(layout, input.new_section);
+          const last = layout.sections.at(-1);
+          if (!last)
+            throw new ValidationError({ new_section: ["The section could not be added."] });
+          last.id = `${layout.id}:section:${randomUUID()}`;
+          section = last.id;
+          sections.set(key, section);
+        }
+      }
+      if (section && !fieldSections(layout).some(({ id }) => id === section))
+        throw new ValidationError({ section: ["Choose a section that can hold fields."] });
+      const pending = await draftCreation(
+        tools,
+        {
+          ...setup,
+          shown: { ...setup.shown, fields: [...setup.shown.fields, ...staged] },
+          effective: { ...setup.effective, fields: [...setup.effective.fields, ...staged] },
+        },
+        input,
+      );
+      created.push(pending);
+      staged.push({
+        ...pending.field,
+        id: pending.field.apiName,
+        lifecycle: "active",
+        custom: true,
+      });
+      layout = withFieldPlaced(layout, pending.field.apiName, section);
+    }
+    const first = created[0];
+    if (!first) throw new ValidationError({ fields: ["Supply at least one field."] });
+    await setup.execute(
+      fields
+        ? { type: "fields.create", fields: created, layout }
+        : { type: "field.create", ...first, layout },
+    );
+    const after = await readSetup(tools, module);
+    if (fields)
+      return {
+        added: true,
+        module,
+        fields: created.map(({ field }) => {
+          const saved = fullField(after, field.apiName);
+          return { id: saved.id, field: field.apiName, type: saved.type, section: saved.section };
+        }),
+      };
+    return { added: true, ...fullField(after, first.field.apiName) };
   },
 });
 

@@ -48,7 +48,7 @@ export interface OfferedLink {
   opensTab: boolean;
 }
 
-const linkInput = z.strictObject({
+export const customLinkInputSchema = z.strictObject({
   name: z.string().trim().min(1).max(50),
   description: z.string().trim().max(250),
   url: addressInput,
@@ -89,7 +89,7 @@ export function createCustomLinkService(source: ActionSource) {
 
     async create(ctx: OrgContext, module: string, input: CustomLinkInput): Promise<string> {
       await assertCustomizer(ctx, module);
-      const link = parseInput(linkInput, input);
+      const link = parseInput(customLinkInputSchema, input);
       await checkAddress(source, ctx, module, link.url);
       return withOrg(ctx, async (tx) => {
         await lockModule(tx, "custom_links", ctx.orgId, module);
@@ -126,7 +126,7 @@ export function createCustomLinkService(source: ActionSource) {
     ): Promise<void> {
       await assertCustomizer(ctx, module);
       const linkId = parseInput(uuid, id);
-      const link = parseInput(linkInput, input);
+      const link = parseInput(customLinkInputSchema, input);
       await checkAddress(source, ctx, module, link.url);
       await withOrg(ctx, async (tx) => {
         await checkProfiles(tx, ctx.orgId, link.profileIds);

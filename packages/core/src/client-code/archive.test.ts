@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readWidgetArchive, widgetPath } from "./archive";
+import { packWidgetText, readWidgetArchive, widgetPath } from "./archive";
 import { CLIENT_CODE_LIMITS, widgetInputSchema } from "./model";
 import { readWidgetKey, widgetKey } from "./widgets";
 import { type ZipEntry, zipOf } from "./zip-fixture";
@@ -26,6 +26,30 @@ describe("the archive of a widget", () => {
     );
     expect(files.map(({ path }) => path)).toEqual(["app/index.html", "app/ölçü.css"]);
     expect(Buffer.from(files[0]?.bytes ?? []).toString()).toBe("<p>Merhaba</p>");
+  });
+
+  it("packages authored text for the ordinary archive reader", () => {
+    const authored = [
+      { path: "index.html", content: "<p>Merhaba</p>" },
+      { path: "design/ölçü.css", content: "p{color:blue}" },
+    ] as const;
+    const archive = packWidgetText([
+      ...authored,
+      { path: "app.js", content: "log('Ready');".repeat(100) },
+    ]);
+    const unpacked = readWidgetArchive(archive);
+    expect(archive.byteLength).toBeLessThan(1000);
+    expect(Buffer.from(unpacked.pop()?.bytes ?? []).toString()).toBe("log('Ready');".repeat(100));
+    expect(
+      unpacked.map(({ path, bytes }) => ({ path, content: Buffer.from(bytes).toString() })),
+    ).toEqual(authored);
+    expect(() => packWidgetText([{ path: "../index.html", content: "" }])).toThrow(/not allowed/);
+    expect(() => readWidgetArchive(packWidgetText([{ path: "run.sh", content: "" }]))).toThrow(
+      /type/,
+    );
+    expect(() =>
+      readWidgetArchive(packWidgetText([authored[0], { path: "INDEX.HTML", content: "" }])),
+    ).toThrow(/same name/);
   });
 
   it.each([

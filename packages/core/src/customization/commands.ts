@@ -51,15 +51,29 @@ export const newFieldSchema = fieldSchema
   .refine(
     ({ apiName, dataType }) => dataType === "address" || apiName.length <= MAX_FIELD_API_NAME,
   );
+export const layoutRuleInputSchema = layoutRuleSchema.pick({
+  name: true,
+  description: true,
+  primaryField: true,
+  conditions: true,
+  active: true,
+});
 const layout = { layout: layoutSchema.optional() };
+const fieldCreation = z.strictObject({
+  field: newFieldSchema,
+  renumber: z.literal(true).optional(),
+});
 export const customizationCommandSchema = z.discriminatedUnion("type", [
-  z.strictObject({
+  fieldCreation.extend({
     type: z.literal("field.create"),
-    field: newFieldSchema,
-    renumber: z.literal(true).optional(),
     /** Shows the field in the first section, for a caller that has not read the layout. */
     placed: z.literal(true).optional(),
     ...layout,
+  }),
+  z.strictObject({
+    type: z.literal("fields.create"),
+    fields: z.array(fieldCreation).min(1).max(100),
+    layout: layoutSchema,
   }),
   z.strictObject({
     type: z.literal("field.patch"),
@@ -113,13 +127,7 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("layoutRule.save"),
     /** Absent for a new rule. */
     ruleId: id.optional(),
-    rule: layoutRuleSchema.pick({
-      name: true,
-      description: true,
-      primaryField: true,
-      conditions: true,
-      active: true,
-    }),
+    rule: layoutRuleInputSchema,
   }),
   z.strictObject({ type: z.literal("layoutRule.activate"), ruleId: id, active: z.boolean() }),
   z.strictObject({ type: z.literal("layoutRule.delete"), ruleId: id }),

@@ -31,6 +31,8 @@ export interface McpTool<Input extends z.ZodObject = z.ZodObject> {
     idempotent: boolean;
   };
   input: Input;
+  /** Definitions and source code can need more room than a record answer. */
+  answerLimit?: number;
   run(tools: ToolContext, input: z.output<Input>): Promise<unknown>;
   /** The module a call is about, for the page of the API usage. */
   module?(input: z.output<Input>): string | undefined;
@@ -63,12 +65,12 @@ export function toolContext(person: OrgContext): ToolContext {
 }
 
 /** The answer as text. One that is too long is refused with a way out, never cut in the middle. */
-export function answerText(answer: unknown): string {
+export function answerText(answer: unknown, limit = ANSWER_LIMIT): string {
   const text = JSON.stringify(answer);
-  if (text.length > ANSWER_LIMIT)
+  if (text.length > limit)
     throw new ValidationError(
       {},
-      `The answer has ${text.length} characters, ${ANSWER_LIMIT} are allowed. Ask for fewer fields or fewer records.`,
+      `The answer has ${text.length} characters, ${limit} are allowed. Ask for fewer fields or fewer records.`,
     );
   return text;
 }
@@ -77,10 +79,15 @@ export function answerText(answer: unknown): string {
  * What a tool that changes something answers. The change is stored by then, so an answer that is too
  * long is no error: whoever is told of a failure does it again.
  */
-export function changedText(answer: unknown): string {
+export function changedText(answer: unknown, limit = ANSWER_LIMIT): string {
   const text = JSON.stringify(answer);
-  return text.length > ANSWER_LIMIT
+  const saved = answer && typeof answer === "object" ? answer : {};
+  return text.length > limit
     ? JSON.stringify({
+        ...("id" in saved && typeof saved.id === "string" ? { id: saved.id } : {}),
+        ...("revision" in saved && ["number", "string"].includes(typeof saved.revision)
+          ? { revision: saved.revision }
+          : {}),
         done: true,
         note: "The change is stored. Its answer is too long to show; read the records to see them.",
       })

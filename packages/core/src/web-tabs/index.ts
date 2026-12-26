@@ -89,8 +89,7 @@ export function createWebTabs(deps: WebTabDependencies) {
       throw new ValidationError({
         name: [errorText("webTabNameReserved", "The menu already has an entry with this name.")],
       });
-    if (input.widgetId !== null) await deps.widget(ctx, input.widgetId);
-    else if (!input.componentId && new URL(input.url).origin === deps.origin())
+    if (!input.widgetId && !input.componentId && new URL(input.url).origin === deps.origin())
       throw new ValidationError({
         url: [errorText("webTabOwnAddress", "A page of this CRM cannot be shown in a web tab.")],
       });
@@ -106,7 +105,8 @@ export function createWebTabs(deps: WebTabDependencies) {
     const known = new Set(profiles.filter((p) => p.kind !== "administrator").map(({ id }) => id));
     return { ...input, profileIds: [...new Set(input.profileIds)].filter((id) => known.has(id)) };
   }
-  const checkComponent = async (tx: Transaction, ctx: OrgContext, input: WebTabInput) => {
+  const checkSource = async (tx: Transaction, ctx: OrgContext, input: WebTabInput) => {
+    if (input.widgetId) await deps.widget(ctx, input.widgetId);
     if (!input.componentId) return;
     const [row] = rowsOf(
       await tx.execute(sql`SELECT published->'variables' AS variables
@@ -165,7 +165,7 @@ export function createWebTabs(deps: WebTabDependencies) {
       const input = await checked(ctx, raw);
       return named(() =>
         withOrg(ctx, async (tx) => {
-          await checkComponent(tx, ctx, input);
+          await checkSource(tx, ctx, input);
           // Two people at once must not make a 26th tab.
           await tx.execute(
             sql`SELECT pg_advisory_xact_lock(hashtextextended(${`web_tabs:${ctx.orgId}`}, 0))`,
@@ -198,7 +198,7 @@ export function createWebTabs(deps: WebTabDependencies) {
       await find(ctx, id);
       const [row] = await named(() =>
         withOrg(ctx, async (tx) => {
-          await checkComponent(tx, ctx, input);
+          await checkSource(tx, ctx, input);
           return rowsOf(
             await tx.execute(sql`UPDATE web_tabs SET name = ${input.name},
                 name_key = ${foldCase(input.name)}, url = ${input.url || null},
@@ -221,9 +221,21 @@ export function createWebTabs(deps: WebTabDependencies) {
     async remove(ctx: OrgContext, id: string): Promise<WebTab> {
       await deps.assertManager(ctx);
       const tab = await find(ctx, id);
-      await withOrg(ctx, (tx) =>
-        tx.execute(sql`DELETE FROM web_tabs WHERE organization_id = ${ctx.orgId} AND id = ${id}`),
-      );
+      await withOrg(ctx, async (tx) => {
+        await tx.execute(sql`SELECT id FROM web_tabs WHERE organization_id = ${ctx.orgId}
+          AND id = ${id} FOR UPDATE`);
+        const uses = rowsOf(
+          await tx.execute(sql`SELECT name FROM custom_buttons
+          WHERE organization_id = ${ctx.orgId} AND web_tab_id = ${id} ORDER BY name`),
+        );
+        if (uses.length)
+          throw new ConflictError(
+            errorText("webTabUsed", "Remove this tab from its buttons first."),
+          );
+        await tx.execute(
+          sql`DELETE FROM web_tabs WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
+        );
+      });
       return tab;
     },
     /** The tabs in this person's menu. */

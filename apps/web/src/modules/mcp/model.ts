@@ -73,5 +73,7 @@ export function matchesTool(name: string, title: string, query: string) {
 export function toolDescription(name: string, t: (key: MessageKey) => string) {
   return Object.hasOwn(english.mcp.tools, name)
     ? t(`mcp.tools.${name as keyof typeof english.mcp.tools}`)
-    : "";
+    : Object.hasOwn(english.mcp.builder, name)
+      ? t(`mcp.builder.${name as keyof typeof english.mcp.builder}.title`)
+      : "";
 }

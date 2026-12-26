@@ -109,7 +109,7 @@
     "customization": {
       "name": "Module Customization",
       "text": "Inspects and changes modules, fields and layouts.",
-      "about": "It shows and changes how modules are set up: it adds custom fields, changes their settings and options, arranges the sections of a layout and keeps global sets. It deletes no field and no module. Only people who may customize modules can make changes."
+      "about": "Creates modules and custom fields, arranges form layouts, maintains global picklists, and manages custom views. No field or module can be deleted through this server."
     },
     "automation": {
       "name": "Workflow and Process Automation",
@@ -320,5 +320,244 @@
     "withdrawNamed": "Withdraw the access of {client}",
     "confirmTitle": "Withdraw the access of {client}?",
     "confirmText": "The application loses its access at once. To use it again you have to connect it anew."
-  }
+  },
+  "builder": {
+    "createModules": {
+      "title": "Create a module",
+      "description": "Creates a custom module and returns its permanent API name. Use profile IDs."
+    },
+    "updateModules": {
+      "title": "Rename a module",
+      "description": "Changes module labels. Get the revision with getModuleByApiName."
+    },
+    "createCustomView": {
+      "title": "Create a custom view",
+      "description": "Creates a saved list with columns, criteria and sharing. Private by default."
+    },
+    "updateCustomView": {
+      "title": "Update a custom view",
+      "description": "Replaces the settings of an editable custom view."
+    },
+    "deleteCustomView": {
+      "title": "Delete a custom view",
+      "description": "Deletes an editable custom view."
+    },
+    "getCustomViewById": {
+      "title": "Get a custom view",
+      "description": "Reads a visible view's columns, criteria, sort and sharing."
+    },
+    "createLayoutRules": {
+      "title": "Create a layout rule",
+      "description": "Adds a rule at the revision from getLayoutRules."
+    },
+    "getLayoutRules": {
+      "title": "List layout rules",
+      "description": "Lists layout rules and their module revision."
+    },
+    "updateLayoutRuleById": {
+      "title": "Update a layout rule",
+      "description": "Replaces a rule or toggles its active state. Supply one of rule and active."
+    },
+    "deleteLayoutRuleById": {
+      "title": "Delete a layout rule",
+      "description": "Deletes a rule at the given module revision."
+    },
+    "getFunctions": {
+      "title": "List functions",
+      "description": "Lists functions and revisions."
+    },
+    "getFunctionCode": {
+      "title": "Get function code",
+      "description": "Reads JavaScript, arguments and revision."
+    },
+    "createFunctions": {
+      "title": "Create a function",
+      "description": "Creates a function with optional initial code. {limits}"
+    },
+    "updateFunction": {
+      "title": "Update a function",
+      "description": "Saves details, JavaScript source or both at the given revision. See createFunctions for calls and limits. Saved code takes effect immediately."
+    },
+    "deleteFunction": {
+      "title": "Delete a function",
+      "description": "Deletes a function when its references have been removed."
+    },
+    "getCustomButtons": {
+      "title": "List custom buttons",
+      "description": "Lists a module's button definitions and revisions."
+    },
+    "createCustomButton": {
+      "title": "Create a custom button",
+      "description": "Adds a button to a form, record or list."
+    },
+    "updateCustomButton": {
+      "title": "Update a custom button",
+      "description": "Replaces a button's settings at the given revision."
+    },
+    "deleteCustomButton": {
+      "title": "Delete a custom button",
+      "description": "Deletes a button from its module."
+    },
+    "getCustomLinks": {
+      "title": "List custom links",
+      "description": "Lists a module's link definitions and revisions."
+    },
+    "createCustomLink": {
+      "title": "Create a custom link",
+      "description": "Adds a link that can use record fields in its address."
+    },
+    "updateCustomLink": {
+      "title": "Update a custom link",
+      "description": "Replaces a link's settings at the given revision."
+    },
+    "deleteCustomLinkWithParameterId": {
+      "title": "Delete a custom link",
+      "description": "Deletes a link by its ID in the module."
+    },
+    "getWidgets": {
+      "title": "List widgets",
+      "description": "Lists widgets, hosting, versions and revisions."
+    },
+    "postWidgets": {
+      "title": "Create a widget",
+      "description": "For internal hosting send text files and the HTML entry path in page. For external hosting send the URL in page."
+    },
+    "putWidgets": {
+      "title": "Update a widget",
+      "description": "Replaces widget settings. Omit files to keep the current internal archive."
+    },
+    "deleteWidgets": {
+      "title": "Delete a widget",
+      "description": "Deletes a widget after its placements are removed."
+    },
+    "getClientScripts": {
+      "title": "List client scripts",
+      "description": "Lists script settings and revisions. Use getClientScriptCode for JavaScript."
+    },
+    "getClientScriptCode": {
+      "title": "Get client script code",
+      "description": "Reads the saved JavaScript and script settings."
+    },
+    "postClientScripts": {
+      "title": "Create a client script",
+      "description": "Saves JavaScript for a page event or command. Code uses page, crm, event and log."
+    },
+    "putClientScripts": {
+      "title": "Update a client script",
+      "description": "Replaces code and script settings at the given revision."
+    },
+    "deleteClientScripts": {
+      "title": "Delete a client script",
+      "description": "Deletes a client script."
+    },
+    "getWebTabs": {
+      "title": "List web tabs",
+      "description": "Lists web tabs, their sources, profiles and revisions."
+    },
+    "postWebTabs": {
+      "title": "Create a web tab",
+      "description": "Creates a tab from a URL, widget ID or published component ID. Set url to an empty string for an internal source."
+    },
+    "putWebTabs": {
+      "title": "Update a web tab",
+      "description": "Replaces a tab's source and settings at the given revision."
+    },
+    "deleteWebTabs": {
+      "title": "Delete a web tab",
+      "description": "Deletes a web tab."
+    },
+    "getHomePages": {
+      "title": "List home pages",
+      "description": "Lists home pages that can be configured."
+    },
+    "getHomePageById": {
+      "title": "Get a home page",
+      "description": "Reads components, audience and revision of one home page."
+    },
+    "postHomePages": {
+      "title": "Create a home page",
+      "description": "Creates a shared home page with components and an audience."
+    },
+    "putHomePages": {
+      "title": "Update a home page",
+      "description": "Replaces home page settings. The manager page takes only components."
+    },
+    "deleteHomePage": {
+      "title": "Delete a home page",
+      "description": "Deletes a custom home page."
+    },
+    "getAllKiosks": {
+      "title": "List kiosks",
+      "description": "Lists kiosks, status and revisions."
+    },
+    "getKiosk": {
+      "title": "Get a kiosk",
+      "description": "Reads a kiosk, its draft, published definition and revision."
+    },
+    "createKiosk": {
+      "title": "Create a kiosk",
+      "description": "Creates a kiosk draft from a graph. start and next refer to element IDs; null next ends it. Example: {example}"
+    },
+    "updateKiosk": {
+      "title": "Update a kiosk",
+      "description": "Replaces the kiosk draft at the given revision."
+    },
+    "activateKiosk": {
+      "title": "Activate a kiosk",
+      "description": "Validates and publishes its draft. With no draft, reactivates the published version."
+    },
+    "deactivateKiosk": {
+      "title": "Deactivate a kiosk",
+      "description": "Switches a kiosk off when nothing opens it."
+    },
+    "deleteKiosk": {
+      "title": "Delete a kiosk",
+      "description": "Deletes a kiosk after its placements are removed."
+    },
+    "getAllWizards": {
+      "title": "List wizards",
+      "description": "Lists wizards and revisions."
+    },
+    "getWizardDetails": {
+      "title": "Get wizard details",
+      "description": "Reads a wizard's full definition and revision."
+    },
+    "createWizard": {
+      "title": "Create a wizard",
+      "description": "Creates a wizard with the layout ID from getLayouts. Include required fields and a Save button. Example for Leads: {example}"
+    },
+    "updateWizard": {
+      "title": "Update a wizard",
+      "description": "Replaces a wizard and its definition at the given revision."
+    },
+    "deleteWizards": {
+      "title": "Delete a wizard",
+      "description": "Deletes a wizard and its drafts."
+    },
+    "getComponents": {
+      "title": "List or get UI components",
+      "description": "Lists components and revisions, or reads the full component when given its ID."
+    },
+    "createComponent": {
+      "title": "Create a UI component",
+      "description": "Creates a component draft. Omit definition for an empty draft."
+    },
+    "updateComponent": {
+      "title": "Update a UI component",
+      "description": "Saves a full component draft at the given revision."
+    },
+    "publishComponent": {
+      "title": "Publish a UI component",
+      "description": "Validates and publishes a component definition for use in web tabs and buttons."
+    },
+    "deleteComponent": {
+      "title": "Delete a UI component",
+      "description": "Deletes a component after its placements are removed."
+    },
+    "createFields": {
+      "title": "Add fields",
+      "description": "Adds up to 100 fields atomically. Each uses the single-field keys. Pick lists need options or global_picklist; lookups need lookup_module. Example: {example}"
+    }
+  },
+  "functionHelp": "Async JavaScript body with named arguments, context and log. Await {calls}. Limits: {codeBytes} code bytes, {argumentsCount} arguments/{argumentBytes} bytes, {computeMs} ms compute/{totalMs} ms total, {memoryBytes} memory bytes/{stackBytes} stack bytes, {callCount} calls/{writes} writes, {perPage} search rows per page, {requestBytes}/{answerBytes} request/answer bytes, {resultBytes} result bytes and {logLines} log lines/{logBytes} bytes."
 }

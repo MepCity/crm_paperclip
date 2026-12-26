@@ -488,7 +488,8 @@ describe("the list of servers", () => {
       for (const tool of toolsOf(name)) expect(access, tool.name).toContain(tool.access);
       for (const { mcp } of [english, turkish]) {
         expect("about" in mcp.servers[key], `${key}: text for people`).toBe(available);
-        for (const tool of toolsOf(name)) expect(Object.keys(mcp.tools)).toContain(tool.name);
+        for (const tool of toolsOf(name))
+          expect({ ...mcp.tools, ...mcp.builder }).toHaveProperty(tool.name);
       }
     }
   });

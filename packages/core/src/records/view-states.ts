@@ -202,3 +202,5 @@ export const viewUserStates: ViewUserStateRepository = {
           settings = excluded.settings || state.settings`);
     }),
 };
+
+export { assertViewUnused } from "./view-uses";

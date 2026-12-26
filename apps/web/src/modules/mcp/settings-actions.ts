@@ -42,8 +42,8 @@ export async function updateMcpServer(orgSlug: string, change: McpServerChange) 
     await requireActionPermission(ctx, { admin: "manageMcpServers" });
     const id = await changeMcpServer(ctx, change, {
       knownTools: new Set(toolRegistry.keys()),
-      reservedNames: [english, turkish].flatMap(({ mcp }) =>
-        Object.values(mcp.servers).map(({ name }) => name),
+      reservedNames: [english.mcp.servers, turkish.mcp.servers].flatMap((servers) =>
+        Object.values(servers).map(({ name }) => name),
       ),
     });
     revalidatePath(`/crm/${orgSlug}/settings/mcp`);

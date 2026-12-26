@@ -1,16 +1,24 @@
 import type { McpTool } from "./tool";
+import { buttonLinkTools } from "./tools/buttons-links";
+import { clientScriptTools, widgetTools } from "./tools/client-code";
+import { componentTools } from "./tools/components";
 import { convertLead, getLeadConversionOptions } from "./tools/convert-lead";
 import { createFields, getFieldsWithID, updateField } from "./tools/fields";
+import { kioskTools, wizardTools } from "./tools/flows";
+import { functionTools } from "./tools/functions";
 import {
   createGlobalPicklist,
   getBulkGlobalPicklists,
   getSingleGlobalPicklists,
   updateGlobalPicklistById,
 } from "./tools/global-picklists";
+import { layoutRuleTools } from "./tools/layout-rules";
 import { getLayoutById, getLayouts, getModuleByApiName, updateLayout } from "./tools/layouts";
+import { createModules, updateModules } from "./tools/module-writes";
 import { getFields, getModules } from "./tools/modules";
 import { createNotes, getNotes } from "./tools/notes";
 import { getOrganization, getUsers } from "./tools/organization";
+import { homePageTools, webTabTools } from "./tools/pages";
 import { executeCOQLQuery } from "./tools/query";
 import {
   getCustomViews,
@@ -23,6 +31,7 @@ import { getRecycleBinRecords, restoreRecycleBinRecords } from "./tools/recycle-
 import { getRelatedRecords, getRelatedRecordsCount } from "./tools/related";
 import { getDataSharing, getSharingRules } from "./tools/sharing";
 import { postAddTags, postRemoveTags } from "./tools/tags";
+import { viewTools } from "./tools/views";
 import {
   createFieldUpdates,
   createWebhooks,
@@ -69,7 +78,7 @@ export const TOOL_GROUPS: readonly { key: string; tools: readonly McpTool[] }[] 
     ],
   },
   { key: "notesTags", tools: [getNotes, createNotes, postAddTags, postRemoveTags] },
-  { key: "modules", tools: [getModules, getModuleByApiName] },
+  { key: "modules", tools: [getModules, getModuleByApiName, createModules, updateModules] },
   {
     key: "fields",
     tools: [
@@ -84,17 +93,17 @@ export const TOOL_GROUPS: readonly { key: string; tools: readonly McpTool[] }[] 
     ],
   },
   { key: "layouts", tools: [getLayouts, getLayoutById, updateLayout] },
-  { key: "views", tools: [getCustomViews] },
-  { key: "rules", tools: [getDataSharing, getSharingRules] },
-  { key: "functions", tools: [] },
-  { key: "buttonsLinks", tools: [] },
-  { key: "widgets", tools: [] },
-  { key: "webTabs", tools: [] },
-  { key: "homePages", tools: [] },
-  { key: "clientScripts", tools: [] },
-  { key: "kiosks", tools: [] },
-  { key: "wizards", tools: [] },
-  { key: "components", tools: [] },
+  { key: "views", tools: [getCustomViews, ...viewTools] },
+  { key: "rules", tools: layoutRuleTools },
+  { key: "functions", tools: functionTools },
+  { key: "buttonsLinks", tools: buttonLinkTools },
+  { key: "widgets", tools: widgetTools },
+  { key: "webTabs", tools: webTabTools },
+  { key: "homePages", tools: homePageTools },
+  { key: "clientScripts", tools: clientScriptTools },
+  { key: "kiosks", tools: kioskTools },
+  { key: "wizards", tools: wizardTools },
+  { key: "components", tools: componentTools },
   {
     key: "workflow",
     tools: [
@@ -118,5 +127,5 @@ export const TOOL_GROUPS: readonly { key: string; tools: readonly McpTool[] }[] 
       createWebhooks,
     ],
   },
-  { key: "organization", tools: [getOrganization, getUsers] },
+  { key: "organization", tools: [getUsers, getOrganization, getDataSharing, getSharingRules] },
 ];

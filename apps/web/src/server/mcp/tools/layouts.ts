@@ -1,4 +1,8 @@
-import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
+import {
+  type CustomizationField,
+  type LayoutDefinition,
+  schemaRevision,
+} from "@crm/core/customization";
 import {
   fieldSections,
   withFieldPlaced,
@@ -277,12 +281,13 @@ export const getModuleByApiName = defineTool({
   module: ({ module }) => module,
   async run(tools, input) {
     const { apiName } = await readModule(tools, input.module);
-    const [{ shown, layout }, modules] = await Promise.all([
+    const [{ shown, layout, effective }, modules] = await Promise.all([
       readSetup(tools, apiName),
       visibleModules(tools),
     ]);
     return {
       module: apiName,
+      revision: schemaRevision(effective),
       singular: shown.singularLabel,
       plural: shown.pluralLabel,
       custom: isMadeModule(apiName),

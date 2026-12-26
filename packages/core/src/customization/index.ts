@@ -1,5 +1,9 @@
 export type { CustomizationCommand, CustomizationRequest } from "./commands";
-export { customizationCommandSchema, customizationRequestSchema } from "./commands";
+export {
+  customizationCommandSchema,
+  customizationRequestSchema,
+  layoutRuleInputSchema,
+} from "./commands";
 export { InMemorySchemaCoordinator, schemaRevision } from "./coordinator";
 export { ADDABLE_FIELD_TYPES } from "./field-types";
 export { CustomizationConflictError, InMemoryCustomizationAdapter } from "./memory";

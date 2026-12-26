@@ -89,12 +89,12 @@ describe("the customization server", () => {
     const tools: Answer[] = message.result.tools;
     expect(tools.map(({ name }) => name)).toEqual(toolsOf(SERVER).map(({ name }) => name));
     for (const { name, annotations, inputSchema } of tools) {
-      const changes = /^(create|update)/.test(name);
+      const changes = /^(create|update|delete)/.test(name);
       expect(annotations.readOnlyHint, name).toBe(!changes);
       expect(typeof annotations.destructiveHint, name).toBe(changes ? "boolean" : "undefined");
       expect(typeof annotations.idempotentHint, name).toBe(changes ? "boolean" : "undefined");
       expect(inputSchema.additionalProperties, name).toBe(false);
-      expect(name).not.toMatch(/delete/i);
+      expect(name).not.toMatch(/delete(?:Fields?|Modules?)/i);
     }
   });
 

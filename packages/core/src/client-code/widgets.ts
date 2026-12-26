@@ -101,6 +101,14 @@ export class Widgets {
             SELECT t.name FROM web_tabs t
               WHERE t.organization_id = w.organization_id AND t.widget_id = w.id
             UNION
+            SELECT h.name FROM home_pages h WHERE h.organization_id = w.organization_id
+              AND h.components @> jsonb_build_array(jsonb_build_object('kind', 'widget', 'widgetId', w.id::text))
+            UNION
+            SELECT d.name FROM canvas_designs d WHERE d.organization_id = w.organization_id
+              AND d.kind = 'home'
+              AND jsonb_path_exists(d.definition, '$.nodes.*.component ? (@.kind == "widget" && @.widgetId == $id)',
+                jsonb_build_object('id', w.id::text))
+            UNION
             SELECT z.name FROM wizards z WHERE z.organization_id = w.organization_id
               AND jsonb_path_exists(z.definition, '$.screens[*].sections[*].items[*] ? (@.kind == "widget" && @.widgetId == $id)',
                 jsonb_build_object('id', w.id::text))
