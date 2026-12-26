@@ -813,11 +813,48 @@ describe("activity transfers", () => {
     },
   );
 
-  it("keeps Call Owner outside writable import fields", async () => {
+  it("takes the owner of a call, which its form does not offer", async () => {
     const s = setup();
-    await expect(
-      s.run("Calls", [{ ...activityInputs.Calls, Owner: s.ctx.userId }]),
-    ).rejects.toMatchObject({ code: "mapping_system_field" });
+    const job = await s.run("Calls", [{ ...activityInputs.Calls, Owner: s.ctx.userId }]);
+    expect(job).toMatchObject({ status: "completed", counts: { created: 1 }, rows: [] });
+    const nobody = await s.run("Calls", [{ ...activityInputs.Calls, Owner: "Nobody Here" }]);
+    expect(nobody.rows).toMatchObject([{ field: "Owner", code: "owner_defaulted" }]);
+  });
+
+  it.each(["Tasks", "Events", "Calls"] as const)(
+    "%s about a lead keep it, named as the related record",
+    async (module) => {
+      const s = setup();
+      const lead = await s.records.create("Leads", { Last_Name: "Asked", Company: "Example" });
+      const before = new Set(await idsOf(s, module));
+      const job = await s.run(module, [
+        { ...activityInputs[module], What_Id: lead.id, $se_module: "Leads" },
+      ]);
+      expect(job.rows).toEqual([]);
+      const [id = ""] = (await idsOf(s, module)).filter((item) => !before.has(item));
+      const { fields } = await s.records.get(module, id);
+      expect(fields.Who_Id).toMatchObject({ module: "Leads", id: lead.id });
+      expect(fields.What_Id ?? null).toBeNull();
+    },
+  );
+
+  it.each([
+    ["Calls", "Reminder", "2026-12-01T11:45:00.000Z", "15 mins"],
+    ["Calls", "Reminder", "2026-12-01T12:00:00.000Z", "none"],
+    ["Calls", "Reminder", "2026-12-01T11:53:00.000Z", null],
+    [
+      "Tasks",
+      "Remind_At",
+      "2026-11-30T08:30:00.000Z",
+      { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=DATE-TIME:2026-11-30T08:30:00.000Z" },
+    ],
+  ] as const)("%s read %s written as the time %s", async (module, field, time, stored) => {
+    const s = setup();
+    const before = new Set(await idsOf(s, module));
+    const job = await s.run(module, [{ ...activityInputs[module], [field]: time }]);
+    expect(job.rows.map(({ code }) => code)).toEqual(stored === null ? ["value_cleared"] : []);
+    const [id = ""] = (await idsOf(s, module)).filter((item) => !before.has(item));
+    expect((await s.records.get(module, id)).fields[field] ?? null).toEqual(stored);
   });
 
   it.each(["Tasks", "Events", "Calls"] as const)(

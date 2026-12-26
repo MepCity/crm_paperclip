@@ -1,3 +1,4 @@
+import { alarmValue } from "../activity-automation/values";
 import { AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
@@ -117,6 +118,9 @@ const TIME_FIELDS = new Set(["Created_Time", "Modified_Time"]);
 /** Writable fields plus the two system timestamps, which an import may carry over. */
 export const importable = (field: FieldDefinition) =>
   writable(field) || (TIME_FIELDS.has(field.apiName) && field.dataType === "datetime");
+/** The form of a call has no owner to choose, but a file says whose call it was. */
+const isCallOwner = (module: TransferModule, field: FieldDefinition) =>
+  module === "Calls" && field.apiName === "Owner" && !field.readOnly;
 const activityModule = (module: TransferModule) => ["Tasks", "Events", "Calls"].includes(module);
 
 /** The field whose target module `$se_module` names: what a note or an activity belongs to. */
@@ -146,7 +150,9 @@ export function importMetadata(shown: ModuleMetadata, module: TransferModule): M
             readOnly: false,
             views: { ...field.views, create: optOut.views.create, edit: optOut.views.edit },
           }
-        : field,
+        : isCallOwner(module, field) && field.views.view && !isClosed(field)
+          ? { ...field, views: { ...field.views, create: true, edit: true } }
+          : field,
     ),
   };
   const name = parentField(module);
@@ -251,6 +257,34 @@ export function isTimestampColumn(rows: readonly (readonly string[])[], column: 
     seen = true;
   }
   return seen;
+}
+
+const MINUTES = { mins: 1, hrs: 60, days: 1440 } as const;
+/**
+ * The reminder of an activity written as the time it goes off, in the form the field stores: an
+ * offset before the start of a call, a fixed time for a task. Undefined when it is no time.
+ */
+function reminderAt(
+  field: FieldDefinition,
+  module: TransferModule,
+  value: string,
+  start: string | undefined,
+  timeZone: string,
+): FieldValue | undefined {
+  const isTask = module === "Tasks" && field.apiName === "Remind_At";
+  if (!isTask && !(module === "Calls" && field.apiName === "Reminder")) return undefined;
+  const instant = parseSourceTime(value, timeZone);
+  if (!instant) return undefined;
+  if (isTask)
+    return alarmValue({ frequency: "NONE", action: "POPUP", trigger: { kind: "at", instant } });
+  const begins = start && parseSourceTime(start, timeZone);
+  if (!begins) return undefined;
+  const before = (Date.parse(begins) - Date.parse(instant)) / 60_000;
+  return field.picklist?.find(({ storedValue }) => {
+    if (before === 0) return storedValue === "none";
+    const [, count, unit] = /^(\d+) (mins|hrs|days)$/.exec(storedValue) ?? [];
+    return unit && Number(count) * MINUTES[unit as keyof typeof MINUTES] === before;
+  })?.storedValue;
 }
 
 const SALUTATIONS = new Set(["bay", "bayan", "mr", "mrs", "ms", "miss", "dr", "prof", "sayin"]);
@@ -1106,6 +1140,16 @@ export async function startImport(
     for (const { field, column, replaceEmptyWith } of settings.mapping)
       if (field !== null) raw[field] = row[column] || replaceEmptyWith || "";
     for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
+    // A lead an activity is about is its person here; the source names it as the related record.
+    if (
+      activityModule(upload.module) &&
+      normalizeKey(raw.$se_module ?? "") === "leads" &&
+      raw.What_Id &&
+      !raw.Who_Id
+    ) {
+      raw.Who_Id = raw.What_Id;
+      raw.What_Id = "";
+    }
     const key = matchField === null ? "" : (raw[matchField] ?? "");
     return { raw, key, canonical: matchField === "id" ? key : foldCase(key) };
   };
@@ -1226,9 +1270,17 @@ export async function startImport(
         }
         // The mask of an own export: a column of dates could not even read it as one.
         if (target && field.masked && looksMasked(field.masked.type as MaskedType, value)) continue;
+        const reminder = reminderAt(field, upload.module, value, raw.Call_Start_Time, timeZone);
+        if (reminder !== undefined) {
+          values[field.apiName] = reminder;
+          continue;
+        }
         try {
           const hint =
-            field.apiName === parentField(upload.module) ? raw.$se_module || undefined : undefined;
+            field.apiName === parentField(upload.module) ||
+            (field.apiName === "Who_Id" && normalizeKey(raw.$se_module ?? "") === "leads")
+              ? raw.$se_module || undefined
+              : undefined;
           const parent = values.What_Id;
           const parentId =
             activityModule(upload.module) &&
