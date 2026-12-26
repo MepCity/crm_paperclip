@@ -259,6 +259,10 @@ export interface WebformAutomation {
     userId: string,
     defer: (work: () => Promise<void>) => void,
   ): RecordWriteObserver;
+  trackSubmission?(
+    ctx: OrgContext,
+    event: { id: string; module: string; record: RecordData; occurredAt: string },
+  ): Promise<void>;
   /**
    * Raises the signal of a submission in the caller's transaction (ADR 0039). False while the
    * signal is switched off: then the form's own notice tells the owner.

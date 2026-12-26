@@ -6,9 +6,11 @@ import { PageLinks } from "@/modules/automation-rules/list-parts";
 export function CommandCenterTabs({
   orgSlug,
   current,
+  showPathFinder = true,
 }: {
   orgSlug: string;
   current: "path-finder" | "journey-builder";
+  showPathFinder?: boolean;
 }) {
   const t = useUiTranslations();
   const base = `/crm/${orgSlug}/settings/commandcenter`;
@@ -17,11 +19,15 @@ export function CommandCenterTabs({
       label={t("modules.pathFinder.group")}
       current={current}
       pages={[
-        {
-          id: "path-finder",
-          label: t("modules.journeys.list.pathFinderTab"),
-          href: `${base}/path-finder`,
-        },
+        ...(showPathFinder
+          ? [
+              {
+                id: "path-finder",
+                label: t("modules.journeys.list.pathFinderTab"),
+                href: `${base}/path-finder`,
+              },
+            ]
+          : []),
         {
           id: "journey-builder",
           label: t("modules.journeys.list.journeyBuilderTab"),

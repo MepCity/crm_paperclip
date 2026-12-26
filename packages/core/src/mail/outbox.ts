@@ -103,6 +103,10 @@ export interface OutboxOptions extends MailServiceOptions {
   queue: JobQueue;
   sender: MailSender;
   now?: () => Date;
+  onSent?: (
+    message: MailMessage,
+    links: readonly { module: string; recordId: string }[],
+  ) => Promise<void>;
   /** Development guard; invoked at compose and again at execution with every envelope recipient. */
   recipientGuard?: (recipients: readonly MailParticipant[]) => void;
 }
@@ -568,10 +572,15 @@ export function createMailSendHandler(options: OutboxOptions) {
       if (draft.sharedByOwner) await repo.setShared(c.organizationId, copy.id, true);
       for (const a of await repo.attachments(c.organizationId, [draft.id]))
         await repo.putAttachment({ ...a, id: `${a.id}-sent`, messageId: copy.id });
-      for (const link of await repo.links(c.organizationId, [draft.id])) {
+      const links = await repo.links(c.organizationId, [draft.id]);
+      for (const link of links) {
         await repo.putLink({ ...link, messageId: copy.id });
         await repo.removeLink(c.organizationId, draft.id, link.module, link.recordId);
       }
+      if (options.onSent)
+        await options
+          .onSent(copy, links)
+          .catch((error: unknown) => console.error("Sent mail observer failed", error));
       return copy;
     });
     return sent;

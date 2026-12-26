@@ -83,6 +83,12 @@ export const journeyTableContracts: readonly TableContract[] = [
   { name: "journey_instances", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "journey_transition_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "path_finders", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "path_finder_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "path_finder_trails", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "path_finder_visits", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "path_finder_events", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "path_finder_conversion_keys", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "path_finder_daily", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "journey_due_actions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 

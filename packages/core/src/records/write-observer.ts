@@ -8,6 +8,8 @@ export interface RecordWriteEvent {
    * again, so whatever an observer stores for it must be derived from or checked by this id.
    */
   eventId?: string;
+  occurredAt?: string;
+  conversion?: readonly { module: string; id: string }[];
   module: string;
   kind: "create" | "edit";
   record: RecordData;

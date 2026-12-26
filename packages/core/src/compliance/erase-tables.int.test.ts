@@ -19,7 +19,8 @@ const ERASED = list(`
   feed_likes feed_mentions feed_posts function_runs jobs journey_due_actions journey_instances
   journey_transition_runs kiosk_runs macro_run_records mail_attachments mail_bodies mail_body_images
   mail_draft_attachments mail_drafts mail_links mail_messages mail_outbox mass_mail_recipients
-  notifications portal_auth_events portal_identities portal_sessions portal_tokens
+  notifications path_finder_conversion_keys path_finder_events path_finder_trails path_finder_visits
+  portal_auth_events portal_identities portal_sessions portal_tokens
   public_endpoint_keys recent_items record_attributions record_files record_store_entries signals sticky_notes
   transfer_exports transfer_imports webform_submissions wizard_drafts wizard_submissions
 `);
@@ -35,7 +36,7 @@ const NOBODY = list(`
   inventory_template_favorites invitations login_history macro_runs mail_credentials mail_mailboxes
   mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships
   mcp_grants mcp_request_keys mcp_tokens motivator_results partner_company_merges partner_memberships password_reset_links public_rate_limits
-  record_store_commits record_store_heads report_schedule_runs report_user_state
+  path_finder_daily path_finder_versions record_store_commits record_store_heads report_schedule_runs report_user_state
   sandbox_baseline sandbox_deployments sandbox_users sandboxes signal_preferences
   split_view_defaults teamspace_users webform_ab_visitors webform_daily_stats
   work_queue_preferences

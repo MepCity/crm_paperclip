@@ -1,3 +1,4 @@
+import { getAccessSnapshot } from "@crm/core/access";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireFeatureView } from "@/lib/access/settings-gate";
@@ -12,13 +13,14 @@ export default async function JourneyBuilderPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  await requireFeatureView(orgSlug, "journeys");
+  const ctx = await requireFeatureView(orgSlug, "journeys");
+  const showPathFinder = (await getAccessSnapshot(ctx)).profileKind === "administrator";
   const t = await getUiTranslations();
 
   return (
     <>
       <PageTitle title={t("modules.journeys.list.title")} />
-      <JourneysListScreen orgSlug={orgSlug} />
+      <JourneysListScreen orgSlug={orgSlug} showPathFinder={showPathFinder} />
     </>
   );
 }

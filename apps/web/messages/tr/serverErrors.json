@@ -49,6 +49,13 @@
     "invalid": "Bu değer geçerli değil."
   },
   "messages": {
+    "finderStagesUnique": "Aşama adları benzersiz olmalıdır.",
+    "finderEndRequired": "Bir son aşama seçin.",
+    "finderDistinctPoints": "Farklı temas noktaları seçin.",
+    "finderInvalidPoint": "Geçerli bir düzen ve modülün görünür alanlarını seçin.",
+    "finderNameInUse": "Bu ada sahip bir PathFinder zaten var.",
+    "finderChanged": "PathFinder değişti. Yeniden açın.",
+    "finderInactive": "PathFinder etkin değil.",
     "duplicateImportParent": "{file}: {first}. ve {row}. satırlarda aynı üst kayıt kimliği var.",
     "chooseImportParent": "Üst kayıt sütunlarını seçin.",
     "concurrentRowsRequired": "Bir satır listesi gönderin.",

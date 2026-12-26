@@ -177,6 +177,11 @@ async function putOne(query: Query, kind: TableKind, item: Item, job: TableWrite
       row.created_at = old?.created_at ?? now.toISOString();
     }
   }
+  if (kind.kind === "path_finder") {
+    row.status = "draft";
+    row.active_version = null;
+    row.tracking_since = null;
+  }
   if ("revision" in row) row.revision = Number(old?.revision ?? 0) + 1;
   const versioned = kind.children?.filter((child) => child.version) ?? [];
   const [first] = versioned;
@@ -191,6 +196,12 @@ async function putOne(query: Query, kind: TableKind, item: Item, job: TableWrite
   } else if (!first && old && "version" in row)
     row.version = Math.max(Number(row.version), Number(old.version) + 1);
   await write(query, kind.table, [row], kind.primaryKey);
+  if (kind.kind === "path_finder" && own)
+    await query(
+      `UPDATE path_finder_trails SET closed = true, identifiers = '{}'
+       WHERE organization_id = $1 AND finder_id = $2 AND NOT closed`,
+      [orgId, item.key],
+    );
   const children = item.value.children as Record<string, JsonObject[]> | undefined;
   for (const child of kind.children ?? []) {
     const rows = (children?.[child.table] ?? []).map((one) => ({

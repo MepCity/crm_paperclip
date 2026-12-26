@@ -38,6 +38,14 @@ describe("JourneysListScreen", () => {
     expect(screen.getByTestId("create-journey-button")).toBeDefined();
   });
 
+  it("leaves Journey Builder available when the member cannot use PathFinder", async () => {
+    mockFetchJourneys.mockResolvedValue([]);
+    render(<JourneysListScreen orgSlug="test-org" showPathFinder={false} />);
+    await screen.findByTestId("journey-empty-state");
+    expect(screen.queryByRole("link", { name: "PathFinder" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Journey Builder" })).toBeDefined();
+  });
+
   it("renders journeys table when records are returned", async () => {
     mockFetchJourneys.mockResolvedValue([
       {

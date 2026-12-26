@@ -6,6 +6,7 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type WriteOrigin } from "@crm/core/records/write-observer";
 import { getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
+import { pathFinderTracking } from "@/lib/path-finder";
 import { incentives } from "@/server/incentives";
 import { outsideRecordFilters } from "@/server/record-filters";
 import { jobQueue } from "./queue";
@@ -35,6 +36,7 @@ export function automationRecords(
         origin: automatedOrigin(author.step, cause),
       }),
       incentives().observer(ctx),
+      pathFinderTracking.observer(ctx),
     ),
   });
 }

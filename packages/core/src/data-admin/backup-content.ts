@@ -6,6 +6,7 @@ import { apiUsageNoticesForBackup } from "../api-usage/notices";
 import { BlobNotFoundError, type BlobStore } from "../attachments/blob-store";
 import { openRecordFile } from "../attachments/record-files";
 import { NotFoundError } from "../errors";
+import { exportPathFinders } from "../path-finder/configuration";
 import type { FieldDefinition, RecordService, RecordViewReader } from "../records/contract";
 import { isFileField, recordFiles } from "../records/files";
 import {
@@ -148,7 +149,8 @@ const isRowsField = (field: FieldDefinition) => field.dataType === "subform" || 
 
 /**
  * Writes the archives of one organization into `directory`. Only fields of the module metadata
- * reach a record CSV. The settings entry contains the API notice configuration.
+ * reach a record CSV. The settings entry contains the API notice configuration, and PathFinder
+ * definitions are included as drafts.
  * Accounts, password hashes, sessions and keys are kept out of the archive.
  * Modules are read one after the other; each is consistent in itself.
  */
@@ -268,6 +270,19 @@ export async function writeBackup(
         content.length,
       );
     }
+    await checkpoint();
+    const pathFinders = await exportPathFinders(ctx);
+    if (pathFinders.length) {
+      await data.add(
+        "Configuration/PathFinder.json",
+        (async function* () {
+          yield Buffer.from(
+            JSON.stringify(pathFinders.map((finder) => ({ ...finder, status: "draft" }))),
+          );
+        })(),
+      );
+    }
+
     for (const module of await storedModuleNames(ctx)) {
       await checkpoint();
       const { fields } = await records.getModule(module);

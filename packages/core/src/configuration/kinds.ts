@@ -56,6 +56,7 @@ export const TABLE_KINDS: readonly TableKind[] = [
     ],
   },
   { ...byId, ...right("roles-sharing", "administrator"), kind: "role", table: "access_roles" },
+  { ...byId, ...right("path-finder", "administrator"), kind: "path_finder", table: "path_finders" },
   {
     ...byId,
     ...right("calendar-booking", "manageCalendarBooking"),
@@ -537,7 +538,6 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   // A program is the portal of its partners, and the partners in it are records.
   "partner_programs",
   "partner_settings",
-  "path_finders",
   "portals",
   "portal_user_types",
   "report_schedules",

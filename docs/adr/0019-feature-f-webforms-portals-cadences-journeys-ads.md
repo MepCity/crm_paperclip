@@ -26,7 +26,8 @@ boundaries; screen details stay in the spec and the build issues.
 | Webforms | Modules **Leads, Contacts, Cases**; builder (fields, required, hidden, default, help, button label, preview); acknowledgement (thank-you text or redirect URL); spam check (own challenge + honeypot + signed render token) and rate limits; owner or assignment rule; owner notification; location allowlist; script embed, iframe, hosted URL; analytics per location; Auto-response Rules tab | Vendors (no module); A/B testing; file-upload field; portal forms; static source-HTML embed (needs a token, §3.4); double opt-in **UI** (the state exists in the model, §2) |
 | Cadences | Definitions, steps (email, task, call), manual + custom-view enrollment, exit rules, pause/deactivate, record related list, reports | Business messaging steps; business hours; open tracking |
 | Portals | Model + security boundary now; build after a portal addendum review (§5) | Portal forms, branding uploads beyond our attachment storage |
-| Journeys | Journey Builder (states, transitions, versions, instances, logs, reports) | PathFinder (whole tab) |
+| Journeys | Journey Builder (states, transitions, versions, instances, logs, reports) | |
+| PathFinder | Configuration, versions, passive event tracking, records and reports | |
 | Ads | Disconnected settings screen + local model + attribution projection | OAuth, auto-tagging, click enrichment, conversion upload, sync of any kind |
 
 ### 2. Storage
@@ -258,6 +259,12 @@ Tests per part: core unit tests for every outcome in §3.7 and every rule in
 another module or field; RLS catalog test covers each new table; e2e for the
 builder and a hosted-page submit; race tests (pause vs due step, exit vs step,
 republish vs due step) with two transactions.
+
+PathFinder observes record writes, conversions, accepted web forms, logged calls and sent record
+mail. It queues event facts and stores matching identifiers as organization-scoped keyed hashes.
+While tracking is active, open trails stay on their published version until an end state. Reports use
+a rolling twelve-month window.
+Configuration transfers carry drafts, and tracking data stays in the source organization.
 
 ## Alternatives considered
 

@@ -27,6 +27,7 @@ import { getCircuits } from "./circuits";
 import { getCustomizationCoordinator } from "./customization";
 import { getFunctions } from "./functions";
 import { getJourneys } from "./journeys";
+import { pathFinderTracking } from "./path-finder";
 import { getSignals } from "./signals";
 
 /** Records as rules see and change them: no access limits, but the approval lock holds. */
@@ -48,6 +49,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
               ? { assertEditable: lock, afterWrite: async () => {} }
               : { ...approvals.writeObserver(ctx, rule.decided), assertEditable: lock },
             getJourneys().writeObserver(ctx, rule.observer.origin),
+            pathFinderTracking.observer(ctx),
             getCadences().writeObserver(ctx),
             activityWriteObserver(ctx, activityAutomation),
             signalWriteObserver(ctx, getSignals().raise),
@@ -145,7 +147,12 @@ export const webformAutomation: WebformAutomation = {
   assignOwner: async (orgId, module, ruleId, fields) =>
     assignOwner(await organizationSystemContext(orgId), module, ruleId, fields),
   observer: (ctx, userId, defer) =>
-    getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
+    combineWriteObservers(
+      getAutomation().observer(ctx, { defer, origin: rulesOnlyOrigin({ userId }) }),
+      pathFinderTracking.observer(ctx),
+    ),
+  trackSubmission: (ctx, event) =>
+    pathFinderTracking.capture(ctx, { ...event, type: "webform_submission" }),
   async signal(orgId, { id, module, recordId }) {
     if (!(await getSignals().isOn(orgId, "webform_submitted"))) return false;
     await getSignals().raise(orgId, [

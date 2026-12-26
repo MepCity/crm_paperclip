@@ -1,5 +1,88 @@
-/** What a stage listens to: a touchpoint of a customer with the organization. */
-export type Touchpoint = "record_create" | "record_edit" | "email_sent";
+import type { Criteria, FieldDefinition } from "../records/contract";
+
+export const TOUCHPOINT_TYPES = [
+  "record_create",
+  "record_edit",
+  "email_sent",
+  "record_conversion",
+  "webform_submission",
+  "incoming_call",
+  "outgoing_call",
+] as const;
+export type Touchpoint = (typeof TOUCHPOINT_TYPES)[number];
+
+export interface PathFinderTouchpoint {
+  id: string;
+  type: Touchpoint;
+  module: string;
+  layout: string | null;
+  criteria: Criteria | null;
+  identifiers: readonly string[];
+}
+
+export interface TrackingStage {
+  id: string;
+  name: string;
+  description: string;
+  end: boolean;
+  touchpoints: readonly PathFinderTouchpoint[];
+}
+
+export interface FinderConfiguration {
+  name: string;
+  description: string;
+  stages: readonly TrackingStage[];
+}
+
+export interface FinderSummary {
+  id: string;
+  name: string;
+  status: PathFinder["status"];
+  updatedAt: string;
+  updatedBy: string | null;
+  activeVersion: number | null;
+  currentRecords: number;
+}
+
+export interface FinderDetail extends FinderSummary, FinderConfiguration {
+  limited: boolean;
+}
+
+export interface TouchpointModule {
+  label: string;
+  fields: readonly FieldDefinition[];
+  layouts: readonly { id: string; name: string }[];
+}
+
+export const DEFAULT_IDENTIFIERS = ["Email", "Phone", "Mobile", "Secondary_Email", "id"];
+
+export function stagesOf(stages: readonly (PathFinderStage | TrackingStage)[]): TrackingStage[] {
+  return stages.map((stage) => {
+    if (!("module" in stage)) return stage;
+    const criteria = stage.filters.map(({ field, value }) => ({
+      field,
+      value,
+      comparator: "equal" as const,
+    }));
+    return {
+      id: stage.id,
+      name: stage.name,
+      description: "",
+      end: /^(Deal Closed|Sales Order (Delivered|Cancelled)|Invoice (Delivered|Cancelled))/.test(
+        stage.name,
+      ),
+      touchpoints: stage.touchpoints.map((type, index) => ({
+        id: `${stage.id}_${index + 1}`,
+        type,
+        module: stage.module,
+        layout: null,
+        criteria:
+          criteria.length > 1 ? { groupOperator: "and", group: criteria } : (criteria[0] ?? null),
+        identifiers: stage.identifiers,
+      })),
+    };
+  });
+}
 
 export interface PathFinderStage {
   id: string;
@@ -22,7 +105,7 @@ export interface PathFinder {
   updatedAt: string;
 }
 
-const PERSON = ["Email", "Phone", "Mobile", "Secondary_Email", "id"];
+const PERSON = DEFAULT_IDENTIFIERS;
 const DEAL = ["Contact_Name", "id", "Account_Name"];
 type Draft = Omit<PathFinderStage, "id">;
 const ON_CHANGE: readonly Touchpoint[] = ["record_create", "record_edit"];
@@ -127,3 +210,25 @@ export const READY_PATH_FINDER: Pick<PathFinder, "name" | "stages"> = {
     ] satisfies Draft[] as Draft[]
   ).map((stage, index) => ({ id: `stage_${index + 1}`, ...stage })),
 };
+
+export interface FinderReports {
+  states: { id: string; name: string }[];
+  paths: { states: string[]; count: number }[];
+  hasMorePaths?: boolean;
+  flows: { from: string; to: string; count: number }[];
+}
+
+export interface TrailVisit {
+  id: string;
+  stage: string;
+  occurredAt: string;
+  module: string | null;
+  recordId: string | null;
+}
+
+export interface TrailSummary {
+  id: string;
+  startedAt: string;
+  previous: string | null;
+  current: TrailVisit;
+}

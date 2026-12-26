@@ -263,6 +263,16 @@ export async function finishAcceptedSubmission(
         );
     }
 
+    if (automation?.trackSubmission)
+      await automation
+        .trackSubmission(await organizationSystemContext(orgId, ownerId), {
+          id: submissionId,
+          module: form.module,
+          record,
+          occurredAt: now.toISOString(),
+        })
+        .catch((error: unknown) => console.error("Webform PathFinder trigger failed", error));
+
     // Journey trigger: webform_submitted
     try {
       const journeyService = createJourneysService();

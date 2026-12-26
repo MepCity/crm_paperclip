@@ -25,6 +25,7 @@ import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/jo
 import { MACRO_RUN_JOB_KIND } from "@crm/core/macros";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
 import { pruneConnections, pruneRequestKeys } from "@crm/core/mcp";
+import { pathFinderJobHandler, prunePathFinder } from "@crm/core/path-finder";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { abm } from "@/lib/abm";
 import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
@@ -32,6 +33,7 @@ import { getAutomation } from "@/lib/automation";
 import { getCircuits } from "@/lib/circuits";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
 import { journeyDeps } from "@/lib/journeys";
+import { pathFinderTracking } from "@/lib/path-finder";
 import { scoringRules } from "@/lib/scoring-rules";
 import { segmentations } from "@/lib/segmentations";
 import { getSignals } from "@/lib/signals";
@@ -111,6 +113,7 @@ export const quietInSandbox = (handler: JobHandler): JobHandler =>
 const handlers = (): JobHandler[] => [
   createCadenceStepHandler(cadenceDeps),
   createJourneyActionHandler(journeyDeps),
+  pathFinderJobHandler,
   createReminderHandler(activityAutomation),
   createSeriesHandler(activityAutomation),
   ...createAutomationHandlers(getAutomation()),
@@ -130,6 +133,14 @@ const handlers = (): JobHandler[] => [
     // Records are linked by hand or where the message was written; nothing is looked up yet.
     recordAddressLookup: { findByAddress: async () => [] },
     canReadRecord: () => false,
+    async onSent(message, links) {
+      if (!links.length || !message.sentAt) return;
+      await pathFinderTracking.captureReferences(
+        await organizationSystemContext(message.organizationId),
+        { id: message.id, type: "email_sent", occurredAt: message.sentAt },
+        links.map(({ module, recordId }) => ({ module, id: recordId })),
+      );
+    },
   }),
 ];
 export const jobHandlers = (): JobHandler[] => handlers().map(quietInSandbox);
@@ -150,6 +161,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     if (deep) {
       await cleanDashboardTrash(ctx);
       await pruneJobs(orgId);
+      await prunePathFinder(orgId);
       await pruneRequestKeys(orgId);
       await pruneConnections(orgId);
     }
@@ -197,6 +209,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     ...(deep
       ? {
           "deleted dashboards": () => cleanDashboardTrash(ctx),
+          "path tracking": () => prunePathFinder(orgId),
           "request keys": () => pruneRequestKeys(orgId),
           "ended AI connections": () => pruneConnections(orgId),
         }

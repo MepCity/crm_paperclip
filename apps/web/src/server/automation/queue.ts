@@ -11,6 +11,7 @@ import { journeyJobDefinitions } from "@crm/core/journeys";
 import { macroJobDefinitions } from "@crm/core/macros";
 import { mailSendJobDefinition } from "@crm/core/mail/outbox";
 import { massMailJobDefinitions } from "@crm/core/mass-mail";
+import { pathFinderJobDefinition } from "@crm/core/path-finder";
 import { reportScheduleJobDefinitions } from "@crm/core/report-schedules";
 import { signalJobDefinitions } from "@crm/core/signals";
 import { stickyNoteJobDefinitions } from "@crm/core/sticky-notes";
@@ -19,6 +20,7 @@ import { stickyNoteJobDefinitions } from "@crm/core/sticky-notes";
 export const jobCatalog = new JobCatalog([
   ...cadenceJobDefinitions,
   ...journeyJobDefinitions,
+  pathFinderJobDefinition,
   ...activityJobDefinitions,
   ...automationJobDefinitions,
   ...reportScheduleJobDefinitions,

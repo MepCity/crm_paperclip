@@ -48,6 +48,7 @@ import { getAutomation } from "./automation";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
+import { pathFinderTracking } from "./path-finder";
 import { withShareNames } from "./share-names";
 import { getSignals } from "./signals";
 
@@ -76,6 +77,11 @@ export function recordWriteObserver(
       // An open approval still locks its record.
       { assertEditable, afterWrite: async () => {}, origin: QUIET },
       merges,
+      {
+        assertEditable: async () => {},
+        afterWrite: async () => {},
+        afterDelete: pathFinderTracking.observer(ctx).afterDelete,
+      },
       portalContactDeleteObserver(ctx),
       activityWriteObserver(ctx, activityAutomation),
       signalWriteObserver(ctx, getSignals().raise),
@@ -84,12 +90,17 @@ export function recordWriteObserver(
   }
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
   if (origin?.kind === "rules")
-    return combineWriteObservers(automation, incentives().observer(ctx));
+    return combineWriteObservers(
+      automation,
+      pathFinderTracking.observer(ctx),
+      incentives().observer(ctx),
+    );
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
     getApprovals().writeObserver(ctx, decided),
     merges,
     getJourneys().writeObserver(ctx, origin),
+    pathFinderTracking.observer(ctx),
     portalContactDeleteObserver(ctx),
     automation,
     getCadences().writeObserver(ctx),

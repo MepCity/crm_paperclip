@@ -96,6 +96,17 @@ export const withholdsValue = (kind: string, row: JsonObject) =>
 /** What is compared, packed and copied: the item without its secrets. */
 export function carried(item: Item, salt: string): JsonObject {
   const value = marked(item.value, salt);
+  if (item.kind === "path_finder" && isObject(value.row))
+    return {
+      ...value,
+      row: {
+        ...value.row,
+        status: "draft",
+        active_version: null,
+        tracking_since: null,
+        updated_by: null,
+      },
+    };
   if (!isObject(value.row) || !withholdsValue(item.kind, value.row)) return value;
   return { ...value, row: { ...value.row, value: null } };
 }

@@ -277,6 +277,7 @@ export interface ModuleMetadata {
 
 /** One atomic, organization-bound settings read; record engine integration is separate. */
 export interface ModuleReadProjection extends ModuleMetadata {
+  displayNameField?: string;
   revision: string;
   layoutId: string;
   fields: readonly (FieldDefinition & { id: string; custom: boolean })[];

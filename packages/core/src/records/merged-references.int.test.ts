@@ -33,6 +33,7 @@ const NO_RECORD = list(`
   mail_body_images mail_credentials mail_draft_attachments mail_mailboxes mail_messages
   mail_opt_outs mail_outbox mail_sync_states mail_threads mass_mail_days mass_mails member_access
   mcp_grants mcp_tokens memberships motivator_results password_reset_links portal_auth_events portal_sessions
+  path_finder_daily path_finder_trails path_finder_versions
   portal_tokens public_endpoint_keys public_rate_limits record_files record_store_commits
   record_store_heads report_schedule_runs report_user_state sandbox_baseline sandbox_deployments
   sandbox_users sandboxes signal_preferences split_view_defaults sticky_notes teamspace_users
