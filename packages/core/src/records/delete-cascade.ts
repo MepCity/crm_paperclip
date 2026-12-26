@@ -3,6 +3,7 @@ import { activityRules, isActivityParent } from "./activities";
 import { APPOINTMENTS } from "./booking";
 import { isMadeModule } from "./made-modules";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS, PARTNER_FIELD } from "./partners";
+import { isPicklistHistoryModule } from "./picklist-history";
 import { MILESTONES, PROJECT_TEMPLATES, PROJECTS, TIME_LOGS } from "./projects";
 
 /** Modules whose reference metadata lists Notes as a related list. */
@@ -124,7 +125,7 @@ export function cascadeRelations(module: string): CascadeRelation[] {
 
 /** "Activities" stands for tasks, meetings, calls and appointments; the stage history of a deal and the time of a task go unnamed. */
 export function cascadeName(module: string): string | null {
-  if (module === "DealHistory" || module === TIME_LOGS) return null;
+  if (isPicklistHistoryModule(module) || module === TIME_LOGS) return null;
   return Object.hasOwn(activityRules, module) ? "Activities" : module;
 }
 

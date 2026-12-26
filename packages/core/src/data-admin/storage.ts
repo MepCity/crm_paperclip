@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { closedModules } from "../access/team-setup";
-import { openRecordStore } from "../records/fixture/open-store";
+import { loadedStore, openRecordStore } from "../records/fixture/open-store";
+import { historyDefinitions } from "../records/fixture/picklist-history";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 
@@ -15,6 +16,7 @@ export interface OwnerUse extends StorageUse {
 }
 export interface ModuleUse extends StorageUse {
   module: string;
+  label?: string;
   /** Part of `count` and `bytes` that lies in the recycle bin. */
   bin: StorageUse;
   /** Largest first. */
@@ -224,9 +226,16 @@ export async function readStorage(ctx: OrgContext): Promise<StorageReport> {
     const data = known?.revision === revision ? known.data : await readData(tx, ctx.orgId);
     measured.set(ctx.orgId, { revision, data });
     const closed = await closedModules(ctx);
+    const store = loadedStore(ctx.orgId);
+    const history = store && historyDefinitions(store.customization);
+    const modules = data.modules.flatMap((item) => {
+      const definition = history?.get(item.module);
+      if (closed.has(definition?.parent ?? item.module)) return [];
+      return [definition ? { ...item, label: definition.label } : item];
+    });
     return {
       measuredAt: new Date().toISOString(),
-      data: { ...data, modules: data.modules.filter(({ module }) => !closed.has(module)) },
+      data: { ...data, modules },
       files: await readFiles(tx, ctx.orgId),
       mail: await readMail(tx, ctx.orgId),
     };

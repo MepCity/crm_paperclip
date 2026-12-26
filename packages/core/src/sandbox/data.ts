@@ -2,6 +2,7 @@ import type { FieldDefinition, FieldValue, RecordData } from "../records/contrac
 import { lookupTargetModules } from "../records/contract";
 import { isCpqModule } from "../records/cpq/model";
 import { isFileField } from "../records/files";
+import { isPicklistHistoryModule } from "../records/picklist-history";
 import { isSubform, subformColumns } from "../records/subform";
 
 /** Rows that only hang on others, and files: a sandbox starts without them. */
@@ -12,6 +13,9 @@ export const NOT_COPIED_MODULES: ReadonlySet<string> = new Set([
   "Contact_Roles",
   "Campaign_Members",
 ]);
+
+export const copiesModuleRows = (module: string) =>
+  !NOT_COPIED_MODULES.has(module) && !isPicklistHistoryModule(module);
 
 type Fields = (module: string) => readonly FieldDefinition[];
 type Ref = { module: string; id: string };
@@ -35,7 +39,7 @@ export function mandatoryParents(module: string, fieldsOf: Fields): string[] {
       for (const column of subformColumns(field)) if (column.required) needs(column);
   }
   if (isCpqModule(module)) parents.add("Products");
-  return [...parents].filter((name) => !NOT_COPIED_MODULES.has(name));
+  return [...parents].filter((name) => copiesModuleRows(name));
 }
 
 export function withParents(modules: Iterable<string>, fieldsOf: Fields): string[] {
@@ -88,7 +92,7 @@ export async function chooseRecords(
   while (open.length) {
     const wanted = new Map<string, Set<string>>();
     for (const { module, id } of open)
-      if (!NOT_COPIED_MODULES.has(module) && !chosen.get(module)?.has(id))
+      if (copiesModuleRows(module) && !chosen.get(module)?.has(id))
         wanted.set(module, (wanted.get(module) ?? new Set()).add(id));
     open = [];
     for (const [module, ids] of wanted)

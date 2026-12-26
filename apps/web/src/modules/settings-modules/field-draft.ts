@@ -162,6 +162,7 @@ export type FieldDraft = {
   target: string;
   /** Title of the list on the pages of the linked records. */
   relatedLabel: string;
+  historyTracking?: FieldDefinition["historyTracking"];
   prefix: string;
   start: string;
   suffix: string;
@@ -457,6 +458,7 @@ export function withKind(draft: FieldDraft, kind: FieldKind): FieldDraft {
   return {
     ...draft,
     kind,
+    ...(kind === "picklist" || kind === "radio" ? {} : { historyTracking: undefined }),
     maxLength: String(LENGTHS[kind] ?? ""),
     decimals: String(DECIMALS[kind] ?? ""),
     // Pictures come in sets; a second file has to be asked for, as in the reference.
@@ -490,6 +492,7 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
     replace: {},
     target: field.lookup?.module ?? "",
     relatedLabel: field.relatedLabel ?? "",
+    ...(field.historyTracking ? { historyTracking: field.historyTracking } : {}),
     prefix: field.autoNumber?.prefix ?? "",
     start: String(field.autoNumber?.start ?? 1),
     suffix: field.autoNumber?.suffix ?? "",
@@ -838,6 +841,8 @@ export function draftError(
     if (new Set(names).size !== names.length || new Set(stored).size !== stored.length)
       return { key: "settings.fieldEditor.errors.optionExists" };
   }
+  if (draft.historyTracking?.enabled && !draft.historyTracking.label.trim())
+    return { key: "settings.fieldEditor.errors.historyLabel" };
   if (settings.relatedLabel && !draft.relatedLabel.trim())
     return { key: "settings.fieldEditor.errors.relatedLabel" };
   if (settings.radio && picklistOf(draft).length > MAX_RADIO_OPTIONS)
@@ -900,6 +905,17 @@ function propertiesOf(draft: FieldDraft) {
     ...(settings.files ? { upload: { maxFiles: Number(draft.maxFiles) } } : {}),
     ...(settings.options ? valuesOf(draft) : {}),
     ...(settings.relatedLabel ? { relatedLabel: draft.relatedLabel.trim() } : {}),
+    ...(DATA_TYPE(draft) === "picklist" && draft.historyTracking
+      ? {
+          historyTracking: {
+            ...draft.historyTracking,
+            label:
+              draft.historyTracking.label.trim() ||
+              draft.field?.historyTracking?.label ||
+              draft.label.trim(),
+          },
+        }
+      : {}),
     ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),
     ...(settings.autoNumber
       ? { autoNumber: { prefix: draft.prefix, start: Number(draft.start), suffix: draft.suffix } }

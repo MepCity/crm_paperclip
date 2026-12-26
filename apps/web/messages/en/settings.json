@@ -250,6 +250,14 @@
     "Lead_Image": "Image"
   },
   "fieldEditor": {
+    "historyOccupied": "History tracking is already enabled for {field}.",
+    "historyEdit": "Edit History Tracking",
+    "historyDisable": "Disable history tracking?",
+    "historyDeleteMessage": "This removes the related list and permanently deletes its history records.",
+    "historyEnabled": "Enable history tracking for picklist values",
+    "historyLabel": "Related list name",
+    "historyDefault": "{field} History",
+    "historyFields": "Fields to be tracked",
     "new": "New Custom Field",
     "edit": "Edit {field}",
     "label": "Field label",
@@ -312,6 +320,7 @@
     "remove": "Remove {name}",
     "stageOptions": "The options of this field carry a probability and are not edited here.",
     "errors": {
+      "historyLabel": "Enter a name for the related list.",
       "label": "Enter a field label.",
       "labelExists": "This module already has a field with this name.",
       "options": "Add at least one option.",
@@ -496,6 +505,7 @@
     }
   },
   "layoutEditor": {
+    "historyEdit": "Edit History Tracking",
     "back": "Back to Layouts",
     "title": "{name} Layout",
     "saving": "Saving...",

@@ -250,6 +250,14 @@
     "Lead_Image": "Müşteri Adayı Resmi"
   },
   "fieldEditor": {
+    "historyOccupied": "{field} alanı için geçmiş izleme zaten etkin.",
+    "historyEdit": "Geçmiş İzlemeyi Düzenle",
+    "historyDisable": "Geçmiş izleme devre dışı bırakılsın mı?",
+    "historyDeleteMessage": "Bu işlem ilgili listeyi kaldırır ve geçmiş kayıtlarını kalıcı olarak siler.",
+    "historyEnabled": "Seçim listesi değerleri için geçmiş izlemeyi etkinleştir",
+    "historyLabel": "İlgili liste adı",
+    "historyDefault": "{field} Geçmişi",
+    "historyFields": "İzlenecek alanlar",
     "new": "Yeni Özel Alan",
     "edit": "{field} alanını düzenle",
     "label": "Alan etiketi",
@@ -312,6 +320,7 @@
     "remove": "{name} seçeneğini kaldır",
     "stageOptions": "Bu alanın seçenekleri olasılık taşır ve burada düzenlenmez.",
     "errors": {
+      "historyLabel": "İlgili liste için bir ad girin.",
       "label": "Alan etiketi girin.",
       "labelExists": "Bu modülde bu adda bir alan zaten var.",
       "options": "En az bir seçenek ekleyin.",
@@ -496,6 +505,7 @@
     }
   },
   "layoutEditor": {
+    "historyEdit": "Geçmiş İzlemeyi Düzenle",
     "back": "Düzenlere Dön",
     "title": "{name} Düzen",
     "saving": "Kaydediliyor...",

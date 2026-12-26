@@ -7,6 +7,7 @@ import type {
   RecordViewReader,
 } from "../records/contract";
 import { isMadeModule, type MadeModuleName } from "../records/made-modules";
+import { isPicklistHistoryModule } from "../records/picklist-history";
 import type { ChosenOwner, ThresholdCalendar } from "../records/thresholds";
 import type { OrgContext } from "../tenancy/types";
 import type { ExportFiles } from "./export-file";
@@ -40,13 +41,18 @@ export const IMPORT_MODULES = [
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;
 /** Notes have no list page: they are imported from the menu of their parent's list, never exported. */
-export type TransferModule = (typeof TRANSFER_MODULES)[number] | "Notes" | MadeModuleName;
+export type TransferModule =
+  | (typeof TRANSFER_MODULES)[number]
+  | "Notes"
+  | MadeModuleName
+  | "DealHistory"
+  | `${string}__History`;
 export const isTransferModule = (module: string): module is Exclude<TransferModule, "Notes"> =>
   (TRANSFER_MODULES as readonly string[]).includes(module) || isMadeModule(module);
 /** The modules whose records are people: they can be filled from contact cards. */
 export const VCF_MODULES: readonly string[] = ["Leads", "Contacts"];
 export const canImport = (module: string): module is TransferModule =>
-  module === "Notes" || isTransferModule(module);
+  module === "Notes" || isTransferModule(module) || isPicklistHistoryModule(module);
 export type ImportMode = "add" | "update" | "both";
 export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
 export type CsvDelimiter = "," | ";" | "\t";

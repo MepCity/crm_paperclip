@@ -196,10 +196,14 @@ export function createRecordAccessChecker(
   granted?: RecordAccessGrant,
   /** Composite fields pass profile restrictions to each of their scalar members. */
   membersOf?: (module: string, parent: string) => readonly string[],
+  historyOf?: (
+    module: string,
+  ) => { parent: string; value: string; sources: ReadonlyMap<string, string> } | undefined,
 ): RecordAccessChecker {
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
-  const collect = (rawModule: string, mode: "hidden" | "read_only") => {
+  const collect = (rawModule: string, mode: "hidden" | "read_only"): Set<string> => {
+    const history = historyOf?.(rawModule);
     const module = catalogueNameOf(rawModule);
     const found = new Set<string>();
     for (const field of [
@@ -210,20 +214,36 @@ export function createRecordAccessChecker(
         found.add(field);
         for (const member of membersOf?.(rawModule, field) ?? []) found.add(member);
       }
+    if (history) {
+      const parent =
+        mode === "hidden" ? checker.absentFields(history.parent) : collect(history.parent, mode);
+      for (const [name, source] of history.sources) if (parent.has(source)) found.add(name);
+    }
     return found;
   };
   const maskCache = new Map<string, ReadonlyMap<string, FieldMask>>();
+  const cover = (module: string, shown = false): ReadonlyMap<string, FieldMask> => {
+    const history = historyOf?.(module);
+    if (!history) return coveringMasks(snapshot, module, shown);
+    const parents = coveringMasks(snapshot, history.parent, shown || !snapshot.ways?.length);
+    const masks = new Map(coveringMasks(snapshot, module, shown));
+    for (const [name, source] of history.sources) {
+      const mask = parents.get(source);
+      if (mask) masks.set(name, snapshot.ways?.length ? mask : { ...mask, open: false });
+    }
+    return masks;
+  };
   const masksOf = (module: string) => {
     const known = maskCache.get(module);
     if (known) return known;
-    const masks = coveringMasks(snapshot, module);
+    const masks = cover(module);
     maskCache.set(module, masks);
     return masks;
   };
   /** What the viewer may not read: hidden fields and those behind a mask they cannot lift. */
   const unreadable = (module: string) => {
     const hidden = collect(module, "hidden");
-    for (const name of coveringMasks(snapshot, module).keys()) hidden.add(name);
+    for (const name of cover(module).keys()) hidden.add(name);
     return hidden;
   };
   const absentCache = new Map<string, ReadonlySet<string>>();
@@ -259,13 +279,15 @@ export function createRecordAccessChecker(
     dealPlace: AccessLevel | null,
   ): AccessLevel => {
     if (isShut(module, fields)) return "none";
+    if (historyOf?.(module))
+      return canView(module) ? (resolveChild?.(module, fields, ownLevel) ?? "none") : "none";
     if (snapshot.profileKind === "administrator") return "read_write_delete";
     const team = snapshot.teamModules?.get(module);
     // A request is followed by whoever made it, also after it got another owner.
     if (team?.requests) return userIdOf(fields.Created_By) === snapshot.userId ? "read" : "none";
     // Profile gate AND record level (ADR 0017 §1): a module the profile cannot view has no
     // readable record, on every path that reads through the record service (MEP-1516).
-    if (!moduleViewAllowed(snapshot, module)) return "none";
+    if (!canView(module)) return "none";
     // Child modules (Notes, Attachments, ...) follow their parent record (ADR 0017 §4.3 item 5);
     // the parent's own module gate applies through `level` again.
     const child = resolveChild?.(module, fields, ownLevel);
@@ -285,6 +307,13 @@ export function createRecordAccessChecker(
     return most === "none" && typeof fields.id === "string" && readable?.(module, fields.id)
       ? "read"
       : most;
+  };
+  const canView = (module: string) => {
+    const history = historyOf?.(module);
+    return history
+      ? moduleViewAllowed(snapshot, history.parent) &&
+          !checker.absentFields(history.parent).has(history.value)
+      : moduleViewAllowed(snapshot, module);
   };
   const checker: RecordAccessChecker = {
     level,
@@ -310,8 +339,8 @@ export function createRecordAccessChecker(
       if (!levelAllows(have, operation)) throw new ForbiddenError(undefined, "permission_denied");
     },
     can: (module, action) => can(snapshot, catalogueNameOf(module), action),
-    canView: (module) => moduleViewAllowed(snapshot, module),
-    knows: (module) => !isClosedTeamModule(snapshot, module),
+    canView,
+    knows: (module) => !isClosedTeamModule(snapshot, historyOf?.(module)?.parent ?? module),
     configures: (module) => configures(snapshot, module),
     isTeamModule: (module) => snapshot.teamModules?.has(module) === true,
     childAllowed: (parentModule, action) =>
@@ -345,9 +374,7 @@ export function createRecordAccessChecker(
     hiddenFields(module) {
       const cached = hiddenCache.get(module);
       if (cached) return cached;
-      const set =
-        revealing?.(module, unreadable, (name) => moduleViewAllowed(snapshot, name)) ??
-        unreadable(module);
+      const set = revealing?.(module, unreadable, canView) ?? unreadable(module);
       hiddenCache.set(module, set);
       return set;
     },
@@ -355,13 +382,13 @@ export function createRecordAccessChecker(
       const cached = absentCache.get(module);
       if (cached) return cached;
       const hidden = checker.hiddenFields(module);
-      const masks = coveringMasks(snapshot, module);
+      const masks = cover(module);
       const set = masks.size ? new Set([...hidden].filter((name) => !masks.has(name))) : hidden;
       absentCache.set(module, set);
       return set;
     },
     masksOf,
-    shownMasks: (module) => coveringMasks(snapshot, module, true),
+    shownMasks: (module) => cover(module, true),
     readOnlyFields(module) {
       const cached = readOnlyCache.get(module);
       if (cached) return cached;

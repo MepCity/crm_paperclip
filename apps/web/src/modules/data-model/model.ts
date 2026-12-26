@@ -1,5 +1,10 @@
 import type { FieldDefinition } from "@crm/core/records";
-import { isSubform, lookupTargetModules, subformColumns } from "@crm/core/records";
+import {
+  isPicklistHistoryModule,
+  isSubform,
+  lookupTargetModules,
+  subformColumns,
+} from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { RECORD_LINK_RELATIONS } from "@crm/core/records/record-links";
 import { listModule } from "@/modules/canvas/list-modules";
@@ -38,6 +43,7 @@ export interface ModelField {
 /** What the server sends of one module. */
 export interface ModelModule {
   apiName: string;
+  label?: string;
   fields: readonly ModelField[];
   hidden?: true;
 }
@@ -50,6 +56,7 @@ export interface Entity {
   apiName: string;
   /** Name of the field that holds a subform. */
   field: ModelField | null;
+  label?: string;
   fields: readonly ModelField[];
   hidden: boolean;
 }
@@ -82,7 +89,11 @@ const KINDS: Readonly<Record<string, EntityKind>> = {
   Project_Time_Logs: "attached",
 };
 const kindOf = (module: string): EntityKind =>
-  isMadeModule(module) ? "made" : (KINDS[module] ?? "system");
+  isMadeModule(module)
+    ? "made"
+    : isPicklistHistoryModule(module)
+      ? "history"
+      : (KINDS[module] ?? "system");
 export const subformId = (module: string, field: string) => `${module}.${field}`;
 
 type Source = Omit<FieldDefinition, "custom"> & { custom?: boolean };
@@ -161,10 +172,11 @@ export function buildModel(modules: readonly ModelModule[], lists: StandardLists
         if (known.has(target))
           connect(from, target, field.multiple ? "multiLookup" : "lookup", field, field.apiName);
   };
-  for (const { apiName, fields, hidden } of modules) {
+  for (const { apiName, fields, hidden, label } of modules) {
     entities.push({
       ...{ id: apiName, kind: kindOf(apiName), module: apiName, apiName, field: null, fields },
       hidden: hidden === true,
+      ...(label ? { label } : {}),
     });
     lookups(apiName, fields);
     for (const field of fields) {

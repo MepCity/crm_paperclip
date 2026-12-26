@@ -140,6 +140,7 @@ import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
 import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
+import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { emailFilterFields, type OutsideRecordFilters } from "../outside-filters";
 import {
@@ -151,6 +152,7 @@ import {
   REGISTRATION_STATUSES,
   type RegistrationVerdict,
 } from "../partners";
+import { HISTORY_HOURS, HISTORY_PARENT, isPicklistHistoryModule } from "../picklist-history";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
@@ -322,6 +324,14 @@ import {
 import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
 import { inheritedPartner } from "./partners/rules";
 import { personSortKey, withPersonNames } from "./person-names";
+import {
+  appendPicklistHistory,
+  historyBundle,
+  historyDefinitions,
+  picklistHistoryRows,
+  stageHistoryBundle,
+  stageHistoryDetails,
+} from "./picklist-history";
 import { settleProjects, settleSchedule } from "./projects/settle";
 import {
   DEFAULT_LIST_SORT,
@@ -1050,6 +1060,9 @@ const FIXTURE_SERVICE_SHAPE = {
   changeOwner: "call",
   previewDelete: "call",
   canImportLock: "call",
+  canImportHistory: "call",
+  writeImportedHistory: "call",
+  undoImportedHistory: "call",
   delete: "call",
   portalSelect: "sync",
   attachmentLifecycle: "sync",
@@ -1193,7 +1206,15 @@ export function createFixtureRecordService(
   state.memberIds.add(ctx.userId);
 
   // Reads the current records at every call, so one map serves the whole service.
-  const registered = (module: string) => hasModule(state.made, module);
+  const historyDefinition = (module: string) => historyDefinitions(state.customization).get(module);
+  const registered = (module: string) =>
+    hasModule(state.made, module) || Boolean(historyDefinition(module));
+  const activeHistory = (module: string) => {
+    const definition = historyDefinition(module);
+    return definition?.enabled && !definition.retired && hasModule(state.made, definition.parent)
+      ? definition
+      : undefined;
+  };
   const moduleBundle = (module: string) => moduleBundleOf(state.made, module);
   const referenceTargets = new Map<string, FixtureReferenceModule>();
   const referenceModules = {
@@ -1202,7 +1223,7 @@ export function createFixtureRecordService(
       const known = referenceTargets.get(name);
       if (known) return known;
       const target = {
-        displayNameField: moduleBundle(name).displayNameField,
+        displayNameField: bundleFor(name).displayNameField,
         getRecord: (id: string) => state.modules.get(name)?.records.get(id),
       };
       referenceTargets.set(name, target);
@@ -1211,27 +1232,46 @@ export function createFixtureRecordService(
   };
 
   const moduleExists = (module: string) => {
-    moduleBundle(module);
+    if (!historyDefinition(module)) moduleBundle(module);
   };
   const taxList = () => state.taxes.get("list") ?? organisationTaxes;
+  const historyOf = (module: string) => {
+    const definition = historyDefinition(module);
+    if (!definition) return undefined;
+    return historyBundle(
+      definition,
+      hasModule(state.made, definition.parent) ? bundleFor(definition.parent).metadata.fields : [],
+    );
+  };
   const bundleFor = (module: string): EffectiveBundle => {
+    const history = historyOf(module);
+    if (history) return { ...history.bundle, added: [], constrained: [], retired: NO_NAMES };
     const bundle = withTaxChoices(
       withOwnParents(effectiveBundle(moduleBundle(module), schema, ctx.orgId, module), state.made),
       state.taxes.get("list"),
     );
     if (module !== "DealHistory") return bundle;
-    // The history of stages calls them what the deals call them now.
-    const stages = bundleFor("Deals").metadata.fields.find(({ apiName }) => apiName === "Stage");
     return {
       ...bundle,
-      metadata: {
-        ...bundle.metadata,
-        fields: bundle.metadata.fields.map((field) =>
-          field.picklist && stages?.picklist ? { ...field, picklist: stages.picklist } : field,
-        ),
-      },
+      ...stageHistoryBundle(bundle, stageHistoryDetails(bundleFor("Deals").metadata.fields)),
     };
   };
+  const historyLists = (
+    module: string,
+    fields: readonly FieldDefinition[],
+    acc: RecordAccessChecker | undefined,
+  ) =>
+    fields.flatMap(({ apiName, historyTracking }) =>
+      historyTracking?.apiName && historyTracking.enabled && !acc?.hiddenFields(module).has(apiName)
+        ? [
+            {
+              module: historyTracking.apiName,
+              label: historyTracking.label,
+              parentField: HISTORY_PARENT,
+            },
+          ]
+        : [],
+    );
   const hasActivityTime = (bundle: FixtureModuleBundle) =>
     bundle.metadata.fields.some(
       ({ apiName, dataType }) => apiName === LAST_ACTIVITY_TIME && dataType === "datetime",
@@ -1270,7 +1310,11 @@ export function createFixtureRecordService(
   let stagedScans = 0;
   const moduleStore = (module: string) => {
     moduleExists(module);
-    const moduleState = state.modules.get(module);
+    let moduleState = state.modules.get(module);
+    if (!moduleState && historyDefinition(module)) {
+      moduleState = { records: state.fork(new Map()), nextId: 1n };
+      if (transactionOriginal) state.modules.set(module, moduleState);
+    }
     if (!moduleState) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
     // Generic writes replace rows; copy the map without duplicating untouched rows.
     if (transactionOriginal?.get(module) === moduleState) {
@@ -1390,12 +1434,24 @@ export function createFixtureRecordService(
       options?.canReadRecord?.(parent.module, parent.id) !== false
     );
   };
+  const historyParentVisible = (module: string, record: RecordData) => {
+    const history = historyDefinition(module);
+    if (!history) return true;
+    const parent = attachmentParent(record.fields[HISTORY_PARENT]);
+    return Boolean(
+      parent &&
+        parent.module === history.parent &&
+        state.modules.get(parent.module)?.records.has(parent.id) &&
+        options?.canReadRecord?.(parent.module, parent.id) !== false,
+    );
+  };
   const assertNoteParentVisible = (module: string, fields: RecordData["fields"]) => {
     if (module === "Notes" && !noteParentVisible(fields))
       throw new NotFoundError(errorText("recordNotFound", "Record not found."));
   };
   const childLevel: ChildLevelResolver = (module, fields, levelOf) => {
     if (
+      !historyDefinition(module) &&
       ![
         "Notes",
         "Attachments",
@@ -1409,7 +1465,8 @@ export function createFixtureRecordService(
     // Templates belong to everybody who works with projects; the profile says what one may do.
     if (module === PROJECT_TEMPLATES) return "read_write_delete";
     let parent: { module: string; id: string } | undefined;
-    if (module === "Notes") parent = attachmentParent(fields.Parent_Id);
+    if (module === "Notes" || historyDefinition(module))
+      parent = attachmentParent(fields.Parent_Id);
     else if (module === "DealHistory") parent = attachmentParent(fields.Potential_Name);
     else if (module === "Contact_Roles") parent = attachmentParent(fields.Deal);
     else if (module === "Campaign_Members") parent = attachmentParent(fields.Campaign);
@@ -1433,7 +1490,8 @@ export function createFixtureRecordService(
   };
   /** A team module answers nobody outside it, not even with its fields and views (ADR 0046). */
   const assertKnown = (acc: RecordAccessChecker | undefined, module: string) => {
-    if (acc && !acc.knows(module))
+    const history = historyDefinition(module);
+    if ((history && !activeHistory(module)) || (acc && !acc.knows(module)))
       throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
   };
   const knownTargets = <T extends { fields: readonly FieldDefinition[] }>(
@@ -1478,6 +1536,7 @@ export function createFixtureRecordService(
   };
   /** 403 like the route gate when the profile cannot view the module (MEP-1516). */
   const assertModuleView = (acc: RecordAccessChecker | undefined, module: string) => {
+    assertKnown(acc, module);
     if (acc && !acc.canView(module)) throw new ForbiddenError(undefined, "permission_denied");
   };
   /** The records this user has appointments with, while the organization shares those. */
@@ -1641,6 +1700,15 @@ export function createFixtureRecordService(
         )
           ? addressPartNames(parent)
           : [],
+      (module) => {
+        if (module !== "DealHistory") return historyOf(module);
+        const { parent, followed } = stageHistoryDetails(bundleFor("Deals").metadata.fields);
+        return {
+          parent,
+          value: "Stage",
+          sources: new Map(followed.map(({ name, field }) => [name, field.apiName])),
+        };
+      },
     );
   /** The viewer's own rights, without what others shared with them. */
   let viewer: { own: RecordAccessChecker; snapshot: AccessSnapshot } | undefined;
@@ -1767,6 +1835,13 @@ export function createFixtureRecordService(
     operation: "read" | "edit" | "delete",
   ) => {
     const acc = await accessFor();
+    if (historyDefinition(module) && operation === "read") {
+      for (const id of ids) {
+        const row = moduleStore(module).records.get(id);
+        if (row && !historyParentVisible(module, row))
+          throw new NotFoundError(errorText("recordNotFound", "Record not found."));
+      }
+    }
     if (!acc) return;
     // Atomic (§4.6): every selected record must pass; invisible ids count as missing.
     for (const id of ids) {
@@ -2031,9 +2106,15 @@ export function createFixtureRecordService(
     const record = withScores(module, stored);
     if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
     // Some modules have no public lock field; their fixture lock remains server-only.
-    const publicRecord =
-      Object.hasOwn(record.fields, "Locked__s") &&
-      !bundle.metadata.fields.some((field) => field.apiName === "Locked__s")
+    const publicRecord = isPicklistHistoryModule(module)
+      ? {
+          ...record,
+          fields: Object.fromEntries(
+            bundle.metadata.fields.map(({ apiName }) => [apiName, record.fields[apiName] ?? null]),
+          ),
+        }
+      : Object.hasOwn(record.fields, "Locked__s") &&
+          !bundle.metadata.fields.some((field) => field.apiName === "Locked__s")
         ? {
             ...record,
             fields: Object.fromEntries(
@@ -2389,6 +2470,7 @@ export function createFixtureRecordService(
   };
   const hookContext: FixtureHookContext = {
     moduleStore: hookModuleStore,
+    replacingStore: moduleStore,
     rows: liveRows,
     get registeredModules() {
       return moduleNamesOf(state.made);
@@ -2724,7 +2806,7 @@ export function createFixtureRecordService(
         undefined,
         "limit",
       );
-    const own = [...related].filter(([name]) => !DEPENDENT_MODULES.has(name));
+    const own = [...related].filter(([name]) => !dependentModule(name));
     const acc = await accessFor();
     // Rights first: the refusals below may name a record, which only a reader of it may learn.
     if (acc)
@@ -3198,6 +3280,7 @@ export function createFixtureRecordService(
   ): Promise<ListReader> => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
+    if (historyDefinition(module)) assertModuleView(acc, module);
     acc?.assertCriteria(module, query.filters);
     if (query.systemFilters !== undefined)
       validateSystemFilters(query.systemFilters, {
@@ -3338,6 +3421,7 @@ export function createFixtureRecordService(
       !(
         (inShareView && !inShareView(stored)) ||
         (acc && !acc.visible(module, stored.fields)) ||
+        !historyParentVisible(module, stored) ||
         (module === "Notes" && !noteParentVisible(stored.fields)) ||
         (module === "Attachments" && stored.fields.$state !== "ready") ||
         (emailed && !emailed.has(stored.id)) ||
@@ -3724,6 +3808,58 @@ export function createFixtureRecordService(
             payload,
           });
         }
+      const priorStages = previous.get("DealHistory")?.records;
+      const nextStages = state.modules.get("DealHistory")?.records;
+      if (nextStages && priorStages !== nextStages && operation.mechanism !== "restore") {
+        const details = stageHistoryDetails(bundleFor("Deals").metadata.fields);
+        for (const id of changedKeys(priorStages, nextStages) ?? nextStages.keys()) {
+          const row = nextStages.get(id);
+          if (!row || priorStages?.has(id)) continue;
+          const parent = attachmentParent(row.fields.Potential_Name);
+          const deal = parent && state.modules.get("Deals")?.records.get(parent.id);
+          if (!deal || !parent) continue;
+          const imported =
+            options?.source === "import" && !previous.get("Deals")?.records.has(parent.id);
+          if (!imported && !details.followed.length) continue;
+          const snapshot = details.followed.length
+            ? resolveRead("Deals", deal, clock(), false).fields
+            : deal.fields;
+          nextStages.set(id, {
+            ...row,
+            fields: {
+              ...row.fields,
+              ...Object.fromEntries(
+                details.followed.map(({ field, name }) => [name, snapshot[field.apiName] ?? null]),
+              ),
+              ...(imported ? { $historySeed: true } : {}),
+            },
+          });
+        }
+      }
+      if (operation.mechanism !== "rollback") {
+        for (const [name, definition] of historyDefinitions(state.customization)) {
+          if (!definition.enabled || definition.retired) continue;
+          const prior = previous.get(definition.parent);
+          const current = state.modules.get(definition.parent);
+          if (prior === current || !current) continue;
+          const history = historyOf(name);
+          if (!history) continue;
+          for (const id of changedKeys(prior?.records, current.records) ?? current.records.keys()) {
+            const record = current.records.get(id);
+            if (!record) continue;
+            const before = prior?.records.get(id) ?? prior?.deletedRecords?.get(id);
+            if (before === record) continue;
+            appendPicklistHistory(
+              history,
+              () => moduleStore(name),
+              record,
+              before,
+              options?.source === "import",
+              () => resolveRead(definition.parent, record, clock(), false),
+            );
+          }
+        }
+      }
       const nextHistory = state.fork(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -3868,7 +4004,38 @@ export function createFixtureRecordService(
       ? record
       : { ...record, fields: { ...record.fields, [LOCK_FIELD]: locked } };
   };
+  const historyImportAccess = async (module: string) => {
+    const acc = await accessFor();
+    if (acc && !acc.admin("dataManagement"))
+      throw new ForbiddenError(undefined, "permission_denied");
+    assertModuleView(acc, module);
+    const metadata = bundleFor(module).metadata;
+    if (!metadata.picklistHistory) throw new ForbiddenError(undefined, "permission_denied");
+    return { acc, history: metadata.picklistHistory };
+  };
+  // History imports have their own record receipt and never submit parent writes or automation.
+  const writeHistory = <T>(work: () => T) =>
+    state.transact(() => {
+      const old = state.modules;
+      state.modules = new Map(old);
+      transactionOriginal = old;
+      try {
+        return work();
+      } catch (error) {
+        state.modules = old;
+        throw error;
+      } finally {
+        transactionOriginal = undefined;
+      }
+    });
+  const dependentModule = (module: string) =>
+    DEPENDENT_MODULES.has(module) || isPicklistHistoryModule(module);
+  const picklistRelations = (module: string) =>
+    [...historyDefinitions(state.customization)].flatMap(([name, definition]) =>
+      definition.parent === module ? [{ module: name, fields: [HISTORY_PARENT] }] : [],
+    );
   const recycleDependencies = {
+    picklistRelations,
     context: ctx,
     now: clock,
     modules: () => state.modules,
@@ -3949,7 +4116,12 @@ export function createFixtureRecordService(
         new Set(),
       );
       // A record returns even when one it only links to is gone; a row of a record cannot.
-      if (DEPENDENT_MODULES.has(module))
+      const history = bundle.metadata.picklistHistory;
+      if (history) {
+        validateReferences(module, {
+          [history.parentField]: record.fields[history.parentField] ?? null,
+        });
+      } else if (dependentModule(module))
         validateReferences(module, liveLinks(module, record.fields));
       assertNoteParentVisible(module, record.fields);
       if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
@@ -4397,6 +4569,15 @@ export function createFixtureRecordService(
           registeredModules: hookContext.registeredModules,
           moduleStore,
         });
+        const mergeRelated = new Map(
+          [
+            ...(bundle.mergeRelatedRecords ?? []),
+            ...picklistRelations(module).map(({ module }) => ({
+              module,
+              field: HISTORY_PARENT,
+            })),
+          ].map(({ module, field }) => [module, field]),
+        );
         for (const [name, store] of [...state.modules]) {
           if (!registered(name)) continue;
           const named = [...rowsNaming(store.records, removed)];
@@ -4405,16 +4586,12 @@ export function createFixtureRecordService(
           const written = new Map<string, Record<string, FieldValue>>();
           // The history tells of them in the order in which they were made.
           for (const record of sortById(rows)) {
-            if (
-              bundle.mergeRelatedRecords?.some(
-                (relation) =>
-                  name === relation.module &&
-                  pointsAtGroupMember(record.fields[relation.field], module, removed),
-              )
-            ) {
+            const parentField = mergeRelated.get(name);
+            if (parentField && pointsAtGroupMember(record.fields[parentField], module, removed)) {
               moduleStore(name).records.delete(record.id);
               continue;
             }
+            if (isPicklistHistoryModule(name)) continue;
             const nextFields = { ...record.fields };
             for (const field of bundleFor(name).metadata.fields) {
               const value = nextFields[field.apiName];
@@ -5906,17 +6083,35 @@ export function createFixtureRecordService(
     },
     async getModuleProjection(module) {
       assertWebformCanRead();
+      if (isPicklistHistoryModule(module)) {
+        const metadata = await service.getModule(module);
+        const parent = metadata.picklistHistory?.parent ?? "";
+        const snapshot = state.customization.get(parent)?.snapshot;
+        return {
+          ...metadata,
+          revision: `${snapshot?.baselineVersion ?? "v1"}:${snapshot?.revision ?? 0}`,
+          layoutId: baselineLayoutId(module),
+          views: await service.listViews(module),
+          fields: metadata.fields.map((field) => ({
+            ...field,
+            id: baselineFieldId(field.apiName),
+            custom: field.custom ?? false,
+          })),
+        };
+      }
       const { displayNameField } = bundleFor(module);
       const stored = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
       const taxes = state.taxes.get("list");
       const acc = await accessFor();
       assertKnown(acc, module);
       const lists = linkedLists.of(module, acc);
+      const picklistHistoryLists = historyLists(module, stored.fields, acc);
       const projection = {
         ...stored,
         displayNameField,
         ...(taxes ? { fields: offerTaxes(stored.fields, taxes) } : {}),
         ...(lists.length ? { linkedLists: lists } : {}),
+        ...(picklistHistoryLists.length ? { picklistHistoryLists } : {}),
       };
       const views = await service.listViews(module);
       if (!acc) return { ...projection, views };
@@ -5929,7 +6124,10 @@ export function createFixtureRecordService(
       assertWebformCanRead();
       const acc = await accessFor();
       assertKnown(acc, module);
-      const metadata = bundleFor(module).metadata;
+      if (historyDefinition(module)) assertModuleView(acc, module);
+      const raw = bundleFor(module).metadata;
+      const picklistHistoryLists = historyLists(module, raw.fields, acc);
+      const metadata = picklistHistoryLists.length ? { ...raw, picklistHistoryLists } : raw;
       if (!acc && options?.sharedMetadata) {
         const known = sharedMetadata.get(metadata) ?? copy(metadata);
         sharedMetadata.set(metadata, known);
@@ -5948,7 +6146,8 @@ export function createFixtureRecordService(
     async listViews(module) {
       assertWebformCanRead();
       const acc = await accessFor();
-      assertKnown(acc, module);
+      if (historyDefinition(module)) assertModuleView(acc, module);
+      else assertKnown(acc, module);
       const system = systemViews(module, acc).map((view) =>
         acc ? viewAs(view, module, acc) : view,
       );
@@ -5957,7 +6156,8 @@ export function createFixtureRecordService(
     async getView(module, id) {
       assertWebformCanRead();
       const acc = await accessFor();
-      assertKnown(acc, module);
+      if (historyDefinition(module)) assertModuleView(acc, module);
+      else assertKnown(acc, module);
       return copy(viewFor(module, id, acc));
     },
     async createView(module, input) {
@@ -6757,6 +6957,115 @@ export function createFixtureRecordService(
         endsTeams ? { [DEAL_TEAM_KEY]: teamValue([]) } : {},
       );
     },
+    async canImportHistory(module) {
+      await historyImportAccess(module);
+      return true;
+    },
+    async writeImportedHistory(module, job, parentId, fields) {
+      const { acc, history } = await historyImportAccess(module);
+      return writeHistory(() => {
+        assertModuleView(acc, module);
+        const parent = state.modules.get(history.parent)?.records.get(parentId);
+        if (!parent || options?.canReadRecord?.(history.parent, parentId) === false)
+          throw new NotFoundError(errorText("recordNotFound", "Record not found."));
+        acc?.assert(history.parent, parent.fields, "edit");
+        const allowed = new Set(bundleFor(module).metadata.fields.map(({ apiName }) => apiName));
+        if (module === "DealHistory") allowed.add(HISTORY_HOURS);
+        if (
+          Object.keys(fields).some(
+            (name) => !allowed.has(name) || acc?.hiddenFields(module).has(name),
+          )
+        )
+          throw new ForbiddenError(undefined, "field_forbidden");
+        if (
+          typeof fields.Modified_Time !== "string" ||
+          !Number.isFinite(Date.parse(fields.Modified_Time)) ||
+          typeof fields.Modified_By !== "string" ||
+          !fields.Modified_By
+        )
+          throw new ValidationError({
+            Modified_Time: [errorText("picklistHistoryAudit", "Supply a modified time and user.")],
+          });
+        const target = moduleStore(module);
+        const rows = picklistHistoryRows(target, history.parentField, history.parent, parentId);
+        if (
+          rows.some(({ fields }) => fields.$historySeed !== true && fields.$historyImport !== job)
+        )
+          throw new ConflictError(
+            errorText(
+              "picklistHistoryChanged",
+              "This record already has history from a later change or another import.",
+            ),
+          );
+        const replaced = rows.filter(({ fields }) => fields.$historySeed === true);
+        for (const row of replaced) target.records.delete(row.id);
+        const id = String(target.nextId++);
+        const base = Object.fromEntries(
+          [...allowed].map((apiName) => [apiName, fields[apiName] ?? null]),
+        );
+        const record: RecordData = {
+          id,
+          fields: {
+            ...base,
+            ...Object.fromEntries(
+              [CURRENCY_FIELD, EXCHANGE_RATE_FIELD]
+                .filter((name) => allowed.has(name))
+                .map((name) => [name, parent.fields[name] ?? null]),
+            ),
+            id,
+            [history.parentField]: { module: history.parent, id: parentId },
+            $historyImport: job,
+            ...(replaced.length ? { $historyReplaced: replaced.map((row) => row.fields) } : {}),
+          },
+        };
+        target.records.set(id, record);
+        return id;
+      });
+    },
+    async undoImportedHistory(module, job, ids) {
+      const { acc, history } = await historyImportAccess(module);
+      await writeHistory(() => {
+        const target = moduleStore(module);
+        const deleted = target.deletedRecords && state.fork(target.deletedRecords);
+        let manifests: typeof state.deletions | undefined;
+        for (const id of ids) {
+          const row = target.records.get(id) ?? deleted?.get(id);
+          if (!row || row.fields.$historyImport !== job) continue;
+          const parent = attachmentParent(row.fields[history.parentField]);
+          const active = parent && state.modules.get(parent.module)?.records.get(parent.id);
+          const inBin = parent && state.modules.get(parent.module)?.deletedRecords?.get(parent.id);
+          if (active || inBin)
+            acc?.assert(history.parent, (active ?? (inBin as RecordData)).fields, "edit");
+          const rows = target.records.has(id) ? target.records : deleted;
+          if (!rows) continue;
+          rows.delete(id);
+          const replaced = row.fields.$historyReplaced;
+          const restored = Array.isArray(replaced)
+            ? replaced.flatMap((fields) =>
+                isJsonObject(fields) && typeof fields.id === "string"
+                  ? [{ id: fields.id, fields }]
+                  : [],
+              )
+            : [];
+          for (const record of restored) rows.set(record.id, record);
+          if (rows === deleted) {
+            manifests ??= new Map(state.deletions);
+            for (const [key, manifest] of manifests)
+              if (manifest.graph.some((ref) => ref.module === module && ref.id === id))
+                manifests.set(key, {
+                  ...manifest,
+                  graph: manifest.graph.flatMap((ref) =>
+                    ref.module === module && ref.id === id
+                      ? restored.map(({ id }) => ({ module, id }))
+                      : [ref],
+                  ),
+                });
+          }
+        }
+        if (deleted) target.deletedRecords = deleted;
+        if (manifests) state.deletions = manifests;
+      });
+    },
     async previewDelete(module, ids) {
       assertWebformCanRead();
       moduleExists(module);
@@ -6767,6 +7076,7 @@ export function createFixtureRecordService(
         state.modules,
         module,
         targets.map((id) => recordFor(module, id)),
+        picklistRelations,
       );
       const related = rowsByModule(trees.map((tree) => tree.slice(1)));
       const acc = await accessFor();
@@ -6816,6 +7126,7 @@ export function createFixtureRecordService(
         state.modules,
         module,
         targets.map((id) => recordFor(module, id)),
+        picklistRelations,
       );
       await assertDeletable(module, targets, checked, writeOptions?.importJobId);
       const known = new Set(checked.flatMap((tree) => tree.map((row) => row.record.id)));
@@ -6827,10 +7138,11 @@ export function createFixtureRecordService(
           state.modules,
           module,
           targets.map((id) => recordFor(module, id)),
+          picklistRelations,
         );
         const rows = rowsByModule(trees);
         for (const [name, own] of rows) {
-          if (DEPENDENT_MODULES.has(name) && name !== module) continue;
+          if (dependentModule(name) && name !== module) continue;
           if (own.some((record) => !known.has(record.id))) throw new RecordsChangedError();
           for (const record of own)
             assertWritable(name, record, "delete", undefined, writeOptions?.importJobId);

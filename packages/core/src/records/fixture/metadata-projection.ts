@@ -2,6 +2,7 @@ import {
   InMemorySchemaCoordinator,
   type SchemaRecordSource,
 } from "../../customization/coordinator";
+import { nameAfter } from "../../customization/field-rename";
 import { ADDABLE_FIELD_TYPES } from "../../customization/field-types";
 import {
   type CustomizationStorage,
@@ -22,6 +23,7 @@ import { DEAL_TEAM_MODULE } from "../deal-team";
 import type { FieldDependency } from "../field-dependencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { PARTNER_CONTACT_FIELD, PARTNER_FIELD, PARTNER_LINKED_MODULES } from "../partners";
+import { supportsPicklistHistory } from "../picklist-history";
 import { PIPELINE_FIELD, STAGE_FIELD_ID } from "../pipelines";
 import {
   isTerritoryModule,
@@ -39,6 +41,12 @@ import { globalSetsOf, withReplacedValues } from "./global-sets";
 import type { FixtureModuleStore } from "./hooks";
 import { bundleOf, hasModule, madeModulesOf, moduleNamesOf, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
+import {
+  historyBundle,
+  historyDefinitions,
+  stageHistoryBundle,
+  stageHistoryDetails,
+} from "./picklist-history";
 import { fixtureModules } from "./registry";
 import { settleScores, submissionsOf } from "./scoring";
 import type { FixtureStore } from "./store";
@@ -53,6 +61,27 @@ export const madeMetadataBaselines = (orgId: string): ModuleBaseline[] =>
 /** Whether an opened organization made this module and deleted it for good. */
 export const isDeletedModule = (orgId: string, module: string): boolean =>
   loadedStore(orgId)?.made.get(module)?.deletedTime !== undefined;
+
+/** History entities follow the definition of their parent and have no editable schema. */
+export function fixtureHistoryMetadata(
+  orgId: string,
+  parents: ReadonlyMap<string, readonly CustomizationField[]>,
+): ModuleMetadata[] {
+  const store = loadedStore(orgId);
+  if (!store) return [];
+  return [...historyDefinitions(store.customization).values()].flatMap((definition) => {
+    const fields = parents.get(definition.parent);
+    return fields && definition.enabled && !definition.retired
+      ? [historyBundle(definition, fields).bundle.metadata]
+      : [];
+  });
+}
+
+export function fixtureStageHistoryMetadata(fields: readonly CustomizationField[]): ModuleMetadata {
+  const bundle = fixtureModules.DealHistory;
+  if (!bundle) throw new Error("Missing deal history metadata.");
+  return stageHistoryBundle(bundle, stageHistoryDetails(fields)).metadata;
+}
 
 /** The fields of a module that the system writes itself: any value sent for them is refused. */
 export const systemManagedFields = (module: string): ReadonlySet<string> =>
@@ -110,6 +139,11 @@ function moduleBaseline(module: string): ModuleBaseline {
         "readOnly",
         "maxLength",
         "picklist",
+        ...((supportsPicklistHistory(module, field.apiName, field.dataType) ||
+          (module === "Deals" && field.apiName === "Stage")) &&
+        !bundle.childModule
+          ? ["historyTracking" as const]
+          : []),
         "globalSet",
         "views",
         "unique",
@@ -162,7 +196,10 @@ function moduleBaseline(module: string): ModuleBaseline {
     supportedColumnCounts: [
       ...new Set([1, 2, ...metadata.layout.map((section) => section.columnCount)]),
     ],
-    capabilities: module === "Attachments" ? { layouts: false } : {},
+    capabilities: {
+      ...(module === "Attachments" ? { layouts: false } : {}),
+      ...(bundle.readOnly || bundle.childModule ? { picklistHistory: false } : {}),
+    },
     engineCapabilities: {},
   };
 }
@@ -271,6 +308,35 @@ const recordStateStorage: CustomizationStorage = {
     const store = loadedStore(orgId);
     const current = store?.modules.get(module);
     if (!store || !current) return;
+    const retained = new Set(
+      after.fields.flatMap(({ historyTracking }) =>
+        historyTracking?.enabled ? [historyTracking.apiName] : [],
+      ),
+    );
+    const removed = new Set(
+      before.fields.flatMap(({ historyTracking }) =>
+        historyTracking?.enabled &&
+        historyTracking.apiName &&
+        historyTracking.apiName !== "DealHistory" &&
+        !retained.has(historyTracking.apiName)
+          ? [historyTracking.apiName]
+          : [],
+      ),
+    );
+    if (removed.size) {
+      const modules = new Map(store.modules);
+      for (const name of removed) {
+        const history = modules.get(name);
+        if (history) modules.set(name, { records: new Map(), nextId: history.nextId });
+      }
+      store.modules = modules;
+      store.deletions = new Map(
+        [...store.deletions].map(([id, manifest]) => [
+          id,
+          { ...manifest, graph: manifest.graph.filter(({ module }) => !removed.has(module)) },
+        ]),
+      );
+    }
     const next = withAutoNumberChanges(
       withReplacedValues(
         current,
@@ -312,7 +378,33 @@ const recordStateStorage: CustomizationStorage = {
   renameField(orgId, rename) {
     const store = loadedStore(orgId);
     if (!store) throw new Error("Organization records are not open.");
-    renameStoredField(store, rename);
+    const parent = fixtureCustomizationPort().readEffectiveSync(orgId, rename.module).fields;
+    const name = nameAfter(rename);
+    const withNames = parent.map((field) => ({ ...field, apiName: name(field.apiName) }));
+    const columns = new Map<string, ReadonlyMap<string, string>>();
+    const add = (
+      module: string,
+      before: ReturnType<typeof historyBundle>,
+      after: ReturnType<typeof historyBundle>,
+    ) => {
+      const renames = new Map<string, string>();
+      if (before.valueName !== after.valueName) renames.set(before.valueName, after.valueName);
+      for (const from of before.followed) {
+        const to = after.followed.find(({ id }) => id === from.id);
+        if (to && to.name !== from.name) renames.set(from.name, to.name);
+      }
+      if (renames.size) columns.set(module, renames);
+    };
+    for (const definition of historyDefinitions(store.customization).values())
+      if (definition.parent === rename.module)
+        add(
+          definition.apiName,
+          historyBundle(definition, parent),
+          historyBundle(definition, withNames),
+        );
+    if (rename.module === "Deals")
+      add("DealHistory", stageHistoryDetails(parent), stageHistoryDetails(withNames));
+    renameStoredField(store, rename, columns);
   },
   transact(orgId, work) {
     const store = loadedStore(orgId);

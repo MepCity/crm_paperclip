@@ -624,6 +624,58 @@ function mount(extra: Partial<React.ComponentProps<typeof LayoutEditor>> = {}) {
   );
 }
 
+it("edits the always-on stage history from the stage field menu", async () => {
+  const stage = {
+    ...mockFields[0],
+    id: "field:Stage",
+    label: "Stage",
+    apiName: "Stage",
+    dataType: "picklist",
+    picklist: [{ storedValue: "Qualification", displayValue: "Qualification" }],
+  } as CustomizationField;
+  const [section] = mockLayout.sections;
+  if (!section) throw new Error("Missing section");
+  const initialLayout = {
+    ...mockLayout,
+    sections: [
+      { ...section, fields: [stage.id, "field:Company"], columns: [[stage.id], ["field:Company"]] },
+    ],
+  };
+  const fetched = vi.fn(async (_path: string, _init?: RequestInit) =>
+    Response.json({}, { status: 500 }),
+  );
+  vi.stubGlobal("fetch", fetched);
+  mount({ module: "Deals", initialLayout, fields: [stage, ...mockFields.slice(2)] });
+  await userEvent.click(fieldMenu("Stage"));
+  await userEvent.click(screen.getByRole("button", { name: "Edit History Tracking" }));
+  const dialog = screen.getByRole("dialog", { name: "Edit History Tracking" });
+  const name = within(dialog).getByRole("textbox", { name: "Related list name" });
+  expect(name).toHaveProperty("value", "Stage History");
+  expect(
+    within(dialog).queryByRole("checkbox", { name: "Enable history tracking for picklist values" }),
+  ).toBeNull();
+  await userEvent.clear(name);
+  await userEvent.type(name, "Decision history");
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: "Company" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(fetched).not.toHaveBeenCalled();
+  await userEvent.click(saveButton());
+  expect(JSON.parse(String(fetched.mock.calls[0]?.[1]?.body)).command).toMatchObject({
+    patch: [
+      {
+        fieldId: stage.id,
+        properties: {
+          historyTracking: {
+            enabled: true,
+            label: "Decision history",
+            fields: ["field:Company"],
+          },
+        },
+      },
+    ],
+  });
+});
+
 it("drops a field before another, drags it across columns, and can move it with the keyboard", async () => {
   mount();
   const first = box("field:First_Name");

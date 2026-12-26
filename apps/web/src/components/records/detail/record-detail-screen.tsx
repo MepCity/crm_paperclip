@@ -144,6 +144,7 @@ import { RecordComponents } from "@/modules/ui-builder/component-host";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { RecordMasksProvider } from "../masked-values";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
+import { PicklistHistoryCardBody } from "./deal-stage-history-card-body";
 import { InlineEditProvider } from "./inline-edit-context";
 import { createsActivities, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
@@ -369,7 +370,20 @@ export function RecordDetailScreen({
       recordQuery.data && buildRelatedLists
         ? buildRelatedLists(recordQuery.data)
         : (rules.relatedLists ?? []);
-    const own = [...arrangeLists(moduleApiName, lists), ...customLists];
+    const history = moduleQuery.data?.picklistHistoryLists ?? [];
+    const stage = history.find(({ module }) => module === "DealHistory");
+    const showStage =
+      !moduleQuery.data ||
+      moduleQuery.data.fields.some(
+        (field) => field.apiName === "Stage" && field.masked?.open !== false,
+      );
+    const own = [...arrangeLists(moduleApiName, lists), ...customLists]
+      .filter((list) => list.id !== "stage-history" || showStage)
+      .map((list) =>
+        stage && list.id === "stage-history"
+          ? { ...list, title: stage.label, typedTitle: true }
+          : list,
+      );
     const linked = moduleQuery.data?.linkedLists ?? [];
     return [
       ...own,
@@ -381,13 +395,35 @@ export function RecordDetailScreen({
           moduleEntry(list.module)?.list.linkField ?? "id",
         ),
       ),
+      ...history
+        .filter(({ module }) => module !== "DealHistory")
+        .map(
+          ({ module, label, parentField }, index): RelatedListDefinition => ({
+            id: module,
+            title: label,
+            typedTitle: true,
+            moduleKey: "P3",
+            order: own.length + linked.length + index,
+            targetId: `related-list-${module}`,
+            emptyStateText: "",
+            renderBody: ({ record }) =>
+              record ? (
+                <PicklistHistoryCardBody
+                  module={module}
+                  parentModule={moduleApiName}
+                  parentId={record.id}
+                  parentField={parentField}
+                />
+              ) : null,
+          }),
+        ),
       ...widgetLists,
     ];
   }, [
     buildRelatedLists,
     customLists,
     moduleApiName,
-    moduleQuery.data?.linkedLists,
+    moduleQuery.data,
     recordQuery.data,
     rules.relatedLists,
     widgetLists,

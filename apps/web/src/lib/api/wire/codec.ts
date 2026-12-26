@@ -396,6 +396,8 @@ export function encodeField(
                 }),
           })),
         }),
+    ...(field.encrypted ? { encrypted: true } : {}),
+    ...(field.historyTracking ? { history_tracking: field.historyTracking } : {}),
     ...(field.globalSet
       ? { global_picklist: { api_name: field.globalSet, id: field.globalSet } }
       : {}),
@@ -530,6 +532,8 @@ export function decodeField(field: WireField): FieldDefinition {
             ...decodeStage(option),
           })),
         }),
+    ...(field.encrypted ? { encrypted: true } : {}),
+    ...(field.history_tracking ? { historyTracking: field.history_tracking } : {}),
     ...(field.global_picklist ? { globalSet: field.global_picklist.api_name } : {}),
     ...(field.pick_list_values_sorted_lexically ? { alphabetical: true as const } : {}),
     ...(field.lookup === undefined
@@ -552,6 +556,10 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
     plural_label: metadata.pluralLabel,
     business_card_fields: metadata.businessCardFields.map((api_name) => ({ api_name })),
     ...(metadata.businessCard ? { show_business_card: metadata.businessCard.shown } : {}),
+    ...(metadata.picklistHistory ? { picklist_history: metadata.picklistHistory } : {}),
+    ...(metadata.picklistHistoryLists?.length
+      ? { picklist_history_lists: metadata.picklistHistoryLists }
+      : {}),
     ...(metadata.linkedLists?.length ? { linked_lists: metadata.linkedLists } : {}),
   };
 }
@@ -659,6 +667,10 @@ export function decodeModule(
   layout: WireLayout<{ api_name: string }>,
 ): ModuleMetadata {
   return {
+    ...(module.picklist_history ? { picklistHistory: module.picklist_history } : {}),
+    ...(module.picklist_history_lists?.length
+      ? { picklistHistoryLists: module.picklist_history_lists }
+      : {}),
     ...(module.linked_lists?.length ? { linkedLists: module.linked_lists } : {}),
     apiName: module.api_name,
     singularLabel: module.singular_label,

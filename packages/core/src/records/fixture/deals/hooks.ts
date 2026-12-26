@@ -1,10 +1,15 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue } from "../../contract";
 import { CURRENCY_FIELD } from "../../currencies";
+import { HISTORY_HOURS } from "../../picklist-history";
 import { PIPELINE_FIELD } from "../../pipelines";
 import type { FixtureModuleHooks } from "../hooks";
-import { pointsAt, rowsByParent } from "../rollups";
-import { VersionedMap } from "../versioned-map";
+import {
+  historyHours,
+  latestOpenHistory,
+  picklistHistoryRows,
+  STAGE_HISTORY_DAYS,
+} from "../picklist-history";
 import { calendarDays, historyRow } from "./history";
 import { applyDealRules, withSalesDurations } from "./rules";
 
@@ -37,25 +42,27 @@ export const dealsHooks: FixtureModuleHooks = {
   },
   afterWrite(record, previous, ctx) {
     if (previous?.fields.Stage === record.fields.Stage) return;
-    const history = ctx.moduleStore("DealHistory");
-    const last =
-      history.records instanceof VersionedMap
-        ? rowsByParent(history.records, "Potential_Name", "Deals").get(record.id)?.at(-1)
-        : [...history.records.values()]
-            .filter((row) => pointsAt(row.fields.Potential_Name, "Deals", record.id))
-            .at(-1);
-    // Read from the store again: only what it hands out may be changed here.
-    const prior = last && history.records.get(last.id);
+    const history = (ctx.replacingStore ?? ctx.moduleStore)("DealHistory");
+    const prior = latestOpenHistory(
+      picklistHistoryRows(history, "Potential_Name", "Deals", record.id),
+      STAGE_HISTORY_DAYS,
+    );
     if (prior)
-      prior.fields = {
-        ...prior.fields,
-        Moved_To__s: record.fields.Stage ?? null,
-        Stage_Duration_Calendar_Days: calendarDays(
-          String(prior.fields.Modified_Time),
-          String(record.fields.Modified_Time),
-          ctx.orgTimeZone,
-        ),
-      };
+      history.records.set(prior.id, {
+        ...prior,
+        fields: {
+          ...prior.fields,
+          Moved_To__s: record.fields.Stage ?? null,
+          [STAGE_HISTORY_DAYS]: calendarDays(
+            String(prior.fields.Modified_Time),
+            String(record.fields.Modified_Time),
+            ctx.orgTimeZone,
+          ),
+          ...(Object.hasOwn(prior.fields, HISTORY_HOURS)
+            ? { [HISTORY_HOURS]: historyHours(prior, record) }
+            : {}),
+        },
+      });
     const row = historyRow(record, String(history.nextId++));
     history.records.set(row.id, row);
   },

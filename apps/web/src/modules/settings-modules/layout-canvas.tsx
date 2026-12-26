@@ -100,7 +100,7 @@ type CanvasProps = {
   moveSection: (fieldId: string, sectionId: string) => void;
   renameField: (field: CustomizationField, label: string) => void;
   toggleRequired: (field: CustomizationField) => void;
-  editField: (field: CustomizationField) => void;
+  editField: (field: CustomizationField, historyOnly?: boolean) => void;
   removeField: (field: CustomizationField) => void;
   focusItem: (id: string, select?: boolean, control?: string) => void;
 };
@@ -436,6 +436,16 @@ function FieldBox({
               >
                 {text("editProperties")}
               </Action>
+              {module === "Deals" && field.apiName === "Stage" ? (
+                <Action
+                  run={() => {
+                    close();
+                    editField(field, true);
+                  }}
+                >
+                  {text("historyEdit")}
+                </Action>
+              ) : null}
               <Action
                 run={() => {
                   close();

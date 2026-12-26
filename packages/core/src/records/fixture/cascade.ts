@@ -1,5 +1,5 @@
 import type { RecordData } from "../contract";
-import { cascadeRelations } from "../delete-cascade";
+import { type CascadeRelation, cascadeRelations } from "../delete-cascade";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
 import { linkedTo } from "./list-query";
@@ -14,10 +14,17 @@ export interface CascadeRow {
 const parentKey = (module: string, id: string) => `${module}:${id}`;
 
 /** By related module: its reference fields, each with the parents whose deletion it follows. */
-function parentsByField(modules: Iterable<string>) {
+type AddedRelations = (module: string) => readonly CascadeRelation[];
+const none: AddedRelations = () => [];
+const relations = (module: string, added: AddedRelations) => [
+  ...cascadeRelations(module),
+  ...added(module),
+];
+
+function parentsByField(modules: Iterable<string>, added: AddedRelations) {
   const result = new Map<string, Map<string, Set<string>>>();
   for (const parent of modules)
-    for (const { module, fields } of cascadeRelations(parent)) {
+    for (const { module, fields } of relations(parent, added)) {
       const known = result.get(module) ?? new Map<string, Set<string>>();
       for (const field of fields)
         known.set(field, (known.get(field) ?? new Set<string>()).add(parent));
@@ -27,8 +34,13 @@ function parentsByField(modules: Iterable<string>) {
 }
 
 /** The records whose deletion takes this one along. */
-export function cascadeParents(module: string, record: RecordData, modules: Iterable<string>) {
-  return [...(parentsByField(modules).get(module) ?? [])].flatMap(([field, parents]) => {
+export function cascadeParents(
+  module: string,
+  record: RecordData,
+  modules: Iterable<string>,
+  added = none,
+) {
+  return [...(parentsByField(modules, added).get(module) ?? [])].flatMap(([field, parents]) => {
     const ref = attachmentParent(record.fields[field]);
     return ref && parents.has(ref.module) ? [{ field, ...ref }] : [];
   });
@@ -45,8 +57,9 @@ export function cascadeTrees(
   stores: ReadonlyMap<string, FixtureModuleStore>,
   module: string,
   roots: readonly RecordData[],
+  added = none,
 ): CascadeRow[][] {
-  const byField = parentsByField(stores.keys());
+  const byField = parentsByField(stores.keys(), added);
   const indexes = new Map<string, Map<string, RecordData[]>>();
   const childrenOf = (child: string, { module: parent, record: { id } }: CascadeRow) => {
     const rows = stores.get(child)?.records;
@@ -82,7 +95,7 @@ export function cascadeTrees(
     const tree: CascadeRow[] = [{ module, record: root }];
     // The list grows while it is walked, so a loop of parents ends at the first repetition.
     for (const row of tree)
-      for (const relation of cascadeRelations(row.module)) {
+      for (const relation of relations(row.module, added)) {
         if (!stores.has(relation.module)) continue;
         for (const record of childrenOf(relation.module, row)) {
           const key = parentKey(relation.module, record.id);

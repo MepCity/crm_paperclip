@@ -765,6 +765,7 @@
       "match_field_required": "Mevcut kayıtları bulmak için bir alan seçin.",
       "invalid_match_field": "Seçilen eşleştirme alanı geçerli değil.",
       "not_undoable": "Bu içe aktarma geri alınamaz.",
+      "history_changed": "Bu kaydın daha sonraki bir değişiklikten veya başka bir içe aktarmadan gelen geçmişi var.",
       "required_missing": "Zorunlu değer eksik",
       "invalid_value": "Geçersiz değer",
       "not_found": "Eşleşen kayıt bulunamadı",
@@ -786,6 +787,7 @@
       "export_generic": "Dışa aktarma tamamlanamadı. Yeniden deneyin."
     },
     "reasons": {
+      "history_changed": "Bu kaydın daha sonraki bir değişiklikten veya başka bir içe aktarmadan gelen geçmişi var.",
       "required_missing": "Zorunlu bir değer eksik.",
       "invalid_value": "Değer bu alan için geçerli değil.",
       "not_found": "Eşleşen kayıt bulunamadı.",

@@ -412,7 +412,11 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
         title={text("deleteTitle", {
           field: deleting ? display.getFieldLabel(module, deleting) : "",
         })}
-        message={uses === undefined ? text("usesChecking") : text("deleteMessage")}
+        message={
+          uses === undefined
+            ? text("usesChecking")
+            : text(deleting?.historyTracking?.enabled ? "historyDeleteMessage" : "deleteMessage")
+        }
         confirmLabel={text("deleteConfirm")}
         cancelLabel={t("common.actions.cancel")}
         tone="danger"

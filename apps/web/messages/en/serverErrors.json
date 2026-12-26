@@ -49,6 +49,14 @@
     "invalid": "This value is not valid."
   },
   "messages": {
+    "picklistHistoryField": "This field cannot track picklist history.",
+    "picklistHistoryFields": "Choose eligible fields for picklist history.",
+    "picklistHistoryStage": "Deal stage history is always enabled.",
+    "picklistHistoryLimit": "Only one picklist field can be tracked per module.",
+    "picklistHistoryAudit": "Supply a modified time and user.",
+    "picklistHistoryChanged": "This record already has history from a later change or another import.",
+    "picklistHistoryImportMode": "Use add mode to import history rows.",
+    "picklistHistoryMapping": "Map the parent, value, modified time and modified by columns.",
     "finderStagesUnique": "Stage names must be unique.",
     "finderEndRequired": "Choose an end state.",
     "finderDistinctPoints": "Choose distinct touchpoints.",

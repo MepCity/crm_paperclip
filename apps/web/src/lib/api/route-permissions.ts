@@ -1,3 +1,4 @@
+import { isPicklistHistoryModule } from "@crm/core/records";
 import {
   REQUEST_MODULE as M,
   type PermissionSpec,
@@ -22,6 +23,12 @@ const transfer = (
   action?: "create",
 ): RoutePermission =>
   action ? { allOf: [{ moduleList, module: M }, record(action)] } : { moduleList, module: M };
+const historyModule =
+  (ordinary: RoutePermission): PermissionSpec =>
+  ({ params }) =>
+    isPicklistHistoryModule(params?.module ?? "")
+      ? { memberOnly: "History permissions follow the parent, checked by the service." }
+      : ordinary;
 const customize: RoutePermission = { configure: M };
 const manageViews: RoutePermission = { tool: "manageViews" };
 
@@ -111,11 +118,11 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "GET /crm/v9/settings/kanban_views/{viewId}": { memberOnly: "Kanban view definition read." },
   "POST /crm/v9/settings/kanban_views": manageViews,
   "PUT /crm/v9/settings/kanban_views/{viewId}": manageViews,
-  "POST /crm/v2.2/{module}/bulk": record("view"),
-  "POST /crm/v2.2/{module}/actions/lists": record("view"),
+  "POST /crm/v2.2/{module}/bulk": historyModule(record("view")),
+  "POST /crm/v2.2/{module}/actions/lists": historyModule(record("view")),
   "POST /crm/v2.2/{module}/actions/grouped_counts": record("view"),
-  "POST /crm/v2.2/{module}/actions/count": record("view"),
-  "GET /crm/v2.2/{module}/{recordId}": record("view"),
+  "POST /crm/v2.2/{module}/actions/count": historyModule(record("view")),
+  "GET /crm/v2.2/{module}/{recordId}": historyModule(record("view")),
   "GET /crm/v9/users": {
     memberOnly: "User picker; onlyListSubordinates is applied in the user list.",
   },
@@ -130,10 +137,12 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "POST /crm/v2.2/{module}/actions/mass_update": tool("massUpdate", "edit"),
   "POST /crm/v2.2/{module}/actions/change_owner": tool("changeOwner", "edit"),
   // Transfer operations.
-  "POST /crm/v2.2/{module}/actions/import_preview": transfer("importModules", "create"),
-  "POST /crm/v2.2/{module}/actions/import": transfer("importModules", "create"),
+  "POST /crm/v2.2/{module}/actions/import_preview": historyModule(
+    transfer("importModules", "create"),
+  ),
+  "POST /crm/v2.2/{module}/actions/import": historyModule(transfer("importModules", "create")),
   "GET /crm/v2.2/{module}/actions/import_sample": transfer("importModules"),
-  "POST /crm/v2.2/{module}/actions/export": transfer("exportModules"),
+  "POST /crm/v2.2/{module}/actions/export": historyModule(transfer("exportModules")),
   "GET /crm/v9/settings/imports": {
     memberOnly: "Import history; the service scopes it to the actor.",
   },

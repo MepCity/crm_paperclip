@@ -17,6 +17,7 @@ export function LayoutProperties({
   fields,
   onApply,
   onClose,
+  historyOnly,
 }: {
   orgSlug: string;
   module: string;
@@ -26,6 +27,7 @@ export function LayoutProperties({
   fields: CustomizationField[];
   onApply: (draft: FieldDraft, setName?: string) => void;
   onClose: () => void;
+  historyOnly?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [failure, setFailure] = useState<{ stale: boolean; message: string } | null>(null);
@@ -65,6 +67,7 @@ export function LayoutProperties({
       busy={false}
       failure={failure}
       fixedKind
+      historyOnly={historyOnly}
       applyDraft
       onSave={() => onApply(draft)}
       onChooseSet={chooseSet}
@@ -122,7 +125,9 @@ export function LayoutRemoval({
       message={t(
         pending.uses === undefined
           ? "settings.fieldEditor.usesChecking"
-          : "settings.fieldEditor.deleteMessage",
+          : pending.field.historyTracking?.enabled
+            ? "settings.fieldEditor.historyDeleteMessage"
+            : "settings.fieldEditor.deleteMessage",
       )}
       confirmLabel={t("settings.fieldEditor.deleteConfirm")}
       cancelLabel={t("common.actions.cancel")}

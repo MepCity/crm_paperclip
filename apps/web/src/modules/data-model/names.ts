@@ -40,7 +40,7 @@ export function useModelNames(model: DataModel) {
       if (!found) return id;
       return found.field
         ? `${moduleName(found.module)}: ${field(found.module, found.field)}`
-        : moduleName(found.module);
+        : (found.label ?? moduleName(found.module));
     };
     return {
       entity,

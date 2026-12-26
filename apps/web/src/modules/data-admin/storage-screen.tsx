@@ -110,10 +110,10 @@ export function StorageScreen({
   const [error, setError] = useState<string | null>(null);
   const { data, files, mail } = report;
 
-  const moduleName = ({ module }: ModuleUse) =>
+  const moduleName = ({ module, label }: ModuleUse) =>
     module in TECHNICAL
       ? t(TECHNICAL[module as keyof typeof TECHNICAL])
-      : display.getModulePlural(module);
+      : display.getModulePlural(module, label);
   const ownerRows = (owners: readonly OwnerUse[]) =>
     owners.map((owner) => ({
       ...owner,

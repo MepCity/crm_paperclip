@@ -102,6 +102,36 @@ const lead = (Last_Name: string, extra: RecordInput = {}): RecordInput => ({
   Company: "Example",
   ...extra,
 });
+it("persists picklist history and its definition across restarts, scoped to its organization", async () => {
+  const ctx = context();
+  const other = context();
+  await addTestFields(ctx, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "Resolution",
+      label: "Resolution",
+      dataType: "picklist",
+      picklist: [
+        { displayValue: "Open", storedValue: "open" },
+        { displayValue: "Closed", storedValue: "closed" },
+      ],
+      historyTracking: { enabled: true, label: "Resolution History", fields: [] },
+    },
+  ]);
+  const records = service(ctx);
+  const { id } = await records.create("Leads", lead("Example", { Resolution: "open" }));
+  await records.update("Leads", id, { Resolution: "closed" });
+  const query = { viewId: "all-picklist-history", page: 1, perPage: 10 };
+  const name = "Resolution_History__History";
+  restart();
+  const reopened = service(ctx);
+  expect((await reopened.list(name, query)).records.map(({ fields }) => fields.Resolution)).toEqual(
+    ["closed", "open"],
+  );
+  await expect(service(other).getModule(name)).rejects.toMatchObject({ code: "not_found" });
+  await expect(service(other).list(name, query)).rejects.toMatchObject({ code: "not_found" });
+});
+
 /** Collections as entry lists, so the comparison covers their order as well. */
 function snapshot(ctx: OrgContext) {
   const store = readyStore(ctx, () => new Date());

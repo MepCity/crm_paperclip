@@ -29,7 +29,7 @@ import { type MadeModule, madeModuleName, madeModuleNumber } from "../records/ma
 import { decodeValue, encodeValue } from "../records/persistence/codec";
 import type { Transaction } from "../tenancy/types";
 import { ensureDefaultGroup } from "../variables/service";
-import { chooseRecords, NOT_COPIED_MODULES, type RecordSource, withParents } from "./data";
+import { chooseRecords, copiesModuleRows, type RecordSource, withParents } from "./data";
 import { SANDBOX_LIMITS, type SandboxKind } from "./model";
 
 export interface CopyPlan {
@@ -161,7 +161,7 @@ async function recordEntries(
       ? new Map<string, RecordData[]>()
       : plan.kind === "sample"
         ? await chooseRecords(
-            names.filter((name) => !bundleOf(name)?.childModule && !NOT_COPIED_MODULES.has(name)),
+            names.filter((name) => !bundleOf(name)?.childModule && copiesModuleRows(name)),
             SANDBOX_LIMITS.samplePerModule,
             sampleRecords(plan.actorId, plan.now),
             plan.fieldsOf,

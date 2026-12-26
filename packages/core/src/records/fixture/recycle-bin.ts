@@ -34,6 +34,7 @@ export interface DeletionManifest {
   graph: readonly { module: string; id: string }[];
 }
 interface Dependencies {
+  picklistRelations?: Parameters<typeof cascadeParents>[3];
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   context: OrgContext;
   now: () => Date;
@@ -356,7 +357,12 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         for (const { module, record } of restored) {
           // Only a record that would have gone with its parent has to wait for it; any other link
           // to a deleted record stays and shows again when that record returns.
-          for (const parent of cascadeParents(module, record, deps.modules().keys())) {
+          for (const parent of cascadeParents(
+            module,
+            record,
+            deps.modules().keys(),
+            deps.picklistRelations,
+          )) {
             const target = deps.modules().get(parent.module);
             if (target?.deletedRecords?.has(parent.id) && !target.records.has(parent.id))
               throw new ValidationError({

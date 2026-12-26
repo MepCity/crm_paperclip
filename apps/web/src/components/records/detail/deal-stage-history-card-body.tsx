@@ -1,10 +1,18 @@
 "use client";
 
-import type { Criteria, RecordId } from "@crm/core/records";
+import {
+  type Criteria,
+  HISTORY_HOURS,
+  HISTORY_MOVED_TO,
+  type RecordData,
+  type RecordId,
+  STAGE_HISTORY_COLUMNS,
+} from "@crm/core/records";
 import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import {
@@ -22,39 +30,50 @@ import { PrintedRelatedHeading } from "./printed-related-heading";
 
 const LIST_PAGE_SIZE = 100;
 
-const STAGE_HISTORY_FIELDS = [
-  "Stage",
-  "Amount",
-  "Probability",
-  "Expected_Revenue",
-  "Closing_Date",
-  "Stage_Duration_Calendar_Days",
-  "Modified_Time",
-  "Modified_By",
-] as const;
-
 export interface DealStageHistoryCardBodyProps {
   dealId: RecordId;
 }
 
-function dealHistoryFilter(dealId: RecordId): Criteria {
-  return { field: "Potential_Name", comparator: "equal", value: dealId };
+export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyProps) {
+  const deal = useRecord("Deals", dealId);
+  return (
+    <PicklistHistoryCardBody
+      module="DealHistory"
+      parentModule="Deals"
+      parentField="Potential_Name"
+      parentId={dealId}
+      parentFields={deal.data?.fields}
+    />
+  );
 }
 
-export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyProps) {
+export function PicklistHistoryCardBody({
+  module,
+  parentModule,
+  parentField,
+  parentId,
+  parentFields,
+}: {
+  module: string;
+  parentModule: string;
+  parentField: string;
+  parentId: RecordId;
+  parentFields?: RecordData["fields"];
+}) {
+  const stage = module === "DealHistory";
+  const t = useUiTranslations();
   const fieldLabels = useMetadataDisplayAdapter();
   const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
-  // The history is kept in the currency of its deal.
-  const deal = useRecord("Deals", dealId);
-  const moduleQuery = useModule("DealHistory");
-  const viewsQuery = useViews("DealHistory");
-  const defaultViewId = useMemo(
-    () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? "all-deal-history",
-    [viewsQuery.data],
-  );
+  const moduleQuery = useModule(module);
+  const viewsQuery = useViews(module);
+  const view = viewsQuery.data?.find((candidate) => candidate.isDefault);
+  const defaultViewId = view?.id ?? (stage ? "all-deal-history" : "all-picklist-history");
   const [page, setPage] = useState(1);
-  const filter = useMemo(() => dealHistoryFilter(dealId), [dealId]);
+  const filter = useMemo<Criteria>(
+    () => ({ field: parentField, comparator: "equal", value: parentId }),
+    [parentField, parentId],
+  );
   const listQuery = useMemo(
     () => ({
       viewId: defaultViewId,
@@ -64,7 +83,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
     }),
     [defaultViewId, filter, page],
   );
-  const list = useRecordList("DealHistory", listQuery, {
+  const list = useRecordList(module, listQuery, {
     enabled: viewsQuery.isSuccess || viewsQuery.isError,
   });
   const fieldsByName = useMemo(
@@ -94,9 +113,10 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
     );
   }
 
-  const columns = STAGE_HISTORY_FIELDS.map((apiName) => fieldsByName.get(apiName)).filter(
-    (field): field is NonNullable<typeof field> => field !== undefined,
-  );
+  const history = moduleQuery.data?.picklistHistory;
+  const columns = (history?.columns ?? (stage ? STAGE_HISTORY_COLUMNS : []))
+    .map((apiName) => fieldsByName.get(apiName))
+    .filter((field): field is NonNullable<typeof field> => field !== undefined);
 
   return (
     <div className="overflow-x-auto py-2">
@@ -106,7 +126,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
           <tr className="border-b border-panel-border text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">
-                {fieldLabels.getFieldLabel("Stage_History", field)}
+                {fieldLabels.getFieldLabel(stage ? "Stage_History" : parentModule, field)}
               </th>
             ))}
           </tr>
@@ -118,12 +138,19 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
                 const value = row.fields[field.apiName] ?? null;
                 return (
                   <td key={field.apiName} className="whitespace-nowrap px-2 py-2 text-text">
-                    <FieldValueView
-                      field={field}
-                      value={value}
-                      format={recordFormat(orgFormat, deal.data?.fields)}
-                      ownerNames={ownerNames}
-                    />
+                    {!stage &&
+                    value === null &&
+                    ((field.apiName === history?.valueField && field.dataType === "picklist") ||
+                      (field.apiName === HISTORY_MOVED_TO && row.fields[HISTORY_HOURS] != null)) ? (
+                      t("records.form.multiselectNone")
+                    ) : (
+                      <FieldValueView
+                        field={stage ? field : fieldLabels.adaptField(parentModule, field)}
+                        value={value}
+                        format={recordFormat(orgFormat, stage ? parentFields : row.fields)}
+                        ownerNames={ownerNames}
+                      />
+                    )}
                   </td>
                 );
               })}

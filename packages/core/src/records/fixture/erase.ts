@@ -2,6 +2,7 @@ import { activityParentIds, activityRules } from "../activities";
 import type { FieldValue, RecordData } from "../contract";
 import type { RecordHistoryEvent } from "../history";
 import { lockKey } from "../locking";
+import { HISTORY_PARENT, isPicklistHistoryModule } from "../picklist-history";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
 import { purgeLinks } from "./links";
@@ -54,6 +55,11 @@ function takenAlong(store: Pick<FixtureStore, "modules">, roots: readonly Record
     return Boolean(ref && gone.get(ref.module)?.has(ref.id));
   };
   // A file can hang on a note, so notes come first.
+  for (const [module, history] of store.modules)
+    if (isPicklistHistoryModule(module))
+      for (const row of rowsOf(history))
+        if (names(row.fields[module === "DealHistory" ? "Potential_Name" : HISTORY_PARENT]))
+          add(module, row.id);
   for (const module of ["Notes", "Attachments"])
     for (const row of rowsOf(store.modules.get(module)))
       if (names(row.fields.Parent_Id)) add(module, row.id);

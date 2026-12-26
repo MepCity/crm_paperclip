@@ -1,6 +1,13 @@
 import { LAST_ACTIVITY_TIME, RELATED_ACTIVITIES } from "../activity-automation/record-activity";
 import { alarmValue } from "../activity-automation/values";
-import { AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
+import {
+  AppError,
+  errorText,
+  ForbiddenError,
+  isAppError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   type FormatOptions,
@@ -30,6 +37,7 @@ import { isFileField, isImageField, isRecordFileId } from "../records/files";
 import { LOCK_FIELD } from "../records/locking";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
+import { HISTORY_DAYS, HISTORY_HOURS } from "../records/picklist-history";
 import { isOpenPicklist } from "../records/picklist-policy";
 import { isRestricted } from "../records/restrictions";
 import { isBlankRow, type SubformRow, subformRows } from "../records/subform";
@@ -104,6 +112,21 @@ const DEFAULT_MATCH: Readonly<Record<string, string>> = {
 };
 /** Two records of a made module can share a name, so its records are recognized by their id. */
 export const defaultMatch = (module: TransferModule): string => DEFAULT_MATCH[module] ?? "id";
+const historyImportFields = (metadata: ModuleMetadata) =>
+  metadata.fields
+    .filter(
+      (field) => !["id", "Currency", "Exchange_Rate"].includes(field.apiName) && !isClosed(field),
+    )
+    .map((field) => ({
+      ...field,
+      readOnly: false,
+      required:
+        field.apiName === metadata.picklistHistory?.parentField ||
+        field.apiName === "Modified_By" ||
+        field.apiName === "Modified_Time",
+      views: { ...field.views, create: true },
+    }));
+
 const managed = new Set([
   "id",
   "Created_By",
@@ -180,6 +203,22 @@ const parentField = (module: TransferModule) =>
 
 /** The CSV discriminator narrows the parent field; it is never stored as a record field. */
 export function importMetadata(shown: ModuleMetadata, module: TransferModule): ModuleMetadata {
+  if (shown.picklistHistory) {
+    const fields = historyImportFields(shown);
+    if (module === "DealHistory") {
+      const days = fields.find(({ apiName }) => apiName === "Stage_Duration_Calendar_Days");
+      if (days) {
+        days.label = "Duration (Days)";
+        fields.push({
+          ...days,
+          apiName: HISTORY_HOURS,
+          label: "Duration (Hours)",
+          dataType: "double",
+        });
+      }
+    }
+    return { ...shown, fields };
+  }
   // Whoever only sees a mask still enters a value of the field's own kind.
   const optOut = shown.fields.find(({ apiName }) => apiName === "Email_Opt_Out");
   const metadata = {
@@ -507,6 +546,29 @@ export function validateMapping(
 ): string | null {
   if (!["add", "update", "both"].includes(settings.mode))
     throw new ValidationError({ mode: ["Invalid import mode."] });
+  if (metadata.picklistHistory) {
+    if (settings.mode !== "add" || settings.dependents?.length || settings.assignmentRuleId)
+      throw new ValidationError({
+        mode: [errorText("picklistHistoryImportMode", "Use add mode to import history rows.")],
+      });
+    const seen = validateColumns(metadata.fields, upload, settings.mapping, () => true);
+    if (
+      [
+        metadata.picklistHistory.parentField,
+        metadata.picklistHistory.valueField,
+        "Modified_Time",
+        "Modified_By",
+      ].some((field) => !seen.has(field))
+    )
+      throw new AppError(
+        "mapping_missing_required",
+        errorText(
+          "picklistHistoryMapping",
+          "Map the parent, value, modified time and modified by columns.",
+        ),
+      );
+    return null;
+  }
   const mapping =
     settings.mode === "update"
       ? settings.mapping.map((item) =>
@@ -1257,6 +1319,62 @@ export async function startImport(
   const turn = turnTaker();
   /** Actions allowed in this turn: whoever loses the right meanwhile is stopped at the next. */
   const allowed = new Set<string>();
+  const takeHistory = async (
+    raw: Record<string, string>,
+    cells: Record<string, SourceCell | undefined>,
+  ) => {
+    const history = metadata.picklistHistory;
+    if (!history || !records.writeImportedHistory)
+      throw new ForbiddenError(undefined, "permission_denied");
+    const parentId = raw[history.parentField]?.trim();
+    if (!parentId) throw new RowError("required_missing", history.parentField);
+    const values: Record<string, FieldValue> = {};
+    for (const field of metadata.fields) {
+      const name = field.apiName;
+      const rawValue = raw[name];
+      if (name === history.parentField || rawValue === undefined) continue;
+      const source = readCell(field, rawValue, cells[name], numberFormat);
+      const value = source.text.trim();
+      if (!value && field.required) throw new RowError("required_missing", name);
+      if (!value || (field.dataType === "picklist" && ["-None-", "-Yok-"].includes(value))) {
+        values[name] = null;
+      } else if (name === "Modified_By") {
+        values[name] = actorId(name, value, auditActors, idFields.has(name));
+      } else if (TIME_FIELDS.has(name)) {
+        const instant = parseSourceTime(value, timeZone);
+        if (!instant) throw new RowError("invalid_value", name);
+        values[name] = instant;
+      } else if ([HISTORY_DAYS, HISTORY_HOURS, "Stage_Duration_Calendar_Days"].includes(name)) {
+        const duration = numberCell(field, value, source.numbers);
+        if (duration < 0 || (name !== HISTORY_HOURS && !Number.isInteger(duration)))
+          throw new RowError("invalid_value", name);
+        values[name] = duration;
+      } else if (field.dataType === "picklist") {
+        values[name] =
+          matchPicklistOption(field.picklist ?? [], value, (option) =>
+            locale.optionLabels(upload.module, field, option),
+          )?.storedValue ?? value;
+      } else {
+        values[name] = await convert(
+          field,
+          value,
+          records,
+          actors,
+          { idOnly: idFields.has(name) },
+          (option) => locale.optionLabels(upload.module, field, option),
+          timeZone,
+          source.numbers,
+        );
+      }
+    }
+    try {
+      return await records.writeImportedHistory(upload.module, job.id, parentId, values);
+    } catch (error) {
+      if (isAppError(error) && error.messageKey === "picklistHistoryChanged")
+        throw new RowError("history_changed", history.parentField);
+      throw error;
+    }
+  };
   const takeRow = async (index: number, row: readonly string[]) => {
     const wait = turn();
     if (wait) {
@@ -1280,6 +1398,15 @@ export async function startImport(
             kind: upload.kinds?.[index]?.[column] ?? TEXT_CELL,
             ...(format ? { format } : {}),
           };
+      }
+      if (metadata.picklistHistory) {
+        if (!allowed.has("create")) {
+          await deps.authorize(ctx, upload.module, "create");
+          allowed.add("create");
+        }
+        createdIds.push(await takeHistory(raw, cells));
+        job.counts.created++;
+        return;
       }
       if (key && used.has(canonical)) {
         job.counts.skipped++;

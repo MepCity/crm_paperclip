@@ -9,6 +9,11 @@ import {
 } from "../records/address-fields";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
+import {
+  historyApiName,
+  isPicklistHistoryModule,
+  supportsPicklistHistory,
+} from "../records/picklist-history";
 import { isReservedFieldName } from "../records/reserved-names";
 import { subformColumns } from "../records/subform";
 import { addressPartsOf } from "./address-fields";
@@ -136,6 +141,9 @@ function retiredField(
   const current = before.fields.find(({ id }) => id === field.id);
   return {
     ...{ ...own, ...properties, lifecycle: "retired" },
+    ...(current?.historyTracking
+      ? { historyTracking: { ...current.historyTracking, enabled: false } }
+      : {}),
     ...(current?.globalSet && current.picklist
       ? { picklist: current.picklist, defaultValue: current.defaultValue ?? null }
       : {}),
@@ -708,12 +716,113 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     const candidate = { ...definition, baselineVersion, revision: revision + 1 };
     // The other side may have had a field of such a name before the built-in one came.
     const own = [...fields, ...candidate.fields];
-    return this.checked(orgId, module, candidate, audit, before, own)();
+    return this.checked(orgId, module, candidate, audit, before, own, {}, true)();
   }
 
   /** What the organization has stored for a module; empty before its first change. */
   definition(orgId: string, module: string): CustomizationSnapshot {
     return this.snapshot(orgId, module);
+  }
+
+  private historySettings(
+    orgId: string,
+    module: string,
+    candidate: CustomizationSnapshot,
+    preserveNames: boolean,
+  ): CustomizationSnapshot {
+    const previous = this.snapshot(orgId, module);
+    const baseline = this.baseline(module);
+    const fields = new Map(
+      [...baseline.fields, ...candidate.fields].map((field) => [field.id, field]),
+    );
+    if (
+      !candidate.fields.some((field) => field.historyTracking) &&
+      !Object.values(candidate.fieldPatches).some((patch) => patch.historyTracking)
+    )
+      return candidate;
+    const taken = new Set<string>();
+    const reserve = (snapshot: CustomizationSnapshot) => {
+      for (const item of [...snapshot.fields, ...Object.values(snapshot.fieldPatches)]) {
+        const name = item.historyTracking?.apiName;
+        if (name) taken.add(name.toLowerCase());
+      }
+    };
+    for (const [owner, { snapshot }] of this.storage.modules(orgId))
+      if (owner !== module) reserve(snapshot);
+    reserve(previous);
+    const assign = (id: string, setting: NonNullable<CustomizationField["historyTracking"]>) => {
+      const field = fields.get(id);
+      const stage = module === "Deals" && field?.apiName === "Stage";
+      if (
+        !field ||
+        field.encrypted ||
+        (!stage && !supportsPicklistHistory(module, field.apiName, field.dataType)) ||
+        baseline.capabilities.layouts === false ||
+        baseline.capabilities.picklistHistory === false
+      )
+        throw refusal(
+          "historyTracking",
+          "This field cannot track picklist history.",
+          "picklistHistoryField",
+        );
+      const former =
+        previous.fieldPatches[id]?.historyTracking ??
+        previous.fields.find((item) => item.id === id)?.historyTracking;
+      const usable = (followed: string) => {
+        const candidate = fields.get(followed);
+        if (candidate?.lifecycle !== "active") return former?.fields.includes(followed) === true;
+        return !candidate.encrypted;
+      };
+      if (
+        new Set(setting.fields).size !== setting.fields.length ||
+        setting.fields.length > (stage ? 6 : 10) ||
+        setting.fields.filter((id) => fields.get(id)?.dataType === "ownerlookup").length > 5 ||
+        setting.fields.some((id) => id === field.id || !usable(id))
+      )
+        throw refusal(
+          "historyTracking",
+          "Choose eligible fields for picklist history.",
+          "picklistHistoryFields",
+        );
+      if (stage) {
+        if (!setting.enabled)
+          throw refusal(
+            "historyTracking",
+            "Deal stage history is always enabled.",
+            "picklistHistoryStage",
+          );
+        return { ...setting, apiName: "DealHistory" };
+      }
+      // Keeping the same identity also keeps the rows when somebody renames the list.
+      const supplied = setting.apiName;
+      const apiName =
+        former?.apiName ??
+        (preserveNames &&
+        supplied &&
+        supplied !== "DealHistory" &&
+        isPicklistHistoryModule(supplied) &&
+        !taken.has(supplied.toLowerCase())
+          ? supplied
+          : historyApiName(setting.label, taken));
+      taken.add(apiName.toLowerCase());
+      return { ...setting, apiName };
+    };
+    return {
+      ...candidate,
+      fields: candidate.fields.map((field) =>
+        field.historyTracking && !candidate.fieldPatches[field.id]?.historyTracking
+          ? { ...field, historyTracking: assign(field.id, field.historyTracking) }
+          : field,
+      ),
+      fieldPatches: Object.fromEntries(
+        Object.entries(candidate.fieldPatches).map(([id, patch]) => [
+          id,
+          patch.historyTracking
+            ? { ...patch, historyTracking: assign(id, patch.historyTracking) }
+            : patch,
+        ]),
+      ),
+    };
   }
 
   private checked(
@@ -725,7 +834,9 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     /** The fields a later built-in field of the same name gives way to. */
     own: readonly CustomizationField[],
     patch: Pick<CustomizationPatch, "renumber" | "replaceValues"> = {},
+    preserveHistoryNames = false,
   ): () => EffectiveModuleDefinition {
+    candidate = this.historySettings(orgId, module, candidate, preserveHistoryNames);
     const effective = this.withFeatures(
       orgId,
       resolveEffectiveModule(
@@ -737,6 +848,16 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     for (const id of patch.renumber?.fieldIds ?? [])
       if (!effective.fields.some((field) => field.id === id && field.autoNumber))
         invalid("Only auto number fields can be numbered again.");
+    const enabled = effective.fields.filter(
+      (field) =>
+        field.historyTracking?.enabled && !(module === "Deals" && field.apiName === "Stage"),
+    );
+    if (enabled.length > (module === "Deals" ? 0 : 1))
+      throw refusal(
+        "historyTracking",
+        "Only one picklist field can be tracked per module.",
+        "picklistHistoryLimit",
+      );
     this.publicationGuard?.(orgId, module, before, effective, patch.replaceValues ?? {});
     const entries = this.auditEntries(orgId, module);
     const added = (audit === undefined ? [] : "operation" in audit ? [audit] : audit).map((entry) =>

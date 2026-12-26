@@ -1,8 +1,10 @@
 import { activityParentIds, activityRules } from "../../activities";
 import type { RecordData } from "../../contract";
+import { isPicklistHistoryModule } from "../../picklist-history";
 import { attachmentParent } from "../attachments/hooks";
 import type { FixtureModuleStore } from "../hooks";
 import { purgeLinks } from "../links";
+import { historyDefinitions } from "../picklist-history";
 import type { FixtureStore, RecordState } from "../store";
 
 /** What goes with a module that is deleted for good. */
@@ -57,6 +59,8 @@ function recordsWith(state: Readable, module: string): Refs {
   // Notes come first: a file can hang on a note of a record or of one of its activities.
   add("Notes", child);
   add("Attachments", child);
+  for (const name of state.modules.keys())
+    if (name !== "DealHistory" && isPicklistHistoryModule(name)) add(name, child);
   return gone;
 }
 
@@ -120,6 +124,8 @@ export function removeModuleState(store: FixtureStore, module: string): void {
     if (rows && ids.size && name !== module) modules.set(name, withoutRows(rows, ids));
   }
   modules.delete(module);
+  for (const [name, definition] of historyDefinitions(store.customization))
+    if (definition.parent === module) modules.delete(name);
   store.modules = modules;
   store.links = purgeLinks(
     store.links,

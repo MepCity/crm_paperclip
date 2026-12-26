@@ -37,7 +37,7 @@ export const fieldApiNameSchema = fieldSchema.shape.apiName
   .max(MAX_FIELD_API_NAME)
   .refine((name) => !(name in Object.prototype));
 
-const newField = fieldSchema.omit({ id: true, lifecycle: true }).extend({
+const newField = fieldSchema.omit({ id: true, lifecycle: true, encrypted: true }).extend({
   ...typed,
   // Every stored record object already answers to `constructor` or `toString`.
   apiName: fieldSchema.shape.apiName.refine((name) => !(name in Object.prototype)),

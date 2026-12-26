@@ -17,6 +17,7 @@ import type {
 } from "../history";
 import { LOCK_FIELD } from "../locking";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
+import { isPicklistHistoryModule } from "../picklist-history";
 import { sameValue } from "../same-value";
 import { rowChanges } from "../subform";
 import type { FixtureModuleStore } from "./hooks";
@@ -122,6 +123,7 @@ export function historyBatch(
   const operationId = operation.operationId ?? randomUUID();
   const events: RecordHistoryEvent[] = [];
   for (const [module, store] of after) {
+    if (module !== "DealHistory" && isPicklistHistoryModule(module)) continue;
     const bundle = bundles[module];
     if (!bundle) throw new Error("Missing module history metadata.");
     // Recycle-bin transitions include the entire graph; other child history stays separate.

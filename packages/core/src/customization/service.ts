@@ -16,6 +16,7 @@ import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
 import type { ModuleNamePair } from "../records/made-modules";
+import { isPicklistHistoryModule } from "../records/picklist-history";
 import { STAGE_FIELD_ID } from "../records/pipelines";
 import { isReservedFieldName } from "../records/reserved-names";
 import type { SubformFormat } from "../records/subform";
@@ -186,12 +187,21 @@ export class CustomizationService {
   assertAllowed(module: string): void {
     if (this.snapshot && isClosedTeamModule(this.snapshot, module))
       throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
-    if (!this.enabled || !this.metadata.coordinated || !this.mayCustomize(module))
+    if (
+      isPicklistHistoryModule(module) ||
+      !this.enabled ||
+      !this.metadata.coordinated ||
+      !this.mayCustomize(module)
+    )
       throw new ForbiddenError();
   }
 
   capabilities(module: string) {
-    const allowed = this.enabled && this.metadata.coordinated && this.mayCustomize(module);
+    const allowed =
+      !isPicklistHistoryModule(module) &&
+      this.enabled &&
+      this.metadata.coordinated &&
+      this.mayCustomize(module);
     return {
       fields: allowed,
       layouts: allowed && module !== "Attachments",

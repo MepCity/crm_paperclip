@@ -84,6 +84,45 @@ describe("FieldsScreen", () => {
       { id: "f1", apiName: "Custom_A", label: "Custom A", dataType: "Single Line", custom: true },
     ];
 
+    it("requires confirmation before disabling tracking and explains the permanent deletion", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      const tracked = {
+        ...field,
+        dataType: "picklist" as const,
+        picklist: [{ displayValue: "Açık", storedValue: "open" }],
+        historyTracking: { enabled: true, label: "Custom A Geçmişi", fields: [] },
+      };
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen
+            orgSlug="o"
+            module="Leads"
+            rows={editRows}
+            editor={{ ...editor, fields: [tracked] }}
+          />
+        </LanguageProvider>,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: /Custom A.*düzenle|düzenle.*Custom A/i }),
+      );
+      const checkbox = screen.getByRole("checkbox", {
+        name: "Seçim listesi değerleri için geçmiş izlemeyi etkinleştir",
+      });
+      expect(checkbox).toHaveProperty("checked", true);
+      expect(screen.getByRole("textbox", { name: "İlgili liste adı" })).toHaveProperty(
+        "value",
+        "Custom A Geçmişi",
+      );
+      await userEvent.click(checkbox);
+      await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+      expect(fetchMock).not.toHaveBeenCalled();
+      const dialog = screen.getByRole("alertdialog");
+      expect(within(dialog).getByText(/geçmiş kayıtlarını kalıcı olarak siler/)).toBeDefined();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    });
+
     it("offers no hidden module as the target of a lookup or the source of a rollup", async () => {
       const link = {
         ...{ ...field, id: "f2", apiName: "Yard", label: "Yard", dataType: "lookup" as const },

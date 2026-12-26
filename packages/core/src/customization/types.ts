@@ -9,6 +9,7 @@ export type FieldProperties = Pick<
   | "readOnly"
   | "maxLength"
   | "picklist"
+  | "historyTracking"
   | "views"
   | "unique"
   | "defaultValue"

@@ -49,6 +49,14 @@
     "invalid": "Bu değer geçerli değil."
   },
   "messages": {
+    "picklistHistoryField": "Bu alan için seçim listesi geçmişi izlenemez.",
+    "picklistHistoryFields": "Seçim listesi geçmişi için uygun alanları seçin.",
+    "picklistHistoryStage": "Satış fırsatı aşamasının geçmişi her zaman etkindir.",
+    "picklistHistoryLimit": "Her modülde yalnızca bir seçim listesi alanı izlenebilir.",
+    "picklistHistoryAudit": "Değiştirme zamanını ve değiştiren kullanıcıyı belirtin.",
+    "picklistHistoryChanged": "Bu kaydın daha sonraki bir değişiklikten veya başka bir içe aktarmadan gelen geçmişi var.",
+    "picklistHistoryImportMode": "Geçmiş satırlarını içe aktarmak için ekleme modunu kullanın.",
+    "picklistHistoryMapping": "Üst kayıt, değer, değiştirme zamanı ve değiştiren sütunlarını eşleştirin.",
     "finderStagesUnique": "Aşama adları benzersiz olmalıdır.",
     "finderEndRequired": "Bir son aşama seçin.",
     "finderDistinctPoints": "Farklı temas noktaları seçin.",

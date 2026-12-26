@@ -140,6 +140,10 @@
     "Coordinates_Longitude": "Boylam"
   },
   "fields": {
+    "History_Parent_Record": "Üst Kayıt",
+    "History_Duration_Days": "Süre (Gün)",
+    "History_Duration_Hours": "Süre (Saat)",
+    "History_Moved_To": "Şuraya Taşındı",
     "Deal": "Satış Fırsatı",
     "Contact": "Kişi",
     "Campaign": "Kampanya",

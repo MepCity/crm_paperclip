@@ -765,6 +765,7 @@
       "match_field_required": "Choose a field to find existing records by.",
       "invalid_match_field": "The selected match field is not valid.",
       "not_undoable": "This import cannot be undone.",
+      "history_changed": "This record already has history from a later change or another import.",
       "required_missing": "Required value is missing",
       "invalid_value": "Invalid value",
       "not_found": "No matching record found",
@@ -786,6 +787,7 @@
       "export_generic": "The export could not be completed. Try again."
     },
     "reasons": {
+      "history_changed": "This record already has history from a later change or another import.",
       "required_missing": "A required value is missing.",
       "invalid_value": "The value is not valid for this field.",
       "not_found": "No matching record was found.",

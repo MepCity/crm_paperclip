@@ -185,7 +185,24 @@ export const FUNCTION_RECORD_PAGE_SIZE = 200;
 /** The page of a read that goes on to the last one, for a few named fields: fewer searches. */
 export const WHOLE_READ_PAGE_SIZE = 500;
 
+export interface PicklistHistorySetting {
+  enabled: boolean;
+  label: string;
+  /** Stable field identities in the parent definition. */
+  fields: readonly string[];
+  /** Assigned on first publication and retained when the setting is disabled. */
+  apiName?: string;
+}
+
+export interface PicklistHistoryList {
+  module: string;
+  label: string;
+  parentField: string;
+}
+
 export interface FieldDefinition {
+  historyTracking?: PicklistHistorySetting;
+  encrypted?: boolean;
   /** Opt-in opaque array values, independent of the exported JSON representation. */
   acceptsJsonArray?: boolean;
   massUpdate: boolean;
@@ -278,6 +295,14 @@ export interface ModuleMetadata {
   layoutRules?: readonly LayoutRule[];
   /** Lists that multi-select lookups of other modules add to a record page; absent without any. */
   linkedLists?: readonly LinkedList[];
+  picklistHistoryLists?: readonly PicklistHistoryList[];
+  /** Columns and parent for a history module, in their related-list order. */
+  picklistHistory?: {
+    parent: string;
+    parentField: string;
+    valueField: string;
+    columns: readonly string[];
+  };
   /** Fields whose options follow another field; absent without any. */
   fieldDependencies?: readonly FieldDependency[];
 }
@@ -885,6 +910,14 @@ export interface RecordService {
   ): Promise<void>;
   /** Whether the importer can map the manual-lock field for this module. */
   canImportLock?(module: ModuleApiName): Promise<boolean>;
+  canImportHistory?(module: string): Promise<boolean>;
+  writeImportedHistory?(
+    module: string,
+    job: string,
+    parentId: string,
+    fields: RecordInput,
+  ): Promise<RecordId>;
+  undoImportedHistory?(module: string, job: string, ids: readonly RecordId[]): Promise<void>;
   /**
    * Deletes the records with their related records (delete-cascade.ts) in one atomic write: all
    * of them go to the Recycle Bin or none.

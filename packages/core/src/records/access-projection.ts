@@ -84,6 +84,11 @@ export function projectMetadataForViewer<
 >(metadata: T, { hidden, readOnly, masks }: FieldRestrictions): T {
   if (hidden.size === 0 && readOnly.size === 0 && !masks?.size) return metadata;
   const unreadable = (name: string) => hidden.has(name) || masks?.get(name)?.open === false;
+  const hiddenIds = new Set(
+    metadata.fields.flatMap((field) =>
+      "id" in field && unreadable(field.apiName) ? [field.id] : [],
+    ),
+  );
   const layout: LayoutSection[] = metadata.layout.map((section) => ({
     ...section,
     columns: section.columns.map((column) => column.filter((name) => !hidden.has(name))),
@@ -92,12 +97,31 @@ export function projectMetadataForViewer<
   return {
     ...metadata,
     businessCardFields: metadata.businessCardFields.filter((name) => !hidden.has(name)),
+    ...(metadata.picklistHistory
+      ? {
+          picklistHistory: {
+            ...metadata.picklistHistory,
+            columns: metadata.picklistHistory.columns.filter((name) => !hidden.has(name)),
+          },
+        }
+      : {}),
     fields: metadata.fields
       .filter((field) => !hidden.has(field.apiName))
       .map((field) => (readOnly.has(field.apiName) ? { ...field, readOnly: true } : field))
       .map((field) => {
         const mask = masks?.get(field.apiName);
-        return mask ? maskedField(field, mask) : field;
+        const history = field.historyTracking;
+        const shown =
+          history && hiddenIds.size
+            ? {
+                ...field,
+                historyTracking: {
+                  ...history,
+                  fields: history.fields.filter((id) => !hiddenIds.has(id)),
+                },
+              }
+            : field;
+        return mask ? maskedField(shown, mask) : shown;
       }),
     layout,
     // The server still holds a child to a parent that this viewer cannot see.

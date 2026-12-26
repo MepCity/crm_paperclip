@@ -22,6 +22,8 @@ export type WireCriteria =
   | { field: { api_name: string }; comparator: Comparator; value: WireCriteriaValue }
   | { group_operator: "AND" | "OR"; group: readonly WireCriteria[] };
 export type WireField = {
+  history_tracking?: FieldDefinition["historyTracking"];
+  encrypted?: boolean;
   address_part?: FieldDefinition["addressPart"];
   id: string;
   custom_field: boolean;
@@ -90,6 +92,8 @@ export type WireModule = {
   show_business_card?: boolean;
   /** Lists that multi-select lookups of other modules add to a record page. */
   linked_lists?: readonly { module: string; field: string; label: string }[];
+  picklist_history?: import("@crm/core/records").ModuleMetadata["picklistHistory"];
+  picklist_history_lists?: import("@crm/core/records").ModuleMetadata["picklistHistoryLists"];
 };
 export type WireSubform = {
   type: "standard" | "fixed";

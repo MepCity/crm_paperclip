@@ -522,6 +522,19 @@ export function useUserNames(): Readonly<Record<string, string>> {
   return useAllUsers(userNamesById).data ?? NO_NAMES;
 }
 
+function invalidatePicklistHistory(
+  queryClient: ReturnType<typeof useQueryClient>,
+  orgSlug: string,
+  module: ModuleApiName,
+) {
+  const metadata = queryClient.getQueryData<ModuleMetadata>(apiKeys.module(orgSlug, module));
+  for (const history of metadata?.picklistHistoryLists ?? []) {
+    if (history.module === "DealHistory") continue;
+    void queryClient.invalidateQueries({ queryKey: listQueriesPrefix(orgSlug, history.module) });
+    void queryClient.invalidateQueries({ queryKey: countQueriesPrefix(orgSlug, history.module) });
+  }
+}
+
 export function invalidateModuleLists(
   queryClient: ReturnType<typeof useQueryClient>,
   orgSlug: string,
@@ -532,6 +545,7 @@ export function invalidateModuleLists(
   void queryClient.invalidateQueries({ queryKey: listQueriesPrefix(orgSlug, module) });
   void queryClient.invalidateQueries({ queryKey: countQueriesPrefix(orgSlug, module) });
   void queryClient.invalidateQueries({ queryKey: summarizeQueriesPrefix(orgSlug, module) });
+  invalidatePicklistHistory(queryClient, orgSlug, module);
   if (recordId)
     void queryClient.invalidateQueries({ queryKey: apiKeys.record(orgSlug, module, recordId) });
 }
@@ -574,6 +588,7 @@ export function useUpdateRecord(module: ModuleApiName) {
       void queryClient.invalidateQueries({ queryKey: apiKeys.timelines(orgSlug) });
       void queryClient.invalidateQueries({ queryKey: listQueriesPrefix(orgSlug, module) });
       void queryClient.invalidateQueries({ queryKey: countQueriesPrefix(orgSlug, module) });
+      invalidatePicklistHistory(queryClient, orgSlug, module);
     },
   });
 }

@@ -11,6 +11,7 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE, type FormatOptions, zonedDay } from "../format";
 import type { FieldDefinition, ModuleMetadata, RecordService } from "../records/contract";
 import { LOCK_FIELD } from "../records/locking";
+import { isPicklistHistoryModule } from "../records/picklist-history";
 import type { OrgContext } from "../tenancy/types";
 import { turnTaker } from "../turns";
 import { columnHint } from "./column-format";
@@ -432,6 +433,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     if (!canImport(module))
       throw new ValidationError({ module: ["Import is not supported for this module."] });
   };
+  const assertHistoryImport = async (records: RecordService, module: TransferModule) => {
+    if (isPicklistHistoryModule(module) && !(await records.canImportHistory?.(module)))
+      throw new ForbiddenError(undefined, "permission_denied");
+  };
   /** The columns a file usually has, with one row as an example. */
   const sample = async (ctx: OrgContext, module: TransferModule) => {
     requireImportModule(module);
@@ -467,6 +472,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       if (file.bytes.byteLength > limits.fileBytes)
         throw new AppError("file_too_large", "The file exceeds the upload budget.");
       const records = deps.records(ctx);
+      await assertHistoryImport(records, module);
       const metadata = importMetadata(await records.getModule(module), module);
       const locale = await localeOf(ctx);
       const dependent =
@@ -627,6 +633,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
       const way = settings.triggerAutomation === false ? "quiet_import" : "import";
       const records = deps.records(ctx, way);
+      await assertHistoryImport(records, module);
       const metadata = importMetadata(await records.getModule(module), module);
       const matchField = await checkedMapping(records, metadata, module, upload, settings);
       const dependentUploads = (settings.dependents ?? []).map((mapping) => {
@@ -775,6 +782,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const undo = async () => {
         // The writes of others came first, and the right may have been taken away meanwhile.
         await deps.authorize(ctx, job.module, "delete");
+        if (isPicklistHistoryModule(job.module)) {
+          if (!records.undoImportedHistory) throw refused();
+          await records.undoImportedHistory(job.module, id, createdIds);
+          return;
+        }
         const turn = turnTaker();
         for (const recordId of createdIds) {
           const wait = turn();

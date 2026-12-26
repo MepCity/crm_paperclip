@@ -96,6 +96,14 @@ export const propertiesSchema = z.strictObject({
   maxLength: z.int().positive().optional(),
   picklist: z.array(option).optional(),
   globalSet: id.nullable().optional(),
+  historyTracking: z
+    .strictObject({
+      enabled: z.boolean(),
+      label: z.string().trim().min(1).max(100),
+      fields: z.array(id).max(10),
+      apiName: id.optional(),
+    })
+    .optional(),
   views: flags,
   unique: z.boolean().optional(),
   defaultValue: z
@@ -143,6 +151,7 @@ export const fieldSchema = propertiesSchema.extend({
   unique: z.boolean(),
   massUpdate: z.boolean(),
   acceptsJsonArray: z.boolean().optional(),
+  encrypted: z.boolean().optional(),
   percent: z.literal(true).optional(),
   lookup: z.strictObject({ module: id, modules: z.array(id).optional() }).optional(),
 });
@@ -270,6 +279,7 @@ export const baselineSchema = z.strictObject({
           "maxLength",
           "picklist",
           "globalSet",
+          "historyTracking",
           "views",
           "unique",
           "defaultValue",

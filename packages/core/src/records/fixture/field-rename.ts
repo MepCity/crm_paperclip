@@ -3,13 +3,18 @@ import type { BlueprintDefinition } from "../../blueprints/model";
 import { type FieldRename, nameAfter } from "../../customization/field-rename";
 import { refusal } from "../../customization/refusals";
 import type { RecordData } from "../contract";
+import { isJsonObject } from "../json";
 import { relatedFilterRelations } from "../related-module-filters";
 import { renameCriteria } from "../validation-rules";
 import type { CustomView } from "./custom-views";
 import type { FixtureStore } from "./store";
 
 /** Build the next state before publishing any collection, including in plain memory. */
-export function renameStoredField(store: FixtureStore, rename: FieldRename): void {
+export function renameStoredField(
+  store: FixtureStore,
+  rename: FieldRename,
+  historyColumns: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(),
+): void {
   const { module, names } = rename;
   const name = nameAfter(rename);
   const destinations = new Set(names.values());
@@ -117,6 +122,26 @@ export function renameStoredField(store: FixtureStore, rename: FieldRename): voi
       records,
       ...(deletedRecords ? { deletedRecords } : {}),
       ...(current.addedAutoNumbers ? { addedAutoNumbers: rekey(current.addedAutoNumbers) } : {}),
+    });
+  }
+  for (const [history, names] of historyColumns) {
+    const current = modules.get(history);
+    if (!current) continue;
+    const rewriteFields = (fields: RecordData["fields"]): RecordData["fields"] =>
+      Object.fromEntries(
+        Object.entries(fields).map(([key, value]) => [
+          names.get(key) ?? key,
+          key === "$historyReplaced" && Array.isArray(value)
+            ? value.map((row) => (isJsonObject(row) ? rewriteFields(row) : row))
+            : value,
+        ]),
+      );
+    const rewriteRows = (rows: typeof current.records) =>
+      new Map([...rows].map(([id, row]) => [id, { ...row, fields: rewriteFields(row.fields) }]));
+    modules.set(history, {
+      ...current,
+      records: rewriteRows(current.records),
+      ...(current.deletedRecords ? { deletedRecords: rewriteRows(current.deletedRecords) } : {}),
     });
   }
   const history = new Map(store.history);

@@ -66,7 +66,12 @@ type EditorProps = Omit<FieldEditorData, "revision" | "layout" | "retired"> & {
   ) => void;
 };
 
-type Properties = { id: string; initial: FieldDraft; cancelCreation?: boolean };
+type Properties = {
+  historyOnly?: boolean;
+  id: string;
+  initial: FieldDraft;
+  cancelCreation?: boolean;
+};
 const EMPTY_FIELDS: CustomizationField[] = [];
 const EMPTY_RELATED: NonNullable<FieldEditorData["related"]> = [];
 const EMPTY_IDS: readonly string[] = [];
@@ -583,12 +588,26 @@ export function LayoutEditor({
                 }
                 renameField={changeLabel}
                 toggleRequired={toggleRequired}
-                editField={(field) => {
+                editField={(field, historyOnly) => {
                   const created = draft.create[field.id];
                   const section = sectionOf(layout, field.id);
+                  const initial = created
+                    ? { ...created, section }
+                    : draftOf(field, section, timeZone);
                   setProperties({
                     id: field.id,
-                    initial: created ? { ...created, section } : draftOf(field, section, timeZone),
+                    historyOnly,
+                    initial:
+                      historyOnly && !initial.historyTracking
+                        ? {
+                            ...initial,
+                            historyTracking: {
+                              enabled: true,
+                              label: t("metadata.relatedLists.stageHistory"),
+                              fields: [],
+                            },
+                          }
+                        : initial,
                   });
                 }}
                 removeField={removeFromLayout}
@@ -602,6 +621,7 @@ export function LayoutEditor({
                 module={module}
                 id={properties.id}
                 initial={properties.initial}
+                historyOnly={properties.historyOnly}
                 data={data}
                 fields={active}
                 onApply={(edited, setName) => applyProperties(properties.id, edited, setName)}
