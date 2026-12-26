@@ -1330,7 +1330,8 @@ export async function startImport(
           } else if (isReference(field) && error.code !== "invalid_value") {
             warnings.push({ field: field.apiName, code: error.code });
           } else if (error.code === "tax_not_found" || error.code === "tax_rate_mismatch") {
-            if (error.code === "tax_rate_mismatch") values[field.apiName] = [];
+            // A record that is there keeps its tax: the update could not be undone.
+            if (error.code === "tax_rate_mismatch" && !target) values[field.apiName] = [];
             warnings.push({ field: field.apiName, code: error.code, ...error.details });
           } else if (error.code === "invalid_value") {
             warnings.push({ field: field.apiName, code: "value_cleared" });

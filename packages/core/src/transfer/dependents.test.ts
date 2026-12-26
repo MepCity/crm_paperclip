@@ -703,7 +703,7 @@ describe("file tax rates", () => {
     ]);
   });
 
-  it("clears a product tax on update when the file asserts a different rate", async () => {
+  it("keeps a product tax on update when the file asserts a different rate", async () => {
     const { start, product, records } = setup();
     const part = await product();
     const job = await (
@@ -716,7 +716,7 @@ describe("file tax rates", () => {
     expect(job.rows).toMatchObject([
       { code: "tax_rate_mismatch", value: "Vat - 20.0 %", systemRate: 0 },
     ]);
-    expect((await records.get("Products", part.id)).fields.Tax ?? []).toEqual([]);
+    expect((await records.get("Products", part.id)).fields.Tax).toEqual(["Vat", "Sales Tax"]);
   });
 
   it("reports the file value for a tax unknown to the organization", async () => {
