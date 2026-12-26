@@ -96,6 +96,13 @@ export const EARLY_PRESS_SCRIPT = `(() => {
         if (!taken(node)) missed = node;
       });
   }, true);
+  addEventListener("pointerup", (event) => {
+    // The control was drawn anew under the pointer, so the browser will not call this a click.
+    const node = missed && control(event);
+    if (!node || node === missed || !node.id || node.id !== missed.id) return;
+    remember(missed, "press");
+    missed = null;
+  }, true);
   addEventListener("click", (event) => {
     const node = control(event);
     const tick = node?.matches(TICKS);

@@ -21,7 +21,9 @@ test.beforeEach(async ({ page }) => {
   const warnings: string[] = [];
   consoleWarnings.set(page, warnings);
   page.on("console", (message) => {
-    if (message.type() === "warning") warnings.push(message.text());
+    // How soon a style sent ahead is used is a matter of the machine's speed, not of the page.
+    if (message.type() === "warning" && !/was preloaded .* but not used/.test(message.text()))
+      warnings.push(message.text());
   });
   await signUpNewUser(page);
   await createOrganization(page);

@@ -1,5 +1,5 @@
 import { act, cleanup, screen } from "@testing-library/react";
-import { createElement, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -61,6 +61,30 @@ it("presses again when the code comes between the press and its release", async 
   press(button, ["click"]);
   await settle();
   expect(button.textContent).toBe("Pressed 1");
+});
+
+function Redrawn() {
+  const [drawn, setDrawn] = useState(0);
+  const [presses, setPresses] = useState(0);
+  useEffect(() => setDrawn(1), []);
+  return (
+    <button type="button" id="tab" key={drawn} onClick={() => setPresses(presses + 1)}>
+      Pressed {presses}
+    </button>
+  );
+}
+
+it("presses a control that was drawn anew between the press and its release", async () => {
+  const { container, hydrate } = draw(<Redrawn />);
+  const before = screen.getByRole("button");
+  press(before, ["pointerdown"]);
+  await hydrate();
+  expect(before.isConnected).toBe(false);
+  press(screen.getByRole("button"), ["pointerup"]);
+  // The browser gives the click to what holds both elements.
+  press(container, ["click"]);
+  await settle();
+  expect(screen.getByRole("button").textContent).toBe("Pressed 1");
 });
 
 it("leaves links and submit buttons to the browser and forgets a press elsewhere", async () => {
