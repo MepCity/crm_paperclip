@@ -13,6 +13,7 @@ export type AdminPermissionKey =
   | "emailSettings"
   | "dataManagement"
   | "manageWebforms"
+  | "manageCalendarBooking"
   | "manageJourneys"
   | "manageIntegrations"
   | "managePortals"

@@ -4,6 +4,7 @@ export * from "./ads";
 export * from "./approvals";
 export * from "./auth";
 export * from "./cadences";
+export * from "./calendar-booking";
 export * from "./chat";
 export * from "./feeds";
 export * from "./jobs";

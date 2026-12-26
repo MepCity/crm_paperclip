@@ -142,6 +142,11 @@ const EMAIL_TEMPLATE_ROWS: FlagRowDef[] = [
 const AUTOMATION_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.manageAutomation", group: "admin", key: "manageAutomation" },
   { labelKey: "access.permissions.rows.manageWebforms", group: "admin", key: "manageWebforms" },
+  {
+    labelKey: "access.permissions.rows.manageCalendarBooking",
+    group: "admin",
+    key: "manageCalendarBooking",
+  },
   { labelKey: "access.permissions.rows.manageJourneys", group: "admin", key: "manageJourneys" },
   { labelKey: "access.permissions.rows.managePortals", group: "admin", key: "managePortals" },
   {

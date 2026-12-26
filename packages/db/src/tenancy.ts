@@ -599,6 +599,10 @@ export async function assertRuntimeCatalog(
     ...approvalTableContracts,
     ...feedTableContracts,
     ...webformTableContracts,
+    ...["calendar_booking_forms", "calendar_bookings", "calendar_booking_daily"].map((name) => ({
+      name,
+      privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] as const,
+    })),
     ...cadenceTableContracts,
     ...journeyTableContracts,
     ...adsTableContracts,

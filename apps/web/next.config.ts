@@ -64,7 +64,7 @@ const config: NextConfig = {
       {
         // Everything except the portal (own headers), the embeddable public web forms and the
         // files of widgets: each of those answers with a stricter policy of its own (ADR 0034).
-        source: "/((?!portal/|f/|api/public/|crm/v2.2/widget_files/).*)",
+        source: "/((?!portal/|f/|b/|api/public/|crm/v2.2/widget_files/).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
@@ -75,6 +75,15 @@ const config: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
+        ],
+      },
+      {
+        source: "/b/:key",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors *;" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Cache-Control", value: "no-store, max-age=0" },
         ],
       },
       {

@@ -61,7 +61,6 @@ export interface NavLink {
 /** Settings links hidden without this administrator permission (ADR 0017 §8). */
 const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]>> = {
   "company-details": "userManagement",
-  "calendar-booking": "emailSettings",
   "modules-and-fields": "moduleCustomization",
   "data-model": "moduleCustomization",
   "guided-selling": "moduleCustomization",
@@ -135,6 +134,12 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (!permissions) return true;
   if (ADMINISTRATOR_PAGES.includes(id)) return permissions.profile.kind === "administrator";
   if (id === "ai-agents") return isMcpShown(permissions);
+  if (id === "calendar-booking")
+    return (
+      permissions.admin.manageCalendarBooking ||
+      moduleAllows(permissions, "Meetings", "create") ||
+      moduleAllows(permissions, "Calls", "create")
+    );
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
   if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
@@ -503,6 +508,7 @@ export function isNavLinkActive(link: NavLink, orgSlug: string, pathname: string
   const prefixRoot = link.activePrefix?.(orgSlug) ?? href;
   const under = (root: string) => pathname === root || pathname.startsWith(`${root}/`);
   return (
+    (link.id === "calendar-booking" && under(`/crm/${orgSlug}/settings/booking`)) ||
     pathname === href ||
     (link.match === "prefix" && under(prefixRoot)) ||
     (link.alsoActive?.(orgSlug).some(under) ?? false)

@@ -13,7 +13,7 @@ const list = (names: string) => names.trim().split(/\s+/);
 /** An erasure takes the person out of these, by itself or through the row they hang on. */
 const ERASED = list(`
   activity_series approval_actions approval_requests audit_log automation_runs cadence_enrollments
-  cadence_step_runs calendar_incoming_invitations calendar_invitation_states chat_messages
+  cadence_step_runs calendar_incoming_invitations calendar_invitation_states calendar_bookings chat_messages
   circuit_runs circuit_steps compliance_consents compliance_history compliance_links
   compliance_records compliance_requests content_blobs document_merges feed_comments feed_follows
   feed_likes feed_mentions feed_posts function_runs jobs journey_due_actions journey_instances
@@ -27,7 +27,7 @@ const ERASED = list(`
 const NOBODY = list(`
   access_versions activity_occurrences activity_reminders ad_campaigns ad_groups ad_items
   ad_keywords admin_tool_deletions api_usage approval_request_approvers assignment_turns
-  calendar_preferences calendar_processed_messages calendar_unavailability
+  calendar_preferences calendar_processed_messages calendar_unavailability calendar_booking_daily
   command_shortcuts command_window_state chat_conversations chat_members chat_presence chat_stars chat_thread_reads
   configuration_transfers custom_view_user_state dashboard_user_state data_backup_log
   data_backup_schedules deleted_dashboard_components deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users

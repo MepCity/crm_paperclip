@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { errorText, NotFoundError, ValidationError } from "../errors";
 import { type OrgContext, withOrg } from "../tenancy";
 
+import { lockBookingCalendar } from "./booking-lock";
+
 export const UNAVAILABILITY_COMMENTS_LIMIT = 2000;
 
 export interface Unavailability {
@@ -69,6 +71,7 @@ export const unavailability = {
   add: (ctx: OrgContext, input: unknown): Promise<Unavailability> => {
     const { startsAt, endsAt, allDay, comments } = parse(input);
     return withOrg(ctx, async (tx) => {
+      await lockBookingCalendar(tx, ctx.orgId);
       const { rows } = await tx.execute(sql`
         INSERT INTO calendar_unavailability
           (organization_id, user_id, starts_at, ends_at, all_day, comments)
@@ -80,6 +83,7 @@ export const unavailability = {
   /** Members remove only their own; anything else reads as not found. */
   remove: (ctx: OrgContext, id: string): Promise<void> =>
     withOrg(ctx, async (tx) => {
+      await lockBookingCalendar(tx, ctx.orgId);
       const { rows } = await tx.execute(sql`
         DELETE FROM calendar_unavailability
         WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}

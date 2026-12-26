@@ -49,6 +49,7 @@ export const MERGED_TABLES: Readonly<Record<string, Decision>> = {
   record_attributions: "moves",
   signals: "moves",
   webform_submissions: "moves",
+  calendar_bookings: "moves",
   wizard_drafts: "moves",
 
   activity_occurrences: {
@@ -126,6 +127,8 @@ export async function moveMergedReferences(
 
     for (const table of ["feed_posts", "webform_submissions", "mail_drafts", "signals"])
       await move(table);
+    await tx.execute(sql`UPDATE calendar_bookings SET parent_id = ${id}
+      WHERE organization_id = ${orgId} AND parent_module = ${module} AND parent_id = ${from}`);
     await tx.execute(sql`UPDATE signals SET cause_id = ${id}
       WHERE organization_id = ${orgId} AND cause_module = ${module} AND cause_id = ${from}`);
     // What was said about an entry of the history stays with that entry.

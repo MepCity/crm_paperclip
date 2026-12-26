@@ -76,6 +76,7 @@ export function toClientPermissions(
       emailSettings: admin || p.admin.emailSettings,
       dataManagement: admin || p.admin.dataManagement,
       manageWebforms: admin || p.admin.manageWebforms,
+      manageCalendarBooking: admin || p.admin.manageCalendarBooking,
       manageJourneys: admin || p.admin.manageJourneys,
       manageIntegrations: admin || p.admin.manageIntegrations,
       managePortals: admin || p.admin.managePortals,

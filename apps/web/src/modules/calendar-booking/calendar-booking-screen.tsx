@@ -1,11 +1,35 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import type { BookingSettingsForm } from "@crm/core/calendar-booking";
+import {
+  type BookingKind,
+  type BookingStats,
+  bookingKinds,
+  emptyBookingStats,
+} from "@crm/core/calendar-booking/model";
+import { AlertTriangle, Ellipsis } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useUiTranslations } from "@/i18n/client-provider";
+
+import { saveCalendarBooking } from "./booking-actions";
+import { BookingShare } from "./booking-share";
+import { bookingErrorKey, bookingText, fieldClass, panelClass } from "./booking-ui";
 
 export interface CalendarBookingScreenProps {
   orgSlug: string;
@@ -13,6 +37,13 @@ export interface CalendarBookingScreenProps {
   hasBusinessHours?: boolean;
   onConfigure?: () => void;
   onCancel?: () => void;
+  forms?: BookingSettingsForm[];
+  rights?: { team: boolean; meeting: boolean; call: boolean };
+  userName?: string;
+  tab?: BookingKind;
+  period?: string;
+  selectedForm?: string;
+  stats?: BookingStats;
 }
 
 export function CalendarBookingScreen({
@@ -20,6 +51,13 @@ export function CalendarBookingScreen({
   hasBusinessHours = false,
   onConfigure,
   onCancel,
+  forms = [],
+  rights = { team: false, meeting: false, call: false },
+  userName = "",
+  tab = "appointment",
+  period = "all",
+  selectedForm = "",
+  stats = emptyBookingStats,
 }: CalendarBookingScreenProps) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -38,18 +76,259 @@ export function CalendarBookingScreen({
     onCancel?.();
   };
 
-  if (hasBusinessHours)
+  const [search, setSearch] = useState("");
+  const [share, setShare] = useState<BookingSettingsForm | null>(null);
+  const [deleting, setDeleting] = useState<BookingSettingsForm | null>(null);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const root = `/crm/${orgSlug}/settings/booking`;
+  const byTab = forms.filter(({ config }) => config.kind === tab);
+  const matching = byTab.filter(({ config }) =>
+    `${config.name} ${config.description}`
+      .toLocaleLowerCase()
+      .includes(search.trim().toLocaleLowerCase()),
+  );
+  const personal = t("settings.calendarBooking.personal", { name: userName });
+  const team = t("settings.calendarBooking.team");
+  const create = t("settings.calendarBooking.create");
+  const select = (kind: BookingKind, nextPeriod = period, id = "") =>
+    router.push(`${root}?kind=${kind}&period=${nextPeriod}${id ? `&form=${id}` : ""}`);
+  const edit = (id: string) => `${root}/editor?id=${id}`;
+  const createPath = (isTeam: boolean) => `${root}/editor?kind=${tab}&team=${isTeam ? 1 : 0}`;
+  async function change(action: "activate" | "deactivate" | "delete" | "duplicate", id: string) {
+    setPending(true);
+    setMessage("");
+    try {
+      const result = await saveCalendarBooking(orgSlug, { action, id });
+      if (result.error) setMessage(t(bookingErrorKey(result.error)));
+      else {
+        setDeleting(null);
+        router.refresh();
+      }
+    } catch {
+      setMessage(t("common.error"));
+    } finally {
+      setPending(false);
+    }
+  }
+  async function copy(form: BookingSettingsForm) {
+    try {
+      await navigator.clipboard.writeText(new URL(`/b/${form.key}`, window.location.origin).href);
+      setMessage(t("settings.calendarBooking.copied"));
+    } catch {
+      setMessage(t("common.error"));
+    }
+  }
+  function table(rows: BookingSettingsForm[], heading?: string) {
     return (
-      <p
-        data-testid="calendar-booking-content"
-        className="rounded-lg border border-border bg-surface p-6 text-md"
-      >
-        {t("modules.emailSettings.bookingUnavailable")}
-      </p>
+      <section className="overflow-hidden rounded-lg border border-border">
+        {heading && <h2 className="px-4 py-3 font-semibold">{heading}</h2>}
+        <Table>
+          <TableHeader>
+            <tr>
+              <TableHead>{t("settings.calendarBooking.name")}</TableHead>
+              {tab === "appointment" && (
+                <TableHead>{t("settings.calendarBooking.services")}</TableHead>
+              )}
+              <TableHead>{t("settings.calendarBooking.description")}</TableHead>
+              <TableHead>{t("settings.calendarBooking.updatedBy")}</TableHead>
+              <TableHead>{t("settings.calendarBooking.status")}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t("common.actions.edit")}</span>
+              </TableHead>
+            </tr>
+          </TableHeader>
+          <TableBody
+            emptyMessage={t("settings.calendarBooking.empty")}
+            columnCount={tab === "appointment" ? 6 : 5}
+          >
+            {rows.map((form) => (
+              <TableRow key={form.id}>
+                <TableCell>
+                  <Link href={edit(form.id)} className="text-primary hover:underline">
+                    {form.config.name}
+                  </Link>
+                  {form.missingHost && (
+                    <p className="text-danger">{t("settings.calendarBooking.missingHost")}</p>
+                  )}
+                </TableCell>
+                {tab === "appointment" && <TableCell>{form.serviceName}</TableCell>}
+                <TableCell>{form.config.description}</TableCell>
+                <TableCell>{form.updatedBy}</TableCell>
+                <TableCell>
+                  <Switch
+                    label={`${t("settings.calendarBooking.status")} ${form.config.name}`}
+                    hideLabel
+                    isSelected={form.active}
+                    isDisabled={pending}
+                    onChange={(active) => change(active ? "activate" : "deactivate", form.id)}
+                  />
+                </TableCell>
+                <TableCell>
+                  <MenuTrigger>
+                    <Button variant="ghost" aria-label={form.config.name} isDisabled={pending}>
+                      <Ellipsis aria-hidden />
+                    </Button>
+                    <Menu>
+                      <MenuItem href={edit(form.id)}>{t("common.actions.edit")}</MenuItem>
+                      <MenuItem onAction={() => copy(form)}>
+                        {t("settings.calendarBooking.copyLink")}
+                      </MenuItem>
+                      <MenuItem onAction={() => setShare(form)}>
+                        {t("settings.calendarBooking.embed")}
+                      </MenuItem>
+                      <MenuItem
+                        isDisabled={!form.active}
+                        onAction={() => change("deactivate", form.id)}
+                      >
+                        {t("settings.calendarBooking.inactive")}
+                      </MenuItem>
+                      <MenuItem onAction={() => change("duplicate", form.id)}>
+                        {t("settings.calendarBooking.duplicate")}
+                      </MenuItem>
+                      <MenuItem onAction={() => setDeleting(form)}>
+                        {t("common.actions.delete")}
+                      </MenuItem>
+                    </Menu>
+                  </MenuTrigger>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
     );
+  }
   return (
-    <div data-testid="calendar-booking-content" className="min-h-[400px] w-full">
-      {isOpen && (
+    <div data-testid="calendar-booking-content" className="min-h-[400px] w-full space-y-5">
+      <header>
+        <h1 className="text-2xl font-semibold">{t("settings.calendarBooking.title")}</h1>
+        <p className="mt-1 text-sm text-text-muted">{t("settings.calendarBooking.intro")}</p>
+      </header>
+      <Tabs selectedKey={tab} onSelectionChange={(key) => select(key as BookingKind)}>
+        <TabList aria-label={t("settings.calendarBooking.title")}>
+          {bookingKinds.map((kind) => (
+            <Tab key={kind} id={kind}>
+              {t(`settings.calendarBooking.${kind}`)}
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanel id={tab} className="space-y-4">
+          <div className="flex flex-wrap justify-between gap-3">
+            <label>
+              <span className="sr-only">{t("common.actions.search")}</span>
+              <input
+                className={fieldClass}
+                type="search"
+                placeholder={t("common.actions.search")}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            {tab === "appointment"
+              ? rights.team && (
+                  <Button variant="primary" onPress={() => router.push(createPath(true))}>
+                    {create}
+                  </Button>
+                )
+              : (rights.team || rights[tab]) && (
+                  <MenuTrigger>
+                    <Button variant="primary">{create}</Button>
+                    <Menu>
+                      {rights[tab] && <MenuItem href={createPath(false)}>{personal}</MenuItem>}
+                      {rights.team && <MenuItem href={createPath(true)}>{team}</MenuItem>}
+                    </Menu>
+                  </MenuTrigger>
+                )}
+          </div>
+          {message && <p role="status">{message}</p>}
+          {tab === "appointment" ? (
+            table(matching)
+          ) : (
+            <>
+              {table(
+                matching.filter(({ config }) => !config.team),
+                personal,
+              )}
+              {table(
+                matching.filter(({ config }) => config.team),
+                team,
+              )}
+            </>
+          )}
+          <section className={panelClass}>
+            <h2 className="text-lg font-semibold">{t("settings.calendarBooking.insights")}</h2>
+            <div className="my-3 flex flex-wrap gap-3">
+              <label>
+                <span className="sr-only">{t("settings.calendarBooking.period")}</span>
+                <select
+                  className={fieldClass}
+                  value={period}
+                  onChange={(event) => select(tab, event.target.value, selectedForm)}
+                >
+                  {(["all", "week", "month", "quarter"] as const).map((value) => (
+                    <option key={value} value={value}>
+                      {t(`settings.calendarBooking.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="sr-only">{t("settings.calendarBooking.name")}</span>
+                <select
+                  className={fieldClass}
+                  value={selectedForm}
+                  onChange={(event) => select(tab, period, event.target.value)}
+                >
+                  <option value="">{t("settings.calendarBooking.allForms")}</option>
+                  {byTab.map(({ id, config }) => (
+                    <option key={id} value={id}>
+                      {config.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {(
+                [
+                  ["settings.calendarBooking.visits", stats.visits],
+                  [bookingText[tab].booked, stats.booked],
+                  ["settings.calendarBooking.rescheduled", stats.rescheduled],
+                  [bookingText[tab].cancelled, stats.cancelled],
+                ] as const
+              ).map(([label, value]) => (
+                <div className={panelClass} key={label}>
+                  <dt className="text-sm text-text-muted">{t(label)}</dt>
+                  <dd className="mt-2 text-2xl font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </TabPanel>
+      </Tabs>
+      {share && (
+        <BookingShare
+          name={share.config.name}
+          path={`/b/${share.key}`}
+          close={() => setShare(null)}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          isOpen
+          title={t("settings.calendarBooking.deletePrompt")}
+          confirmLabel={t("common.actions.delete")}
+          cancelLabel={t("common.actions.cancel")}
+          tone="danger"
+          busy={pending}
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null);
+          }}
+          onConfirm={() => change("delete", deleting.id)}
+        />
+      )}
+      {!hasBusinessHours && isOpen && (
         <ModalOverlay
           isOpen={isOpen}
           onOpenChange={(open) => {

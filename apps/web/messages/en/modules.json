@@ -1101,8 +1101,7 @@
     "fromHelp": "Messages leave from this account; answers come back to it.",
     "sharingUnavailable": "Sharing starts to matter once people connect their own mail accounts, which is not available in this CRM yet.",
     "customUnavailable": "This choice cannot be changed in this CRM yet.",
-    "accountUnavailable": "Not available: connecting a personal mail account needs a mail provider set up for this CRM.",
-    "bookingUnavailable": "Business hours are set, but booking pages are not available in this CRM yet."
+    "accountUnavailable": "Not available: connecting a personal mail account needs a mail provider set up for this CRM."
   },
   "templates": {
     "templates": "Templates",

@@ -15,6 +15,7 @@ import {
 import { bumpAccessVersion, rootRoleId, systemProfileId } from "../access/seed";
 import { loadAccessData } from "../access/store";
 import { requireUser, type SessionUser, sessionUser } from "../auth";
+import { lockBookingCalendar } from "../calendar/booking-lock";
 import { getDb, getReservedDb } from "../database";
 import {
   ConflictError,
@@ -319,6 +320,7 @@ export async function setOrganizationTimeZone(
 ): Promise<void> {
   const { timeZone } = parseInput(timeZoneInput, input);
   await withOrg(ctx, async (tx) => {
+    await lockBookingCalendar(tx, ctx.orgId);
     await requireCurrentAdmin(tx, ctx);
     await tx
       .update(schema.organizations)
@@ -795,6 +797,7 @@ export async function removeMember(
   const values = parseInput(memberIdInput.extend({ reportsTo: uuidInput.nullish() }), input);
   await assertNotSandbox(ctx.orgId);
   return withOrg(ctx, async (tx) => {
+    await lockBookingCalendar(tx, ctx.orgId);
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);
     const [target] = await tx

@@ -21,7 +21,7 @@ const list = (names: string) => names.trim().split(/\s+/);
 const NO_RECORD = list(`
   access_versions ad_campaigns ad_groups ad_items ad_keywords admin_tool_deletions api_usage
   approval_request_approvers assignment_turns calendar_incoming_invitations
-  calendar_invitation_states calendar_preferences calendar_processed_messages
+  calendar_booking_daily calendar_invitation_states calendar_preferences calendar_processed_messages
   calendar_unavailability chat_conversations chat_members chat_messages
   chat_presence chat_stars chat_thread_reads circuit_runs circuit_steps command_shortcuts
   command_window_state compliance_erasures configuration_transfers

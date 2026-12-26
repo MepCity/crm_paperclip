@@ -169,6 +169,20 @@ async function forgetInSeries(
   }
 }
 
+async function forgetBookings(
+  tx: Transaction,
+  orgId: string,
+  refs: readonly RecordRef[],
+  email: string,
+) {
+  const list = JSON.stringify(refs);
+  await tx.execute(sql`DELETE FROM calendar_bookings b WHERE b.organization_id = ${orgId}
+    AND ((${email} <> '' AND b.email = ${email})
+      OR EXISTS (SELECT 1 FROM jsonb_array_elements(${list}::jsonb) AS x
+        WHERE (b.record_module, b.record_id) = (x->>'module', x->>'id')
+          OR (b.parent_module, b.parent_id) = (x->>'module', x->>'id')))`);
+}
+
 async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[], email: string) {
   const list = JSON.stringify(refs.map(({ module, id }) => ({ module, id })));
   // Before the function below empties the payload by which a submission is found. What it noted
@@ -316,9 +330,22 @@ async function eraseEverywhere(
     ...[...people, ...named].map((person) => person.name.trim()).filter((name) => name.length >= 5),
   ];
   const mailFiles: string[] = [];
+  const bookingRecords: RecordRef[] = [];
   const receipts = await withOrg(ctx, async (tx) => {
+    const parents = JSON.stringify(people.map(({ module, id }) => ({ module, id })));
+    const booked = rowsOf(
+      await tx.execute(sql`
+      SELECT b.record_module, b.record_id FROM calendar_bookings b
+      WHERE b.organization_id = ${ctx.orgId} AND (
+        b.email IN (SELECT jsonb_array_elements_text(${JSON.stringify(emails)}::jsonb))
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements(${parents}::jsonb) AS p
+          WHERE (b.parent_module, b.parent_id) = (p->>'module', p->>'id')))`),
+    );
+    bookingRecords.push(
+      ...booked.map((row) => ({ module: String(row.record_module), id: String(row.record_id) })),
+    );
     for (const email of texts) {
-      await forget(tx, ctx.orgId, people, email);
+      await forget(tx, ctx.orgId, [...people, ...bookingRecords], email);
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, people, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, people, words);
@@ -349,7 +376,7 @@ async function eraseEverywhere(
   let result: ReturnType<typeof eraseFromState>;
   try {
     result = await store.transact(() =>
-      eraseFromState(store, people, {
+      eraseFromState(store, [...people, ...bookingRecords], {
         emails,
         names: [...people, ...named].map((person) => person.name),
         nameField: (name) => bundleOf(name)?.displayNameField,
@@ -367,6 +394,7 @@ async function eraseEverywhere(
   await withOrg(ctx, async (tx) => {
     for (const email of texts) {
       await forget(tx, ctx.orgId, result.gone, email);
+      await forgetBookings(tx, ctx.orgId, result.gone, email);
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, result.gone, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);

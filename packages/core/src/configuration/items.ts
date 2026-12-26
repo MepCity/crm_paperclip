@@ -154,7 +154,11 @@ function tableItems({ tables }: RawConfiguration): Item[] {
         kind: kind.kind,
         key,
         module: typeof row.module === "string" ? row.module : null,
-        name: text(row.name) || text(row.module) || key,
+        name:
+          text(row.name) ||
+          text(row.module) ||
+          (kind.kind === "calendar_booking_form" ? text((row.config as JsonObject)?.name) : "") ||
+          key,
         value: {
           row,
           ...(children.length

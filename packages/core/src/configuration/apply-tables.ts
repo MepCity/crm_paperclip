@@ -169,6 +169,14 @@ async function putOne(query: Query, kind: TableKind, item: Item, job: TableWrite
   for (const column of TOUCHED_BY) if (column in row) row[column] = actorId;
   for (const column of TOUCHED_AT) if (column in row) row[column] = stamp;
   if (kind.runsAs && row[kind.runsAs] !== null) row[kind.runsAs] = actorId;
+  if (kind.kind === "calendar_booking_form") {
+    // A copy or deployment requires activation in the receiving organization.
+    row.active = false;
+    if (!job.keepSwitches) {
+      row.created_by = old?.created_by ?? actorId;
+      row.created_at = old?.created_at ?? now.toISOString();
+    }
+  }
   if ("revision" in row) row.revision = Number(old?.revision ?? 0) + 1;
   const versioned = kind.children?.filter((child) => child.version) ?? [];
   const [first] = versioned;
