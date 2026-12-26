@@ -57,6 +57,7 @@ export type AdminKey =
   | "emailSettings"
   | "dataManagement"
   | "manageWebforms"
+  | "manageCalendarBooking"
   | "manageJourneys"
   | "manageIntegrations"
   | "managePortals"

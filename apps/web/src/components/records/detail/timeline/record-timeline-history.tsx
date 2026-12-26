@@ -204,7 +204,9 @@ export function historyEventToTimeline(
   const titles: Record<RecordHistoryEvent["kind"], string> = {
     record_created: webform
       ? t("recordUi.history.createdFromWebform", { label, webform })
-      : t("recordUi.history.created", { label }),
+      : event.source === "calendar_booking"
+        ? t("settings.calendarBooking.history", { label, name: event.actor.name })
+        : t("recordUi.history.created", { label }),
     fields_updated: changeLines[0]?.text ?? t("recordUi.history.updated", { label }),
     record_deleted: t("recordUi.history.deleted", { label }),
     record_restored: t("recordUi.history.restored", { label }),

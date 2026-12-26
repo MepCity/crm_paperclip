@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarBookingScreen } from "./calendar-booking-screen";
 
+vi.mock("./booking-actions", () => ({ saveCalendarBooking: vi.fn() }));
+
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(),
 }));
@@ -80,9 +82,18 @@ describe("CalendarBookingScreen", () => {
     expect(routerMock.push).not.toHaveBeenCalled();
   });
 
-  it("says that booking pages are unavailable once business hours are set", () => {
-    render(<CalendarBookingScreen orgSlug="acme" hasBusinessHours />);
+  it("shows the booking settings and empty list once business hours are set", () => {
+    render(
+      <CalendarBookingScreen
+        orgSlug="acme"
+        hasBusinessHours
+        rights={{ team: true, meeting: true, call: true }}
+      />,
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText(/booking pages are not available in this CRM yet/)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Appointments" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create Calendar Booking" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "No records found" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Booking Form Insights" })).toBeTruthy();
   });
 });

@@ -58,6 +58,14 @@ export const TABLE_KINDS: readonly TableKind[] = [
   { ...byId, ...right("roles-sharing", "administrator"), kind: "role", table: "access_roles" },
   {
     ...byId,
+    ...right("calendar-booking", "manageCalendarBooking"),
+    kind: "calendar_booking_form",
+    table: "calendar_booking_forms",
+    where: "deleted_at IS NULL",
+    softDelete: "deleted_at",
+  },
+  {
+    ...byId,
     ...right("roles-sharing", "administrator"),
     kind: "group",
     table: "access_groups",

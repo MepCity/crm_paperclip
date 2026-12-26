@@ -1100,8 +1100,7 @@
     "fromHelp": "İletiler bu hesaptan gider, yanıtlar da ona gelir.",
     "sharingUnavailable": "Paylaşım, kişiler kendi posta hesaplarını bağladığında anlam kazanır; bu CRM'de henüz bu yok.",
     "customUnavailable": "Bu seçim bu CRM'de henüz değiştirilemez.",
-    "accountUnavailable": "Kullanılamıyor: kişisel posta hesabı bağlamak için bu CRM'de kurulu bir posta sağlayıcısı gerekir.",
-    "bookingUnavailable": "Çalışma saatleri ayarlı, ancak randevu sayfaları bu CRM'de henüz kullanılamıyor."
+    "accountUnavailable": "Kullanılamıyor: kişisel posta hesabı bağlamak için bu CRM'de kurulu bir posta sağlayıcısı gerekir."
   },
   "templates": {
     "templates": "Şablonlar",

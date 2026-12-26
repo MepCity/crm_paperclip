@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { lockBookingCalendar } from "../calendar/booking-lock";
 import { getDb } from "../database";
 import { errorText, NotFoundError, parseInput, ValidationError } from "../errors";
 import { isRecordDay } from "../format";
@@ -277,6 +278,7 @@ async function changeCalendar(
   work: (calendar: CompanyCalendar, tx: Transaction) => CalendarColumns | Promise<CalendarColumns>,
 ) {
   await withOrg(ctx, async (tx: Transaction) => {
+    await lockBookingCalendar(tx, ctx.orgId);
     await requireCurrentAdmin(tx, ctx);
     const own = eq(schema.organizations.id, ctx.orgId);
     const [org] = await tx.select(columns).from(schema.organizations).where(own).for("update");

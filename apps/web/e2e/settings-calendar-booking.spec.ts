@@ -1,4 +1,5 @@
 import { createStandardManagerUser } from "@crm/core/testing";
+import type { Page } from "@playwright/test";
 import { signIn, signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -25,7 +26,7 @@ test("Calendar Booking settings page opens prerequisite dialog and Cancel closes
   const cancelButton = page.getByRole("button", { name: "Cancel" });
   await expect(cancelButton).toBeVisible();
 
-  // 3. Click Cancel -> closes dialog and leaves empty content area
+  // 3. Click Cancel -> closes dialog and leaves the booking lists
   await cancelButton.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "Business Hours Not Configured" })).toHaveCount(0);
@@ -56,7 +57,7 @@ test("business hours and holidays reach the calendar of a restricted member", as
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("cell", { name: "Winter Day", exact: true })).toBeVisible();
   await page.goto(`${settings}/calendar-booking`);
-  await expect(page.getByText(/booking pages are not available/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Booking Form Insights" })).toBeVisible();
 
   const member = await createStandardManagerUser(org.slug);
   const context = await browser.newContext();
@@ -90,3 +91,127 @@ test("business hours and holidays reach the calendar of a restricted member", as
     await context.close();
   }
 });
+
+test("a public meeting can be booked, rescheduled and cancelled, with a competing claim refused", async ({
+  page,
+  browser,
+}) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const root = `/crm/${org.slug}`;
+  await page.goto(`${root}/settings/business-hours`);
+  await page.getByRole("button", { name: "Configure Business Hours" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await page.goto(`${root}/settings/booking`);
+  await page.getByRole("tab", { name: "Meetings", exact: true }).click();
+  await page.getByRole("button", { name: "Create Calendar Booking" }).click();
+  await page.getByRole("menuitem", { name: "Team Booking" }).click();
+  await page.getByRole("textbox", { name: "Booking Form Name" }).fill("Public consultation");
+  await page.getByLabel("Meeting Place").selectOption("Online");
+  await page.getByRole("group", { name: "Host Information" }).getByRole("checkbox").first().check();
+  await page.getByLabel("Minimum Notice Minutes").selectOption("hours");
+  await page.getByLabel("Minimum Notice", { exact: true }).fill("1");
+  await page.getByRole("checkbox", { name: "Allow the Booker to Reschedule" }).check();
+  await page.getByRole("checkbox", { name: "Allow the Booker to Cancel" }).check();
+  await page
+    .getByRole("spinbutton", {
+      name: "Allow the Booker to Reschedule No Later Than This Long Before the Start",
+      exact: true,
+    })
+    .fill("0");
+  await page
+    .getByRole("spinbutton", {
+      name: "Allow the Booker to Cancel No Later Than This Long Before the Start",
+      exact: true,
+    })
+    .fill("0");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Public consultation" }).click();
+  await page.getByRole("menuitem", { name: "Add to Website" }).click();
+  const code = await page.getByRole("textbox", { name: "Embed Code" }).inputValue();
+  const href = /href="([^"?]+)/.exec(code)?.[1];
+  if (!href) throw new Error("Expected a public booking link");
+
+  const context = await browser.newContext({ locale: "en-US", timezoneId: "Europe/Istanbul" });
+  try {
+    const visitor = await context.newPage();
+    const competitor = await context.newPage();
+    for (const [index, client] of [visitor, competitor].entries()) {
+      await client.goto(href);
+      await client.getByLabel("Host Information").selectOption({ index: 1 });
+      await client.getByRole("button", { name: "Continue" }).click();
+      await chooseTime(client);
+      await client.getByRole("button", { name: "Continue" }).click();
+      await client
+        .getByRole("textbox", { name: "Name", exact: true })
+        .fill(index ? "Competing visitor" : "Booking visitor");
+      await client
+        .getByRole("textbox", { name: "Email", exact: true })
+        .fill(`visitor-${index}@example.test`);
+      await client.getByRole("button", { name: "Continue" }).click();
+    }
+    const bookingResponse = visitor.waitForResponse(
+      (response) =>
+        response.url().includes("/api/public/calendar-booking/") &&
+        response.request().postDataJSON().action === "book",
+    );
+    await visitor.getByRole("button", { name: "Confirm Booking" }).click();
+    const booked = await (await bookingResponse).json();
+    await expect(visitor.getByRole("heading", { name: "Booking Confirmed" })).toBeVisible();
+    const calendarDay = (start: string) =>
+      new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date(start));
+    await page.goto(`${root}/calendar?view=day&date=${calendarDay(booked.confirmation.start)}`);
+    await expect(page.getByText("Booking visitor", { exact: true })).toBeVisible();
+
+    await competitor.getByRole("button", { name: "Confirm Booking" }).click();
+    await expect(competitor.getByRole("alert")).toContainText("This time is no longer available");
+
+    const managementHref = await visitor
+      .getByRole("link", { name: "Manage Booking" })
+      .getAttribute("href");
+    if (!managementHref?.includes("#manage=")) throw new Error("Expected a management link");
+    await visitor.goto(new URL(managementHref, href).href);
+    await visitor.getByRole("button", { name: "Reschedule", exact: true }).click();
+    await chooseTime(visitor, booked.confirmation.start);
+    await visitor.getByRole("button", { name: "Continue" }).click();
+    const moveResponse = visitor.waitForResponse(
+      (response) =>
+        response.url().includes("/api/public/calendar-booking/") &&
+        response.request().postDataJSON().action === "move",
+    );
+    await visitor.getByRole("button", { name: "Confirm New Time" }).click();
+    await expect(visitor.getByRole("heading", { name: "Booking Rescheduled" })).toBeVisible();
+    const moved = await (await moveResponse).json();
+    expect(moved.confirmation.start).not.toBe(booked.confirmation.start);
+    await page.goto(`${root}/calendar?view=day&date=${calendarDay(moved.confirmation.start)}`);
+    await expect(page.getByText("Booking visitor", { exact: true })).toBeVisible();
+    await visitor.getByRole("link", { name: "Manage Booking" }).click();
+    await visitor.getByRole("button", { name: "Cancel Booking", exact: true }).click();
+    await visitor.getByRole("alertdialog").getByRole("button", { name: "Cancel Booking" }).click();
+    await expect(visitor.getByRole("heading", { name: "Booking Cancelled" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Booking visitor", { exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+async function chooseTime(page: Page, except?: string) {
+  const grid = page.getByRole("grid");
+  const cells = grid.locator(
+    '[role="button"]:not([data-disabled]):not([data-unavailable]):not([data-outside-month])',
+  );
+  await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0);
+  if ((await cells.count()) === 0) await page.getByRole("button", { name: "Next Month" }).click();
+  await cells.first().click();
+  const radios = page.getByRole("radio");
+  await expect(radios.first()).toBeVisible();
+  for (const radio of await radios.all()) {
+    if ((await radio.inputValue()) !== except) {
+      await radio.check();
+      return;
+    }
+  }
+  throw new Error("Expected another available time");
+}

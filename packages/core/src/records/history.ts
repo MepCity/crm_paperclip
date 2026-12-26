@@ -6,6 +6,7 @@ export type HistorySource =
   | "api"
   | "import"
   | "webform"
+  | "calendar_booking"
   | "cadence"
   | "journey"
   | "recurrence"

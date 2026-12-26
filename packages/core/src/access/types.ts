@@ -194,6 +194,7 @@ export type ClientPermissions = {
     emailSettings: boolean;
     dataManagement: boolean;
     manageWebforms: boolean;
+    manageCalendarBooking: boolean;
     manageJourneys: boolean;
     manageIntegrations: boolean;
     managePortals: boolean;
