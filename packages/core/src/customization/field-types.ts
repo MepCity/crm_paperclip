@@ -27,6 +27,8 @@ export const ADDABLE_FIELD_TYPES = [
 ] as const satisfies readonly FieldDataType[];
 /** The reference lets a radio field offer no more options than this. */
 export const MAX_RADIO_OPTIONS = 3;
+/** Longest text an option of a pick list or global set can carry. */
+export const MAX_OPTION_LENGTH = 120;
 /** The colours an option can have, in the order they are offered. */
 export const PICKLIST_COLORS = [
   "gray",

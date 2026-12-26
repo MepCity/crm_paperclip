@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ADDABLE_FIELD_TYPES } from "./field-types";
+import { ADDABLE_FIELD_TYPES, MAX_OPTION_LENGTH } from "./field-types";
 import {
   businessCardSchema,
   conversionMappingSchema,
@@ -14,14 +14,18 @@ import {
 const id = z.string().min(1);
 /** What the field dialog lets anyone type; stored built-in definitions are not bound by it. */
 const MAX_LABEL = 100;
-const MAX_OPTION = 120;
 const MAX_MODULE_NAME = 50;
 const MAX_API_NAME = 120;
 const option = propertiesSchema.shape.picklist.unwrap().element;
 const typed = {
   label: id.max(MAX_LABEL),
   picklist: z
-    .array(option.extend({ displayValue: id.max(MAX_OPTION), storedValue: id.max(MAX_OPTION) }))
+    .array(
+      option.extend({
+        displayValue: id.max(MAX_OPTION_LENGTH),
+        storedValue: id.max(MAX_OPTION_LENGTH),
+      }),
+    )
     .optional(),
 };
 const propertyPatch = propertiesSchema

@@ -8,6 +8,8 @@ import {
   FIELD_KINDS,
   type FieldDraft,
   fieldOf,
+  hasMultipleLines,
+  mergeBulkOptions,
   newColumn,
   newDraft,
   newOption,
@@ -341,6 +343,59 @@ describe("field draft", () => {
     expect(key({ ...drafted("picklist"), options: [newOption("a"), newOption("A")] })).toBe(
       "optionExists",
     );
+    expect(key({ ...drafted("picklist"), options: [newOption("a".repeat(121))] })).toBe(
+      "optionLength",
+    );
+  });
+
+  it("merges bulk options with starter replacement, Turkish dedupe, limits and paste placement", () => {
+    expect(hasMultipleLines("Adana")).toBe(false);
+    expect(hasMultipleLines("Adana\n")).toBe(false);
+    expect(hasMultipleLines("Adana\nBursa")).toBe(true);
+
+    // Replaces untouched empty starter options, trims, drops blanks and Turkish-case duplicates.
+    const starters = [newOption(), newOption()];
+    const first = mergeBulkOptions(starters, "  İstanbul \n\n İSTANBUL \n Iğdır \n ığdır \n");
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error("expected ok");
+    expect(first.options.map((o) => o.label)).toEqual(["İstanbul", "Iğdır"]);
+    expect(first.added).toBe(2);
+    expect(first.skipped).toBe(2);
+
+    // Deduplicates against existing renamed option's storedValue as well as its current label.
+    const renamed = [newOption("Yeni", { displayValue: "Eski", storedValue: "Eski" })];
+    const againstStored = mergeBulkOptions(renamed, "yeni\nEski\nÜçüncü");
+    expect(againstStored.ok).toBe(true);
+    if (!againstStored.ok) throw new Error("expected ok");
+    expect(againstStored.options.map((o) => o.label)).toEqual(["Yeni", "Üçüncü"]);
+    expect(againstStored.skipped).toBe(2);
+
+    // Refuses lines longer than 120 characters after trimming.
+    const exact = mergeBulkOptions(starters, `  ${"a".repeat(120)}  `);
+    expect(exact.ok).toBe(true);
+    const tooLong = mergeBulkOptions(starters, "a".repeat(121));
+    expect(tooLong).toEqual({
+      ok: false,
+      error: { key: "settings.fieldEditor.errors.optionLength", values: { max: 120 } },
+    });
+
+    // Enforces radio option limit after replacing starter options and dropping duplicates.
+    const radioFit = mergeBulkOptions(starters, "Evet\nHayır\nBelki", { maxOptions: 3 });
+    expect(radioFit.ok).toBe(true);
+    const radioOverflow = mergeBulkOptions(starters, "Evet\nHayır\nBelki\nDiğer", {
+      maxOptions: 3,
+    });
+    expect(radioOverflow).toEqual({
+      ok: false,
+      error: { key: "settings.fieldEditor.errors.radioLimit", values: { max: 3 } },
+    });
+
+    // Inserts right after a filled row when pasting in place.
+    const existing = [newOption("Bir"), newOption("Dört")];
+    const pasted = mergeBulkOptions(existing, "İki\nÜç", { insertAt: 0 });
+    expect(pasted.ok).toBe(true);
+    if (!pasted.ok) throw new Error("expected ok");
+    expect(pasted.options.map((o) => o.label)).toEqual(["Bir", "İki", "Üç", "Dört"]);
   });
 });
 

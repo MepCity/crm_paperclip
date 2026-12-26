@@ -2,7 +2,7 @@
 
 import { searchKey } from "@crm/core/text";
 import "@/components/parts.css";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Button, Header, ListBox, ListBoxItem, ListBoxSection } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Icons } from "./icon";
@@ -50,15 +50,33 @@ export function MultiSelect({
 }: MultiSelectProps) {
   const errorId = useId();
   const t = useUiTranslations();
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const visible = options.filter((option) =>
-    searchKey(`${option.label} ${option.detail ?? ""}`).includes(searchKey(query)),
+  const isOpen = open && !disabled;
+  const indexed = useMemo(
+    () =>
+      isOpen
+        ? options.map((option) => ({
+            option,
+            key: searchKey(`${option.label} ${option.detail ?? ""}`),
+          }))
+        : [],
+    [isOpen, options],
   );
-  const selectedLabel = options
-    .filter((option) => value.includes(option.id))
-    .map((option) => option.label)
-    .join(", ");
-  const groups = [...new Set(visible.map((option) => option.group))];
+  const visible = useMemo(() => {
+    const needle = searchKey(query);
+    if (!needle) return indexed.map((entry) => entry.option);
+    return indexed.filter((entry) => entry.key.includes(needle)).map((entry) => entry.option);
+  }, [indexed, query]);
+  const selectedLabel = useMemo(() => {
+    if (!value.length) return "";
+    const picked = new Set(value);
+    return options
+      .filter((option) => picked.has(option.id))
+      .map((option) => option.label)
+      .join(", ");
+  }, [options, value]);
+  const groups = useMemo(() => [...new Set(visible.map((option) => option.group))], [visible]);
   const grouped = groups.some(Boolean);
   const item = (option: MultiSelectOption) => (
     <ListBoxItem
@@ -97,7 +115,13 @@ export function MultiSelect({
     </ListBoxItem>
   );
   const control = (
-    <PopoverTrigger onOpenChange={() => setQuery("")}>
+    <PopoverTrigger
+      isOpen={isOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+      }}
+    >
       <Button
         id={id}
         aria-label={selectedLabel && id ? `${label}: ${selectedLabel}` : label}

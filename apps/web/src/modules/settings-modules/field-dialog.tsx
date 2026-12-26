@@ -1,6 +1,7 @@
 "use client";
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
+import { MAX_RADIO_OPTIONS } from "@crm/core/customization/field-types";
 import { AUTO_NUMBER_TOKENS, autoNumberText, NO_SUBFORM_MODULES } from "@crm/core/records";
 import { useId, useState } from "react";
 import type { ValueUser } from "@/components/records/criteria/value-input";
@@ -324,6 +325,7 @@ export function FieldDialog({
               options={draft.options}
               onChange={(options) => set({ options })}
               text={text}
+              maxOptions={settings.radio ? MAX_RADIO_OPTIONS : undefined}
             />
           ) : null}
           {settings.defaultValue ? (

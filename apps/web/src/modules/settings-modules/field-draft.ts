@@ -1,6 +1,10 @@
 import { isMarkableAsHealth } from "@crm/core/compliance/model";
 import type { CustomizationField, FieldProperties } from "@crm/core/customization";
-import { MAX_RADIO_OPTIONS, UNIQUE_TYPES } from "@crm/core/customization/field-types";
+import {
+  MAX_OPTION_LENGTH,
+  MAX_RADIO_OPTIONS,
+  UNIQUE_TYPES,
+} from "@crm/core/customization/field-types";
 import { canUseSet, noneOf } from "@crm/core/customization/global-sets";
 import type {
   FieldDataType,
@@ -204,6 +208,115 @@ export const newOption = (label = "", existing?: PicklistOption): DraftOption =>
   ...(existing ? { existing } : {}),
   ...(existing?.color ? { color: existing.color } : {}),
 });
+
+const foldOption = (text: string) => text.trim().toLocaleLowerCase("tr");
+const isStarterEmpty = (option: DraftOption) =>
+  !option.existing && !option.label.trim() && !option.color;
+
+/** Whether clipboard text carries more than one non-empty line. */
+export function hasMultipleLines(text: string): boolean {
+  let count = 0;
+  for (const line of text.split(/\r\n|\r|\n/)) {
+    if (line.trim()) count++;
+    if (count > 1) return true;
+  }
+  return false;
+}
+
+export type BulkOptionsResult =
+  | {
+      ok: true;
+      options: DraftOption[];
+      added: number;
+      skipped: number;
+      /** Key of the last option added, for moving focus after pasting in place. */
+      lastAddedKey?: string;
+    }
+  | {
+      ok: false;
+      error: DraftError;
+    };
+
+/**
+ * Adds newline-separated options with the same trim, duplicate, length and count rules as save.
+ * Untouched empty starter rows are replaced instead of kept. When `insertAt` is given, inserts in
+ * place of an empty row or right after a filled row; otherwise appends to the end.
+ */
+export function mergeBulkOptions(
+  options: readonly DraftOption[],
+  raw: string,
+  {
+    insertAt,
+    maxOptions,
+    maxLength = MAX_OPTION_LENGTH,
+  }: { insertAt?: number; maxOptions?: number; maxLength?: number } = {},
+): BulkOptionsResult {
+  const lines = raw
+    .split(/\r\n|\r|\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return { ok: true, options: [...options], added: 0, skipped: 0 };
+
+  if (lines.some((line) => line.length > maxLength)) {
+    return {
+      ok: false,
+      error: { key: "settings.fieldEditor.errors.optionLength", values: { max: maxLength } },
+    };
+  }
+
+  const seenNames = new Set<string>();
+  const seenStored = new Set<string>();
+  for (const option of options) {
+    const trimmed = option.label.trim();
+    if (trimmed) seenNames.add(foldOption(trimmed));
+    const stored = option.existing?.storedValue ?? trimmed;
+    if (stored) seenStored.add(stored);
+  }
+
+  const fresh: DraftOption[] = [];
+  let skipped = 0;
+  for (const line of lines) {
+    const folded = foldOption(line);
+    if (seenNames.has(folded) || seenStored.has(line)) {
+      skipped++;
+      continue;
+    }
+    seenNames.add(folded);
+    seenStored.add(line);
+    fresh.push(newOption(line));
+  }
+
+  if (!fresh.length) return { ok: true, options: [...options], added: 0, skipped };
+
+  let next: DraftOption[];
+  if (insertAt === undefined) {
+    next = [...options.filter((option) => !isStarterEmpty(option)), ...fresh];
+  } else {
+    const before: DraftOption[] = [];
+    const after: DraftOption[] = [];
+    options.forEach((option, index) => {
+      if (isStarterEmpty(option)) return;
+      if (index <= insertAt) before.push(option);
+      else after.push(option);
+    });
+    next = [...before, ...fresh, ...after];
+  }
+
+  if (maxOptions !== undefined && next.length > maxOptions) {
+    return {
+      ok: false,
+      error: { key: "settings.fieldEditor.errors.radioLimit", values: { max: maxOptions } },
+    };
+  }
+
+  return {
+    ok: true,
+    options: next,
+    added: fresh.length,
+    skipped,
+    lastAddedKey: fresh.at(-1)?.key,
+  };
+}
 
 export function kindOf(
   field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula" | "rollup">,
@@ -699,6 +812,11 @@ export function draftError(
     if (!draft.options.length) return { key: "settings.fieldEditor.errors.options" };
     if (draft.options.some((option) => !option.label.trim()))
       return { key: "settings.fieldEditor.errors.optionEmpty" };
+    if (draft.options.some((option) => option.label.trim().length > MAX_OPTION_LENGTH))
+      return {
+        key: "settings.fieldEditor.errors.optionLength",
+        values: { max: MAX_OPTION_LENGTH },
+      };
     const names = draft.options.map((option) => fold(option.label));
     const stored = picklistOf(draft).map((option) => option.storedValue);
     if (new Set(names).size !== names.length || new Set(stored).size !== stored.length)
