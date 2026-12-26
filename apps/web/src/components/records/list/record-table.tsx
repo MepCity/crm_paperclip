@@ -538,7 +538,7 @@ export function RecordTable({
                             record={record}
                             variant="ghost"
                             iconClassName="h-3.5 w-3.5"
-                            className="ms-1 inline-flex shrink-0 h-4 w-4 p-0 text-muted hover:text-text"
+                            className="ms-1 inline-flex shrink-0 h-4 w-4 p-0 text-text-muted hover:text-text"
                           />
                         ) : null}
                       </div>

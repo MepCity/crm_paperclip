@@ -1358,7 +1358,7 @@ export async function startImport(
       if (productList && !hasProductFile && !target) delete values.Adjustment;
       const allowEmptyLines = Boolean(productList) || upload.module === "Price_Books";
       if (optOutMode && !raw.Email_Opt_Out?.trim()) values.Email_Opt_Out = true;
-      const options: RecordWriteOptions = {
+      const writeOptions: RecordWriteOptions = {
         ...(dependent?.locations.size ? { importIdOnly: true } : {}),
         ...(allowEmptyLines ? { allowEmptyLines: true } : {}),
         ...(settings.expectedRevision === undefined
@@ -1370,6 +1370,7 @@ export async function startImport(
           : {}),
         ...(optOutMode ? { optOutMode } : {}),
       };
+      const options = Object.keys(writeOptions).length ? writeOptions : undefined;
       const assigned =
         !target && settings.assignmentRuleId
           ? await deps.assignOwner?.(ctx, upload.module, settings.assignmentRuleId, values)

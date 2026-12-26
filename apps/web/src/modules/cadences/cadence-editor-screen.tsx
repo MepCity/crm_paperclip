@@ -528,7 +528,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
                 onClick={() => openAddStepModal("call")}
                 data-testid="add-call-step-button"
               >
-                <Icons.phone className="size-3.5 mr-1 text-accent-teal" />
+                <Icons.phone className="size-3.5 mr-1 text-accent-blue" />
                 {t("modules.cadences.editor.addCall")}
               </Button>
             </div>
@@ -558,7 +558,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
                       ) : step.kind === "task" ? (
                         <Icons.check className="size-4 text-accent-orange" />
                       ) : (
-                        <Icons.phone className="size-4 text-accent-teal" />
+                        <Icons.phone className="size-4 text-accent-blue" />
                       )}
                     </div>
 

@@ -289,7 +289,7 @@ export function PicklistCategories({
       )}
       <Button
         variant="ghost"
-        className="px-0 text-accent"
+        className="px-0 text-primary"
         onPress={() => {
           setRemainingQuery("");
           setSelected(new Set());

@@ -301,7 +301,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
 
                   <div className="flex items-center justify-between py-2">
                     <span className="text-foreground flex items-center gap-2">
-                      <span className="size-2 rounded-full bg-info" />
+                      <span className="size-2 rounded-full bg-accent-blue" />
                       {t("modules.webforms.analytics.outcomePendingApproval")}
                     </span>
                     <span
@@ -314,7 +314,7 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
 
                   <div className="flex items-center justify-between py-2">
                     <span className="text-foreground flex items-center gap-2">
-                      <span className="size-2 rounded-full bg-info" />
+                      <span className="size-2 rounded-full bg-accent-blue" />
                       {t("modules.webforms.analytics.outcomePendingDoubleOptIn")}
                     </span>
                     <span

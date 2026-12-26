@@ -160,7 +160,7 @@ export function ExportHistory({
                   ) : null}
                   {j.status === "running" || !canExport(j.module) ? null : j.status ===
                       "completed" && j.file === "stored" ? (
-                    <a href={downloadHref(j)} download={j.fileName} className="text-link underline">
+                    <a href={downloadHref(j)} download={j.fileName} className="text-primary underline">
                       {t("records.transfer.download")}
                     </a>
                   ) : (

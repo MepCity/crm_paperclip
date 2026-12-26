@@ -6,6 +6,27 @@
    metrics are plain custom properties; consume them with var() or with the
    w-(--size-rail-width) shorthand. */
 @theme inline {
+  /* Role names some screens use for the same colours. */
+  --color-card: var(--color-surface);
+  --color-background: var(--color-surface);
+  --color-popover: var(--color-surface);
+  --color-surface-raised: var(--color-surface);
+  --color-foreground: var(--color-text);
+  --color-popover-foreground: var(--color-text);
+  --color-secondary-foreground: var(--color-text);
+  --color-muted: var(--color-surface-muted);
+  --color-secondary: var(--color-surface-muted);
+  --color-surface-secondary: var(--color-surface-muted);
+  --color-surface-subtle: var(--color-surface-muted);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-destructive: var(--color-danger);
+  --color-error: var(--color-danger);
+  --color-input: var(--color-control-border);
+  --color-ring: var(--color-focus-ring);
+
+  --color-surface-muted: var(--color-surface-muted);
+  --color-surface-active: var(--color-surface-active);
+  --color-surface-selected: var(--color-surface-selected);
   --color-overlay: var(--color-overlay);
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);
