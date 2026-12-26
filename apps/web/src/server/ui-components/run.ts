@@ -17,6 +17,7 @@ const openInput = z.object({
 export async function openComponent(ctx: OrgContext, body: unknown): Promise<OpenedComponent> {
   const input = parseInput(openInput, body);
   const { from } = input;
+  if (from.kind === "web_tab") return getUiComponents().openWebTab(ctx, from.id);
   if (from.kind !== "button")
     return getUiComponents().openPlace(ctx, from.id, input.record_id ?? null);
   const press = (

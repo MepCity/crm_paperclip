@@ -62,13 +62,8 @@ export function useFunctionRun(onClosed: () => void) {
           </p>
         ) : "problem" in answer ? (
           <Alert variant="danger">{answer.problem}</Alert>
-        ) : answer.ok ? (
-          <Result value={answer.result} />
         ) : (
-          <Alert variant="danger">
-            {t("customActions.run.stopped")}{" "}
-            {answer.refusal ?? (answer.reason ? t(`functions.reason.${answer.reason}`) : null)}
-          </Alert>
+          <FunctionAnswer answer={answer} />
         )}
         {answer ? (
           <div className="flex justify-end">
@@ -79,6 +74,18 @@ export function useFunctionRun(onClosed: () => void) {
     </TopAlignedModal>
   ) : null;
   return { run, dialog };
+}
+
+export function FunctionAnswer({ answer }: { answer: ButtonResult }) {
+  const t = useUiTranslations();
+  return answer.ok ? (
+    <Result value={answer.result} />
+  ) : (
+    <Alert variant="danger">
+      {t("customActions.run.stopped")}{" "}
+      {answer.refusal ?? (answer.reason ? t(`functions.reason.${answer.reason}`) : null)}
+    </Alert>
+  );
 }
 
 function Result({ value }: { value: unknown }) {

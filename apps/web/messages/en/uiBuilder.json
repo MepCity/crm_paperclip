@@ -13,6 +13,7 @@
   "nowhere": "Nowhere yet",
   "formerMember": "Former member",
   "use": {
+    "web_tab": "Web tab: {name}",
     "record": "Record page: {name}",
     "tab": "Menu: {name}",
     "button": "Button: {name}"

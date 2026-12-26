@@ -132,7 +132,14 @@ export interface StaticResource extends ResourceInput {
   updatedAt: string;
 }
 
-export const WIDGET_KINDS = ["web_tab", "related_list", "button", "home"] as const;
+export const WIDGET_KINDS = [
+  "web_tab",
+  "related_list",
+  "button",
+  "home",
+  "wizard",
+  "blueprint",
+] as const;
 export type WidgetType = (typeof WIDGET_KINDS)[number];
 export const ON_RECORDS: readonly WidgetType[] = ["related_list", "button"];
 

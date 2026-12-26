@@ -35,6 +35,8 @@ export function parseDefinition(input: unknown): BlueprintDefinition {
   if (repeated(definition.transitions.map(({ id }) => id))) problems.transitions = ["invalid"];
   definition.transitions.forEach(({ during }, index) => {
     if (repeated(during.map(({ id }) => id))) problems[`transitions.${index}.during`] = ["invalid"];
+    if (during.filter(({ kind }) => kind === "widget").length > 1)
+      problems[`transitions.${index}.during`] = ["widget_limit"];
   });
   finish(problems);
   return definition;

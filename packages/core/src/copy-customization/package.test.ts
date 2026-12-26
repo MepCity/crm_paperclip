@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assertWidgetPlacements } from "../configuration/embedded-tools";
 import { type Item, itemId } from "../configuration/items";
 import { pack, SOMEBODY, unpack } from "./package";
 
@@ -130,4 +131,59 @@ describe("a configuration on its way to another organization", () => {
     const { put } = unpack([folder(id(10)), folder(id(11))], receiver([]));
     expect(put.map(({ name }) => name)).toEqual(["Mine", "Mine (2)"]);
   });
+});
+
+it("keeps the embedded placement IDs through configuration export and organization copy", () => {
+  const [widget, query, fn, component] = [id(40), id(41), id(42), id(43)];
+  const definition = {
+    screens: [
+      {
+        sections: [
+          {
+            items: [
+              { kind: "widget", widgetId: widget },
+              { kind: "query", queryId: query, parameters: {} },
+            ],
+          },
+        ],
+        buttons: [{ functionCall: { functionId: fn }, customActions: [{ functionId: fn }] }],
+      },
+    ],
+  };
+  const blueprint = { draft: { transitions: [{ during: [{ kind: "widget", widget }] }] } };
+  const { items: sent } = packed([
+    item("widget", widget, {}),
+    item("query", query, {}),
+    item("function", fn, {}),
+    item("ui_component", component, {}),
+    item("wizard", id(44), { definition }),
+    item("blueprint", id(45), {}, { value: { entry: blueprint } }),
+    item("web_tab", id(46), { component_id: component }),
+  ]);
+  const { put } = unpack(sent, receiver([]));
+  expect(put.find(({ kind }) => kind === "wizard")?.value.row).toMatchObject({ definition });
+  expect(put.find(({ kind }) => kind === "blueprint")?.value.entry).toEqual(blueprint);
+  expect(put.find(({ kind }) => kind === "web_tab")?.value.row).toMatchObject({
+    component_id: component,
+  });
+});
+
+it("refuses a deployment that changes a widget's kind while production uses it", () => {
+  const widget = item("widget", id(50), { type: "blueprint" });
+  const blueprint = item(
+    "blueprint",
+    id(51),
+    {},
+    {
+      value: {
+        entry: {
+          published: { transitions: [{ during: [{ kind: "widget", widget: widget.key }] }] },
+        },
+      },
+    },
+  );
+  const current = items(widget, blueprint);
+  const changed = item("widget", widget.key, { type: "wizard" });
+  expect(() => assertWidgetPlacements(current, [changed], [])).toThrow(blueprint.name);
+  expect(() => assertWidgetPlacements(current, [changed], [blueprint])).not.toThrow();
 });

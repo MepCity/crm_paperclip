@@ -1,4 +1,5 @@
 import type { AutomationModule } from "@crm/core/automation";
+import { widgetChoices } from "@crm/core/client-code";
 import { isAppError } from "@crm/core/errors";
 import { enabledKiosks } from "@crm/core/kiosks";
 import { offeredField } from "@crm/core/records/field-dependencies";
@@ -30,9 +31,10 @@ export default async function BlueprintPage({
       throw error;
     });
   await requireOwnModule(ctx, blueprint.module);
-  const [choices, kiosks, { fieldDependencies }, t] = await Promise.all([
+  const [choices, kiosks, widgets, { fieldDependencies }, t] = await Promise.all([
     loadChoices(ctx, blueprint.module as AutomationModule),
     enabledKiosks(ctx),
+    widgetChoices(ctx, "blueprint"),
     getRecordService(ctx).getModule(blueprint.module as AutomationModule),
     getUiTranslations(),
   ]);
@@ -56,6 +58,7 @@ export default async function BlueprintPage({
             : { ...choices, fields: ofPipeline(blueprint.pipeline) }
         }
         kiosks={kiosks}
+        widgets={widgets}
       />
     </>
   );

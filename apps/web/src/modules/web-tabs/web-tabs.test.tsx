@@ -72,10 +72,10 @@ describe("web tab editor", () => {
     );
   });
 
-  it("names what is wrong and shows the sources that do not work yet", async () => {
+  it("names invalid address and parameter values", async () => {
     render(<WebTabEditor orgSlug="acme" profiles={profiles} values={values} widgets={[]} />);
     expect(screen.getByRole("option", { name: "Widget" })).toHaveProperty("disabled", false);
-    expect(screen.getByRole("option", { name: "Component" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("option", { name: "Component" })).toHaveProperty("disabled", false);
     await userEvent.type(screen.getByLabelText("Tab Name *"), "Site");
     await userEvent.type(screen.getByLabelText("Link *"), "ftp://site.test");
     await userEvent.click(screen.getByRole("switch", { name: "Add parameters" }));
@@ -207,4 +207,36 @@ it("stands in the menu, in its folder or below", () => {
   expect(screen.getByRole("link", { name: "Inside" }).getAttribute("href")).toBe(
     "/crm/acme/tab/WebTabs/2",
   );
+});
+
+it("saves a web tab with fixed component arguments", async () => {
+  saveWebTab.mockResolvedValue({ status: "success" });
+  render(
+    <WebTabEditor
+      orgSlug="acme"
+      profiles={profiles}
+      values={values}
+      widgets={[]}
+      components={[
+        {
+          id: "component",
+          name: "Overview",
+          variables: [
+            { name: "region", label: "Region", type: "text", required: true, sample: "" },
+          ],
+        },
+      ]}
+    />,
+  );
+  await userEvent.type(screen.getByLabelText("Tab Name *"), "Overview tab");
+  await userEvent.selectOptions(screen.getByLabelText("Source"), "component");
+  await userEvent.selectOptions(screen.getByLabelText("Component *"), "component");
+  await userEvent.type(screen.getByLabelText("Value of Region"), "West");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(saveWebTab.mock.calls[0]?.[1]).toMatchObject({
+    componentId: "component",
+    widgetId: null,
+    url: "",
+    componentArguments: { region: { kind: "text", text: "West" } },
+  });
 });

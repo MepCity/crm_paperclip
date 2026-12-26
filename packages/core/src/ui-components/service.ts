@@ -12,6 +12,7 @@ import { foldCase } from "../text";
 import type { WebTabFolder } from "../web-tabs/model";
 import {
   argumentValues,
+  type ComponentArguments,
   type ComponentDefinition,
   type ComponentPlace,
   type ComponentPlaceInput,
@@ -46,6 +47,14 @@ export interface UiComponentDependencies {
   ): Promise<readonly ReadonlyMap<string, string>[]>;
   /** The component of a custom button `ctx` may press; null when there is none. */
   buttonComponent(ctx: OrgContext, module: string, id: string): Promise<string | null>;
+  webTab?(
+    ctx: OrgContext,
+    id: string,
+  ): Promise<{
+    name: string;
+    componentId?: string | null;
+    componentArguments?: ComponentArguments;
+  }>;
   /** Throws unless an answer to the stored query can be given. */
   storedQuery(ctx: OrgContext, apiName: string): Promise<unknown>;
 }
@@ -111,14 +120,28 @@ const PROBLEMS: Record<ComponentProblem["code"], string> = {
 const problemText = ({ code, name }: ComponentProblem) =>
   errorText(`componentProblem_${code}`, PROBLEMS[code].replace("{name}", name), { name });
 
+const missingPlaceArgument = (name: string) =>
+  new ConflictError(
+    errorText(
+      "componentPlaceArgument",
+      `"${name}" gives no value for a mandatory variable. Change that place first, or make the variable optional.`,
+      { name },
+    ),
+  );
+
 /** Setup of interface components by administrators, and opening them for everybody else. */
 export function createUiComponents(deps: UiComponentDependencies) {
   const manage = (ctx: OrgContext) => requireFunctionAdmin(ctx);
-  const rowOf = async (tx: Transaction, ctx: OrgContext, id: string): Promise<UiComponent> => {
+  const rowOf = async (
+    tx: Transaction,
+    ctx: OrgContext,
+    id: string,
+    lock = false,
+  ): Promise<UiComponent> => {
     const [row] = isUuid(id)
       ? rowsOf(
           await tx.execute(
-            sql`SELECT * FROM ui_components WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
+            sql`SELECT * FROM ui_components WHERE organization_id = ${ctx.orgId} AND id = ${id} ${lock ? sql`FOR UPDATE` : sql``}`,
           ),
         )
       : [];
@@ -149,6 +172,14 @@ export function createUiComponents(deps: UiComponentDependencies) {
     );
     for (const row of buttons)
       add(String(row.component_id), { kind: "button", title: String(row.name) });
+    const tabs = await withOrg(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT component_id, name FROM web_tabs
+        WHERE organization_id = ${ctx.orgId} AND component_id IS NOT NULL ORDER BY name_key`),
+      ),
+    );
+    for (const row of tabs)
+      add(String(row.component_id), { kind: "web_tab", title: String(row.name) });
     return found;
   }
 
@@ -342,14 +373,7 @@ export function createUiComponents(deps: UiComponentDependencies) {
       const broken = places.find(
         (place) => missingArguments(definition.variables, place.arguments).length,
       );
-      if (broken)
-        throw new ConflictError(
-          errorText(
-            "componentPlaceArgument",
-            `"${broken.title}" gives no value for a mandatory variable. Change that place first, or make the variable optional.`,
-            { name: broken.title },
-          ),
-        );
+      if (broken) throw missingPlaceArgument(broken.title);
       const json = JSON.stringify(definition);
       return write(
         ctx,
@@ -358,6 +382,16 @@ export function createUiComponents(deps: UiComponentDependencies) {
         input,
         sql`published = ${json}::jsonb, draft = NULL, version = version + 1`,
         async (tx, saved) => {
+          const tabs = rowsOf(
+            await tx.execute(sql`SELECT name, component_arguments FROM web_tabs
+            WHERE organization_id = ${ctx.orgId} AND component_id = ${id}`),
+          );
+          const missingTab = tabs.find(
+            (tab) =>
+              missingArguments(definition.variables, tab.component_arguments as ComponentArguments)
+                .length,
+          );
+          if (missingTab) throw missingPlaceArgument(String(missingTab.name));
           await tx.execute(sql`INSERT INTO ui_component_versions
               (organization_id, component_id, version, note, definition, published_by)
             VALUES (${ctx.orgId}, ${id}, ${saved.version}, ${note}, ${json}::jsonb, ${ctx.userId})`);
@@ -399,24 +433,24 @@ export function createUiComponents(deps: UiComponentDependencies) {
     },
     async remove(ctx: OrgContext, id: string): Promise<UiComponent> {
       await manage(ctx);
-      const component = await find(ctx, id);
-      const used = (await uses(ctx)).get(id);
-      if (used) {
-        const names = [...new Set(used.map(({ title }) => title))].slice(0, 5).join(", ");
-        throw new ConflictError(
-          errorText(
-            "componentUsed",
-            `This component is in use: ${names}. Take it out there first.`,
-            { names },
-          ),
-        );
-      }
-      await withOrg(ctx, (tx) =>
-        tx.execute(
+      return withOrg(ctx, async (tx) => {
+        const component = await rowOf(tx, ctx, id, true);
+        const used = (await uses(ctx)).get(id);
+        if (used) {
+          const names = [...new Set(used.map(({ title }) => title))].slice(0, 5).join(", ");
+          throw new ConflictError(
+            errorText(
+              "componentUsed",
+              `This component is in use: ${names}. Take it out there first.`,
+              { names },
+            ),
+          );
+        }
+        await tx.execute(
           sql`DELETE FROM ui_components WHERE organization_id = ${ctx.orgId} AND id = ${id}`,
-        ),
-      );
-      return component;
+        );
+        return component;
+      });
     },
 
     async places(ctx: OrgContext, id: string): Promise<ComponentPlace[]> {
@@ -541,6 +575,17 @@ export function createUiComponents(deps: UiComponentDependencies) {
         arguments: argumentValues(definition.variables, texts),
       };
     },
+    async openWebTab(ctx: OrgContext, id: string): Promise<OpenedComponent> {
+      const tab = await deps.webTab?.(ctx, id);
+      if (!tab?.componentId) throw placeMissing();
+      const { definition } = await publishedOf(ctx, tab.componentId);
+      const texts = Object.fromEntries(
+        Object.entries(tab.componentArguments ?? {}).flatMap(([name, value]) =>
+          value.kind === "text" ? [[name, value.text]] : [],
+        ),
+      );
+      return { name: tab.name, definition, arguments: argumentValues(definition.variables, texts) };
+    },
     /** A component for a button that was checked by the service of the buttons. */
     async openForButton(
       ctx: OrgContext,
@@ -562,7 +607,9 @@ export function createUiComponents(deps: UiComponentDependencies) {
       const componentId =
         from.kind === "place"
           ? (await openPlace(ctx, from.id)).componentId
-          : await deps.buttonComponent(ctx, from.module, from.id);
+          : from.kind === "web_tab"
+            ? (await deps.webTab?.(ctx, from.id))?.componentId
+            : await deps.buttonComponent(ctx, from.module, from.id);
       if (!componentId) throw placeMissing();
       const { definition } = await publishedOf(ctx, componentId);
       const query = definition.queries.find((item) => item.name === name);

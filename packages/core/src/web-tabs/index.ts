@@ -5,7 +5,9 @@ import { iso, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { parse } from "../automation/validate";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { type OrgContext, withOrg } from "../tenancy";
+import type { Transaction } from "../tenancy/types";
 import { foldCase } from "../text";
+import { type ComponentVariable, missingArguments } from "../ui-components/model";
 import {
   filledAddress,
   WEB_TAB_LIMITS,
@@ -36,6 +38,12 @@ const project = (row: Row): WebTab => ({
   name: String(row.name),
   url: String(row.url ?? ""),
   widgetId: row.widget_id === null ? null : String(row.widget_id),
+  ...(row.component_id
+    ? {
+        componentId: String(row.component_id),
+        componentArguments: row.component_arguments as WebTab["componentArguments"],
+      }
+    : {}),
   parameters: row.parameters as WebTab["parameters"],
   profileIds: row.profile_ids as string[],
   folder: row.folder as WebTab["folder"],
@@ -82,7 +90,7 @@ export function createWebTabs(deps: WebTabDependencies) {
         name: [errorText("webTabNameReserved", "The menu already has an entry with this name.")],
       });
     if (input.widgetId !== null) await deps.widget(ctx, input.widgetId);
-    else if (new URL(input.url).origin === deps.origin())
+    else if (!input.componentId && new URL(input.url).origin === deps.origin())
       throw new ValidationError({
         url: [errorText("webTabOwnAddress", "A page of this CRM cannot be shown in a web tab.")],
       });
@@ -98,6 +106,41 @@ export function createWebTabs(deps: WebTabDependencies) {
     const known = new Set(profiles.filter((p) => p.kind !== "administrator").map(({ id }) => id));
     return { ...input, profileIds: [...new Set(input.profileIds)].filter((id) => known.has(id)) };
   }
+  const checkComponent = async (tx: Transaction, ctx: OrgContext, input: WebTabInput) => {
+    if (!input.componentId) return;
+    const [row] = rowsOf(
+      await tx.execute(sql`SELECT published->'variables' AS variables
+      FROM ui_components WHERE organization_id = ${ctx.orgId} AND id = ${input.componentId}
+      AND published IS NOT NULL FOR SHARE`),
+    );
+    if (!row)
+      throw new ValidationError({
+        componentId: [
+          errorText(
+            "webTabComponentUnavailable",
+            "This component is unpublished or has been deleted.",
+          ),
+        ],
+      });
+    const variables = row.variables as ComponentVariable[];
+    const [missing] = missingArguments(variables, input.componentArguments ?? {});
+    if (missing)
+      throw new ValidationError({
+        componentArguments: [
+          errorText("componentArgument", '"{name}" needs a value.', { name: missing.label }),
+        ],
+      });
+    if (
+      Object.keys(input.componentArguments ?? {}).some(
+        (name) => !variables.some((variable) => variable.name === name),
+      )
+    )
+      throw new ValidationError({
+        componentArguments: [
+          errorText("webTabComponentArguments", "Check the component arguments."),
+        ],
+      });
+  };
   const named = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
       return await work();
@@ -122,14 +165,16 @@ export function createWebTabs(deps: WebTabDependencies) {
       const input = await checked(ctx, raw);
       return named(() =>
         withOrg(ctx, async (tx) => {
+          await checkComponent(tx, ctx, input);
           // Two people at once must not make a 26th tab.
           await tx.execute(
             sql`SELECT pg_advisory_xact_lock(hashtextextended(${`web_tabs:${ctx.orgId}`}, 0))`,
           );
           const [row] = rowsOf(
             await tx.execute(sql`INSERT INTO web_tabs (organization_id, name, name_key, url, widget_id,
-                parameters, profile_ids, folder, created_by, updated_by)
+                component_id, component_arguments, parameters, profile_ids, folder, created_by, updated_by)
               SELECT ${ctx.orgId}, ${input.name}, ${foldCase(input.name)}, ${input.url || null}, ${input.widgetId},
+                ${input.componentId ?? null}, ${JSON.stringify(input.componentArguments ?? {})}::jsonb,
                 ${JSON.stringify(input.parameters)}::jsonb,
                 ${JSON.stringify(input.profileIds)}::jsonb, ${input.folder},
                 ${ctx.userId}, ${ctx.userId}
@@ -152,18 +197,20 @@ export function createWebTabs(deps: WebTabDependencies) {
       const input = await checked(ctx, raw);
       await find(ctx, id);
       const [row] = await named(() =>
-        withOrg(ctx, async (tx) =>
-          rowsOf(
+        withOrg(ctx, async (tx) => {
+          await checkComponent(tx, ctx, input);
+          return rowsOf(
             await tx.execute(sql`UPDATE web_tabs SET name = ${input.name},
                 name_key = ${foldCase(input.name)}, url = ${input.url || null},
-                widget_id = ${input.widgetId},
+                widget_id = ${input.widgetId}, component_id = ${input.componentId ?? null},
+                component_arguments = ${JSON.stringify(input.componentArguments ?? {})}::jsonb,
                 parameters = ${JSON.stringify(input.parameters)}::jsonb,
                 profile_ids = ${JSON.stringify(input.profileIds)}::jsonb, folder = ${input.folder},
                 revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
               WHERE organization_id = ${ctx.orgId} AND id = ${id} AND revision = ${revision}
               RETURNING *`),
-          ),
-        ),
+          );
+        }),
       );
       if (!row)
         throw new ConflictError(
@@ -185,11 +232,22 @@ export function createWebTabs(deps: WebTabDependencies) {
       return (await read(ctx)).filter(may).map(({ id, name, folder }) => ({ id, name, folder }));
     },
     /** One tab as this person opens it; it does not exist for somebody without its profile. */
-    async open(ctx: OrgContext, id: string): Promise<Pick<WebTab, "name" | "url" | "widgetId">> {
+    async open(
+      ctx: OrgContext,
+      id: string,
+    ): Promise<Pick<WebTab, "name" | "url" | "widgetId" | "componentId" | "componentArguments">> {
       const tab = await find(ctx, id);
       if (!(await opens(ctx))(tab)) throw missing();
       const url = tab.parameters.length ? filledAddress(tab, await ownValues(ctx)) : tab.url;
-      return { name: tab.name, url, widgetId: tab.widgetId };
+      return {
+        name: tab.name,
+        url,
+        widgetId: tab.widgetId,
+        ...(tab.componentId && {
+          componentId: tab.componentId,
+          componentArguments: tab.componentArguments,
+        }),
+      };
     },
     /** The address as saved, without anybody's values, to ask the site about frames. */
     async bareAddress(ctx: OrgContext, id: string): Promise<string> {

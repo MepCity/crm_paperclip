@@ -75,6 +75,8 @@
     "repeated": "the field is asked for twice",
     "assignment_rule": "choose an existing assignment rule",
     "attachment": "this module takes no attachments",
+    "widget_limit": "A transition can have only one widget.",
+    "widget_missing": "Choose an active blueprint widget.",
     "kiosk": "choose a kiosk that is switched on and fits the module"
   },
   "copy": "Copy",
@@ -131,6 +133,7 @@
     "note": "Note",
     "attachment": "Attachment",
     "checklist": "Checklist",
+    "widget": "Widget",
     "kiosk": "Kiosk"
   },
   "itemNumber": "Item {count}",

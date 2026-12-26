@@ -140,7 +140,7 @@ export const componentPlaceSchema = z.discriminatedUnion("kind", [
 export type ComponentPlaceInput = z.infer<typeof componentPlaceSchema>;
 export type ComponentPlace = ComponentPlaceInput & { id: string; componentId: string };
 export interface ComponentUse {
-  kind: ComponentPlace["kind"] | "button";
+  kind: ComponentPlace["kind"] | "button" | "web_tab";
   title: string;
 }
 
@@ -404,6 +404,7 @@ export interface OpenedComponent {
 /** How a component was opened; the server checks the way again at every query. */
 export const openedFromSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("place"), id: z.uuid() }),
+  z.object({ kind: z.literal("web_tab"), id: z.uuid() }),
   z.object({
     kind: z.literal("button"),
     module: z.string().regex(/^\w{1,100}$/),

@@ -152,6 +152,7 @@ export function pruned(screen: WizardScreen): WizardScreen {
       setValues: rule.setValues.filter(({ field }) => !field || fields.has(field)),
       showSections: rule.showSections.filter((id) => ids.has(id)),
       showTexts: rule.showTexts.filter((id) => ids.has(id)),
+      ...(rule.showWidgets && { showWidgets: rule.showWidgets.filter((id) => ids.has(id)) }),
     })),
   };
 }

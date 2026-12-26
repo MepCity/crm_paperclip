@@ -197,6 +197,7 @@ export function TransitionPanel({
   choices,
   processField,
   kiosks,
+  widgets,
   onChange,
   onRemove,
 }: {
@@ -206,6 +207,7 @@ export function TransitionPanel({
   choices: EditorChoices;
   processField: string;
   kiosks: readonly KioskChoice[];
+  widgets: readonly { id: string; name: string }[];
   onChange: (transition: TransitionDraft) => void;
   onRemove: () => void;
 }) {
@@ -342,6 +344,7 @@ export function TransitionPanel({
             processField={processField}
             items={transition.during}
             kiosks={kiosks}
+            widgets={widgets}
             onChange={(during) => onChange({ ...transition, during })}
           />
         </TabPanel>

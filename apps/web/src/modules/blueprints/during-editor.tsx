@@ -11,7 +11,7 @@ import { conditionDraft, newKey } from "@/modules/automation-rules/draft";
 import type { EditorChoices } from "@/modules/automation-rules/types";
 import type { DuringDraft } from "./draft";
 
-const KINDS = ["field", "message", "note", "attachment", "checklist", "kiosk"] as const;
+const KINDS = ["field", "message", "note", "attachment", "checklist", "kiosk", "widget"] as const;
 type Kind = (typeof KINDS)[number];
 /** A kiosk that is switched on; one with a module opens only on its records. */
 export interface KioskChoice {
@@ -21,7 +21,7 @@ export interface KioskChoice {
 }
 const MERGE_EXAMPLE = { example: "$" + "{Last_Name}" };
 
-function newItem(kind: Kind): DuringDraft {
+function newItem(kind: Kind, widget: string): DuringDraft {
   const id = newKey();
   switch (kind) {
     case "field":
@@ -30,6 +30,8 @@ function newItem(kind: Kind): DuringDraft {
       return { kind, id, text: "" };
     case "checklist":
       return { kind, id, title: "", required: true, options: [{ id: newKey(), label: "" }] };
+    case "widget":
+      return { kind, id, widget };
     case "kiosk":
       return { kind, id, kiosk: "", required: true };
     default:
@@ -43,12 +45,14 @@ export function DuringEditor({
   processField,
   items,
   kiosks,
+  widgets,
   onChange,
 }: {
   choices: EditorChoices;
   processField: string;
   items: readonly DuringDraft[];
   kiosks: readonly KioskChoice[];
+  widgets: readonly { id: string; name: string }[];
   onChange: (items: DuringDraft[]) => void;
 }) {
   const t = useUiTranslations();
@@ -63,7 +67,7 @@ export function DuringEditor({
   const replace = (next: DuringDraft) =>
     onChange(items.map((item) => (item.id === next.id ? next : item)));
 
-  const required = (item: Exclude<DuringDraft, { kind: "message" }>) => (
+  const required = (item: Exclude<DuringDraft, { kind: "message" | "widget" }>) => (
     <label className="flex items-center gap-2 text-md text-text">
       <input
         type="checkbox"
@@ -219,6 +223,20 @@ export function DuringEditor({
             {required(item)}
           </>
         );
+      case "widget":
+        return (
+          <Choice
+            label={t("blueprints.item.widget")}
+            value={item.widget}
+            options={[
+              ...widgets.map(({ id, name }) => ({ id, label: name })),
+              ...(widgets.some(({ id }) => id === item.widget)
+                ? []
+                : [{ id: item.widget, label: t("blueprints.problem.widget_missing") }]),
+            ]}
+            onChange={(widget) => replace({ ...item, widget })}
+          />
+        );
       case "kiosk": {
         const usable = kiosks.filter(({ module }) => !module || module === choices.module);
         return (
@@ -297,13 +315,15 @@ export function DuringEditor({
         disabled={items.length >= BLUEPRINT_LIMITS.duringItems}
         onChange={(event) => {
           const kind = KINDS.find((name) => name === event.target.value);
-          if (kind) onChange([...items, newItem(kind)]);
+          if (kind) onChange([...items, newItem(kind, widgets[0]?.id ?? "")]);
         }}
       >
         <option value="">{t("blueprints.addItem")}</option>
         {KINDS.filter(
           (kind) =>
-            !["note", "attachment"].includes(kind) || !items.some((item) => item.kind === kind),
+            (kind !== "widget" || widgets.length > 0) &&
+            (!["note", "attachment", "widget"].includes(kind) ||
+              !items.some((item) => item.kind === kind)),
         ).map((kind) => (
           <option key={kind} value={kind}>
             {t(`blueprints.item.${kind}`)}

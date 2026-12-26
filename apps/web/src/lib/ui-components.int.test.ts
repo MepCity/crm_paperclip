@@ -15,6 +15,7 @@ import { customButtons } from "@/server/custom-actions/service";
 import { answerComponentQuery, openComponent } from "@/server/ui-components/run";
 import { getRecordService } from "./records";
 import { getUiComponents } from "./ui-components";
+import { getWebTabs } from "./web-tabs";
 
 const components = () => getUiComponents();
 const design: ComponentDefinition = {
@@ -236,4 +237,42 @@ describe("opening interface components", () => {
     expect(await components().list(ctx)).toEqual([]);
     await expect(openComponent(ctx, { from: place, record_id: ada })).rejects.toThrow();
   });
+});
+
+it("opens the published component through a web tab with the tab's permissions", async () => {
+  const { ctx, member, id, standard } = await setup();
+  const input = {
+    name: "Component page",
+    url: "",
+    widgetId: null,
+    parameters: [],
+    profileIds: [standard],
+    folder: "root",
+    componentId: id,
+    componentArguments: { company: { kind: "text", text: "West" } },
+  };
+  await expect(getWebTabs().create(ctx, input)).rejects.toMatchObject({
+    fieldErrors: { componentId: expect.anything() },
+  });
+  const publication = await publish(ctx, id, 1);
+  const tab = await getWebTabs().create(ctx, input);
+  const from = { kind: "web_tab", id: tab.id };
+  await components().saveDraft(ctx, id, publication.revision, draft({ ...design, queries: [] }));
+  await expect(openComponent(member, { from })).resolves.toMatchObject({
+    definition: design,
+    arguments: { company: "West" },
+  });
+  await expect(
+    answerComponentQuery(member, {
+      from,
+      query: "people",
+      params: { company: "West" },
+    }),
+  ).resolves.toMatchObject({ rows: [] });
+  const stranger = (await createTestOrganization()).ctx;
+  await expect(openComponent(stranger, { from })).rejects.toMatchObject({ code: "not_found" });
+  await expect(components().list(ctx)).resolves.toContainEqual(
+    expect.objectContaining({ id, uses: [{ kind: "web_tab", title: tab.name }] }),
+  );
+  await expect(components().remove(ctx, id)).rejects.toThrow(tab.name);
 });

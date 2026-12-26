@@ -26,7 +26,7 @@
     "widget": "Pencere Öğesi",
     "component": "Bileşen"
   },
-  "sourceNote": "Bileşenler henüz kullanılamıyor.",
+  "componentUnavailable": "Bu bileşen yayımlanmamış veya silinmiş.",
   "linkHint": "Adres http:// veya https:// ile başlar. Bazı siteler başka bir sayfanın içinde gösterilmeye izin vermez; sekme o zaman siteyi yeni bir tarayıcı sekmesinde açmayı önerir.",
   "parameters": "Parametreleri ekle",
   "parametersHint": "Biri sekmeyi açtığında adrese değerler ekler. Herkes yalnızca kendi bilgilerini gönderir. Bu bilgileri site ve siteyi işleten kişiler okuyabilir.",

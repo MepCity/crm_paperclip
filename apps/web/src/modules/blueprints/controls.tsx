@@ -18,6 +18,8 @@ const CODES = [
   "assignment_rule",
   "attachment",
   "kiosk",
+  "widget_limit",
+  "widget_missing",
 ] as const;
 
 type Translate = ReturnType<typeof useUiTranslations>;

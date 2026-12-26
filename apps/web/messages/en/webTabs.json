@@ -26,7 +26,7 @@
     "widget": "Widget",
     "component": "Component"
   },
-  "sourceNote": "Components cannot be used yet.",
+  "componentUnavailable": "This component is unpublished or has been deleted.",
   "linkHint": "The address begins with http:// or https://. Some sites do not let themselves be shown inside another page; the tab then offers to open them in a new browser tab.",
   "parameters": "Add parameters",
   "parametersHint": "Adds values to the address when somebody opens the tab. Everybody sends only their own details. The site and its operator can read them.",

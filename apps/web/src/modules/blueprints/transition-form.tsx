@@ -11,7 +11,7 @@ import { useValidationTexts } from "@/components/records/form/use-validation-tex
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -19,6 +19,8 @@ import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { errorText } from "@/modules/approvals/error-text";
 import { controlClass } from "@/modules/automation-rules/controls";
+import { acceptedValue } from "@/modules/client-code/values";
+import { WidgetFrame } from "@/modules/client-code/widget-frame";
 import { startKiosk } from "@/modules/kiosks/run-api";
 import { useKiosk } from "@/modules/kiosks/run-dialog";
 import {
@@ -60,6 +62,7 @@ export function TransitionForm({
   onDone: (next: BlueprintStatus | null, draft: boolean) => void;
 }) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
   const stateName = useStateName();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
@@ -104,6 +107,17 @@ export function TransitionForm({
     return field && { ...field, required: item.required, readOnly: false };
   };
   const clear = (place: string) => setErrors(({ [place]: _gone, ...rest }) => rest);
+
+  const fillFields = (writes: Record<string, FieldValue>) => {
+    const cleared = dependent.cleared(values, writes);
+    setValues((current) => ({ ...current, ...writes, ...cleared.writes }));
+    setErrors((current) => ({
+      ...Object.fromEntries(
+        Object.entries(current).filter(([name]) => !Object.hasOwn(writes, name)),
+      ),
+      ...cleared.notes,
+    }));
+  };
 
   /** Only what differs from the record, so an untouched value is not written again. */
   function changedValues(): Record<string, FieldValue> {
@@ -225,6 +239,10 @@ export function TransitionForm({
       </p>
     ) : null;
 
+  const widgetFields = items.flatMap((entry) => {
+    const field = definitionOf(entry);
+    return field && !field.masked && !entry.readOnly ? [field.apiName] : [];
+  });
   const row = (item: FormItem) => {
     if (item.kind === "message")
       return (
@@ -235,6 +253,37 @@ export function TransitionForm({
           {item.text}
         </p>
       );
+    if (item.kind === "widget")
+      return metadata ? (
+        <WidgetFrame
+          key={item.id}
+          orgSlug={orgSlug}
+          widgetId={item.widget}
+          place={{ kind: "blueprint", module, recordId, fields: widgetFields }}
+          language={language}
+          onClose={() => {
+            if (!busy) onClose();
+          }}
+          onFormValues={(provided) => {
+            if (busy) return;
+            const allowed = Object.fromEntries(
+              items.flatMap((entry) => {
+                const field = definitionOf(entry);
+                if (
+                  !field ||
+                  field.masked ||
+                  entry.readOnly ||
+                  !Object.hasOwn(provided, field.apiName)
+                )
+                  return [];
+                const value = acceptedValue(field, provided[field.apiName]);
+                return value === undefined ? [] : [[field.apiName, value]];
+              }),
+            );
+            fillFields(allowed);
+          }}
+        />
+      ) : null;
     if (item.kind === "field") {
       const field = definitionOf(item);
       if (!field)
@@ -250,11 +299,7 @@ export function TransitionForm({
           <FieldInput
             field={dependent.offered(activeCurrencies(field, format, values[name] ?? null), known)}
             value={values[name] ?? null}
-            onChange={(next) => {
-              const cleared = dependent.cleared(values, { [name]: next });
-              setValues((all) => ({ ...all, [name]: next, ...cleared.writes }));
-              setErrors(({ [name]: _gone, ...rest }) => ({ ...rest, ...cleared.notes }));
-            }}
+            onChange={(next) => fillFields({ [name]: next })}
             users={users.map((user) => ({ id: user.userId, name: user.name, email: user.email }))}
             errorMessage={errors[name]}
             disabled={item.readOnly || busy !== null}

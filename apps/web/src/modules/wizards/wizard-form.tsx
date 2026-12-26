@@ -163,12 +163,14 @@ export function WizardScreenBody({
   form,
   isWide,
   row,
+  element,
 }: {
   screen: WizardScreen;
   form: WizardForm;
   isWide: (field: string) => boolean;
   /** Null for a field that is hidden or that this person does not have. */
   row: (field: string, column: FormRowColumn) => ReactNode;
+  element?: (item: Extract<WizardItem, { kind: "widget" | "query" }>) => ReactNode;
 }) {
   const { state } = form;
   const display = useMetadataDisplayAdapter();
@@ -177,16 +179,19 @@ export function WizardScreenBody({
       <p key={item.id} className="whitespace-pre-line py-2 text-md text-text">
         {item.text}
       </p>
-    ) : (
+    ) : item.kind === "field" ? (
       row(item.field, column)
+    ) : (
+      <div key={item.id}>{element?.(item)}</div>
     );
   return screen.sections.map((section) => {
     if (state.hiddenSections.has(section.id)) return null;
-    const items = section.items.filter((item) =>
-      item.kind === "text"
-        ? !state.hiddenTexts.has(item.id)
-        : !state.hidden.has(item.field) && row(item.field, "full") !== null,
-    );
+    const items = section.items.filter((item) => {
+      if (item.kind === "text") return !state.hiddenTexts.has(item.id);
+      if (item.kind === "field")
+        return !state.hidden.has(item.field) && row(item.field, "full") !== null;
+      return item.kind !== "widget" || !state.hiddenWidgets.has(item.id);
+    });
     if (!items.length) return null;
     const single = section.columns === 1;
     return (
@@ -197,7 +202,7 @@ export function WizardScreenBody({
       >
         {single
           ? items.map((item) => draw(item, "full"))
-          : runs(items, (item) => item.kind === "text" || isWide(item.field)).map((run) => {
+          : runs(items, (item) => item.kind !== "field" || isWide(item.field)).map((run) => {
               const key = run.items[0]?.id;
               if (run.wide)
                 return <div key={key}>{run.items.map((item) => draw(item, "full"))}</div>;
@@ -389,7 +394,15 @@ export function WizardFooter({
 }
 
 /** What the wizard says once the record is stored. */
-export function WizardMessage({ text, onClose }: { text: string; onClose: () => void }) {
+export function WizardMessage({
+  text,
+  children,
+  onClose,
+}: {
+  text: string;
+  children?: ReactNode;
+  onClose: () => void;
+}) {
   const t = useUiTranslations();
   return (
     <TopAlignedModal
@@ -404,7 +417,8 @@ export function WizardMessage({ text, onClose }: { text: string; onClose: () => 
         <h2 id="wizard-message-title" className="font-semibold text-text text-xl">
           {t("wizards.use.savedTitle")}
         </h2>
-        <p className="whitespace-pre-line text-md text-text">{text}</p>
+        {text && <p className="whitespace-pre-line text-md text-text">{text}</p>}
+        {children}
         <div className="flex justify-end">
           <Button autoFocus onPress={onClose}>
             {t("wizards.use.ok")}

@@ -52,9 +52,11 @@ import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordApproval } from "@/modules/approvals/record-approval-notice";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { useFormScripts } from "@/modules/client-code/use-form-scripts";
+import { FunctionAnswer, useFunctionRun } from "@/modules/custom-actions/function-run";
 import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
 import { useWizardApi } from "@/modules/wizards/use-wizard-api";
 import { useWizardForm } from "@/modules/wizards/use-wizard-form";
+import { WizardElement } from "@/modules/wizards/wizard-element";
 import {
   mergedMessage,
   WizardChoice,
@@ -523,10 +525,15 @@ function LoadedRecordForm({
   // Save in between would write the record again.
   const [savedAndLeaving, setSavedAndLeaving] = useState(false);
   const wizardApi = useWizardApi(rawMetadata);
+  const wizardFunctions = useFunctionRun(() => {});
   const [wizardBusy, setWizardBusy] = useState(false);
   /** The save button whose summary is open. */
   const [confirming, setConfirming] = useState<WizardButton | null>(null);
-  const [thanks, setThanks] = useState<{ text: string; id: string } | null>(null);
+  const [thanks, setThanks] = useState<{
+    text: string;
+    id: string;
+    results: NonNullable<Awaited<ReturnType<typeof wizardApi.submit>>["functionResults"]>;
+  } | null>(null);
   const [draftNote, setDraftNote] = useState("");
   /** The save waits for the scripts of the page, and then goes on with what they changed. */
   const [scriptBusy, setScriptBusy] = useState(false);
@@ -985,6 +992,18 @@ function LoadedRecordForm({
     if (!wizard || writeInFlight.current) return;
     setDraftNote("");
     setBannerMessage(null);
+    if (button.functionCall) {
+      await wizardFunctions.run(button.name, () =>
+        wizardApi.runButton(
+          wizard.id,
+          wizard.screen.id,
+          button.id,
+          editing?.id ?? null,
+          wizard.input,
+        ),
+      );
+      return;
+    }
     if (!button.save) {
       if (!button.link || !runClientValidation(wizard.walked)) return;
       setErrors({});
@@ -1015,16 +1034,17 @@ function LoadedRecordForm({
         subformField && way.has(subformField.apiName)
           ? { ...payload, ...pickLineItemExtras(values), ...headerPayload(values) }
           : payload;
-      const id = await wizardApi.submit(
+      const { id, functionResults = [] } = await wizardApi.submit(
         wizard.id,
         { token: wizard.token, button: button.id, record: editing?.id ?? null },
         input,
       );
       done = true;
       setSavedAndLeaving(true);
-      if (button.message.trim())
+      if (button.message.trim() || functionResults.length)
         setThanks({
           id,
+          results: functionResults,
           text: mergedMessage(button.message, (name) => {
             const field = byName.get(name);
             const shown =
@@ -1819,6 +1839,18 @@ function LoadedRecordForm({
                 form={wizard}
                 isWide={isWide}
                 row={wizardRow}
+                element={(item) =>
+                  orgSlug && (
+                    <WizardElement
+                      orgSlug={orgSlug}
+                      item={item}
+                      form={wizard}
+                      metadata={rawMetadata}
+                      recordId={editing?.id ?? null}
+                      language={language}
+                    />
+                  )
+                }
               />
             )}
             <WizardFooter
@@ -1969,6 +2001,7 @@ function LoadedRecordForm({
         }}
       />
       {buttonWindow}
+      {wizardFunctions.dialog}
       {thanks ? (
         <WizardMessage
           text={thanks.text}
@@ -1976,7 +2009,12 @@ function LoadedRecordForm({
             setThanks(null);
             leaveTo(config.paths.detail(thanks.id));
           }}
-        />
+        >
+          {thanks.results.map((answer, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: answers follow the order of the saved actions
+            <FunctionAnswer key={index} answer={answer} />
+          ))}
+        </WizardMessage>
       ) : null}
       {seriesQuestion ? (
         <SeriesScopeDialog

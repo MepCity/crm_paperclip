@@ -79,6 +79,11 @@ export function wizardProblems(
     ...screen.buttons.map(({ id }) => id),
     ...screen.rules.map(({ id }) => id),
   ]);
+  if (
+    screens.flatMap(screenItems).filter(({ kind }) => kind === "query").length >
+    WIZARD_LIMITS.queries
+  )
+    add("screens", "wizard_queries_limit");
   if (repeated(everyId)) add("screens", "invalid");
   if (!path.length) add("home", "home");
 
@@ -115,10 +120,21 @@ export function wizardProblems(
     if (!items.length) add(at, "no_items");
     if (items.filter(({ kind }) => kind === "text").length > WIZARD_LIMITS.texts)
       add(at, "texts_limit");
+    for (const kind of ["widget", "query"] as const)
+      if (items.filter((item) => item.kind === kind).length > 1) add(at, `${kind}_limit`);
+    const available = wayFields(path.slice(0, path.indexOf(screen) + 1), form.companions);
+    const bindingAllowed = (name: string) => available.has(name) && !fields.get(name)?.masked;
     screen.sections.forEach((section, index) => {
       section.items.forEach((item, position) => {
-        if (item.kind !== "field") return;
         const place = `${at}.sections.${index}.items.${position}`;
+        if (
+          item.kind === "query" &&
+          Object.values(item.parameters).some(
+            (binding) => binding.kind === "field" && !bindingAllowed(binding.field),
+          )
+        )
+          add(place, "binding_field");
+        if (item.kind !== "field") return;
         if (!fields.has(item.field) || !placeable.has(item.field)) add(place, "field_gone");
         else if (asked.has(item.field)) add(place, "repeated");
         asked.add(item.field);
@@ -127,7 +143,10 @@ export function wizardProblems(
     let links = 0;
     screen.buttons.forEach((button, index) => {
       const place = `${at}.buttons.${index}`;
-      if (button.link && button.save) add(place, "link_and_save");
+      if (button.functionCall) {
+        if (button.link || button.save) add(place, "custom_target");
+        if (!button.functionCall.functionId) add(place, "function_required");
+      } else if (button.link && button.save) add(place, "link_and_save");
       else if (!button.link && !button.save) add(place, "no_target");
       else if (button.link) {
         links++;
@@ -135,7 +154,24 @@ export function wizardProblems(
         else if (!screens.some(({ id }) => id === button.link)) add(place, "target_gone");
         else if (button.link === screen.id) add(place, "loop");
       }
-      if (button.actions.length && !button.save) add(place, "actions_need_save");
+      const customActions = button.customActions ?? [];
+      if ((button.actions.length || customActions.length) && !button.save)
+        add(place, "actions_need_save");
+      if (button.actions.length + customActions.length > WIZARD_LIMITS.functions)
+        add(place, "limit");
+      for (const call of [
+        ...customActions,
+        ...(button.functionCall ? [button.functionCall] : []),
+      ]) {
+        if (!call.functionId) add(place, "function_required");
+        if (
+          call.functionArguments.some(
+            ({ from }) =>
+              from.kind === "field" && from.field !== "id" && !bindingAllowed(from.field),
+          )
+        )
+          add(place, "binding_field");
+      }
       button.actions.forEach((action, position) => {
         const known = (WIZARD_ACTIONS as readonly string[]).includes(action.kind);
         add(`${place}.actions.${position}`, known ? actionProblem(action, fields) : "invalid");
@@ -153,6 +189,11 @@ export function wizardProblems(
     const texts = new Set(
       screenItems(screen).flatMap((item) => (item.kind === "text" ? [item.id] : [])),
     );
+    const widgets = new Set(
+      screenItems(screen)
+        .filter(({ kind }) => kind === "widget")
+        .map(({ id }) => id),
+    );
     const mandatory = new Set(form.mandatory);
     screen.rules.forEach((rule, index) => {
       const place = `${at}.rules.${index}`;
@@ -163,12 +204,17 @@ export function wizardProblems(
         ...rule.lockFields,
         ...rule.setValues.map(({ field }) => field),
       ];
-      const targets = named.length + rule.showSections.length + rule.showTexts.length;
+      const targets =
+        named.length +
+        rule.showSections.length +
+        rule.showTexts.length +
+        (rule.showWidgets?.length ?? 0);
       if (!targets) add(place, "no_effect");
       if (
         named.some((name) => !here.has(name)) ||
         rule.showSections.some((id) => !sections.has(id)) ||
-        rule.showTexts.some((id) => !texts.has(id))
+        rule.showTexts.some((id) => !texts.has(id)) ||
+        rule.showWidgets?.some((id) => !widgets.has(id))
       )
         add(place, "not_on_screen");
       const hidable = [

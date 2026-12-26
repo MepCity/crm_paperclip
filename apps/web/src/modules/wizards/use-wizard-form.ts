@@ -31,6 +31,7 @@ export interface WizardForm {
   screen: WizardScreen;
   index: number;
   state: WizardState;
+  input: RecordInput;
   buttons: readonly { button: WizardButton; state: ButtonState }[];
   /** Every field of the wizard, for finding out what is a value of its own. */
   asked: ReadonlySet<string>;
@@ -90,6 +91,7 @@ export function useWizardForm(
   );
   const state = wizardState(path.slice(0, index + 1), typed, reader);
   const asked = wayFields(path, companions);
+  const walked = wayFields(path.slice(0, index + 1), companions);
   return {
     id: wizard.id,
     token,
@@ -97,12 +99,17 @@ export function useWizardForm(
     screen,
     index,
     state,
+    input: Object.fromEntries(
+      Object.entries(typed).filter(
+        ([name, value]) => walked.has(name) && value !== undefined && !byName.get(name)?.masked,
+      ),
+    ) as RecordInput,
     buttons: screen.buttons.map((button) => ({
       button,
       state: buttonState(button, state.values, reader),
     })),
     asked,
-    walked: wayFields(path.slice(0, index + 1), companions),
+    walked,
     companionsOf: (name) => companions[name] ?? [],
     goTo: setCurrent,
     reveal: (names) => {

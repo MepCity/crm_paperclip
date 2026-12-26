@@ -5,8 +5,10 @@ import type { RuleCriteria } from "@crm/core/automation/pattern";
 import {
   BUTTON_COLORS,
   WIZARD_ACTIONS,
+  WIZARD_LIMITS,
   type WizardButton,
   type WizardScreen,
+  wizardFunctionSchema,
 } from "@crm/core/wizards/model";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,7 @@ import {
   conditionDraft,
   newKey,
 } from "@/modules/automation-rules/draft";
+import { ButtonFunction } from "@/modules/custom-actions/button-function";
 import { NotYet, ProfileAccess } from "./controls";
 import type { WizardChoices } from "./types";
 
@@ -83,7 +86,16 @@ export function ButtonPanel({
   const [actions, setActions] = useState<ActionDraft[]>(() =>
     button.actions.map((action) => ({ key: newKey(), action: action as RuleAction })),
   );
-  const { visibility, style } = button;
+  const { visibility, style, functionCall } = button;
+  const custom = button.customActions ?? [];
+  const functionData = {
+    functions: choices.functions ?? null,
+    fields: choices.fields
+      .filter(({ apiName, masked }) => known.has(apiName) && !masked)
+      .map((field) => ({ ...field, custom: Boolean(field.custom) })),
+  };
+  const updateCustom = (customActions: WizardButton["customActions"]) =>
+    onChange({ ...button, customActions });
   const named = (color: string) => COLORS.some(([, value]) => value === color);
   return (
     <div className="space-y-5">
@@ -95,33 +107,47 @@ export function ButtonPanel({
           onChange={(event) => onChange({ ...button, name: event.target.value })}
         />
       </Labeled>
-      <Choice
-        label={t("wizards.linkScreen")}
-        value={button.link ?? ""}
-        options={[
-          { id: "", label: t("wizards.nowhere") },
-          ...screens
-            .filter(({ id }) => id !== screen.id)
-            .map(({ id, name }) => ({ id, label: name })),
-        ]}
-        onChange={(link) =>
-          onChange({ ...button, link: link || null, save: link ? false : button.save })
-        }
-      />
-      <label className="flex items-center gap-2 text-md text-text">
-        <input
-          type="checkbox"
-          checked={button.save}
-          onChange={(event) =>
-            onChange({
-              ...button,
-              save: event.target.checked,
-              link: event.target.checked ? null : button.link,
-            })
+      {functionCall ? (
+        <ButtonFunction
+          module={choices.module}
+          place="edit"
+          data={functionData}
+          call={functionCall}
+          onChange={(next) =>
+            onChange({ ...button, functionCall: wizardFunctionSchema.parse(next) })
           }
         />
-        {t("wizards.useToSave")}
-      </label>
+      ) : (
+        <>
+          <Choice
+            label={t("wizards.linkScreen")}
+            value={button.link ?? ""}
+            options={[
+              { id: "", label: t("wizards.nowhere") },
+              ...screens
+                .filter(({ id }) => id !== screen.id)
+                .map(({ id, name }) => ({ id, label: name })),
+            ]}
+            onChange={(link) =>
+              onChange({ ...button, link: link || null, save: link ? false : button.save })
+            }
+          />
+          <label className="flex items-center gap-2 text-md text-text">
+            <input
+              type="checkbox"
+              checked={button.save}
+              onChange={(event) =>
+                onChange({
+                  ...button,
+                  save: event.target.checked,
+                  link: event.target.checked ? null : button.link,
+                })
+              }
+            />
+            {t("wizards.useToSave")}
+          </label>
+        </>
+      )}
       {button.save && (
         <>
           <Choice
@@ -230,26 +256,64 @@ export function ButtonPanel({
           </Labeled>
         )}
       </section>
-      {button.save || actions.length > 0 ? (
-        <ActionList
-          label={t("wizards.afterSave")}
-          actions={actions}
-          // Only mail and webhooks are offered; those choices need nothing more.
-          choices={{ ...choices, assignmentRules: [], taskFields: [] }}
-          deleting={false}
-          only={WIZARD_ACTIONS}
-          onChange={(next) => {
-            setActions(next);
-            onChange({
-              ...button,
-              actions: next.map(({ action }) => action) as WizardButton["actions"],
-            });
-          }}
-        />
-      ) : (
-        <NotYet label={t("wizards.afterSave")} note={t("wizards.linkActionsNote")} />
+      {!functionCall &&
+        (button.save || actions.length > 0 ? (
+          <ActionList
+            label={t("wizards.afterSave")}
+            actions={actions}
+            // Only mail and webhooks are offered; those choices need nothing more.
+            choices={{ ...choices, functions: undefined, assignmentRules: [], taskFields: [] }}
+            deleting={false}
+            only={WIZARD_ACTIONS}
+            onChange={(next) => {
+              setActions(next);
+              onChange({
+                ...button,
+                actions: next.map(({ action }) => action) as WizardButton["actions"],
+              });
+            }}
+          />
+        ) : (
+          <NotYet label={t("wizards.afterSave")} note={t("wizards.linkActionsNote")} />
+        ))}
+      {button.save && (choices.functions || custom.length > 0) && (
+        <fieldset className="space-y-3">
+          <legend className="font-semibold text-md text-text">{t("wizards.customActions")}</legend>
+          {custom.map((call, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: these rows are kept in insertion order
+            <div key={index} className="space-y-2">
+              <ButtonFunction
+                module={choices.module}
+                place="edit"
+                data={functionData}
+                call={call}
+                onChange={(next) =>
+                  updateCustom(custom.with(index, wizardFunctionSchema.parse(next)))
+                }
+              />
+              {choices.functions && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => updateCustom(custom.toSpliced(index, 1))}
+                >
+                  {t("wizards.removeAction")}
+                </Button>
+              )}
+            </div>
+          ))}
+          {Boolean(choices.functions?.length) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              isDisabled={custom.length + actions.length >= WIZARD_LIMITS.functions}
+              onPress={() => updateCustom([...custom, { functionId: null, functionArguments: [] }])}
+            >
+              {t("wizards.addCustomAction")}
+            </Button>
+          )}
+        </fieldset>
       )}
-      <NotYet label={t("wizards.customActions")} note={t("wizards.customActionsNote")} />
       <Button variant="danger" size="sm" onPress={onRemove}>
         {t("wizards.removeButton")}
       </Button>

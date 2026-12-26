@@ -4,6 +4,8 @@ import { isAttachmentParent } from "../attachments/modules";
 import type { ActionItem, RuleAction } from "../automation/model";
 import { criteriaTree } from "../automation/model";
 import { finish, parse } from "../automation/validate";
+
+import { widgetPlacementKey } from "../client-code/widget-places";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import type { FieldDefinition } from "../records/contract";
@@ -399,7 +401,36 @@ export class BlueprintSetup {
     const draft = parseDefinition(input.definition);
     return this.change(ctx, id, revision, (blueprint, store) => {
       this.assertName(store, blueprint.module, head.name, id);
+      this.checkWidgets(ctx, store, draft);
       return { ...head, draft };
+    });
+  }
+
+  private checkWidgets(
+    ctx: OrgContext,
+    store: FixtureStore,
+    definition: BlueprintDefinition,
+  ): void {
+    const placed = definition.transitions.flatMap(({ during }, index) =>
+      during.flatMap((item) => (item.kind === "widget" ? [{ id: item.widget, index }] : [])),
+    );
+    if (!placed.length) return;
+    store.alsoInCommit(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+        widgetPlacementKey(ctx.orgId),
+      ]);
+      const { rows } = await tx.query<{ id: string }>(
+        "SELECT id FROM widgets WHERE organization_id = $1 AND type = 'blueprint' AND active",
+        [ctx.orgId],
+      );
+      const active = new Set(rows.map(({ id }) => id));
+      finish(
+        Object.fromEntries(
+          placed
+            .filter(({ id }) => !active.has(id))
+            .map(({ index }) => [`transitions.${index}.during`, ["widget_missing"]]),
+        ),
+      );
     });
   }
 
@@ -494,6 +525,7 @@ export class BlueprintSetup {
     await this.assertKiosks(ctx, module, definition);
     let released = 0;
     const blueprint = await this.change(ctx, id, revision, (current) => {
+      this.checkWidgets(ctx, store, definition);
       this.assertName(store, module, head.name, id);
       const published = {
         ...definition,
@@ -583,6 +615,8 @@ export class BlueprintSetup {
         version: 0,
         publishedAt: at,
       };
+      const draft = source.draft ?? published;
+      this.checkWidgets(ctx, store, draft);
       const { excluded: _excluded, ...rest } = source;
       const copy: StoredBlueprint = {
         ...rest,
@@ -590,7 +624,7 @@ export class BlueprintSetup {
         name,
         enabled: false,
         position: Math.max(0, ...siblings.map(({ position }) => position)) + 1,
-        draft: source.draft ?? published,
+        draft,
         published: null,
         revision: 1,
         createdBy: ctx.userId,

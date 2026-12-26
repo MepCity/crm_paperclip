@@ -18,7 +18,7 @@ export const fetchRecordComponents = async (orgSlug: string, module: string) =>
 
 /** The place or the button somebody opened, and the record it stands on. */
 export type Opening =
-  | { from: Extract<OpenedFrom, { kind: "place" }>; recordId?: string }
+  | { from: Extract<OpenedFrom, { kind: "place" | "web_tab" }>; recordId?: string }
   | { from: Extract<OpenedFrom, { kind: "button" }>; press: ButtonPress };
 
 export const openComponent = async (orgSlug: string, opening: Opening) =>

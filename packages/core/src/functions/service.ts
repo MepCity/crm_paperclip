@@ -226,7 +226,9 @@ export class Functions {
             OR EXISTS (SELECT 1 FROM custom_buttons b
               WHERE b.organization_id = f.organization_id AND b.function_id = f.id)
             OR EXISTS (SELECT 1 FROM kiosks k WHERE k.organization_id = f.organization_id
-              AND ${kioskNamesFunction(sql`f.id`)}) AS used
+              AND ${kioskNamesFunction(sql`f.id`)})
+            OR EXISTS (SELECT 1 FROM wizards w
+              WHERE w.organization_id = f.organization_id AND ${wizardNamesFunction(sql`f.id`)}) AS used
           FROM functions f LEFT JOIN LATERAL (
             SELECT created_at, status FROM function_runs
             WHERE organization_id = f.organization_id AND function_id = f.id
@@ -426,6 +428,8 @@ export class Functions {
           WHERE organization_id = ${orgId} AND ${namesFunction(sql`${id}::uuid`)}
         UNION ALL SELECT 'button', id, name, module FROM custom_buttons
           WHERE organization_id = ${orgId} AND function_id = ${id}
+        UNION ALL SELECT 'button', id, name, module FROM wizards
+          WHERE organization_id = ${orgId} AND ${wizardNamesFunction(sql`${id}::uuid`)}
         UNION ALL SELECT 'action', id, name, NULL FROM automation_actions
           WHERE organization_id = ${orgId} AND config->>'functionId' = ${id}
         UNION ALL SELECT 'circuit', id, name, NULL FROM circuits
@@ -1153,3 +1157,7 @@ export const stale = () =>
   new ConflictError(
     errorText("functionChanged", "Somebody else changed this in the meantime. Reload the page."),
   );
+
+/** Both the standalone button and the work it can do after a save reference button functions. */
+const wizardNamesFunction = (id: SQL) => sql`jsonb_path_exists(definition,
+  '$.screens[*].buttons[*].**.functionId ? (@ == $id)', jsonb_build_object('id', ${id}::text))`;

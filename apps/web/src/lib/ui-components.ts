@@ -21,4 +21,5 @@ export const getUiComponents = (): UiComponents =>
     values: (ctx, module, target, used) => actionSource.values(ctx, module, target, used),
     buttonComponent: (ctx, module, id) => customButtons().componentOf(ctx, module, id),
     storedQuery: queryForCode,
+    webTab: (ctx, id) => getWebTabs().open(ctx, id),
   }));

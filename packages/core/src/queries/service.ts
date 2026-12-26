@@ -67,6 +67,19 @@ export async function queryForCode(ctx: OrgContext, apiName: string): Promise<st
   return String(row.body);
 }
 
+/** The caller has already checked the saved placement that names this query. */
+export async function queryTextById(ctx: OrgContext, id: string): Promise<string> {
+  if (!isUuid(id)) throw notFound();
+  const [row] = await withOrg(ctx, async (tx) =>
+    rowsOf(
+      await tx.execute(sql`SELECT body FROM queries
+      WHERE organization_id = ${ctx.orgId} AND id = ${id}`),
+    ),
+  );
+  if (!row) throw notFound();
+  return String(row.body);
+}
+
 /** The text was checked against the modules by the caller, who has the record service. */
 export async function createQuery(ctx: OrgContext, raw: unknown): Promise<StoredQuery> {
   const input = parseInput(queryInputSchema, raw);

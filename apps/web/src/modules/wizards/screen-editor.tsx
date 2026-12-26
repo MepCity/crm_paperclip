@@ -3,8 +3,10 @@
 import type { FieldDefinition } from "@crm/core/records";
 import {
   newButton,
+  newId,
   newSection,
   screenFields,
+  screenItems,
   WIZARD_LIMITS,
   type WizardDefinition,
   type WizardItem,
@@ -31,6 +33,7 @@ import {
   textItem,
   withButton,
 } from "./draft";
+import { WizardElementEditor } from "./element-editor";
 import { RulesEditor } from "./rules-editor";
 import type { WizardChoices } from "./types";
 
@@ -78,7 +81,26 @@ export function ScreenEditor({
     return field ? fieldLabel(field) : name;
   };
   const itemName = (item: WizardItem) =>
-    item.kind === "field" ? nameOf(item.field) : item.text.slice(0, 40);
+    item.kind === "field"
+      ? nameOf(item.field)
+      : item.kind === "text"
+        ? item.text.slice(0, 40)
+        : t(`wizards.${item.kind}`);
+  const items = screenItems(screen);
+  const queryCount = definition.screens
+    .flatMap((other) => screenItems(other.id === screen.id ? screen : other))
+    .filter(({ kind }) => kind === "query").length;
+  const bindingFields = choices.fields.filter(
+    ({ apiName, masked }) => !masked && known.has(apiName),
+  );
+  const replaceElement = (next: WizardItem) =>
+    onChange({
+      ...screen,
+      sections: sections.map((one) => ({
+        ...one,
+        items: one.items.map((item) => (item.id === next.id ? next : item)),
+      })),
+    });
 
   const wanted = search.trim().toLocaleLowerCase("tr");
   const free = choices.form.sections
@@ -234,6 +256,26 @@ export function ScreenEditor({
               <Button
                 variant="secondary"
                 className="w-full"
+                isDisabled={!choices.widgets?.length || items.some(({ kind }) => kind === "widget")}
+                onPress={() => add({ kind: "widget", id: newId(), widgetId: "" })}
+              >
+                {t("wizards.widget")}
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full"
+                isDisabled={
+                  !choices.queries?.length ||
+                  queryCount >= WIZARD_LIMITS.queries ||
+                  items.some(({ kind }) => kind === "query")
+                }
+                onPress={() => add({ kind: "query", id: newId(), queryId: "", parameters: {} })}
+              >
+                {t("wizards.query")}
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full"
                 isDisabled={sections.length >= WIZARD_LIMITS.sections}
                 onPress={() => {
                   const next = newSection(
@@ -245,8 +287,6 @@ export function ScreenEditor({
               >
                 {t("wizards.addSection")}
               </Button>
-              <NotYet label={t("wizards.widget")} note={t("wizards.laterNote")} />
-              <NotYet label={t("wizards.query")} note={t("wizards.laterNote")} />
             </TabPanel>
           </Tabs>
         </aside>
@@ -323,7 +363,7 @@ export function ScreenEditor({
                       data-item={item.id}
                       draggable={item.kind === "field"}
                       className={`flex items-center rounded-md border bg-surface py-1.5 pr-1 pl-3 ${
-                        item.kind === "text" ? "sm:col-span-full" : "cursor-grab"
+                        item.kind !== "field" ? "sm:col-span-full" : "cursor-grab"
                       } ${gone ? "border-danger" : over === item.id ? "border-primary" : "border-border"}`}
                       onDragStart={(event) => event.dataTransfer.setData(ITEM_MIME, item.id)}
                       {...droppable(item.id, { section: index, index: position })}
@@ -350,7 +390,7 @@ export function ScreenEditor({
                               })
                             }
                           />
-                        ) : (
+                        ) : item.kind === "field" ? (
                           <span className="block truncate text-md text-text" title={name}>
                             {name}
                             {mandatory.has(item.field) && <span className="text-danger"> *</span>}
@@ -360,6 +400,16 @@ export function ScreenEditor({
                               </span>
                             )}
                           </span>
+                        ) : (
+                          <WizardElementEditor
+                            item={item}
+                            choices={choices}
+                            fields={bindingFields.map((field) => ({
+                              id: field.apiName,
+                              label: fieldLabel(field),
+                            }))}
+                            onChange={replaceElement}
+                          />
                         )}
                       </div>
                       {([-1, 1] as const).map((step) => (
@@ -429,12 +479,17 @@ export function ScreenEditor({
             <Button
               variant="secondary"
               size="sm"
-              isDisabled
-              aria-description={t("wizards.customButtonNote")}
+              isDisabled={!choices.functions?.length || buttons.length >= WIZARD_LIMITS.buttons}
+              onPress={() => {
+                const next = newButton(t("wizards.customButton"), {
+                  functionCall: { functionId: null, functionArguments: [] },
+                });
+                onChange({ ...screen, buttons: [...buttons, next] });
+                setButtonId(next.id);
+              }}
             >
               + {t("wizards.customButton")}
             </Button>
-            <p className="basis-full text-sm text-text-muted">{t("wizards.customButtonNote")}</p>
           </fieldset>
         </div>
         <aside

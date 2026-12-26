@@ -75,6 +75,8 @@
     "repeated": "alan iki kez isteniyor",
     "assignment_rule": "var olan bir atama kuralı seçin",
     "attachment": "bu modül ek kabul etmez",
+    "widget_limit": "Bir geçişe yalnızca bir pencere öğesi eklenebilir.",
+    "widget_missing": "Etkin bir şema pencere öğesi seçin.",
     "kiosk": "açık olan ve modüle uyan bir kiosk seçin"
   },
   "copy": "Kopyala",
@@ -131,6 +133,7 @@
     "note": "Not",
     "attachment": "Dosya eki",
     "checklist": "Kontrol listesi",
+    "widget": "Pencere öğesi",
     "kiosk": "Kiosk adımı"
   },
   "itemNumber": "{count}. öğe",

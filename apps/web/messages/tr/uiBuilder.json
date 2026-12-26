@@ -13,6 +13,7 @@
   "nowhere": "Henüz hiçbir yerde değil",
   "formerMember": "Eski üye",
   "use": {
+    "web_tab": "Web sekmesi: {name}",
     "record": "Kayıt sayfası: {name}",
     "tab": "Menü: {name}",
     "button": "Düğme: {name}"

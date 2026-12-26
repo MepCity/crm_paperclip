@@ -1,7 +1,9 @@
 "use client";
 
+import type { ComponentVariable } from "@crm/core/ui-components/model";
 import {
   filledAddress,
+  fixedComponentArguments,
   WEB_TAB_FOLDERS,
   WEB_TAB_LIMITS,
   WEB_TAB_VALUES,
@@ -15,7 +17,7 @@ import {
 } from "@crm/core/web-tabs/model";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -25,6 +27,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { newKey } from "@/modules/automation-rules/draft";
+import { ArgumentsEditor } from "@/modules/ui-builder/arguments-editor";
 import { saveWebTab } from "./actions";
 import { folderKey, type Named } from "./web-tab-list";
 
@@ -59,6 +62,7 @@ export function WebTabEditor({
   profiles,
   values,
   widgets,
+  components = [],
 }: {
   orgSlug: string;
   tab?: WebTab;
@@ -68,13 +72,18 @@ export function WebTabEditor({
   values: WebTabValues;
   /** Widgets made for a web tab. */
   widgets: readonly Named[];
+  components?: readonly (Named & { variables: readonly ComponentVariable[] })[];
 }) {
   const t = useUiTranslations();
   const router = useRouter();
-  const noteId = useId();
   const [name, setName] = useState(tab?.name ?? "");
   const [url, setUrl] = useState(tab?.url ?? "");
-  const [source, setSource] = useState<"link" | "widget">(tab?.widgetId ? "widget" : "link");
+  const [source, setSource] = useState<"link" | "widget" | "component">(
+    tab?.componentId ? "component" : tab?.widgetId ? "widget" : "link",
+  );
+  const [componentId, setComponentId] = useState(tab?.componentId ?? "");
+  const [componentArguments, setComponentArguments] = useState(tab?.componentArguments ?? {});
+  const component = components.find(({ id }) => id === componentId);
   const [widgetId, setWidgetId] = useState(tab?.widgetId ?? "");
   const [adding, setAdding] = useState(Boolean(tab?.parameters.length));
   const [rows, setRows] = useState<readonly ParameterRow[]>(() =>
@@ -84,7 +93,18 @@ export function WebTabEditor({
   const [folder, setFolder] = useState(tab?.folder ?? "root");
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<readonly string[]>([]);
-  const [changed] = useChanged([name, source, widgetId, url, adding, rows, profileIds, folder]);
+  const [changed] = useChanged([
+    name,
+    source,
+    widgetId,
+    componentId,
+    componentArguments,
+    url,
+    adding,
+    rows,
+    profileIds,
+    folder,
+  ]);
   const unsaved = useUnsavedChanges(changed);
   const list = `/crm/${orgSlug}/settings/web-tabs`;
 
@@ -96,6 +116,10 @@ export function WebTabEditor({
     const found: string[] = [];
     if (!name.trim() || name.trim().length > WEB_TAB_LIMITS.name)
       found.push(t("webTabs.problem.name", { max: WEB_TAB_LIMITS.name }));
+    if (source === "component") {
+      if (!component) found.push(t("webTabs.componentUnavailable"));
+      return found;
+    }
     if (source === "widget") return found;
     if (!webAddress(url.trim())) found.push(t("webTabs.problem.url"));
     if (!adding) return found;
@@ -116,6 +140,14 @@ export function WebTabEditor({
       name: name.trim(),
       url: source === "link" ? url.trim() : "",
       widgetId: source === "widget" ? widgetId : null,
+      ...(source === "component" && {
+        componentId,
+        componentArguments: Object.fromEntries(
+          Object.entries(componentArguments).filter(([key]) =>
+            component?.variables.some(({ name }) => name === key),
+          ),
+        ),
+      }),
       parameters: source === "link" ? parameters : [],
       profileIds: [...profileIds],
       folder,
@@ -163,19 +195,37 @@ export function WebTabEditor({
           <select
             className={controlClass}
             value={source}
-            aria-describedby={noteId}
-            onChange={(event) => setSource(event.target.value as "link" | "widget")}
+            onChange={(event) => setSource(event.target.value as typeof source)}
           >
             <option value="link">{t("webTabs.sources.link")}</option>
             <option value="widget">{t("webTabs.sources.widget")}</option>
-            <option disabled>{t("webTabs.sources.component")}</option>
+            <option value="component">{t("webTabs.sources.component")}</option>
           </select>
         </Labeled>
-        <p id={noteId} className="text-sm text-text-muted">
-          {t("webTabs.sourceNote")}
-        </p>
       </div>
-      {source === "widget" ? (
+      {source === "component" ? (
+        <div className="space-y-3">
+          <Choice
+            label={`${t("webTabs.sources.component")} *`}
+            value={component?.id ?? ""}
+            options={[
+              { id: "", label: t("webTabs.choose") },
+              ...components.map(({ id, name }) => ({ id, label: name })),
+            ]}
+            onChange={(id) => {
+              setComponentId(id);
+              setComponentArguments({});
+            }}
+          />
+          {componentId && !component && <p role="status">{t("webTabs.componentUnavailable")}</p>}
+          <ArgumentsEditor
+            variables={component?.variables ?? []}
+            fields={[]}
+            value={componentArguments}
+            onChange={(next) => setComponentArguments(fixedComponentArguments.parse(next))}
+          />
+        </div>
+      ) : source === "widget" ? (
         <div className="space-y-1">
           <Choice
             label={`${t("webTabs.sources.widget")} *`}
@@ -312,7 +362,11 @@ export function WebTabEditor({
       />
       <div className="flex gap-2">
         <Button
-          isDisabled={busy || !name.trim() || !(source === "widget" ? widgetId : url.trim())}
+          isDisabled={
+            busy ||
+            !name.trim() ||
+            !(source === "component" ? component : source === "widget" ? widgetId : url.trim())
+          }
           onPress={() => void save()}
         >
           {t("common.actions.save")}

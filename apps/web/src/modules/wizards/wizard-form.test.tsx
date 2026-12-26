@@ -402,3 +402,75 @@ test("neither going back nor a draft loses a file that is still on its way", asy
   await waitFor(() => expect(requests()).toHaveLength(1));
   expect(sent()[2].body).toMatchObject({ values: { Papers: [pdf("offer")] } });
 });
+
+test("debounces a bound query, shows its result and still saves after a query error", async () => {
+  const wizard = definition(([first]) => {
+    first?.sections[0]?.items.push({
+      kind: "query",
+      id: "matching",
+      queryId: crypto.randomUUID(),
+      parameters: { company: { kind: "field", field: "Company" } },
+    });
+  });
+  apiFetch.mockImplementation(async (_org, path, request) => {
+    if (!path.endsWith("/tools")) return { data: { id: "900" } };
+    if (request.body.values.Company === "Unavailable") throw new Error("Query failed");
+    return {
+      data: {
+        columns: [{ key: "Result" }],
+        rows: request.body.values.Company === "Match" ? [["Found a lead"]] : [],
+        more: false,
+        milliseconds: 1,
+      },
+    };
+  });
+  const { visited } = await open(wizard);
+  await screen.findByText("No record matches the query.");
+  const company = screen.getByRole("textbox", { name: /^Company$/ });
+  fireEvent.change(company, { target: { value: "Mat" } });
+  fireEvent.change(company, { target: { value: "Match" } });
+  await screen.findByText("Found a lead");
+  expect(apiFetch.mock.calls.filter(([, path]) => path.endsWith("/tools"))).toHaveLength(2);
+  fireEvent.change(company, { target: { value: "Unavailable" } });
+  await screen.findByText("The query could not run.");
+  fireEvent.change(screen.getByRole("textbox", { name: "Last Name" }), {
+    target: { value: "Lead" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+  fireEvent.click(screen.getByRole("button", { name: "Store" }));
+  await waitFor(() => expect(visited).toContain("detail:900"));
+});
+
+test("runs a custom button in place and leaves hidden widgets unmounted", async () => {
+  const wizard = definition(([first]) => {
+    first?.sections[0]?.items.push({
+      kind: "widget",
+      id: "conditional",
+      widgetId: crypto.randomUUID(),
+    });
+    first?.rules.push(newRuleWithWidget());
+    first?.buttons.push(
+      newButton("Check values", {
+        functionCall: { functionId: crypto.randomUUID(), functionArguments: [] },
+      }),
+    );
+  });
+  apiFetch.mockResolvedValue({ data: { runId: "run", ok: true, result: "Checked" } });
+  await open(wizard);
+  fireEvent.click(screen.getByRole("button", { name: "Check values" }));
+  const dialog = await screen.findByRole("dialog", { name: "Check values" });
+  expect(within(dialog).getByText("Checked")).toBeTruthy();
+  expect(apiFetch).toHaveBeenCalledTimes(1);
+  expect(apiFetch.mock.calls[0]?.[2].body).toMatchObject({ kind: "button", screen: wizard.home });
+});
+
+function newRuleWithWidget() {
+  return {
+    ...newRule(),
+    criteria: {
+      rows: [{ field: "Company", comparator: "equal" as const, value: "Show" }],
+      pattern: "1",
+    },
+    showWidgets: ["conditional"],
+  };
+}
