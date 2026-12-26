@@ -30,7 +30,6 @@ import type { RecordLockingService } from "@crm/core/records/locking";
 import { mergedReferencesObserver, mergeObserver } from "@crm/core/records/merged-references";
 import { namedRecords } from "@crm/core/records/named";
 import type { RecordSharingService } from "@crm/core/records/record-shares";
-import { assertViewUnused } from "@crm/core/records/view-states";
 import {
   combineWriteObservers,
   type RecordWriteObserver,
@@ -153,7 +152,6 @@ export function getRecordService(
     access: async () => blueprint?.access ?? channelAccess(ctx, channel),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
-    assertViewUnused: (module, id) => assertViewUnused(ctx, module, id),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
     listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),

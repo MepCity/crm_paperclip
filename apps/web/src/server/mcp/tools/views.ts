@@ -1,4 +1,5 @@
 import { VIEW_ACCESS } from "@crm/core/records";
+import { assertViewUnused } from "@crm/core/records/view-states";
 import { z } from "zod";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { decodeViewInput, encodeView, invalid } from "@/lib/api/wire/codec";
@@ -67,6 +68,8 @@ export const viewTools = [
     module: ({ module }) => module,
     async run({ ctx, records }, { module, id }) {
       await requireActionPermission(ctx, { tool: "manageViews" });
+      await records.getView(module, id);
+      await assertViewUnused(ctx, module, id);
       await (records.deleteView?.(module, id) ?? invalid("module"));
       return { id };
     },

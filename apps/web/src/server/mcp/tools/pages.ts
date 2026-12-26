@@ -51,6 +51,7 @@ export const webTabTools = [
     effect: changeEffect,
     input: idArgs,
     async run({ ctx }, { id }) {
+      await getWebTabs().assertUnused(ctx, id);
       await noted(ctx, "web_tabs", "deleted", await getWebTabs().remove(ctx, id));
       return { id };
     },

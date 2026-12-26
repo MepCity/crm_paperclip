@@ -445,14 +445,6 @@ export function createCustomButtonService(source: ButtonSource) {
         (!componentId || components.has(componentId)),
     );
   };
-  const keepWebTab = async (tx: Transaction, ctx: OrgContext, id: string | null) => {
-    if (!id) return;
-    const { rows } =
-      await tx.execute(sql`SELECT id FROM web_tabs WHERE organization_id = ${ctx.orgId}
-      AND id = ${id} FOR KEY SHARE`);
-    if (!rows.length)
-      throw invalid("webTabId", "buttonWebTab", "This web tab does not exist any more.");
-  };
   const placeKiosk = async (ctx: OrgContext, id: string, button: CustomButtonInput) => {
     if (button.kioskId)
       await source.kiosks.place(ctx, button.kioskId, {
@@ -482,7 +474,6 @@ export function createCustomButtonService(source: ButtonSource) {
           );
           throw new ValidationError({}, text, "limit");
         }
-        await keepWebTab(tx, ctx, button.webTabId);
         if (button.functionId) await checkFunction(tx, ctx, source, module, button, null);
         const { rows } = await tx.execute(sql`
           INSERT INTO custom_buttons (organization_id, module, name, description, action, url,
@@ -518,7 +509,6 @@ export function createCustomButtonService(source: ButtonSource) {
         await checkProfiles(tx, ctx.orgId, button.profileIds);
         const before = (await read(tx, ctx.orgId, module)).find((row) => row.id === buttonId);
         if (!before) throw missing();
-        await keepWebTab(tx, ctx, button.webTabId);
         if (button.functionId) await checkFunction(tx, ctx, source, module, button, before);
         const { rowCount } = await tx.execute(sql`
           UPDATE custom_buttons SET name = ${button.name}, description = ${button.description},
