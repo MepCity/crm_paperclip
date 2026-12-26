@@ -9,6 +9,7 @@ import {
 import { getLayoutById, getLayouts, getModuleByApiName, updateLayout } from "../tools/layouts";
 import { createModules, updateModules } from "../tools/module-writes";
 import { getFields, getModules } from "../tools/modules";
+import { getProfiles } from "../tools/organization";
 
 import { getCustomViews } from "../tools/records";
 import { viewTools } from "../tools/views";
@@ -19,6 +20,7 @@ export const customization: ServerTools = {
   tools: [
     getModules,
     getModuleByApiName,
+    getProfiles,
     createModules,
     updateModules,
     getFields,

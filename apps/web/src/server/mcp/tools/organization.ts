@@ -1,5 +1,7 @@
+import { audienceChoices } from "@crm/core/audience";
 import { foldCase } from "@crm/core/text";
 import { z } from "zod";
+import { requireActionPermission } from "@/lib/access/action-guard";
 import { operations } from "@/lib/api/wire/operations";
 import { defineTool, fittingRows } from "../tool";
 import { pageInput } from "./records";
@@ -43,6 +45,35 @@ export const getUsers = defineTool({
     };
   },
 });
+
+export const getProfiles = defineTool({
+  name: "getProfiles",
+  title: "List profiles",
+  description:
+    "The profiles of the organization with the ids that modules, buttons, links, pages and wizards ask for.",
+  access: "read",
+  input: z.strictObject({}),
+  async run({ ctx }) {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    return { profiles: named((await audienceChoices(ctx)).profile) };
+  },
+});
+
+export const getRoles = defineTool({
+  name: "getRoles",
+  title: "List roles",
+  description:
+    "The roles of the organization with the ids that views and pages can be shared with.",
+  access: "read",
+  input: z.strictObject({}),
+  async run({ ctx }) {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    return { roles: named((await audienceChoices(ctx)).role) };
+  },
+});
+
+const named = (choices: readonly { id: string; name: string }[]) =>
+  choices.map(({ id, name }) => ({ id, name }));
 
 export const getOrganization = defineTool({
   name: "getOrganization",

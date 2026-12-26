@@ -44,6 +44,14 @@ describe("the MCP registry", () => {
     expect(input.safeParse({ unexpected: true }).success).toBe(false);
   });
 
+  it.each(["en", "tr"] as const)("describes every tool completely in %s", (language) => {
+    for (const tool of registry) {
+      const { title, description } = toolWords(tool, language);
+      expect(title, tool.name).toBeTruthy();
+      expect(description, tool.name).not.toMatch(/Something went wrong|Bir sorun oluştu/);
+    }
+  });
+
   it("marks deletes as destructive", () => {
     for (const tool of registry.filter(({ name }) => name.startsWith("delete"))) {
       expect(tool.access, tool.name).toBe("execute");

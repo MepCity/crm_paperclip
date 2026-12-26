@@ -17,7 +17,7 @@ import { getLayoutById, getLayouts, getModuleByApiName, updateLayout } from "./t
 import { createModules, updateModules } from "./tools/module-writes";
 import { getFields, getModules } from "./tools/modules";
 import { createNotes, getNotes } from "./tools/notes";
-import { getOrganization, getUsers } from "./tools/organization";
+import { getOrganization, getProfiles, getRoles, getUsers } from "./tools/organization";
 import { homePageTools, webTabTools } from "./tools/pages";
 import { executeCOQLQuery } from "./tools/query";
 import {
@@ -127,5 +127,8 @@ export const TOOL_GROUPS: readonly { key: string; tools: readonly McpTool[] }[] 
       createWebhooks,
     ],
   },
-  { key: "organization", tools: [getUsers, getOrganization, getDataSharing, getSharingRules] },
+  {
+    key: "organization",
+    tools: [getUsers, getProfiles, getRoles, getOrganization, getDataSharing, getSharingRules],
+  },
 ];

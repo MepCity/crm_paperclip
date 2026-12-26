@@ -151,6 +151,8 @@
     "getRelatedRecordsCount": "Bir kayda bağlı kayıtları listelerine göre sayar",
     "getRelatedRecords": "Bir kayda bağlı kayıtları listeler",
     "getCustomViews": "Bir modülün özel görünümlerini listeler",
+    "getProfiles": "Profilleri, diğer araçların istediği kimliklerle listeler",
+    "getRoles": "Rolleri, diğer araçların istediği kimliklerle listeler",
     "getUsers": "Kayıt sahibi olarak seçebileceğiniz kişileri listeler",
     "getOrganization": "Kuruluşun para birimini ve saat dilimini söyler",
     "createRecords": "Bir modülde kayıtlar oluşturur",
@@ -559,5 +561,5 @@
       "description": "En fazla 100 alanı tek işlemde ekler. Her alan için tek alanla aynı anahtarları kullanın. Seçim listelerinde options veya global_picklist, aramalarda lookup_module gerekir. Örnek: {example}"
     }
   },
-  "functionHelp": "Adlandırılmış argümanlar, context ve log ile eşzamansız JavaScript gövdesi. await ile çağırın: {calls}. Sınırlar: {codeBytes} bayt kod, {argumentsCount} argüman/{argumentBytes} bayt, {computeMs} ms hesaplama/{totalMs} ms toplam, {memoryBytes} bayt bellek/{stackBytes} bayt yığın, {callCount} çağrı/{writes} yazma, arama sayfası başına {perPage} satır, istek/yanıt için {requestBytes}/{answerBytes} bayt, {resultBytes} bayt sonuç ve {logLines} günlük satırı/{logBytes} bayt."
+  "functionHelp": "Adlandırılmış argümanlar, context ve log ile eşzamansız JavaScript gövdesi. Kullanılabilenler: {calls}. Sınırlar: {codeBytes} bayt kod, {argumentsCount} argüman/{argumentBytes} bayt, {computeMs} ms hesaplama/{totalMs} ms toplam, {memoryBytes} bayt bellek/{stackBytes} bayt yığın, {callCount} çağrı, sayfa başına {maxPerPage} satır, iç içe {callDepth} işlev; zamanlanmış işlevlerde {scheduleSeconds} sn ve {scheduleCalls} çağrı, istek/yanıt için {requestBytes}/{answerBytes} bayt, {resultBytes} bayt sonuç ve {logLines} günlük satırı/{logBytes} bayt."
 }

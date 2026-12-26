@@ -151,6 +151,8 @@
     "getRelatedRecordsCount": "Counts what belongs to a record, list by list",
     "getRelatedRecords": "Lists the records that belong to a record",
     "getCustomViews": "Lists the custom views of a module",
+    "getProfiles": "Lists the profiles with the ids other tools ask for",
+    "getRoles": "Lists the roles with the ids other tools ask for",
     "getUsers": "Lists the people you can choose as the owner of a record",
     "getOrganization": "Tells the currency and the time zone of the organization",
     "createRecords": "Creates records in a module",
@@ -559,5 +561,5 @@
       "description": "Adds up to 100 fields atomically. Each uses the single-field keys. Pick lists need options or global_picklist; lookups need lookup_module. Example: {example}"
     }
   },
-  "functionHelp": "Async JavaScript body with named arguments, context and log. Await {calls}. Limits: {codeBytes} code bytes, {argumentsCount} arguments/{argumentBytes} bytes, {computeMs} ms compute/{totalMs} ms total, {memoryBytes} memory bytes/{stackBytes} stack bytes, {callCount} calls/{writes} writes, {perPage} search rows per page, {requestBytes}/{answerBytes} request/answer bytes, {resultBytes} result bytes and {logLines} log lines/{logBytes} bytes."
+  "functionHelp": "Async JavaScript body with named arguments, context and log. Use {calls}. Limits: {codeBytes} code bytes, {argumentsCount} arguments/{argumentBytes} bytes, {computeMs} ms compute/{totalMs} ms total, {memoryBytes} memory bytes/{stackBytes} stack bytes, {callCount} calls, {maxPerPage} rows per page, {callDepth} nested functions; schedules get {scheduleSeconds} s and {scheduleCalls} calls, {requestBytes}/{answerBytes} request/answer bytes, {resultBytes} result bytes and {logLines} log lines/{logBytes} bytes."
 }

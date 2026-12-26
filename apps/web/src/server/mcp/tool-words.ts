@@ -1,4 +1,4 @@
-import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
+import { FUNCTION_LIMITS, SCHEDULE_FUNCTION_LIMITS } from "@crm/core/functions/limits";
 import { MAX_ARGUMENTS } from "@crm/core/functions/model";
 import { english, type MessageValues, translator } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
@@ -98,6 +98,9 @@ const functionCalls = [
   "search(module,query)",
   "create(module,fields)",
   "update(module,id,fields)",
+  "related(module,id,relatedModule,options)",
+  "users()",
+  "call(apiName,arguments)",
   "getVariable(name)",
   "setVariable(name,value)",
   "query(name,params)",
@@ -122,6 +125,8 @@ export function builderWords(name: BuilderName, language: UiLanguage = "en") {
           limits: t("mcp.functionHelp", {
             ...FUNCTION_LIMITS,
             callCount: FUNCTION_LIMITS.calls,
+            scheduleSeconds: SCHEDULE_FUNCTION_LIMITS.totalMs / 1000,
+            scheduleCalls: SCHEDULE_FUNCTION_LIMITS.calls,
             calls: functionCalls,
             argumentsCount: MAX_ARGUMENTS,
           }),
