@@ -3,6 +3,7 @@ import type { OrgContext } from "@crm/core";
 import { cloneProfile, listProfiles, putFieldPermissions } from "@crm/core/access";
 import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { ValidationError } from "@crm/core/errors";
+import { createQuery } from "@crm/core/queries";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import {
   newButton,
@@ -16,9 +17,11 @@ import {
 } from "@crm/core/wizards";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getAutomationRules } from "@/lib/automation";
+import { answerCall, getWidgets } from "@/lib/client-code";
+import { getFunctions } from "@/lib/functions";
 import { getRecordService } from "@/lib/records";
 import { loadWizardUse } from "./wizard-use";
-import { getWizards, saveWizardDraft, submitWizard } from "./wizards";
+import { getWizards, runWizardTool, saveWizardDraft, submitWizard } from "./wizards";
 
 const web = {
   rows: [{ field: "Lead_Source", comparator: "equal", value: "Advertisement" }],
@@ -175,6 +178,162 @@ describe("wizards", () => {
       );
       expect(await getWizards().defaults(org.ctx)).toEqual({});
       expect((await loadWizardUse(member, "Leads", undefined, {}))?.wizard).toBeNull();
+    });
+  });
+
+  describe("embedded placements", () => {
+    it("runs only the placed query and applies field permissions to its answer and bindings", async () => {
+      const query = await createQuery(org.ctx, {
+        name: "Email search",
+        apiName: "Email_search",
+        text: "SELECT Email FROM Leads WHERE Email = {{email}}",
+      });
+      const email = "match@example.test";
+      await getRecordService(member).create("Leads", { ...values, Email: email });
+      const item = {
+        id: newId(),
+        kind: "query" as const,
+        queryId: query.id,
+        parameters: { email: { kind: "field" as const, field: "Email" } },
+      };
+      const definitionWithQuery = definition(([first]) => first?.sections[0]?.items.push(item));
+      const wizard = await make({ definition: definitionWithQuery });
+      const request = {
+        kind: "element",
+        screen: wizard.definition.home,
+        item: item.id,
+        record: null,
+        values: { Email: email },
+      };
+      await expect(runWizardTool(member, wizard.id, request)).resolves.toMatchObject({
+        rows: [[email]],
+      });
+      await expect(
+        runWizardTool(member, wizard.id, { ...request, item: query.id }),
+      ).rejects.toMatchObject({ code: "not_found" });
+      await expect(
+        runWizardTool(limited, wizard.id, { ...request, values: {} }),
+      ).rejects.toMatchObject({ code: "not_found" });
+
+      const unrestrictedInput = definition(([first]) =>
+        first?.sections[0]?.items.push({
+          ...item,
+          parameters: { email: { kind: "text", text: email } },
+        }),
+      );
+      const other = await make({ definition: unrestrictedInput });
+      await expect(
+        runWizardTool(limited, other.id, {
+          ...request,
+          screen: other.definition.home,
+          values: {},
+        }),
+      ).rejects.toMatchObject({ code: "validation", messageKey: "queryField" });
+    });
+
+    it("runs the selected function after the record is stored, once for the same save", async () => {
+      const functions = getFunctions();
+      const made = await functions.create(org.ctx, {
+        name: "Read saved company",
+        apiName: "Read_saved_company",
+        description: "",
+        category: "button",
+      });
+      await functions.save(
+        org.ctx,
+        made.id,
+        {
+          arguments: [{ name: "lead", type: "record", value: null }],
+          code: 'return crm.get("Leads", lead.id).Company;',
+        },
+        made.revision,
+      );
+      const wizard = await make({
+        definition: definition(([, last]) => {
+          const button = last?.buttons[0];
+          if (button)
+            button.customActions = [
+              {
+                functionId: made.id,
+                functionArguments: [{ name: "lead", from: { kind: "record" } }],
+              },
+            ];
+        }),
+      });
+      const token = randomUUID();
+      const saved = await send(member, wizard, { Company: "Saved company" }, { token });
+      expect(saved.functionResults).toMatchObject([{ ok: true, result: "Saved company" }]);
+      expect(await send(member, wizard, {}, { token })).toEqual({ id: saved.id });
+    });
+
+    it("shares only readable screen values with the frame and protects the widget while used", async () => {
+      const settings = {
+        name: "Lead preview",
+        type: "wizard",
+        description: "",
+        module: null,
+        hosting: "external",
+        page: "https://widget.example.test/",
+        hosts: [],
+      };
+      const widget = await getWidgets().create(org.ctx, settings);
+      const item = { id: newId(), kind: "widget" as const, widgetId: widget.id };
+      const definitionWithWidget = definition(([first]) => {
+        first?.sections[0]?.items.push(item);
+        first?.rules.push(
+          rule({
+            criteria: {
+              rows: [{ field: "Last_Name", comparator: "equal", value: "Visible" }],
+              pattern: "1",
+            },
+            showWidgets: [item.id],
+          }),
+        );
+      });
+      const wizard = await make({ definition: definitionWithWidget });
+      const request = {
+        kind: "element",
+        screen: wizard.definition.home,
+        item: item.id,
+        record: null,
+        values: {
+          Last_Name: "Visible",
+          Email: "match@example.test",
+          Company: "On the next screen",
+        },
+      };
+      await expect(runWizardTool(member, wizard.id, request)).resolves.toEqual({
+        values: { Last_Name: "Visible", Email: "match@example.test" },
+      });
+      await expect(
+        runWizardTool(limited, wizard.id, {
+          ...request,
+          values: { Last_Name: "Visible" },
+        }),
+      ).resolves.toEqual({ values: { Last_Name: "Visible" } });
+      await expect(
+        runWizardTool(member, wizard.id, {
+          ...request,
+          values: { Last_Name: "Hidden" },
+        }),
+      ).rejects.toMatchObject({ code: "not_found" });
+
+      const record = await getRecordService(limited).create("Leads", values);
+      const response = await answerCall(limited, {
+        source: { kind: "widget", id: widget.id },
+        request: ["get", "Leads", record.id],
+      });
+      expect(response).toMatchObject({ value: { id: record.id, Company: values.Company } });
+      expect(response).not.toHaveProperty(["value", "Email"]);
+      await expect(getWidgets().list(org.ctx)).resolves.toContainEqual(
+        expect.objectContaining({ id: widget.id, usedBy: [wizard.name] }),
+      );
+      await expect(getWidgets().remove(org.ctx, widget.id)).rejects.toMatchObject({
+        code: "conflict",
+      });
+      await expect(
+        getWidgets().save(org.ctx, widget.id, { ...settings, type: "blueprint" }, widget.revision),
+      ).rejects.toMatchObject({ code: "conflict" });
     });
   });
 

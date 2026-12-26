@@ -16,7 +16,7 @@ import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Choice } from "@/modules/automation-rules/controls";
 import { Conditions } from "./button-panel";
-import { Checklist, type FieldLabel, NotYet } from "./controls";
+import { Checklist, type FieldLabel } from "./controls";
 import type { WizardChoices } from "./types";
 
 /** The conditional rules of one screen. */
@@ -41,6 +41,17 @@ export function RulesEditor({
   );
   const texts = items.flatMap((item) =>
     item.kind === "text" ? [{ id: item.id, name: item.text.slice(0, 60) }] : [],
+  );
+  const widgets = items.flatMap((item) =>
+    item.kind === "widget"
+      ? [
+          {
+            id: item.id,
+            name:
+              choices.widgets?.find(({ id }) => id === item.widgetId)?.name ?? t("wizards.widget"),
+          },
+        ]
+      : [],
   );
   const options = (list: readonly FieldDefinition[]) =>
     list.map((field) => ({ id: field.apiName, name: fieldLabel(field) }));
@@ -115,6 +126,14 @@ export function RulesEditor({
               options={texts}
               value={rule.showTexts}
               onChange={(showTexts) => update({ ...rule, showTexts })}
+            />
+          )}
+          {widgets.length > 0 && (
+            <Checklist
+              legend={t("wizards.showWidgets")}
+              options={widgets}
+              value={rule.showWidgets ?? []}
+              onChange={(showWidgets) => update({ ...rule, showWidgets })}
             />
           )}
           <Checklist
@@ -213,7 +232,6 @@ export function RulesEditor({
       >
         {t("wizards.addRule")}
       </Button>
-      <NotYet label={t("wizards.widget")} note={t("wizards.laterNote")} />
     </div>
   );
 }

@@ -127,7 +127,7 @@
   },
   "widgets": {
     "title": "Widgets",
-    "intro": "Small pages of your own inside the CRM: as a web tab, on a record page or on the home page. They ask for records with the rights of the person who looks.",
+    "intro": "Widgets can appear in web tabs, on record pages, on the home page, in wizards, and in blueprint transitions. They read records with the rights of the person who opens them.",
     "search": "Search widgets",
     "create": "Create New Widget",
     "edit": "Edit Widget",
@@ -158,7 +158,7 @@
       "wizard": "Wizard",
       "blueprint": "Blueprint"
     },
-    "typeHint": "Settings, Signals, Wizard and Blueprint widgets cannot be used yet.",
+    "disabledKinds": "Settings and Signals widgets are unavailable.",
     "internal": "In this CRM",
     "external": "On another site",
     "fileHint": "A zip archive of at most {max} MB: pages, scripts, styles, images and fonts. Links and other file types are refused.",
@@ -168,7 +168,7 @@
     "hostsHint": "One per line, for example https://api.example.com. A widget in this CRM can load from and send to these addresses only, besides its own files. This does not hold back an author who means harm: names of addresses and direct connections between browsers can still carry out what the widget reads. Install only widgets whose author you trust with the records of everybody who opens them.",
     "sdkHint": "Load this script in the page to talk to the CRM:",
     "readable": "Everybody who opens the widget can read its files. Do not put a password or key in them.",
-    "usedBy": "Shown in web tabs: {names}",
+    "usedBy": "Used in: {names}",
     "versionsOf": "Versions of {name}",
     "deleteTitle": "Delete this widget?",
     "deleteText": "\"{name}\" is deleted with its versions. This cannot be undone.",

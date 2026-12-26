@@ -36,6 +36,8 @@ function Opened({
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
   });
+  if (isAppError(error) && error.code === "not_found" && opening.from.kind === "web_tab")
+    return <Alert variant="warning">{t("webTabs.componentUnavailable")}</Alert>;
   if (error)
     return (
       <div className="flex flex-wrap items-center gap-3">
@@ -92,8 +94,18 @@ export function ComponentDialog({
 }
 
 /** A component as a page of the menu. */
-export function ComponentTab({ orgSlug, id, name }: { orgSlug: string; id: string; name: string }) {
-  const [opening] = useState<Opening>({ from: { kind: "place", id } });
+export function ComponentTab({
+  orgSlug,
+  id,
+  name,
+  from = "place",
+}: {
+  orgSlug: string;
+  id: string;
+  name: string;
+  from?: "place" | "web_tab";
+}) {
+  const [opening] = useState<Opening>({ from: { kind: from, id } });
   return (
     <ApiProvider key={orgSlug} orgSlug={orgSlug}>
       <section aria-label={name} className="space-y-4 p-6">

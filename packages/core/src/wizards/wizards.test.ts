@@ -274,3 +274,57 @@ it("finds the way to a save button, never past it or to a linking one", () => {
   expect(wayTo(definition, at(definition, 0).buttons[0]?.id ?? "")).toBeUndefined();
   expect(wayTo(definition, "gone")).toBeUndefined();
 });
+
+describe("embedded wizard tools", () => {
+  const query = () => ({ kind: "query" as const, id: newId(), queryId: newId(), parameters: {} });
+  const widget = () => ({ kind: "widget" as const, id: newId(), widgetId: newId() });
+
+  it("allows one of each element per screen and three queries across the wizard", () => {
+    const definition = testWizard();
+    for (const screen of definition.screens) screen.sections[0]?.items.push(query(), widget());
+    expect(problems(definition)).toEqual({});
+    at(definition, 0).sections[0]?.items.push(widget());
+    expect(problems(definition)).toMatchObject({ "screens.0": ["widget_limit"] });
+    at(definition, 0).sections[0]?.items.pop();
+    at(definition, 0).sections[0]?.items.push(query());
+    expect(problems(definition)).toMatchObject({
+      screens: ["wizard_queries_limit"],
+      "screens.0": ["query_limit"],
+    });
+  });
+
+  it("checks parameter scope and keeps custom functions off navigation buttons", () => {
+    const definition = testWizard();
+    at(definition, 0).sections[0]?.items.push({
+      ...query(),
+      parameters: { city: { kind: "field", field: "City" } },
+    });
+    const call = { functionId: newId(), functionArguments: [] };
+    at(definition, 0).buttons.push(newButton("Lookup", { functionCall: call }));
+    expect(Object.values(problems(definition))).toEqual([["binding_field"]]);
+    at(definition, 0).sections[0]?.items.pop();
+    const link = at(definition, 0).buttons[0];
+    if (!link) throw new Error("Missing navigation button");
+    link.functionCall = call;
+    link.customActions = [call];
+    expect(problems(definition)).toMatchObject({ "screens.0.buttons.0": ["custom_target"] });
+    delete link.functionCall;
+    expect(problems(definition)).toMatchObject({ "screens.0.buttons.0": ["actions_need_save"] });
+  });
+
+  it("keeps a widget hidden until a condition allows it", () => {
+    const screen = at(testWizard(), 0);
+    const element = widget();
+    screen.sections[0]?.items.push(element);
+    screen.rules.push(
+      rule({
+        criteria: when("Last_Name", "Match"),
+        showWidgets: [element.id],
+      }),
+    );
+    expect(
+      wizardState([screen], { Last_Name: "Other" }, reader()).hiddenWidgets.has(element.id),
+    ).toBe(true);
+    expect(wizardState([screen], { Last_Name: "Match" }, reader()).hiddenWidgets.size).toBe(0);
+  });
+});

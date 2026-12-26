@@ -102,7 +102,10 @@ export function WebTabList({
                 <Link href={`${base}/${tab.id}`}>{tab.name}</Link>
               </TableCell>
               <TableCell>
-                <span className="break-all">{tab.url || t("webTabs.sources.widget")}</span>
+                <span className="break-all">
+                  {tab.url ||
+                    t(tab.componentId ? "webTabs.sources.component" : "webTabs.sources.widget")}
+                </span>
               </TableCell>
               <TableCell>{t(folderKey(tab.folder))}</TableCell>
               <TableCell>

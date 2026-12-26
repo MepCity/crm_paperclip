@@ -145,3 +145,53 @@ describe("the frame of a widget", () => {
     expect(callAsPerson).not.toHaveBeenCalled();
   });
 });
+
+it("passes a form message only to a blueprint placement", async () => {
+  fetchWidgetFrame.mockResolvedValue({
+    name: "Form widget",
+    address: "https://widget.example.test/",
+    sandbox: "allow-scripts",
+    internal: false,
+  });
+  const channel: { port?: MessagePort } = {};
+  const ownPort = () => channel.port;
+  const post = vi.fn((_text: string, _origin: string, ports: MessagePort[]) => {
+    channel.port = ports[0];
+  });
+  const visited = vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({
+    postMessage: post,
+  } as unknown as Window);
+  const fill = vi.fn();
+  try {
+    for (const kind of ["wizard", "blueprint"] as const) {
+      channel.port = undefined;
+      const shown = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <WidgetFrame
+            orgSlug="acme"
+            widgetId="w1"
+            language="en"
+            place={{ kind }}
+            onFormValues={fill}
+          />
+        </QueryClientProvider>,
+      );
+      const frame = await screen.findByTitle("Form widget (widget)");
+      if (!channel.port) fireEvent.load(frame);
+      await act(async () => {
+        channel.port?.postMessage(JSON.stringify({ type: "form", values: { Subject: "Filled" } }));
+        channel.port?.postMessage(
+          JSON.stringify({ type: "message", text: "Received", tone: "info" }),
+        );
+      });
+      await screen.findByText("Received");
+      if (kind === "wizard") expect(fill).not.toHaveBeenCalled();
+      else expect(fill).toHaveBeenCalledWith({ Subject: "Filled" });
+      shown.unmount();
+      ownPort()?.close();
+    }
+  } finally {
+    ownPort()?.close();
+    visited.mockRestore();
+  }
+});

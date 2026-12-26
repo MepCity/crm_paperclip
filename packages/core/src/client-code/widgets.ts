@@ -26,6 +26,7 @@ import {
 import { versionRow } from "./scripts";
 import { clientCodeEnabled } from "./settings";
 import { filledText } from "./texts";
+import { lockWidgetPlaces } from "./widget-places";
 
 export interface WidgetDependencies {
   /** Throws for a module that does not exist. */
@@ -85,9 +86,7 @@ export class Widgets {
     await requireFunctionAdmin(ctx);
     try {
       return await withOrg(ctx, async (tx) => {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`widgets:${ctx.orgId}`}, 0))`,
-        );
+        await lockWidgetPlaces(tx, ctx);
         return work(tx);
       });
     } catch (error) {
@@ -98,8 +97,25 @@ export class Widgets {
   private async rows(tx: Transaction, ctx: OrgContext, where: SQL = sql``) {
     return rowsOf(
       await tx.execute(sql`SELECT w.*, v.hosting, v.page, v.hosts,
-          (SELECT jsonb_agg(t.name ORDER BY t.name_key) FROM web_tabs t
-            WHERE t.organization_id = w.organization_id AND t.widget_id = w.id) AS used_by
+          (SELECT jsonb_agg(uses.name ORDER BY uses.name) FROM (
+            SELECT t.name FROM web_tabs t
+              WHERE t.organization_id = w.organization_id AND t.widget_id = w.id
+            UNION
+            SELECT z.name FROM wizards z WHERE z.organization_id = w.organization_id
+              AND jsonb_path_exists(z.definition, '$.screens[*].sections[*].items[*] ? (@.kind == "widget" && @.widgetId == $id)',
+                jsonb_build_object('id', w.id::text))
+            UNION
+            SELECT (b.data->>'name') || ' · ' || (step.item->>'name')
+              FROM record_store_entries b
+              CROSS JOIN LATERAL jsonb_array_elements(
+                coalesce(nullif(b.data->'draft'->'transitions', 'null'::jsonb), '[]'::jsonb) ||
+                coalesce(nullif(b.data->'published'->'transitions', 'null'::jsonb), '[]'::jsonb)
+              ) AS step(item)
+              WHERE b.organization_id = w.organization_id AND b.kind = 'blueprint'
+                AND b.data->>'removed' IS DISTINCT FROM 'true'
+                AND jsonb_path_exists(step.item, '$.during[*] ? (@.kind == "widget" && @.widget == $id)',
+                  jsonb_build_object('id', w.id::text))
+          ) uses) AS used_by
         FROM widgets w
         JOIN widget_versions v ON v.organization_id = w.organization_id
           AND v.widget_id = w.id AND v.version = w.version
@@ -217,7 +233,7 @@ export class Widgets {
     return this.managed(ctx, async (tx) => {
       const current = await this.one(tx, ctx, id);
       if (current.revision !== revision) throw stale();
-      if (current.usedBy.length && input.type !== "web_tab") throw this.used(current);
+      if (current.usedBy.length && input.type !== current.type) throw this.used(current);
       let files = unpacked ?? [];
       let { page } = input;
       if (input.hosting === "internal") {
@@ -255,7 +271,7 @@ export class Widgets {
 
   private used(widget: Widget) {
     return new ConflictError(
-      filledText("widgetUsed", "These web tabs show the widget: {names}.", {
+      filledText("widgetUsed", "This widget is in use: {names}.", {
         names: widget.usedBy.join(", "),
       }),
     );

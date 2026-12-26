@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { getAccessSnapshot } from "../access";
 import { automationTx } from "../automation/database";
+import { Widgets } from "../client-code/widgets";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
@@ -196,4 +197,49 @@ it("knows members and roles of one organization only", async () => {
   await expect(take(elsewhere, id, "call")).rejects.toMatchObject({ code: "not_found" });
   await take(rep.ctx, id, "call");
   expect((await system(ctx).get("Leads", id)).fields.Lead_Status).toBe("Contacted");
+});
+
+it("keeps a transition widget in use and still validates the transition fields", async () => {
+  const { ctx } = await createTestOrganization();
+  const widgets = new Widgets({
+    module: async () => {},
+    origin: () => "https://crm.example.test",
+  });
+  const widget = await widgets.create(ctx, {
+    type: "blueprint",
+    name: "Transition summary",
+    description: "",
+    module: null,
+    hosting: "external",
+    page: "https://widget.example.test/",
+    hosts: [],
+  });
+  const during = [
+    { kind: "widget", id: "summary", widget: widget.id },
+    { kind: "field", id: "city", field: "City", required: true, validation: null },
+  ] as const;
+  const blueprint = await start(ctx, [
+    testTransition("call", [""], "Contacted", { during: [...during] }),
+  ]);
+  await expect(widgets.list(ctx)).resolves.toContainEqual(
+    expect.objectContaining({
+      id: widget.id,
+      usedBy: [`${blueprint.name} · call`],
+    }),
+  );
+  await expect(widgets.remove(ctx, widget.id)).rejects.toMatchObject({ code: "conflict" });
+  const record = await lead(ctx);
+  await expect(runner.status(ctx, "Leads", record.id)).resolves.toMatchObject({
+    transitions: [
+      {
+        form: [
+          during[0],
+          expect.objectContaining({ kind: "field", field: "City", required: true }),
+        ],
+      },
+    ],
+  });
+  await expect(take(ctx, record.id, "call")).rejects.toMatchObject({
+    fieldErrors: { City: expect.anything() },
+  });
 });

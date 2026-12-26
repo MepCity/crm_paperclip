@@ -32,6 +32,7 @@ export interface WizardState {
   hidden: ReadonlySet<string>;
   hiddenSections: ReadonlySet<string>;
   hiddenTexts: ReadonlySet<string>;
+  hiddenWidgets: ReadonlySet<string>;
   required: ReadonlySet<string>;
   locked: ReadonlySet<string>;
 }
@@ -40,7 +41,12 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 
 function met(criteria: RuleCriteria, values: RecordData["fields"], reader: WizardReader): boolean {
   // A field this person does not see, or that is gone, would match everything.
-  if (criteria.rows.some((row) => !reader.fields.has(row.field))) return false;
+  if (
+    criteria.rows.some(
+      (row) => !reader.fields.has(row.field) || reader.fields.get(row.field)?.masked,
+    )
+  )
+    return false;
   return matches(
     { id: "", fields: values },
     criteriaFromPattern(criteria),
@@ -61,6 +67,7 @@ function pass(
   const shownFields = new Map<string, boolean>();
   const shownSections = new Map<string, boolean>();
   const shownTexts = new Map<string, boolean>();
+  const shownWidgets = new Map<string, boolean>();
   const set = new Map<string, FieldValue>();
   const required = new Set<string>();
   const locked = new Set<string>();
@@ -74,6 +81,7 @@ function pass(
       show(shownFields, rule.showFields, applies);
       show(shownSections, rule.showSections, applies);
       show(shownTexts, rule.showTexts, applies);
+      show(shownWidgets, rule.showWidgets ?? [], applies);
       if (!applies) continue;
       for (const name of rule.requireFields) required.add(name);
       for (const { field, value } of rule.setValues) set.set(field, value as FieldValue);
@@ -101,7 +109,16 @@ function pass(
     set.delete(name);
     values[name] = reader.base[name] ?? null;
   }
-  return { values, set, hidden, hiddenSections, hiddenTexts: off(shownTexts), required, locked };
+  return {
+    values,
+    set,
+    hidden,
+    hiddenSections,
+    hiddenTexts: off(shownTexts),
+    hiddenWidgets: off(shownWidgets),
+    required,
+    locked,
+  };
 }
 
 /**
@@ -164,6 +181,21 @@ export function wayTo(definition: WizardDefinition, buttonId: string): WizardWay
 }
 
 /** Fields on the way, with those that are written together with them. */
+export function wizardReadableValues(
+  allowed: ReadonlySet<string>,
+  fields: readonly FieldDefinition[],
+  values: Readonly<Record<string, FieldValue>>,
+  hidden: ReadonlySet<string>,
+): Record<string, FieldValue> {
+  return Object.fromEntries(
+    fields.flatMap(({ apiName, masked }) =>
+      !masked && allowed.has(apiName) && !hidden.has(apiName) && Object.hasOwn(values, apiName)
+        ? [[apiName, values[apiName] ?? null]]
+        : [],
+    ),
+  );
+}
+
 export const wayFields = (
   screens: readonly WizardScreen[],
   companions: Readonly<Record<string, readonly string[]>>,

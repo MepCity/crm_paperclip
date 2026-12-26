@@ -49,9 +49,9 @@ const blank: WizardInput = {
   profiles: [],
   definition: { home: "", screens: [] },
 };
-const open = () => {
+const open = (available = choices) => {
   window.localStorage.setItem("crm-wizard-tour", "1");
-  render(<WizardBuilder orgSlug="acme" wizard={null} draft={blank} choices={choices} />);
+  render(<WizardBuilder orgSlug="acme" wizard={null} draft={blank} choices={available} />);
   return userEvent.setup();
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -143,6 +143,53 @@ it("limits the wizard to profiles and discards the changes of a screen", async (
   fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
   press("Save Wizard");
   await waitFor(() => expect(saveWizard).toHaveBeenCalled());
+  await waitFor(() => expect(router.replace).toHaveBeenCalled());
   expect(stored().profiles).toEqual(["standard"]);
   expect(JSON.stringify(stored().definition)).not.toContain("City");
+});
+
+it("configures a widget, a field-bound query and a custom button", async () => {
+  const widgetId = crypto.randomUUID();
+  const queryId = crypto.randomUUID();
+  const functionId = crypto.randomUUID();
+  const user = open({
+    ...choices,
+    widgets: [{ id: widgetId, name: "Overview" }],
+    queries: [{ id: queryId, name: "Matching leads", params: ["name"] }],
+    functions: [{ id: functionId, name: "Confirm", arguments: [] }],
+  });
+  press("Add Screen");
+  press("Open screen");
+  await user.click(screen.getByRole("tab", { name: "Components" }));
+  press("Widget");
+  await user.selectOptions(screen.getByLabelText("Widget"), widgetId);
+  expect(screen.getByRole("button", { name: "Widget" })).toHaveProperty("disabled", true);
+  press("Query");
+  await user.selectOptions(screen.getByLabelText("Query"), queryId);
+  await user.selectOptions(screen.getByLabelText("Parameter name"), "Last_Name");
+  press(/Custom Button/);
+  await user.selectOptions(screen.getByLabelText("Function to run *"), functionId);
+  expect(screen.queryByLabelText("Link to a screen")).toBeNull();
+  press(/Add button/);
+  fireEvent.click(screen.getByLabelText("Use this button to save the record"));
+  press("Add Custom Action");
+  await user.selectOptions(screen.getByLabelText("Function to run *"), functionId);
+  press("Done");
+  press("Save Wizard");
+  await waitFor(() => expect(saveWizard).toHaveBeenCalled());
+  expect(stored().definition.screens[0]).toMatchObject({
+    sections: [
+      {
+        items: [
+          { kind: "field" },
+          { kind: "widget", widgetId },
+          { kind: "query", queryId, parameters: { name: { kind: "field", field: "Last_Name" } } },
+        ],
+      },
+    ],
+    buttons: [
+      { functionCall: { functionId }, link: null, save: false },
+      { save: true, customActions: [{ functionId }] },
+    ],
+  });
 });

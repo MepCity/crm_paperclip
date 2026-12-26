@@ -1,4 +1,5 @@
 import { build } from "@crm/core/canvas/build";
+import { NotFoundError } from "@crm/core/errors";
 import type { QueryResult } from "@crm/core/queries";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import type { ComponentRow } from "@crm/core/ui-components";
@@ -355,4 +356,13 @@ it("starts from templates that lack nothing but choices", () => {
     for (const { code } of componentProblems(templateOf(id, [])))
       expect(["noQuery", "noModule"]).toContain(code);
   expect(componentProblems(templateOf("search", stored))).toEqual([]);
+});
+
+it("shows a clear message when the component of a web tab is unavailable", async () => {
+  vi.mocked(api.openComponent).mockRejectedValue(new NotFoundError());
+  render(<ComponentTab orgSlug="acme" id="tab1" name="Orders" from="web_tab" />);
+  expect(
+    await screen.findByText("This component is unpublished or has been deleted."),
+  ).toBeTruthy();
+  expect(api.openComponent).toHaveBeenCalledWith("acme", { from: { kind: "web_tab", id: "tab1" } });
 });

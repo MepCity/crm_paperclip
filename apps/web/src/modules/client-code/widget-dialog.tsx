@@ -20,7 +20,7 @@ import { DialogFrame, Refusal } from "@/modules/functions/shared";
 import { sendUpload } from "./upload";
 
 /** Kinds that have no place here yet. */
-const MISSING = ["settings", "signals", "wizard", "blueprint"] as const;
+const MISSING = ["settings", "signals"] as const;
 
 export function WidgetDialog({
   orgSlug,
@@ -110,6 +110,7 @@ export function WidgetDialog({
             <select
               className={controlClass}
               value={draft.type}
+              disabled={Boolean(existing?.usedBy.length)}
               onChange={(event) => {
                 const type = event.target.value as WidgetType;
                 setDraft({
@@ -152,7 +153,7 @@ export function WidgetDialog({
             onChange={(hosting) => setDraft({ ...draft, hosting, page: "" })}
           />
         </div>
-        <p className="text-sm text-text-muted">{t("clientCode.widgets.typeHint")}</p>
+        <p className="text-sm text-text-muted">{t("clientCode.widgets.disabledKinds")}</p>
         {internal && (
           <div className="space-y-1">
             <Labeled label={`${t("clientCode.widgets.file")}${needsFile ? " *" : ""}`}>

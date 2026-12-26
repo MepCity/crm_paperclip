@@ -127,7 +127,7 @@
   },
   "widgets": {
     "title": "Pencere öğeleri",
-    "intro": "CRM içinde kendi küçük sayfalarınız: web sekmesi olarak, kayıt sayfasında ya da ana sayfada. Kayıtları, bakan kişinin yetkileriyle isterler.",
+    "intro": "Pencere öğeleri web sekmelerinde, kayıt sayfalarında, ana sayfada, sihirbazlarda ve şema geçişlerinde gösterilebilir. Kayıtları, onları açan kişinin yetkileriyle okurlar.",
     "search": "Pencere öğesi ara",
     "create": "Yeni Pencere Öğesi Oluştur",
     "edit": "Pencere Öğesini Düzenle",
@@ -158,7 +158,7 @@
       "wizard": "Sihirbaz",
       "blueprint": "Şema"
     },
-    "typeHint": "Ayarlar, Sinyaller, Sihirbaz ve Şema türündeki pencere öğeleri henüz kullanılamıyor.",
+    "disabledKinds": "Ayarlar ve Sinyaller türleri henüz kullanılamıyor.",
     "internal": "Bu CRM'de",
     "external": "Başka bir sitede",
     "fileHint": "En fazla {max} MB'lık bir zip arşivi: sayfalar, komut dosyaları, stiller, görseller ve yazı tipleri. Bağlantılar ve başka dosya türleri kabul edilmez.",
@@ -168,7 +168,7 @@
     "hostsHint": "Her satıra bir tane, örneğin https://api.example.com. Bu CRM'deki bir pencere öğesi, kendi dosyaları dışında yalnızca bu adreslerden yükleyebilir ve bu adreslere gönderebilir. Bu sınır kötü niyetli bir yazarı durdurmaz: okunan bilgiler adres adlarıyla ya da tarayıcılar arası doğrudan bağlantılarla yine de dışarı taşınabilir. Yalnızca yazarına, pencere öğesini açacak herkesin kayıtlarını emanet edebileceğiniz öğeleri yükleyin.",
     "sdkHint": "CRM ile konuşmak için sayfada bu komut dosyasını yükleyin:",
     "readable": "Pencere öğesini açan herkes dosyalarını okuyabilir. İçlerine parola veya anahtar koymayın.",
-    "usedBy": "Gösterildiği web sekmeleri: {names}",
+    "usedBy": "Gösterildiği yerler: {names}",
     "versionsOf": "{name} sürümleri",
     "deleteTitle": "Pencere öğesi silinsin mi?",
     "deleteText": "\"{name}\", sürümleriyle birlikte silinir. Bu işlem geri alınamaz.",

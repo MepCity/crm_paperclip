@@ -28,7 +28,14 @@ export default async function WebTabPage({
       </>
     );
   await requireFound(tabId, (id) => getWebTabs().open(ctx, id));
-  const { name, url, widgetId } = await getWebTabs().open(ctx, tabId);
+  const { name, url, widgetId, componentId } = await getWebTabs().open(ctx, tabId);
+  if (componentId)
+    return (
+      <>
+        <PageTitle title={name} />
+        <ComponentTab key={tabId} orgSlug={orgSlug} id={tabId} name={name} from="web_tab" />
+      </>
+    );
   if (widgetId)
     return (
       <>

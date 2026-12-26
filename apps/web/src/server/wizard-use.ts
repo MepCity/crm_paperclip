@@ -105,7 +105,37 @@ export async function loadWizardUse(
       use.trouble = "layout_gone";
       return undefined;
     }
-    use.wizard = { id: wizard.id, name: wizard.name, definition: wizard.definition };
+    use.wizard = {
+      id: wizard.id,
+      name: wizard.name,
+      definition: {
+        ...wizard.definition,
+        screens: wizard.definition.screens.map((screen) => ({
+          ...screen,
+          sections: screen.sections.map((section) => ({
+            ...section,
+            items: section.items.map((item) =>
+              item.kind === "query"
+                ? {
+                    ...item,
+                    parameters: Object.fromEntries(
+                      Object.entries(item.parameters).filter(
+                        ([, binding]) => binding.kind === "field",
+                      ),
+                    ),
+                  }
+                : item,
+            ),
+          })),
+          buttons: screen.buttons.map(
+            ({ functionCall, customActions: _customActions, ...button }) => ({
+              ...button,
+              ...(functionCall && { functionCall: { functionId: null, functionArguments: [] } }),
+            }),
+          ),
+        })),
+      },
+    };
     use.gone = await missingFields(ctx, wizard, metadata);
     return wizard;
   };

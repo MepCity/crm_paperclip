@@ -44,12 +44,14 @@ export function BlueprintEditor({
   blueprint: first,
   choices,
   kiosks = [],
+  widgets = [],
 }: {
   orgSlug: string;
   blueprint: BlueprintRow;
   choices: EditorChoices;
   /** Kiosks a transition can ask for. */
   kiosks?: readonly KioskChoice[];
+  widgets?: readonly { id: string; name: string }[];
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -270,6 +272,7 @@ export function BlueprintEditor({
               choices={choices}
               processField={blueprint.field}
               kiosks={kiosks}
+              widgets={widgets}
               onChange={(next) =>
                 change({
                   ...draft,

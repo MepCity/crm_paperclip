@@ -41,7 +41,7 @@ export function ButtonFunction({
 }: {
   module: string;
   place: ButtonPlace;
-  data: ButtonSettingsData;
+  data: Pick<ButtonSettingsData, "fields" | "functions">;
   call: FunctionCall;
   error?: string;
   onChange: (call: FunctionCall) => void;

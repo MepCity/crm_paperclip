@@ -1,6 +1,7 @@
 "use client";
 
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
+import type { FieldValue } from "@crm/core/records";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -30,6 +31,12 @@ const messageSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("resize"), height: z.number() }),
   z.strictObject({ type: z.literal("close"), changed: z.boolean() }),
+  z.strictObject({
+    type: z.literal("form"),
+    values: z
+      .record(z.string().min(1).max(100), z.json())
+      .refine((values) => Object.keys(values).length <= 50),
+  }),
 ]);
 export type WidgetMessage = z.infer<typeof messageSchema>;
 
@@ -55,9 +62,11 @@ export function widgetReader(now: () => number = () => performance.now()) {
 }
 
 export interface WidgetPlace {
-  kind: "web_tab" | "related_list" | "button" | "home";
+  kind: "web_tab" | "related_list" | "button" | "home" | "wizard" | "blueprint";
   module?: string;
   recordId?: string;
+  values?: Readonly<Record<string, FieldValue>>;
+  fields?: readonly string[];
 }
 
 /**
@@ -71,6 +80,7 @@ export function WidgetFrame({
   language,
   fill = false,
   onClose,
+  onFormValues,
 }: {
   orgSlug: string;
   widgetId: string;
@@ -79,6 +89,7 @@ export function WidgetFrame({
   /** Takes the height of its box instead of the one the widget asks for. */
   fill?: boolean;
   onClose?: () => void;
+  onFormValues?: (values: Readonly<Record<string, FieldValue>>) => void;
 }) {
   const t = useUiTranslations();
   const queryClient = useQueryClient();
@@ -88,6 +99,14 @@ export function WidgetFrame({
   const [ended, setEnded] = useState<MessageKey | null>(null);
   const port = useRef<MessagePort | null>(null);
   const loads = useRef(0);
+  const actions = useRef({ onFormValues, onClose });
+  useEffect(() => {
+    actions.current = { onFormValues, onClose };
+  }, [onFormValues, onClose]);
+  useEffect(() => {
+    if (place.kind === "wizard")
+      port.current?.postMessage(JSON.stringify({ type: "values", values: place.values ?? {} }));
+  }, [place.kind, place.values]);
   const query = useQuery({
     queryKey: ["widget-frame", orgSlug, widgetId, round],
     queryFn: () => fetchWidgetFrame(orgSlug, widgetId),
@@ -155,9 +174,12 @@ export function WidgetFrame({
           return setHeight(
             Math.round(Math.min(HEIGHT.most, Math.max(HEIGHT.least, message.height || 0))),
           );
+        case "form":
+          if (place.kind === "blueprint") actions.current.onFormValues?.(message.values);
+          return;
         case "close":
           if (message.changed) void queryClient.invalidateQueries();
-          onClose?.();
+          actions.current.onClose?.();
       }
     };
     frame.contentWindow?.postMessage(

@@ -8,6 +8,7 @@ export const WIDGET_SDK = `(() => {
   let next = 0;
   const waiting = new Map();
   let ready;
+  let context;
   const page = new Promise((resolve) => { ready = resolve; });
   const send = (message) => page.then(() => port.postMessage(JSON.stringify(message)));
   const call = (...request) => new Promise((resolve, reject) => {
@@ -17,7 +18,21 @@ export const WIDGET_SDK = `(() => {
   });
   const receive = ({ data }) => {
     const message = JSON.parse(data);
-    if (message.type === "page") return ready(message.page);
+    if (message.type === "page") {
+      context = message.page;
+      if (context.kind === "blueprint") {
+        const fields = new Set(context.fields);
+        context.field = (name) => fields.has(name) ? Object.freeze({
+          name,
+          set: (value) => send({ type: "form", values: { [name]: value } }),
+        }) : null;
+      }
+      return ready(context);
+    }
+    if (message.type === "values" && context) {
+      context.values = message.values;
+      return;
+    }
     const asked = waiting.get(message.id);
     if (!asked) return;
     waiting.delete(message.id);

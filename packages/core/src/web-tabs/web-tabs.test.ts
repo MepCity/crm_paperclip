@@ -112,3 +112,25 @@ describe("sites that refuse to be shown", () => {
       expect(await siteFraming(address, ours)).toBe("unknown");
   });
 });
+
+it("stores a component as the sole source with fixed arguments", () => {
+  const source = {
+    name: "Page",
+    url: "",
+    parameters: [],
+    folder: "root",
+    profileIds: [],
+    componentId: crypto.randomUUID(),
+    componentArguments: { count: { kind: "text", text: "5" } },
+  };
+  expect(webTabInputSchema.parse(source)).toMatchObject(source);
+  expect(webTabInputSchema.safeParse({ ...source, widgetId: crypto.randomUUID() }).success).toBe(
+    false,
+  );
+  expect(
+    webTabInputSchema.safeParse({
+      ...source,
+      componentArguments: { count: { kind: "field", field: "Company" } },
+    }).success,
+  ).toBe(false);
+});

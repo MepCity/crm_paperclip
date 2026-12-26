@@ -1,7 +1,11 @@
+import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { can, catalogueNameOf, getAccessSnapshot } from "../access";
 import { assertSetupOpen, openSetups } from "../access/team-setup";
 import type { RuleAction } from "../automation/model";
+import { lockWidgetPlaces, widgetChoices } from "../client-code/widget-places";
+import { checkFunction } from "../custom-actions/arguments";
 import {
   ConflictError,
   errorText,
@@ -10,6 +14,8 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { type ButtonResult, isFunctionAdmin } from "../functions";
+import { parseQuery } from "../queries/language";
 import type { RecordData, RecordInput, RecordService } from "../records/contract";
 import { layoutState } from "../records/layout-rules";
 import { isBlankRow, subformRows } from "../records/subform";
@@ -17,13 +23,23 @@ import { isEmptyValue } from "../records/validation-rules";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { assertUsable, goneFields, parseWizard, type WizardForm } from "./check";
-import { buttonState, type WizardReader, wayFields, wayTo, wizardState } from "./flow";
 import {
+  buttonState,
+  type WizardReader,
+  wayFields,
+  wayTo,
+  wizardReadableValues,
+  wizardState,
+} from "./flow";
+import {
+  screenItems,
   WIZARD_LIMITS,
   type Wizard,
   type WizardButton,
   type WizardDefinition,
+  type WizardFunction,
   type WizardInput,
+  wizardPath,
 } from "./model";
 
 export interface WizardServiceOptions {
@@ -44,6 +60,12 @@ export interface WizardServiceOptions {
       actions: readonly RuleAction[];
     },
   ): Promise<void>;
+  runFunction?(
+    ctx: OrgContext,
+    module: string,
+    call: WizardFunction,
+    target: { id: string | null; fields: RecordData["fields"] },
+  ): Promise<ButtonResult>;
   now?: () => Date;
   /** How long a second press of the button waits for the first one, in milliseconds. */
   patience?: number;
@@ -226,15 +248,17 @@ export class WizardService {
     await this.options.assertManager(ctx);
     const input = parseWizard(raw);
     await assertSetupOpen(ctx, [input.module], () => new ValidationError({ module: ["invalid"] }));
-    assertUsable(input, await this.options.form(ctx, input.module));
+    const form = await this.options.form(ctx, input.module);
+    assertUsable(input, form);
     try {
       return await withOrg(ctx, async (tx) => {
         await this.checkProfiles(tx, ctx, input);
+        const current = existing ? await this.setupRow(tx, ctx, existing.id) : null;
+        await this.checkTools(tx, ctx, input, current, form);
         const values = sql`${input.name}, ${input.layoutId}, ${JSON.stringify(input.profiles)}::jsonb,
           ${JSON.stringify(input.definition)}::jsonb`;
         if (existing) {
-          const current = await this.setupRow(tx, ctx, existing.id);
-          if (current.module !== input.module) throw new ValidationError({ module: ["invalid"] });
+          if (current?.module !== input.module) throw new ValidationError({ module: ["invalid"] });
           const { rows } = await tx.execute(sql`UPDATE wizards
             SET (name, layout_id, profiles, definition) = (${values}),
               revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
@@ -254,6 +278,68 @@ export class WizardService {
     } catch (error) {
       if (isTaken(error)) throw new ValidationError({ name: ["name_taken"] });
       throw error;
+    }
+  }
+
+  private async checkTools(
+    tx: Transaction,
+    ctx: OrgContext,
+    input: WizardInput,
+    current: Wizard | null,
+    form: WizardForm,
+  ) {
+    const items = input.definition.screens.flatMap(screenItems);
+    const widgets = items.filter((item) => item.kind === "widget");
+    if (widgets.length) {
+      await lockWidgetPlaces(tx, ctx);
+      const active = new Set((await widgetChoices(ctx, "wizard", tx)).map(({ id }) => id));
+      if (widgets.some(({ widgetId }) => !active.has(widgetId)))
+        throw new ValidationError({ screens: ["widget_missing"] });
+    }
+
+    const queries = items.filter((item) => item.kind === "query");
+    const previousItems = new Map(
+      (current?.definition.screens ?? []).flatMap(screenItems).map((item) => [item.id, item]),
+    );
+    for (const item of queries) {
+      const before = previousItems.get(item.id);
+      if (!isDeepStrictEqual(before, item) && !(await isFunctionAdmin(ctx)))
+        throw new ValidationError({ screens: ["query_admin"] });
+      const { rows } = await tx.execute(sql`SELECT body FROM queries
+        WHERE organization_id = ${ctx.orgId} AND id = ${item.queryId}`);
+      if (!rows[0]) throw new ValidationError({ screens: ["query_missing"] });
+      const { params } = parseQuery(String(rows[0].body));
+      if (
+        params.length !== Object.keys(item.parameters).length ||
+        params.some((name) => !Object.hasOwn(item.parameters, name))
+      )
+        throw new ValidationError({ screens: ["query_parameters"] });
+    }
+
+    const previousButtons = new Map(
+      (current?.definition.screens ?? [])
+        .flatMap(({ buttons }) => buttons)
+        .map((button) => [button.id, button]),
+    );
+    const fields = new Set(["id", ...form.placeable, ...Object.values(form.companions).flat()]);
+    const source = { fields: async () => fields };
+    for (const button of input.definition.screens.flatMap(({ buttons }) => buttons)) {
+      const previous = previousButtons.get(button.id);
+      const check = (call: WizardFunction, before?: WizardFunction) =>
+        checkFunction(
+          tx,
+          ctx,
+          source,
+          input.module,
+          { place: "edit", ...call },
+          before ? { place: "edit", ...before } : null,
+        );
+      if (button.functionCall) await check(button.functionCall, previous?.functionCall);
+      for (const call of button.customActions ?? [])
+        await check(
+          call,
+          previous?.customActions?.find((one) => isDeepStrictEqual(one, call)),
+        );
     }
   }
 
@@ -319,6 +405,7 @@ export class WizardService {
   /** A switched-off copy under a free name, so that it can be changed before anybody uses it. */
   copy(ctx: OrgContext, id: string, wanted: string): Promise<Wizard> {
     return this.managed(ctx, async (tx) => {
+      await lockWidgetPlaces(tx, ctx);
       const wizard = await this.setupRow(tx, ctx, id);
       await this.assertRoom(tx, ctx, wizard.module);
       const { rows: names } = await tx.execute(sql`SELECT lower(name) AS name FROM wizards
@@ -429,6 +516,95 @@ export class WizardService {
   moduleOf = async (ctx: OrgContext, id: string): Promise<string> =>
     (await this.usable(ctx, id)).module;
 
+  /** A place on the reachable path, as seen by the person filling it in. */
+  async readScreen(
+    ctx: OrgContext,
+    wizardId: string,
+    screenId: string,
+    recordId: string | null,
+    values: RecordInput,
+  ) {
+    const wizard = await this.usable(ctx, wizardId);
+    const path = wizardPath(wizard.definition);
+    const index = path.findIndex(({ id }) => id === screenId);
+    const screen = path[index];
+    const mode = recordId ? "edit" : "create";
+    const access = await getAccessSnapshot(ctx);
+    if (!screen || !can(access, catalogueNameOf(wizard.module), mode)) throw missing();
+    const records = this.options.records(ctx);
+    const [form, metadata, stored] = await Promise.all([
+      this.options.form(ctx, wizard.module),
+      records.getModule(wizard.module),
+      recordId ? records.get(wizard.module, recordId) : null,
+    ]);
+    if (form.layoutId !== wizard.layoutId || stored?.$access === "read") throw missing();
+    const walked = path.slice(0, index + 1);
+    const allowed = wayFields(walked, form.companions);
+    const reader: WizardReader = {
+      mode,
+      profileId: access.profileId,
+      runtime: {
+        userId: ctx.userId,
+        timeZone: ctx.timeZone,
+        fiscalYear: ctx.fiscalYear,
+        now: this.now(),
+      },
+      fields: new Map(metadata.fields.map((field) => [field.apiName, field])),
+      companions: form.companions,
+      base: stored?.fields ?? {},
+    };
+    const typed = wizardReadableValues(
+      allowed,
+      metadata.fields.filter(({ readOnly }) => !readOnly),
+      values,
+      new Set(),
+    );
+    const state = wizardState(walked, typed, reader);
+    if (
+      walked.slice(0, -1).some((step) => {
+        const link = step.buttons.find((button) => button.link);
+        return !link || buttonState(link, state.values, reader) !== "shown";
+      })
+    )
+      throw missing();
+    const layout = layoutState(
+      metadata.layoutRules ?? [],
+      { id: recordId ?? "", fields: state.values },
+      reader.runtime,
+      reader.fields,
+    );
+    const hidden = new Set([...state.hidden, ...layout.hidden]);
+    return { wizard, screen, allowed, reader, state, hidden, companions: form.companions };
+  }
+
+  async runCustomButton(
+    ctx: OrgContext,
+    wizardId: string,
+    screenId: string,
+    buttonId: string,
+    recordId: string | null,
+    values: RecordInput,
+  ): Promise<ButtonResult> {
+    const { wizard, screen, allowed, reader, state, hidden } = await this.readScreen(
+      ctx,
+      wizardId,
+      screenId,
+      recordId,
+      values,
+    );
+    const button = screen.buttons.find(({ id }) => id === buttonId);
+    if (
+      !button?.functionCall ||
+      !this.options.runFunction ||
+      buttonState(button, state.values, reader) !== "shown"
+    )
+      throw missing();
+    return this.options.runFunction(ctx, wizard.module, button.functionCall, {
+      id: recordId,
+      fields: wizardReadableValues(allowed, [...reader.fields.values()], state.values, hidden),
+    });
+  }
+
   // Drafts: every statement names the person, so nobody else's draft is ever read or changed.
 
   async saveDraft(
@@ -504,7 +680,7 @@ export class WizardService {
     ctx: OrgContext,
     wizardId: string,
     { token: rawToken, buttonId, recordId, values }: WizardSubmission,
-  ): Promise<{ id: string }> {
+  ): Promise<{ id: string; functionResults?: ButtonResult[] }> {
     const token = parseInput(uuid, rawToken);
     const wizard = await this.usable(ctx, wizardId);
     const first = await this.claim(ctx, wizard, token);
@@ -543,7 +719,21 @@ export class WizardService {
           actions: button.actions,
         })
         .catch((error) => console.error("Wizard actions failed to start", error));
-    return { id: record.id };
+    const functionResults: ButtonResult[] = [];
+    for (const call of button.customActions ?? []) {
+      if (!this.options.runFunction) break;
+      try {
+        functionResults.push(
+          await this.options.runFunction(ctx, wizard.module, call, {
+            id: record.id,
+            fields: record.fields,
+          }),
+        );
+      } catch {
+        functionResults.push({ runId: "", ok: false, reason: null, refusal: null, result: null });
+      }
+    }
+    return { id: record.id, ...(functionResults.length ? { functionResults } : {}) };
   }
 
   /** Null for the first press; a later one gets the record of the first. */

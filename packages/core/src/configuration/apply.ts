@@ -1,5 +1,6 @@
 import type { OrgTransaction } from "@crm/db/tenancy";
 import { pgCode } from "../approvals/shared";
+import { widgetPlacementKey } from "../client-code/widget-places";
 import { ConflictError, errorText, isAppError } from "../errors";
 import { loadedStore, openRecordStore } from "../records/fixture/open-store";
 import type { ModuleNamePair } from "../records/made-modules";
@@ -7,6 +8,7 @@ import { withOrg, withReservedOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { applyState } from "./apply-state";
 import { applyTables, ItemWriteError } from "./apply-tables";
+import { assertWidgetPlacements, assertWizardToolChoices } from "./embedded-tools";
 import { fingerprint, type Item, type Items, itemsOf } from "./items";
 import { TABLE_KINDS } from "./kinds";
 import type { JsonObject } from "./marks";
@@ -117,9 +119,17 @@ export async function applyConfiguration<T>(
       const { put, remove, salt, result } = decide(current);
       const before = states(current, salt);
       const job = { orgId: ctx.orgId, actorId: ctx.userId, now, put, remove, current, salt };
+      assertWidgetPlacements(current, put, remove);
+      await assertWizardToolChoices(ctx, current, put);
       applyState(store, { ...job, assertModuleNames });
       store.alsoInCommit(async (tx) => {
         const query = queryOf(tx);
+        if (
+          [...put, ...remove].some(({ kind }) => ["widget", "blueprint", "wizard"].includes(kind))
+        )
+          await query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+            widgetPlacementKey(ctx.orgId),
+          ]);
         await lockRows(query, ctx.orgId, [...put, ...remove]);
         // The record store refuses by itself when somebody was faster; the tables do not.
         const held = states(itemsOf(await readRaw(query, ctx.orgId)), salt);

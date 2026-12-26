@@ -222,3 +222,30 @@ it("lets a transition ask for a kiosk that fits its module", async () => {
     { kind: "kiosk", kiosk: "k1", required: true },
   ]);
 });
+
+it("places only one blueprint widget in the During panel", async () => {
+  const user = userEvent.setup();
+  const first = crypto.randomUUID();
+  const second = crypto.randomUUID();
+  render(
+    <BlueprintEditor
+      orgSlug="acme"
+      blueprint={blueprint({ draft: called() })}
+      choices={choices}
+      widgets={[
+        { id: first, name: "Preview" },
+        { id: second, name: "Check" },
+      ]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: /Call/ }));
+  await user.click(screen.getByRole("tab", { name: "During" }));
+  const add = screen.getByLabelText("+ Add item");
+  await user.selectOptions(add, "widget");
+  expect(within(add).queryByRole("option", { name: "Widget" })).toBeNull();
+  await user.selectOptions(screen.getByRole("combobox", { name: "Widget" }), second);
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  expect(
+    actions.publishBlueprint.mock.calls[0]?.[3].definition.transitions[0].during,
+  ).toMatchObject([{ kind: "widget", widget: second }]);
+});

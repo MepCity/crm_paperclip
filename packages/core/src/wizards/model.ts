@@ -5,6 +5,7 @@ import {
   criteriaSchema,
   fieldUpdateValueSchema,
 } from "../automation/model";
+import { argumentsInput } from "../custom-actions/argument-model";
 import { isMadeModule, type MadeModuleName } from "../records/made-modules";
 
 /**
@@ -17,6 +18,8 @@ export const WIZARD_LIMITS = {
   screens: 50,
   sections: 10,
   texts: 5,
+  queries: 3,
+  functions: 15,
   buttons: 10,
   rules: 25,
   sectionItems: 100,
@@ -60,9 +63,22 @@ const conditionSchema = criteriaSchema.extend({
     .max(25),
 });
 
+const parameterBinding = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("text"), text: z.string().max(10_000) }),
+  z.strictObject({ kind: z.literal("field"), field: fieldName }),
+]);
 const itemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("field"), id, field: fieldName }),
   z.strictObject({ kind: z.literal("text"), id, text: title(2000).min(1) }),
+  z.strictObject({ kind: z.literal("widget"), id, widgetId: z.uuid() }),
+  z.strictObject({
+    kind: z.literal("query"),
+    id,
+    queryId: z.uuid(),
+    parameters: z
+      .record(z.string().min(1).max(100), parameterBinding)
+      .refine((params) => Object.keys(params).length <= 25),
+  }),
 ]);
 
 const sectionSchema = z.strictObject({
@@ -71,6 +87,12 @@ const sectionSchema = z.strictObject({
   columns: z.union([z.literal(1), z.literal(2)]),
   items: z.array(itemSchema).max(WIZARD_LIMITS.sectionItems),
 });
+
+export const wizardFunctionSchema = z.strictObject({
+  functionId: z.uuid().nullable(),
+  functionArguments: argumentsInput,
+});
+export type WizardFunction = z.infer<typeof wizardFunctionSchema>;
 
 const buttonSchema = z.strictObject({
   id,
@@ -95,6 +117,8 @@ const buttonSchema = z.strictObject({
   }),
   /** What follows the save; the same actions as those of a workflow rule. */
   actions: z.array(actionSchema).max(15),
+  functionCall: wizardFunctionSchema.optional(),
+  customActions: z.array(wizardFunctionSchema).max(WIZARD_LIMITS.functions).optional(),
 });
 
 const ruleSchema = z.strictObject({
@@ -105,6 +129,7 @@ const ruleSchema = z.strictObject({
   showFields: names,
   showSections: ids,
   showTexts: ids,
+  showWidgets: ids.optional(),
   requireFields: names,
   setValues: z.array(z.strictObject({ field: fieldName, value: fieldUpdateValueSchema })).max(50),
   lockFields: names,
@@ -160,7 +185,7 @@ export interface Wizard extends WizardInput {
   updatedAt: string;
 }
 
-/** The actions a save button can carry; the reference also has functions of its own language. */
+/** The actions a save button can carry; functions use the same calls as record buttons. */
 export const WIZARD_ACTIONS = [
   "email",
   "webhook",
