@@ -1,4 +1,9 @@
-import { type CanvasPlace, LIST_STYLES } from "@crm/core/canvas/model";
+import {
+  CANVAS_KINDS,
+  type CanvasPlace,
+  hasCanvasLayout,
+  LIST_STYLES,
+} from "@crm/core/canvas/model";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
@@ -17,7 +22,8 @@ export default async function NewCanvasPage({
   params: Promise<{ orgSlug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ orgSlug }, { kind, module, style }] = await Promise.all([params, searchParams]);
+  const [{ orgSlug }, { kind: requestedKind, module, style, layout: requestedLayout }] =
+    await Promise.all([params, searchParams]);
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
   const [layouts, people, t] = await Promise.all([
     designLayouts(ctx),
@@ -26,11 +32,19 @@ export default async function NewCanvasPage({
   ]);
   const layout = layouts.find((item) => item.module === module);
   const listStyle = LIST_STYLES.find((id) => id === style) ?? "custom";
-  if (!layout || (kind !== "detail" && kind !== "list")) notFound();
-  const place: CanvasPlace =
-    kind === "detail"
-      ? { kind, module: layout.module, layoutId: layout.layoutId, listStyle: null }
-      : { kind, module: layout.module, layoutId: null, listStyle };
+  const kind = CANVAS_KINDS.find((item) => item === requestedKind);
+  if (
+    !layout ||
+    !kind ||
+    (hasCanvasLayout(kind) && requestedLayout && requestedLayout !== layout.layoutId)
+  )
+    notFound();
+  const place: CanvasPlace = {
+    kind,
+    module: layout.module,
+    layoutId: hasCanvasLayout(kind) ? layout.layoutId : null,
+    listStyle: kind === "list" ? listStyle : null,
+  };
   return (
     <>
       <PageTitle title={t("canvas.title")} />

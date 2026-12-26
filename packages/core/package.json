@@ -65,6 +65,7 @@
     "./circuits/model": "./src/circuits/model.ts",
     "./circuits/data": "./src/circuits/data.ts",
     "./canvas": "./src/canvas/index.ts",
+    "./canvas/print": "./src/canvas/print.ts",
     "./canvas/model": "./src/canvas/model.ts",
     "./canvas/rules": "./src/canvas/rules.ts",
     "./canvas/contrast": "./src/canvas/contrast.ts",

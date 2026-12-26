@@ -26,12 +26,13 @@
   },
   "later": {
     "home": "Designing the home page is not available yet. The home page can be arranged with its own settings.",
-    "form": "Designing create and edit forms is not available yet. Their fields are arranged under Modules and Fields.",
-    "print": "Designing print pages is not available yet. Records are printed with the standard print page.",
     "templates": "A library of saved templates is not available yet. A new design starts from the ready-made ones, and any design can be copied or exported.",
     "mobile": "A design for the mobile app is not available yet."
   },
   "kinds": {
+    "list": "List View",
+    "form": "Form View",
+    "print": "Print View",
     "detail": "Record page"
   },
   "styles": {
@@ -71,6 +72,14 @@
     "createdBy": "Created By"
   },
   "empty": {
+    "form": {
+      "title": "No form design",
+      "text": "Create a form design, activate it and assign it to profiles."
+    },
+    "print": {
+      "title": "No print design",
+      "text": "Create a design that readers can choose in print preview."
+    },
     "detail": {
       "title": "No record page design yet",
       "text": "Start from a ready-made design or a blank page, then choose which profiles see it. The standard page always stays available."
@@ -81,6 +90,8 @@
     }
   },
   "create": {
+    "form": "Create Form Page",
+    "print": "Create Print View",
     "detail": "New record page design",
     "list": "New list design",
     "type": "Type",
@@ -499,5 +510,49 @@
   "menu": {
     "title": "Designed lists",
     "gone": "This list design is no longer available."
+  },
+  "form": {
+    "assignHint": "Choose the form each profile sees when creating, editing or cloning a record.",
+    "state": "Field state",
+    "outsideDesign": "Additional fields",
+    "states": {
+      "normal": "Normal",
+      "hover": "Hover",
+      "focus": "Focus",
+      "error": "Error",
+      "disabled": "Disabled"
+    }
+  },
+  "print": {
+    "standard": "Standard",
+    "paperSettings": "Paper settings",
+    "paper": "Paper",
+    "papers": {
+      "a4": "A4",
+      "letter": "Letter",
+      "a4-24": "A4 · 24 labels",
+      "a4-21": "A4 · 21 labels",
+      "a4-14": "A4 · 14 labels",
+      "a4-10": "A4 · 10 labels",
+      "letter-30": "Letter · 30 labels (1 × 2 5/8 in)",
+      "letter-20": "Letter · 20 labels",
+      "letter-10": "Letter · 10 labels"
+    },
+    "orientation": "Orientation",
+    "orientations": {
+      "portrait": "Portrait",
+      "landscape": "Landscape"
+    },
+    "margins": "Margins (mm)",
+    "allSides": "Apply to all sides",
+    "records": "Print records",
+    "modes": {
+      "page": "Per page",
+      "list": "List",
+      "grid": "Grid"
+    },
+    "center": "Align Center",
+    "autoWidth": "Auto Width",
+    "cuttingLines": "Cutting Lines"
   }
 }

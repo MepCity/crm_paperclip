@@ -36,11 +36,13 @@ export function InventoryRecordPrint({
   singularLabel,
   record,
   port: givenPort,
+  chooser,
 }: {
   orgSlug: string;
   module: DocumentModule;
   singularLabel: string;
   record: RecordData;
+  chooser?: import("react").ReactNode;
   port?: Pick<InventoryTemplatesPort, "print" | "printPdf" | "imageUrl">;
 }) {
   const t = useUiTranslations();
@@ -109,6 +111,7 @@ export function InventoryRecordPrint({
   return (
     <div className="print-page" data-print-kind="inventory">
       <PrintToolbar title={subject || singular} moduleLabel={singular} file={{ download, print }}>
+        {chooser}
         {shown ? (
           <>
             <div className="w-64">

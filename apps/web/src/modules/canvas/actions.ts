@@ -187,23 +187,24 @@ export async function loadCanvasAssignments(
   orgSlug: string,
   module: string,
   layoutId: string,
+  kind: "detail" | "form" = "detail",
 ): Promise<CanvasResult<CanvasAssignments>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "moduleCustomization" });
-    return getCanvas().assignments(ctx, module, layoutId);
+    return getCanvas().assignments(ctx, module, layoutId, kind);
   });
 }
 
 export async function assignCanvas(
   orgSlug: string,
-  place: { module: string; layoutId: string; name: string },
+  place: { module: string; layoutId: string; name: string; kind?: "detail" | "form" },
   before: CanvasAssignments,
   after: CanvasAssignments,
 ): Promise<CanvasResult<CanvasAssignments>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "moduleCustomization" });
-    const { module, layoutId, name } = place;
-    const stored = await getCanvas().assign(ctx, module, layoutId, before, after);
+    const { module, layoutId, name, kind } = place;
+    const stored = await getCanvas().assign(ctx, module, layoutId, before, after, kind);
     await note(ctx, "updated", { id: layoutId, name, module });
     return stored;
   });

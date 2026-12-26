@@ -1,6 +1,6 @@
 "use client";
 
-import type { CanvasKind, CanvasSummary } from "@crm/core/canvas/model";
+import { type CanvasKind, type CanvasSummary, hasCanvasLayout } from "@crm/core/canvas/model";
 import { formatDateTime } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
@@ -101,7 +101,7 @@ export function CanvasHome({
                     <Link href={`${base}?rules=1`}>{t("canvas.rules.manage")}</Link>
                   ) : null}
                 </div>
-                {id === "list" || id === "detail" ? (
+                {id === "list" || id === "detail" || id === "form" || id === "print" ? (
                   <Designs
                     orgSlug={orgSlug}
                     kind={id}
@@ -198,7 +198,7 @@ function Designs({
     const place = {
       kind,
       module: read.module,
-      layoutId: kind === "detail" ? layoutId : null,
+      layoutId: hasCanvasLayout(kind) ? layoutId : null,
       listStyle: read.listStyle,
     };
     holdImport({ place, name: read.name, definition: read.definition });
@@ -248,7 +248,7 @@ function Designs({
           onChange={setModule}
         />
         <div className="grow" />
-        {kind === "detail" ? (
+        {kind === "detail" || kind === "form" ? (
           <Button
             variant="secondary"
             isDisabled={!designs.length}
@@ -285,10 +285,12 @@ function Designs({
             <TableRow>
               <TableHead>{t("canvas.list.name")}</TableHead>
               <TableHead>{t("canvas.list.module")}</TableHead>
-              <TableHead>
-                {t(kind === "detail" ? "canvas.list.layout" : "canvas.create.type")}
-              </TableHead>
-              {kind === "detail" ? <TableHead>{t("canvas.list.profiles")}</TableHead> : null}
+              {kind !== "print" ? (
+                <TableHead>
+                  {t(hasCanvasLayout(kind) ? "canvas.list.layout" : "canvas.create.type")}
+                </TableHead>
+              ) : null}
+              {hasCanvasLayout(kind) ? <TableHead>{t("canvas.list.profiles")}</TableHead> : null}
               <TableHead>{t("canvas.list.createdBy")}</TableHead>
               <TableHead>{t("canvas.list.modified")}</TableHead>
               <TableHead>{t("canvas.list.enabled")}</TableHead>
@@ -297,7 +299,10 @@ function Designs({
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody columnCount={8} emptyMessage={t("canvas.editor.nothingFound")}>
+          <TableBody
+            columnCount={kind === "print" ? 6 : hasCanvasLayout(kind) ? 8 : 7}
+            emptyMessage={t("canvas.editor.nothingFound")}
+          >
             {shown.map((item) => {
               const name = designName(t, item);
               const by = item.updatedBy ? people[item.updatedBy] : undefined;
@@ -312,12 +317,14 @@ function Designs({
                     </span>
                   </TableCell>
                   <TableCell>{display.getModulePlural(item.module)}</TableCell>
-                  <TableCell>
-                    {item.listStyle
-                      ? t(`canvas.styles.${item.listStyle}`)
-                      : t("canvas.list.standardLayout")}
-                  </TableCell>
-                  {kind === "detail" ? (
+                  {kind !== "print" ? (
+                    <TableCell>
+                      {item.listStyle
+                        ? t(`canvas.styles.${item.listStyle}`)
+                        : t("canvas.list.standardLayout")}
+                    </TableCell>
+                  ) : null}
+                  {hasCanvasLayout(kind) ? (
                     <TableCell>
                       {item.profileIds.map((id) => profileNames.get(id) ?? "").join(", ") || (
                         <span className="text-text-muted">{t("canvas.list.nobody")}</span>
@@ -428,8 +435,9 @@ function Designs({
           onClose={() => setCreating(false)}
         />
       ) : null}
-      {assigning ? (
+      {assigning && (kind === "detail" || kind === "form") ? (
         <AssignDialog
+          kind={kind}
           orgSlug={orgSlug}
           layouts={layouts}
           designs={designs}

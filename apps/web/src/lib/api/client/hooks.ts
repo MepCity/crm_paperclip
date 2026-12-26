@@ -10,6 +10,7 @@ import type {
   KanbanView,
   KanbanViewInput,
   ListQuery,
+  ListResult,
   ListSettings,
   MergeInput,
   ModuleApiName,
@@ -32,6 +33,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useNameTranslations, useUiLanguage } from "@/i18n/client-provider";
 import { withTranslatedModule } from "@/i18n/name-translations";
+import { usePrintContent } from "@/lib/records/print-content";
 import { readDefaultViewId } from "./default-view";
 import type { ModuleSettings, OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
@@ -351,6 +353,25 @@ const ofModuleOnly = ({ presentation, filterOpen, perPage }: ListSettings = {}):
   ...(perPage === undefined ? {} : { perPage }),
 });
 
+async function readListPages(
+  query: ListQuery,
+  fetchPage: (query: ListQuery) => Promise<ListResult>,
+) {
+  const first = await fetchPage(query);
+  if (!first.moreRecords || !first.records.length) return first;
+  const records = [...first.records];
+  const shared = { ...first.shared };
+  const activitySummaries = { ...first.activitySummaries };
+  let current = first;
+  for (let page = query.page + 1; current.moreRecords && current.records.length; page += 1) {
+    current = await fetchPage({ ...query, page });
+    records.push(...current.records);
+    Object.assign(shared, current.shared);
+    Object.assign(activitySummaries, current.activitySummaries);
+  }
+  return { ...first, records, shared, activitySummaries, moreRecords: false };
+}
+
 export function useRecordList(
   module: ModuleApiName,
   query: ListQuery,
@@ -358,9 +379,14 @@ export function useRecordList(
 ) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
+  const printing = usePrintContent();
+  const key = apiKeys.list(orgSlug, module, query);
   return useQuery({
-    queryKey: apiKeys.list(orgSlug, module, query),
-    queryFn: () => service.list(module, query),
+    queryKey: printing ? [...key, "print"] : key,
+    queryFn: () =>
+      printing
+        ? readListPages(query, (page) => service.list(module, page))
+        : service.list(module, query),
     refetchOnMount: usePageRefetchOnMount(),
     placeholderData: (previousData, previousQuery) => {
       if (previousQuery?.queryKey?.[1] !== orgSlug) return undefined;
@@ -380,14 +406,8 @@ export function useAllRecordPages(
   const service = useClientRecordService();
   return useQuery({
     queryKey: [...apiKeys.list(orgSlug, module, { ...query, page: 1 }), "all-pages"],
-    queryFn: async () => {
-      const records: RecordData[] = [];
-      for (let page = 1; ; page += 1) {
-        const result = await service.list(module, { ...query, page });
-        records.push(...result.records);
-        if (result.moreRecords !== true || result.records.length === 0) return records;
-      }
-    },
+    queryFn: async () =>
+      (await readListPages({ ...query, page: 1 }, (page) => service.list(module, page))).records,
     enabled: options?.enabled ?? Boolean(query.viewId),
   });
 }

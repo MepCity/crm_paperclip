@@ -1,0 +1,115 @@
+.canvas-print {
+  max-width: 100%;
+  margin-block-start: 1rem;
+}
+
+.canvas-print[data-center] {
+  margin-inline: auto;
+}
+
+.canvas-print-group {
+  display: block;
+}
+
+.canvas-print[data-mode="grid"] .canvas-print-group {
+  display: grid;
+  align-items: stretch;
+}
+
+.canvas-print[data-center] .canvas-print-group {
+  justify-content: center;
+}
+
+.canvas-print-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.canvas-print[data-cut] .canvas-print-item {
+  outline: 1px dashed #797979;
+  outline-offset: -1px;
+}
+
+.canvas-print
+  [data-related-card]
+  :is(button, input, select, textarea, [role="menu"], [role="tablist"]) {
+  display: none;
+}
+
+.canvas-print table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.canvas-print th,
+.canvas-print td {
+  white-space: normal;
+}
+
+@media print {
+  .print-page[data-print-kind="canvas"] .print-page__toolbar {
+    display: none;
+  }
+
+  .canvas-print {
+    margin-block: 0;
+    print-color-adjust: exact;
+  }
+
+  .canvas-print[data-mode="page"] .canvas-print-item + .canvas-print-item,
+  .canvas-print[data-mode="grid"] .canvas-print-group + .canvas-print-group {
+    break-before: page;
+  }
+
+  .canvas-print
+    :is(
+      .canvas-sheet,
+      .canvas-body,
+      .canvas-section,
+      .canvas-tabs,
+      .canvas-leaf,
+      .canvas-box,
+      .canvas-grid,
+      .canvas-table
+    ):has(table),
+  .canvas-print :is(.line-items__scroll, .overflow-x-auto) {
+    display: block;
+    overflow: visible;
+  }
+
+  .canvas-print :is(.canvas-section-title, caption) {
+    break-after: avoid;
+  }
+
+  .canvas-print :is(.canvas-leaf:not(:has(table)), tr),
+  .canvas-print:not([data-mode="page"]) .canvas-print-item:not(:has(table)) {
+    break-inside: avoid;
+  }
+
+  .canvas-print thead {
+    display: table-header-group;
+  }
+}
+
+.canvas-print .canvas-field:has(.canvas-print-subform) {
+  display: block;
+}
+
+.canvas-print-table-title th {
+  text-align: start;
+  font-weight: 700;
+}
+
+.canvas-print [data-related-card]:has(.canvas-print-table-title) h3 {
+  display: none;
+}
+
+.canvas-print
+  :is(button, input, select, textarea, [contenteditable="true"], [role="menu"], [role="tablist"]) {
+  display: none;
+}
+
+.canvas-print .timeline-event-note-body {
+  display: block;
+  overflow: visible;
+}

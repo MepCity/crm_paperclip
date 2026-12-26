@@ -1,6 +1,7 @@
 "use client";
 
 import type { ListStyle, PartOf } from "@crm/core/canvas/model";
+import { printGeometry } from "@crm/core/canvas/print";
 import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -82,6 +83,10 @@ export function Stage({
     store.snapshot,
     store.snapshot,
   );
+  const print = definition.page.print && printGeometry(definition.page.print);
+  const printHeight = print
+    ? (print.itemHeight ?? (definition.page.print?.mode === "page" ? print.height : 0))
+    : undefined;
   const scroller = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -207,7 +212,13 @@ export function Stage({
         className="ce-stage"
         data-preview={preview || undefined}
         data-dragging={drag ? true : undefined}
-        style={width ? { width: width * zoom, maxWidth: "none" } : undefined}
+        style={
+          print
+            ? { width: `calc(${print.itemWidth}mm * ${zoom})`, maxWidth: "none" }
+            : width
+              ? { width: width * zoom, maxWidth: "none" }
+              : undefined
+        }
         onKeyDown={onKeyDown}
         onClickCapture={(event) => {
           // Nothing on the sheet does anything here, except the tabs of a preview.
@@ -253,6 +264,12 @@ export function Stage({
               language={language}
               editing={!preview}
               className="ce-page"
+              staticContent={Boolean(print && preview)}
+              style={
+                printHeight === undefined
+                  ? undefined
+                  : { minHeight: `${printHeight}mm`, maxWidth: "none" }
+              }
             />
           ) : null}
           {empty ? <p className="ce-empty">{t("canvas.editor.empty")}</p> : null}

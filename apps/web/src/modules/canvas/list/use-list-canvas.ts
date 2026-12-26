@@ -12,6 +12,8 @@ import { useRememberCanvasChoice } from "./remember-choice";
 export interface ListCanvas {
   /** The designs that are switched on for this module. */
   designs: readonly CanvasView[];
+  /** The module has a print design that is on. */
+  print: boolean;
   loading: boolean;
   /** The design the list is drawn with; null for the module's own table. */
   active: CanvasView | null;
@@ -41,15 +43,18 @@ export function useListCanvas(
   const query = useQuery({
     queryKey: ["canvas", orgSlug, "lists", module],
     queryFn: async () =>
-      ((await apiFetch(orgSlug, `/crm/v2.2/canvas/lists/${module}`)) as { designs?: CanvasView[] })
-        .designs ?? [],
+      (await apiFetch(orgSlug, `/crm/v2.2/canvas/lists/${module}`)) as {
+        designs?: CanvasView[];
+        print?: boolean;
+      },
     retry: false,
   });
-  const designs = query.data ?? [];
+  const designs = query.data?.designs ?? [];
   const active = (shown && chosen && designs.find((design) => design.id === chosen)) || null;
   const fields = useMemo(() => (active ? fieldsOf(active.definition) : NO_FIELDS), [active]);
   return {
     designs,
+    print: query.data?.print ?? false,
     loading: query.isLoading,
     active,
     pending: shown && chosen !== "" && query.isLoading,

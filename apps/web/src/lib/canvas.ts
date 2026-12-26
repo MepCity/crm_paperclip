@@ -2,7 +2,7 @@ import type { OrgContext } from "@crm/core";
 import { can, catalogueNameOf, getAccessSnapshot, permittedAccess } from "@crm/core/access";
 import { type CanvasModule, type CanvasService, createCanvasService } from "@crm/core/canvas";
 import { NotFoundError } from "@crm/core/errors";
-import type { ModuleApiName } from "@crm/core/records";
+import { isSystemGiven, type ModuleApiName } from "@crm/core/records";
 import { moduleViewAllowed } from "@crm/core/records/access-policy";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
@@ -53,8 +53,15 @@ async function readModule(ctx: OrgContext, module: string): Promise<CanvasModule
         )
         .map(({ module: holder, field }) => customListId(holder, field)),
     ]);
+    const formLayout = new Set(all.layout.flatMap((section) => section.fields));
     return {
       fields: seen.fields,
+      formFields: all.fields.filter(
+        (field) =>
+          formLayout.has(field.apiName) &&
+          !isSystemGiven(field) &&
+          (field.views.create || field.views.edit),
+      ),
       layoutIds: [seen.layoutId],
       readable,
       hidden: new Set(hidden.map((field) => field.apiName)),

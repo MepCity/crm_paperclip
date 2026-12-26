@@ -6,7 +6,8 @@ import { type CSSProperties, type ReactNode, useSyncExternalStore } from "react"
 import type { UiLanguage } from "@/i18n/resolve-language";
 import type { CanvasStore } from "./store";
 import { cssOf } from "./style";
-import { CanvasCell, type CanvasParts, CanvasSheet, textIn } from "./view";
+import { textIn } from "./text";
+import { CanvasCell, type CanvasParts, CanvasSheet } from "./view";
 
 export interface CanvasRow {
   id: string;

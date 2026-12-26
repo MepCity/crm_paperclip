@@ -1,0 +1,55 @@
+.canvas-form .canvas-field {
+  display: block;
+  min-width: 0;
+}
+
+.canvas-form-control .record-form-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.canvas-form-control .record-form-row__control {
+  flex: 1;
+  min-width: 0;
+}
+
+.canvas-form-control[data-form-label="top"] .record-form-row,
+.canvas-form-control[data-form-label="bottom"] .record-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.canvas-form-control .record-form-row__label {
+  color: var(--canvas-label-color, currentColor);
+  font-size: var(--canvas-label-size, inherit);
+  font-weight: var(--canvas-label-weight, inherit);
+}
+
+.canvas-form-control:is([data-form-label="right"], [data-form-label="bottom"])
+  .record-form-row__label {
+  order: 1;
+}
+
+.canvas-form-control[data-form-label="none"] .record-form-row__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.canvas-form-control[data-input-fill]
+  :is(input:not([type="checkbox"], [type="radio"]), textarea, select, button[aria-haspopup]) {
+  background: var(--canvas-input-background);
+}
+
+.canvas-form-control[data-input-ink]
+  :is(input:not([type="checkbox"], [type="radio"]), textarea, select, button[aria-haspopup]) {
+  color: var(--canvas-input-color);
+}
+
+.canvas-form-control[data-input-border]
+  :is(input:not([type="checkbox"], [type="radio"]), textarea, select, button[aria-haspopup]) {
+  border: var(--canvas-input-border);
+}

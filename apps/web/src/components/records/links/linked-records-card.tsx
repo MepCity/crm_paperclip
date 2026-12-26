@@ -15,6 +15,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { recordAllows, useModulePermission } from "@/lib/access";
 import { useModule, useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { usePrintContent } from "@/lib/records/print-content";
 import { recordFormat } from "@/lib/records/record-format";
 import { LINKS_PAGE_SIZE, useChangeRecordLinks, useRecordLinks } from "./use-record-links";
 
@@ -51,6 +52,7 @@ export function LinkedRecordsCard({
   targetId,
   recordPath,
 }: LinkedRecordsCardProps) {
+  const printing = usePrintContent();
   const t = useUiTranslations();
   const format = useFormat();
   const adapter = useMetadataDisplayAdapter();
@@ -70,7 +72,7 @@ export function LinkedRecordsCard({
   const columnNames = COLUMNS[related] ?? [
     ...new Set([nameField, ...(metadata.data?.businessCardFields.slice(0, 4) ?? []), "Owner"]),
   ];
-  const links = useRecordLinks(module, record.id, list, page, search.trim());
+  const links = useRecordLinks(module, record.id, list, page, search.trim(), printing);
   const change = useChangeRecordLinks(module, record.id, list);
 
   // A product's lists belong to the other record, whose edit right the server checks per row; so
@@ -78,7 +80,7 @@ export function LinkedRecordsCard({
   const holder = module === "Products" || list !== related ? related : module;
   const mayEditHolder = useModulePermission(holder, "edit");
   const owned = list === related && holder === module;
-  const canChange = mayEditHolder && (!owned || recordAllows(record.$access, "edit"));
+  const canChange = !printing && mayEditHolder && (!owned || recordAllows(record.$access, "edit"));
 
   const fields = metadata.data
     ? new Map(adapter.adaptModule(metadata.data).fields.map((field) => [field.apiName, field]))
@@ -115,7 +117,7 @@ export function LinkedRecordsCard({
       <div className="flex min-h-(--size-list-header-height) items-center justify-between gap-3 border-b border-panel-border py-2">
         <h3 className="text-md font-bold text-text-strong">{title}</h3>
         <div className="flex items-center gap-3">
-          {total > LINKS_PAGE_SIZE || search ? (
+          {!printing && (total > LINKS_PAGE_SIZE || search) ? (
             <TextField
               label={t("records.links.search", { title })}
               hideLabel
@@ -155,6 +157,11 @@ export function LinkedRecordsCard({
         <div className="overflow-x-auto py-2">
           <table className="w-full text-left text-md">
             <thead>
+              {printing ? (
+                <tr className="canvas-print-table-title">
+                  <th colSpan={columns.length + 1}>{title}</th>
+                </tr>
+              ) : null}
               <tr className="border-b border-panel-border">
                 {columns.map((field) => (
                   <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">
@@ -208,7 +215,7 @@ export function LinkedRecordsCard({
               ))}
             </tbody>
           </table>
-          {lastPage > 1 ? (
+          {!printing && lastPage > 1 ? (
             <div data-part="pager" className="flex items-center justify-end gap-3 px-2 py-2">
               <span className="text-md text-text-muted">
                 {t("records.links.page", { page, pages: lastPage, total })}

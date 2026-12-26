@@ -21,6 +21,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, useModulePermission, usePermissions } from "@/lib/access";
 import { moduleCreatePath, moduleTab } from "@/lib/crm-paths";
+import { PrintTableTitle, usePrintContent } from "@/lib/records/print-content";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import {
   ACTIVITY_ADD_NEW_ENTRIES,
@@ -111,6 +112,7 @@ const ACTIVITY_CARDS = { "open-activities": "open", "closed-activities": "closed
 const ACTIVITY_CONTROL = /^(column-view|table-plus|expand)-/;
 
 export function RelatedListCard({ definition, context }: RelatedListCardProps) {
+  const printing = usePrintContent();
   const baseLabel = useRecordLabel();
   const t = useUiTranslations();
   const permissions = usePermissions();
@@ -310,7 +312,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   }
 
   const recordId = context?.record?.id;
-  const ownButtons = recordId ? placed.at("related", id) : [];
+  const ownButtons = recordId && !printing ? placed.at("related", id) : [];
   const customButtons = ownButtons.length ? (
     <ButtonRow
       buttons={ownButtons}
@@ -320,6 +322,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     />
   ) : null;
 
+  if (printing && customCard != null) return customCard;
   if (customCard != null)
     return customButtons ? (
       <div className="flex flex-col gap-2">
@@ -340,11 +343,11 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
       <div className="flex items-center justify-between min-h-(--size-list-header-height) py-2 border-b border-panel-border">
         <div className="flex items-center gap-3">
           <h3 className="text-md font-bold text-text-strong">{displayTitle}</h3>
-          {afterTitleControls.map((ctrl) => renderControl(ctrl))}
+          {printing ? null : afterTitleControls.map((ctrl) => renderControl(ctrl))}
           {/* Beside the title: some lists draw their own controls into the right corner. */}
           {customButtons}
         </div>
-        {(rightControls.length > 0 || activities) && (
+        {!printing && (rightControls.length > 0 || activities) && (
           <div className="flex items-center gap-2">
             {rightControls.map((ctrl) => renderControl(ctrl))}
             {activities && context?.record && context.module ? (
@@ -361,7 +364,9 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
       </div>
 
       {customBody != null ? (
-        customBody
+        <PrintTableTitle.Provider value={printing ? displayTitle : undefined}>
+          {customBody}
+        </PrintTableTitle.Provider>
       ) : tableColumns &&
         tableColumns.length > 0 &&
         tablePreviewRows &&
@@ -369,6 +374,11 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
         <div className="overflow-x-auto py-2">
           <table className="w-full text-left text-md">
             <thead>
+              {printing ? (
+                <tr className="canvas-print-table-title">
+                  <th colSpan={tableColumns.length + 1}>{displayTitle}</th>
+                </tr>
+              ) : null}
               <tr className="border-b border-panel-border text-text-muted">
                 <th scope="col" className="w-8 px-2 py-2">
                   <span className="sr-only">{t("recordUi.relatedList.selection")}</span>
@@ -543,6 +553,11 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
         <div className="overflow-x-auto py-2">
           <table className="w-full text-left text-md">
             <thead>
+              {printing ? (
+                <tr className="canvas-print-table-title">
+                  <th colSpan={tableColumns.length + 1}>{displayTitle}</th>
+                </tr>
+              ) : null}
               <tr className="border-b border-panel-border text-text-muted">
                 <th scope="col" className="w-8 px-2 py-2">
                   <span className="sr-only">{t("recordUi.relatedList.selection")}</span>

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { CANVAS_BLOCKS, CANVAS_ICONS, CANVAS_LIMITS } from "./model";
+import { CANVAS_BLOCKS, CANVAS_ICONS, CANVAS_LIMITS, FIELD_STATES } from "./model";
+
+import { LABEL_SHEETS } from "./print";
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
 const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -174,6 +176,7 @@ export const partSchemas = {
       icon: z.enum(CANVAS_ICONS).optional(),
       labelStyle: styleSchema.optional(),
       valueStyle: styleSchema.optional(),
+      states: z.partialRecord(z.enum(FIELD_STATES), styleSchema).optional(),
     })
     .strict(),
   text: z.object({ ...base, type: z.literal("text"), content: textSchema }).strict(),
@@ -273,6 +276,20 @@ export const ruleSchema = z
   .strict();
 export const sealedRuleSchema = z.object({ id: ruleId, sealed: z.literal(true) }).strict();
 
+const printSchema = z
+  .object({
+    paper: z.enum(["a4", "letter", ...LABEL_SHEETS]),
+    orientation: z.enum(["portrait", "landscape"]),
+    margins: z.tuple([int(0, 50), int(0, 50), int(0, 50), int(0, 50)]),
+    mode: z.enum(["page", "list", "grid"]),
+    center: z.boolean(),
+    autoWidth: z.boolean(),
+    cuttingLines: z.boolean(),
+  })
+  .strict()
+  .refine(({ paper, mode }) => mode !== "grid" || (paper !== "a4" && paper !== "letter"));
+export type PrintSettings = z.infer<typeof printSchema>;
+
 export const pageSchema = z
   .object({
     style: styleSchema.optional(),
@@ -281,6 +298,7 @@ export const pageSchema = z
     maxWidth: int(240, 2400).nullable(),
     /** Width of one tile of a tile list. */
     tileWidth: int(160, 800).optional(),
+    print: printSchema.optional(),
     /** While the pointer is over a row or tile of a list. */
     hover: z.object({ background: colour, border: colour }).partial().strict().optional(),
   })

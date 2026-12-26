@@ -232,3 +232,43 @@ it("fits an imported design to the module", async () => {
   await expect(make(ctx, "Imported", definition)).resolves.toBeTruthy();
   await expect(canvas.fit(ctx, PLACE, { version: 1 })).rejects.toThrow("not a valid design");
 });
+
+it("publishes form designs only when complete and assigns them independently of detail", async () => {
+  const { ctx } = await createTestOrganization();
+  const profile = await profileOf(ctx, "administrator");
+  const place = { ...PLACE, kind: "form" } as const;
+  const layout = PLACE.layoutId ?? "";
+  const page = emptyDefinition(place).page;
+  const id = await canvas.create(ctx, { place, name: "Form", definition: build(page, []) });
+  const detail = await make(ctx);
+  await expect(canvas.setEnabled(ctx, id, true)).rejects.toThrow("Last Name");
+  expect(await canvas.recordDesign(ctx, "Leads", layout, "form")).toBeNull();
+  await canvas.save(ctx, id, 1, {
+    definition: build(
+      page,
+      leadsMetadata.fields
+        .filter((item) => item.required && !item.readOnly)
+        .map((item) => field(item.apiName)),
+    ),
+  });
+  await canvas.setEnabled(ctx, id, true);
+  await canvas.assign(ctx, "Leads", layout, {}, { [profile]: detail });
+  await canvas.assign(ctx, "Leads", layout, {}, { [profile]: id }, "form");
+  expect(await canvas.recordDesign(ctx, "Leads", layout)).toMatchObject({ id: detail });
+  expect(await canvas.recordDesign(ctx, "Leads", layout, "form")).toMatchObject({ id });
+});
+
+it("returns active print designs only in the reader's organization, with field access applied", async () => {
+  const { ctx } = await createTestOrganization();
+  const { ctx: other } = await createTestOrganization();
+  const { ctx: reader } = await addAccessTestMember(ctx, { profile: "standard" });
+  const place = { ...PLACE, layoutId: null, kind: "print" } as const;
+  const definition = build(emptyDefinition(place).page, [field("Company"), field("Phone")]);
+  const first = await canvas.create(ctx, { place, name: "Print", definition });
+  const second = await canvas.copy(ctx, first, "Other print");
+  await canvas.setEnabled(ctx, second, false);
+  const visible = await canvas.printDesigns(reader, "Leads");
+  expect(visible.map(({ id }) => id)).toEqual([first]);
+  expect(JSON.stringify(visible)).not.toContain("Phone");
+  expect(await canvas.printDesigns(other, "Leads")).toEqual([]);
+});

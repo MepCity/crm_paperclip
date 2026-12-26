@@ -9,7 +9,7 @@ import { Menu, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiLanguage } from "@/i18n/client-provider";
 import { CANVAS_ICON_VIEWS } from "./icons";
 import { cssOf } from "./style";
-import { textIn } from "./view";
+import { textIn } from "./text";
 
 export interface CanvasAction {
   id: string;

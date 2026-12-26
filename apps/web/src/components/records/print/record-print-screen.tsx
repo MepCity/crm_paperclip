@@ -11,6 +11,8 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
+import { DesignedPrint } from "@/modules/canvas/print/designed-print";
+import type { PrintChoice } from "@/modules/canvas/print/print-choice";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";
 import { PrintToolbar } from "./print-toolbar";
@@ -29,10 +31,12 @@ export function RecordPrintScreen({
   orgSlug,
   recordId,
   definition,
+  choice,
 }: {
   orgSlug: string;
   recordId: RecordId;
   definition: ModuleScreenDefinition;
+  choice?: PrintChoice;
 }) {
   const orgFormat = useFormat();
   const metadata = useMetadataDisplayAdapter();
@@ -59,6 +63,22 @@ export function RecordPrintScreen({
     return <div className="print-page" aria-hidden="true" />;
   }
 
+  const { title } = definition.detail.header(record, { orgSlug });
+  const moduleLabel = metadata.getModuleSingular(definition.apiName, definition.singularLabel);
+  if (choice?.design)
+    return (
+      <DesignedPrint
+        orgSlug={orgSlug}
+        module={module}
+        definition={definition}
+        design={choice.design}
+        records={[record]}
+        title={title}
+        moduleLabel={moduleLabel}
+        chooser={choice.chooser}
+      />
+    );
+
   if (isPrintedDocument(definition.apiName)) {
     return (
       <InventoryRecordPrint
@@ -66,20 +86,19 @@ export function RecordPrintScreen({
         module={definition.apiName}
         singularLabel={definition.singularLabel}
         record={record}
+        chooser={choice?.chooser}
       />
     );
   }
 
-  const { title } = definition.detail.header(record, { orgSlug });
   const sections = definition.detail.sections(module, record);
 
   return (
     <RecordFilesProvider module={definition.apiName} recordId={recordId}>
       <div className="print-page" data-print-kind="record">
-        <PrintToolbar
-          title={title}
-          moduleLabel={metadata.getModuleSingular(definition.apiName, definition.singularLabel)}
-        />
+        <PrintToolbar title={title} moduleLabel={moduleLabel}>
+          {choice?.chooser}
+        </PrintToolbar>
         <AllDayProvider value={record.fields.All_day === true}>
           {sections.map((section) => (
             <section key={section.title} className="print-page__section">

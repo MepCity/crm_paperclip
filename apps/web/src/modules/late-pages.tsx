@@ -1,6 +1,6 @@
 "use client";
 
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, useIsFetching, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import {
@@ -91,7 +91,11 @@ export function PagesAhead() {
   const module = moduleEntryByTab(tab)?.apiName;
   const orgSlug = useOptionalOrgSlug();
   const cache = useQueryClient().getQueryCache();
-  const subscribe = useCallback((changed: () => void) => cache.subscribe(changed), [cache]);
+  // The cache also tells while a page is being drawn, when nothing else may be updated.
+  const subscribe = useCallback(
+    (changed: () => void) => cache.subscribe(notifyManager.batchCalls(changed)),
+    [cache],
+  );
   const hasPageData = useSyncExternalStore(
     subscribe,
     () =>

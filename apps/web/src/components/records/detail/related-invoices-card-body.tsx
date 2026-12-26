@@ -13,6 +13,8 @@ import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
+import { PrintedRelatedHeading } from "./printed-related-heading";
+
 const LIST_PAGE_SIZE = 100;
 
 const INVOICES_CARD_COLUMNS = [
@@ -98,6 +100,7 @@ export function RelatedInvoicesCardBody({
     <div className="overflow-x-auto">
       <table className="w-full text-md">
         <thead>
+          <PrintedRelatedHeading columns={columns.length} />
           <tr className="border-b border-panel-border text-left text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold">

@@ -15,6 +15,7 @@ export function PrintToolbar({
   file,
   onClose,
   children,
+  disabled = false,
 }: {
   title: string;
   moduleLabel: string;
@@ -24,6 +25,7 @@ export function PrintToolbar({
   onClose?: () => void;
   /** More actions, before Print. */
   children?: ReactNode;
+  disabled?: boolean;
 }) {
   const router = useRouter();
   const t = useUiTranslations();
@@ -32,7 +34,7 @@ export function PrintToolbar({
   // proposes the page title as its name.
   const isFile = file !== undefined;
   useEffect(() => {
-    if (isFile) return;
+    if (isFile || disabled) return;
     if (new URLSearchParams(window.location.search).get("pdf") !== "1") return;
     setPdf(true);
     const timer = setTimeout(() => {
@@ -40,7 +42,7 @@ export function PrintToolbar({
       window.print();
     }, PRINT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [moduleLabel, title, isFile]);
+  }, [moduleLabel, title, isFile, disabled]);
   return (
     <header className="print-page__toolbar">
       <div>
@@ -50,7 +52,11 @@ export function PrintToolbar({
       </div>
       <div className="print-page__actions">
         {children}
-        <Button variant="primary" onPress={() => (file ? file.print() : window.print())}>
+        <Button
+          variant="primary"
+          isDisabled={disabled}
+          onPress={() => (file ? file.print() : window.print())}
+        >
           {t("recordUi.print.print")}
         </Button>
         <Button variant="secondary" onPress={() => (onClose ? onClose() : router.back())}>
