@@ -11,9 +11,12 @@ import {
 } from "@crm/core/attachments";
 import { isAttachmentParent } from "@crm/core/attachments/modules";
 import type { DocumentContent } from "@crm/core/documents";
-import { NotFoundError, ValidationError } from "@crm/core/errors";
-import type { OrgContext, RecordData, RecordService } from "@crm/core/records";
+import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
+import { toRecordInstant } from "@crm/core/format";
+import type { OrgContext, RecordData, RecordService, RecordWriteOptions } from "@crm/core/records";
 import type { createFixtureAttachmentLifecycle } from "@crm/core/records/fixture";
+import { canImport } from "@crm/core/transfer/types";
+import { assertTransferPermission } from "@/lib/api/transfer-permission";
 import { type ErrorLocalizer, encodeError } from "@/lib/api/wire/errors";
 import { safeAttachmentUrl } from "@/lib/attachments/safe-url";
 
@@ -60,6 +63,8 @@ export interface AttachmentDeps {
   blobs: BlobStore;
   batches: ReturnType<typeof createUploadBatchRegistry>;
   memberNames: () => Promise<ReadonlyMap<string, string>>;
+  sourceMemberIds: () => Promise<ReadonlySet<string>>;
+  sourceRecords: () => RecordService;
   /** Current version of a Documents file the actor can open; anything else is not found. */
   readDocument: (id: string) => Promise<DocumentContent>;
   /** Renders failures in the user's language; English when absent. */
@@ -196,6 +201,76 @@ function policyResponse(failure: FilePolicyError): Response {
     : error(415, "TYPE_NOT_ALLOWED", "This file type is not allowed.");
 }
 
+const SOURCE_KEYS = ["Created_Time", "Modified_Time", "Created_By", "Modified_By", "Owner"];
+
+async function readSource(parts: FormDataEntryValue[], deps: AttachmentDeps) {
+  const fail = (key: string, ...text: Parameters<typeof errorText>): never => {
+    throw new ValidationError({ [key]: [errorText(...text)] });
+  };
+  let raw: unknown;
+  try {
+    const part = parts[0];
+    if (parts.length === 1 && part !== undefined)
+      raw = JSON.parse(typeof part === "string" ? part : await part.text());
+  } catch {
+    // All malformed source parts use the same field error.
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return fail("source", "attachmentSourceJson", "Send one JSON object with the source values.");
+  const input = raw as Record<string, unknown>;
+  for (const key of Object.keys(input))
+    if (!SOURCE_KEYS.includes(key))
+      fail(key, "attachmentSourceKey", "This source field is not supported.");
+
+  const now = new Date().toISOString().slice(0, -1);
+  const time = (key: string) => {
+    if (!Object.hasOwn(input, key)) return undefined;
+    const value = input[key];
+    const utc = typeof value === "string" ? toRecordInstant(value) : null;
+    if (!utc || typeof value !== "string")
+      return fail(key, "attachmentSourceTime", "Enter an ISO 8601 date and time with an offset.");
+    // Normalizing an offset through Date only keeps milliseconds.
+    const fraction = /\.(\d+)/.exec(value)?.[1] ?? "";
+    const instant = `${utc.slice(0, 19)}.${fraction.replace(/0+$/, "").padEnd(3, "0")}`;
+    if (instant > now)
+      fail(key, "attachmentSourceFuture", "The source time cannot be in the future.");
+    return `${instant}Z`;
+  };
+  const createdTime = time("Created_Time");
+  const modifiedTime = time("Modified_Time");
+  if (createdTime && modifiedTime && modifiedTime.slice(0, -1) < createdTime.slice(0, -1))
+    fail("Modified_Time", "attachmentSourceOrder", "Modified time cannot be before created time.");
+
+  const members = ["Created_By", "Modified_By", "Owner"].some((key) => Object.hasOwn(input, key))
+    ? await deps.sourceMemberIds()
+    : undefined;
+  const member = (key: string) => {
+    if (!Object.hasOwn(input, key)) return undefined;
+    const value = input[key];
+    return typeof value === "string" && members?.has(value)
+      ? value
+      : fail(key, "chooseMember", "Choose a member of this organization.");
+  };
+  const createdBy = member("Created_By");
+  const modifiedBy = member("Modified_By");
+  const owner = member("Owner");
+  const options: RecordWriteOptions = {
+    sourceTimes: {
+      ...(createdTime === undefined ? {} : { createdTime }),
+      ...(modifiedTime === undefined ? {} : { modifiedTime }),
+    },
+    ...(createdBy || modifiedBy
+      ? {
+          sourceActors: {
+            ...(createdBy === undefined ? {} : { createdBy }),
+            ...(modifiedBy === undefined ? {} : { modifiedBy }),
+          },
+        }
+      : {}),
+  };
+  return { options, owner };
+}
+
 async function upload(deps: AttachmentDeps, params: AttachmentParams, request: Request) {
   await requireParent(deps, params);
   const kind: SelectionKind = params.module === "Notes" ? "note" : "record";
@@ -224,6 +299,13 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   } catch {
     return invalid("file", "Send a multipart form.");
   }
+  const sourceParts = form.getAll("source");
+  let audit: Awaited<ReturnType<typeof readSource>> | undefined;
+  if (sourceParts.length) {
+    if (!canImport(params.module)) throw new ForbiddenError();
+    await assertTransferPermission(deps.ctx, params.module, "create");
+    audit = await readSource(sourceParts, deps);
+  }
   const file = form.get("file");
   const url = form.get("attachmentUrl");
   const documentId = form.get("documentId");
@@ -232,18 +314,29 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   const hasDocument = typeof documentId === "string" && documentId !== "";
   if ([hasFile, hasUrl, hasDocument].filter(Boolean).length !== 1)
     return invalid("file", "Send exactly one file, one document or one attachment URL.");
+  if (hasDocument && audit)
+    throw new ValidationError({
+      source: [
+        errorText("attachmentSourceUpload", "Send source values with a file or link upload."),
+      ],
+    });
   const parent = { module: params.module, id: params.recordId };
+  const records = audit ? deps.sourceRecords() : deps.records;
 
   if (hasUrl) {
     const validatedUrl = safeAttachmentUrl(url);
     if (!validatedUrl) return invalid("attachmentUrl", "Send a valid HTTP or HTTPS URL.");
-    const created = await deps.records.create("Attachments", {
+    const input = {
       File_Name: validatedUrl,
       Size: "0",
       Parent_Id: parent,
       $type: "link",
       $link_url: validatedUrl,
-    });
+      ...(audit?.owner === undefined ? {} : { Owner: audit.owner }),
+    };
+    const created = audit
+      ? await records.create("Attachments", input, audit.options)
+      : await records.create("Attachments", input);
     return ok(201, {
       data: [
         {
@@ -276,7 +369,13 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
     throw failure;
   }
   try {
-    const { id, size } = await attachFile(deps, params, upload, budget.maxBytes);
+    const { id, size } = await attachFile(
+      { ...deps, records },
+      params,
+      upload,
+      budget.maxBytes,
+      audit,
+    );
     return ok(201, {
       data: [
         { code: "SUCCESS", details: { id, File_Name: upload.name, Size: size, $type: "file" } },
@@ -295,13 +394,18 @@ export async function attachFile(
   params: AttachmentParams,
   file: { name: string; size: number; type: string; stream: () => ReadableStream },
   maxBytes: number,
+  audit?: { options: RecordWriteOptions; owner?: string | undefined },
 ): Promise<{ id: string; size: number }> {
-  const { id } = await deps.records.create("Attachments", {
+  const input = {
     File_Name: file.name,
     Size: String(file.size),
     Parent_Id: { module: params.module, id: params.recordId },
     $type: "file",
-  });
+    ...(audit?.owner === undefined ? {} : { Owner: audit.owner }),
+  };
+  const { id } = audit
+    ? await deps.records.create("Attachments", input, audit.options)
+    : await deps.records.create("Attachments", input);
   const blobKey = { orgId: deps.ctx.orgId, attachmentId: id };
   try {
     const result = await deps.blobs.stage(
@@ -397,7 +501,11 @@ export async function handleAttachmentRequest(
     }
     return error(405, "INVALID_DATA", "Method not allowed.");
   } catch (failure) {
-    if (failure instanceof ValidationError || failure instanceof NotFoundError) {
+    if (
+      failure instanceof ValidationError ||
+      failure instanceof NotFoundError ||
+      failure instanceof ForbiddenError
+    ) {
       const encoded = encodeError(failure, await deps.errorLocalizer?.());
       return Response.json(encoded.body, { status: encoded.status, headers: NO_STORE });
     }

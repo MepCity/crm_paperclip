@@ -7,6 +7,7 @@ import {
   FilePolicyError,
   type FilePolicyErrorCode,
   inspectOoxml,
+  inspectXls,
   isOoxml,
   type Kind,
   resolveAllowedType,
@@ -108,6 +109,7 @@ describe("resolveAllowedType", () => {
     ["jpeg", "jpeg", "image/jpeg"],
     ["gif", "gif", "image/gif"],
     ["docx", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    ["xls", "xls", "application/vnd.ms-excel"],
     ["xlsx", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
     ["pptx", "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
   ])("accepts .%s with or without its declared type", (extension, kind, mediaType) => {
@@ -222,6 +224,103 @@ describe("createTextValidator", () => {
     const validator = createTextValidator();
     expect(() => validator.write(new Uint8Array([...encode("é"), 0xe2, 0x82]))).not.toThrow();
     expectPolicyError(() => validator.end(), "malformed");
+  });
+});
+
+/** Compound file v3 with one FAT sector, one directory sector and a 4 KiB stream. */
+function compoundFile(streamName: string) {
+  const sectorSize = 512;
+  const bytes = new Uint8Array(sectorSize * 11);
+  bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  const end = 0xfffffffe;
+  const free = 0xffffffff;
+  const header = new DataView(bytes.buffer, 0, sectorSize);
+  header.setUint16(24, 0x3e, true);
+  header.setUint16(26, 3, true);
+  header.setUint16(28, 0xfffe, true);
+  header.setUint16(30, 9, true);
+  header.setUint16(32, 6, true);
+  header.setUint32(44, 1, true);
+  header.setUint32(48, 1, true);
+  header.setUint32(56, 4096, true);
+  header.setUint32(60, end, true);
+  header.setUint32(68, end, true);
+  bytes.fill(0xff, 80, sectorSize * 2);
+  const fat = new DataView(bytes.buffer, sectorSize, sectorSize);
+  fat.setUint32(0, 0xfffffffd, true);
+  fat.setUint32(4, end, true);
+  for (let i = 2; i <= 9; i++) fat.setUint32(i * 4, i < 9 ? i + 1 : end, true);
+
+  const directory = new DataView(bytes.buffer, sectorSize * 2, sectorSize);
+  const entry = (at: number, name: string, type: number) => {
+    for (let i = 0; i < name.length; i++) directory.setUint16(at + i * 2, name.charCodeAt(i), true);
+    directory.setUint16(at + 64, (name.length + 1) * 2, true);
+    directory.setUint8(at + 66, type);
+    directory.setUint8(at + 67, 1);
+    for (const sibling of [68, 72, 76]) directory.setUint32(at + sibling, free, true);
+  };
+  entry(0, "Root Entry", 5);
+  directory.setUint32(76, 1, true);
+  directory.setUint32(116, end, true);
+  entry(128, streamName, 2);
+  directory.setUint32(128 + 116, 2, true);
+  directory.setUint32(128 + 120, 4096, true);
+  return bytes;
+}
+
+describe("inspectXls", () => {
+  const inspectWorkbook = (bytes: Uint8Array, read: (length: number) => void = () => {}) =>
+    inspectXls(bytes.length, async (start, length) => {
+      read(length);
+      return bytes.subarray(start, start + length);
+    });
+
+  it.each(["Workbook", "Book"])(
+    "finds the %s stream without reading its contents",
+    async (name) => {
+      const bytes = compoundFile(name);
+      let read = 0;
+      await inspectWorkbook(bytes, (length) => {
+        read += length;
+      });
+      expect(read).toBe(3 * 512);
+    },
+  );
+
+  it("refuses a renamed compound document even if its payload contains the workbook name", async () => {
+    const bytes = compoundFile("WordDocument");
+    bytes.set(
+      [..."Workbook"].flatMap((letter) => [letter.charCodeAt(0), 0]),
+      3 * 512,
+    );
+    expect(() => checkSignature("xls", bytes)).not.toThrow();
+    await expect(inspectWorkbook(bytes)).rejects.toMatchObject({ code: "malformed" });
+  });
+
+  it("does not mistake an embedded workbook for the top-level stream", async () => {
+    const bytes = compoundFile("WordDocument");
+    const workbook = compoundFile("Workbook");
+    const entries = 2 * 512;
+    bytes.set(workbook.subarray(entries + 128, entries + 256), entries + 384);
+    const directory = new DataView(bytes.buffer, entries, 512);
+    directory.setUint32(128 + 68, 2, true);
+    directory.setUint8(256 + 66, 1);
+    directory.setUint32(256 + 68, 0xffffffff, true);
+    directory.setUint32(256 + 72, 0xffffffff, true);
+    directory.setUint32(256 + 76, 3, true);
+    await expect(inspectWorkbook(bytes)).rejects.toMatchObject({ code: "malformed" });
+  });
+
+  it("refuses a truncated compound file and a directory sector outside the file", async () => {
+    const bytes = compoundFile("Workbook");
+    await expect(inspectWorkbook(bytes.subarray(0, 1300))).rejects.toMatchObject({
+      code: "malformed",
+    });
+    await expect(inspectWorkbook(bytes.subarray(0, -512))).rejects.toMatchObject({
+      code: "malformed",
+    });
+    new DataView(bytes.buffer).setUint32(48, 10, true);
+    await expect(inspectWorkbook(bytes)).rejects.toMatchObject({ code: "malformed" });
   });
 });
 

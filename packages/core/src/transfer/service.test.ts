@@ -86,6 +86,89 @@ async function data(
 const modules = ["Leads", "Contacts", "Accounts", "Deals"] as const;
 const match = { Leads: "Email", Contacts: "Email", Accounts: "Account_Name", Deals: "Deal_Name" };
 
+it("imports uploaded images with source times and warns about rejected image IDs", async () => {
+  const picture = { id: `file-${randomUUID()}`, name: "picture.png", type: "image/png", size: 32 };
+  const photo = { ...picture, id: `file-${randomUUID()}`, name: "photo.png" };
+  const document = {
+    id: `file-${randomUUID()}`,
+    name: "text.pdf",
+    type: "application/pdf",
+    size: 32,
+  };
+  const uploads = [picture, photo, document];
+  const s = setup({
+    records: (ctx) =>
+      createFixtureRecordService(ctx, {
+        uploadedFiles: async (ids) => uploads.filter(({ id }) => ids.includes(id)),
+      }),
+  });
+  await addTestFields(
+    s.ctx,
+    "Leads",
+    everyField.filter(({ apiName }) => apiName === "Photos"),
+  );
+  const fields = ["Last_Name", "Company", "Record_Image", "Photos", "Created_Time"];
+  const time = "2020-09-01T09:00:00+03:00";
+  const preview = await s.preview("Leads", fields, [
+    ["First", "Example", picture.id, photo.id, time],
+    ["Reused", "Example", picture.id, "", time],
+    ["Foreign", "Example", `file-${randomUUID()}`, "", time],
+    ["Document", "Example", document.id, "", time],
+    ["Invalid", "Example", "picture.png", "", time],
+  ]);
+  expect(preview.fields.map(({ apiName }) => apiName)).not.toContain("Record_Image");
+  expect(preview.fields.map(({ apiName }) => apiName)).not.toContain("Photos");
+  expect(preview.suggestedMapping.slice(2, 4).map(({ field }) => field)).toEqual([null, null]);
+  const job = await s.service.runImport(s.ctx, "Leads", preview.uploadId, {
+    mode: "add",
+    matchField: null,
+    mapping: fields.map((field, column) => ({ column, field })),
+    defaults: [],
+    ignoreEmptyOnUpdate: true,
+  });
+  expect(job.counts).toMatchObject({ created: 5, warnings: 4, errors: 0 });
+  expect(job.rows).toEqual(
+    [3, 4, 5, 6].map((row) => ({
+      row,
+      field: "Record_Image",
+      outcome: "warning",
+      code: "image_not_imported",
+    })),
+  );
+  const query = {
+    viewId: "all-leads",
+    page: 1,
+    perPage: 100,
+    filters: { field: "Company", comparator: "equal", value: "Example" } as const,
+  };
+  const { records } = await s.records.list("Leads", query);
+  expect(records.find(({ fields }) => fields.Last_Name === "First")?.fields).toMatchObject({
+    Record_Image: [picture],
+    Photos: [photo],
+    Created_Time: "2020-09-01T06:00:00.000Z",
+  });
+  expect(records.filter(({ fields }) => fields.Record_Image != null)).toHaveLength(1);
+  expect((await s.service.undoImport(s.ctx, job.id)).status).toBe("undone");
+  expect((await s.records.list("Leads", query)).records).toEqual([]);
+});
+
+it("writes a row without its mapped image when the uploaded image cannot be found", async () => {
+  const s = setup();
+  const photos = everyField.filter(({ apiName }) => apiName === "Photos");
+  await addTestFields(
+    s.ctx,
+    "Leads",
+    photos.map((field) => ({ ...field, required: true })),
+  );
+  const job = await s.run("Leads", [
+    { Last_Name: "Without Image", Company: "Example", Photos: `file-${randomUUID()}` },
+  ]);
+  expect(job.counts).toMatchObject({ created: 1, warnings: 1, errors: 0 });
+  expect(job.rows).toEqual([
+    { row: 2, field: "Photos", outcome: "warning", code: "image_not_imported" },
+  ]);
+});
+
 describe("notes", () => {
   it("adds notes to the records of the module they were opened from, by id or name", async () => {
     const s = setup();

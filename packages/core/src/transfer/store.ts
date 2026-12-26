@@ -57,7 +57,7 @@ export class ImportTakenOverError extends Error {
  * `until` while it works, so a job whose process died can be told from one that is running.
  */
 export interface TransferStore {
-  addImport(org: Org, job: ImportJob, until: Date): Promise<void>;
+  addImport(org: Org, job: ImportJob, until: Date, imageIds?: readonly string[]): Promise<void>;
   /**
    * Stores the result before the records are stored. It counts only after `completeImport`, so a
    * crash in between leaves both the result and the question whether the records are there.

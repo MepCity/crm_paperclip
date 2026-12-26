@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { standardPermissions } from "@crm/core/access/catalogue";
 import {
   BlobNotFoundError,
   createUploadBatchRegistry,
@@ -19,6 +20,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AttachmentDeps, type AttachmentParams, handleAttachmentRequest } from "./http";
 
 let dir: string;
+vi.mock("@crm/core", async (original) => ({
+  ...(await original<typeof import("@crm/core")>()),
+  listMembers: async (ctx: OrgContext) => [{ userId: ctx.userId }],
+}));
+vi.mock("@crm/core/access", async (original) => ({
+  ...(await original<typeof import("@crm/core/access")>()),
+  currentAccessSnapshot: async (ctx: OrgContext) => ({
+    profileKind: ctx.role === "admin" ? "administrator" : "standard",
+    permissions: { ...standardPermissions(), importModules: [] },
+  }),
+}));
+
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "attachments-http-"));
 });
@@ -26,14 +39,20 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function setup(orgId: string = randomUUID(), blobDir = dir) {
+function setup(orgId: string = randomUUID(), blobDir = dir, role: OrgContext["role"] = "admin") {
   const ctx: OrgContext = {
     orgId,
     orgSlug: "attachments-http",
     orgName: "Fixture Organization",
     userId: "test-user",
-    role: "admin",
+    role,
   };
+  const afterWrite = vi.fn(async () => {});
+  const sourceRecords = createFixtureRecordService(ctx, {
+    source: "import",
+    listMemberIds: async () => ["test-user", "source-user", "source-editor"],
+    writeObserver: { assertEditable: async () => {}, afterWrite },
+  });
   const deps: AttachmentDeps = {
     ctx,
     records: createFixtureRecordService(ctx),
@@ -41,11 +60,13 @@ function setup(orgId: string = randomUUID(), blobDir = dir) {
     blobs: new LocalDiskBlobStore(blobDir),
     batches: createUploadBatchRegistry(),
     memberNames: async () => new Map([["test-user", "Test User"]]),
+    sourceMemberIds: async () => new Set(["test-user", "source-user", "source-editor"]),
+    sourceRecords: () => sourceRecords,
     readDocument: async () => {
       throw new NotFoundError();
     },
   };
-  return deps;
+  return { ...deps, afterWrite, history: sourceRecords.history };
 }
 
 const PDF = () => new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\n");
@@ -112,6 +133,91 @@ async function purge(deps: AttachmentDeps) {
 }
 
 describe("Attachments HTTP handlers", () => {
+  it.each(["file", "link"])(
+    "keeps source attribution for a %s and logs the real writer",
+    async (type) => {
+      const deps = setup();
+      const id = await lead(deps);
+      const before = await deps.records.get("Leads", id);
+      deps.memberNames = async () =>
+        new Map([
+          ["source-user", "Source User"],
+          ["source-editor", "Source Editor"],
+        ]);
+      const values = {
+        Created_Time: "2020-01-02T11:04:05.123456+03:00",
+        Modified_Time: "2020-01-03T06:04:05-02:00",
+        Created_By: "source-user",
+        Modified_By: "source-editor",
+        Owner: "source-editor",
+      };
+      const body = form(
+        type === "file" ? { file: pdf() } : { attachmentUrl: "https://example.test/doc" },
+      );
+      body.set(
+        "source",
+        type === "file"
+          ? new Blob([JSON.stringify(values)], { type: "application/json" })
+          : JSON.stringify(values),
+      );
+      const response = await post(deps, id, body);
+      expect(response.status, await response.clone().text()).toBe(201);
+      const attachmentId = (await response.json()).data[0].details.id;
+      const listed = await (await call(deps, { module: "Leads", recordId: id })).json();
+      expect(listed.data[0]).toMatchObject({
+        Created_Time: "2020-01-02T08:04:05.123456Z",
+        Modified_Time: "2020-01-03T08:04:05.000Z",
+        Created_By: { id: "source-user", name: "Source User" },
+        Owner: { id: "source-editor", name: "Source Editor" },
+      });
+      expect((await deps.records.get("Attachments", attachmentId)).fields.Modified_By).toBe(
+        "source-editor",
+      );
+      expect(await deps.records.get("Leads", id)).toEqual(before);
+      const { events } = await deps.history.list("Leads", id, { perPage: 20 });
+      expect(events.find(({ kind }) => kind === "attachment_added")?.actor.id).toBe(
+        deps.ctx.userId,
+      );
+      expect(deps.afterWrite).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses the source part to a member without import permission and accepts a normal upload", async () => {
+    const deps = setup(undefined, dir, "member");
+    const id = await lead(deps);
+    expect((await post(deps, id, form({ file: pdf(), source: "{" }))).status).toBe(403);
+    expect((await call(deps, { module: "Leads", recordId: id })).status).toBe(204);
+    expect(await readdir(dir)).toEqual([]);
+
+    const response = await post(deps, id, form({ file: pdf() }));
+    expect(response.status).toBe(201);
+    const { data } = await (await call(deps, { module: "Leads", recordId: id })).json();
+    expect(data[0].Created_By).toEqual({ id: "test-user", name: "Test User" });
+  });
+
+  it.each([
+    ["{", "source"],
+    ["null", "source"],
+    ['{"other":true}', "other"],
+    ['{"Created_Time":"2020-02-30T12:00:00Z"}', "Created_Time"],
+    ['{"Created_Time":"2020-02-28T12:00:00"}', "Created_Time"],
+    ['{"Modified_Time":"2099-01-01T12:00:00Z"}', "Modified_Time"],
+    [
+      '{"Created_Time":"2020-01-01T12:00:00.0012Z","Modified_Time":"2020-01-01T12:00:00.0011Z"}',
+      "Modified_Time",
+    ],
+    ['{"Owner":"foreign-user"}', "Owner"],
+    ['{"Created_By":null}', "Created_By"],
+    ['{"Modified_By":"unknown-user"}', "Modified_By"],
+  ])("refuses invalid source values for %s", async (source, key) => {
+    const deps = setup();
+    const id = await lead(deps);
+    const response = await post(deps, id, form({ file: pdf(), source }));
+    expect(response.status).toBe(400);
+    expect(Object.keys((await response.json()).details.fields)).toEqual([key]);
+    expect((await call(deps, { module: "Leads", recordId: id })).status).toBe(204);
+    expect(await readdir(dir)).toEqual([]);
+  });
   it("rejects records without attachments before reading records or processing attachment inputs", async () => {
     const deps = setup();
     deps.records.get = async () => {

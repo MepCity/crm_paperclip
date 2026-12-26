@@ -9,6 +9,7 @@ export const MAX_FIELD_FILE_BYTES = 20_000_000;
 /** The pictures the attachment rules know. */
 export const IMAGE_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/gif"];
 const FILE_FIELD_TYPES: ReadonlySet<string> = new Set(["imageupload", "fileupload"]);
+const RECORD_FILE_ID = /^file-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** How many files one record can hold in the field. */
 export interface UploadFormat {
@@ -20,6 +21,11 @@ export type RecordFile = JsonObject & { id: string; name: string; size: number; 
 
 export const isFileField = (field: Pick<FieldDefinition, "dataType">): boolean =>
   FILE_FIELD_TYPES.has(field.dataType);
+
+export const isImageField = (field: Pick<FieldDefinition, "dataType">): boolean =>
+  field.dataType === "profileimage" || field.dataType === "imageupload";
+
+export const isRecordFileId = (id: string): boolean => RECORD_FILE_ID.test(id);
 
 /** The most files a field of the type can allow. */
 export const maxFilesOf = (dataType: string): number =>

@@ -26,7 +26,7 @@ import {
   type RecordService,
   type RecordWriteOptions,
 } from "../records/contract";
-import { isFileField } from "../records/files";
+import { isFileField, isImageField, isRecordFileId } from "../records/files";
 import { LOCK_FIELD } from "../records/locking";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
@@ -119,6 +119,7 @@ export const writable = (field: FieldDefinition) =>
   field.dataType !== "autonumber" &&
   field.dataType !== "subform" &&
   !isFileField(field) &&
+  !isImageField(field) &&
   (field.views.create || field.views.edit);
 function coerceBoolean(field: FieldDefinition, raw: string): boolean {
   const word = normalizeKey(raw);
@@ -142,6 +143,27 @@ export const importable = (field: FieldDefinition) =>
     ((field.apiName === LOCK_FIELD && field.dataType === "boolean") ||
       (ACTOR_FIELDS.has(field.apiName) && field.dataType === "ownerlookup") ||
       isAddedAutoNumber(field)));
+/** An API mapping can name an image column, but the mapping screen never offers it. */
+const canMapImage = (field: FieldDefinition) =>
+  isImageField(field) && !isClosed(field) && !field.readOnly && field.views.create;
+
+/** Files named by mapped image cells, including replacements for empty cells. */
+export function importImageIds(
+  metadata: ModuleMetadata,
+  upload: Upload,
+  settings: ImportSettings,
+): string[] {
+  if (settings.mode === "update") return [];
+  const images = new Set(metadata.fields.filter(canMapImage).map((field) => field.apiName));
+  const columns = settings.mapping.filter(({ field }) => field && images.has(field));
+  const ids = new Set<string>();
+  for (const { column, replaceEmptyWith } of columns)
+    for (const row of upload.rows) {
+      const id = (row[column] || replaceEmptyWith || "").trim();
+      if (isRecordFileId(id)) ids.add(id);
+    }
+  return [...ids];
+}
 /** The form of a call has no owner to choose, but a file says whose call it was. */
 const isCallOwner = (module: TransferModule, field: FieldDefinition) =>
   module === "Calls" && field.apiName === "Owner" && !field.readOnly;
@@ -495,7 +517,8 @@ export function validateMapping(
     metadata.fields,
     upload,
     mapping,
-    (field) => importable(field) && (field.apiName !== LOCK_FIELD || canImportLock),
+    (field) =>
+      canMapImage(field) || (importable(field) && (field.apiName !== LOCK_FIELD || canImportLock)),
   );
   const defaults = new Set<string>();
   for (const item of settings.defaults) {
@@ -1304,6 +1327,7 @@ export async function startImport(
         () => Promise<{ resolved: FieldValue } | { failure: RowError }>
       >();
       let sourceLocked: true | undefined;
+      const sourceImages = new Set<string>();
       let optOutMode: RecordWriteOptions["optOutMode"];
       const sourceTimes: NonNullable<RecordWriteOptions["sourceTimes"]> = {};
       const sourceActors: NonNullable<RecordWriteOptions["sourceActors"]> = {};
@@ -1320,6 +1344,19 @@ export async function startImport(
           continue;
         if (field.apiName === LOCK_FIELD) {
           if (!target && value.trim() && coerceBoolean(field, value)) sourceLocked = true;
+          continue;
+        }
+        if (isImageField(field)) {
+          const id = value.trim();
+          if (!id) continue;
+          if (target) {
+            warnings.push({ field: field.apiName, code: "image_not_imported" });
+          } else {
+            sourceImages.add(field.apiName);
+            const valid = isRecordFileId(id);
+            values[field.apiName] = valid ? [{ id }] : null;
+            if (!valid) warnings.push({ field: field.apiName, code: "image_not_imported" });
+          }
           continue;
         }
         if (TIME_FIELDS.has(field.apiName)) {
@@ -1524,6 +1561,7 @@ export async function startImport(
           : { expectedRevision: settings.expectedRevision }),
         ...(Object.keys(sourceTimes).length ? { sourceTimes } : {}),
         ...(sourceActors.createdBy || sourceActors.modifiedBy ? { sourceActors } : {}),
+        ...(sourceImages.size ? { sourceImages: [...sourceImages] } : {}),
         ...(Object.keys(sourceAutoNumbers).length
           ? {
               sourceAutoNumbers: {
@@ -1596,14 +1634,19 @@ export async function startImport(
             error.reason === "rule" ||
             attempt >= 5 ||
             !bad.length ||
-            !bad.every((name) => name in values && droppable(name))
+            !bad.every((name) => name in values && (sourceImages.has(name) || droppable(name)))
           ) {
             await assigned?.release();
             throw error;
           }
           for (const name of bad) {
-            delete values[name];
-            warnings.push({ field: name, code: "value_cleared" });
+            if (sourceImages.has(name)) {
+              values[name] = null;
+              warnings.push({ field: name, code: "image_not_imported" });
+            } else {
+              delete values[name];
+              warnings.push({ field: name, code: "value_cleared" });
+            }
           }
         }
       }

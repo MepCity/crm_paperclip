@@ -133,7 +133,7 @@ import { DEAL_TEAM_FIELD, DEAL_TEAM_FIELD_ID, DEAL_TEAM_MODULE } from "../deal-t
 import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES, isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import { settleDependencies } from "../field-dependencies";
-import { isFileField, type RecordFile } from "../files";
+import { isFileField, isImageField, type RecordFile, recordFiles } from "../files";
 import { heavyRead } from "../heavy-reads";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
@@ -270,7 +270,7 @@ import {
   searchableText,
   searchRelevanceScorer,
 } from "./discovery";
-import { filesOf, settledFiles } from "./files";
+import { filesOf, recordFileIds, settledFiles } from "./files";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
 import { fixtureHistoryStore, noteHistory, prepareHistory } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
@@ -637,7 +637,7 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   /** Live membership source; defaults to authorized contexts opened in this fixture org. */
   listMemberIds?: () => Promise<readonly string[]>;
   /** The files among `ids` that the caller uploaded; without it a write can add none. */
-  uploadedFiles?: (ids: readonly string[]) => Promise<readonly RecordFile[]>;
+  uploadedFiles?: (ids: readonly string[], forImport?: boolean) => Promise<readonly RecordFile[]>;
   /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
   listRoleIds?: () => Promise<readonly string[]>;
   /** The organization's profile ids; a lock can exempt only profiles that exist. */
@@ -2220,9 +2220,13 @@ export function createFixtureRecordService(
   ) => {
     const optional = bundle.optionalFields?.(fields);
     const allowEmptyLines = options?.allowEmptyLines === true;
-    return optional?.length || allowEmptyLines
+    const sourceImages = options?.sourceImages;
+    return optional?.length || allowEmptyLines || sourceImages?.length
       ? bundle.metadata.fields.map((f) => {
-          if (allowEmptyLines && f.dataType === "subform") {
+          if (
+            (allowEmptyLines && f.dataType === "subform") ||
+            (isImageField(f) && sourceImages?.includes(f.apiName))
+          ) {
             return { ...f, required: false };
           }
           return optional?.includes(f.apiName) &&
@@ -2295,10 +2299,13 @@ export function createFixtureRecordService(
   };
   const uploads = new Map<string, RecordFile>();
   /** Reads what the caller uploaded, as a write itself runs without waiting. */
-  const loadUploads = async (module: string, input: RecordInput) => {
+  const loadUploads = async (module: string, input: RecordInput, forImport?: boolean) => {
     const ids = filesOf(bundleFor(module).metadata.fields, input).map((file) => file.id);
-    if (!ids.length || !options?.uploadedFiles) return;
-    for (const file of await options.uploadedFiles([...new Set(ids)])) uploads.set(file.id, file);
+    const loaded = ids.length
+      ? await options?.uploadedFiles?.([...new Set(ids)], forImport)
+      : undefined;
+    for (const file of loaded ?? []) uploads.set(file.id, file);
+    return loaded ?? [];
   };
   /** The files of the input, known from the records of `sources` or uploaded by the caller. */
   const withFiles = (
@@ -2306,14 +2313,36 @@ export function createFixtureRecordService(
     input: RecordInput,
     sources: readonly { module: string; fields: RecordData["fields"] }[] = [],
     stored?: RecordData["fields"],
+    loaded?: readonly RecordFile[],
   ): RecordInput => {
     const { fields } = bundleFor(module).metadata;
-    if (!fields.some((field) => isFileField(field) || isSubform(field))) return input;
-    const known = new Map(uploads);
+    if (!fields.some((field) => isFileField(field) || isImageField(field) || isSubform(field)))
+      return input;
+    const known = loaded ? new Map(loaded.map((file) => [file.id, file])) : new Map(uploads);
     for (const source of sources)
       for (const file of filesOf(bundleFor(source.module).metadata.fields, source.fields))
         known.set(file.id, file);
     return settledFiles(fields, input, known, stored);
+  };
+  /** Check the unit's current rows, including earlier rows of the same import and the recycle bin. */
+  const assertUnusedImages = (names: readonly string[], input: RecordInput) => {
+    const errors: Record<string, ReturnType<typeof errorText>[]> = Object.create(null);
+    const seen = new Set<string>();
+    for (const name of names) {
+      for (const { id } of recordFiles(input[name])) {
+        const hasFile = (rows: ReadonlyMap<string, RecordData> | undefined) =>
+          rows && indexedRows(rows, "record-files", recordFileIds, id).length > 0;
+        if (
+          seen.has(id) ||
+          [...state.modules.values()].some(
+            ({ records, deletedRecords }) => hasFile(records) || hasFile(deletedRecords),
+          )
+        )
+          errors[name] = [errorText("imageInUse", "This image is already in use.")];
+        else seen.add(id);
+      }
+    }
+    if (Object.keys(errors).length) throw new ValidationError(errors);
   };
   const assertModuleWritable = (module: string) => {
     if (bundleFor(module).readOnly) throw new ForbiddenError("This module is read-only.");
@@ -6330,11 +6359,17 @@ export function createFixtureRecordService(
           bundle.metadata.fields,
         ),
       );
-      await loadUploads(module, entered);
+      const loaded = await loadUploads(
+        module,
+        entered,
+        createOpts?.sourceImages ? true : undefined,
+      );
       const normalized = withFiles(
         module,
         entered,
         source === undefined ? [] : [{ module, fields: recordFor(module, source).fields }],
+        undefined,
+        createOpts?.sourceImages ? loaded : undefined,
       );
       validateInput(
         normalized,
@@ -6383,6 +6418,7 @@ export function createFixtureRecordService(
               webformModuleStatus(module, state.made.get(module)) !== "available"
             )
               throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+            if (createOpts?.sourceImages) assertUnusedImages(createOpts.sourceImages, normalized);
             let record = insertRecord(module, normalized, createOpts, undefined, members);
             if (!createOpts?.webformSubmission)
               assertLayoutRules(module, record, undefined, writer);

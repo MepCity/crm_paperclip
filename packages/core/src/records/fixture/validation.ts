@@ -43,7 +43,8 @@ export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): bo
       value.length <= MAX_LINKED_RECORDS &&
       value.every((item) => item !== null && acceptsFieldValue(singleLookup(field), item))
     );
-  if (isFileField(field)) return Array.isArray(value) && recordFiles(value).length === value.length;
+  if (isFileField(field) || (field.dataType === "profileimage" && Array.isArray(value)))
+    return Array.isArray(value) && recordFiles(value).length === value.length;
   if (field.acceptsJsonArray) return isJsonArray(value);
   if (Array.isArray(value)) return false;
   switch (field.dataType) {

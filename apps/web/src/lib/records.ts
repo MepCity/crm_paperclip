@@ -151,7 +151,7 @@ export function getRecordService(
     schema: getCustomizationCoordinator(),
     access: async () => blueprint?.access ?? channelAccess(ctx, channel),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
-    uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
+    uploadedFiles: (ids, forImport) => uploadedRecordFiles(ctx, ids, forImport),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
     listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),

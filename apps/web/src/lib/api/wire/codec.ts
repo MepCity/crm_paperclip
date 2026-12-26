@@ -156,7 +156,7 @@ function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
       invalid(field.apiName);
     return { module, id: ref.id, ...referenceName(ref, field.apiName) };
   }
-  if (field.acceptsJsonArray) {
+  if (field.acceptsJsonArray || (field.dataType === "profileimage" && Array.isArray(value))) {
     if (!isJsonArray(value)) invalid(field.apiName);
     const sent = structuredClone(value);
     return field.dataType === "subform" ? (withTargetModules(field, sent) as FieldValue) : sent;

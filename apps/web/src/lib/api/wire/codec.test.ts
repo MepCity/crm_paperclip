@@ -116,6 +116,19 @@ function criteriaTree(nodes: number) {
 }
 
 describe("wire codec", () => {
+  it("round-trips an imported profile image and a legacy image reference", () => {
+    const uploaded = {
+      id: `file-${randomUUID()}`,
+      name: "portrait.png",
+      type: "image/png",
+      size: 128,
+    };
+    for (const value of [[uploaded], values.profileimage]) {
+      const record: RecordData = { id: "row-id", fields: { id: "row-id", profileimage: value } };
+      expect(decodeRecord(json(encodeRecord(record, metadata)), metadata)).toEqual(record);
+    }
+  });
+
   it("bounds criteria value arrays without changing accepted values", () => {
     const value = Array.from({ length: MAX_CRITERIA_GROUP_SIZE }, (_, i) => `Value ${i}`);
     const leaf = { field: { api_name: "Company" }, comparator: "equal", value };

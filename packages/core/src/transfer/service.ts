@@ -36,6 +36,7 @@ import {
   dependentParentIds,
   type ImportProgress,
   importable,
+  importImageIds,
   importMetadata,
   isTimestampColumn,
   matchFields,
@@ -139,6 +140,7 @@ interface ImportSource {
   way: "import" | "quiet_import";
   upload: Upload;
   settings: ImportSettings;
+  imageIds?: readonly string[];
   dependents?: DependentSource[];
 }
 /**
@@ -235,7 +237,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
    * counts the parts, also for a caller who hears of a failure.
    */
   const takeRows = async (
-    { ctx, way, upload, settings, dependents }: ImportSource,
+    { ctx, way, upload, settings, dependents, imageIds }: ImportSource,
     job: ImportJob,
     metadata: ModuleMetadata,
     matchField: string | null,
@@ -291,6 +293,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
               way,
               upload,
               settings,
+              ...(imageIds?.length ? { imageIds } : {}),
               ...(dependents?.length ? { dependents } : {}),
             } satisfies ImportSource)
           : undefined;
@@ -670,13 +673,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         undoable: false,
         rows: [],
       };
-      await store.addImport(ctx, job, lease());
+      const imageIds = importImageIds(metadata, upload, settings);
+      await store.addImport(ctx, job, lease(), imageIds);
       const parts = { parts: 0 };
       try {
         // Refused rows are reported; a failure keeps none of the rows of its part.
         await working(ctx, "import", job.id, () =>
           takeRows(
-            { ctx, way, upload, settings: copy(settings), dependents },
+            { ctx, way, upload, settings: copy(settings), dependents, imageIds },
             job,
             metadata,
             matchField,

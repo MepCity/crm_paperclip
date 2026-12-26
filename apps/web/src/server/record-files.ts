@@ -8,6 +8,7 @@ import { NotFoundError, ValidationError } from "@crm/core/errors";
 import {
   type FieldDefinition,
   isFileField,
+  isImageField,
   MAX_FIELD_FILE_BYTES,
   type OrgContext,
   type RecordData,
@@ -32,7 +33,12 @@ function fileField(
   const field = fields.find((candidate) => candidate.apiName === name);
   const target =
     field && column ? subformColumns(field).find(({ apiName }) => apiName === column) : field;
-  return target && isFileField(target) && !field?.readOnly && !target.readOnly ? target : undefined;
+  return target &&
+    (isFileField(target) || isImageField(target)) &&
+    !field?.readOnly &&
+    !target.readOnly
+    ? target
+    : undefined;
 }
 
 export async function uploadForField(
@@ -46,12 +52,7 @@ export async function uploadForField(
   if (!field) throw new ValidationError({ field: ["Name an image or file field."] });
   const { size, ...upload } = readUpload(request);
   return acceptUpload(MAX_FIELD_FILE_BYTES, () =>
-    uploadRecordFile(
-      ctx,
-      blobs(),
-      { ...upload, expectedBytes: size },
-      field.dataType === "imageupload",
-    ),
+    uploadRecordFile(ctx, blobs(), { ...upload, expectedBytes: size }, isImageField(field)),
   );
 }
 

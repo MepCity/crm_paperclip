@@ -618,6 +618,8 @@ export interface RecordWriteOptions {
   sourceLocked?: true;
   /** Source audit actors resolved by an import. The history entry still uses the writer. */
   sourceActors?: { createdBy?: string; modifiedBy?: string };
+  /** Create only: mapped image fields take unused uploads or are left empty with a warning. */
+  sourceImages?: readonly string[];
   /** Create only: numbers mapped by an import, with a receipt for each replaced duplicate. */
   sourceAutoNumbers?: {
     values: Readonly<Record<string, string>>;

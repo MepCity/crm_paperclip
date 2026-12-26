@@ -1,6 +1,11 @@
 import { sql } from "drizzle-orm";
 import { errorText, NotFoundError, ValidationError } from "../errors";
-import { IMAGE_TYPES, MAX_FIELD_FILE_BYTES, type RecordFile } from "../records/files";
+import {
+  IMAGE_TYPES,
+  isRecordFileId,
+  MAX_FIELD_FILE_BYTES,
+  type RecordFile,
+} from "../records/files";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import type { BlobStore } from "./blob-store";
@@ -14,13 +19,29 @@ import { FilePolicyError, resolveAllowedType } from "./file-policy";
 
 /** Marks the ids of record files, so that the records holding one can be found by its text. */
 const PREFIX = "file-";
-const UUID = /^file-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** A file that no record holds is kept this long: a form may be open that still names it. */
 const UNUSED_FOR_HOURS = 24;
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 const rowId = (id: string): string | undefined =>
-  UUID.test(id) ? id.slice(PREFIX.length) : undefined;
+  isRecordFileId(id) ? id.slice(PREFIX.length) : undefined;
+
+/** Refresh the sweep deadline in the same transaction that registers the running import. */
+export async function keepImportRecordFiles(
+  tx: Transaction,
+  orgId: string,
+  userId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const known = ids.flatMap((id) => rowId(id) ?? []);
+  if (!known.length) return;
+  await tx.execute(sql`
+    update record_files set unused_since = now()
+    where organization_id = ${orgId} and created_by = ${userId}
+      and kiosk_run_id is null and unused_since is not null
+      and id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(known)}::jsonb))
+  `);
+}
 
 /** Stores one uploaded file; it belongs to the caller until a record names it. */
 export async function uploadRecordFile(
@@ -99,6 +120,7 @@ export async function uploadedKioskFiles(
 export async function uploadedRecordFiles(
   ctx: OrgContext,
   ids: readonly string[],
+  forImport = false,
 ): Promise<RecordFile[]> {
   const known = ids.flatMap((id) => rowId(id) ?? []);
   if (!known.length) return [];
@@ -109,6 +131,7 @@ export async function uploadedRecordFiles(
       from content_blobs b
       where b.organization_id = f.organization_id and b.id = f.blob_id
         and f.organization_id = ${ctx.orgId} and f.created_by = ${ctx.userId}
+        ${forImport ? sql`and f.kiosk_run_id is null` : sql``}
         and f.id in (${sql.join(
           known.map((id) => sql`${id}::uuid`),
           sql`, `,
@@ -159,7 +182,7 @@ async function sweep(ctx: OrgContext, blobs: BlobStore): Promise<void> {
 
 /**
  * Notes which files are held by a record, also one in the recycle bin or in a removed field, or by
- * the draft of a wizard, and deletes those that nothing has held for `hours`.
+ * a wizard draft, a kiosk, or a running import, and deletes those that nothing has held for `hours`.
  */
 export async function sweepRecordFiles(
   ctx: OrgContext,
@@ -189,6 +212,13 @@ async function dropUnused(tx: Transaction, orgId: string, hours: number): Promis
       select distinct (regexp_matches(data, '"file-([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"',
         'g'))[1]::uuid as id
       from holders where data like '%"file-%'
+      union
+      select f.id
+      from transfer_imports i
+      cross join lateral jsonb_array_elements_text(i.source::jsonb->'imageIds') named(file_id)
+      join record_files f on f.organization_id = i.organization_id and f.created_by = i.created_by
+        and f.kiosk_run_id is null and f.id = substring(named.file_id from 6)::uuid
+      where i.organization_id = ${orgId} and i.status = 'running'
     ), marked as (
       update record_files f
       set unused_since = case when u.id is null then now() end

@@ -1,4 +1,11 @@
-import { getSession, parseEnv, requireOrgContext, storedNames, userNameMap } from "@crm/core";
+import {
+  getSession,
+  listMembers,
+  parseEnv,
+  requireOrgContext,
+  storedNames,
+  userNameMap,
+} from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { createUploadBatchRegistry, LocalDiskBlobStore } from "@crm/core/attachments";
 import {
@@ -70,6 +77,9 @@ export function attachmentRoute() {
           blobs,
           batches,
           memberNames: () => userNameMap(fromProgram(request) ? storedNames(ctx) : ctx),
+          sourceMemberIds: async () =>
+            new Set((await listMembers(ctx)).map(({ userId }) => userId)),
+          sourceRecords: () => getRecordService(ctx, { source: "import", automation: false }),
           readDocument: (id) => getDocumentStore(ctx).readContent(id),
           errorLocalizer: async () => errorLocalizer(await errorLanguage(userId)),
         },

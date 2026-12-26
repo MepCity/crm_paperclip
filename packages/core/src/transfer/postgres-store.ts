@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { keepImportRecordFiles } from "../attachments/record-files";
 import { systemOrgContext, withOrg, withReservedOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { searchKey } from "../text";
@@ -105,14 +106,17 @@ export function createPostgresTransferStore(): TransferStore {
     if (writer && !rowCount) throw new ImportTakenOverError();
   };
   return {
-    async addImport(org, job, until) {
-      await db(org, (tx) =>
-        tx.execute(sql`
+    async addImport(org, job, until, imageIds) {
+      await db(org, async (tx) => {
+        if (imageIds?.length)
+          await keepImportRecordFiles(tx, org.orgId, job.createdBy.id, imageIds);
+        await tx.execute(sql`
           INSERT INTO transfer_imports
-            (organization_id, id, module, file_name, created_by, created_at, busy_until)
+            (organization_id, id, module, file_name, created_by, created_at, busy_until, source)
           VALUES (${org.orgId}, ${job.id}, ${job.module}, ${job.fileName}, ${job.createdBy.id},
-            ${job.createdAt}, ${until.toISOString()})`),
-      );
+            ${job.createdAt}, ${until.toISOString()},
+            ${imageIds?.length ? JSON.stringify({ imageIds }) : null})`);
+      });
     },
     async prepareImport(org, job, createdIds, refused, writer) {
       await step(

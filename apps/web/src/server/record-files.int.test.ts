@@ -2,22 +2,34 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createTransferService, listMembers, withOrg } from "@crm/core";
 import { listProfiles, putFieldPermissions, putModuleDefaults } from "@crm/core/access";
-import { LocalDiskBlobStore, sweepRecordFiles, uploadedRecordFiles } from "@crm/core/attachments";
+import {
+  LocalDiskBlobStore,
+  sweepRecordFiles,
+  uploadedRecordFiles,
+  uploadRecordFile,
+} from "@crm/core/attachments";
 import { addTestFields, everyField, fieldBase } from "@crm/core/customization/test-fields";
 import type { RecordFile } from "@crm/core/records";
 import { createFixtureRecycleBinService } from "@crm/core/records/fixture";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, createTestUser } from "@crm/core/testing";
+import { createPostgresTransferStore } from "@crm/core/transfer/storage";
 import { newButton, newScreen, newSection } from "@crm/core/wizards";
-import { closeDb, createDb, type Database } from "@crm/db";
+import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import {
+  POST as ADD_ATTACHMENT,
+  GET as LIST_ATTACHMENTS,
+} from "@/app/crm/v2.2/[module]/[recordId]/Attachments/route";
 import { GET } from "@/app/crm/v2.2/[module]/[recordId]/files/[fileId]/route";
 import { POST } from "@/app/crm/v2.2/[module]/actions/upload_file/route";
 import { GET as GET_OF_DRAFT } from "@/app/crm/v2.2/wizards/drafts/[draftId]/files/[fileId]/route";
-import { getRecordService } from "@/lib/records";
+import { assertTransferPermission } from "@/lib/api/transfer-permission";
+import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { getWizards, saveWizardDraft, submitWizard } from "./wizards";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
@@ -236,4 +248,144 @@ it("keeps the files of a wizard draft, and gives them to its writer alone", asyn
   await sweepRecordFiles(org.ctx, blobs, 24);
   await sweepRecordFiles(org.ctx, blobs, -1);
   expect(await uploadedRecordFiles(org.ctx, [paper.id])).toEqual([]);
+});
+
+it("keeps pending import images through a sweep and releases them after undo and purge", async () => {
+  const blobs = new LocalDiskBlobStore();
+  const picture = async (as: As, field: string, name: string) => {
+    const result = await send(as, field, name, PNG);
+    expect(result.status).toBe(200);
+    return result.file;
+  };
+  const own = await picture(org.admin, "Record_Image", "import.png");
+  const custom = await picture(org.admin, "Photos", "custom.png");
+  const otherMember = await picture(member, "Record_Image", "another-member.png");
+  const pdf = (await send(org.admin, "Papers", "import.pdf", PDF)).file;
+  const foreign = await createTestOrganization(org.admin);
+  const otherOrg = await uploadRecordFile(
+    foreign.ctx,
+    blobs,
+    {
+      fileName: "other-organization.png",
+      body: new Blob([PNG]).stream(),
+    },
+    true,
+  );
+  const unused = await picture(org.admin, "Record_Image", "unused.png");
+  const store = createPostgresTransferStore();
+  const transfer = createTransferService({
+    records: (ctx, way) =>
+      getRecordService(ctx, {
+        ...(way === "quiet_import" ? { source: "import" } : {}),
+        automation: false,
+      }),
+    authorize: assertTransferPermission,
+    listActors: async (ctx) =>
+      (await listMembers(ctx)).map(({ userId, name }) => ({ id: userId, name })),
+    store: {
+      ...store,
+      async addImport(...args) {
+        await store.addImport(...args);
+        await withOrg(org.ctx, (tx) =>
+          tx.execute(sql`
+          update record_files set unused_since = now() - interval '2 days'
+          where organization_id = ${org.ctx.orgId}
+            and id in (${own.id.slice(5)}, ${custom.id.slice(5)}, ${unused.id.slice(5)})
+        `),
+        );
+        await sweepRecordFiles(org.ctx, blobs);
+        expect(await uploadedRecordFiles(org.ctx, [own.id, custom.id, unused.id])).toHaveLength(2);
+        expect(await uploadedRecordFiles(member.ctx, [otherMember.id])).toEqual([otherMember]);
+        expect(await uploadedRecordFiles(foreign.ctx, [otherOrg.id])).toEqual([otherOrg]);
+        expect(await uploadedRecordFiles(org.ctx, [pdf.id])).toEqual([pdf]);
+        expect(await uploadedRecordFiles(org.ctx, [unused.id])).toEqual([]);
+      },
+    },
+  });
+  const fields = ["Last_Name", "Company", "Record_Image", "Photos", "Created_Time"];
+  const sourceTime = "2020-01-02T09:00:00Z";
+  const { uploadId } = await transfer.previewImport(org.ctx, "Leads", {
+    name: "images.csv",
+    bytes: new TextEncoder().encode(
+      [
+        fields.join(","),
+        `With Image,Example,${own.id},${custom.id},${sourceTime}`,
+        `Reused Image,Example,${own.id},,`,
+        `Another User,Example,${otherMember.id},,`,
+        `Another Organization,Example,${otherOrg.id},,`,
+        `Wrong Type,Example,${pdf.id},,`,
+      ].join("\n"),
+    ),
+    charset: "UTF-8",
+  });
+  const job = await transfer.runImport(org.ctx, "Leads", uploadId, {
+    mode: "add",
+    matchField: null,
+    mapping: fields.map((field, column) => ({ field, column })),
+    defaults: [],
+    ignoreEmptyOnUpdate: false,
+    triggerAutomation: false,
+  });
+  expect(job.counts).toMatchObject({ created: 5, warnings: 4, errors: 0 });
+  expect(job.rows.map(({ code }) => code)).toEqual(Array(4).fill("image_not_imported"));
+  const result = await getRecordService(org.ctx).list("Leads", {
+    viewId: "all-leads",
+    page: 1,
+    perPage: 100,
+    filters: { field: "Last_Name", comparator: "equal", value: "With Image" },
+  });
+  const [record] = result.records;
+  if (!record) throw new Error("Expected the imported lead.");
+  expect(record.fields).toMatchObject({
+    Record_Image: [own],
+    Photos: [custom],
+    Created_Time: "2020-01-02T09:00:00.000Z",
+  });
+  const response = await read(org.admin, record.id, own.id);
+  expect(response.status).toBe(200);
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+  expect((await transfer.undoImport(org.ctx, job.id)).status).toBe("undone");
+  expect((await read(org.admin, record.id, own.id)).status).toBe(404);
+  await sweepRecordFiles(org.ctx, blobs, -1);
+  expect(await uploadedRecordFiles(org.ctx, [own.id])).toEqual([own]);
+  const bin = createFixtureRecycleBinService(org.ctx);
+  const { entries } = await bin.list({ module: "Leads" });
+  await bin.purge(entries.filter(({ recordId }) => recordId === record.id).map(({ id }) => id));
+  await sweepRecordFiles(org.ctx, blobs, 24);
+  await sweepRecordFiles(org.ctx, blobs, -1);
+  expect(await uploadedRecordFiles(org.ctx, [own.id, custom.id])).toEqual([]);
+});
+
+it("validates attachment source members in the route's organization", async () => {
+  const records = getRecordService(org.ctx);
+  const parent = await records.create("Leads", lead({ Last_Name: "Attachment Parent" }));
+  const params = { params: Promise.resolve({ module: "Leads", recordId: parent.id }) };
+  const url = `${origin}/crm/v2.2/Leads/${parent.id}/Attachments`;
+  const headers = headersOf(org.admin);
+  const sendSource = (createdBy: string) => {
+    const body = new FormData();
+    body.set("attachmentUrl", "https://example.test/file");
+    body.set(
+      "source",
+      JSON.stringify({ Created_By: createdBy, Created_Time: "2020-01-02T12:00:00+03:00" }),
+    );
+    return ADD_ATTACHMENT(new Request(url, { method: "POST", headers, body }), params);
+  };
+  const outsider = await createTestUser();
+  const invalid = await sendSource(outsider.user.id);
+  expect(invalid.status).toBe(400);
+  expect(Object.keys((await invalid.json()).details.fields)).toEqual(["Created_By"]);
+  expect((await LIST_ATTACHMENTS(new Request(url, { headers }), params)).status).toBe(204);
+
+  expect((await sendSource(member.user.id)).status).toBe(201);
+  const data = (await (await LIST_ATTACHMENTS(new Request(url, { headers }), params)).json()).data;
+  expect(data[0]).toMatchObject({
+    Created_By: { id: member.user.id },
+    Created_Time: "2020-01-02T09:00:00.000Z",
+  });
+  expect(await records.get("Leads", parent.id)).toEqual(parent);
+  const { events } = await getRecordHistoryService(org.ctx).list("Leads", parent.id, {
+    perPage: 20,
+  });
+  expect(events.find(({ kind }) => kind === "attachment_added")?.actor.id).toBe(org.ctx.userId);
 });

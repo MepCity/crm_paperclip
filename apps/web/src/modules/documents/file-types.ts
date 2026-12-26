@@ -2,7 +2,19 @@ import type { DocumentItem } from "./port";
 
 /** Mirrors the server's per-file limit and allow-list; the server has the last word. */
 export const MAX_DOCUMENT_BYTES = 100_000_000;
-const EXTENSIONS = ["pdf", "txt", "csv", "png", "jpg", "jpeg", "gif", "docx", "xlsx", "pptx"];
+const EXTENSIONS = [
+  "pdf",
+  "txt",
+  "csv",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "docx",
+  "xls",
+  "xlsx",
+  "pptx",
+];
 export const ACCEPTED_FILES = EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
 export const FILE_FILTERS = [
@@ -31,6 +43,7 @@ export function fileCategory(item: Pick<DocumentItem, "kind" | "name">): FileFil
   switch (extensionOf(item.name)) {
     case "pdf":
       return "pdf";
+    case "xls":
     case "xlsx":
     case "csv":
       return "spreadsheets";

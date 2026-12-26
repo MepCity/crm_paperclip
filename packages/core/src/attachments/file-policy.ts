@@ -9,7 +9,7 @@ export class FilePolicyError extends Error {
   }
 }
 
-type Kind = "pdf" | "text" | "png" | "jpeg" | "gif" | "docx" | "xlsx" | "pptx";
+type Kind = "pdf" | "text" | "png" | "jpeg" | "gif" | "docx" | "xls" | "xlsx" | "pptx";
 
 interface AllowedType {
   kind: Kind;
@@ -19,6 +19,7 @@ interface AllowedType {
 }
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLS = "application/vnd.ms-excel";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
@@ -28,13 +29,14 @@ const BY_EXTENSION: Record<string, AllowedType> = {
   csv: {
     kind: "text",
     mediaType: "text/csv",
-    aliases: ["text/plain", "application/csv", "application/vnd.ms-excel"],
+    aliases: ["text/plain", "application/csv", XLS],
   },
   png: { kind: "png", mediaType: "image/png", aliases: [] },
   jpg: { kind: "jpeg", mediaType: "image/jpeg", aliases: [] },
   jpeg: { kind: "jpeg", mediaType: "image/jpeg", aliases: [] },
   gif: { kind: "gif", mediaType: "image/gif", aliases: [] },
   docx: { kind: "docx", mediaType: DOCX, aliases: [] },
+  xls: { kind: "xls", mediaType: XLS, aliases: [] },
   xlsx: { kind: "xlsx", mediaType: XLSX, aliases: [] },
   pptx: { kind: "pptx", mediaType: PPTX, aliases: [] },
 };
@@ -77,6 +79,7 @@ function startsWith(bytes: Uint8Array, signature: number[]): boolean {
 }
 
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
+const COMPOUND_FILE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 function hasSignature(kind: Exclude<Kind, "text">, head: Uint8Array): boolean {
@@ -93,6 +96,8 @@ function hasSignature(kind: Exclude<Kind, "text">, head: Uint8Array): boolean {
         (head[4] === 0x37 || head[4] === 0x39) &&
         head[5] === 0x61
       );
+    case "xls":
+      return startsWith(head, COMPOUND_FILE);
     default:
       return startsWith(head, ZIP);
   }
@@ -114,7 +119,9 @@ const NOT_SINGLE_BYTE_TEXT = new Set([
 
 /** What a file that is not UTF-8 may still be known as: another type, or UTF-16 text. */
 const isOtherContent = (head: Uint8Array) =>
-  (["pdf", "png", "jpeg", "gif", "docx"] as const).some((kind) => hasSignature(kind, head)) ||
+  (["pdf", "png", "jpeg", "gif", "docx", "xls"] as const).some((kind) =>
+    hasSignature(kind, head),
+  ) ||
   startsWith(head, [0xff, 0xfe]) ||
   startsWith(head, [0xfe, 0xff]);
 
@@ -221,6 +228,127 @@ export async function inspectOoxml(
 
 export function isOoxml(kind: Kind): boolean {
   return kind in OOXML_ROOT;
+}
+
+const END_OF_CHAIN = 0xfffffffe;
+const NO_DIRECTORY_ENTRY = 0xffffffff;
+const MAX_COMPOUND_DIRECTORY_READ = 1_000_000;
+const DIRECTORY_ENTRY_BYTES = 128;
+
+/** Inspects the compound file directory through its allocation table, without reading streams. */
+export async function inspectXls(
+  size: number,
+  readRange: (start: number, length: number) => Promise<Uint8Array>,
+): Promise<void> {
+  const malformed = () => new FilePolicyError("malformed", "Invalid compound workbook directory");
+  let remaining = MAX_COMPOUND_DIRECTORY_READ;
+  const read = async (start: number, length: number) => {
+    remaining -= length;
+    if (remaining < 0 || start + length > size) throw malformed();
+    const bytes = await readRange(start, length);
+    if (bytes.length !== length) throw malformed();
+    return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  };
+  const header = await read(0, 512);
+  checkSignature("xls", new Uint8Array(header.buffer, header.byteOffset, header.byteLength));
+  const version = header.getUint16(26, true);
+  const shift = header.getUint16(30, true);
+  if (
+    header.getUint16(28, true) !== 0xfffe ||
+    !((version === 3 && shift === 9) || (version === 4 && shift === 12))
+  )
+    throw malformed();
+  const sectorSize = 2 ** shift;
+  // Some writers leave the last sector short.
+  const sectorCount = Math.ceil(size / sectorSize) - 1;
+  if (sectorCount < 2) throw malformed();
+  const sector = (id: number) => {
+    if (id >= sectorCount) throw malformed();
+    return read((id + 1) * sectorSize, sectorSize);
+  };
+
+  // The header holds the first 109 FAT sector addresses. Larger files carry the rest in DIFAT sectors.
+  const fatIds = Array.from({ length: 109 }, (_, i) => header.getUint32(76 + i * 4, true));
+  const fatCount = header.getUint32(44, true);
+  const fat = new Map<number, DataView>();
+  let difatId = header.getUint32(68, true);
+  let difatCount = header.getUint32(72, true);
+  const next = async (id: number) => {
+    const entries = sectorSize / 4;
+    const index = Math.floor(id / entries);
+    if (index >= fatCount) throw malformed();
+    while (index >= fatIds.length) {
+      if (difatCount-- === 0) throw malformed();
+      const difat = await sector(difatId);
+      for (let i = 0; i < entries - 1; i++) fatIds.push(difat.getUint32(i * 4, true));
+      difatId = difat.getUint32(sectorSize - 4, true);
+    }
+    let table = fat.get(index);
+    if (!table) {
+      table = await sector(fatIds[index] as number);
+      fat.set(index, table);
+    }
+    return table.getUint32((id % entries) * 4, true);
+  };
+
+  const directories: DataView[] = [];
+  const seen = new Set<number>();
+  for (let id = header.getUint32(48, true); id !== END_OF_CHAIN; id = await next(id)) {
+    if (seen.has(id)) throw malformed();
+    seen.add(id);
+    directories.push(await sector(id));
+  }
+
+  const root = directories[0];
+  if (root?.getUint8(66) !== 5) throw malformed();
+  const streamAt = (directory: DataView, entry: number) => ({
+    start: directory.getUint32(entry + 116, true),
+    bytes: Number(
+      version === 3
+        ? directory.getUint32(entry + 120, true)
+        : directory.getBigUint64(entry + 120, true),
+    ),
+  });
+  const decoder = new TextDecoder("utf-16le");
+  const entriesPerSector = sectorSize / DIRECTORY_ENTRY_BYTES;
+  const siblings = [root.getUint32(76, true)];
+  const visited = new Set<number>();
+  let workbook: ReturnType<typeof streamAt> | undefined;
+  // Only the root's children qualify. A document can contain a workbook in an embedded storage.
+  while (siblings.length) {
+    const index = siblings.pop() as number;
+    if (index === NO_DIRECTORY_ENTRY) continue;
+    const directory = directories[Math.floor(index / entriesPerSector)];
+    if (!directory || index === 0 || visited.has(index)) throw malformed();
+    visited.add(index);
+    const entry = (index % entriesPerSector) * DIRECTORY_ENTRY_BYTES;
+    siblings.push(directory.getUint32(entry + 68, true), directory.getUint32(entry + 72, true));
+    if (directory.getUint8(entry + 66) !== 2) continue;
+    const length = directory.getUint16(entry + 64, true);
+    if ((length !== 10 && length !== 18) || directory.getUint16(entry + length - 2, true) !== 0)
+      continue;
+    const name = decoder.decode(
+      new Uint8Array(directory.buffer, directory.byteOffset + entry, length - 2),
+    );
+    if (name === "Workbook" || name === "Book") workbook ??= streamAt(directory, entry);
+  }
+  if (!workbook?.bytes) throw malformed();
+  const dataSectors =
+    sectorCount - seen.size - fatCount - header.getUint32(72, true) - header.getUint32(64, true);
+  const insideData = ({ start, bytes }: { start: number; bytes: number }) =>
+    start < sectorCount && bytes <= dataSectors * sectorSize;
+  if (workbook.bytes >= 4096) {
+    if (!insideData(workbook)) throw malformed();
+  } else {
+    const miniStream = streamAt(root, 0);
+    if (
+      !insideData(miniStream) ||
+      header.getUint32(60, true) >= sectorCount ||
+      workbook.start * 64 >= miniStream.bytes ||
+      workbook.bytes > miniStream.bytes
+    )
+      throw malformed();
+  }
 }
 
 export type { AllowedType, Kind };

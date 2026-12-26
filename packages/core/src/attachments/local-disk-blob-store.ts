@@ -15,6 +15,7 @@ import {
   createTextValidator,
   FilePolicyError,
   inspectOoxml,
+  inspectXls,
   isOoxml,
   resolveAllowedType,
   SIGNATURE_BYTES,
@@ -129,12 +130,14 @@ export class LocalDiskBlobStore implements BlobStore {
       if (size === 0) throw new FilePolicyError("malformed", "File is empty");
       if (head.length < SIGNATURE_BYTES) checkSignature(allowed.kind, head);
       text?.end();
-      if (isOoxml(allowed.kind)) {
-        await inspectOoxml(allowed.kind, size, async (start, length) => {
+      if (allowed.kind === "xls" || isOoxml(allowed.kind)) {
+        const readRange = async (start: number, length: number) => {
           const buffer = new Uint8Array(length);
-          await handle.read(buffer, 0, length, start);
-          return buffer;
-        });
+          const { bytesRead } = await handle.read(buffer, 0, length, start);
+          return buffer.subarray(0, bytesRead);
+        };
+        if (allowed.kind === "xls") await inspectXls(size, readRange);
+        else await inspectOoxml(allowed.kind, size, readRange);
       }
       // The database commits the attachment as stored; its bytes must be on disk by then.
       await handle.sync();
