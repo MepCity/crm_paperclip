@@ -44,7 +44,7 @@ it("offers the commands an administrator wrote to everybody, and their code one 
   });
   expect(await commands.read(admin)).toMatchObject({ manages: true });
   expect(await scripts.command(member, id)).toMatchObject({ code: input.code });
-  expect(await scripts.running(member, id)).toEqual({ id, module: "" });
+  expect(await scripts.running(member, id)).toEqual({ id, module: "", name: "Greet" });
   expect((await commands.read(other)).commands).toEqual([]);
   await expect(scripts.command(other, id)).rejects.toThrow(NotFoundError);
   // It belongs to no page of a module, and a script of a page is no command.

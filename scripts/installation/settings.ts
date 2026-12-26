@@ -51,6 +51,7 @@ export const SETTINGS: readonly Setting[] = [
   { name: "TRUST_PROXY", kind: "option", note: "client addresses behind a proxy" },
   { name: "ALLOW_PUBLIC_SIGNUP", kind: "option", note: "sign-up without an invitation" },
   { name: "CRM_AUTOMATION", kind: "option", note: "off: no scheduled work on this server" },
+  { name: "CRM_API_DAILY_CREDIT_LIMIT", kind: "option", note: "daily API credits (default 50000)" },
   { name: "CRM_DEFAULT_LANGUAGE", kind: "option", note: "language before a person picks one" },
   { name: "CRM_DEMO_RECORDS", kind: "option", note: "sample records in new organizations" },
   { name: "DB_POOL_MAX", kind: "option", note: "database pool" },
