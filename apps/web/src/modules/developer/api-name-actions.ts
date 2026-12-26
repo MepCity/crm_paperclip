@@ -1,6 +1,7 @@
 "use server";
 
 import { requireFunctionAdmin } from "@crm/core/functions";
+import { declareActionExempt } from "@/lib/access/action-guard";
 import { getCustomizationService } from "@/lib/customization";
 import { answered } from "@/modules/functions/result";
 import { customizedNames } from "@/server/audit-log/customization";
@@ -13,6 +14,7 @@ export async function renameApiField(
   fieldId: string,
   apiName: string,
 ) {
+  declareActionExempt("memberOnly", "administrators only; checked by requireFunctionAdmin");
   return answered(orgSlug, async (ctx) => {
     await requireFunctionAdmin(ctx);
     const service = await getCustomizationService(ctx).prepare();

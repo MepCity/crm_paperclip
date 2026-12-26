@@ -24,6 +24,8 @@ import * as records from "@crm/core/records";
 describe("record port type boundary", () => {
   it("exports types without loading a runtime service", () => {
     expect(Object.keys(records).sort()).toEqual([
+      "ADDRESS_PARTS",
+      "ADDRESS_PART_ORDER",
       "ALL_MODULES",
       "ALL_VIEWS",
       "AUTO_NUMBER_TOKENS",
@@ -37,7 +39,9 @@ describe("record port type boundary", () => {
       "FormulaError",
       "IMAGE_TYPES",
       "KANBAN_HEADER_STYLES",
+      "MAX_ADDRESS_API_NAME",
       "MAX_CARRIED_VIEWS",
+      "MAX_FIELD_API_NAME",
       "MAX_FIELD_FILE_BYTES",
       "MAX_FIELD_IMAGES",
       "MAX_FIXED_ROWS",
@@ -68,6 +72,8 @@ describe("record port type boundary", () => {
       "VIEW_ACCESS",
       "VIEW_TABS",
       "WHOLE_READ_PAGE_SIZE",
+      "addressPartName",
+      "addressPartNames",
       "autoNumberText",
       "baselineFieldId",
       "baselineLayoutId",
@@ -87,6 +93,7 @@ describe("record port type boundary", () => {
       "findTax",
       "formulaTypeOf",
       "homeAmount",
+      "isAddress",
       "isBlankRow",
       "isCalculated",
       "isCommentList",

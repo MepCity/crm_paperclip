@@ -86,7 +86,7 @@ export function addressPartLabel(
   if (!field.addressPart) return undefined;
   const { suffix } = field.addressPart;
   const ending = ` - ${ADDRESS_PARTS[suffix][0]}`;
-  const labels = (language === "tr" ? turkish : english).metadata.addressParts;
+  const labels = language === "tr" ? turkish.metadata.addressParts : english.metadata.addressParts;
   if (field.label.endsWith(ending))
     return `${field.label.slice(0, -ending.length)} - ${labels[suffix]}`;
 }

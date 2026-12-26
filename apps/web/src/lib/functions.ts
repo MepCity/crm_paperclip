@@ -38,7 +38,7 @@ export const personRecords = (
   createFixtureRecordService(ctx, {
     source: "function",
     schema: getCustomizationCoordinator(),
-    access,
+    access: () => access(),
     freshReads,
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),

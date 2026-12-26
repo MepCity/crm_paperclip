@@ -84,7 +84,9 @@ describe("server errors in the user's language", () => {
     expect(encodeError(error, errorLocalizer("tr")).body.message).toBe(
       'Kayıtlar hâlâ "Kuzey" seçeneğini kullanıyor.',
     );
-    expect(english.serverErrors.messages).toMatchObject(REFUSAL_TEXTS);
+    // The catalog names the policy or setting in the reader's language; the API text has it filled in.
+    const { fieldRenamePolicy: _policy, fieldRenameSetting: _setting, ...same } = REFUSAL_TEXTS;
+    expect(english.serverErrors.messages).toMatchObject(same);
     expect(Object.keys(turkish.serverErrors.messages)).toEqual(
       expect.arrayContaining(Object.keys(REFUSAL_TEXTS)),
     );

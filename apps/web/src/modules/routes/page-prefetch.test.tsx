@@ -59,7 +59,10 @@ vi.mock("@crm/core/records/view-states", async (original) => ({
   viewUserStates: { list: sources.viewStates },
 }));
 vi.mock("@/lib/records", () => ({ getPageRecords: sources.getPageRecords }));
-vi.mock("@/lib/access/pickable-users", () => ({ pickableUserIds: async () => null }));
+vi.mock("@/lib/access/pickable-users", () => ({
+  pickableUserIds: async () => null,
+  functionUsers: async () => [],
+}));
 vi.mock("@/lib/customization", () => ({
   getCustomizationService: () => ({ prepare: async () => ({ capabilities: () => ({}) }) }),
 }));
