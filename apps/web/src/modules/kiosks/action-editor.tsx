@@ -1,5 +1,6 @@
 "use client";
 
+import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
 import type { FunctionArgument } from "@crm/core/functions/model";
 import type { KioskAction, KioskElement, KioskElementOf } from "@crm/core/kiosks/model";
 import { isFileField } from "@crm/core/records";
@@ -310,7 +311,9 @@ function ActionFields({
             />
             <span>
               {t("kiosks.waitForCompletion")}
-              <span className="block text-sm text-text-muted">{t("kiosks.functionHint")}</span>
+              <span className="block text-sm text-text-muted">
+                {t("kiosks.functionHint", { seconds: FUNCTION_LIMITS.totalMs / 1000 })}
+              </span>
             </span>
           </label>
         </>

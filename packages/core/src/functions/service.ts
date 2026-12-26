@@ -10,7 +10,14 @@ import { JobExecutionError, type JobQueue, jobKey } from "../jobs";
 import { memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { isFunctionAdmin, requireFunctionAdmin } from "./admin";
-import { FUNCTION_KEEP_DAYS, FUNCTION_RUNS_LISTED, type FunctionLimits } from "./limits";
+import {
+  FUNCTION_KEEP_DAYS,
+  FUNCTION_LIMITS,
+  FUNCTION_RUNS_LISTED,
+  type FunctionLimits,
+  functionLimits,
+  SCHEDULE_FUNCTION_LIMITS,
+} from "./limits";
 import {
   type FunctionCategory,
   type FunctionCode,
@@ -47,9 +54,10 @@ const KEEP_VERSIONS = 100;
 /** Processes at once for people who wait, and for work in the background. */
 const INTERACTIVE = 2;
 const BACKGROUND = 2;
-/** No run takes this long: one that is still "running" was left by a stopped server. */
-const LOST_MS = 2 * 60_000;
+/** Allow a started record operation and the final history write to finish after the engine stops. */
+const RECOVERY_GRACE_MS = 90_000;
 const BUSY_MS = 2_000;
+const SCHEDULE_BUSY_MS = 15_000;
 
 /** The rules and functions that led to a run (ADR 0013). */
 export interface FunctionChain {
@@ -62,6 +70,8 @@ export interface FunctionsOptions {
    * function cannot start itself again.
    */
   records: (ctx: OrgContext, chain: FunctionChain) => FunctionRecords;
+  /** A reader a run can reuse for repeated searches. Writes always use the ordinary service. */
+  searchRecords?: (ctx: OrgContext, chain: FunctionChain) => Promise<FunctionRecords>;
   jobQueue: JobQueue;
   /** Variables and other things code may use besides records. */
   tools?: FunctionTools;
@@ -178,8 +188,10 @@ export class Functions {
   private interactive = 0;
   /** Organizations with a function in the background right now. */
   private readonly background = new Set<string>();
+  /** A schedule never uses a workflow slot. */
+  private scheduleActive = false;
   /** Runs of this process, which are not lost however long they take. */
-  private readonly running = new Set<string>();
+  private readonly running = new Map<string, AbortController>();
   /** Queued runs that the database cut off before they changed anything, with their values. */
   private readonly untouched = new Map<string, Claimed["values"]>();
 
@@ -577,12 +589,19 @@ export class Functions {
   /**
    * The one way in for a kiosk action: runs a standalone or button function for the person who
    * runs the kiosk, with this person's rights and limits. With `wait` off, queues the run in the
-   * background; with `wait` on, waits up to `timeoutMs` (10 seconds) and returns its result.
+   * background; with `wait` on, waits up to 30 seconds and returns its result.
    * `stepKey` guarantees a repeated request never starts the same step twice.
    */
   async runForKiosk(
     ctx: OrgContext,
-    { functionId, record, values = {}, wait, stepKey, timeoutMs = 10_000 }: KioskFunctionRun,
+    {
+      functionId,
+      record,
+      values = {},
+      wait,
+      stepKey,
+      timeoutMs = FUNCTION_LIMITS.totalMs,
+    }: KioskFunctionRun,
   ): Promise<KioskFunctionResult> {
     const fn = await withOrg(ctx, async (tx) =>
       functionRow(await this.row(tx, ctx.orgId, functionId)),
@@ -612,7 +631,7 @@ export class Functions {
       given: values,
       record,
       ...(stepKey ? { kioskStepKey: stepKey } : {}),
-      limits: { totalMs: timeoutMs },
+      limits: { totalMs: Math.min(timeoutMs, FUNCTION_LIMITS.totalMs) },
     });
     const refusal = run.message?.startsWith(CRM_ERROR) ? run.message.slice(CRM_ERROR.length) : null;
     return {
@@ -793,23 +812,50 @@ export class Functions {
 
   /** The worker's side: does a queued run once, or later when others are running. */
   async runQueued(orgId: string, runId: string, signal?: AbortSignal): Promise<void> {
-    if (!isUuid(runId)) return;
-    if (this.background.has(orgId) || this.background.size >= BACKGROUND)
+    if (!isUuid(runId) || signal?.aborted) return;
+    if (this.untouched.has(runId)) await this.queueAgain(orgId, runId);
+    const [row] = await withOrg(systemOrgContext(orgId), async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT source FROM function_runs
+        WHERE organization_id = ${orgId} AND id = ${runId} AND status = 'queued'`),
+      ),
+    );
+    if (!row || signal?.aborted) return;
+    const scheduled = row.source === "schedule";
+    if (
+      scheduled
+        ? this.scheduleActive
+        : this.background.has(orgId) || this.background.size >= BACKGROUND
+    )
       return withOrg(systemOrgContext(orgId), () =>
-        this.queueJob(orgId, runId, this.now().getTime() + BUSY_MS),
+        this.queueJob(
+          orgId,
+          runId,
+          this.now().getTime() + (scheduled ? SCHEDULE_BUSY_MS : BUSY_MS),
+        ),
       );
-    this.background.add(orgId);
+    if (scheduled) this.scheduleActive = true;
+    else this.background.add(orgId);
     try {
-      if (this.untouched.has(runId)) await this.queueAgain(orgId, runId);
-      const run = await this.claim(orgId, runId);
+      const run = await this.claim(orgId, runId, scheduled, signal);
       if (run) await this.execute(orgId, run, signal, true);
     } finally {
-      this.background.delete(orgId);
+      if (scheduled) this.scheduleActive = false;
+      else this.background.delete(orgId);
     }
   }
 
-  private claim(orgId: string, runId: string): Promise<Claimed | null> {
+  private claim(
+    orgId: string,
+    runId: string,
+    scheduled: boolean,
+    signal?: AbortSignal,
+  ): Promise<Claimed | null> {
     return withOrg(systemOrgContext(orgId), async (tx) => {
+      if (scheduled)
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`function-schedule:${orgId}`}, 0))`,
+        );
       const [row] = rowsOf(
         await tx.execute(sql`SELECT r.*, f.name, f.code, f.arguments AS definitions,
             f.version AS current
@@ -818,7 +864,20 @@ export class Functions {
           WHERE r.organization_id = ${orgId} AND r.id = ${runId} AND r.status = 'queued'
           FOR UPDATE OF r`),
       );
-      if (!row) return null;
+      if (!row || signal?.aborted) return null;
+      if (scheduled) {
+        // Across workers, leave room in this organization's queue for short jobs.
+        const [active] = rowsOf(
+          await tx.execute(sql`SELECT id FROM function_runs
+          WHERE organization_id = ${orgId} AND source = 'schedule' AND status = 'running' LIMIT 1`),
+        );
+        if (active) {
+          if (!signal?.aborted)
+            await this.queueJob(orgId, runId, this.now().getTime() + SCHEDULE_BUSY_MS);
+          return null;
+        }
+      }
+      if (signal?.aborted) return null;
       await tx.execute(sql`UPDATE function_runs SET status = 'running', input = NULL,
           version = ${row.current}, started_at = ${this.now().toISOString()}
         WHERE organization_id = ${orgId} AND id = ${runId}`);
@@ -903,39 +962,74 @@ export class Functions {
     signal?: AbortSignal,
     queued = false,
   ): Promise<void> {
-    this.running.add(run.id);
+    const stop = new AbortController();
+    this.running.set(run.id, stop);
+    try {
+      await this.executeClaim(
+        orgId,
+        run,
+        signal ? AbortSignal.any([signal, stop.signal]) : stop.signal,
+        queued,
+      );
+    } finally {
+      this.running.delete(run.id);
+    }
+  }
+
+  stopRunning(): void {
+    for (const stop of this.running.values()) stop.abort();
+  }
+
+  private async executeClaim(
+    orgId: string,
+    run: Claimed,
+    signal: AbortSignal,
+    queued: boolean,
+  ): Promise<void> {
     const used = { calls: 0, writes: 0 };
-    const secrets: Record<string, unknown> = {};
+    const mask = secretMask(run.values);
+    const limits = { ...functionLimits(run.source), ...run.limits };
     let outcome: CodeOutcome = { ok: false, reason: "engine_error", log: [], computeMs: 0 };
     let gate: RecordGate | undefined;
     let database: unknown;
     try {
-      const ctx = await this.person(orgId, run);
-      if (!ctx) outcome = { ok: false, reason: "no_access", log: [], computeMs: 0 };
+      const ctx = signal.aborted ? null : await this.person(orgId, run);
+      if (signal.aborted) outcome = { ...outcome, reason: "interrupted" };
+      else if (!ctx) outcome = { ...outcome, reason: "no_access" };
       else {
+        const chain = {
+          rootId: run.chain.rootId,
+          path: [...run.chain.path, `${STEP}${run.fn.id}`],
+        };
         gate = recordGate({
           person: () => this.person(orgId, run),
           // A run of its own starts a new chain with every write; one that a rule started stays
           // in the chain of that rule. Either way the function has one turn in it.
-          records: (person) =>
-            this.options.records(person, {
-              rootId: run.chain.rootId,
-              path: [...run.chain.path, `${STEP}${run.fn.id}`],
-            }),
+          records: (person) => this.options.records(person, chain),
+          searchRecords: (person) =>
+            this.options.searchRecords?.(person, chain) ?? this.options.records(person, chain),
+          functions: {
+            resolve: (person, apiName) => this.callable(person, apiName),
+            remember: mask.add,
+            signal,
+          },
+          limits,
           tools: this.options.tools,
-          track: (person, [operation, target], ok) => {
-            if (operation === "invokeUrl") return;
+          track: (person, request, ok) => {
+            const [operation, target] = request;
+            if (operation === "invokeUrl" || operation === "call") return;
             const method =
               operation === "update" || operation === "setVariable"
                 ? "PUT"
                 : operation === "create" || operation === "raiseSignal"
                   ? "POST"
                   : "GET";
-            const record = ["get", "search", "create", "update"].includes(operation);
+            const record = ["get", "search", "create", "update", "related"].includes(operation);
+            const module = operation === "related" ? request[3] : target;
             countApiCall(person, {
               method,
               route: `/crm/internal/functions/${operation}`,
-              ...(record && ok && typeof target === "string" ? { module: target } : {}),
+              ...(record && ok && typeof module === "string" ? { module } : {}),
               application: { id: `function:${run.fn.id}`, name: run.fn.name },
               ok,
             });
@@ -958,29 +1052,43 @@ export class Functions {
           },
           call: gate.call,
           signal,
-          ...(run.limits ? { limits: run.limits } : {}),
+          limits,
         });
       }
     } catch (error) {
       console.error("A function could not be run", error);
       database = error;
-    } finally {
-      this.running.delete(run.id);
     }
     Object.assign(used, gate?.used);
-    Object.assign(secrets, gate?.secrets);
     database = gate?.database ?? (isDatabaseFailure(database) ? database : undefined);
+    const retry = queued && run.source !== "schedule" && !signal.aborted && !gate?.changed;
     if (database && queued) {
-      if (!gate?.changed) return this.runLater(orgId, run, database);
+      if (retry) return this.runLater(orgId, run, database);
       // What it did before stays and is not done twice.
       outcome = { ...outcome, ok: false, reason: "interrupted" };
     }
     try {
-      await this.finish(orgId, run, outcome, used, secrets);
+      await this.finish(orgId, run, outcome, used, mask);
     } catch (error) {
-      if (!queued || gate?.changed || !isDatabaseFailure(error)) throw error;
+      if (!retry || !isDatabaseFailure(error)) throw error;
       await this.runLater(orgId, run, error);
     }
+  }
+
+  private callable(ctx: OrgContext, apiName: string) {
+    return withOrg(ctx, async (tx) => {
+      const [row] = rowsOf(
+        await tx.execute(sql`SELECT api_name, code, arguments FROM functions
+        WHERE organization_id = ${ctx.orgId} AND lower(api_name) = lower(${apiName})`),
+      );
+      return row
+        ? {
+            apiName: String(row.api_name),
+            code: String(row.code),
+            arguments: row.arguments as StoredFunction["arguments"],
+          }
+        : null;
+    });
   }
 
   private async finish(
@@ -988,9 +1096,8 @@ export class Functions {
     run: Claimed,
     outcome: CodeOutcome,
     used: { calls: number; writes: number },
-    secrets: Readonly<Record<string, unknown>>,
+    mask: ReturnType<typeof secretMask>,
   ): Promise<void> {
-    const mask = secretMask({ arguments: run.values, variables: secrets });
     let ended = outcome;
     let result: string | null = null;
     if (ended.ok)
@@ -1064,7 +1171,12 @@ export class Functions {
 
   /** Repairs what a stopped server left: runs without a job and runs that were cut off. */
   async recover(orgId: string): Promise<void> {
-    const before = new Date(this.now().getTime() - LOST_MS).toISOString();
+    const before = new Date(
+      this.now().getTime() - FUNCTION_LIMITS.totalMs - RECOVERY_GRACE_MS,
+    ).toISOString();
+    const scheduleBefore = new Date(
+      this.now().getTime() - SCHEDULE_FUNCTION_LIMITS.totalMs - RECOVERY_GRACE_MS,
+    ).toISOString();
     const rows = await withOrg(systemOrgContext(orgId), async (tx) => {
       await tx.execute(sql`DELETE FROM function_runs WHERE organization_id = ${orgId}
         AND finished_at < ${new Date(this.now().getTime() - FUNCTION_KEEP_DAYS * 86_400_000).toISOString()}`);
@@ -1072,7 +1184,11 @@ export class Functions {
         AND created_at < ${new Date(this.now().getTime() - FUNCTION_KEEP_DAYS * 86_400_000).toISOString()}`);
       return rowsOf(
         await tx.execute(sql`SELECT id, status FROM function_runs WHERE organization_id = ${orgId}
-          AND ((status = 'running' AND started_at < ${before})
+          AND ((status = 'running'
+              AND started_at < CASE WHEN source = 'schedule' THEN ${scheduleBefore}::timestamptz ELSE ${before}::timestamptz END
+              AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.organization_id = ${orgId}
+                AND j.kind = ${FUNCTION_RUN_JOB_KIND} AND j.status = 'running'
+                AND j.payload->>'runId' = function_runs.id::text))
             OR (status = 'queued' AND created_at < ${before}
               AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.organization_id = ${orgId}
                 AND j.kind = ${FUNCTION_RUN_JOB_KIND} AND j.status IN ('queued', 'running')

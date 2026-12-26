@@ -32,17 +32,24 @@ export function clean(value: unknown, text: (text: string) => string = (same) =>
 /** Takes the values of secret arguments out of everything a run leaves behind. */
 export function secretMask(values: Readonly<Record<string, unknown>>) {
   const secrets = new Set<string>();
+  let longestFirst: string[] | undefined;
   const collect = (value: unknown, secret: boolean) => {
     if (typeof value === "object" && value !== null)
       for (const [key, item] of Object.entries(value))
         collect(item, secret || (!Array.isArray(value) && isSecretName(key)));
-    else if (secret && value !== null && value !== undefined && String(value).length >= 4)
-      secrets.add(String(value));
+    else if (secret && value !== null && value !== undefined && String(value).length >= 4) {
+      const word = String(value);
+      if (!secrets.has(word)) {
+        secrets.add(word);
+        longestFirst = undefined;
+      }
+    }
   };
   collect(values, false);
-  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
-  const text = (source: string) =>
-    longestFirst.reduce((result, secret) => result.replaceAll(secret, HIDDEN), source);
+  const text = (source: string) => {
+    longestFirst ??= [...secrets].sort((a, b) => b.length - a.length);
+    return longestFirst.reduce((result, secret) => result.replaceAll(secret, HIDDEN), source);
+  };
   const shown = (value: unknown): unknown => {
     if (typeof value !== "object" || value === null) return value;
     if (Array.isArray(value)) return value.map(shown);
@@ -54,6 +61,7 @@ export function secretMask(values: Readonly<Record<string, unknown>>) {
     );
   };
   return {
+    add: (values: Readonly<Record<string, unknown>>) => collect(values, false),
     text,
     /** The arguments as the history shows them. */
     arguments: () => clean(shown(values), text) as Record<string, unknown>,

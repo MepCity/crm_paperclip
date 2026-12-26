@@ -32,7 +32,7 @@ export interface CodeTask {
   /** Zone of `new Date()` inside the code. */
   timeZone: string;
   /** Answers one record request; both sides are JSON texts. Throws `StopRunError` to end the run. */
-  call: (request: string) => Promise<string>;
+  call: (request: string, signal: AbortSignal, depth?: number) => Promise<string>;
   /** Only reads the code: nothing in it runs. */
   checkOnly?: boolean;
   signal?: AbortSignal;
@@ -121,7 +121,8 @@ export function runnerArguments(memoryBytes: number = FUNCTION_LIMITS.memoryByte
     "--permission",
     ...readable.map((folder) => `--allow-fs-read=${folder}`),
     "--no-warnings",
-    "--max-old-space-size=64",
+    // WebAssembly memory is separate from V8's heap, which also holds the JSON messages.
+    `--max-old-space-size=${Math.ceil(memoryBytes / 1024 ** 2) + 32}`,
     // The memory of the engine, in pages of 64 KB. The engine's own limit does not hold.
     `--wasm-max-mem-pages=${Math.ceil(memoryBytes / 65_536)}`,
     runner,
@@ -136,6 +137,8 @@ export function runnerArguments(memoryBytes: number = FUNCTION_LIMITS.memoryByte
 export async function runCode(task: CodeTask): Promise<CodeOutcome> {
   const limits: FunctionLimits = { ...FUNCTION_LIMITS, ...task.limits };
   const { engine, variant } = locate();
+  // JSON may escape any byte into six characters, with an envelope around the text.
+  const lineLimit = 6 * Math.max(limits.requestBytes, limits.resultBytes, limits.logBytes) + 16_384;
   const log: string[] = [];
   let logged = 0;
   let computeMs = 0;
@@ -149,9 +152,11 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
   });
   /** The request being answered: a write that has begun is finished before the run is reported. */
   let answering: Promise<void> = Promise.resolve();
+  const calls = new AbortController();
   const ended = new Promise<End>((resolve) => {
     let over = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let pending = false;
     let computed = 0;
     let since = performance.now();
     const finish = (result: End) => {
@@ -160,6 +165,7 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
       clearTimeout(timer);
       clearTimeout(total);
       task.signal?.removeEventListener("abort", abort);
+      calls.abort();
       child.kill("SIGKILL");
       resolve(result);
     };
@@ -182,11 +188,15 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
         // Not allowed here: it runs with the application's own priority.
       }
 
-    const reply = (request: string) => {
+    const reply = (request: string, depth?: number) => {
+      if (pending) return stop("engine_error");
+      if (Buffer.byteLength(request) > limits.requestBytes) return stop("output_limit");
+      pending = true;
       clearTimeout(timer);
       computed += performance.now() - since;
-      answering = task.call(request).then(
+      answering = task.call(request, calls.signal, depth).then(
         (answer) => {
+          pending = false;
           if (over) return;
           child.stdin.write(`${JSON.stringify(answer)}\n`);
           watch();
@@ -195,13 +205,22 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
       );
     };
     const handle = (line: string) => {
+      if (line.length > lineLimit) return stop("output_limit");
       const message = JSON.parse(line) as Record<string, unknown>;
       if (typeof message.log === "string") {
         logged += Buffer.byteLength(message.log);
         if (logged > limits.logBytes || log.length >= limits.logLines) return stop("output_limit");
         log.push(message.log);
-      } else if (typeof message.call === "string") reply(message.call);
-      else if (message.done && typeof message.done === "object") {
+      } else if (typeof message.call === "string") {
+        const { depth } = message;
+        if (
+          depth !== undefined &&
+          (typeof depth !== "number" || !Number.isSafeInteger(depth) || depth < 1)
+        )
+          return stop("engine_error");
+        reply(message.call, depth);
+      } else if (message.done && typeof message.done === "object") {
+        if (pending) return stop("engine_error");
         const done = message.done as Record<string, unknown>;
         computeMs = Math.max(0, Number(done.computeMs) || 0);
         if (typeof done.failed !== "string") return finish({ ok: true, value: done.value });
@@ -224,7 +243,7 @@ export async function runCode(task: CodeTask): Promise<CodeOutcome> {
       } catch {
         stop("engine_error");
       }
-      if (rest.length > 4 * limits.requestBytes) stop("output_limit");
+      if (rest.length > lineLimit) stop("output_limit");
     });
     const { code, names, checkOnly } = task;
     child.stdin.write(

@@ -285,12 +285,13 @@ export function startAutomation(): Runtime {
     async stop() {
       stopped = true;
       clearTimeout(timer);
+      getFunctions().stopRunning();
       await worker.stop();
       if (shared[runtimeKey] === runtime) shared[runtimeKey] = undefined;
     },
   };
   shared[runtimeKey] = runtime;
-  // The server exits by itself; work that does not finish in time runs again after its lease.
+  // The server exits by itself. The queue recovers work whose lease expires.
   for (const signal of ["SIGTERM", "SIGINT"] as const)
     process.once(signal, () => void runtime.stop().catch(() => {}));
   return runtime;
