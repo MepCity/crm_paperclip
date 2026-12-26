@@ -11,6 +11,7 @@ import {
 import { NO_MASKING } from "../../masking/model";
 import type { OrgContext } from "../../tenancy/types";
 import { serializeCsv } from "../../transfer/csv";
+import { importMetadata } from "../../transfer/import";
 import { createTransferService } from "../../transfer/service";
 import { createFixtureRecordService } from ".";
 import { fixtureCustomizationPort } from "./metadata-projection";
@@ -349,5 +350,20 @@ describe("picklist history", () => {
     expect(await service.get("Deals", deal.id)).toEqual(before);
     await transfer.undoImport(ctx, job.id);
     expect(await dealRows()).toEqual(seed);
+  });
+
+  it("offers a followed auto number to an import as text", async () => {
+    const { service, configure } = await setup();
+    await configure(true);
+    const shown = await service.getModule(name);
+    const [first] = shown.fields;
+    if (!first) throw new Error("Missing field.");
+    const fields = [
+      ...shown.fields,
+      { ...first, apiName: "Number", dataType: "autonumber" as const },
+    ];
+    expect(
+      importMetadata({ ...shown, fields }, name).fields.find(({ apiName }) => apiName === "Number"),
+    ).toMatchObject({ dataType: "text", readOnly: false });
   });
 });

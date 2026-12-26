@@ -1,7 +1,7 @@
 "use client";
 
 import { IMAGE_TYPES, type RecordFile, recordFiles } from "@crm/core/records";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
@@ -9,7 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { saveBlob } from "@/lib/save-blob";
 import { DialogFrame } from "@/modules/documents/document-dialogs";
 import { formatFileSize } from "../notes/note-attachments";
-import { useFileContent } from "./record-files-context";
+import { RecordFilesProvider, useFileContent } from "./record-files-context";
 import "@/components/parts.css";
 
 const isImage = (file: RecordFile) => IMAGE_TYPES.includes(file.type);
@@ -95,6 +95,34 @@ export function FileLink({ file, picture = false }: { file: RecordFile; picture?
       </button>
       {open ? <ImageDialog file={file} onClose={() => setOpen(false)} /> : null}
     </>
+  );
+}
+
+function Portrait({ file, fallback }: { file: RecordFile; fallback: ReactNode }) {
+  const url = useObjectUrl(useFileContent(file).data);
+  if (!url) return fallback;
+  // biome-ignore lint/performance/noImgElement: a private file held in memory.
+  return <img src={url} alt="" className="size-full object-cover" />;
+}
+
+/** The picture of a record in its header; `fallback` until it is read, or without one. */
+export function RecordPortrait({
+  module,
+  recordId,
+  value,
+  fallback,
+}: {
+  module: string;
+  recordId: string;
+  value: unknown;
+  fallback: ReactNode;
+}) {
+  const file = recordFiles(value).find(isImage);
+  if (!file) return fallback;
+  return (
+    <RecordFilesProvider module={module} recordId={recordId}>
+      <Portrait file={file} fallback={fallback} />
+    </RecordFilesProvider>
   );
 }
 

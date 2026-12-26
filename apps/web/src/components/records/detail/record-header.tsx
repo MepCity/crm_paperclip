@@ -50,6 +50,8 @@ export interface RecordHeaderProps {
   subtitleLaterModule?: ModuleKey;
   subtitleHref?: string;
   portraitIcon?: import("react").ComponentType<import("react").SVGProps<SVGSVGElement>>;
+  /** Draws the picture of the record in the tile, or the icon it is given. */
+  renderPortrait?: (icon: import("react").ReactNode) => import("react").ReactNode;
   back: { label: string } & (
     | { href: string; onPress?: never }
     | { href?: never; onPress: () => void }
@@ -90,6 +92,7 @@ export function RecordHeader({
   subtitleLaterModule,
   subtitleHref,
   portraitIcon: PortraitIcon,
+  renderPortrait = (icon) => icon,
   showPortrait = true,
   portraitAppearance = "tile",
   showRecordNavigation = true,
@@ -142,10 +145,12 @@ export function RecordHeader({
           aria-hidden
           className="shrink-0 size-(--size-record-portrait) overflow-hidden rounded-md bg-bg text-avatar"
         >
-          {PortraitIcon ? (
-            <PortraitIcon className="h-full w-full" />
-          ) : (
-            <Icons.recordPortrait className="h-full w-full" />
+          {renderPortrait(
+            PortraitIcon ? (
+              <PortraitIcon className="h-full w-full" />
+            ) : (
+              <Icons.recordPortrait className="h-full w-full" />
+            ),
           )}
         </div>
       ) : null}

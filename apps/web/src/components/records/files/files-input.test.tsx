@@ -9,6 +9,7 @@ import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider
 import { uploadFile } from "@/lib/api/client/upload";
 import { render } from "@/test/render";
 import { FieldValueView } from "../detail/field-value";
+import { RecordPortrait } from "./file-list";
 import { FilesInput } from "./files-input";
 import { RecordFilesProvider, SubformFilesProvider } from "./record-files-context";
 
@@ -139,6 +140,24 @@ test("shows the pictures of a record, opens one large and downloads other files"
   await user.click(screen.getByRole("button", { name: "Download f1.pdf" }));
   await waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
   expect(fetched.mock.calls[1]?.[0]).toBe("/crm/v2.2/Deals/77/files/f1");
+});
+
+test("draws the picture of a record in its header and the icon without one", async () => {
+  const fetched = vi.fn(async (_path: string) => new Response("bytes"));
+  vi.stubGlobal("fetch", fetched);
+  const portrait = (value: unknown) => (
+    <RecordPortrait module="Contacts" recordId="77" value={value} fallback={<b>icon</b>} />
+  );
+  show(portrait([stored("p1", "image/png")]));
+  await waitFor(() =>
+    expect(document.querySelector("img")?.getAttribute("src")).toBe("blob:picture"),
+  );
+  expect(screen.queryByText("icon")).toBeNull();
+  expect(fetched.mock.calls.map(([path]) => path)).toEqual(["/crm/v2.2/Contacts/77/files/p1"]);
+  cleanup();
+  show(portrait(null));
+  expect(screen.getByText("icon")).toBeTruthy();
+  expect(fetched).toHaveBeenCalledTimes(1);
 });
 
 test("reads a file that only a draft holds from the draft", async () => {

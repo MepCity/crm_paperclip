@@ -119,6 +119,8 @@ const historyImportFields = (metadata: ModuleMetadata) =>
     )
     .map((field) => ({
       ...field,
+      // A row keeps the number its parent had then; nothing is numbered here.
+      ...(field.dataType === "autonumber" ? { dataType: "text" as const } : {}),
       readOnly: false,
       required:
         field.apiName === metadata.picklistHistory?.parentField ||

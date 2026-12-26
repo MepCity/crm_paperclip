@@ -141,6 +141,7 @@ import type {
   RelatedListDefinition,
 } from "@/modules/types";
 import { RecordComponents } from "@/modules/ui-builder/component-host";
+import { RecordPortrait } from "../files/file-list";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { RecordMasksProvider } from "../masked-values";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
@@ -1237,6 +1238,14 @@ export function RecordDetailScreen({
             subtitleLaterModule={subtitleLaterModule}
             subtitleHref={subtitleHref}
             portraitIcon={portraitIcon ?? rules.portraitIcon}
+            renderPortrait={(icon) => (
+              <RecordPortrait
+                module={moduleApiName}
+                recordId={recordId}
+                value={displayRecord.fields.Record_Image}
+                fallback={icon}
+              />
+            )}
             showPortrait={hasPortrait ?? rules.hasPortrait ?? true}
             portraitAppearance={rules.portraitAppearance}
             showRecordNavigation={recordNavigation ?? rules.recordNavigation ?? true}
