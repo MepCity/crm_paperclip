@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { CANVAS_ICON_VIEWS } from "./icons";
 import { cssOf } from "./style";
-import { textIn } from "./view";
+import { textIn } from "./text";
 
 /** The label, icon and value of a field part, in the places the design gives them. */
 export function CanvasField({

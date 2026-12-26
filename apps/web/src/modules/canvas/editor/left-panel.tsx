@@ -3,6 +3,7 @@
 import type { Draft } from "@crm/core/canvas/build";
 import { field } from "@crm/core/canvas/build";
 import type { CanvasBlock, EditorDefinition, ListStyle } from "@crm/core/canvas/model";
+import { isSystemGiven } from "@crm/core/records";
 import {
   Columns3,
   EyeOff,
@@ -103,6 +104,7 @@ export function Item({
 }
 
 function DataPanel({
+  store,
   facts,
   listStyle,
   definition,
@@ -126,22 +128,33 @@ function DataPanel({
   const passes = (key: string, label: string) =>
     (!wanted || label.toLocaleLowerCase("tr").includes(wanted)) &&
     (show === "all" || used.has(key) === (show === "used"));
-  const labels = new Map(facts.fields.map((item) => [item.apiName, item.label]));
+  const form = store.kind.kind === "form";
+  const print = store.kind.kind === "print";
+  const pickedFields = facts.fields.filter((field) => {
+    if (form) return !isSystemGiven(field) && (field.views.create || field.views.edit);
+    if (print) return field.views.view;
+    return true;
+  });
+  const labels = new Map(pickedFields.map((item) => [item.apiName, item.label]));
   const groups: {
     id: string;
     title: string;
     items: { key: string; label: string; draft: () => Draft }[];
   }[] = [
-    ...facts.sections.map((section) => ({
-      id: `section-${section.id}`,
-      title: section.label,
-      items: section.fields.map((name) => ({
-        key: `field:${name}`,
-        label: labels.get(name) ?? name,
-        draft: () => field(name, { label: listStyle ? "none" : "top" }),
+    ...facts.sections
+      .filter((section) => !form || section.id !== "other")
+      .map((section) => ({
+        id: `section-${section.id}`,
+        title: section.label,
+        items: section.fields
+          .filter((name) => labels.has(name))
+          .map((name) => ({
+            key: `field:${name}`,
+            label: labels.get(name) ?? name,
+            draft: () => field(name, { label: listStyle ? "none" : "top" }),
+          })),
       })),
-    })),
-    ...(listStyle
+    ...(listStyle || form
       ? []
       : [
           {
@@ -163,18 +176,22 @@ function DataPanel({
             })),
           },
         ]),
-    {
-      id: "actions",
-      title: t("canvas.editor.buttons"),
-      items: (listStyle
-        ? facts.actions.filter((action) => ["edit", "clone"].includes(action.id))
-        : facts.actions
-      ).map((action) => ({
-        key: `button:${action.id}`,
-        label: action.label,
-        draft: (): Draft => ({ type: "button", action: action.id, look: "secondary" }),
-      })),
-    },
+    ...(!form && !print
+      ? [
+          {
+            id: "actions",
+            title: t("canvas.editor.buttons"),
+            items: (listStyle
+              ? facts.actions.filter((action) => ["edit", "clone"].includes(action.id))
+              : facts.actions
+            ).map((action) => ({
+              key: `button:${action.id}`,
+              label: action.label,
+              draft: (): Draft => ({ type: "button", action: action.id, look: "secondary" }),
+            })),
+          },
+        ]
+      : []),
   ]
     .map((group) => ({
       ...group,

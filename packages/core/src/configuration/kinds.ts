@@ -311,7 +311,7 @@ export const TABLE_KINDS: readonly TableKind[] = [
       {
         table: "canvas_assignments",
         parent: "design_id",
-        primaryKey: ["module", "layout_id", "profile_id"],
+        primaryKey: ["module", "layout_id", "profile_id", "kind"],
       },
     ],
   },

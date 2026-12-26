@@ -49,3 +49,34 @@ export function readLabelRecords(orgSlug: string, module: ModuleApiName): readon
     return null;
   }
 }
+
+const PRINT_SELECTION_LIMIT = 100;
+
+export function writePrintSelection(
+  orgSlug: string,
+  module: ModuleApiName,
+  viewId: string,
+  ids: readonly string[],
+) {
+  try {
+    window.sessionStorage.setItem(
+      `${key(orgSlug, module)}:selected`,
+      JSON.stringify({ viewId, ids: [...new Set(ids)].slice(0, PRINT_SELECTION_LIMIT) }),
+    );
+  } catch {
+    // The standard preview still opens on the current view.
+  }
+}
+
+export function readPrintSelection(orgSlug: string, module: ModuleApiName, viewId: string) {
+  try {
+    const selection = JSON.parse(
+      window.sessionStorage.getItem(`${key(orgSlug, module)}:selected`) ?? "null",
+    ) as { viewId: string; ids: unknown } | null;
+    if (selection?.viewId !== viewId || !Array.isArray(selection.ids)) return null;
+    const ids = selection.ids.filter((id): id is string => typeof id === "string" && id !== "");
+    return ids.length ? [...new Set(ids)].slice(0, PRINT_SELECTION_LIMIT) : null;
+  } catch {
+    return null;
+  }
+}

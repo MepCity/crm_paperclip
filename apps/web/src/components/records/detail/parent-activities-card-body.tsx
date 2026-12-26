@@ -3,6 +3,7 @@
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { ActivityCategoriesCardBody } from "@/components/records/detail/activity-categories-card-body";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { usePrintContent } from "@/lib/records/print-content";
 import { UiText } from "@/lib/records/ui-text";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
 import {
@@ -25,6 +26,7 @@ export function ParentActivitiesCardBody({
   variant,
   recordPath,
 }: ParentActivitiesCardBodyProps) {
+  const printing = usePrintContent();
   const activities = useParentActivities(parentModule, parentRecord.id, recordPath);
   const [view] = useActivityView(variant);
   if (activities.isLoading) {
@@ -38,7 +40,8 @@ export function ParentActivitiesCardBody({
   const categories = variant === "open" ? activities.open : activities.closed;
   if (view === "chronological")
     return <ChronologicalActivities variant={variant} categories={categories} />;
-  if (view === "tab") return <TabbedActivities variant={variant} categories={categories} />;
+  if (view === "tab" && !printing)
+    return <TabbedActivities variant={variant} categories={categories} />;
   return (
     <ActivityCategoriesCardBody
       variant={variant}

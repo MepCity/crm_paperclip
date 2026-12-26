@@ -46,10 +46,34 @@ export function useRecordLinks(
   related: ModuleApiName,
   page: number,
   search: string,
+  all = false,
 ) {
   const orgSlug = useOrgSlug();
+  const query = linksQuery(orgSlug, module, recordId, related, page, search);
   return useQuery({
-    ...linksQuery(orgSlug, module, recordId, related, page, search),
+    ...query,
+    ...(all
+      ? {
+          queryKey: [...query.queryKey, "all-pages"],
+          queryFn: async () => {
+            const first = await query.queryFn();
+            const records = [...first.records];
+            let current = first;
+            for (let next = page + 1; current.moreRecords && current.records.length; next += 1) {
+              current = await linksQuery(
+                orgSlug,
+                module,
+                recordId,
+                related,
+                next,
+                search,
+              ).queryFn();
+              records.push(...current.records);
+            }
+            return { ...first, records, moreRecords: false };
+          },
+        }
+      : {}),
     // Same list: keep its rows while another page or search loads.
     placeholderData: (previous, query) =>
       query?.queryKey[4] === recordId && query.queryKey[5] === related ? previous : undefined,

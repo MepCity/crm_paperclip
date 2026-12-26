@@ -229,11 +229,7 @@ export function CanvasEditor({
     <FullScreen onKeyDown={onWindowKeyDown}>
       <header className="ce-top">
         <span className="ce-badge">
-          {t(
-            place.kind === "detail"
-              ? "canvas.kinds.detail"
-              : `canvas.styles.${place.listStyle ?? "custom"}`,
-          )}
+          {t(place.listStyle ? `canvas.styles.${place.listStyle}` : `canvas.kinds.${place.kind}`)}
           {" · "}
           {display.getModulePlural(place.module)}
         </span>
@@ -274,7 +270,7 @@ export function CanvasEditor({
           >
             <Eye aria-hidden /> {t("canvas.editor.preview")}
           </button>
-          {preview ? (
+          {preview && place.kind !== "print" ? (
             <select
               aria-label={t("canvas.editor.previewWidth")}
               value={width}

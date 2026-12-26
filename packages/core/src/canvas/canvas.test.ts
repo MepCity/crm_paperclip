@@ -9,7 +9,7 @@ import {
   unseal,
 } from "./access";
 import { build, type Draft, field, row, stack } from "./build";
-import { assertReferences, parseEditorDefinition } from "./check";
+import { assertReferences, assertRequiredFormFields, parseEditorDefinition } from "./check";
 import { contrast, groundOf, weakContrast } from "./contrast";
 import {
   CANVAS_LIMITS,
@@ -18,6 +18,7 @@ import {
   emptyDefinition,
   LIST_STYLES,
 } from "./model";
+import { DEFAULT_PRINT, printGeometry } from "./print";
 import { READY_LIST_MODULES, readyList } from "./ready-lists";
 import { canvasState, shownByRule } from "./rules";
 
@@ -253,5 +254,69 @@ describe("ready-made lists", () => {
     expect(made.root.length).toBeGreaterThan(0);
     expect(parseEditorDefinition(made, { kind: "list", listStyle })).toEqual(made);
     expect(fieldsOf(made).every((name) => names.includes(name))).toBe(true);
+  });
+});
+
+describe("form and print definitions", () => {
+  const form = { kind: "form", listStyle: null } as const;
+  const print = { kind: "print", listStyle: null } as const;
+
+  it("allows styles for input states only in a form and requires one part per field", () => {
+    const input = field("Company", { states: { focus: { color: "#002244" } } });
+    const layout = build(emptyDefinition(form).page, [input]);
+    expect(parseEditorDefinition(layout, form)).toEqual(layout);
+    expect(() => parseEditorDefinition(layout, DETAIL)).toThrow("not a valid design");
+    expect(() => parseEditorDefinition(build(layout.page, [input, input]), form)).toThrow();
+    expect(() =>
+      parseEditorDefinition(design([{ type: "related", list: "notes" }]), form),
+    ).toThrow();
+  });
+
+  it("names required editable fields excluded from the published form", () => {
+    const required = [...fields.values()]
+      .filter(({ apiName }) => ["Company", "Last_Name"].includes(apiName))
+      .map((item) => ({ ...item, required: true, readOnly: false }));
+    const incomplete = design([field("Company"), { ...field("Last_Name"), hidden: true }]);
+    expect(() => assertRequiredFormFields(incomplete, required)).toThrow("Last Name");
+    expect(() =>
+      assertRequiredFormFields(design([field("Company"), field("Last_Name")]), required),
+    ).not.toThrow();
+  });
+
+  it("cuts fields and related lists hidden by permission from both kinds", () => {
+    const input = build(emptyDefinition(form).page, [field("Company"), field("Email")]);
+    const page = build(emptyDefinition(print).page, [
+      field("Company"),
+      field("Email"),
+      { type: "related", list: "deals" },
+    ]);
+    for (const layout of [input, page]) {
+      const visible = definitionForViewer(layout, reader());
+      expect(fieldsOf(visible)).toEqual(["Company"]);
+      expect(Object.values(visible.nodes)).toHaveLength(1);
+    }
+  });
+
+  it("validates paper and modes and sizes a thirty-label sheet", () => {
+    const page = emptyDefinition(print);
+    expect(parseEditorDefinition(page, print)).toEqual(page);
+    expect(() =>
+      parseEditorDefinition(
+        {
+          ...page,
+          page: {
+            ...page.page,
+            print: { ...DEFAULT_PRINT, mode: "grid" },
+          },
+        },
+        print,
+      ),
+    ).toThrow();
+    expect(printGeometry({ ...DEFAULT_PRINT, paper: "letter-30", mode: "grid" })).toMatchObject({
+      columns: 3,
+      rows: 10,
+      itemWidth: 66.675,
+      itemHeight: 25.4,
+    });
   });
 });

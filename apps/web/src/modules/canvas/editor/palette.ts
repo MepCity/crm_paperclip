@@ -45,7 +45,9 @@ export const freshPart = (id: PaletteId): Draft => NEW[id]();
 export function paletteFor({ kind, listStyle }: Kind): readonly PaletteId[] {
   if (kind === "component")
     return ["section", "row", "stack", "grid", "tabs", "text", "icon", "line"];
-  if (kind === "detail")
+  if (kind === "form")
+    return ["section", "row", "stack", "table", "tabs", "text", "icon", "image", "line"];
+  if (kind === "detail" || kind === "print")
     return ["section", "row", "stack", "grid", "table", "tabs", "text", "icon", "image", "line"];
   if (listStyle === "table") return ["column", "row", "stack", "text", "icon", "image", "line"];
   return ["row", "stack", "grid", "section", "text", "icon", "image", "line"];

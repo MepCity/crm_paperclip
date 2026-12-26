@@ -9,6 +9,7 @@ import {
   subformRows,
 } from "@crm/core/records";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePrintContent } from "@/lib/records/print-content";
 import { FieldValueView } from "../detail/field-value";
 import { EMPTY_FIELD_DISPLAY } from "../field-format";
 import "@/components/parts.css";
@@ -32,6 +33,7 @@ export function SubformTable({
   orgSlug?: string;
 }) {
   const t = useUiTranslations();
+  const printing = usePrintContent();
   const rows = subformRows(value);
   if (!rows.length || (field.subform?.type === "standard" && rows.every(isBlankRow)))
     return <p className="detail-field-value">{EMPTY_FIELD_DISPLAY}</p>;
@@ -40,6 +42,11 @@ export function SubformTable({
     <div className="line-items__scroll">
       <table className="line-items__table" aria-label={title}>
         <thead>
+          {printing ? (
+            <tr className="canvas-print-table-title">
+              <th colSpan={columns.length + 1}>{title}</th>
+            </tr>
+          ) : null}
           <tr>
             <th className="subform__number">{t("recordUi.subform.number")}</th>
             {columns.map((column) => (

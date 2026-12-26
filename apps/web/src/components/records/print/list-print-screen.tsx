@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { CellValue } from "@/components/records/list/cell-value";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -7,7 +8,10 @@ import { builtInViewLabel } from "@/i18n/record-labels";
 import { useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
+import { DesignedListPrint } from "@/modules/canvas/print/designed-print";
+import type { PrintChoice } from "@/modules/canvas/print/print-choice";
 import type { ModuleScreenDefinition } from "@/modules/types";
+import { readPrintSelection } from "./print-list-handoff";
 import { PrintToolbar } from "./print-toolbar";
 import { usePrintedList } from "./use-printed-list";
 import "@/components/parts.css";
@@ -17,28 +21,47 @@ export function ListPrintScreen({
   orgSlug,
   viewId,
   definition,
+  choice,
 }: {
   orgSlug: string;
   viewId?: string;
   definition: ModuleScreenDefinition;
+  choice?: PrintChoice;
 }) {
   const orgFormat = useFormat();
-  const printed = usePrintedList(orgSlug, definition, viewId);
+  const [selection, setSelection] = useState<readonly string[] | null | undefined>();
+  useEffect(() => {
+    setSelection(viewId ? readPrintSelection(orgSlug, definition.apiName, viewId) : null);
+  }, [orgSlug, definition.apiName, viewId]);
+  const printed = usePrintedList(orgSlug, definition, viewId, selection);
   const usersQuery = useUsers();
   const ownerNames = useUserNames();
   const metadata = useMetadataDisplayAdapter();
   const t = useUiTranslations();
-  if (!printed || usersQuery.data === undefined) {
+  if (selection === undefined || !printed || usersQuery.data === undefined) {
     return <div className="print-page" aria-hidden="true" />;
   }
   const { view, columns, records } = printed;
   const pluralLabel = metadata.getModulePlural(definition.apiName, definition.pluralLabel);
+  const title = builtInViewLabel(view, definition.pluralLabel, pluralLabel, t);
+  if (choice?.design)
+    return (
+      <DesignedListPrint
+        orgSlug={orgSlug}
+        module={printed.module}
+        definition={definition}
+        design={choice.design}
+        ids={records.map(({ id }) => id)}
+        title={title}
+        moduleLabel={pluralLabel}
+        chooser={choice.chooser}
+      />
+    );
   return (
     <div className="print-page" data-print-kind="list">
-      <PrintToolbar
-        title={builtInViewLabel(view, definition.pluralLabel, pluralLabel, t)}
-        moduleLabel={pluralLabel}
-      />
+      <PrintToolbar title={title} moduleLabel={pluralLabel}>
+        {choice?.chooser}
+      </PrintToolbar>
       <table className="print-page__table">
         <thead>
           <tr>

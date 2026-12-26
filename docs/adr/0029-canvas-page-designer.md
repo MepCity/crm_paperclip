@@ -9,10 +9,10 @@ a sheet, without code. Reference behaviour: section "Canvas" of the live compari
 
 A design is **data of our own shape**, never HTML, CSS text or script (`packages/core/src/canvas`).
 
-- `canvas_designs`: kind (`detail` or `list`), module, layout (record pages) or list style (`table`,
-  `tile`, `custom`), name, on/off, `revision` and the `definition` (JSON).
+- `canvas_designs`: kind (`detail`, `list`, `form` or `print`), module, layout for detail and form,
+  style for list, name, on/off, `revision` and the `definition` (JSON).
 - `canvas_versions`: every saved definition with who and when; the newest 50 are kept.
-- `canvas_assignments`: which design a profile gets for a module and layout. No row means the
+- `canvas_assignments`: which detail or form design a profile gets for a module and layout. No row means the
   standard page.
 - `canvas_ready`: one row per organization once its ready-made list designs have been added, so a
   deleted one does not come back.
@@ -27,8 +27,8 @@ tree exactly once, and sizes, depth, counts and bytes are limited.
 **Styles come from a closed list** (font size, weight, colour, alignment, fill, border, corners,
 shadow, spacing, size). A colour is `#rrggbb`, a size is a bounded number, everything else is a
 word from a list. There is no field for an address, a class name or CSS text, so nothing outside
-can be loaded and nothing can run. The renderer turns them into React style properties; no style
-text is ever written.
+can be loaded and nothing can run. The renderer uses React style properties and builds the print
+page rule from the selected paper, orientation and numeric margins.
 
 Parts **flow** (rows, columns, grids, tabs) instead of standing at fixed pixels. The reference
 also has free placing; with real values of unknown length, related lists of unknown height and the
@@ -97,3 +97,17 @@ its versions and exports; the reference keeps them per module.
 > Note, 2026-12-23: client scripts (ADR 0034), stored queries (ADR 0035) and interface components
 > (ADR 0041) exist now as features of their own. The designs of this ADR still cannot hold queries or
 > components, and the home, form, print and template designers are still unavailable.
+
+## Form and print views
+
+Form designs are saved as drafts. Activation checks the editable required fields of the
+layout before a profile can use the design. Each profile can have a form and a detail
+design for the same layout. The desktop create, edit and clone pages place the existing
+form controls on the Canvas. Fields later required by metadata or validation appear below
+the design when needed.
+
+Print views are module-wide. Open the usual record or list print preview and choose
+Standard or an active design. A record preview prints one record. A list preview uses up
+to 100 selected records, or the current page when no records are selected. Paper,
+orientation and margins are applied through the browser's print stylesheet. Label grids
+use the selected sheet arrangement and draw cutting lines when enabled.

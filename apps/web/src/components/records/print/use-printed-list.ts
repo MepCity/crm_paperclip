@@ -71,6 +71,7 @@ export function usePrintedList(
 
   const byName = new Map(moduleQuery.data.fields.map((field) => [field.apiName, field]));
   return {
+    module: moduleQuery.data,
     view: viewQuery.data,
     // The list hands over the columns the person sees, which may differ from the view's own.
     columns: (handoff?.fields ?? columnApiNames)

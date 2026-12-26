@@ -1,0 +1,54 @@
+import { signUpNewUser } from "./support/auth";
+import { LEADS_MODULE, moduleCreatePath } from "./support/crm-paths";
+import { createOrganization } from "./support/org";
+import { expect, test } from "./support/test";
+
+test("publishes a form for one profile and uses the standard form below 640 pixels", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1450, height: 900 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/settings/canvas?tab=form`);
+  await page.getByRole("button", { name: "Create Form Page" }).first().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Module Name" })
+    .selectOption(LEADS_MODULE);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Use Blank" }).click();
+  await page.locator(".ce-left").getByRole("button", { name: "Company", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name of the design" }).fill("Lead form");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Design saved", { exact: true })).toBeAttached();
+  await page.locator("button.ce-tool[title=Close]").click();
+  await page.getByRole("switch", { name: /Lead form/ }).press("Space");
+  await expect(page.getByRole("alert").first()).toContainText("Last Name");
+
+  await page.getByRole("link", { name: "Lead form" }).click();
+  await page.locator(".ce-left").getByRole("button", { name: "Last Name", exact: true }).click();
+  // The message of the first save may still be there.
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await (await saved).finished();
+  await page.locator("button.ce-tool[title=Close]").click();
+  await page.getByRole("switch", { name: /Lead form/ }).press("Space");
+  await expect(page.getByRole("switch", { name: /Lead form/ })).toBeChecked();
+  await page.getByRole("button", { name: "Assign to profiles" }).click();
+  await page.getByLabel("Page for Administrator").selectOption({ label: "Lead form" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.goto(moduleCreatePath(org.slug, LEADS_MODULE));
+  const designed = page.locator(".canvas-form");
+  await expect(designed).toBeVisible();
+  await designed.getByRole("textbox", { name: "Company" }).fill("Form company");
+  await designed.getByRole("textbox", { name: "Last Name" }).fill("Form record");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Form record", { exact: true }).first()).toBeVisible();
+
+  await page.setViewportSize({ width: 639, height: 900 });
+  await page.goto(moduleCreatePath(org.slug, LEADS_MODULE));
+  await expect(page.getByRole("textbox", { name: "Last Name" })).toBeVisible();
+  await expect(page.locator(".canvas-form")).toHaveCount(0);
+});

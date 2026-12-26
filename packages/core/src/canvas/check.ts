@@ -11,6 +11,7 @@ import {
   isSealedRule,
   type TreeProblem,
   treeProblem,
+  walkParts,
 } from "./model";
 import { editorSchema } from "./schema";
 
@@ -42,6 +43,17 @@ export function parseEditorDefinition(
     throw refuse("canvasSize", "The design is too large.");
   const problem = treeProblem(definition, place);
   if (problem) throw refuse(...TREE[problem]);
+  if ((place.kind === "print") !== Boolean(definition.page.print))
+    throw refuse("canvasInvalid", "This is not a valid design.");
+  const formFields = new Set<string>();
+  for (const part of Object.values(definition.nodes)) {
+    if (part.type !== "field") continue;
+    if (part.states && place.kind !== "form")
+      throw refuse("canvasInvalid", "This is not a valid design.");
+    if (place.kind === "form" && formFields.has(part.field))
+      throw refuse("canvasInvalid", "This is not a valid design.");
+    formFields.add(part.field);
+  }
   const rules = new Set(definition.rules.map((rule) => rule.id));
   if (rules.size !== definition.rules.length)
     throw refuse("canvasInvalid", "This is not a valid design.");
@@ -86,5 +98,34 @@ export function assertReferences(
         name: rule.name,
       });
     }
+  }
+}
+
+/** Required editable fields must be reachable in the published form. */
+export function assertRequiredFormFields(
+  definition: CanvasDefinition,
+  fields: readonly FieldDefinition[],
+  readable?: ReadonlySet<string>,
+): void {
+  const placed = new Set<string>();
+  const hidden = new Set<string>();
+  walkParts(definition, (part, parent) => {
+    if (("hidden" in part && part.hidden) || (parent && hidden.has(parent.id))) {
+      hidden.add(part.id);
+      return;
+    }
+    if (part.type === "field") placed.add(part.field);
+  });
+  const missing = fields.filter(
+    (field) => field.required && !field.readOnly && !placed.has(field.apiName),
+  );
+  if (missing.length) {
+    const names = missing
+      .filter(({ apiName }) => !readable || readable.has(apiName))
+      .map((field) => field.label)
+      .join(", ");
+    if (names)
+      throw refuse("canvasRequired", `Place the required fields: ${names}.`, { fields: names });
+    throw refuse("canvasRequiredHidden", "Some required fields are missing from the design.");
   }
 }

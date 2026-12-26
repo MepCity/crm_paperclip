@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { Criteria } from "../records/contract";
+import { DEFAULT_PRINT } from "./print";
 import type {
   pageSchema,
   partSchema,
@@ -25,8 +26,10 @@ export const CANVAS_LIMITS = {
   file: 1024 * 1024,
 } as const;
 
-export const CANVAS_KINDS = ["detail", "list"] as const;
+export const CANVAS_KINDS = ["detail", "list", "form", "print"] as const;
 export type CanvasKind = (typeof CANVAS_KINDS)[number];
+export const hasCanvasLayout = (kind: CanvasKind): boolean => kind === "detail" || kind === "form";
+export const FIELD_STATES = ["normal", "hover", "focus", "error", "disabled"] as const;
 export const LIST_STYLES = ["custom", "tile", "table"] as const;
 export type ListStyle = (typeof LIST_STYLES)[number];
 
@@ -169,6 +172,9 @@ export function accepts(
   if (parent === "tabs") return false;
   if (place.kind === "component") return COMPONENT_PARTS.includes(type);
   if (place.kind === "detail") return DETAIL_PARTS.includes(type);
+  if (place.kind === "print") return type !== "button" && DETAIL_PARTS.includes(type);
+  if (place.kind === "form")
+    return !["button", "related", "block", "grid"].includes(type) && DETAIL_PARTS.includes(type);
   if (place.listStyle === "table")
     return parent === null
       ? type === "column" || type === "sealed"
@@ -233,6 +239,7 @@ export const emptyDefinition = (place: SheetKind): CanvasDefinition => ({
           gap: 8,
           maxWidth: null,
           ...(place.listStyle === "tile" ? { tileWidth: 300 } : {}),
+          ...(place.kind === "print" ? { print: DEFAULT_PRINT } : {}),
         },
   root: [],
   nodes: {},

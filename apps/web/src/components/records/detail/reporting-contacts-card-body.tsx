@@ -14,6 +14,8 @@ import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
+import { PrintedRelatedHeading } from "./printed-related-heading";
+
 const LIST_PAGE_SIZE = 100;
 
 export interface ReportingContactsCardBodyProps {
@@ -100,6 +102,7 @@ export function ReportingContactsCardBody({
     <div className="overflow-x-auto">
       <table className="w-full text-md">
         <thead>
+          <PrintedRelatedHeading columns={extraFields.length + 1} />
           <tr className="border-b border-panel-border text-left text-text-muted">
             <th className="px-4 py-2 font-semibold">
               {nameField?.apiName === "Full_Name"

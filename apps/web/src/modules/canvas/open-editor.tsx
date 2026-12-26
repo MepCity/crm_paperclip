@@ -4,6 +4,7 @@ import {
   type CanvasDefinition,
   type CanvasForEditor,
   type CanvasPlace,
+  emptyDefinition,
   isContainer,
 } from "@crm/core/canvas/model";
 import { PLAIN_STATE } from "@crm/core/canvas/rules";
@@ -19,7 +20,14 @@ import { FullScreen } from "./full-screen";
 import { dropImport, heldImport } from "./import-store";
 import { type ModuleFacts, useModuleFacts } from "./module-facts";
 import { designName } from "./names";
-import { READY_LISTS, READY_PAGES, type ReadyId, readyListOf, readyPage } from "./ready-pages";
+import {
+  READY_LISTS,
+  READY_PAGES,
+  type ReadyId,
+  readyLayout,
+  readyListOf,
+  readyPage,
+} from "./ready-pages";
 import { CanvasList, type CanvasRow, firstField } from "./render/list-view";
 import { fixedStore } from "./render/store";
 import { CanvasSheet } from "./render/view";
@@ -154,17 +162,26 @@ function Gallery({
   const records = useSampleRecords(place.module, place.kind === "list" ? 3 : 1);
   const rows = useSampleParts(facts, records, place.kind);
   const cards = useMemo(() => {
-    const ids: readonly ReadyId[] = [...(listStyle ? READY_LISTS : READY_PAGES), "blank"];
+    const ids: readonly ReadyId[] =
+      place.kind === "form" || place.kind === "print"
+        ? ["plain", "blank"]
+        : [...(listStyle ? READY_LISTS : READY_PAGES), "blank"];
     return ids.map((id) => ({
       id,
-      definition: listStyle ? readyListOf(id, facts, listStyle) : readyPage(id, facts),
+      definition: listStyle
+        ? readyListOf(id, facts, listStyle)
+        : place.kind === "detail"
+          ? readyPage(id, facts)
+          : id === "plain"
+            ? readyLayout(place.kind === "form" ? "form" : "print", facts)
+            : emptyDefinition(place),
     }));
-  }, [facts, listStyle]);
+  }, [facts, listStyle, place]);
   return (
     <FullScreen>
       <header className="ce-top">
         <span className="ce-badge">
-          {t(listStyle ? `canvas.styles.${listStyle}` : "canvas.kinds.detail")} ·{" "}
+          {t(listStyle ? `canvas.styles.${listStyle}` : `canvas.kinds.${place.kind}`)} ·{" "}
           {display.getModulePlural(place.module)}
         </span>
         <span className="grow" />

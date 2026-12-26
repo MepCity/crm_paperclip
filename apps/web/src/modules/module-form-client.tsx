@@ -86,6 +86,7 @@ export function ModuleFormClient({
   return (
     <div className="module-form-page record-form-page" data-form-variant={definition.form.variant}>
       <RecordFormScreen
+        canvasOrgSlug={orgSlug}
         currentUserId={currentUserId}
         recordId={recordId}
         cloneSourceId={cloneSourceId}

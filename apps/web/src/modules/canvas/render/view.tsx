@@ -25,6 +25,7 @@ import type { UiLanguage } from "@/i18n/resolve-language";
 import { CANVAS_ICON_VIEWS } from "./icons";
 import type { CanvasStore } from "./store";
 import { cssOf, pageCss, placeOf } from "./style";
+import { textIn } from "./text";
 import "@/components/parts.css";
 
 /** Draws the parts that show data. A page, a list row and the editor each bring their own. */
@@ -49,6 +50,11 @@ interface View {
   shown?: ReadonlySet<string>;
   /** The editor draws hidden parts too. */
   editing?: boolean;
+  /** The printed sheet shows every visible tab and opens collapsible sections. */
+  staticContent?: boolean;
+  revealTabs?: ReadonlyMap<string, string>;
+  expandSections?: ReadonlySet<string>;
+  revealToken?: object;
 }
 const ViewContext = createContext<View | null>(null);
 function useView(): View {
@@ -56,9 +62,6 @@ function useView(): View {
   if (!view) throw new Error("A canvas part needs a sheet.");
   return view;
 }
-
-export const textIn = (text: CanvasText, language: UiLanguage): string =>
-  text[language] || text.text;
 
 const LEAVES = new Set<EditorPart["type"]>([
   "text",
@@ -302,7 +305,7 @@ function withValueStyle(part: PartOf<"field">, ruled: CanvasStyle): PartOf<"fiel
 }
 
 function Section({ part, root }: { part: PartOf<"section">; root: Root }) {
-  const { language } = useView();
+  const { language, staticContent, expandSections } = useView();
   const [open, setOpen] = useState(true);
   const titleId = useId();
   const bodyId = useId();
@@ -311,7 +314,7 @@ function Section({ part, root }: { part: PartOf<"section">; root: Root }) {
     <section {...root} aria-labelledby={title ? titleId : undefined}>
       {title ? (
         <h3 id={titleId} className="canvas-section-title" style={cssOf(part.titleStyle)}>
-          {part.collapsible ? (
+          {part.collapsible && !staticContent ? (
             <button
               type="button"
               aria-expanded={open}
@@ -326,7 +329,7 @@ function Section({ part, root }: { part: PartOf<"section">; root: Root }) {
           )}
         </h3>
       ) : null}
-      {open || !title ? (
+      {open || staticContent || expandSections?.has(part.id) || !title ? (
         <div id={bodyId} className="canvas-body" style={{ gap: part.gap ?? 8 }}>
           <Children ids={part.children} />
         </div>
@@ -336,7 +339,8 @@ function Section({ part, root }: { part: PartOf<"section">; root: Root }) {
 }
 
 function TabGroup({ part, root }: { part: PartOf<"tabs">; root: Root }) {
-  const { store, state, shown, editing, language } = useView();
+  const { store, state, shown, editing, language, staticContent, revealTabs, revealToken } =
+    useView();
   const nodes = useSyncExternalStore(
     store.subscribe,
     () => store.get().nodes,
@@ -349,6 +353,12 @@ function TabGroup({ part, root }: { part: PartOf<"tabs">; root: Root }) {
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const baseId = useId();
+  const reveal = revealTabs?.get(part.id);
+  const [seen, setSeen] = useState<object | undefined>();
+  if (reveal && revealToken && revealToken !== seen) {
+    setSeen(revealToken);
+    setChosen(reveal);
+  }
   useEffect(() => {
     if (wanted) setChosen(wanted);
   }, [wanted]);
@@ -357,6 +367,17 @@ function TabGroup({ part, root }: { part: PartOf<"tabs">; root: Root }) {
     if (tab?.type !== "tab" || state?.hidden.has(id)) return [];
     return tab.hidden && !editing && !shown?.has(id) ? [] : [tab];
   });
+  if (staticContent)
+    return (
+      <div {...root}>
+        {tabs.map((tab) => (
+          <section key={tab.id} style={cssOf(state?.styles.get(tab.id) ?? tab.style)}>
+            <h3 className="canvas-section-title">{textIn(tab.title, language)}</h3>
+            <Children ids={tab.children} />
+          </section>
+        ))}
+      </div>
+    );
   const active = tabs.find((tab) => tab.id === chosen) ?? tabs[0];
   const move = (event: KeyboardEvent, index: number) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];

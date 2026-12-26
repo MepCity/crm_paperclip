@@ -18,6 +18,8 @@ import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
+import { PrintedRelatedHeading } from "./printed-related-heading";
+
 const LIST_PAGE_SIZE = 100;
 
 const STAGE_HISTORY_FIELDS = [
@@ -100,6 +102,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
     <div className="overflow-x-auto py-2">
       <table className="w-full text-left text-md">
         <thead>
+          <PrintedRelatedHeading columns={columns.length} />
           <tr className="border-b border-panel-border text-text-muted">
             {columns.map((field) => (
               <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">

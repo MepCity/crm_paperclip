@@ -26,12 +26,13 @@
   },
   "later": {
     "home": "Ana sayfa tasarımı henüz yok. Ana sayfa kendi ayarlarından düzenlenebilir.",
-    "form": "Oluşturma ve düzenleme formlarının tasarımı henüz yok. Formdaki alanlar Modüller ve Alanlar bölümünden düzenlenir.",
-    "print": "Yazdırma sayfası tasarımı henüz yok. Kayıtlar standart yazdırma sayfasıyla yazdırılır.",
     "templates": "Kayıtlı şablon kitaplığı henüz yok. Yeni tasarım hazır tasarımlardan başlar; her tasarım kopyalanabilir ve dışa aktarılabilir.",
     "mobile": "Mobil uygulama için tasarım henüz yok."
   },
   "kinds": {
+    "list": "Liste Görünümü",
+    "form": "Form Görünümü",
+    "print": "Yazdırma Görünümü",
     "detail": "Kayıt sayfası"
   },
   "styles": {
@@ -71,6 +72,14 @@
     "createdBy": "Oluşturan"
   },
   "empty": {
+    "form": {
+      "title": "Form tasarımı yok",
+      "text": "Bir form tasarlayın, etkinleştirin ve profillere atayın."
+    },
+    "print": {
+      "title": "Yazdırma tasarımı yok",
+      "text": "Yazdırma önizlemesinde seçilebilen bir tasarım oluşturun."
+    },
     "detail": {
       "title": "Henüz kayıt sayfası tasarımı yok",
       "text": "Hazır bir tasarımla ya da boş sayfayla başlayın, sonra hangi profillerin göreceğini seçin. Standart sayfa her zaman kullanılabilir."
@@ -81,6 +90,8 @@
     }
   },
   "create": {
+    "form": "Form Sayfası Oluştur",
+    "print": "Yazdırma Görünümü Oluştur",
     "detail": "Yeni kayıt sayfası tasarımı",
     "list": "Yeni liste tasarımı",
     "type": "Tip",
@@ -499,5 +510,49 @@
   "menu": {
     "title": "Tasarlanmış listeler",
     "gone": "Bu liste tasarımı artık kullanılamıyor."
+  },
+  "form": {
+    "assignHint": "Her profilin oluşturma, düzenleme ve klonlama sırasında göreceği formu seçin.",
+    "state": "Alan durumu",
+    "outsideDesign": "Ek alanlar",
+    "states": {
+      "normal": "Normal",
+      "hover": "Üzerine gelme",
+      "focus": "Odak",
+      "error": "Hata",
+      "disabled": "Devre dışı"
+    }
+  },
+  "print": {
+    "standard": "Standart",
+    "paperSettings": "Kâğıt ayarları",
+    "paper": "Kâğıt",
+    "papers": {
+      "a4": "A4",
+      "letter": "Letter",
+      "a4-24": "A4 · 24 etiket",
+      "a4-21": "A4 · 21 etiket",
+      "a4-14": "A4 · 14 etiket",
+      "a4-10": "A4 · 10 etiket",
+      "letter-30": "Letter · 30 etiket (1 × 2 5/8 in)",
+      "letter-20": "Letter · 20 etiket",
+      "letter-10": "Letter · 10 etiket"
+    },
+    "orientation": "Yön",
+    "orientations": {
+      "portrait": "Dikey",
+      "landscape": "Yatay"
+    },
+    "margins": "Kenar boşlukları (mm)",
+    "allSides": "Tüm kenarlara uygula",
+    "records": "Kayıtları yazdır",
+    "modes": {
+      "page": "Sayfa başına",
+      "list": "Liste",
+      "grid": "Izgara"
+    },
+    "center": "Ortala",
+    "autoWidth": "Otomatik Genişlik",
+    "cuttingLines": "Kesim Çizgileri"
   }
 }

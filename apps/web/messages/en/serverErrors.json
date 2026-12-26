@@ -451,6 +451,8 @@
     "canvasCount": "There can be at most {max} designs.",
     "canvasAssignments": "Somebody else changed the assignment. Open it again.",
     "canvasParts": "A design can have at most {max} parts.",
+    "canvasRequiredHidden": "Some required fields are missing from the design.",
+    "canvasRequired": "Place the required fields: {fields}.",
     "canvasInvalid": "This is not a valid design.",
     "canvasSize": "The design is too large.",
     "canvasBroken": "The design is not complete: a part is missing.",

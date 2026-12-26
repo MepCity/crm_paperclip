@@ -15,7 +15,7 @@ import { criteriaFields } from "../records/validation-rules";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type CanvasReader, definitionForEditor, definitionForViewer, unseal } from "./access";
-import { assertReferences, parseEditorDefinition } from "./check";
+import { assertReferences, assertRequiredFormFields, parseEditorDefinition } from "./check";
 import {
   CANVAS_KINDS,
   CANVAS_LIMITS,
@@ -27,6 +27,7 @@ import {
   type CanvasVersion,
   type CanvasView,
   type EditorDefinition,
+  hasCanvasLayout,
   isSealedRule,
   LIST_STYLES,
   type ListStyle,
@@ -38,6 +39,7 @@ export interface CanvasModule extends CanvasReader {
   /** Fields the person may see. */
   fields: readonly FieldDefinition[];
   layoutIds: readonly string[];
+  formFields?: readonly FieldDefinition[];
 }
 export interface CanvasDependencies {
   /** Throws unless the caller may manage designs. */
@@ -62,9 +64,11 @@ const placeSchema = z
     listStyle: z.enum(LIST_STYLES).nullable(),
   })
   .strict()
-  .refine((place) => (place.kind === "detail") === (place.layoutId !== null))
+  .refine((place) => hasCanvasLayout(place.kind) === (place.layoutId !== null))
   .refine((place) => (place.kind === "list") === (place.listStyle !== null));
 const revisionSchema = z.number().int().min(1);
+export type AssignedCanvasKind = "detail" | "form";
+const assignedKind = z.enum(["detail", "form"]);
 const assignmentSchema = z.record(uuid, uuid);
 
 type Row = Record<string, unknown>;
@@ -158,9 +162,9 @@ export function createCanvasService(deps: CanvasDependencies) {
     const { rows } = await tx.execute(sql`
       INSERT INTO canvas_designs
         (organization_id, kind, module, layout_id, list_style, name, ready_key, definition,
-         created_by, updated_by)
+         created_by, updated_by, enabled)
       VALUES (${ctx.orgId}, ${place.kind}, ${place.module}, ${place.layoutId}, ${place.listStyle},
-        ${name}, ${ready}, ${JSON.stringify(definition)}::jsonb, ${by}, ${by})
+        ${name}, ${ready}, ${JSON.stringify(definition)}::jsonb, ${by}, ${by}, ${place.kind !== "form"})
       RETURNING id`);
     const id = String((rows[0] as Row).id);
     await store(tx, ctx, id);
@@ -281,7 +285,7 @@ export function createCanvasService(deps: CanvasDependencies) {
     ctx: OrgContext,
     id: string,
     revision: number,
-    next: { name?: string; definition?: CanvasDefinition },
+    next: { name?: string; definition?: CanvasDefinition; enabled?: boolean },
   ) =>
     named(
       withOrg(ctx, async (tx) => {
@@ -292,6 +296,7 @@ export function createCanvasService(deps: CanvasDependencies) {
             definition = coalesce(${next.definition ? JSON.stringify(next.definition) : null}::jsonb, definition),
             revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
           WHERE organization_id = ${ctx.orgId} AND id = ${id} AND revision = ${revision}
+            AND (${next.enabled ?? null}::boolean IS NULL OR enabled = ${next.enabled ?? null})
           RETURNING id`);
         if (!rows.length) {
           const now = await read(tx, ctx, id);
@@ -310,6 +315,12 @@ export function createCanvasService(deps: CanvasDependencies) {
   const manage = async (ctx: OrgContext, module?: string) => {
     await deps.assertManager(ctx);
     await assertSetupOpen(ctx, [module], missing);
+  };
+  const checkPublish = async (ctx: OrgContext, row: Row, definition: CanvasDefinition) => {
+    if (row.kind !== "form") return;
+    const module = await deps.module(ctx, String(row.module));
+    if (!module?.layoutIds.includes(String(row.layout_id))) throw missing();
+    assertRequiredFormFields(definition, module.formFields ?? module.fields, module.readable);
   };
   const loadVersion = async (tx: Transaction, ctx: OrgContext, id: string, revision: number) => {
     const { rows } = await tx.execute(sql`
@@ -401,10 +412,12 @@ export function createCanvasService(deps: CanvasDependencies) {
         row.definition as CanvasDefinition,
         id,
       );
+      if (row.enabled === true) await checkPublish(ctx, row, definition);
       return forEditor(
         ctx,
         await change(ctx, id, parseInput(revisionSchema, revision), {
           definition,
+          ...(row.kind === "form" ? { enabled: row.enabled === true } : {}),
           ...(name === undefined ? {} : { name }),
         }),
       );
@@ -438,9 +451,19 @@ export function createCanvasService(deps: CanvasDependencies) {
       await manage(ctx);
       return withOrg(ctx, async (tx) => {
         const row = await read(tx, ctx, id);
-        await tx.execute(sql`
+        if (enabled === true) await checkPublish(ctx, row, row.definition as CanvasDefinition);
+        const updated = await tx.execute(sql`
           UPDATE canvas_designs SET enabled = ${enabled === true}
-          WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
+          WHERE organization_id = ${ctx.orgId} AND id = ${id} AND revision = ${Number(row.revision)}
+          RETURNING id`);
+        if (!updated.rows.length) {
+          const now = await read(tx, ctx, id);
+          throw new CanvasStaleError(
+            Number(now.revision),
+            now.updated_by as string | null,
+            iso(now.updated_at),
+          );
+        }
         return summary({ ...row, enabled: enabled === true }, new Map());
       });
     },
@@ -484,11 +507,22 @@ export function createCanvasService(deps: CanvasDependencies) {
     /** An old version becomes the newest one; nothing in between is lost. */
     async restore(ctx: OrgContext, id: string, revision: number, old: number) {
       await manage(ctx);
-      const { definition } = await withOrg(ctx, async (tx) => {
-        await read(tx, ctx, id);
-        return loadVersion(tx, ctx, id, parseInput(revisionSchema, old));
-      });
-      return forEditor(ctx, await change(ctx, id, revision, { definition }));
+      const [row, { definition }] = await withOrg(
+        ctx,
+        async (tx) =>
+          [
+            await read(tx, ctx, id),
+            await loadVersion(tx, ctx, id, parseInput(revisionSchema, old)),
+          ] as const,
+      );
+      if (row.enabled === true) await checkPublish(ctx, row, definition);
+      return forEditor(
+        ctx,
+        await change(ctx, id, revision, {
+          definition,
+          ...(row.kind === "form" ? { enabled: row.enabled === true } : {}),
+        }),
+      );
     },
 
     /** A design from a file, fitted to a module; answers how many parts had to be left out. */
@@ -512,9 +546,12 @@ export function createCanvasService(deps: CanvasDependencies) {
       ctx: OrgContext,
       module: string,
       layoutId: string,
+      kind: AssignedCanvasKind = "detail",
     ): Promise<CanvasAssignments> {
       await manage(ctx, module);
-      return withOrg(ctx, (tx) => readAssignments(tx, ctx, module, layoutId));
+      return withOrg(ctx, (tx) =>
+        readAssignments(tx, ctx, module, layoutId, parseInput(assignedKind, kind)),
+      );
     },
 
     /** `before` is what the person saw; a change made meanwhile is not overwritten. */
@@ -524,6 +561,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       layoutId: string,
       before: unknown,
       after: unknown,
+      kind: AssignedCanvasKind = "detail",
     ): Promise<CanvasAssignments> {
       await manage(ctx, module);
       const [seen, wanted] = [
@@ -532,9 +570,15 @@ export function createCanvasService(deps: CanvasDependencies) {
       ];
       return withOrg(ctx, async (tx) => {
         await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`canvas:${ctx.orgId}:${module}:${layoutId}`}, 0))`,
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`canvas:${ctx.orgId}:${module}:${layoutId}:${kind}`}, 0))`,
         );
-        const now = await readAssignments(tx, ctx, module, layoutId);
+        const now = await readAssignments(
+          tx,
+          ctx,
+          module,
+          layoutId,
+          parseInput(assignedKind, kind),
+        );
         const same = (a: CanvasAssignments, b: CanvasAssignments) =>
           Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
         if (!same(now, seen))
@@ -543,18 +587,18 @@ export function createCanvasService(deps: CanvasDependencies) {
           );
         const ids = [...new Set(Object.values(wanted))];
         const { rows } = await tx.execute(sql`
-          SELECT id FROM canvas_designs WHERE organization_id = ${ctx.orgId} AND kind = 'detail'
+          SELECT id FROM canvas_designs WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
             AND module = ${module} AND layout_id = ${layoutId}`);
         const known = new Set(rows.map((row) => String(row.id)));
         if (!ids.every((id) => known.has(id))) throw missing();
         await tx.execute(sql`
           DELETE FROM canvas_assignments WHERE organization_id = ${ctx.orgId}
-            AND module = ${module} AND layout_id = ${layoutId}`);
+            AND module = ${module} AND layout_id = ${layoutId} AND kind = ${kind}`);
         for (const [profile, design] of Object.entries(wanted)) {
           const made = await tx.execute(sql`
             INSERT INTO canvas_assignments
-              (organization_id, module, layout_id, profile_id, design_id)
-            SELECT ${ctx.orgId}, ${module}, ${layoutId}, id, ${design} FROM access_profiles
+              (organization_id, module, layout_id, profile_id, design_id, kind)
+            SELECT ${ctx.orgId}, ${module}, ${layoutId}, id, ${design}, ${kind} FROM access_profiles
             WHERE organization_id = ${ctx.orgId} AND id = ${profile} RETURNING profile_id`);
           if (!made.rows.length) throw new NotFoundError();
         }
@@ -567,6 +611,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       ctx: OrgContext,
       module: string,
       layoutId: string | null,
+      kind: AssignedCanvasKind = "detail",
     ): Promise<CanvasView | null> {
       const [known, access] = await Promise.all([deps.module(ctx, module), getAccessSnapshot(ctx)]);
       if (!known) throw new ForbiddenError(undefined, "permission_denied");
@@ -578,6 +623,7 @@ export function createCanvasService(deps: CanvasDependencies) {
           JOIN canvas_designs d ON d.organization_id = a.organization_id AND d.id = a.design_id
           WHERE a.organization_id = ${ctx.orgId} AND a.module = ${module}
             AND a.layout_id = ${layout} AND a.profile_id = ${access.profileId}
+            AND a.kind = ${kind} AND d.kind = a.kind
             AND d.enabled AND d.module = a.module AND d.layout_id = a.layout_id`),
       );
       return rows[0] ? forViewer(rows[0], known) : null;
@@ -593,6 +639,29 @@ export function createCanvasService(deps: CanvasDependencies) {
           SELECT id, name, ready_key, list_style, definition FROM canvas_designs
           WHERE organization_id = ${ctx.orgId} AND kind = 'list' AND module = ${module} AND enabled
           ORDER BY array_position(ARRAY['custom', 'tile', 'table'], list_style), lower(name)`),
+      );
+      return rows.map((row) => forViewer(row, known));
+    },
+
+    /** Whether the list can offer to print with a design. */
+    async hasPrintDesign(ctx: OrgContext, module: string): Promise<boolean> {
+      const { rows } = await withOrg(ctx, (tx) =>
+        tx.execute(sql`
+          SELECT 1 FROM canvas_designs
+          WHERE organization_id = ${ctx.orgId} AND kind = 'print' AND module = ${module} AND enabled
+          LIMIT 1`),
+      );
+      return rows.length > 0;
+    },
+
+    async printDesigns(ctx: OrgContext, module: string): Promise<CanvasView[]> {
+      const known = await deps.module(ctx, module);
+      if (!known) throw new ForbiddenError(undefined, "permission_denied");
+      const { rows } = await withOrg(ctx, (tx) =>
+        tx.execute(sql`
+          SELECT id, name, definition FROM canvas_designs
+          WHERE organization_id = ${ctx.orgId} AND kind = 'print' AND module = ${module} AND enabled
+          ORDER BY lower(name)`),
       );
       return rows.map((row) => forViewer(row, known));
     },
@@ -656,9 +725,10 @@ async function readAssignments(
   ctx: OrgContext,
   module: string,
   layoutId: string,
+  kind: AssignedCanvasKind,
 ): Promise<CanvasAssignments> {
   const { rows } = await tx.execute(sql`
     SELECT profile_id, design_id FROM canvas_assignments
-    WHERE organization_id = ${ctx.orgId} AND module = ${module} AND layout_id = ${layoutId}`);
+    WHERE organization_id = ${ctx.orgId} AND module = ${module} AND layout_id = ${layoutId} AND kind = ${kind}`);
   return Object.fromEntries(rows.map((row) => [String(row.profile_id), String(row.design_id)]));
 }

@@ -23,6 +23,8 @@ import { useValueText } from "@/lib/api/client/value-text";
 import { UiText } from "@/lib/records/ui-text";
 import { openActivityCreate } from "@/modules/activity-add-new";
 
+import { PrintedRelatedHeading } from "./printed-related-heading";
+
 const LIST_PAGE_SIZE = 100;
 
 export interface CampaignMembersCardBodyProps {
@@ -154,6 +156,7 @@ export function CampaignMembersCardBody({
     <div className="overflow-x-auto">
       <table className="w-full text-md">
         <thead>
+          <PrintedRelatedHeading columns={4} />
           <tr className="border-b border-panel-border text-left text-text-muted">
             <th className="px-2 py-2 font-semibold">{nameColumnHeader}</th>
             <th className="px-2 py-2 font-semibold">{t("records.utilities.memberStatus")}</th>

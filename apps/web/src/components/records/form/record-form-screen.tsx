@@ -1,5 +1,7 @@
 "use client";
 
+import type { CanvasDefinition } from "@crm/core/canvas/model";
+import { canvasState } from "@crm/core/canvas/rules";
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type {
   FieldDefinition,
@@ -13,6 +15,7 @@ import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { sameDiscount, sameWriteValue } from "@crm/core/records/write-conflict";
 import type { WizardButton } from "@crm/core/wizards/model";
+import dynamic from "next/dynamic";
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
@@ -51,6 +54,9 @@ import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-for
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordApproval } from "@/modules/approvals/record-approval-notice";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
+import { type FormCanvasField, formPlacement } from "@/modules/canvas/form/placement";
+import { useFormCanvas } from "@/modules/canvas/form/use-form-canvas";
+import { textIn } from "@/modules/canvas/render/text";
 import { useFormScripts } from "@/modules/client-code/use-form-scripts";
 import { FunctionAnswer, useFunctionRun } from "@/modules/custom-actions/function-run";
 import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
@@ -189,6 +195,11 @@ export interface OwnerPickerProps {
   onCancel: () => void;
 }
 
+/** Only a form with a design loads what draws designs. */
+const DesignedForm = dynamic(() =>
+  import("@/modules/canvas/form/designed-form").then((module) => module.DesignedForm),
+);
+
 export interface RecordFormConfig {
   module: string;
   variant?: "activity";
@@ -222,6 +233,9 @@ export interface RecordFormConfig {
 
 export interface RecordFormScreenProps {
   config: RecordFormConfig;
+  /** Only the full module route can resolve an assigned design. */
+  canvasOrgSlug?: string;
+  canvasDefinition?: CanvasDefinition;
   currentUserId: string;
   recordId?: string;
   cloneSourceId?: string;
@@ -235,6 +249,9 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
   const needsRecord = Boolean(props.cloneSourceId || props.recordId);
   const record = useRecord(props.config.module, loadId);
   const users = useUsers();
+  const { wizard, draft } = props.config.wizards ?? {};
+  // Asked together with the rest, so that a form without a design opens as fast as before.
+  const canvas = useFormCanvas(wizard ? undefined : props.canvasOrgSlug, props.config.module);
   const recordError = needsRecord ? record.error : null;
   const error = (metadata.data ? null : metadata.error) ?? users.error ?? recordError;
   if (recordError instanceof NotFoundError) return <RecordNotFound error={recordError} />;
@@ -248,9 +265,10 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
       : `create:${JSON.stringify(
           Object.entries(props.config.createPrefill ?? {}).sort(([a], [b]) => a.localeCompare(b)),
         )}`;
-  const { wizard, draft } = props.config.wizards ?? {};
+  const rawMetadata = metadata.data;
+  const formUsers = users.data;
 
-  return (
+  const renderForm = (canvasDefinition?: CanvasDefinition) => (
     <RecordFilesProvider
       module={props.config.module}
       recordId={props.cloneSourceId ?? props.recordId}
@@ -260,14 +278,15 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
         <LoadedRecordForm
           key={wizard ? `${formKey}:${wizard.id}:${draft?.id ?? ""}` : formKey}
           {...props}
+          canvasDefinition={canvasDefinition}
           intent={intent}
           refreshMetadata={async () => {
             const result = await metadata.refetch();
             if (result.error) throw result.error;
           }}
-          metadata={metadata.data}
+          metadata={rawMetadata}
           sourceRecord={needsRecord ? record.data : undefined}
-          users={users.data.map((user) => ({
+          users={formUsers.map((user) => ({
             id: user.userId,
             name: user.name,
             email: user.email,
@@ -276,10 +295,30 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
       </RecordMasksProvider>
     </RecordFilesProvider>
   );
+  return props.canvasOrgSlug && !wizard ? (
+    <AssignedForm {...canvas} render={renderForm} />
+  ) : (
+    renderForm(wizard ? undefined : props.canvasDefinition)
+  );
+}
+
+function AssignedForm({
+  loading,
+  definition,
+  render,
+}: ReturnType<typeof useFormCanvas> & {
+  render: (definition?: CanvasDefinition) => ReactNode;
+}) {
+  const t = useUiTranslations();
+  const [opened, setOpened] = useState(false);
+  if (!opened && !loading) setOpened(true);
+  if (!opened && loading) return <p role="status">{t("common.formLoading")}</p>;
+  return render(definition);
 }
 
 function LoadedRecordForm({
   config,
+  canvasDefinition,
   currentUserId,
   intent,
   metadata: rawMetadata,
@@ -495,6 +534,88 @@ function LoadedRecordForm({
     (scripts.locked.has(apiName) && !errors[apiName]);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const canvasAddressParts = useMemo(() => {
+    const parents = new Map<string, string>();
+    if (!canvasDefinition) return parents;
+    const declared = new Set(
+      Object.values(canvasDefinition.nodes).flatMap((part) =>
+        part.type === "field" ? [part.field] : [],
+      ),
+    );
+    for (const rule of addressRulesList(rules)) {
+      if (!declared.has(rule.field)) continue;
+      for (const child of orderedAddressSubfieldApiNames(
+        rule.field,
+        rule,
+        new Set(fields.map(({ apiName }) => apiName)),
+      )) {
+        if (!declared.has(child)) parents.set(child, rule.field);
+      }
+    }
+    return parents;
+  }, [canvasDefinition, fields, rules]);
+  const errorFields = useMemo(
+    () =>
+      new Set(
+        Object.keys(errors).map((name) => {
+          const root = name.split(/[[.]/)[0] ?? name;
+          const control =
+            rules.prefix?.prefix === root
+              ? rules.prefix.field
+              : (addressRulesList(rules).find(({ longitude }) => longitude === root)?.latitude ??
+                root);
+          return canvasAddressParts.get(control) ?? control;
+        }),
+      ),
+    [errors, rules, canvasAddressParts],
+  );
+  const [recovered, setRecovered] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    if (!canvasDefinition || !errorFields.size) return;
+    setRecovered((previous) =>
+      [...errorFields].some((name) => !previous.has(name))
+        ? new Set([...previous, ...errorFields])
+        : previous,
+    );
+  }, [canvasDefinition, errorFields]);
+  const placement =
+    canvasDefinition && !wizard
+      ? formPlacement(
+          canvasDefinition,
+          canvasState(
+            canvasDefinition,
+            {
+              id: sourceRecord?.id ?? "",
+              fields: Object.fromEntries(
+                fields.map((field) => [
+                  field.apiName,
+                  normalizeFormValue(field, values[field.apiName]),
+                ]),
+              ),
+            },
+            { userId: currentUserId, now: new Date(), timeZone: orgFormat.timeZone },
+            byName,
+          ),
+          fields,
+          (name) => isPutAway(name),
+          isRequired,
+          errorFields,
+          recovered,
+        )
+      : undefined;
+  // Composite controls edit their companion fields through the same normal input.
+  const availableOnDesign = (name: string) => {
+    if (!placement) return true;
+    const field =
+      rules.prefix?.prefix === name
+        ? rules.prefix.field
+        : (addressRulesList(rules).find((rule) => rule.longitude === name)?.latitude ?? name);
+    return (
+      placement.placed.has(field) ||
+      placement.placed.has(canvasAddressParts.get(field) ?? field) ||
+      placement.fallback.some((one) => one.apiName === field)
+    );
+  };
   const refreshModuleLists = useRefreshModuleListData(config.module);
   /** Set while somebody looks at what the product rules do to the lines before saving. */
   const [lineReview, setLineReview] = useState<
@@ -604,12 +725,23 @@ function LoadedRecordForm({
           control?.focus();
           break;
         }
-        if (!errors[fieldName]) continue;
-        row
-          .querySelector<HTMLElement>(
-            "input:not(:disabled),textarea:not(:disabled),button:not(:disabled)",
+        if (
+          !Object.keys(errors).some(
+            (name) =>
+              name === fieldName ||
+              name.startsWith(`${fieldName}[`) ||
+              name.startsWith(`${fieldName}.`),
           )
-          ?.focus();
+        )
+          continue;
+        const inputSelector =
+          "input:not(:disabled),textarea:not(:disabled),select:not(:disabled),button:not(:disabled)";
+        const control =
+          row.querySelector<HTMLElement>(
+            ":is(input,textarea,select,button)[aria-invalid=true]:not(:disabled)",
+          ) ?? row.querySelector<HTMLElement>(inputSelector);
+        if (!control) continue;
+        control.focus();
         break;
       }
     });
@@ -941,7 +1073,7 @@ function LoadedRecordForm({
     if (!editing || !orgSlug || !hasSeries(config.module)) return [];
     const changed = Object.keys(
       formPayload(
-        fields.filter((field) => !isHidden(field.apiName)),
+        fields.filter((field) => !isHidden(field.apiName) && availableOnDesign(field.apiName)),
         values,
         baseline,
       ),
@@ -1128,7 +1260,12 @@ function LoadedRecordForm({
     offered: ReadonlySet<string>,
     shown: LinesPreview["changes"],
   ): Promise<Pick<LinesPreview, "changes" | "suggestions"> | null> {
-    if (!subformField || !recordService?.previewLines) return null;
+    if (
+      !subformField ||
+      !recordService?.previewLines ||
+      (editing && !availableOnDesign(subformField.apiName))
+    )
+      return null;
     const answer = await recordService
       .previewLines(config.module, linesDocument(given, true))
       // Saving says what is wrong.
@@ -1148,7 +1285,12 @@ function LoadedRecordForm({
       cloneFrom: intent === "clone" ? sourceRecord?.id : undefined,
       input: {
         ...formPayload(
-          fields.filter((one) => (withLines || one !== subformField) && !isHidden(one.apiName)),
+          fields.filter(
+            (one) =>
+              (withLines || one !== subformField) &&
+              !isHidden(one.apiName) &&
+              (!editing || availableOnDesign(one.apiName)),
+          ),
           given,
           editing ? baseline : undefined,
         ),
@@ -1225,14 +1367,17 @@ function LoadedRecordForm({
         return;
       }
       const payload = formPayload(
-        fields.filter((field) => !isHidden(field.apiName)),
+        fields.filter(
+          (field) => !isHidden(field.apiName) && (!editing || availableOnDesign(field.apiName)),
+        ),
         given,
         editing ? baseline : undefined,
       );
-      const input = subformField
+      const writesLines = subformField && (!editing || availableOnDesign(subformField.apiName));
+      const input = writesLines
         ? { ...payload, ...pickLineItemExtras(given), ...headerPayload(given) }
         : payload;
-      const documentEdit = editing && subformField ? { ...input } : null;
+      const documentEdit = editing && writesLines ? { ...input } : null;
       if (documentEdit) {
         if (sameDiscount(given, baseline)) {
           delete documentEdit.Discount;
@@ -1299,7 +1444,12 @@ function LoadedRecordForm({
     void save(checkedSave.andNew, undefined, true);
   }, [checkedSave]);
 
-  function row(asked: FieldDefinition, column: FormRowColumn, parent?: FieldDefinition): ReactNode {
+  function row(
+    asked: FieldDefinition,
+    column: FormRowColumn,
+    parent?: FieldDefinition,
+    part?: FormCanvasField,
+  ): ReactNode {
     const locked = isLocked(asked.apiName);
     const field = locked ? { ...asked, readOnly: true } : asked;
     const addressRules = addressRulesList(rules);
@@ -1309,10 +1459,13 @@ function LoadedRecordForm({
       isPutAway(field.apiName)
     )
       return null;
-    const label = adapter.getNamedLabel(
-      rules.labelOverrides?.[field.apiName] ?? (parent ? addressLabel(field, parent) : field.label),
-      field.custom,
-    );
+    const label = part?.caption
+      ? textIn(part.caption, language)
+      : adapter.getNamedLabel(
+          rules.labelOverrides?.[field.apiName] ??
+            (parent ? addressLabel(field, parent) : field.label),
+          field.custom,
+        );
     const id = `record-form-${field.apiName}`;
     if (subformField && LINE_ITEM_HEADER_FIELDS.includes(field.apiName)) return null;
     if (field.apiName === PRICE_RANGES_FIELD) {
@@ -1660,14 +1813,21 @@ function LoadedRecordForm({
     }
   };
   /** A field as a screen of a wizard holds it: an address comes with all its parts. */
-  function wizardRow(name: string, column: FormRowColumn): ReactNode {
+  function wizardRow(name: string, column: FormRowColumn, canvasGroup = false): ReactNode {
     const field = byName.get(name);
     if (!field) return null;
     const rule = addressRulesList(rules).find((one) => one.field === name);
     // The rows of a subform need the whole width.
     if (!rule) return row(field, field.subform ? "full" : column);
-    const parts = orderedAddressSubfieldApiNames(name, rule, new Set(byName.keys()));
-    if (isPutAway(name) || (parts.length && parts.every(isPutAway))) return null;
+    const parts = orderedAddressSubfieldApiNames(name, rule, new Set(byName.keys())).filter(
+      (child) => !canvasGroup || canvasAddressParts.get(child) === name,
+    );
+    if (
+      isPutAway(name) ||
+      (parts.length && parts.every(isPutAway)) ||
+      (canvasGroup && !parts.length)
+    )
+      return null;
     return (
       <AddressFieldGroups
         key={name}
@@ -1865,7 +2025,45 @@ function LoadedRecordForm({
             />
           </>
         ) : null}
-        {(wizard ? [] : sections).map((section) => {
+        {canvasDefinition && placement ? (
+          <DesignedForm
+            definition={canvasDefinition}
+            placement={{
+              ...placement,
+              fallback: placement.fallback.filter(({ apiName }) => {
+                const parent = canvasAddressParts.get(apiName);
+                return !parent || !placement.placed.has(parent);
+              }),
+            }}
+            revealToken={errorFocusPending.current ? errors : undefined}
+            portrait={(image) =>
+              image === "owner"
+                ? (ownerNames[String(values.Owner)] ?? "")
+                : textValue(values.Full_Name) ||
+                  textValue(values.Name) ||
+                  textValue(values.Last_Name)
+            }
+            field={(name, part) => {
+              const field = byName.get(name);
+              if (!field) return null;
+              const addresses = addressRulesList(rules);
+              const parents = metadata.fields.filter((item) =>
+                addresses.some(({ field }) => field === item.apiName),
+              );
+              const parent = addressParentForField(field, addresses, parents);
+              const control = addresses.some((address) => address.field === name)
+                ? wizardRow(name, "full", true)
+                : row(field, "full", parent, part);
+              return control;
+            }}
+            fieldState={(name) => ({
+              top: Boolean(byName.get(name)?.subform),
+              disabled: saving || Boolean(byName.get(name)?.readOnly) || isLocked(name),
+              error: errorFields.has(name),
+            })}
+          />
+        ) : null}
+        {(wizard || placement ? [] : sections).map((section) => {
           if (rules.omittedSections?.includes(section.label)) return null;
           if (dynamic?.hiddenSections?.includes(section.label)) return null;
           const placed = section.columns.map((column) =>

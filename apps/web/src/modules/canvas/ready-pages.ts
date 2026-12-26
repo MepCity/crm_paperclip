@@ -8,6 +8,7 @@ import {
   type ListStyle,
 } from "@crm/core/canvas/model";
 import { readyList } from "@crm/core/canvas/ready-lists";
+import { isSystemGiven } from "@crm/core/records";
 import { english, turkish } from "@/i18n/catalogs";
 import type { ModuleFacts } from "./module-facts";
 
@@ -289,4 +290,35 @@ export function readyListOf(id: ReadyId, facts: ModuleFacts, style: ListStyle): 
       hover: { background: "#eceeff" },
     },
   };
+}
+
+/** Starts with the visible fields of the selected layout. */
+export function readyLayout(kind: "form" | "print", facts: ModuleFacts): CanvasDefinition {
+  const page = emptyDefinition({ kind, listStyle: null }).page;
+  const allowed = new Set(
+    facts.fields
+      .filter((field) =>
+        kind === "form"
+          ? !isSystemGiven(field) && (field.views.create || field.views.edit)
+          : field.views.view,
+      )
+      .map(({ apiName }) => apiName),
+  );
+  return build(
+    page,
+    facts.sections
+      .filter(({ id }) => id !== "other" || kind === "print")
+      .flatMap(({ fields, title }): Draft[] => {
+        const chosen = fields.filter((name) => allowed.has(name));
+        return chosen.length
+          ? [
+              {
+                type: "section",
+                title,
+                children: chosen.map((name) => field(name, { label: ABOVE })),
+              },
+            ]
+          : [];
+      }),
+  );
 }

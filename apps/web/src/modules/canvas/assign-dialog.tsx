@@ -20,6 +20,7 @@ export interface ProfileName {
 
 /** Which profile sees which design on the record page of a module. */
 export function AssignDialog({
+  kind,
   orgSlug,
   layouts,
   designs,
@@ -27,6 +28,7 @@ export function AssignDialog({
   first,
   onClose,
 }: {
+  kind: "detail" | "form";
   orgSlug: string;
   layouts: readonly ModuleLayout[];
   designs: readonly CanvasSummary[];
@@ -54,7 +56,7 @@ export function AssignDialog({
     if (!layoutId) return;
     let open = true;
     setBefore(null);
-    loadCanvasAssignments(orgSlug, module, layoutId)
+    loadCanvasAssignments(orgSlug, module, layoutId, kind)
       .then((result) => {
         if (!open) return;
         if (result.ok) {
@@ -66,15 +68,18 @@ export function AssignDialog({
     return () => {
       open = false;
     };
-  }, [orgSlug, module, layoutId, attempt, t]);
+  }, [orgSlug, module, layoutId, kind, attempt, t]);
   const save = async () => {
     if (!before || !layoutId) return;
     setBusy(true);
     setProblem(null);
     const name = display.getModulePlural(module);
-    const result = await assignCanvas(orgSlug, { module, layoutId, name }, before, after).catch(
-      () => null,
-    );
+    const result = await assignCanvas(
+      orgSlug,
+      { module, layoutId, name, kind },
+      before,
+      after,
+    ).catch(() => null);
     setBusy(false);
     if (result?.ok) {
       router.refresh();
@@ -95,7 +100,9 @@ export function AssignDialog({
         <h2 id="canvas-assign-title" className="text-xl font-semibold text-text">
           {t("canvas.assign.title")}
         </h2>
-        <p className="text-md text-text-muted">{t("canvas.assign.hint")}</p>
+        <p className="text-md text-text-muted">
+          {t(kind === "form" ? "canvas.form.assignHint" : "canvas.assign.hint")}
+        </p>
         {problem ? (
           <p role="alert" className="text-md text-danger">
             {problem}

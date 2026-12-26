@@ -11,6 +11,8 @@ import { useRecordList, useViews } from "@/lib/api/client/hooks";
 import { useValueText } from "@/lib/api/client/value-text";
 import { UiText } from "@/lib/records/ui-text";
 
+import { PrintedRelatedHeading } from "./printed-related-heading";
+
 const LIST_PAGE_SIZE = 100;
 
 export interface ContactRolesCardBodyProps {
@@ -113,6 +115,7 @@ export function ContactRolesCardBody({
     <div className="overflow-x-auto py-2">
       <table className="w-full text-left text-md">
         <thead>
+          <PrintedRelatedHeading columns={5} />
           <tr className="border-b border-panel-border text-text-muted">
             {(
               [

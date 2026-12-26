@@ -1,6 +1,6 @@
 "use client";
 
-import type { CanvasBlock, CanvasStyle, SealedPart } from "@crm/core/canvas/model";
+import type { CanvasBlock, CanvasKind, CanvasStyle, SealedPart } from "@crm/core/canvas/model";
 import { PLAIN_STATE } from "@crm/core/canvas/rules";
 import type { FormatOptions } from "@crm/core/format";
 import type { ListQuery, ModuleApiName, RecordData } from "@crm/core/records";
@@ -8,7 +8,10 @@ import { EyeOff } from "lucide-react";
 import { useMemo } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { isFieldValueEmpty } from "@/components/records/field-format";
+import { FieldInput } from "@/components/records/form/field-input";
 import { CellValue } from "@/components/records/list/cell-value";
+import { SubformField } from "@/components/records/subform/subform-field";
+import { SubformTable } from "@/components/records/subform/subform-table";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -16,6 +19,7 @@ import type { ModuleFacts } from "./module-facts";
 import { CanvasButton } from "./render/action";
 import type { CanvasRow } from "./render/list-view";
 import { CanvasField, CanvasPortrait } from "./render/pieces";
+import { cssOf } from "./render/style";
 import type { CanvasParts } from "./render/view";
 import "./sample.css";
 
@@ -47,7 +51,7 @@ export function useSampleRecords(module: string, count: number): readonly Record
 export function useSampleParts(
   facts: ModuleFacts,
   records: readonly RecordData[],
-  kind: "detail" | "list",
+  kind: CanvasKind,
 ): readonly CanvasRow[] {
   const t = useUiTranslations();
   const language = useUiLanguage();
@@ -65,9 +69,40 @@ export function useSampleParts(
           if (!field) return gone(t("canvas.editor.goneField"));
           const value = record?.fields[part.field] ?? null;
           const empty = isFieldValueEmpty(field, value);
+          if (kind === "print" && field.subform)
+            return (
+              <SubformTable
+                field={field}
+                title={field.label}
+                value={value}
+                format={format}
+                ownerNames={ownerNames}
+              />
+            );
           return (
-            <CanvasField part={part} label={field.label} language={language} empty={false}>
-              {empty && field.dataType !== "boolean" ? (
+            <CanvasField
+              part={part}
+              label={field.label}
+              language={language}
+              empty={false}
+              editing={kind === "form"}
+            >
+              {kind === "form" ? (
+                <div inert style={cssOf({ ...part.valueStyle, ...part.states?.normal })}>
+                  {field.subform ? (
+                    <SubformField
+                      field={field}
+                      title={field.label}
+                      value={value}
+                      errors={{}}
+                      onChange={() => {}}
+                      disabled
+                    />
+                  ) : (
+                    <FieldInput field={field} value={value} onChange={() => {}} hideLabel />
+                  )}
+                </div>
+              ) : empty && field.dataType !== "boolean" ? (
                 <span className="canvas-sample">{field.label}</span>
               ) : (
                 sampleValue(
@@ -119,7 +154,7 @@ export function useSampleParts(
 }
 
 function sampleValue(
-  kind: "detail" | "list",
+  kind: CanvasKind,
   props: {
     field: ModuleFacts["fields"][number];
     value: RecordData["fields"][string];

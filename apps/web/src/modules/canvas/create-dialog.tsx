@@ -1,6 +1,11 @@
 "use client";
 
-import { type CanvasKind, LIST_STYLES, type ListStyle } from "@crm/core/canvas/model";
+import {
+  type CanvasKind,
+  hasCanvasLayout,
+  LIST_STYLES,
+  type ListStyle,
+} from "@crm/core/canvas/model";
 import { LayoutGrid, Rows3, Table } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -50,14 +55,14 @@ export function CreateDialog({
             newDesignPath(orgSlug, {
               kind,
               module,
-              layoutId: kind === "detail" ? layoutId : null,
+              layoutId: hasCanvasLayout(kind) ? layoutId : null,
               listStyle: kind === "list" ? style : null,
             }),
           );
         }}
       >
         <h2 id="canvas-create-title" className="text-xl font-semibold text-text">
-          {t(kind === "detail" ? "canvas.create.detail" : "canvas.create.list")}
+          {t(`canvas.create.${kind}`)}
         </h2>
         <Choice
           label={t("canvas.list.module")}
@@ -68,14 +73,14 @@ export function CreateDialog({
           }))}
           onChange={setModule}
         />
-        {kind === "detail" ? (
+        {hasCanvasLayout(kind) ? (
           <Choice
             label={t("canvas.list.layout")}
             value={layoutId ?? ""}
             options={[{ id: layoutId ?? "", label: t("canvas.list.standardLayout") }]}
             onChange={() => {}}
           />
-        ) : (
+        ) : kind === "list" ? (
           <fieldset>
             <legend className="mb-2 text-sm text-text-muted">{t("canvas.create.type")}</legend>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -103,7 +108,7 @@ export function CreateDialog({
               })}
             </div>
           </fieldset>
-        )}
+        ) : null}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onPress={onClose}>
             {t("common.actions.cancel")}

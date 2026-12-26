@@ -43,6 +43,7 @@ import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
 import {
   writeLabelRecords,
   writePrintListQuery,
+  writePrintSelection,
 } from "@/components/records/print/print-list-handoff";
 import { supportsPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
@@ -1135,10 +1136,12 @@ function ModuleListScreenLoaded({
   }
 
   /** Module 6 interim print page: hands the current query over and opens the print route. */
-  function openPrintDefaultView() {
+  function openPrint(withDesign: boolean) {
     if (!listQuery) return;
     writePrintListQuery(orgSlug, config.module, { ...listQuery, fields: columnApiNames });
-    router.push(moduleListPrintPath(orgSlug, config.module, viewId));
+    writePrintSelection(orgSlug, config.module, viewId, pageSelectedIds);
+    const path = moduleListPrintPath(orgSlug, config.module, viewId);
+    router.push(withDesign ? `${path}${path.includes("?") ? "&" : "?"}canvas=1` : path);
   }
 
   /** The labels have a tab of their own, which takes over what this one keeps for it. */
@@ -1490,7 +1493,12 @@ function ModuleListScreenLoaded({
         label: t("recordUi.list.printMailingLabels"),
         onAction: openMailingLabels,
       },
-    notAvailable("print-using-canvas", t("records.chrome.printCanvas")),
+    allow.print && {
+      id: "print-using-canvas",
+      label: t("records.chrome.printCanvas"),
+      unavailableReason: listCanvas.print ? undefined : t("canvas.empty.print.title"),
+      onAction: () => openPrint(true),
+    },
     isMergeModule(config.module) &&
       allow.print && {
         id: "mail-merge",
@@ -1771,15 +1779,17 @@ function ModuleListScreenLoaded({
                     {
                       id: "print-default",
                       label: t("records.chrome.printDefault"),
-                      onAction: openPrintDefaultView,
+                      onAction: () => openPrint(false),
                     },
                     ...(item.accent
                       ? [
                           {
                             id: "print-canvas",
                             label: t("records.chrome.printCanvas"),
-                            laterModule: "M6" as const,
                             accent: true,
+                            ...(listCanvas.print
+                              ? { onAction: () => openPrint(true) }
+                              : { laterModule: "M6" as const }),
                           },
                         ]
                       : []),

@@ -451,6 +451,8 @@
     "canvasCount": "En fazla {max} tasarım olabilir.",
     "canvasAssignments": "Atamayı bu arada başkası değiştirdi. Güncel hâlini gözden geçirin.",
     "canvasParts": "Bir tasarımda en fazla {max} parça olabilir.",
+    "canvasRequiredHidden": "Tasarımda bazı zorunlu alanlar eksik.",
+    "canvasRequired": "Zorunlu alanları yerleştirin: {fields}.",
     "canvasInvalid": "Bu geçerli bir tasarım değil.",
     "canvasSize": "Tasarım çok büyük.",
     "canvasBroken": "Tasarım eksik: bir parça bulunamadı.",

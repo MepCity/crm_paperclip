@@ -2,7 +2,7 @@ import type { EditorPart } from "@crm/core/canvas/model";
 import type { MessageKey } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import type { ModuleFacts } from "../module-facts";
-import { textIn } from "../render/view";
+import { textIn } from "../render/text";
 
 type Translate = (key: MessageKey) => string;
 

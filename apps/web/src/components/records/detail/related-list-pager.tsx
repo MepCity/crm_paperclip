@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrintContent } from "@/lib/records/print-content";
 import { UiText } from "@/lib/records/ui-text";
 
 export interface RelatedListPagerProps {
@@ -10,7 +11,7 @@ export interface RelatedListPagerProps {
 
 /** Previous / next under a related list that holds more than one page; otherwise nothing. */
 export function RelatedListPager({ page, moreRecords, onPageChange }: RelatedListPagerProps) {
-  if (page === 1 && !moreRecords) return null;
+  if (usePrintContent() || (page === 1 && !moreRecords)) return null;
   const className = "text-primary hover:underline disabled:text-text-muted disabled:no-underline";
   return (
     <div data-part="pager" className="flex justify-end gap-3 px-2 py-2 text-md">

@@ -4,13 +4,16 @@ import {
   CANVAS_ICONS,
   CANVAS_LIMITS,
   type CanvasIcon,
+  type CanvasPage,
   type CanvasPart,
   type CanvasStyle,
   type CanvasText,
   type EditorPart,
+  FIELD_STATES,
   type ListStyle,
   type PartOf,
 } from "@crm/core/canvas/model";
+import { LABEL_SHEETS } from "@crm/core/canvas/print";
 import {
   AlignCenter,
   AlignLeft,
@@ -422,7 +425,11 @@ function Styles({ store, part }: { store: EditorStore; part: CanvasPart }) {
   const t = useUiTranslations();
   const spots = SPOTS[part.type] ?? (["style"] as const);
   const [spot, setSpot] = useState<Spot>(part.type === "field" ? "valueStyle" : "style");
-  const style = (part as Partial<Record<Spot, CanvasStyle>>)[spot] ?? {};
+  const [state, setState] = useState<(typeof FIELD_STATES)[number]>("normal");
+  const stateStyle = store.kind.kind === "form" && part.type === "field" && spot === "valueStyle";
+  const style = stateStyle
+    ? (part.states?.[state] ?? {})
+    : ((part as Partial<Record<Spot, CanvasStyle>>)[spot] ?? {});
   return (
     <div className="ce-fields">
       {spots.length > 1 ? (
@@ -433,10 +440,24 @@ function Styles({ store, part }: { store: EditorStore; part: CanvasPart }) {
           onChange={setSpot}
         />
       ) : null}
+      {stateStyle ? (
+        <Pick
+          label={t("canvas.form.state")}
+          value={state}
+          options={FIELD_STATES.map((id) => ({ id, label: t(`canvas.form.states.${id}`) }))}
+          onChange={setState}
+        />
+      ) : null}
       <StyleEditor
         style={style}
         size={spot === "style"}
-        onChange={(next, key) => store.patch(part.id, { [spot]: next }, key && `${spot}.${key}`)}
+        onChange={(next, key) => {
+          if (stateStyle) {
+            const states = { ...part.states, [state]: next };
+            if (!next) delete states[state];
+            store.patch(part.id, { states }, key && `${state}.${key}`);
+          } else store.patch(part.id, { [spot]: next }, key && `${spot}.${key}`);
+        }}
       />
     </div>
   );
@@ -724,6 +745,7 @@ function PageInspector({ store, listStyle }: { store: EditorStore; listStyle: Li
       <h2>{t(listStyle ? "canvas.editor.rowSettings" : "canvas.editor.pageSettings")}</h2>
       <p className="ce-hint">{t("canvas.editor.pageHint")}</p>
       <div className="ce-fields">
+        {page.print ? <PrintProperties store={store} settings={page.print} /> : null}
         <Group title={t("canvas.props.layout")}>
           <NumberBox
             label={t("canvas.props.gap")}
@@ -743,7 +765,7 @@ function PageInspector({ store, listStyle }: { store: EditorStore; listStyle: Li
               }
             />
           ) : null}
-          {listStyle ? null : (
+          {listStyle || page.print ? null : (
             <NumberBox
               label={t("canvas.props.maxWidth")}
               value={page.maxWidth ?? undefined}
@@ -781,5 +803,107 @@ function PageInspector({ store, listStyle }: { store: EditorStore; listStyle: Li
         />
       </div>
     </div>
+  );
+}
+
+function PrintProperties({
+  store,
+  settings,
+}: {
+  store: EditorStore;
+  settings: NonNullable<CanvasPage["print"]>;
+}) {
+  const t = useUiTranslations();
+  const [allSides, setAllSides] = useState(false);
+  const labels = settings.paper !== "letter" && settings.paper !== "a4";
+  const update = (patch: Partial<typeof settings>) =>
+    store.patchPage({ print: { ...settings, ...patch } });
+  return (
+    <Group title={t("canvas.print.paperSettings")}>
+      <Pick
+        label={t("canvas.print.paper")}
+        value={settings.paper}
+        options={(["a4", "letter", ...LABEL_SHEETS] as const).map((id) => ({
+          id,
+          label: t(`canvas.print.papers.${id}`),
+        }))}
+        onChange={(paper) =>
+          update({
+            paper,
+            mode:
+              (paper === "a4" || paper === "letter") && settings.mode === "grid"
+                ? "page"
+                : settings.mode,
+            ...(paper === "letter-30" ? { margins: [12, 8, 12, 8] } : {}),
+          })
+        }
+      />
+      <Pick
+        label={t("canvas.print.orientation")}
+        value={settings.orientation}
+        options={(["portrait", "landscape"] as const).map((id) => ({
+          id,
+          label: t(`canvas.print.orientations.${id}`),
+        }))}
+        onChange={(orientation) => update({ orientation })}
+      />
+      <Group title={t("canvas.print.margins")}>
+        <Check
+          label={t("canvas.print.allSides")}
+          checked={allSides}
+          onChange={(checked) => {
+            setAllSides(checked);
+            if (checked) {
+              const [top] = settings.margins;
+              update({ margins: [top, top, top, top] });
+            }
+          }}
+        />
+        {(["top", "right", "bottom", "left"] as const).map((side, index) => (
+          <NumberBox
+            key={side}
+            label={t(`canvas.sides.${side}`)}
+            value={settings.margins[index]}
+            min={0}
+            max={50}
+            onChange={(next) => {
+              const value = next ?? 0;
+              const margins = [...settings.margins] as typeof settings.margins;
+              if (allSides) margins.fill(value);
+              else margins[index] = value;
+              update({ margins });
+            }}
+          />
+        ))}
+      </Group>
+      <Pick
+        label={t("canvas.print.records")}
+        value={settings.mode}
+        options={(["page", "list", ...(labels ? ["grid" as const] : [])] as const).map((id) => ({
+          id,
+          label: t(`canvas.print.modes.${id}`),
+        }))}
+        onChange={(mode) => update({ mode })}
+      />
+      <Check
+        label={t("canvas.print.center")}
+        checked={settings.center}
+        onChange={(center) => update({ center })}
+      />
+      {settings.mode === "grid" ? (
+        <Check
+          label={t("canvas.print.autoWidth")}
+          checked={settings.autoWidth}
+          onChange={(autoWidth) => update({ autoWidth })}
+        />
+      ) : null}
+      {settings.mode !== "page" ? (
+        <Check
+          label={t("canvas.print.cuttingLines")}
+          checked={settings.cuttingLines}
+          onChange={(cuttingLines) => update({ cuttingLines })}
+        />
+      ) : null}
+    </Group>
   );
 }
