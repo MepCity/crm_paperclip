@@ -86,13 +86,13 @@ describe("designs and the rights of whoever looks", () => {
     expect((await getAccessSnapshot(member)).profileKind).toBe("standard");
     const canvas = getCanvas();
     for (const attempt of [
-      canvas.list(member),
-      canvas.get(member, id),
-      canvas.rename(member, id, 1, "Mine"),
-      canvas.setEnabled(member, id, false),
-      canvas.remove(member, id),
+      () => canvas.list(member),
+      () => canvas.get(member, id),
+      () => canvas.rename(member, id, 1, "Mine"),
+      () => canvas.setEnabled(member, id, false),
+      () => canvas.remove(member, id),
     ])
-      await expect(attempt).rejects.toMatchObject({ name: "ForbiddenError" });
+      await expect(attempt()).rejects.toMatchObject({ name: "ForbiddenError" });
   });
 
   it("keeps organizations apart", async () => {
