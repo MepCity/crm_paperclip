@@ -34,7 +34,9 @@ export interface UploadStepProps {
   delimiter?: CsvDelimiter | "auto";
   onDelimiterChange?(delimiter: CsvDelimiter | "auto"): void;
   error: string | null;
-  sampleCsvUrl: string;
+  sampleCsvUrl?: string | undefined;
+  dependentField?: string;
+  groupLabel?: string;
   sampleXlsxUrl?: string | undefined;
   /** The sheets of the chosen spreadsheet, once it was read. */
   sheets?: readonly string[] | undefined;
@@ -50,7 +52,7 @@ export function UploadStep(props: UploadStepProps) {
   const { file, charset, error, sampleCsvUrl, disabled, onFileChange, onCharsetChange, onError } =
     props;
   const t = useUiTranslations();
-  const types = fileTypes(props.module);
+  const types = fileTypes(props.module).filter((type) => !props.dependentField || type !== ".vcf");
   const vcf = types.includes(".vcf");
   const ending = file?.name.toLowerCase().split(".").pop();
   const input = useRef<HTMLInputElement>(null);
@@ -83,7 +85,7 @@ export function UploadStep(props: UploadStepProps) {
         {/* biome-ignore lint/a11y/useSemanticElements: drop zone wraps a real Browse button */}
         <div
           role="group"
-          aria-label={t("records.transfer.uploadGroup")}
+          aria-label={props.groupLabel ?? t("records.transfer.uploadGroup")}
           data-dragging={dragging || undefined}
           onDragOver={(e) => {
             e.preventDefault();
@@ -134,7 +136,7 @@ export function UploadStep(props: UploadStepProps) {
             type="file"
             accept={types.join(",")}
             hidden
-            data-testid="csv-input"
+            data-testid={props.dependentField ? `csv-input-${props.dependentField}` : "csv-input"}
             onChange={(e) => {
               accept(e.target.files?.[0]);
               e.target.value = "";
@@ -146,16 +148,18 @@ export function UploadStep(props: UploadStepProps) {
             {error}
           </p>
         ) : null}
-        <div className="flex gap-6">
-          <Link href={sampleCsvUrl} variant="text" download prefetch={false}>
-            {t("records.transfer.sampleCsv")}
-          </Link>
-          {props.sampleXlsxUrl ? (
-            <Link href={props.sampleXlsxUrl} variant="text" download prefetch={false}>
-              {t("records.transfer.sampleXlsx")}
+        {sampleCsvUrl ? (
+          <div className="flex gap-6">
+            <Link href={sampleCsvUrl} variant="text" download prefetch={false}>
+              {t("records.transfer.sampleCsv")}
             </Link>
-          ) : null}
-        </div>
+            {props.sampleXlsxUrl ? (
+              <Link href={props.sampleXlsxUrl} variant="text" download prefetch={false}>
+                {t("records.transfer.sampleXlsx")}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </section>
       {props.sheets && props.sheets.length > 1 ? (
         <Select
@@ -172,7 +176,7 @@ export function UploadStep(props: UploadStepProps) {
           {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
         </Select>
       ) : null}
-      {ending === "xlsx" ? null : (
+      {ending === "xlsx" || (props.dependentField && !file) ? null : (
         <Select
           label={t("records.transfer.charset")}
           items={CHARSETS}
@@ -183,7 +187,7 @@ export function UploadStep(props: UploadStepProps) {
           {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
         </Select>
       )}
-      {ending === "xlsx" || ending === "vcf" ? null : (
+      {ending === "xlsx" || ending === "vcf" || (props.dependentField && !file) ? null : (
         <Select
           label={t("records.transfer.delimiter")}
           items={(Object.keys(DELIMITER_KEYS) as (keyof typeof DELIMITER_KEYS)[]).map((id) => ({
@@ -199,7 +203,9 @@ export function UploadStep(props: UploadStepProps) {
           {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
         </Select>
       )}
-      <Checkbox label={t("records.transfer.notifyEmail")} laterModule="M10" isSelected={false} />
+      {!props.dependentField ? (
+        <Checkbox label={t("records.transfer.notifyEmail")} laterModule="M10" isSelected={false} />
+      ) : null}
     </div>
   );
 }

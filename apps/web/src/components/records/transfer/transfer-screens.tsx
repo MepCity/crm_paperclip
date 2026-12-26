@@ -50,9 +50,11 @@ export function ImportPageTitle({ module }: { module: TransferModule }) {
 export function ImportWizardScreen({
   module,
   parentModule,
+  dependentLists,
 }: {
   module: TransferModule;
   parentModule?: TransferModule;
+  dependentLists?: readonly { apiName: string; label: string }[];
 }) {
   const moduleLabel = useModuleLabel();
   const orgSlug = useOrgSlug();
@@ -74,12 +76,13 @@ export function ImportWizardScreen({
       sampleCsvUrl: client.sampleCsvUrl(module),
       sampleXlsxUrl: client.sampleXlsxUrl(module),
       refusedRows: (job) => client.refusedRows(job.id),
-      preview: (file, charset, delimiter, sheet) =>
+      preview: (file, charset, delimiter, sheet, dependentField) =>
         client.previewImport(module, {
           file,
           charset,
           ...(delimiter ? { delimiter } : {}),
           ...(sheet === undefined ? {} : { sheet }),
+          ...(dependentField === undefined ? {} : { dependentField }),
         }),
       run: async (uploadId, settings) => {
         const named = settings.defaults.some((item) => item.field === "$se_module");
@@ -102,6 +105,7 @@ export function ImportWizardScreen({
     <ImportWizard
       module={module}
       moduleLabel={moduleLabel(module)}
+      dependentLists={dependentLists}
       client={wizardClient}
       onCancel={() => router.push(listPath)}
       onDone={() => router.push(listPath)}

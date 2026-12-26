@@ -6,6 +6,7 @@ export type {
   Actor,
   Charset,
   CsvDelimiter,
+  DependentMapping,
   ExportFileState,
   ExportJob,
   ExportRequest,

@@ -64,3 +64,25 @@ test("issue rows keep file order and skip successful rows", () => {
     "Müşteriler_ 2026-issues.csv",
   );
 });
+
+test("the download names a line file and explains the two rates in Turkish", () => {
+  const result = job({
+    rows: [
+      {
+        row: 6,
+        parentRow: 3,
+        fileName: "lines.csv",
+        outcome: "error",
+        field: "Line_Tax",
+        code: "tax_rate_mismatch",
+        value: "KDV - 0.0 %",
+        systemRate: 20,
+      },
+    ],
+  });
+  const output = issuesCsv(result, translator("tr"));
+  expect(output).toContain("lines.csv, 6. satır (ana dosya, 3. satır)");
+  expect(output).toContain(
+    "Dosyadaki vergi oranı sistemdekiyle uyuşmuyor: KDV - 0.0 % (sistemde %20)",
+  );
+});

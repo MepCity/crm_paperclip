@@ -497,3 +497,112 @@ test("the rows that were not taken can be downloaded as they were", async () => 
     expect(text).toContain(value);
   click.mockRestore();
 });
+
+const quotePreview: ImportPreview = {
+  ...preview,
+  headers: ["Key", "Subject"],
+  sampleRows: [["A", "Quote A"]],
+  fields: [{ apiName: "Subject", label: "Subject", required: true, type: "text" }],
+  columns: [{ type: "text" }, { type: "text" }],
+  suggestedMapping: [
+    { column: 0, field: null },
+    { column: 1, field: "Subject" },
+  ],
+  matchFields: [{ field: "Subject", label: "Subject" }],
+  defaultMatchField: "Subject",
+};
+
+function quoteWizard(client: ImportWizardClient) {
+  return render(
+    <ImportWizard
+      module="Quotes"
+      moduleLabel="Quotes"
+      dependentLists={[{ apiName: "Quoted_Items", label: "Quoted Items" }]}
+      client={client}
+      onCancel={() => {}}
+      onDone={() => {}}
+      historyHref="/history"
+    />,
+  );
+}
+
+test("uploads a dependent sheet and requires both parent choices before import", async () => {
+  const user = userEvent.setup();
+  const { delimiter: _delimiter, ...sheetPreview } = quotePreview;
+  const dependent: ImportPreview = {
+    ...sheetPreview,
+    uploadId: "lines",
+    fileName: "lines.xlsx",
+    kind: "xlsx",
+    sheets: ["First", "Second"],
+    sheet: "First",
+    fields: [{ apiName: "Product_Name", label: "Product Name", required: false, type: "lookup" }],
+    headers: ["Parent ID", "Product Name"],
+    sampleRows: [["A", "Widget"]],
+    parentColumn: 0,
+    suggestedMapping: [
+      { column: 0, field: null },
+      { column: 1, field: "Product_Name" },
+    ],
+  };
+  const read = vi
+    .fn<ImportWizardClient["preview"]>()
+    .mockImplementation(async (_file, _charset, _delimiter, sheet, field) =>
+      field ? { ...dependent, sheet: sheet ?? "First" } : quotePreview,
+    );
+  const run = vi.fn<ImportWizardClient["run"]>().mockResolvedValue(job({ module: "Quotes" }));
+  quoteWizard({ preview: read, run, sampleCsvUrl: "/sample.csv" });
+  expect(screen.getByText("Add a file for Quoted Items (optional)")).toBeTruthy();
+  await user.upload(input(), new File(["Key,Subject\nA,Quote A"], "quotes.csv"));
+  const file = new File(["xlsx"], "lines.xlsx");
+  await user.upload(screen.getByTestId("csv-input-Quoted_Items"), file);
+  await user.click(next());
+  await user.click(await screen.findByRole("button", { name: /Sheet/ }));
+  await user.click(await screen.findByRole("option", { name: "Second" }));
+  await user.click(next());
+  await screen.findByText("How should records be handled?");
+  expect(read).toHaveBeenCalledWith(file, "UTF-8", undefined, "Second", "Quoted_Items");
+  await user.click(next());
+  expect(screen.getByText("Parent ID", { selector: "legend" })).toBeTruthy();
+  const start = screen.getByRole("button", { name: /^Import$/ });
+  expect(start.hasAttribute("disabled")).toBe(true);
+  await user.click(screen.getByRole("button", { name: /Main file column/ }));
+  await user.click(await screen.findByRole("option", { name: "Key" }));
+  await user.click(start);
+  await screen.findByText("Import completed");
+  expect(run).toHaveBeenCalledWith(
+    "u1",
+    expect.objectContaining({
+      dependents: [
+        {
+          uploadId: "lines",
+          parentColumn: 0,
+          mainColumn: 0,
+          mapping: dependent.suggestedMapping,
+        },
+      ],
+    }),
+  );
+});
+
+test("warns before import without product lines and shows the count on completion", async () => {
+  const user = userEvent.setup();
+  const run = vi.fn<ImportWizardClient["run"]>().mockResolvedValue(
+    job({
+      module: "Quotes",
+      counts: { created: 2, updated: 0, skipped: 0, errors: 0, createdWithoutLines: 2 },
+    }),
+  );
+  quoteWizard({ preview: async () => quotePreview, run, sampleCsvUrl: "/sample.csv" });
+  await user.upload(input(), new File(["Key,Subject\nA,Quote A"], "quotes.csv"));
+  await user.click(next());
+  await screen.findByText("How should records be handled?");
+  await user.click(next());
+  expect(
+    screen.getByText(
+      "You did not add a file of product lines. Documents will be created without lines and with a total of zero.",
+    ),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /^Import$/ }));
+  expect(await screen.findByText("Documents created without product lines: 2")).toBeTruthy();
+});

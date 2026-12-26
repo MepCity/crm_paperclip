@@ -215,6 +215,27 @@ export function createTransferLocale(
         Modified_Time: ["Düzenleme Tarihi", "Değiştirme Zamanı"],
       };
       aliases.push(...(scalar[field.apiName] ?? []));
+      if (["Quotes", "Sales_Orders", "Purchase_Orders", "Invoices"].includes(module)) {
+        if (field.apiName === "Product_Name")
+          aliases.push(
+            english.metadata.fields.Product_Code,
+            turkish.metadata.fields.Product_Code,
+            english.records.transfer.lineProduct,
+            turkish.records.transfer.lineProduct,
+          );
+        if (field.apiName === "List_Price")
+          aliases.push(t("records.transfer.lineListPrice"), turkish.records.transfer.lineListPrice);
+        if (field.apiName === "Discount")
+          aliases.push(
+            english.records.transfer.lineDiscountAmount,
+            turkish.records.transfer.lineDiscountAmount,
+          );
+        if (field.apiName === "Price_Book_Name")
+          aliases.push(
+            english.records.transfer.linePriceBook,
+            turkish.records.transfer.linePriceBook,
+          );
+      }
       const former = formerLabels[field.label];
       if (former) aliases.push(former);
       const formerWording = turkishLabel
@@ -250,6 +271,9 @@ export function createTransferLocale(
         (wording) => optionText(wording, module, field, option) ?? [],
       ),
     optionLabel: (module, field, option) => optionText(language, module, field, option),
+    lineIdLabel: t("records.transfer.lineId"),
+    lineIdAliases: [turkish.records.transfer.lineId],
+    parentIdAliases: [turkish.records.transfer.parentId],
     recordIdLabel: t("records.transfer.recordId" as MessageKey),
     idColumnLabel: (label) => `${label} ${t("records.transfer.idSuffix" as MessageKey)}`,
   };

@@ -9,7 +9,10 @@ export const applyOptOutRules: NonNullable<FixtureModuleHooks["applyRules"]> = (
   options,
 ) => {
   const out = fields.Email_Opt_Out === true;
-  if (out === (previous?.Email_Opt_Out === true)) return;
+  if (out === (previous?.Email_Opt_Out === true)) {
+    if (out && options?.optOutMode) fields.Unsubscribed_Mode = options.optOutMode;
+    return;
+  }
   fields.Unsubscribed_Mode = out ? (options?.optOutMode ?? "Manual") : null;
   fields.Unsubscribed_Time = out ? (ctx.now?.() ?? new Date()).toISOString() : null;
 };

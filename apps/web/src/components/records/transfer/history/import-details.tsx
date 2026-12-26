@@ -11,7 +11,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { downloadCsv, issuesCsv, issuesFileName } from "../import/issues";
+import {
+  downloadCsv,
+  issueLocation,
+  issueMessage,
+  issuesCsv,
+  issuesFileName,
+} from "../import/issues";
 import { RefusedRowsButton } from "../import/refused-rows-button";
 import type { RefusedRows } from "../import/types";
 import { type ImportJob, reasonMessage } from "./types";
@@ -57,6 +63,11 @@ export function ImportDetails({
                 </>
               ) : null}
             </dl>
+            {counts.createdWithoutLines !== undefined ? (
+              <p className="text-sm text-text">
+                {t("records.transfer.createdWithoutLines", { count: counts.createdWithoutLines })}
+              </p>
+            ) : null}
             <Table>
               <TableHeader>
                 <tr>
@@ -67,10 +78,12 @@ export function ImportDetails({
               </TableHeader>
               <TableBody columnCount={3} emptyMessage={t("records.transfer.detailsEmpty")}>
                 {rows.map((r) => (
-                  <TableRow key={`${r.row}-${r.outcome}-${r.code ?? ""}-${r.field ?? ""}`}>
-                    <TableCell>{r.row}</TableCell>
+                  <TableRow
+                    key={`${r.fileName ?? ""}-${r.parentRow ?? ""}-${r.row}-${r.outcome}-${r.code ?? ""}-${r.field ?? ""}`}
+                  >
+                    <TableCell>{issueLocation(r, t)}</TableCell>
                     <TableCell>{r.field ?? "—"}</TableCell>
-                    <TableCell>{r.message ?? reasonMessage(r.code, t)}</TableCell>
+                    <TableCell>{issueMessage(r, t, true)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

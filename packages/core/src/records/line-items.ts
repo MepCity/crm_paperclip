@@ -122,7 +122,13 @@ export function computeLineItemTotals(
       fail(key("List_Price"), "List price can have at most 9 decimals.");
     const quantity = finite(item.Quantity) ? item.Quantity : 0;
     const listPrice = finite(item.List_Price) ? item.List_Price : 0;
-    const total = Decimal.of(quantity).times(listPrice).round(places);
+    const product = quantity * listPrice;
+    const total =
+      Number.isSafeInteger(quantity) &&
+      Number.isSafeInteger(listPrice) &&
+      Number.isSafeInteger(product)
+        ? product
+        : Decimal.of(quantity).times(listPrice).round(places);
     const percent = item.Discount_Percentage ?? null;
     let discount: number;
     if (percent !== null) {
@@ -133,11 +139,11 @@ export function computeLineItemTotals(
         .round(places);
     } else {
       const entered = item.Discount ?? 0;
-      if (!finite(entered) || entered < 0 || round(entered) > total)
+      discount = finite(entered) && entered !== 0 ? round(entered) : 0;
+      if (!finite(entered) || entered < 0 || discount > total)
         fail(key("Discount"), "Discount must be between 0 and the line total.");
-      discount = round(finite(entered) ? entered : 0);
     }
-    const afterDiscount = Decimal.of(total).minus(discount).round(places);
+    const afterDiscount = discount === 0 ? total : Decimal.of(total).minus(discount).round(places);
     const lineTax: LineTaxValue[] = (item.Line_Tax ?? []).map((tax) => {
       const percentage = tax.percentage;
       if (!finite(percentage) || percentage < 0) fail(key("Line_Tax"), "Choose a listed tax.");
@@ -148,7 +154,7 @@ export function computeLineItemTotals(
         value: Decimal.of(afterDiscount).percent(pct).round(places),
       };
     });
-    const tax = Decimal.sum(lineTax.map(({ value }) => value)).round(places);
+    const tax = lineTax.length ? Decimal.sum(lineTax.map(({ value }) => value)).round(places) : 0;
     return {
       Sequence_Number: index + 1,
       Product_Name: item.Product_Name,
@@ -160,7 +166,7 @@ export function computeLineItemTotals(
       Discount_Percentage: percent,
       Total_After_Discount: afterDiscount,
       Tax: tax,
-      Net_Total: Decimal.of(afterDiscount).plus(tax).round(places),
+      Net_Total: tax === 0 ? afterDiscount : Decimal.of(afterDiscount).plus(tax).round(places),
       Line_Tax: lineTax,
       Price_Book_Name: item.Price_Book_Name ?? null,
       ...(item.Price_Rule ? { Price_Rule: item.Price_Rule } : {}),

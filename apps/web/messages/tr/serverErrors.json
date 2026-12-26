@@ -47,6 +47,8 @@
     "invalid": "Bu değer geçerli değil."
   },
   "messages": {
+    "duplicateImportParent": "{file}: {first}. ve {row}. satırlarda aynı üst kayıt kimliği var.",
+    "chooseImportParent": "Üst kayıt sütunlarını seçin.",
     "unauthenticated": "Devam etmek için oturum açın.",
     "forbidden": "Bu işlem için yetkiniz yok.",
     "notFound": "Bulunamadı.",

@@ -15,6 +15,7 @@ export type {
   Actor,
   Charset,
   CsvDelimiter,
+  DependentMapping,
   FieldMapping,
   ImportJob,
   ImportMode,
@@ -33,6 +34,7 @@ export interface ImportWizardClient {
     charset: Charset,
     delimiter?: CsvDelimiter,
     sheet?: string,
+    dependentField?: string,
   ): Promise<ImportPreview>;
   run(uploadId: string, settings: ImportSettings): Promise<ImportJob>;
   sampleCsvUrl: string;
@@ -57,6 +59,7 @@ export const fileTypes = (module: TransferModule): string[] => [
 export interface ImportWizardProps {
   module: TransferModule;
   moduleLabel: string;
+  dependentLists?: readonly { apiName: string; label: string }[] | undefined;
   client: ImportWizardClient;
   onCancel(): void;
   onDone(job: ImportJob): void;
@@ -91,5 +94,6 @@ export function errorMessage(error: unknown, t: Translate): string {
       : error instanceof Error
         ? error.message
         : "";
+  if (code === "duplicate_parent" && error instanceof Error) return error.message;
   return codeMessage(code, t) ?? t("records.transfer.errors.generic");
 }

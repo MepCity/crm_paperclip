@@ -206,12 +206,14 @@ export function applyPriceRules(
   if (!isCpqModule(module)) return [...items];
   const rules = context ? activeRules(context.rules, "price", module) : [];
   const moved = documentChanged(rules, document, previous);
-  const conditions = context && conditionsOf(module, document, products, context, places);
+  const conditions =
+    rules.length && context ? conditionsOf(module, document, products, context, places) : undefined;
   return items.map((sent, index) => {
     const { Price_Rule: hint, ...line } = sent;
     const product = line.Product_Name?.id;
     if (!product) return line;
     const rows = kept(line, index);
+    if (!rules.length && !rows.length && !hint) return line;
     const before = rows.find(
       (row) =>
         lineProduct(row) === product &&

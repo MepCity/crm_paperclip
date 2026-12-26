@@ -12,6 +12,7 @@ export class Decimal {
   ) {}
 
   static of(value: number): Decimal {
+    if (Number.isSafeInteger(value)) return new Decimal(BigInt(value), 0);
     if (!Number.isFinite(value)) throw new RangeError("Not a finite number.");
     const [digits = "0", exponent = "0"] = value.toString().split("e");
     const [whole = "0", part = ""] = digits.split(".");

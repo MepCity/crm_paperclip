@@ -37,6 +37,7 @@
     "./transfer/xlsx": "./src/transfer/xlsx.ts",
     "./text": "./src/text/index.ts",
     "./transfer/storage": "./src/transfer/storage.ts",
+    "./transfer/dependents": "./src/transfer/dependents.ts",
     "./transfer/types": "./src/transfer/types.ts",
     "./transfer/mapping": "./src/transfer/mapping.ts",
     "./testing": "./src/testing.ts",

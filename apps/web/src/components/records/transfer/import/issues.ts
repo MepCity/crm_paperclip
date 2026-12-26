@@ -1,9 +1,10 @@
-import type { MessageKey } from "@/i18n/catalogs";
+import { english, type MessageKey } from "@/i18n/catalogs";
 import {
   codeMessage,
   type ImportJob,
   type ImportRowResult,
   type RefusedRows,
+  reasonMessage,
   type Translate,
 } from "./types";
 
@@ -40,6 +41,31 @@ const OUTCOME_LABELS = {
   warning: "records.transfer.outcomeWarning",
 } as const satisfies Record<IssueRow["outcome"], MessageKey>;
 
+export function issueMessage(row: ImportRowResult, t: Translate, full = false): string {
+  if (row.code === "tax_rate_mismatch")
+    return t("records.transfer.taxRateMismatch", {
+      value: row.value ?? "",
+      rate: row.systemRate ?? 0,
+    });
+  if (row.code === "tax_not_found")
+    return t("records.transfer.taxNotFound", { value: row.value ?? "" });
+  if (row.message) return row.message;
+  if (full && row.code && Object.hasOwn(english.records.transfer.reasons, row.code))
+    return reasonMessage(row.code, t);
+  return codeMessage(row.code, t) ?? (full ? reasonMessage(row.code, t) : (row.code ?? ""));
+}
+
+export function issueLocation(row: ImportRowResult, t: Translate): string {
+  if (!row.fileName) return String(row.row);
+  return row.parentRow === undefined
+    ? t("records.transfer.issueLocation", { file: row.fileName, row: row.row })
+    : t("records.transfer.issueLocationWithParent", {
+        file: row.fileName,
+        row: row.row,
+        parent: row.parentRow,
+      });
+}
+
 /** Spreadsheet programs run a cell that starts with one of these as a formula. */
 function csvCell(value: string): string {
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
@@ -58,12 +84,7 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
     t("records.transfer.colReason"),
   ];
   const lines = issueRows(job).map((row) =>
-    [
-      String(row.row),
-      t(OUTCOME_LABELS[row.outcome]),
-      row.field ?? "",
-      row.message ?? codeMessage(row.code, t) ?? row.code ?? "",
-    ]
+    [issueLocation(row, t), t(OUTCOME_LABELS[row.outcome]), row.field ?? "", issueMessage(row, t)]
       .map(csvCell)
       .join(","),
   );
@@ -74,9 +95,10 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
 export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Translate): string[][] {
   const reasons = new Map<number, string>();
   for (const row of issueRows(job))
-    if (row.outcome !== "warning") {
-      const why = row.message ?? codeMessage(row.code, t) ?? row.code ?? "";
-      reasons.set(row.row, row.field ? `${why} (${row.field})` : why);
+    if (row.outcome !== "warning" && (!row.fileName || row.parentRow !== undefined)) {
+      const message = issueMessage(row, t);
+      const why = row.fileName ? `${issueLocation(row, t)} — ${message}` : message;
+      reasons.set(row.parentRow ?? row.row, row.field ? `${why} (${row.field})` : why);
     }
   return [
     [...refused.headers, t("records.transfer.colReason")],

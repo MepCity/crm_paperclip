@@ -132,7 +132,10 @@ export function applyProductRules(
   if (!isCpqModule(module)) return answer();
   const nameOf = (id: string, fallback = "") => defaults(id)?.name ?? fallback;
   const active = context ? activeRules(context.rules, "product", module) : [];
-  const conditions = context && conditionsOf(module, document, products, context, places);
+  const conditions =
+    active.length && context
+      ? conditionsOf(module, document, products, context, places)
+      : undefined;
   const passed = conditions ? passOn(lines, active, conditions) : new Set<string>();
   removeOrphans(lines, changes);
 

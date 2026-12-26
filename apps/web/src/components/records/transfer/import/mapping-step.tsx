@@ -47,7 +47,7 @@ export interface ImportMappingStepProps {
   mapping: FieldMapping[];
   onMappingChange(next: FieldMapping[]): void;
   defaults: { field: string; value: string }[];
-  onDefaultsChange(next: { field: string; value: string }[]): void;
+  onDefaultsChange?(next: { field: string; value: string }[]): void;
   requireAllRequired: boolean;
   onValidityChange(valid: boolean): void;
   /** Header names that mean "record id" (the id column of an export). */
@@ -283,64 +283,68 @@ export function ImportMappingStep({
           </div>
         </TabPanel>
       </Tabs>
-      <section aria-label={t("records.transfer.defaultValues")} className="space-y-3">
-        <h3 className="font-semibold">{t("records.transfer.defaultValues")}</h3>
-        {defaults.map((entry, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: Controlled rows have no identity in the public contract.
-          <div key={index} className="flex items-end gap-3">
-            <Select
-              items={[noneField, ...availableDefaults]}
-              label={t("records.transfer.defaultField", { n: index + 1 })}
-              selectedKey={entry.field}
-              onSelectionChange={(key) =>
-                onDefaultsChange(
-                  defaults.map((item, i) =>
-                    i === index ? { field: String(key ?? ""), value: "" } : item,
-                  ),
-                )
-              }
-            >
-              {(field) => (
-                <SelectItem key={field.apiName} id={field.apiName}>
-                  {field.label}
-                  {field.required ? " *" : ""}
-                </SelectItem>
-              )}
-            </Select>
-            <ValueField
-              field={fields.find((item) => item.apiName === entry.field)}
-              label={t("records.transfer.defaultValue", { n: index + 1 })}
-              value={entry.value}
-              onChange={(value) =>
-                onDefaultsChange(
-                  defaults.map((item, i) => (i === index ? { ...item, value } : item)),
-                )
-              }
-            />
-            <Button
-              variant="secondary"
-              aria-label={t("records.transfer.removeDefault", { n: index + 1 })}
-              onPress={() => onDefaultsChange(defaults.filter((_, i) => i !== index))}
-            >
-              {t("records.transfer.remove")}
-            </Button>
-          </div>
-        ))}
+      {onDefaultsChange ? (
+        <section aria-label={t("records.transfer.defaultValues")} className="space-y-3">
+          <h3 className="font-semibold">{t("records.transfer.defaultValues")}</h3>
+          {defaults.map((entry, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: Controlled rows have no identity in the public contract.
+            <div key={index} className="flex items-end gap-3">
+              <Select
+                items={[noneField, ...availableDefaults]}
+                label={t("records.transfer.defaultField", { n: index + 1 })}
+                selectedKey={entry.field}
+                onSelectionChange={(key) =>
+                  onDefaultsChange?.(
+                    defaults.map((item, i) =>
+                      i === index ? { field: String(key ?? ""), value: "" } : item,
+                    ),
+                  )
+                }
+              >
+                {(field) => (
+                  <SelectItem key={field.apiName} id={field.apiName}>
+                    {field.label}
+                    {field.required ? " *" : ""}
+                  </SelectItem>
+                )}
+              </Select>
+              <ValueField
+                field={fields.find((item) => item.apiName === entry.field)}
+                label={t("records.transfer.defaultValue", { n: index + 1 })}
+                value={entry.value}
+                onChange={(value) =>
+                  onDefaultsChange?.(
+                    defaults.map((item, i) => (i === index ? { ...item, value } : item)),
+                  )
+                }
+              />
+              <Button
+                variant="secondary"
+                aria-label={t("records.transfer.removeDefault", { n: index + 1 })}
+                onPress={() => onDefaultsChange?.(defaults.filter((_, i) => i !== index))}
+              >
+                {t("records.transfer.remove")}
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            onPress={() => onDefaultsChange?.([...defaults, { field: "", value: "" }])}
+          >
+            {t("records.transfer.addDefault")}
+          </Button>
+        </section>
+      ) : null}
+      {onDefaultsChange ? (
         <Button
           variant="secondary"
-          onPress={() => onDefaultsChange([...defaults, { field: "", value: "" }])}
+          laterModule={onCreateFields ? undefined : "M11"}
+          unavailableReason={t("records.transfer.createFieldsNotAllowed")}
+          onPress={() => setCreateOpen(true)}
         >
-          {t("records.transfer.addDefault")}
+          {t("records.transfer.createFields")}
         </Button>
-      </section>
-      <Button
-        variant="secondary"
-        laterModule={onCreateFields ? undefined : "M11"}
-        unavailableReason={t("records.transfer.createFieldsNotAllowed")}
-        onPress={() => setCreateOpen(true)}
-      >
-        {t("records.transfer.createFields")}
-      </Button>
+      ) : null}
       {onCreateFields ? (
         <CreateFieldsDialog
           isOpen={createOpen}
