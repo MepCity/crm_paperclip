@@ -13,8 +13,13 @@ import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-pro
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { enterableSandboxes, sandboxWayOut } from "@crm/core/sandbox";
 import { idleLimit } from "@crm/core/security";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { DisplaySeed } from "@/components/display/display-provider";
+import {
+  RECORD_DETAIL_RAIL_VISIBLE_KEY,
+  RECORD_RAIL_COOKIE,
+} from "@/components/records/detail/record-detail-rail";
 import { AppShell } from "@/components/shell/app-shell";
 import { IdleSignOut } from "@/components/shell/idle-sign-out";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
@@ -113,6 +118,7 @@ export default async function OrganizationLayout({
     snapshot.profileKind === "administrator" || snapshot.permissions.admin.userManagement;
   const feedsFeature = snapshot.permissions.features.feeds;
   const admin = snapshot.profileKind === "administrator";
+  const railHidden = (await cookies()).get(RECORD_RAIL_COOKIE)?.value === user.id;
   return (
     <PermissionsProvider permissions={permissions}>
       <PermissionRefresh />
@@ -153,7 +159,11 @@ export default async function OrganizationLayout({
                     post: admin || feedsFeature.post,
                   }}
                 >
-                  <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+                  <PreferenceProvider
+                    orgSlug={orgSlug}
+                    userId={user.id}
+                    known={{ [RECORD_DETAIL_RAIL_VISIBLE_KEY]: !railHidden }}
+                  >
                     <RememberListCanvas orgSlug={orgSlug} />
                     <ComponentWindow>{children}</ComponentWindow>
                   </PreferenceProvider>

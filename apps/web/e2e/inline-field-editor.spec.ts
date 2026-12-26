@@ -111,7 +111,20 @@ test("inline Rating geometry, persistence, validation and keyboard cancellation"
   const request = await requestPromise;
   expect(request.postDataJSON()).toEqual({ data: [{ Rating: "Active" }] });
   await expect(rating.getByRole("button", { name: "Edit Rating value" })).toHaveText("Active");
-  await page.reload();
+  // The server draws the page without the hidden list already, so nothing moves under the
+  // pointer when the code of the page, held back here, comes.
+  const code = /\/_next\/static\/chunks\/.*\.js/;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(code, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  await expect(details).toHaveAttribute("data-detail-rail", "hidden");
+  release();
   await expect(rating.getByRole("button", { name: "Edit Rating value" })).toHaveText("Active");
   const company = details.locator('[data-detail-field="Company"]');
   const original = await company.getByRole("button", { name: "Edit Company value" }).innerText();

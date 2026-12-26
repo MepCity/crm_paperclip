@@ -25,7 +25,6 @@ import { useCustomRelatedLists } from "@/components/records/detail/custom-relate
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
-import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/record-detail-rail";
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { RuleScores } from "@/components/records/detail/rule-scores";
@@ -33,6 +32,7 @@ import { SegmentCard } from "@/components/records/detail/segment-card";
 import { businessCardFields } from "@/components/records/detail/setup/custom-card";
 import { useRecordSetup } from "@/components/records/detail/setup/use-record-setup";
 import { TimelineSurface } from "@/components/records/detail/timeline";
+import { useRailVisible } from "@/components/records/detail/use-rail-visible";
 import { useConnections, useLinkCounts } from "@/components/records/links/use-record-links";
 import {
   LockRecordDialog,
@@ -84,7 +84,7 @@ import { usePageRenderTime } from "@/lib/api/client/page-hydration";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { useCurrentUserId, usePreference } from "@/lib/preferences";
+import { useCurrentUserId } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
 import { recordNavigationQuery } from "@/lib/records/list-page-query";
 import { recordFormat } from "@/lib/records/record-format";
@@ -243,7 +243,7 @@ export function RecordDetailScreen({
   const [selectedTabId, setSelectedTabId] = useState("overview");
   const [timelineTab, setTimelineTab] = useState("history");
   const [statusOverride, setStatusOverride] = useState<string | null | undefined>(undefined);
-  const [railVisible, setRailVisible] = usePreference(RECORD_DETAIL_RAIL_VISIBLE_KEY, true);
+  const [railVisible, setRailVisible] = useRailVisible(orgSlug);
   const activityLayout = rules.layout === "activity";
   const [selectedRelatedId, setSelectedRelatedId] = useState<string | undefined>(
     rules.relatedLists?.[0]?.id,

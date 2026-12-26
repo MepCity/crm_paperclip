@@ -25,13 +25,18 @@ export type PreferenceScope = {
 
 const PreferenceContext = createContext<PreferenceScope | null>(null);
 
+/** Choices that the server knows too, so that its page is drawn with them. */
+const KnownPreferences = createContext<Readonly<Record<string, PreferenceValue>>>({});
+
 export type PreferenceProviderProps = PreferenceScope & {
+  known?: Readonly<Record<string, PreferenceValue>>;
   children: ReactNode;
 };
 
-export function PreferenceProvider({ orgSlug, userId, children }: PreferenceProviderProps) {
+export function PreferenceProvider({ orgSlug, userId, known, children }: PreferenceProviderProps) {
   const scope = useMemo(() => ({ orgSlug, userId }), [orgSlug, userId]);
-  return createElement(PreferenceContext.Provider, { value: scope }, children);
+  const inner = createElement(PreferenceContext.Provider, { value: scope }, children);
+  return known ? createElement(KnownPreferences.Provider, { value: known }, inner) : inner;
 }
 
 function buildStorageKey(scope: PreferenceScope | null, preferenceKey: string): string {
@@ -184,6 +189,7 @@ export function usePreference<T extends PreferenceValue>(
   const scope = useContext(PreferenceContext);
   const storageKey = buildStorageKey(scope, key);
   const canPersist = scope !== null;
+  const known = useContext(KnownPreferences)[key];
 
   const subscribeToStore = useCallback(
     (onStoreChange: () => void) => subscribe(storageKey, onStoreChange),
@@ -193,7 +199,7 @@ export function usePreference<T extends PreferenceValue>(
   const value = useSyncExternalStore(
     subscribeToStore,
     () => readSnapshot(storageKey, defaultValue, canPersist),
-    () => defaultValue,
+    () => (matchesPreferenceType(known, defaultValue) ? (known as T) : defaultValue),
   );
 
   const setValue = useCallback(
