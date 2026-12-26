@@ -237,14 +237,14 @@ test("Page title appears once in the top bar and updates on page changes", () =>
     within(screen.getByRole("banner")).getByRole("heading", { level: 1, name: "Home" }),
   ).toBeTruthy();
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-  expect(document.title).toBe("Home | MepCity CRM");
+  expect(document.title).toBe("Home | Arslanlı CRM");
   view.rerender(
     <AppShell orgSlug="example" organizations={organizations} user={user}>
       <PageTitle title="Settings" />
     </AppShell>,
   );
   expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();
-  expect(document.title).toBe("Settings | MepCity CRM");
+  expect(document.title).toBe("Settings | Arslanlı CRM");
 });
 
 test("Rail hiding and reopening transfer focus to the available control", async () => {

@@ -1,4 +1,4 @@
-# MepCity CRM
+# Arslanlı CRM
 
 Internal CRM, built as an experiment to reach feature parity with our reference CRM setup. Decisions are in
 [`docs/adr/`](docs/adr/), module specs in [`research/specs/`](research/specs/).

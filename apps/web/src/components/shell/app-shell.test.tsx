@@ -116,7 +116,7 @@ test("a page of an installed app shows the menu of that app alone", () => {
 test("without the app the menu of the CRM stays and names nothing of it", () => {
   page.path = "/crm/acme/partner-commissions";
   inside(administrator({ closedApps: ["abm", "incentives", "prm"] }));
-  expect(screen.getByRole("button", { name: "App menu: MepCity CRM" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "App menu: Arslanlı CRM" })).toBeTruthy();
   expect(rows()).toContain("Leads");
   expect(rows().join()).not.toMatch(/Partner|Deal Registrations|Incentives|Account-Based/);
 });

@@ -4,7 +4,7 @@ import { expect, test } from "./support/test";
 test("signed-out home redirects to sign in", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole("heading", { name: "MepCity CRM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Arslanlı CRM" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expectNoA11yViolations(page);
 });

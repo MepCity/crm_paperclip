@@ -117,7 +117,7 @@ export function buildInvitation(input: InvitationInput): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//MepCity//CRM//EN",
+    "PRODID:-//Arslanlı//CRM//EN",
     `METHOD:${input.method}`,
     "BEGIN:VEVENT",
     `UID:${escapeText(input.uid)}`,

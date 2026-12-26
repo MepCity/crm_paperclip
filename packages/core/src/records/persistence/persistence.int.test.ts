@@ -733,6 +733,50 @@ describe("several writes as one", () => {
     expect(await reopened(ctx)).toEqual(imported);
   });
 
+  it("stores imported auto numbers and rolls back their counter with a failed import", async () => {
+    const ctx = context();
+    await addTestFields(ctx, "Leads", [
+      {
+        ...fieldBase,
+        apiName: "Contract_No",
+        label: "Contract Number",
+        dataType: "autonumber",
+        readOnly: true,
+        autoNumber: { prefix: "C-", start: 1, suffix: "/X" },
+      },
+    ]);
+    const transfers = transfer(ONE_PART);
+    const run = async (rows: string) => {
+      const { uploadId } = await transfers.previewImport(ctx, "Leads", {
+        name: "numbered.csv",
+        charset: "UTF-8",
+        bytes: new TextEncoder().encode(`Last Name,Company,Contract Number\n${rows}\n`),
+      });
+      return transfers.runImport(ctx, "Leads", uploadId, {
+        mode: "add",
+        mapping: [...mapping, { column: 2, field: "Contract_No" }],
+        defaults: [],
+        ignoreEmptyOnUpdate: false,
+      });
+    };
+    const imported = await run("Imported,Example,C-50/X");
+    expect(imported.counts.created).toBe(1);
+    restart();
+    const saved = await service(ctx).list("Leads", {
+      viewId: "all-leads",
+      page: 1,
+      perPage: 10,
+      filters: { field: "Last_Name", comparator: "equal", value: "Imported" },
+    });
+    expect(saved.records[0]?.fields.Contract_No).toBe("C-50/X");
+    expect((await service(ctx).create("Leads", lead("Next"))).fields.Contract_No).toBe("C-51/X");
+    const before = snapshot(ctx);
+    await expect(run("Discarded,Example,C-900/X\nREFUSE_ME,Example,")).rejects.toThrow("refused");
+    expect(await reopened(ctx)).toEqual(before);
+    const next = await service(ctx).create("Leads", lead("After failure"));
+    expect(next.fields.Contract_No).toBe("C-52/X");
+  });
+
   it("does not lose a save made while an import runs", async () => {
     const ctx = context();
     const { id } = await service(ctx).create("Leads", lead("Neighbour"));

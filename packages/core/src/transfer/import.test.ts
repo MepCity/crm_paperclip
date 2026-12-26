@@ -354,14 +354,6 @@ describe("validateMapping", () => {
       () => validateMapping(defaultLeadMeta, "Leads", defaultUpload, readOnlySettings),
       "mapping_system_field",
     );
-
-    const managedSettings = makeSettings({
-      mapping: [{ column: 0, field: "Created_By" }],
-    });
-    expectAppError(
-      () => validateMapping(defaultLeadMeta, "Leads", defaultUpload, managedSettings),
-      "mapping_system_field",
-    );
   });
 
   it("allows id in mapping even though id is not writable as a normal record field", () => {
@@ -632,6 +624,49 @@ describe("importRows", () => {
     counts: { created: 0, updated: 0, skipped: 0, errors: 0 },
     undoable: false,
     rows: [],
+  });
+
+  it.each([
+    ["Quotes", "Quote_Number"],
+    ["Sales_Orders", "SO_Number"],
+    ["Invoices", "Invoice_Number"],
+    ["Cases", "Case_Number"],
+    ["Solutions", "Solution_Number"],
+  ] as const)("refuses to map the built-in auto number for %s", async (module, field) => {
+    const metadata = await records.getModule(module);
+    expect(metadata.fields.some(({ apiName }) => apiName === field)).toBe(true);
+    expectAppError(
+      () =>
+        validateMapping(
+          metadata,
+          module,
+          upload([field], [["900"]]),
+          settings({ mapping: [{ field, column: 0 }] }),
+        ),
+      "mapping_system_field",
+    );
+  });
+
+  it("still maps the manually entered purchase order number", async () => {
+    const module = "Purchase_Orders";
+    const metadata = await records.getModule(module);
+    const headers = ["Subject", "Vendor_Name", "PO_Number"];
+    const file: Upload = { ...upload(headers, [["Order", "Example Vendor", "PO-900"]]), module };
+    const mapping = headers.map((field, column) => ({ field, column }));
+    expect(validateMapping(metadata, module, file, settings({ mapping }))).toBe("Subject");
+  });
+
+  it("refuses source actors in ordinary record input", async () => {
+    const fields = { Created_By: "other-user", Modified_By: "other-user" };
+    const error = {
+      code: "validation",
+      fieldErrors: { Created_By: expect.any(Array), Modified_By: expect.any(Array) },
+    };
+    await expect(
+      records.create("Contacts", { Last_Name: "Ordinary", ...fields }),
+    ).rejects.toMatchObject(error);
+    const { id } = await records.create("Contacts", { Last_Name: "Ordinary" });
+    await expect(records.update("Contacts", id, fields)).rejects.toMatchObject(error);
   });
 
   it("creates, updates, skips and reports row errors", async () => {

@@ -18,7 +18,7 @@ const mount = (props: Partial<Parameters<typeof AppMenu>[0]> = {}) =>
   render(
     <AppMenu orgSlug="acme" current="crm" apps={[]} installed={[]} isAdministrator {...props} />,
   );
-const open = async (name = "App menu: MepCity CRM") => {
+const open = async (name = "App menu: Arslanlı CRM") => {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name }));
   return user;
@@ -84,7 +84,7 @@ test("loads the page anew when it is the one that was not found before the app w
   vi.stubGlobal("location", { pathname: prm.href, reload });
   mount({ apps: [prm], installed: ["prm"], current: "crm", isAdministrator: true });
   router.push.mockClear();
-  const user = await open("App menu: MepCity CRM");
+  const user = await open("App menu: Arslanlı CRM");
   await user.click(screen.getByRole("menuitemradio", { name: "PRM" }));
   vi.unstubAllGlobals();
   expect(reload).toHaveBeenCalledOnce();

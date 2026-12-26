@@ -778,6 +778,8 @@
       "value_cleared": "Value does not fit the field and was left empty",
       "threshold_exceeded": "The person has reached their assignment threshold",
       "owner_defaulted": "Owner not found; assigned to the importing user",
+      "actor_defaulted": "User could not be identified. The importing user was used.",
+      "auto_number_replaced": "Number already in use. A new number was assigned.",
       "export_too_large": "Too many records to export. A view can have up to 200,000 records, a selection up to 500.",
       "field_not_allowed": "One or more selected fields are not available for export.",
       "export_generic": "The export could not be completed. Try again."
@@ -800,6 +802,8 @@
       "value_cleared": "The value does not fit this field, so the field was left empty.",
       "threshold_exceeded": "The person has reached their assignment threshold in this module. The record was still given to them.",
       "owner_defaulted": "Owner not found; assigned to the importing user",
+      "actor_defaulted": "User could not be identified. The importing user was used.",
+      "auto_number_replaced": "Number already in use. A new number was assigned.",
       "unknown": "The row could not be processed.",
       "interrupted": "The server stopped while this was running. Nothing was saved; try again.",
       "stopped": "An unexpected error ended this. Nothing was saved; try again.",

@@ -19,7 +19,7 @@ import { createTotpSecret, matchTotp, totpUri } from "./totp";
  */
 
 export const SECOND_FACTOR_LIMITS = { failures: 5, lockMinutes: 15, recoveryCodes: 10 } as const;
-const ISSUER = "MepCity CRM";
+const ISSUER = "Arslanlı CRM";
 const APP_KEY = "app-secret";
 const factors = schema.userSecondFactors;
 const recovery = schema.userRecoveryCodes;

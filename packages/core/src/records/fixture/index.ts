@@ -4075,8 +4075,8 @@ export function createFixtureRecordService(
       ...(bundle.metadata.fields.some((field) => field.apiName === "Owner")
         ? { Owner: normalized.Owner ?? ctx.userId }
         : {}),
-      Created_By: recordAuthor,
-      Modified_By: recordAuthor,
+      Created_By: options?.sourceActors?.createdBy ?? recordAuthor,
+      Modified_By: options?.sourceActors?.modifiedBy ?? recordAuthor,
     });
     const sourceTimes = options?.sourceTimes;
     if (sourceTimes?.createdTime && "Created_Time" in fields)
@@ -4084,7 +4084,14 @@ export function createFixtureRecordService(
     if (sourceTimes?.modifiedTime && "Modified_Time" in fields)
       fields.Modified_Time = sourceTimes.modifiedTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
-    assignAddedAutoNumbers(moduleState, bundle.added, fields, new Date(stamp), orgTimeZone);
+    assignAddedAutoNumbers(
+      moduleState,
+      bundle.added,
+      fields,
+      new Date(stamp),
+      orgTimeZone,
+      options?.sourceAutoNumbers?.values,
+    );
     settleCurrency(bundle, fields, undefined);
     settleChoices(module, fields, undefined, normalized);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
@@ -6245,6 +6252,16 @@ export function createFixtureRecordService(
       await loadBooking(module, normalized);
       const members = await membersFor(createOpts);
       const writer = await accessFor();
+      if (createOpts?.sourceActors || createOpts?.sourceAutoNumbers)
+        writer?.assertWrite(module, {
+          ...createOpts.sourceAutoNumbers?.values,
+          ...(createOpts.sourceActors?.createdBy
+            ? { Created_By: createOpts.sourceActors.createdBy }
+            : {}),
+          ...(createOpts.sourceActors?.modifiedBy
+            ? { Modified_By: createOpts.sourceActors.modifiedBy }
+            : {}),
+        });
       if (createOpts?.optOutMode)
         writer?.assertWrite(module, { Unsubscribed_Mode: createOpts.optOutMode });
       assertTeamWrite(writer, module, "create", normalized);
@@ -6292,6 +6309,10 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
+      const sourceAutoNumbers = createOpts?.sourceAutoNumbers;
+      if (sourceAutoNumbers)
+        for (const [name, value] of Object.entries(sourceAutoNumbers.values))
+          if (created.fields[name] !== value) sourceAutoNumbers.onDuplicate(name);
       if (createOpts?.importIdOnly) return { id: created.id, fields: {} };
       const shown = () => shownRecord(module, withLock(module, created));
       if (replayed) return writer ? writer.project(module, shown()) : shown();
@@ -6391,6 +6412,8 @@ export function createFixtureRecordService(
       }
       if (options?.optOutMode)
         writer?.assertWrite(module, { Unsubscribed_Mode: options.optOutMode }, current);
+      if (options?.sourceActors?.modifiedBy)
+        writer?.assertWrite(module, { Modified_By: options.sourceActors.modifiedBy }, current);
       await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update", Object.keys(normalized));
@@ -6440,7 +6463,7 @@ export function createFixtureRecordService(
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
             ...settled,
-            Modified_By: ctx.userId,
+            Modified_By: options?.sourceActors?.modifiedBy ?? ctx.userId,
             Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
           };
           settleCurrency(bundle, fields, record.fields);

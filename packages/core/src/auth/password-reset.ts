@@ -40,14 +40,14 @@ export function passwordResetLink(appUrl: string, token: string): string {
 
 const TEXTS = {
   en: {
-    subject: "Reset your MepCity CRM password",
-    lead: "A new password was requested for your MepCity CRM account.",
+    subject: "Reset your Arslanlı CRM password",
+    lead: "A new password was requested for your Arslanlı CRM account.",
     action:
       "Open the link below to choose one. It works once and expires after 1 hour. If you did not ask for this, ignore this message; your password stays the same.",
   },
   tr: {
-    subject: "MepCity CRM parolanızı sıfırlayın",
-    lead: "MepCity CRM hesabınız için yeni parola istendi.",
+    subject: "Arslanlı CRM parolanızı sıfırlayın",
+    lead: "Arslanlı CRM hesabınız için yeni parola istendi.",
     action:
       "Yeni parolanızı seçmek için aşağıdaki bağlantıyı açın. Bağlantı bir kez kullanılabilir ve 1 saat sonra geçersiz olur. Bu isteği siz yapmadıysanız bu iletiyi yok sayın; parolanız değişmez.",
   },

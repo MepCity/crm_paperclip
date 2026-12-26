@@ -111,13 +111,21 @@ const managed = new Set([
 export const writable = (field: FieldDefinition) =>
   !field.readOnly &&
   !managed.has(field.apiName) &&
+  field.dataType !== "autonumber" &&
   field.dataType !== "subform" &&
   !isFileField(field) &&
   (field.views.create || field.views.edit);
 const TIME_FIELDS = new Set(["Created_Time", "Modified_Time"]);
-/** Writable fields plus the two system timestamps, which an import may carry over. */
+const ACTOR_FIELDS = new Set(["Created_By", "Modified_By"]);
+const isAddedAutoNumber = (field: FieldDefinition) =>
+  field.dataType === "autonumber" && field.autoNumber !== undefined;
+/** Writable fields plus the system values that a file can carry over. */
 export const importable = (field: FieldDefinition) =>
-  writable(field) || (TIME_FIELDS.has(field.apiName) && field.dataType === "datetime");
+  writable(field) ||
+  (TIME_FIELDS.has(field.apiName) && field.dataType === "datetime") ||
+  (!isClosed(field) &&
+    ((ACTOR_FIELDS.has(field.apiName) && field.dataType === "ownerlookup") ||
+      isAddedAutoNumber(field)));
 /** The form of a call has no owner to choose, but a file says whose call it was. */
 const isCallOwner = (module: TransferModule, field: FieldDefinition) =>
   module === "Calls" && field.apiName === "Owner" && !field.readOnly;
@@ -552,6 +560,18 @@ function numberCell(field: FieldDefinition, text: string, format: FormatOptions)
   return parsed.value;
 }
 
+function actorId(field: string, raw: string, actors: readonly Actor[]): string {
+  const byId = actors.filter((actor) => actor.id === raw);
+  const key = normalizeKey(raw);
+  const candidates = byId.length
+    ? byId
+    : actors.filter((actor) => normalizeKey(actor.name) === key);
+  const [actor] = candidates;
+  if (!actor || candidates.length !== 1)
+    throw new RowError(candidates.length ? "multiple_matches" : "not_found", field);
+  return actor.id;
+}
+
 async function convert(
   field: FieldDefinition,
   raw: string,
@@ -610,16 +630,7 @@ async function convert(
         );
     return ids;
   }
-  if (field.dataType === "ownerlookup") {
-    const byId = actors.filter((actor) => actor.id === raw);
-    const key = normalizeKey(raw);
-    const candidates = byId.length
-      ? byId
-      : actors.filter((actor) => normalizeKey(actor.name) === key);
-    if (candidates.length !== 1)
-      throw new RowError(candidates.length ? "multiple_matches" : "not_found", field.apiName);
-    return candidates[0]?.id ?? null;
-  }
+  if (field.dataType === "ownerlookup") return actorId(field.apiName, raw, actors);
   if (isMultiLookup(field)) {
     const refs: FieldValue[] = [];
     // All or none: a list without the record nobody found would look complete.
@@ -1101,10 +1112,21 @@ export async function startImport(
   plans: readonly DependentPlan[] = [],
 ): Promise<ImportRun> {
   const actors = await deps.listActors(ctx);
+  const auditNames = settings.mapping.some(({ field }) => field && ACTOR_FIELDS.has(field))
+    ? await deps.userNames?.(ctx)
+    : undefined;
+  const auditActors = auditNames
+    ? [...new Map([...auditNames, ...actors.map(({ id, name }) => [id, name] as const)])].map(
+        ([id, name]) => ({ id, name }),
+      )
+    : actors;
   const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const calendar = await deps.thresholdCalendar?.(ctx);
   const numberFormat = (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS;
   const byName = new Map(metadata.fields.map((field) => [field.apiName, field]));
+  const autoNumberFields = new Set(
+    metadata.fields.filter(isAddedAutoNumber).map(({ apiName }) => apiName),
+  );
   const matchColumn = settings.mapping.find(({ field }) => field === matchField);
   const productList = documentItemsField(upload.module);
   const hasProductFile = plans.some(({ field }) => field.apiName === productList);
@@ -1138,7 +1160,8 @@ export async function startImport(
   const textsOf = (row: readonly string[]) => {
     const raw: Record<string, string> = Object.create(null);
     for (const { field, column, replaceEmptyWith } of settings.mapping)
-      if (field !== null) raw[field] = row[column] || replaceEmptyWith || "";
+      if (field !== null)
+        raw[field] = row[column] || (autoNumberFields.has(field) ? "" : replaceEmptyWith || "");
     for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
     // A lead an activity is about is its person here; the source names it as the related record.
     if (
@@ -1241,7 +1264,9 @@ export async function startImport(
         () => Promise<{ resolved: FieldValue } | { failure: RowError }>
       >();
       let optOutMode: RecordWriteOptions["optOutMode"];
-      const sourceTimes: { createdTime?: string; modifiedTime?: string } = {};
+      const sourceTimes: NonNullable<RecordWriteOptions["sourceTimes"]> = {};
+      const sourceActors: NonNullable<RecordWriteOptions["sourceActors"]> = {};
+      const sourceAutoNumbers: Record<string, string> = Object.create(null);
       // An all-day event is stored on its day, whatever zone the file was written in.
       const allDay =
         upload.module === "Events" &&
@@ -1261,6 +1286,24 @@ export async function startImport(
           if (!instant) warnings.push({ field: field.apiName, code: "value_cleared" });
           else if (field.apiName === "Created_Time") sourceTimes.createdTime = instant;
           else sourceTimes.modifiedTime = instant;
+          continue;
+        }
+        if (ACTOR_FIELDS.has(field.apiName)) {
+          const text = value.trim();
+          if (!text || (target && field.apiName === "Created_By")) continue;
+          try {
+            const actor = actorId(field.apiName, text, auditActors);
+            if (field.apiName === "Created_By") sourceActors.createdBy = actor;
+            else sourceActors.modifiedBy = actor;
+          } catch (error) {
+            if (!(error instanceof RowError)) throw error;
+            warnings.push({ field: field.apiName, code: "actor_defaulted" });
+          }
+          continue;
+        }
+        if (autoNumberFields.has(field.apiName)) {
+          const number = value.trim().slice(0, field.maxLength);
+          if (!target && number) sourceAutoNumbers[field.apiName] = number;
           continue;
         }
         if (!field.views[target ? "edit" : "create"]) {
@@ -1418,6 +1461,15 @@ export async function startImport(
           ? {}
           : { expectedRevision: settings.expectedRevision }),
         ...(sourceTimes.createdTime || sourceTimes.modifiedTime ? { sourceTimes } : {}),
+        ...(sourceActors.createdBy || sourceActors.modifiedBy ? { sourceActors } : {}),
+        ...(Object.keys(sourceAutoNumbers).length
+          ? {
+              sourceAutoNumbers: {
+                values: sourceAutoNumbers,
+                onDuplicate: (field) => warnings.push({ field, code: "auto_number_replaced" }),
+              },
+            }
+          : {}),
         ...(dependent?.importLineTaxRows.length
           ? { importLineTaxRows: dependent.importLineTaxRows }
           : {}),

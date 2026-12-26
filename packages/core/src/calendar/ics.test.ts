@@ -22,7 +22,7 @@ describe("buildInvitation", () => {
       [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//MepCity//CRM//EN",
+        "PRODID:-//Arslanlı//CRM//EN",
         "METHOD:REQUEST",
         "BEGIN:VEVENT",
         "UID:evt-1@example.com",
@@ -52,7 +52,7 @@ describe("buildInvitation", () => {
       [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//MepCity//CRM//EN",
+        "PRODID:-//Arslanlı//CRM//EN",
         "METHOD:REQUEST",
         "BEGIN:VEVENT",
         "UID:evt-1@example.com",

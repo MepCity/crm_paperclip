@@ -219,5 +219,5 @@ test.each([
       <ImportPageTitle module="Accounts" />
     </PageTitleContext.Provider>,
   );
-  expect(document.title).toBe(`${expected} | MepCity CRM`);
+  expect(document.title).toBe(`${expected} | Arslanlı CRM`);
 });

@@ -168,8 +168,8 @@ describe("codes of authenticator apps", () => {
     const made = new Set(Array.from({ length: 50 }, createTotpSecret));
     expect(made.size).toBe(50);
     for (const one of made) expect(one).toMatch(/^[A-Z2-7]{32}$/);
-    expect(totpUri(secret, "a b@example.test", "MepCity CRM")).toBe(
-      `otpauth://totp/MepCity%20CRM:a%20b%40example.test?secret=${secret}&issuer=MepCity%20CRM&algorithm=SHA1&digits=6&period=30`,
+    expect(totpUri(secret, "a b@example.test", "Arslanlı CRM")).toBe(
+      `otpauth://totp/Arslanl%C4%B1%20CRM:a%20b%40example.test?secret=${secret}&issuer=Arslanl%C4%B1%20CRM&algorithm=SHA1&digits=6&period=30`,
     );
   });
 });

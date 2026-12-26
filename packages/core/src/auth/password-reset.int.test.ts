@@ -80,7 +80,7 @@ describe("password reset", () => {
       .set({ uiLanguage: "tr" })
       .where(eq(schema.users.id, user.id));
     await requestToken(user.email);
-    expect(sent[0]?.subject).toBe("MepCity CRM parolanızı sıfırlayın");
+    expect(sent[0]?.subject).toBe("Arslanlı CRM parolanızı sıfırlayın");
   });
 
   it("changes the password once, signs every session out and voids the other links", async () => {

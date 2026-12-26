@@ -778,6 +778,8 @@
       "value_cleared": "Değer alana uymadığı için boş bırakıldı",
       "threshold_exceeded": "Kişi atama eşiğine ulaşmış",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
+      "actor_defaulted": "Kullanıcı belirlenemedi. Alan, içe aktaran kullanıcıyla dolduruldu.",
+      "auto_number_replaced": "Numara zaten kullanımda. Yeni bir numara atandı.",
       "export_too_large": "Dışa aktarılacak kayıt çok fazla. Bir görünümde en çok 200.000, seçimde en çok 500 kayıt olabilir.",
       "field_not_allowed": "Seçilen alanlardan biri veya birkaçı dışa aktarma için kullanılamıyor.",
       "export_generic": "Dışa aktarma tamamlanamadı. Yeniden deneyin."
@@ -800,6 +802,8 @@
       "value_cleared": "Değer bu alana uymadığı için alan boş bırakıldı.",
       "threshold_exceeded": "Kişi bu modülde atama eşiğine ulaşmış. Kayıt yine de ona atandı.",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
+      "actor_defaulted": "Kullanıcı belirlenemedi. Alan, içe aktaran kullanıcıyla dolduruldu.",
+      "auto_number_replaced": "Numara zaten kullanımda. Yeni bir numara atandı.",
       "unknown": "Satır işlenemedi.",
       "interrupted": "Bu işlem sürerken sunucu durdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",
       "stopped": "Beklenmeyen bir hata işlemi durdurdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",

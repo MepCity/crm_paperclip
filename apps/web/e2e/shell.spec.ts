@@ -38,14 +38,14 @@ test("Home, settings, user identity and sign out work inside the shell", async (
     "aria-current",
     "page",
   );
-  await expect(page).toHaveTitle("Home | MepCity CRM");
+  await expect(page).toHaveTitle("Home | Arslanlı CRM");
   await expectNoA11yViolations(page);
 
   const slug = new URL(page.url()).pathname.split("/")[2] ?? "";
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page).toHaveURL(`/crm/${slug}/settings`);
   await expect(page.getByRole("banner").getByRole("heading", { name: "Settings" })).toBeVisible();
-  await expect(page).toHaveTitle("Settings | MepCity CRM");
+  await expect(page).toHaveTitle("Settings | Arslanlı CRM");
   // Navigation rail is hidden on Setup screen
   await expect(page.locator("#navigation-rail")).toBeHidden();
   await expect(page.getByRole("banner").getByRole("link", { name: "Back to CRM" })).toBeVisible();
@@ -115,7 +115,7 @@ test("an app opens a workspace of its own once an administrator installs it", as
   ignoreFailedResponses(pageErrors, [404]);
   await expect(menu.getByRole("link", { name: "Leads" })).toBeVisible();
   await expect(menu.getByRole("link", { name: /Partner/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "App menu: MepCity CRM" }).click();
+  await page.getByRole("button", { name: "App menu: Arslanlı CRM" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "ABM",
     "VoC",

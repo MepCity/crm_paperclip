@@ -73,7 +73,7 @@ export function meetingsToIcs(meetings: readonly RecordData[], now: Date, host: 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//MepCity CRM//Calendar//EN",
+    "PRODID:-//Arslanlı CRM//Calendar//EN",
     "CALSCALE:GREGORIAN",
   ];
   for (const meeting of meetings) {

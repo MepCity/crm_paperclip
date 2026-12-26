@@ -5,7 +5,7 @@ import { addTestFields, everyField, fieldBase } from "../customization/test-fiel
 import { ForbiddenError } from "../errors";
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import type { RecordService } from "../records/contract";
-import { createFixtureRecordService } from "../records/fixture";
+import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
 import { parseCsv, serializeCsv } from "./csv";
@@ -357,8 +357,7 @@ describe("transfer preflight and isolation", () => {
       null,
       "id",
     ]);
-    // Created By is system managed; the two timestamps can be carried over by an import.
-    expect(preview.fields.some((field) => field.apiName === "Created_By")).toBe(false);
+    expect(preview.fields.some((field) => field.apiName === "Locked__s")).toBe(false);
     expect(preview.fields.some((field) => field.apiName === "Created_Time")).toBe(true);
     expect(preview.matchFields.map((field) => field.field)).toEqual(["id", "Email"]);
   });
@@ -373,7 +372,7 @@ describe("transfer preflight and isolation", () => {
       },
     ],
     ["mapping_missing_required", { mapping: [{ column: 0, field: "Email" }] }],
-    ["mapping_system_field", { mapping: [{ column: 0, field: "Created_By" }] }],
+    ["mapping_system_field", { mapping: [{ column: 0, field: "Locked__s" }] }],
     ["mapping_system_field", { defaults: [{ field: "Modified_By", value: "Example" }] }],
     ["match_field_required", { mode: "update", mapping: [{ column: 0, field: "Last_Name" }] }],
     ["invalid_match_field", { matchField: "Description" }],
@@ -1197,6 +1196,226 @@ describe("real-data import and export behaviour", () => {
   });
 });
 
+describe("source record actors", () => {
+  it.each(["Contacts", "Notes", "Tasks", "Events", "Calls"] as const)(
+    "offers and automatically maps both actor labels for %s",
+    async (module) => {
+      const s = setup();
+      const preview = await s.preview(module, ["Created By", "Modified By"], [["A", "B"]]);
+      expect(preview.suggestedMapping).toEqual([
+        { column: 0, field: "Created_By" },
+        { column: 1, field: "Modified_By" },
+      ]);
+    },
+  );
+
+  it("keeps source actors by name and ID and uses the importer for both histories and undo", async () => {
+    const s = setup({
+      listActors: async (ctx) => [
+        { id: ctx.userId, name: "Importer" },
+        { id: "current-member", name: "Current Member" },
+      ],
+      userNames: async () => new Map([["former-member", "Former Member"]]),
+    });
+    const job = await s.run("Contacts", [
+      {
+        Last_Name: "Imported",
+        Email: "imported@example.test",
+        Created_By: "former member",
+        Modified_By: "current-member",
+        Modified_Time: "2030-01-01T00:00:00Z",
+      },
+    ]);
+    expect(job.createdBy.id).toBe(s.ctx.userId);
+    expect(job.rows).toEqual([]);
+    const saved = await contactByEmail(s.records, "imported@example.test");
+    expect(saved).toMatchObject({ Created_By: "former-member", Modified_By: "current-member" });
+    const history = createFixtureRecordHistoryService(s.ctx);
+    const page = await history.list("Contacts", String(saved.id), { perPage: 25 });
+    expect(page.events).toContainEqual(
+      expect.objectContaining({
+        kind: "record_created",
+        actor: expect.objectContaining({ id: s.ctx.userId }),
+      }),
+    );
+
+    const update = await s.run(
+      "Contacts",
+      [
+        {
+          Email: "imported@example.test",
+          Last_Name: "Updated",
+          Created_By: "Unknown",
+          Modified_By: "Former Member",
+        },
+      ],
+      { mode: "update" },
+    );
+    expect(update.rows).toEqual([]);
+    expect(update.counts.updated).toBe(1);
+    expect(await contactByEmail(s.records, "imported@example.test")).toMatchObject({
+      Created_By: "former-member",
+      Modified_By: "former-member",
+    });
+    expect((await s.service.undoImport(s.ctx, job.id)).status).toBe("undone");
+    expect(await contactByEmail(s.records, "imported@example.test")).toEqual({});
+  });
+
+  it("warns about unknown and ambiguous users and falls back to the importer", async () => {
+    const s = setup({
+      listActors: async (ctx) => [
+        { id: ctx.userId, name: "Importer" },
+        { id: "member-a", name: "Same Name" },
+      ],
+      userNames: async () => new Map([["member-b", "Same Name"]]),
+    });
+    const job = await s.run("Contacts", [
+      {
+        Last_Name: "Imported",
+        Email: "warn@example.test",
+        Created_By: "Unknown",
+        Modified_By: "Same Name",
+      },
+    ]);
+    expect(job.counts).toMatchObject({ created: 1, errors: 0, warnings: 2 });
+    expect(job.rows).toEqual([
+      { row: 2, outcome: "warning", code: "actor_defaulted", field: "Created_By" },
+      { row: 2, outcome: "warning", code: "actor_defaulted", field: "Modified_By" },
+    ]);
+    expect(await contactByEmail(s.records, "warn@example.test")).toMatchObject({
+      Created_By: s.ctx.userId,
+      Modified_By: s.ctx.userId,
+    });
+  });
+
+  it("stores source actors on notes and activities", async () => {
+    const member = { id: "former-member", name: "Former Member" };
+    const s = setup({ userNames: async () => new Map([[member.id, member.name]]) });
+    const lead = await s.records.create("Leads", { Last_Name: "Parent", Company: "Example" });
+    const actors = { Created_By: member.id, Modified_By: member.name };
+    const note = await s.run("Notes", [
+      { Note_Content: "Imported note", Parent_Id: lead.id, $se_module: "Leads", ...actors },
+    ]);
+    const task = await s.run("Tasks", [{ Subject: "Imported task", ...actors }]);
+    expect(note.counts.created).toBe(1);
+    expect(task.counts.created).toBe(1);
+    for (const [module, fields] of [
+      ["Notes", { Note_Content: "Imported note" }],
+      ["Tasks", { Subject: "Imported task" }],
+    ] as const) {
+      const view = (await s.records.listViews(module)).find((item) => item.isDefault);
+      const { records } = await s.records.list(module, {
+        viewId: view?.id ?? "",
+        page: 1,
+        perPage: 100,
+      });
+      expect(records).toContainEqual(
+        expect.objectContaining({
+          fields: expect.objectContaining({
+            ...fields,
+            Created_By: member.id,
+            Modified_By: member.id,
+          }),
+        }),
+      );
+    }
+  });
+});
+
+describe("importing custom auto numbers", () => {
+  const numberField = {
+    ...fieldBase,
+    apiName: "Customer_Code",
+    label: "Customer Code",
+    dataType: "autonumber" as const,
+    readOnly: true,
+    maxLength: 8,
+    autoNumber: { prefix: "C-", start: 7, suffix: "/X" },
+  };
+
+  it("preserves text, advances the sequence, and replaces duplicates with the next number", async () => {
+    const s = setup();
+    await addTestFields(s.ctx, "Accounts", [numberField]);
+    const existing = await s.records.create("Accounts", { Account_Name: "Existing code" });
+    const binned = await s.records.create("Accounts", { Account_Name: "Deleted code" });
+    await s.records.delete("Accounts", [binned.id]);
+    expect(existing.fields.Customer_Code).toBe("C-7/X");
+    const preview = await s.preview(
+      "Accounts",
+      ["Account Name", "Customer Code"],
+      [["Imported", "C-100/X"]],
+    );
+    expect(preview.suggestedMapping.map(({ field }) => field)).toEqual([
+      "Account_Name",
+      "Customer_Code",
+    ]);
+    const job = await s.run("Accounts", [
+      { Account_Name: "Import high", Customer_Code: " C-100/X " },
+      { Account_Name: "Import low", Customer_Code: "C-2/X" },
+      { Account_Name: "Import text", Customer_Code: " legacy-code " },
+      { Account_Name: "Import empty", Customer_Code: "" },
+      { Account_Name: "Import existing", Customer_Code: "C-7/X" },
+      { Account_Name: "Import binned", Customer_Code: "C-8/X" },
+      { Account_Name: "Import repeated", Customer_Code: "C-100/X" },
+    ]);
+    expect(job.counts).toMatchObject({ created: 7, errors: 0, warnings: 3 });
+    expect(job.rows).toEqual(
+      [6, 7, 8].map((row) => ({
+        row,
+        outcome: "warning",
+        code: "auto_number_replaced",
+        field: "Customer_Code",
+      })),
+    );
+    const query = { viewId: "all-accounts", page: 1, perPage: 100 } as const;
+    const numbers = async () =>
+      Object.fromEntries(
+        (await s.records.list("Accounts", query)).records
+          .filter(({ fields }) => String(fields.Account_Name).startsWith("Import "))
+          .map(({ fields }) => [String(fields.Account_Name), fields.Customer_Code]),
+      );
+    expect(await numbers()).toEqual({
+      "Import high": "C-100/X",
+      "Import low": "C-2/X",
+      "Import text": "legacy-c",
+      "Import empty": "C-101/X",
+      "Import existing": "C-102/X",
+      "Import binned": "C-103/X",
+      "Import repeated": "C-104/X",
+    });
+    expect((await s.service.undoImport(s.ctx, job.id)).status).toBe("undone");
+    expect(await numbers()).toEqual({});
+    const next = await s.records.create("Accounts", { Account_Name: "Next code" });
+    expect(next.fields.Customer_Code).toBe("C-105/X");
+  });
+
+  it("ignores the column on update without advancing the counter", async () => {
+    const s = setup();
+    await addTestFields(s.ctx, "Accounts", [numberField]);
+    const { id } = await s.records.create("Accounts", { Account_Name: "Existing" });
+    const job = await s.run(
+      "Accounts",
+      [{ Account_Name: "Existing", Customer_Code: "C-900/X", Description: "Updated" }],
+      { mode: "update" },
+    );
+    expect(job.counts).toMatchObject({ updated: 1, errors: 0 });
+    expect(job.rows).toEqual([]);
+    expect((await s.records.get("Accounts", id)).fields).toMatchObject({
+      Customer_Code: "C-7/X",
+      Description: "Updated",
+    });
+    const error = { code: "validation", fieldErrors: { Customer_Code: expect.any(Array) } };
+    await expect(
+      s.records.update("Accounts", id, { Customer_Code: "C-900/X" }),
+    ).rejects.toMatchObject(error);
+    await expect(
+      s.records.create("Accounts", { Account_Name: "Manual", Customer_Code: "C-900/X" }),
+    ).rejects.toMatchObject(error);
+    const next = await s.records.create("Accounts", { Account_Name: "Next code" });
+    expect(next.fields.Customer_Code).toBe("C-8/X");
+  });
+});
+
 describe("second round of real-data import behaviour", () => {
   it("keeps the source Created Time and Modified Time and rejects other formats with a warning", async () => {
     const s = setup();
@@ -1826,7 +2045,9 @@ describe("organization numbers and zone", () => {
       })),
       defaults: [{ field: "Note", value: "N-2" }],
     });
-    expect(imported.rows).toEqual([]);
+    expect(imported.rows).toEqual([
+      { row: 2, outcome: "warning", code: "auto_number_replaced", field: "Number" },
+    ]);
     expect(imported.counts.created).toBe(1);
     const copy = (
       await s.records.list("Leads", {

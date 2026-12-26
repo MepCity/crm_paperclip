@@ -3,6 +3,7 @@ import { type AutoNumberFormat, autoNumberReader, autoNumberText } from "../auto
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
+import { indexedRows } from "./versioned-map";
 
 /** Interim export fallback: independent, unprefixed decimal sequences per module. */
 export function seedAutoNumbers(store: FixtureModuleStore, field: string): void {
@@ -32,13 +33,33 @@ export function assignAddedAutoNumbers(
   fields: Record<string, FieldValue>,
   now: Date,
   timeZone: string,
+  source?: Readonly<Record<string, string>>,
 ): void {
   for (const { apiName, autoNumber } of added) {
     if (!autoNumber) continue;
     const next = store.addedAutoNumbers?.[apiName] ?? BigInt(autoNumber.start);
-    fields[apiName] = autoNumberText(autoNumber, next, now, timeZone);
-    store.addedAutoNumbers = { ...store.addedAutoNumbers, [apiName]: next + 1n };
+    const imported = source?.[apiName];
+    let following = next;
+    if (imported && !hasAutoNumber(store, apiName, imported)) {
+      fields[apiName] = imported;
+      const used = autoNumberReader(autoNumber)(imported);
+      if (used !== undefined && used >= next) following = used + 1n;
+    } else {
+      fields[apiName] = autoNumberText(autoNumber, next, now, timeZone);
+      following = next + 1n;
+    }
+    store.addedAutoNumbers = { ...store.addedAutoNumbers, [apiName]: following };
   }
+}
+
+function hasAutoNumber(store: FixtureModuleStore, field: string, text: string): boolean {
+  const keysOf = ({ fields }: RecordData) => {
+    const value = fields[field];
+    return typeof value === "string" ? [value] : [];
+  };
+  return [store.records, store.deletedRecords].some(
+    (rows) => rows && indexedRows(rows, `auto-number:${field}`, keysOf, text).length > 0,
+  );
 }
 
 const sameText = (a: AutoNumberFormat, b: AutoNumberFormat) =>

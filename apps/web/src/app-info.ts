@@ -1,1 +1,1 @@
-export const APP_NAME = "MepCity CRM";
+export const APP_NAME = "Arslanlı CRM";

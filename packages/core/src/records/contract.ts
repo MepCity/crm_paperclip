@@ -611,6 +611,13 @@ export interface RecordWriteOptions {
    * `createdTime` applies to create, `modifiedTime` to create and update.
    */
   sourceTimes?: { createdTime?: string; modifiedTime?: string };
+  /** Source audit actors resolved by an import. The history entry still uses the writer. */
+  sourceActors?: { createdBy?: string; modifiedBy?: string };
+  /** Create only: numbers mapped by an import, with a receipt for each replaced duplicate. */
+  sourceAutoNumbers?: {
+    values: Readonly<Record<string, string>>;
+    onDuplicate(field: string): void;
+  };
   /** Allows imported quotes or invoices to be stored without line items (ADR 0016 §9). */
   allowEmptyLines?: boolean;
   /** Imported line positions whose explicitly mapped tax selections use today's rates. */
