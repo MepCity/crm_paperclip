@@ -46,6 +46,11 @@ async function managed<T>(
   }
 }
 
+/** The service asks for the one that goes with the kind of the design. */
+const EITHER_DESIGNER = {
+  anyOf: [{ admin: "moduleCustomization" }, { admin: "customizeHome" }],
+} as const;
+
 const note = (
   ctx: OrgContext,
   action: AuditAction,
@@ -58,6 +63,7 @@ export async function createCanvas(
   input: { place: CanvasPlace; name: string; definition: EditorDefinition; from?: string },
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     const id = await getCanvas().create(ctx, input);
     const design = await getCanvas().get(ctx, id);
     await note(ctx, "created", design);
@@ -72,6 +78,7 @@ export async function saveCanvas(
   input: { name?: string; definition: EditorDefinition },
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     const design = await getCanvas().save(ctx, id, revision, input);
     await note(ctx, "updated", design);
     return saved(design);
@@ -85,6 +92,7 @@ export async function renameCanvas(
   name: string,
 ): Promise<CanvasResult<null>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     await note(ctx, "updated", await getCanvas().rename(ctx, id, revision, name));
     return null;
   });
@@ -96,6 +104,7 @@ export async function copyCanvas(
   name: string,
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     const design = await getCanvas().get(ctx, await getCanvas().copy(ctx, id, name));
     await note(ctx, "cloned", design);
     return saved(design);
@@ -109,6 +118,7 @@ export async function setCanvasEnabled(
   revision?: number,
 ): Promise<CanvasResult<null>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     const design = await getCanvas().setEnabled(ctx, id, enabled, revision);
     await note(ctx, enabled ? "activated" : "deactivated", design);
     return null;
@@ -121,6 +131,7 @@ export async function deleteCanvas(
   revision?: number,
 ): Promise<CanvasResult<null>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     await note(ctx, "deleted", await getCanvas().remove(ctx, id, revision));
     return null;
   });
@@ -131,6 +142,7 @@ export async function loadCanvas(
   id: string,
 ): Promise<CanvasResult<CanvasForEditor>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     return getCanvas().get(ctx, id);
   });
 }
@@ -140,6 +152,7 @@ export async function loadCanvasVersions(
   id: string,
 ): Promise<CanvasResult<CanvasVersion[]>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     return getCanvas().versions(ctx, id);
   });
 }
@@ -150,6 +163,7 @@ export async function loadCanvasVersion(
   revision: number,
 ): Promise<CanvasResult<EditorDefinition>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     return getCanvas().version(ctx, id, revision);
   });
 }
@@ -161,6 +175,7 @@ export async function restoreCanvasVersion(
   old: number,
 ): Promise<CanvasResult<SavedCanvas>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     const design = await getCanvas().restore(ctx, id, revision, old);
     await note(ctx, "restored", design);
     return saved(design);
@@ -174,6 +189,7 @@ export async function fitCanvas(
   definition: unknown,
 ): Promise<CanvasResult<{ definition: EditorDefinition; dropped: number }>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, EITHER_DESIGNER);
     return getCanvas().fit(ctx, place, definition);
   });
 }
@@ -206,7 +222,10 @@ export async function assignCanvas(
 }
 
 export async function loadTemplateViews(orgSlug: string, id: string) {
-  return managed(orgSlug, (ctx) => getCanvas().templateViews(ctx, id));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    return getCanvas().templateViews(ctx, id);
+  });
 }
 
 export async function associateCanvasTemplate(
@@ -215,7 +234,12 @@ export async function associateCanvasTemplate(
   revision: number,
   views: readonly Pick<TemplateViewSummary, "module" | "layoutId">[],
 ) {
-  return managed(orgSlug, (ctx) => getCanvas().associateTemplate(ctx, id, revision, views));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    const changed = await getCanvas().associateTemplate(ctx, id, revision, views);
+    await note(ctx, "updated", await getCanvas().get(ctx, id));
+    return changed;
+  });
 }
 
 export async function saveCanvasTemplateView(
@@ -225,11 +249,21 @@ export async function saveCanvasTemplateView(
   view: string,
   draft: unknown,
 ) {
-  return managed(orgSlug, (ctx) => getCanvas().saveTemplateView(ctx, id, revision, view, draft));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    const changed = await getCanvas().saveTemplateView(ctx, id, revision, view, draft);
+    await note(ctx, "updated", await getCanvas().get(ctx, id));
+    return changed;
+  });
 }
 
 export async function publishCanvasTemplate(orgSlug: string, id: string, revision: number) {
-  return managed(orgSlug, (ctx) => getCanvas().publishTemplate(ctx, id, revision));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    const changed = await getCanvas().publishTemplate(ctx, id, revision);
+    await note(ctx, "updated", await getCanvas().get(ctx, id));
+    return changed;
+  });
 }
 
 export async function unsyncCanvasTemplate(
@@ -240,13 +274,19 @@ export async function unsyncCanvasTemplate(
   name: string,
   disable = false,
 ) {
-  return managed(orgSlug, (ctx) =>
-    getCanvas().unsyncTemplateView(ctx, id, revision, view, name, disable),
-  );
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    const changed = await getCanvas().unsyncTemplateView(ctx, id, revision, view, name, disable);
+    await note(ctx, "updated", await getCanvas().get(ctx, id));
+    return changed;
+  });
 }
 
 export async function loadCanvasHomeSharing(orgSlug: string, id: string) {
-  return managed(orgSlug, (ctx) => getCanvas().homeSharing(ctx, id));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "customizeHome" });
+    return getCanvas().homeSharing(ctx, id);
+  });
 }
 
 export async function shareCanvasHome(
@@ -255,7 +295,10 @@ export async function shareCanvasHome(
   revision: number,
   input: unknown,
 ) {
-  return managed(orgSlug, async (ctx) =>
-    saved(await getCanvas().shareHome(ctx, id, revision, input)),
-  );
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "customizeHome" });
+    const design = await getCanvas().shareHome(ctx, id, revision, input);
+    await note(ctx, "updated", design);
+    return saved(design);
+  });
 }

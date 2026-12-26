@@ -186,7 +186,8 @@ export function accepts(
       (type !== "field" && type !== "sealed" && LIST_PARTS.includes(type))
     );
   if (isFormCanvas(place.kind))
-    return !["button", "related", "block", "grid"].includes(type) && DETAIL_PARTS.includes(type);
+    // The panel offers no grid here; the ready-made design stands in one.
+    return !["button", "related", "block"].includes(type) && DETAIL_PARTS.includes(type);
   if (place.listStyle === "table")
     return parent === null
       ? type === "column" || type === "sealed"

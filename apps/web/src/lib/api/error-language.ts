@@ -44,7 +44,8 @@ export function localizedFieldErrors(error: ValidationError, language: UiLanguag
         : t("serverErrors.field.invalid");
     });
   }
-  return result;
+  // An object without a prototype cannot be the answer of a server action.
+  return { ...result };
 }
 
 function codeKey(code: ErrorCode, language: UiLanguage): MessageKey {

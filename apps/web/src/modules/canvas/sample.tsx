@@ -65,6 +65,10 @@ export function useSampleParts(
   const language = useUiLanguage();
   const format = useFormat();
   const ownerNames = useUserNames();
+  const people = useMemo(
+    () => Object.entries(ownerNames).map(([id, name]) => ({ id, name, email: "" })),
+    [ownerNames],
+  );
   return useMemo(() => {
     const shown: readonly (RecordData | null)[] = records.length ? records : [null];
     const fields = new Map(facts.fields.map((field) => [field.apiName, field]));
@@ -113,7 +117,13 @@ export function useSampleParts(
                       disabled
                     />
                   ) : (
-                    <FieldInput field={field} value={value} onChange={() => {}} hideLabel />
+                    <FieldInput
+                      field={field}
+                      value={value}
+                      users={people}
+                      onChange={() => {}}
+                      hideLabel
+                    />
                   )}
                 </div>
               ) : empty && field.dataType !== "boolean" ? (
@@ -175,7 +185,7 @@ export function useSampleParts(
       };
       return { id: record?.id ?? `sample-${index}`, label: name, parts, state: PLAIN_STATE };
     });
-  }, [facts, records, kind, t, language, format, ownerNames]);
+  }, [facts, records, kind, t, language, format, ownerNames, people]);
 }
 
 function sampleValue(

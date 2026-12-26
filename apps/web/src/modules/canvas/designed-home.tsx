@@ -9,7 +9,6 @@ import { CanvasButton } from "./render/action";
 import { fixedStore } from "./render/store";
 import { textIn } from "./render/text";
 import { CanvasSheet } from "./render/view";
-import "./render/canvas.css";
 
 export function HomeImage({ part }: { part: PartOf<"image"> }) {
   const language = useUiLanguage();

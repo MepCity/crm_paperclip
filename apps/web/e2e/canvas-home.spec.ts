@@ -21,7 +21,7 @@ test("opens a shared canvas home from the existing page menu", async ({ page }) 
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.locator("button.ce-tool[title=Close]").click();
   await page.getByRole("switch", { name: "Operations is on", exact: true }).press("Space");
   await expect(page.getByRole("switch", { name: "Operations is on", exact: true })).toBeChecked();
   await page.goto(`/crm/${org.slug}`);

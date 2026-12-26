@@ -9,7 +9,10 @@ test("creates and publishes a form template through its mapping", async ({ page 
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/settings/canvas?tab=templates`);
   await page.getByRole("button", { name: "Create Form Template", exact: true }).first().click();
-  await page.getByRole("combobox", { name: "Module Name", exact: true }).selectOption(LEADS_MODULE);
+  await page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Module Name", exact: true })
+    .selectOption(LEADS_MODULE);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Use Ready-made", exact: true }).click();
   await page
@@ -39,6 +42,6 @@ test("creates and publishes a form template through its mapping", async ({ page 
   await expect(
     page.getByRole("button", { name: "Unsync from Template", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.locator("button.ce-tool[title=Close]").click();
   await expect(page.getByRole("link", { name: "Intake template", exact: true })).toBeVisible();
 });

@@ -410,7 +410,7 @@ export function MappedTemplate({
         (field) => compatibleTemplateFields(source, field) && !taken.has(field.apiName),
       )
     : [];
-  const fieldMenu = (id: string, field: string, label: string) => (
+  const fieldMenu = (id: string, field: string, label = "") => (
     <button
       type="button"
       className="ce-pick"
@@ -426,7 +426,7 @@ export function MappedTemplate({
         }
       }}
     >
-      {label} ⋯
+      {label ? `${label} ⋯` : "⋯"}
     </button>
   );
   return (
@@ -465,7 +465,7 @@ export function MappedTemplate({
                   language={language}
                   empty={false}
                   editing
-                  extras={fieldMenu(field.id, partLabel(field, facts, t, language), label)}
+                  extras={fieldMenu(field.id, partLabel(field, facts, t, language))}
                 >
                   {mapped && (
                     <div inert style={cssOf({ ...field.valueStyle, ...field.states?.normal })}>

@@ -601,6 +601,10 @@
   text-decoration: underline;
 }
 
+.ce-mapped-name {
+  margin-inline-start: auto;
+  font-weight: 600;
+}
 .ce-template-map {
   display: grid;
   flex: 1;

@@ -1,11 +1,11 @@
 import { parseEditorDefinition } from "@crm/core/canvas/check";
-import { LIST_STYLES } from "@crm/core/canvas/model";
+import { type CanvasKind, LIST_STYLES } from "@crm/core/canvas/model";
 import type { FieldDefinition } from "@crm/core/records";
 import { describe, expect, it } from "vitest";
 import { contrastProblems } from "./editor/contrast-check";
 import { fromFile, toFile } from "./file";
 import type { ModuleFacts } from "./module-facts";
-import { READY_LISTS, READY_PAGES, readyListOf, readyPage } from "./ready-pages";
+import { READY_LISTS, READY_PAGES, readyLayout, readyListOf, readyPage } from "./ready-pages";
 
 const NAMES = ["Full_Name", "Company", "Email", "Phone", "Owner", "Lead_Status", "Annual_Revenue"];
 const facts = {
@@ -23,7 +23,7 @@ const facts = {
   actions: [{ id: "edit", label: "Edit" }],
   blocks: ["title", "status", "tags", "timeline"],
 } satisfies ModuleFacts;
-const place = (kind: "detail" | "list", listStyle: ModuleFacts["module"] | null = null) =>
+const place = (kind: CanvasKind, listStyle: ModuleFacts["module"] | null = null) =>
   ({ kind, listStyle, module: "Leads", layoutId: kind === "detail" ? "1" : null }) as never;
 
 describe("ready-made designs", () => {
@@ -40,6 +40,21 @@ describe("ready-made designs", () => {
     const made = readyListOf(id, facts, style);
     expect(() => parseEditorDefinition(made, place("list", style))).not.toThrow();
     expect(contrastProblems(made)).toEqual([]);
+  });
+  it("starts a form, a template and a print page with a design that can be saved", () => {
+    const laidOut = {
+      ...facts,
+      fields: facts.fields.map((field) => ({
+        ...field,
+        views: { view: true, create: true, edit: true, quickCreate: true },
+      })),
+      sections: [{ id: "one", title: { text: "Lead Information" }, fields: [...NAMES] }],
+    } as unknown as ModuleFacts;
+    for (const kind of ["form", "templates", "print"] as const) {
+      const made = readyLayout(kind === "print" ? "print" : "form", laidOut);
+      expect(Object.values(made.nodes).some(({ type }) => type === "grid")).toBe(true);
+      expect(() => parseEditorDefinition(made, place(kind))).not.toThrow();
+    }
   });
 });
 

@@ -410,7 +410,7 @@ export function CanvasEditor({
           </button>
         ) : null}
         {mapping ? (
-          <span className="ce-name">{stored.name}</span>
+          <span className="ce-mapped-name">{stored.name}</span>
         ) : (
           <input
             className="ce-name"
