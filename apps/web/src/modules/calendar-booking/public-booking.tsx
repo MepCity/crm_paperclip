@@ -146,6 +146,18 @@ export function PublicBooking({
     return () => controller.abort();
   }, [publicKey]);
 
+  // A management link opened in the tab that already shows this page only changes the hash.
+  useEffect(() => {
+    const follow = () => {
+      const secret = new URLSearchParams(window.location.hash.slice(1)).get("manage");
+      if (!secret) return;
+      if (secret === token) setStep("manage");
+      else window.location.reload();
+    };
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [token]);
+
   useEffect(() => {
     if (step !== "time" || !host || !renderToken) return;
     const controller = new AbortController();

@@ -199,7 +199,8 @@ test("kiosk uploads a file, runs a waiting function, and converts a lead", async
   await dialog
     .locator('input[type="file"]')
     .setInputFiles({ name: "brief.txt", mimeType: "text/plain", buffer: Buffer.from("brief") });
-  await expect(dialog.getByText("brief.txt")).toBeVisible();
+  // The name shows at once; the download appears when the upload has finished.
+  await expect(dialog.getByRole("button", { name: "Download brief.txt" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Next" }).click();
   await expect(dialog.getByText("Finished.")).toBeVisible();
   await expect(dialog.getByRole("link")).toBeVisible();

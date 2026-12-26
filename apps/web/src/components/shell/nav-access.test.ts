@@ -73,7 +73,7 @@ it("offers somebody without rights only the settings whose pages open for everyb
       .filter(({ id }) =>
         isSettingsPageAllowed(id, {
           profile: { kind },
-          modules: {},
+          modules: { Meetings: { create: false }, Calls: { create: false } },
           features: {},
           admin: {},
         } as never),

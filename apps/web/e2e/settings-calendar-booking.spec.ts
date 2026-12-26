@@ -169,7 +169,9 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
     await expect(page.getByText("Booking visitor", { exact: true })).toBeVisible();
 
     await competitor.getByRole("button", { name: "Confirm Booking" }).click();
-    await expect(competitor.getByRole("alert")).toContainText("This time is no longer available");
+    await expect(competitor.getByRole("alert").first()).toContainText(
+      "This time is no longer available",
+    );
 
     const managementHref = await visitor
       .getByRole("link", { name: "Manage Booking" })
