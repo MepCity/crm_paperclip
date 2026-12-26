@@ -16,7 +16,7 @@ const id = z.string().min(1);
 const MAX_LABEL = 100;
 const MAX_OPTION = 120;
 const MAX_MODULE_NAME = 50;
-const MAX_API_NAME = 120;
+export const MAX_FIELD_API_NAME = 120;
 const option = propertiesSchema.shape.picklist.unwrap().element;
 const typed = {
   label: id.max(MAX_LABEL),
@@ -31,13 +31,15 @@ const propertyPatch = propertiesSchema
     (value) =>
       Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
   );
+export const fieldApiNameSchema = fieldSchema.shape.apiName
+  .max(MAX_FIELD_API_NAME)
+  .refine((name) => !(name in Object.prototype));
+
 export const newFieldSchema = fieldSchema.omit({ id: true, lifecycle: true }).extend({
   ...typed,
   // Every stored record object already answers to `constructor` or `toString`; such a field would
   // seem filled on records that never had it, in search, filters and checks alike.
-  apiName: fieldSchema.shape.apiName
-    .max(MAX_API_NAME)
-    .refine((name) => !(name in Object.prototype)),
+  apiName: fieldApiNameSchema,
   dataType: z.enum(ADDABLE_FIELD_TYPES),
 });
 const layout = { layout: layoutSchema.optional() };
@@ -60,6 +62,7 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     renumber: z.literal(true).optional(),
     ...layout,
   }),
+  z.strictObject({ type: z.literal("field.rename"), fieldId: id, apiName: z.string() }),
   z.strictObject({ type: z.literal("field.retire"), fieldId: id, ...layout }),
   z.strictObject({ type: z.literal("field.restore"), fieldId: id, ...layout }),
   z.strictObject({

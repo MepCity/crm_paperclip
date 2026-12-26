@@ -8,8 +8,9 @@ import { QUERY_LIMITS } from "@crm/core/queries/model";
 import { type FieldDefinition, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { VARIABLE_LIMITS } from "@crm/core/variables/model";
+import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -21,15 +22,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useSettingsLabel } from "@/i18n/settings-labels";
 import { MAX_RECORDS_PER_REQUEST, MAX_SEARCH_LENGTH } from "@/lib/api/wire/limits";
 import { useFormat } from "@/lib/format-context";
 import { controlClass } from "@/modules/automation-rules/controls";
 import { PageHead, PageLinks, Pills } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { panelClass } from "@/modules/functions/shared";
+import { typeLabel } from "@/modules/settings-modules/fields-model";
 import type { ApiCallEntry } from "./api-catalog";
+import { renameApiField } from "./api-name-actions";
+import { ApiNameCell } from "./api-name-cell";
 import { ApiNoticeDialog } from "./api-notice-dialog";
 import type { ApiTab } from "./api-tabs";
 
@@ -49,6 +54,7 @@ export function ApiScreen({
   modules,
   module,
   fields,
+  fieldRevision,
   calls,
 }: {
   orgSlug: string;
@@ -63,7 +69,8 @@ export function ApiScreen({
   modules: readonly string[];
   /** Empty: the list of the modules. */
   module: string;
-  fields: readonly FieldDefinition[];
+  fields: readonly (FieldDefinition & { id?: string })[];
+  fieldRevision?: string | undefined;
   calls: readonly ApiCallEntry[];
 }) {
   const t = useUiTranslations();
@@ -103,7 +110,17 @@ export function ApiScreen({
       )}
       {tab === "credits" && credits && <Credits {...credits} />}
       {tab === "limits" && <Limits />}
-      {tab === "names" && <Names base={base} modules={modules} module={module} fields={fields} />}
+      {tab === "names" && (
+        <Names
+          key={module}
+          orgSlug={orgSlug}
+          base={base}
+          modules={modules}
+          module={module}
+          fields={fields}
+          revision={fieldRevision}
+        />
+      )}
       {tab === "calls" && <Calls calls={calls} />}
       {tab === "sdks" && <Sdks orgSlug={orgSlug} />}
     </section>
@@ -473,31 +490,46 @@ function Limits() {
 }
 
 function Names({
+  orgSlug,
   base,
   modules,
   module,
   fields,
+  revision,
 }: {
+  orgSlug: string;
   base: string;
   modules: readonly string[];
   module: string;
-  fields: readonly FieldDefinition[];
+  fields: readonly (FieldDefinition & { id?: string })[];
+  revision: string | undefined;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
   const [search, setSearch] = useState("");
-  const wanted = search.trim().toLocaleLowerCase("tr");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const language = useUiLanguage();
+  const settingsLabel = useSettingsLabel();
+  const [saved, setSaved] = useState<{
+    base: string;
+    revision: string;
+    names: Record<string, string>;
+  }>();
+  const local = saved?.base === revision ? saved : undefined;
+  const searchLabel = module ? t("developer.api.searchFields") : t("developer.api.search");
+  const wanted = search.trim().toLocaleLowerCase(language);
   const fits = (...texts: string[]) =>
-    texts.some((text) => text.toLocaleLowerCase("tr").includes(wanted));
+    texts.some((text) => text.toLocaleLowerCase(language).includes(wanted));
   return (
     <div className="space-y-4">
       <p className="text-md text-text-muted">{t("developer.api.namesText")}</p>
       <div className="flex flex-wrap items-center gap-3">
         <input
+          ref={searchInput}
           type="search"
-          aria-label={t("developer.api.search")}
-          placeholder={t("developer.api.search")}
+          aria-label={searchLabel}
+          placeholder={searchLabel}
           className={`${controlClass} max-w-xs`}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -544,7 +576,7 @@ function Names({
                     )}
                   </TableCell>
                   <TableCell>
-                    <span className="font-mono text-sm">{name}</span>
+                    <ApiNameCell name={name} />
                   </TableCell>
                 </TableRow>
               ))
@@ -555,7 +587,7 @@ function Names({
                     <TableRow key={name}>
                       <TableCell>{label}</TableCell>
                       <TableCell>
-                        <span className="font-mono text-sm">{name}</span>
+                        <ApiNameCell name={name} />
                       </TableCell>
                     </TableRow>
                   )),
@@ -570,24 +602,60 @@ function Names({
               <TableHead>{t("developer.api.field")}</TableHead>
               <TableHead>{t("developer.common.apiName")}</TableHead>
               <TableHead>{t("developer.api.type")}</TableHead>
-              <TableHead>{t("developer.api.required")}</TableHead>
+              <TableHead>{t("developer.api.customField")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody columnCount={4} emptyMessage={t("developer.api.noNames")}>
-            {fields
-              .filter((field) => fits(field.apiName, display.getFieldLabel(module, field)))
-              .map((field) => (
-                <TableRow key={field.apiName}>
-                  <TableCell>{display.getFieldLabel(module, field)}</TableCell>
+            {fields.map((field) => {
+              const { id } = field;
+              const name = (id && local?.names[id]) || field.apiName;
+              const label = display.getFieldLabel(module, field);
+              const type = settingsLabel(typeLabel(field));
+              const shownType = field.unique ? `${type} ${t("developer.api.unique")}` : type;
+              if (!fits(name, label, shownType)) return null;
+              return (
+                <TableRow key={id ?? field.apiName}>
+                  <TableCell>{label}</TableCell>
                   <TableCell>
-                    <span className="font-mono text-sm">{field.apiName}</span>
+                    <ApiNameCell
+                      name={name}
+                      rename={
+                        field.custom && id && revision
+                          ? async (apiName) => {
+                              const result = await renameApiField(
+                                orgSlug,
+                                module,
+                                local?.revision ?? revision,
+                                id,
+                                apiName,
+                              );
+                              if (result.ok) {
+                                setSaved({
+                                  base: revision,
+                                  revision: result.value.revision,
+                                  names: { ...local?.names, [id]: apiName },
+                                });
+                                if (!fits(apiName, label, shownType)) searchInput.current?.focus();
+                                router.refresh();
+                              }
+                              return result;
+                            }
+                          : undefined
+                      }
+                    />
                   </TableCell>
+                  <TableCell>{shownType}</TableCell>
                   <TableCell>
-                    <span className="font-mono text-sm">{field.dataType}</span>
+                    {field.custom && (
+                      <>
+                        <Check className="size-4 text-text" aria-hidden />
+                        <span className="sr-only">{t("developer.api.yes")}</span>
+                      </>
+                    )}
                   </TableCell>
-                  <TableCell>{field.required ? t("developer.api.yes") : ""}</TableCell>
                 </TableRow>
-              ))}
+              );
+            })}
           </TableBody>
         </Table>
       )}

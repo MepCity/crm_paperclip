@@ -187,3 +187,17 @@ export function parseFormula(source: string): FormulaNode {
   if (peek().kind !== "end") wrong(peek());
   return tree;
 }
+
+/** Rewrites parsed field tokens while preserving the original expression and its string literals. */
+export function renameFormulaFields(source: string, rename: (field: string) => string): string {
+  let next = source;
+  for (const token of tokens(source).reverse()) {
+    if (token.kind !== "field") continue;
+    const field = rename(token.text);
+    if (field === token.text) continue;
+    const end = source.indexOf("}", token.at) + 1;
+    const original = source.slice(token.at, end);
+    next = next.slice(0, token.at) + original.replace(token.text, field) + next.slice(end);
+  }
+  return next;
+}

@@ -2,8 +2,12 @@ import { z } from "zod";
 import { ConflictError, errorText, isAppError, NotFoundError } from "../errors";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
+import { isReservedFieldName } from "../records/reserved-names";
 import { subformColumns } from "../records/subform";
+import { fieldApiNameSchema, MAX_FIELD_API_NAME } from "./commands";
+import { type FieldRename, renamedDefinition } from "./field-rename";
 import type { GlobalSet, GlobalSets } from "./global-sets";
+import { refusal } from "./refusals";
 import {
   emptySnapshot,
   immutable,
@@ -71,6 +75,8 @@ export interface CustomizationStorage {
     after: EffectiveModuleDefinition,
     patch: Pick<CustomizationPatch, "renumber" | "replaceValues">,
   ): void;
+  /** Rewrites the record state and checks outside definitions in the same commit. */
+  renameField?(orgId: string, rename: FieldRename): void;
   /** Runs one synchronous publication; the promise resolves once it is durable. */
   transact<T>(orgId: string, work: () => T): T | Promise<T>;
 }
@@ -154,6 +160,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     before: EffectiveModuleDefinition,
     after: EffectiveModuleDefinition,
     replaced: ReplacedValues,
+    renamed?: ReadonlyMap<string, EffectiveModuleDefinition>,
   ) => void;
 
   /** One coordinator owns this adapter for its entire lifetime. */
@@ -405,6 +412,91 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return this.storage.transact(orgId, () => {
       guard?.();
       return this.publish(orgId, module, expectedRevision, input, audit);
+    });
+  }
+
+  async renameField(
+    orgId: string,
+    module: string,
+    expectedRevision: CustomizationRevision,
+    fieldId: string,
+    apiName: string,
+    hiddenModules: readonly string[],
+    audit: Omit<CustomizationAuditEntry, "revision">,
+  ): Promise<EffectiveModuleDefinition> {
+    await this.storage.open?.(orgId);
+    return this.storage.transact(orgId, () => {
+      const previous = this.snapshot(orgId, module);
+      if (previous.revision !== expectedRevision)
+        throw new CustomizationConflictError(expectedRevision, previous.revision);
+      const field = previous.fields.find(
+        ({ id, lifecycle }) => id === fieldId && lifecycle === "active",
+      );
+      if (!field)
+        throw refusal("apiName", "Only active custom fields can be renamed.", "fieldProtected");
+      const before = this.readEffectiveSync(orgId, module);
+      if (field.apiName === apiName) return before;
+      if (apiName.length > MAX_FIELD_API_NAME)
+        throw refusal("apiName", "The API name is too long.", "fieldNameLength", {
+          max: String(MAX_FIELD_API_NAME),
+        });
+      const baseline = this.baseline(module);
+      if (
+        isReservedFieldName(apiName) ||
+        apiName in Object.prototype ||
+        baseline.reservedApiNames.includes(apiName) ||
+        baseline.externalCriteriaFields.includes(apiName)
+      )
+        throw refusal("apiName", "This API name is reserved.", "fieldNameReserved");
+      if (!fieldApiNameSchema.safeParse(apiName).success)
+        throw refusal("apiName", "This API name has invalid characters.", "fieldNameFormat");
+      if (
+        [...baseline.fields, ...previous.fields, ...before.fields].some(
+          (other) => other.apiName === apiName,
+        )
+      )
+        throw refusal("apiName", "The module already has this API name.", "fieldNameTaken");
+      if (!this.storage.renameField || !this.publicationGuard)
+        invalid("Field renames require coordinated record storage.");
+      // Channel access can already have been evaluated against the field's old name.
+      if (before.fields.some((candidate) => candidate.id === fieldId && candidate.health))
+        throw refusal("apiName", "This field is marked as health data.", "fieldRenamePolicy", {
+          policy: "compliance",
+          policyName: "Personal Data Settings",
+        });
+      const rename = { module, fieldId, from: field.apiName, to: apiName, hiddenModules };
+      const stored = new Map(this.storage.modules(orgId));
+      const definitions = new Map<string, EffectiveModuleDefinition>();
+      for (const [owner, entry] of stored) {
+        const candidate = renamedDefinition(entry.snapshot, owner, rename);
+        if (candidate === entry.snapshot) continue;
+        if (this.organizationHas(orgId, owner)) {
+          const effective = resolveEffectiveModule(
+            yieldedBaseline(this.baseline(owner), candidate.fields),
+            candidate,
+            this.globalSets(orgId),
+          );
+          definitions.set(owner, this.withFeatures(orgId, effective));
+        }
+        stored.set(
+          owner,
+          immutable(
+            structuredClone({
+              snapshot: candidate,
+              audit:
+                owner === module
+                  ? [...entry.audit, { ...audit, revision: candidate.revision }]
+                  : entry.audit,
+            }),
+          ),
+        );
+      }
+      const after = definitions.get(module);
+      if (!after) invalid("The field definition was not renamed.");
+      this.publicationGuard(orgId, module, before, after, {}, definitions);
+      this.storage.renameField(orgId, rename);
+      this.storage.replace(orgId, stored);
+      return after;
     });
   }
 

@@ -37,7 +37,7 @@ export type ConversionMapping = Readonly<
 >;
 export type FieldProperty = keyof FieldProperties;
 
-/** IDs are local stable identities; API names are immutable storage keys. */
+/** IDs are stable identities. A custom field’s API name may change in a coordinated rename. */
 export interface CustomizationField extends FieldDefinition {
   id: string;
   lifecycle: "active" | "retired";

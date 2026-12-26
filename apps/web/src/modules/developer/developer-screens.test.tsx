@@ -13,7 +13,7 @@ import { ApiScreen } from "./api-screen";
 import { ConnectionsScreen } from "./connections-screen";
 import { QueryEditor } from "./query-editor";
 
-const { router, connections, notices, queries } = vi.hoisted(() => ({
+const { router, connections, notices, queries, renameApiField } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
   connections: {
     saveConnection: vi.fn(),
@@ -22,6 +22,7 @@ const { router, connections, notices, queries } = vi.hoisted(() => ({
     loadConnectionUses: vi.fn(),
   },
   notices: { saveApiNotices: vi.fn() },
+  renameApiField: vi.fn(),
   queries: {
     saveQuery: vi.fn(),
     removeQuery: vi.fn(),
@@ -33,6 +34,7 @@ const { router, connections, notices, queries } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./connection-actions", () => connections);
 vi.mock("./api-notice-actions", () => notices);
+vi.mock("./api-name-actions", () => ({ renameApiField }));
 vi.mock("./query-actions", () => queries);
 
 const show = (ui: ReactElement, language: "tr" | "en" = "tr") =>
@@ -325,4 +327,106 @@ it("configures credit notices with distinct thresholds and the enabling administ
   expect(
     within(await screen.findByRole("dialog")).getByRole<HTMLInputElement>("switch").checked,
   ).toBe(true);
+});
+
+const nameField = {
+  apiName: "Reference_Code",
+  label: "Reference code",
+  dataType: "text",
+  id: "custom-reference",
+  custom: true,
+  unique: true,
+  required: false,
+  readOnly: false,
+  massUpdate: true,
+  views: { view: true, create: true, edit: true, quickCreate: false },
+} as const;
+
+const showNames = (language: "en" | "tr" = "en") =>
+  show(
+    <ApiScreen
+      orgSlug="example"
+      tab="names"
+      span="day"
+      usage={null}
+      credits={null}
+      notices={null}
+      days={7}
+      users={[]}
+      modules={["Leads"]}
+      module="Leads"
+      fields={[
+        nameField,
+        { ...nameField, apiName: "Last_Name", id: "field:Last_Name", custom: false, unique: false },
+      ]}
+      fieldRevision="v1:3"
+      calls={[]}
+    />,
+    language,
+  );
+
+it("copies API names and confirms a custom name from its hover controls", async () => {
+  const user = userEvent.setup();
+  renameApiField.mockResolvedValue({ ok: true, value: { revision: "v1:4" } });
+  showNames();
+  const system = screen.getByRole("cell", { name: /Last_Name/ });
+  await user.hover(system);
+  expect(within(system).queryByRole("button", { name: /Edit/ })).toBeNull();
+  await user.click(within(system).getByRole("button", { name: "Copy Last_Name" }));
+  expect(await navigator.clipboard.readText()).toBe("Last_Name");
+  expect(within(system).getByRole("status").textContent).toBe("Copied Last_Name");
+
+  const cell = screen.getByRole("cell", { name: /Reference_Code/ });
+  await user.hover(cell);
+  await user.click(within(cell).getByRole("button", { name: "Edit Reference_Code" }));
+  const edit = within(cell).getByRole<HTMLInputElement>("textbox", { name: "API Name" });
+  expect([edit.selectionStart, edit.selectionEnd]).toEqual([0, "Reference_Code".length]);
+  expect(within(cell).getByText(/it may affect existing integrations/)).toBeTruthy();
+  await user.keyboard("External_Code");
+  await user.click(within(cell).getByRole("button", { name: "Save" }));
+  expect(renameApiField).toHaveBeenCalledWith(
+    "example",
+    "Leads",
+    "v1:3",
+    "custom-reference",
+    "External_Code",
+  );
+  expect(await within(cell).findByText("External_Code")).toBeTruthy();
+});
+
+it("searches localized field types and supports keyboard save, retry and cancel", async () => {
+  const user = userEvent.setup();
+  renameApiField.mockResolvedValue({
+    ok: false,
+    message: "Bu API adı zaten kullanılıyor.",
+    fields: {},
+  });
+  showNames("tr");
+  expect(screen.getByRole("columnheader", { name: "Alan Etiketi" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Veri Tipi" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Özel Alan" })).toBeTruthy();
+  const search = screen.getByRole("searchbox", { name: "Alanlar veya Veri Türleri Ara" });
+  const uniqueType = screen.getByText(/\(Tekil\)/).textContent ?? "";
+  await user.type(search, uniqueType.split(" (")[0] ?? "");
+  const cell = screen.getByRole("cell", { name: /Reference_Code/ });
+  expect(within(cell.parentElement as HTMLElement).getByText("Evet")).toBeTruthy();
+  await user.type(search, " (Tekil)");
+  expect(screen.queryByRole("cell", { name: /Last_Name/ })).toBeNull();
+  await user.tab();
+  await user.tab();
+  expect(document.activeElement).toBe(within(cell).getByRole("button", { name: /kopyala/ }));
+  await user.tab();
+  const pencil = within(cell).getByRole("button", { name: /düzenle/ });
+  expect(document.activeElement).toBe(pencil);
+  await user.keyboard("{Enter}Taken{Enter}");
+  expect((await within(cell).findByRole("alert")).textContent).toBe(
+    "Bu API adı zaten kullanılıyor.",
+  );
+  const edit = within(cell).getByRole<HTMLInputElement>("textbox");
+  expect(edit.value).toBe("Taken");
+  expect(edit.getAttribute("aria-invalid")).toBe("true");
+  await user.keyboard("{Escape}");
+  expect(within(cell).queryByRole("textbox")).toBeNull();
+  expect(document.activeElement).toBe(within(cell).getByRole("button", { name: /düzenle/ }));
+  expect(renameApiField).toHaveBeenCalledTimes(1);
 });
