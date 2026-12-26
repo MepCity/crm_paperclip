@@ -1,4 +1,4 @@
-import { test as base, type ConsoleMessage, expect } from "@playwright/test";
+import { test as base, type ConsoleMessage, expect, type Page } from "@playwright/test";
 
 /**
  * Fails when the list is non-empty. The automatic fixture calls this after every test.
@@ -18,7 +18,34 @@ export function ignoreFailedResponses(errors: string[], statuses: readonly numbe
   errors.splice(0, errors.length, ...next);
 }
 
+/**
+ * A menu closes with Escape from the moment it holds the focus, a frame or more after it is seen:
+ * a person is never faster, a test on a busy machine is. A menu that takes no focus is not
+ * waited for longer than two seconds.
+ */
+function escapeOnceMenuHasFocus(page: Page) {
+  const press = page.keyboard.press.bind(page.keyboard);
+  page.keyboard.press = async (key, options) => {
+    if (key === "Escape") {
+      await page
+        .waitForFunction(
+          () =>
+            !document.querySelector("[role=menu]") ||
+            document.activeElement?.closest("[role=menu]"),
+          undefined,
+          { timeout: 2_000 },
+        )
+        .catch(() => undefined);
+    }
+    await press(key, options);
+  };
+}
+
 export const test = base.extend<{ pageErrors: string[] }>({
+  page: async ({ page }, use) => {
+    escapeOnceMenuHasFocus(page);
+    await use(page);
+  },
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];

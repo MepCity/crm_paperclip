@@ -9,7 +9,7 @@ import {
   moduleListDefaultPath,
   moduleTagsPath,
 } from "./support/crm-paths";
-import { untilTakenOver } from "./support/hydration";
+import { untilSettled, untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
 import { openHydratedList } from "./support/own-browser-navigation";
 import { isShellBackgroundRequest } from "./support/shell-requests";
@@ -210,11 +210,9 @@ async function openFilterRow(
   const operator = panel.getByRole("button", { name: new RegExp(`${label} operator`) });
   if (await operator.count()) return;
   await checkbox.scrollIntoViewIfNeeded();
+  await untilTakenOver(checkbox);
   await checkbox.focus();
   await page.keyboard.press("Space");
-  if ((await operator.count()) === 0) {
-    await page.keyboard.press("Space");
-  }
   await expect(operator).toBeVisible();
 }
 
@@ -1142,15 +1140,15 @@ test.describe("Leads list page", () => {
     await openHydratedList(page, moduleListDefaultPath(org.slug, LEADS_MODULE));
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     await expect(page.locator("table tbody tr")).toHaveCount(30);
-    await page.waitForLoadState("networkidle");
+    const next = page.getByLabel("Next");
+    await untilSettled(page, next);
     assertListDataRequests(seen);
     // The tab is there now: opening the list again writes nothing.
     seen.length = 0;
     await page.reload();
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await untilSettled(page, next);
     expect(seen.filter(({ method }) => method === "PUT")).toEqual([]);
-    const next = page.getByLabel("Next");
     await expect(next).toBeEnabled();
     // Navigation updates the URL before the asynchronous bulk request completes.
     const pageTwoBulk = leadsBulkResponse(page, { page: "2" });

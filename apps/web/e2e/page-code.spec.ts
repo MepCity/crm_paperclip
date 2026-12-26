@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
-import { untilTakenOver } from "./support/hydration";
+import { untilSettled, untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -13,8 +13,8 @@ test("a click from a list or a record waits for no code", async ({ page }) => {
   page.on("request", (request) => {
     if (CODE.test(request.url())) asked.push(request.url());
   });
-  const settled = async () => {
-    await page.waitForLoadState("networkidle");
+  const settled = async (part: Locator) => {
+    await untilSettled(page, part);
     asked.length = 0;
   };
   const list = `/crm/${slug}/tab/Contacts/list`;
@@ -24,7 +24,7 @@ test("a click from a list or a record waits for no code", async ({ page }) => {
 
   await page.goto(list);
   await expect(row).toBeVisible();
-  await settled();
+  await settled(row);
   await row.click();
   await expect(cards).toBeVisible();
   expect(asked, "from the list to a record").toEqual([]);
@@ -32,14 +32,15 @@ test("a click from a list or a record waits for no code", async ({ page }) => {
   // Opened on its own, a record knows less of its module than one that a list led to.
   await page.reload();
   await expect(cards).toBeVisible();
-  await settled();
-  await page.getByRole("link", { name: "Edit", exact: true }).first().click();
+  const edit = page.getByRole("link", { name: "Edit", exact: true }).first();
+  await settled(edit);
+  await edit.click();
   await expect(form).toBeVisible();
   expect(asked, "from a record to its form").toEqual([]);
 
   await page.goto(list);
   await expect(row).toBeVisible();
-  await settled();
+  await settled(row);
   await page.getByRole("link", { name: "Create Contact", exact: true }).click();
   await expect(form).toBeVisible();
   expect(asked, "from the list to a new record").toEqual([]);
