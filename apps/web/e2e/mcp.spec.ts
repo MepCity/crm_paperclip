@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import mcp from "../messages/en/mcp.json" with { type: "json" };
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
@@ -103,5 +104,5 @@ test("a client is shown how to connect, asks for consent, reads and is withdrawn
   expect((await ask(token)).status()).toBe(401);
 
   await page.goto(`/crm/${org.slug}/settings/mcp`);
-  await expect(page.getByRole("heading", { name: "MCP Servers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: mcp.title })).toBeVisible();
 });

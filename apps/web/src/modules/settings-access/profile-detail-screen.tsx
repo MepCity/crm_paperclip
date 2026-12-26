@@ -109,6 +109,7 @@ const TOOL_FLAG_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.manageDealTeam", group: "tools", key: "manageDealTeam" },
 ];
 const ADMIN_FLAG_ROWS: FlagRowDef[] = [
+  { labelKey: "access.permissions.rows.manageMcpServers", group: "admin", key: "manageMcpServers" },
   { labelKey: "access.permissions.rows.userManagement", group: "admin", key: "userManagement" },
   {
     labelKey: "access.permissions.rows.moduleCustomization",

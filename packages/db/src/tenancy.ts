@@ -266,11 +266,11 @@ export const developerTableContracts: readonly TableContract[] = [
 
 /** Clients people connected and their tokens (ADR 0062). */
 export const mcpTableContracts: readonly TableContract[] = [
-  "mcp_servers",
-  "mcp_grants",
-  "mcp_tokens",
-  "mcp_request_keys",
-].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+  ...["mcp_servers", "mcp_grants", "mcp_tokens", "mcp_request_keys"].map(
+    (name): TableContract => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }),
+  ),
+  { name: "mcp_call_logs", privileges: ["SELECT", "INSERT", "DELETE"] },
+];
 
 /** What customers did, and who hears of it (ADR 0039). */
 export const signalTableContracts: readonly TableContract[] = [

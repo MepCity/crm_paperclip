@@ -67,19 +67,38 @@ export const hasExecuteTools = (): boolean =>
 
 export const mcpServerPath = (orgSlug: string, server: string) => `/mcp/${orgSlug}/${server}`;
 
-/** Organization and server of an address of ours, or null for any other address. */
-export function readServerAddress(
+export const GLOBAL_MCP_SERVER = "global";
+
+export const MAX_MCP_SERVERS = 200;
+export const MAX_MCP_TOOLS = 300;
+export const isOwnMcpServer = (id: string) => id.startsWith("own_");
+export const isOwnMcpResource = (value: string) => /^custom_[A-Za-z0-9_-]{43}$/.test(value);
+
+export function isMcpResource(value: string): boolean {
+  return Boolean(availableServer(value)) || value === GLOBAL_MCP_SERVER || isOwnMcpResource(value);
+}
+
+/** Organization and resource of an address of ours, or null for any other address. */
+export function readMcpResource(
   address: string,
   origin: string,
-): { orgSlug: string; server: McpServerEntry } | null {
+): { orgSlug: string; resource: string } | null {
   let url: URL;
   try {
     url = new URL(address);
   } catch {
     return null;
   }
-  const [, mcp, orgSlug, name, ...rest] = url.pathname.replace(/\/$/, "").split("/");
-  const server = availableServer(name ?? "");
-  if (url.origin !== origin || url.search || url.username || url.password) return null;
-  return mcp === "mcp" && orgSlug && server && !rest.length ? { orgSlug, server } : null;
+  const [, mcp, orgSlug, resource, ...rest] = url.pathname.replace(/\/$/, "").split("/");
+  if (url.origin !== origin || url.search || url.hash || url.username || url.password) return null;
+  return mcp === "mcp" && orgSlug && resource && isMcpResource(resource) && !rest.length
+    ? { orgSlug, resource }
+    : null;
+}
+
+/** Organization and built-in server of an address of ours. */
+export function readServerAddress(address: string, origin: string) {
+  const target = readMcpResource(address, origin);
+  const server = target && availableServer(target.resource);
+  return target && server ? { orgSlug: target.orgSlug, server } : null;
 }

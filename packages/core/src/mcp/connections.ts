@@ -13,7 +13,9 @@ import { uuidInput } from "../tenancy/validation";
 import { MCP_SCOPES, type McpScope, mcpServerPath } from "./catalogue";
 import type { McpClient } from "./clients";
 import { connectionLimit } from "./limits";
+import { pruneMcpLogs } from "./logs";
 import { answersChallenge, newToken, organizationOf, sha256 } from "./secrets";
+import { lockMcpServers, readMcpSettings } from "./servers";
 
 /** Seconds. The code goes straight to the client; a refresh token counts from its last use. */
 export const TOKEN_SECONDS = { code: 60, access: 60 * 60, refresh: 30 * 24 * 60 * 60 } as const;
@@ -121,6 +123,7 @@ export async function pruneConnections(orgId: string): Promise<void> {
         OR EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = g.user_id
           AND a.password IS NOT NULL AND a.password_changed_at > g.created_at))`);
     await sweep(tx, orgId);
+    await pruneMcpLogs(tx, orgId);
   });
 }
 
@@ -129,6 +132,7 @@ export async function grantCode(
   ctx: OrgContext,
   input: {
     server: string;
+    resource?: string;
     client: McpClient;
     scopes: readonly McpScope[];
     redirectUri: string;
@@ -137,6 +141,10 @@ export async function grantCode(
 ): Promise<string> {
   const code = newToken("code", ctx.orgId);
   await withOrg(ctx, async (tx) => {
+    await lockMcpServers(tx, ctx.orgId);
+    const server = await readMcpSettings(ctx, input.server);
+    if (!server?.enabled || server.resource !== (input.resource ?? input.server))
+      throw new NotFoundError();
     await sweep(tx, ctx.orgId);
     const [row] = rowsOf(
       await tx.execute(sql`
@@ -197,7 +205,9 @@ async function trade(
       return { error: "invalid_grant" };
     }
     if (now.expired) return { error: "invalid_grant" };
-    const own = `${input.origin}${mcpServerPath(now.slug, grant.server)}`;
+    const server = await readMcpSettings(ctx, grant.server);
+    if (!server?.enabled) return { error: "invalid_grant" };
+    const own = `${input.origin}${mcpServerPath(now.slug, server.resource)}`;
     if (input.resource !== undefined && input.resource.replace(/\/$/, "") !== own)
       return { error: "invalid_target" };
     await tx.execute(sql`
@@ -212,7 +222,7 @@ async function trade(
           area: "mcp_connections",
           action: "created",
           targetId: grant.id,
-          targetName: `${grant.clientName} → ${grant.server}`,
+          targetName: `${grant.clientName} → ${server.name}`,
         },
       ]);
     }
@@ -364,12 +374,13 @@ export async function listConnections(ctx: OrgContext): Promise<OwnConnection[]>
   const rows = await withOrg(ctx, async (tx) =>
     rowsOf(
       await tx.execute(sql`
-        SELECT id, client_name, server, scopes, connected_at, last_used_at FROM mcp_grants g
-        WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
+        SELECT g.id, client_name, coalesce(s.display_name, g.server) AS server, scopes, connected_at, last_used_at
+        FROM mcp_grants g LEFT JOIN mcp_servers s ON s.organization_id = g.organization_id AND s.server = g.server
+        WHERE g.organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
           AND connected_at IS NOT NULL AND EXISTS (
             SELECT 1 FROM mcp_tokens t WHERE t.organization_id = g.organization_id
               AND t.grant_id = g.id AND t.used_at IS NULL AND t.expires_at > now())
-        ORDER BY connected_at DESC, id LIMIT 200`),
+        ORDER BY connected_at DESC, g.id LIMIT 200`),
     ),
   );
   return rows.map((row) => ({
@@ -392,12 +403,13 @@ export async function withdrawConnection(ctx: OrgContext, id: string): Promise<v
           AND id = ${grantId} RETURNING client_name, server`),
     );
     if (!row) throw new NotFoundError();
+    const server = await readMcpSettings(ctx, String(row.server));
     await recordSettingChanges(ctx, [
       {
         area: "mcp_connections",
         action: "deleted",
         targetId: grantId,
-        targetName: `${row.client_name} → ${row.server}`,
+        targetName: `${row.client_name} → ${server?.name ?? row.server}`,
       },
     ]);
   });

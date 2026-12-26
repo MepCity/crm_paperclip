@@ -14,9 +14,16 @@ import { AudiencePicker } from "@/modules/audience/audience-picker";
 import { saveAudience } from "./actions";
 import { CopyAddress } from "./copy-address";
 import { McpTags } from "./mcp-screen";
-import { CLIENTS, configurationFile, type McpClientId, type ServerCard, STEPS } from "./model";
+import {
+  CLIENTS,
+  configurationFile,
+  type McpClientId,
+  type ServerCard,
+  STEPS,
+  toolDescription,
+} from "./model";
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+export function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="text-md font-semibold text-text">{title}</h3>
@@ -80,7 +87,7 @@ function AccessList({
     // An empty list would shut the server for everybody, whoever saves it by mistake.
     if (!everybody && !chosen.length) return setState({ problem: t("mcp.access.none") });
     setState({ busy: true });
-    const answer = await saveAudience(orgSlug, server.name, everybody ? null : chosen);
+    const answer = await saveAudience(orgSlug, server.id, everybody ? null : chosen);
     if (answer.status === "error") return setState({ problem: answer.message });
     setState({ saved: true });
     router.refresh();
@@ -160,7 +167,7 @@ export function ServerDetails({
             </Part>
             <Part title={t("mcp.about")}>
               <p className="text-sm text-text">
-                {t(`mcp.servers.${server.key as "insights"}.about`)}
+                {server.key === "own" ? server.description : t(`mcp.servers.${server.key}.about`)}
               </p>
             </Part>
             <Part title={t("mcp.tagsTitle")}>
@@ -171,38 +178,43 @@ export function ServerDetails({
                 {t("mcp.toolsText", { count: server.tools.length })}
               </p>
               <ul className="flex flex-col gap-1 text-sm">
-                {server.tools.map(({ name, access }) => (
+                {server.tools.map(({ name, access, title }) => (
                   <li key={name}>
-                    <code className="font-semibold">{name}</code>:{" "}
-                    {t(`mcp.tools.${name as "getModules"}`)}
+                    <code className="font-semibold">{name}</code>
+                    {(toolDescription(name, t) || title) &&
+                      `: ${toolDescription(name, t) || title}`}
                     {access === "execute" && ` (${t("mcp.changes")})`}
                   </li>
                 ))}
               </ul>
             </Part>
-            <Part title={t("mcp.chooseClient")}>
-              <Tabs>
-                <TabList aria-label={t("mcp.chooseClient")}>
-                  {CLIENTS.map((client) => (
-                    <Tab key={client} id={client}>
-                      {t(`mcp.clients.${client}.name`)}
-                    </Tab>
-                  ))}
-                </TabList>
-                {CLIENTS.map((client) => (
-                  <TabPanel key={client} id={client}>
-                    <Steps
-                      client={client}
-                      configuration={configurationFile({ name: server.name, url })}
-                    />
-                  </TabPanel>
-                ))}
-              </Tabs>
-            </Part>
+            <ConnectionHelp name={server.name} url={url} />
             {choices && <AccessList orgSlug={orgSlug} server={server} choices={choices} />}
           </div>
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+export function ConnectionHelp({ name, url }: { name: string; url: string }) {
+  const t = useUiTranslations();
+  return (
+    <Part title={t("mcp.chooseClient")}>
+      <Tabs>
+        <TabList aria-label={t("mcp.chooseClient")}>
+          {CLIENTS.map((client) => (
+            <Tab key={client} id={client}>
+              {t(`mcp.clients.${client}.name`)}
+            </Tab>
+          ))}
+        </TabList>
+        {CLIENTS.map((client) => (
+          <TabPanel key={client} id={client}>
+            <Steps client={client} configuration={configurationFile({ name, url })} />
+          </TabPanel>
+        ))}
+      </Tabs>
+    </Part>
   );
 }

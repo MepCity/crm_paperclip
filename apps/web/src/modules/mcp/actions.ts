@@ -13,10 +13,11 @@ export async function saveAudience(
   server: string,
   audience: readonly AudienceSubject[] | null,
 ): Promise<ActionState> {
-  declareActionExempt("memberOnly", "administrators and managers of users; checked there");
+  declareActionExempt("memberOnly", "the server management right is checked by the service");
   const ctx = await requireOrgContext(orgSlug);
   try {
     await saveServerAudience(ctx, server, audience);
+    revalidatePath(`/crm/${orgSlug}/settings/mcp`);
     return { status: "success" };
   } catch (error) {
     return actionErrorState(error);
