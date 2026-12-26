@@ -210,8 +210,9 @@ export function Workqueue({
     setSelected(id);
     rememberQueue(orgSlug, view.id, id);
     const address = href(id);
-    // A queue already loaded on page 1 only changes the address.
-    if (page === 1 && queues.some((loaded) => loaded.id === id))
+    // A queue already loaded on page 1 only changes the address, unless the answer for another
+    // queue is still on its way: that one would bring its own address and queue back.
+    if (!pending && page === 1 && queues.some((loaded) => loaded.id === id))
       window.history.replaceState(null, "", address);
     else go(address);
   }
