@@ -11,7 +11,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
-import { DesignedPrint } from "@/modules/canvas/print/designed-print";
+import { DesignedPrint } from "@/modules/canvas/print/late";
 import type { PrintChoice } from "@/modules/canvas/print/print-choice";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";

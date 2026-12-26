@@ -69,7 +69,7 @@ function PointEditor({
   const criteria = draftFromCriteria(point.criteria, format.timeZone) ?? EMPTY_CRITERIA;
   return (
     <fieldset className="space-y-3 rounded-md border border-border p-3">
-      <legend className="px-1 font-medium">
+      <legend className="px-1 font-semibold">
         {t("modules.pathFinder.pointNumber", { number: index + 1 })}
       </legend>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -8,7 +8,7 @@ import { builtInViewLabel } from "@/i18n/record-labels";
 import { useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
-import { DesignedListPrint } from "@/modules/canvas/print/designed-print";
+import { DesignedListPrint } from "@/modules/canvas/print/late";
 import type { PrintChoice } from "@/modules/canvas/print/print-choice";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { readPrintSelection } from "./print-list-handoff";

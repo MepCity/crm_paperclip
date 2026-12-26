@@ -47,6 +47,19 @@
 }
 
 @media print {
+  /* What stands in a nested flex column moves to the next page as a whole; blocks are divided. */
+  .canvas-print :is(.canvas-sheet, .canvas-section, .canvas-body) {
+    display: block;
+  }
+
+  .canvas-print :is(.canvas-sheet, .canvas-section, .canvas-body) > * + * {
+    margin-block-start: var(--canvas-gap);
+  }
+
+  .canvas-print .canvas-section {
+    --canvas-gap: 12px;
+  }
+
   .print-page[data-print-kind="canvas"] .print-page__toolbar {
     display: none;
   }

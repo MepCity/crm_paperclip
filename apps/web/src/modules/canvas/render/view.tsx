@@ -24,7 +24,7 @@ import {
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { CANVAS_ICON_VIEWS } from "./icons";
 import type { CanvasStore } from "./store";
-import { cssOf, pageCss, placeOf } from "./style";
+import { columnGap, cssOf, pageCss, placeOf } from "./style";
 import { textIn } from "./text";
 import "@/components/parts.css";
 
@@ -330,7 +330,7 @@ function Section({ part, root }: { part: PartOf<"section">; root: Root }) {
         </h3>
       ) : null}
       {open || staticContent || expandSections?.has(part.id) || !title ? (
-        <div id={bodyId} className="canvas-body" style={{ gap: part.gap ?? 8 }}>
+        <div id={bodyId} className="canvas-body" style={columnGap(part.gap ?? 8)}>
           <Children ids={part.children} />
         </div>
       ) : null}

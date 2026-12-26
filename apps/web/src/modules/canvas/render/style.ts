@@ -53,10 +53,13 @@ export function cssOf(style: CanvasStyle | undefined): CSSProperties | undefined
   return css;
 }
 
+/** The space between parts under each other; printed pages read it from the variable. */
+export const columnGap = (gap: number) => ({ gap, "--canvas-gap": `${gap}px` }) as CSSProperties;
+
 export function pageCss(page: CanvasPage): CSSProperties {
   return {
     ...cssOf(page.style),
-    gap: page.gap,
+    ...columnGap(page.gap),
     ...(page.maxWidth ? { maxWidth: page.maxWidth, marginInline: "auto" } : {}),
   };
 }

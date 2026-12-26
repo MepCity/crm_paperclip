@@ -77,6 +77,8 @@ describe("interface language and catalogs", () => {
         "CEO",
         "Journey Builder",
         "PathFinder",
+        "Sankey",
+        "Letter",
         "BCC Dropbox",
         "Verdana⌄",
         "Unicode",

@@ -304,18 +304,36 @@ export function readyLayout(kind: "form" | "print", facts: ModuleFacts): CanvasD
       )
       .map(({ apiName }) => apiName),
   );
+  // Like the standard form and page: two columns, and what is long over the whole width.
+  const wide = new Set(
+    facts.fields
+      .filter((field) => field.dataType === "textarea" || field.subform)
+      .map(({ apiName }) => apiName),
+  );
   return build(
     page,
     facts.sections
       .filter(({ id }) => id !== "other" || kind === "print")
       .flatMap(({ fields, title }): Draft[] => {
         const chosen = fields.filter((name) => allowed.has(name));
+        const short = chosen.filter((name) => !wide.has(name));
+        const drawn = (name: string) => field(name, { label: ABOVE });
         return chosen.length
           ? [
               {
                 type: "section",
                 title,
-                children: chosen.map((name) => field(name, { label: ABOVE })),
+                children: [
+                  short.length
+                    ? {
+                        type: "grid" as const,
+                        columns: 2,
+                        gap: 14,
+                        children: short.map(drawn),
+                      }
+                    : null,
+                  ...chosen.filter((name) => wide.has(name)).map(drawn),
+                ],
               },
             ]
           : [];
