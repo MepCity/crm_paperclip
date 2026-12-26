@@ -9,6 +9,7 @@ import {
   moduleListDefaultPath,
   moduleTagsPath,
 } from "./support/crm-paths";
+import { untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
 import { openHydratedList } from "./support/own-browser-navigation";
 import { isShellBackgroundRequest } from "./support/shell-requests";
@@ -541,6 +542,8 @@ test.describe("Leads list page", () => {
     await expect(page.locator("table tbody tr")).toHaveCount(10);
     const next = page.getByLabel("Next");
     await expect(next).toBeEnabled();
+    // Before its code has come, the link opens the next page as a whole, rows included.
+    await untilTakenOver(next);
     const pageTwoBulk = leadsBulkResponse(page, { page: "2" });
     await next.click();
     const pageTwoResponse = await pageTwoBulk;
@@ -1750,8 +1753,9 @@ test.describe("Leads list page", () => {
     });
     await page.evaluate(() => document.fonts.ready);
     const listPage = page.locator(".module-list-page");
-    await expect(listPage).toBeVisible();
+    // The table comes first: until then an empty frame stands in for the page.
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
+    await expect(listPage).toBeVisible();
     await expect(listPage.locator("[data-part=row]")).toHaveCount(10);
     const footer = listPage.locator("[data-part=footer]");
     await expect(footer).toBeVisible();
@@ -1976,10 +1980,9 @@ test.describe("Leads list page", () => {
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
     await page.evaluate(() => document.fonts.ready);
     const listPage = page.locator(".module-list-page");
-    await page
-      .getByRole("checkbox", { name: /Select / })
-      .nth(1)
-      .check({ force: true });
+    const box = page.getByRole("checkbox", { name: /Select / }).nth(1);
+    await untilTakenOver(box);
+    await box.check({ force: true });
     const massUpdateButton = listPage.getByRole("button", { name: "Mass Update" });
     const massBtnBox = requireBox(await massUpdateButton.boundingBox(), "Mass Update");
     const massBtnHeight = px(await tokenLength(page, "--size-button-ellipsis-height"));

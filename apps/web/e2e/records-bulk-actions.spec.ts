@@ -207,3 +207,21 @@ for (const module of modules) {
     });
   });
 }
+
+test("a selection made right after a change of presentation stays", async ({ page }) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(moduleListDefaultPath(org.slug, "Deals"));
+  // A slow server: whatever it still has to say about the change comes after the selection.
+  let asked = 0;
+  await page.route(/presentation=table.*_rsc=/, async (route) => {
+    asked += 1;
+    await new Promise((done) => setTimeout(done, 1_500));
+    await route.continue();
+  });
+  const list = await showList(page, { name: "Deals" } as Module);
+  await selectPair(list, await trackedRows(list));
+  await expect(page).toHaveURL(/presentation=table/);
+  expect(asked).toBe(0);
+  await expect(list.locator("[data-selection-bar]")).toContainText("2 Records Selected.");
+});

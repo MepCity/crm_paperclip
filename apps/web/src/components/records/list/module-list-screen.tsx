@@ -852,9 +852,14 @@ function ModuleListScreenLoaded({
     const params = searchParamsFromListState(next);
     if (requestedPresentation) params.set("presentation", presentation);
     if (openSplit) params.set(SPLIT_PARAM, openSplit);
+    openAddress(params);
+  }
+
+  // The page reads the address in the browser. Staying on it needs no server round trip, during
+  // which the rows of the previous filter, sort or page would still be there to click, and whose
+  // late answer would draw the page anew and lose what was selected meanwhile.
+  function openAddress(params: URLSearchParams) {
     const href = withSearchParams(listBasePath, params);
-    // The page reads the address in the browser. Staying on it needs no server round trip, during
-    // which the rows of the previous filter, sort or page would still be there to click.
     if (window.location.pathname === new URL(href, window.location.href).pathname)
       window.history.pushState(null, "", href);
     else router.push(href);
@@ -1038,7 +1043,7 @@ function ModuleListScreenLoaded({
     setSelectedIds([]);
     if (next !== settings.presentation) changeSettings.ofModule({ presentation: next });
     listCanvas.save(canvasId);
-    router.push(withSearchParams(listBasePath, params));
+    openAddress(params);
   }
 
   const canvasRecordHref = (id: string) => config.paths.record(orgSlug, config.module, id);
