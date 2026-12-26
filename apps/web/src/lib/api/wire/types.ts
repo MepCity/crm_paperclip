@@ -154,6 +154,7 @@ export type WireLayout<Field extends { api_name: string } = WireField> = {
   layout_rules?: readonly WireLayoutRule[];
   field_dependencies?: readonly WireFieldDependency[];
   sections: readonly {
+    id?: string;
     display_label: string;
     column_count: number;
     columns: readonly (readonly string[])[];

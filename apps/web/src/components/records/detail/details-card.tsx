@@ -20,6 +20,7 @@ export type DetailFieldEntry = {
 };
 
 export type DetailSection = {
+  id?: string;
   title: string;
   fields: readonly DetailFieldEntry[];
   /** Replaces the field rows, e.g. the read-only line-item table. */
@@ -71,9 +72,9 @@ export function DetailsCard({
           {/* A section whose fields are all closed to the reader has nothing to say. */}
           {sections
             .filter(({ fields, node }) => node || fields.length > 0)
-            .map((section) => (
+            .map((section, index) => (
               <div
-                key={section.title}
+                key={section.id ?? index}
                 className="detail-details-section-block"
                 data-detail-section={section.title}
               >

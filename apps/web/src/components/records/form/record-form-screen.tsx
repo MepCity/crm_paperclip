@@ -2070,7 +2070,7 @@ function LoadedRecordForm({
             })}
           />
         ) : null}
-        {(wizard || placement ? [] : sections).map((section) => {
+        {(wizard || placement ? [] : sections).map((section, index) => {
           if (rules.omittedSections?.includes(section.label)) return null;
           if (dynamic?.hiddenSections?.includes(section.label)) return null;
           const placed = section.columns.map((column) =>
@@ -2135,7 +2135,7 @@ function LoadedRecordForm({
             }));
             return (
               <FormSection
-                key={section.label}
+                key={section.id ?? index}
                 title={adapter.getLayoutSectionLabel(metadata.apiName, section.label)}
                 layout={mixed ? layout : "single"}
                 headerEnd={
@@ -2199,7 +2199,7 @@ function LoadedRecordForm({
           }
           return (
             <FormSection
-              key={section.label}
+              key={section.id ?? index}
               title={adapter.getLayoutSectionLabel(metadata.apiName, section.label)}
               layout={layout}
             >

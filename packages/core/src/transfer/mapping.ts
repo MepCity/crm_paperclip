@@ -83,6 +83,7 @@ export function normalizeKey(value: string): string {
 }
 
 export const isReferenceType = (type: string) => REFERENCE_TYPES.has(type);
+export const isDottedIdHeader = (header: string) => /\.id\s*$/i.test(header);
 
 const NAME_PARTS = new Set(["Salutation", "First_Name", "Last_Name"]);
 
@@ -104,8 +105,7 @@ export function exportableFields(fields: readonly FieldDefinition[]): FieldDefin
 /**
  * Maps each column to at most one field. Matches the API name, the label and any alias.
  * An ambiguous or unknown header stays unmapped. A reference field that has both a name
- * column and an "<Field> Id" column is mapped to the name column. Dotted id columns
- * belong to another system and are never suggested, even when they are the sole column.
+ * column and an "<Field> Id" or "<Field>.id" column is mapped to the name column.
  * Synonyms fill only fields that no column names, from columns that name no field.
  */
 export function suggestMapping(
@@ -141,23 +141,23 @@ export function suggestMapping(
   const unnamed: { column: number; key: string }[] = [];
   let recordIdTaken = false;
   for (const [column, header] of headers.entries()) {
-    if (/\.id\s*$/i.test(header)) {
-      result.push({ column, field: null });
-      continue;
-    }
+    const dottedId = isDottedIdHeader(header);
     const key = normalizeKey(header);
     let field: string | null = null;
     let id = false;
-    if (idKeys.has(key) && !recordIdTaken) {
+    if (!dottedId && idKeys.has(key) && !recordIdTaken) {
       recordIdTaken = true;
       result.push({ column, field: "id" });
       continue;
     }
-    if (idKeys.has(key)) {
+    if (!dottedId && idKeys.has(key)) {
       result.push({ column, field: null });
       continue;
     }
-    if (primary.has(key)) field = pick(primary, key);
+    if (dottedId) {
+      field = pick(idColumn, key);
+      id = field !== null;
+    } else if (primary.has(key)) field = pick(primary, key);
     else if (secondary.has(key)) field = pick(secondary, key);
     else if (idColumn.has(key)) {
       field = pick(idColumn, key);

@@ -784,7 +784,7 @@ describe("activity transfers", () => {
       );
       const remove = vi.spyOn(s.records, "delete");
       expect((await s.service.undoImport(s.ctx, job.id)).status).toBe("undone");
-      expect(remove).toHaveBeenCalledWith(module, [id]);
+      expect(remove).toHaveBeenCalledWith(module, [id], { importJobId: job.id });
       await expect(s.records.get(module, id)).rejects.toMatchObject({ code: "not_found" });
     },
     15_000,
@@ -1193,6 +1193,141 @@ describe("real-data import and export behaviour", () => {
     const header = preview.headers[mapped.indexOf("Account_Name")];
     // The name column is mapped; the id column of the same field stays unmapped.
     expect(header).toBe("Account Name");
+  });
+});
+
+describe("imported system fields", () => {
+  it("preserves the mapped activity date on create and update, and can undo after a parent touch", async () => {
+    const s = setup();
+    const email = "ıletişim@örnek.test";
+    const added = await s.run("Contacts", [
+      { Last_Name: "Imported", Email: email, Last_Activity_Time: "2026-03-20T09:00:00Z" },
+    ]);
+    expect(added.counts.created).toBe(1);
+    const saved = await contactByEmail(s.records, email);
+    expect(saved).toMatchObject({ Email: email, Last_Activity_Time: "2026-03-20T09:00:00.000Z" });
+    const updated = await s.run(
+      "Contacts",
+      [
+        {
+          Email: email,
+          Last_Activity_Time: "2026-02-20T09:00:00Z",
+          Modified_Time: "2026-04-20T09:00:00Z",
+        },
+      ],
+      { mode: "update" },
+    );
+    expect(updated.counts.updated).toBe(1);
+    expect(await contactByEmail(s.records, email)).toMatchObject({
+      Last_Activity_Time: "2026-02-20T09:00:00.000Z",
+      Modified_Time: "2026-04-20T09:00:00.000Z",
+    });
+
+    const second = await s.run("Contacts", [{ Last_Name: "Parent", Email: "parent@example.test" }]);
+    const parent = await contactByEmail(s.records, "parent@example.test");
+    const task = await s.run("Tasks", [
+      {
+        Subject: "Historical task",
+        Who_Id: String(parent.id),
+        Created_Time: "2026-01-20T09:00:00Z",
+        Modified_Time: "2026-05-20T09:00:00Z",
+      },
+      {
+        Subject: "Older task",
+        Who_Id: String(parent.id),
+        Created_Time: "2026-04-20T09:00:00Z",
+        Modified_Time: "",
+      },
+    ]);
+    expect(task.counts).toMatchObject({ created: 2, errors: 0 });
+    expect(await contactByEmail(s.records, "parent@example.test")).toMatchObject({
+      Last_Activity_Time: "2026-05-20T09:00:00.000Z",
+      Modified_Time: parent.Modified_Time,
+      Modified_By: parent.Modified_By,
+    });
+    const listed = await s.records.list("Tasks", {
+      viewId: "all-tasks",
+      page: 1,
+      perPage: 10,
+      filters: { field: "Subject", comparator: "equal", value: "Historical task" },
+    });
+    const activity = listed.records[0];
+    if (!activity) throw new Error("Missing imported task");
+    const revised = await s.run(
+      "Tasks",
+      [{ id: activity.id, Subject: "Revised task", Created_Time: "2026-06-20T09:00:00Z" }],
+      { mode: "update" },
+    );
+    expect(revised.counts.updated).toBe(1);
+    expect((await s.records.get("Tasks", activity.id)).fields.Created_Time).toBe(
+      activity.fields.Created_Time,
+    );
+    expect((await contactByEmail(s.records, "parent@example.test")).Last_Activity_Time).toBe(
+      "2026-06-20T09:00:00.000Z",
+    );
+    expect((await s.service.undoImport(s.ctx, second.id)).status).toBe("undone");
+    expect(await contactByEmail(s.records, "parent@example.test")).toEqual({});
+  });
+
+  it("imports a manual lock, lets only its own import write through it, and undoes it", async () => {
+    const s = setup();
+    await s.records.locking.configure("Contacts", {
+      manual: true,
+      automatic: false,
+      rules: [],
+      exemptProfiles: [],
+      restrictedActions: ["edit", "delete"],
+      editableFields: [],
+    });
+    const preview = await s.preview("Contacts", ["Locked__s"], [["true"]]);
+    expect(preview.suggestedMapping).toEqual([{ column: 0, field: "Locked__s" }]);
+    const email = "locked@example.test";
+    const job = await s.run(
+      "Contacts",
+      [
+        { Last_Name: "Locked", Email: email, Locked__s: "true", Description: "" },
+        { Last_Name: "Unlocked", Email: "unlocked@example.test", Locked__s: "false" },
+        { Last_Name: "Empty", Email: "empty@example.test", Locked__s: "" },
+      ],
+      { mode: "both" },
+    );
+    expect(job.counts).toMatchObject({ created: 3, updated: 0, errors: 0 });
+    const saved = await contactByEmail(s.records, email);
+    const id = String(saved.id);
+    expect(saved.Locked__s).toBe(true);
+    await expect(
+      s.records.update("Contacts", id, { Description: "Later row" }, { importJobId: job.id }),
+    ).resolves.toMatchObject({ fields: { Locked__s: true, Description: "Later row" } });
+    expect((await s.records.locking.info("Contacts", id)).lock).toMatchObject({
+      by: s.ctx.userId,
+      source: "manual",
+    });
+    await expect(s.records.update("Contacts", id, { Description: "Manual" })).rejects.toMatchObject(
+      {
+        code: "record_locked",
+      },
+    );
+    await expect(s.records.delete("Contacts", [id])).rejects.toMatchObject({
+      code: "record_locked",
+    });
+    const external = await s.run("Contacts", [{ Email: email, Description: "External import" }], {
+      mode: "update",
+    });
+    expect(external.rows).toMatchObject([{ code: "record_locked" }]);
+    for (const address of ["unlocked@example.test", "empty@example.test"])
+      expect((await contactByEmail(s.records, address)).Locked__s).toBe(false);
+    const update = await s.run(
+      "Contacts",
+      [{ Email: "unlocked@example.test", Locked__s: "true", Description: "Updated" }],
+      { mode: "update" },
+    );
+    expect(update.counts.updated).toBe(1);
+    expect(await contactByEmail(s.records, "unlocked@example.test")).toMatchObject({
+      Locked__s: false,
+      Description: "Updated",
+    });
+    expect((await s.service.undoImport(s.ctx, job.id)).status).toBe("undone");
+    expect(await contactByEmail(s.records, email)).toEqual({});
   });
 });
 

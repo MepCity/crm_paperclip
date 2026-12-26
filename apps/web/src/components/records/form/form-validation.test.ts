@@ -117,6 +117,8 @@ test("a number field an organization added can be negative", () => {
 test("isEmailFormatValid accepts common addresses", () => {
   expect(isEmailFormatValid("user@example.test")).toBe(true);
   expect(isEmailFormatValid("bad")).toBe(false);
+  expect(isEmailFormatValid("İnfo@örnek.test")).toBe(true);
+  expect(isEmailFormatValid("İnfo@örnek")).toBe(false);
 });
 
 test("date accepts a real day and an empty field", () => {

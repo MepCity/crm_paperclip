@@ -52,17 +52,31 @@ describe("suggestMapping", () => {
   it("prefers the name column over the id column of a reference field", () => {
     expect(map(["Kayıt Sahibi", "Kayıt Sahibi Id"])).toEqual(["Owner", null]);
     expect(map(["Kayıt Sahibi.id", "Kayıt Sahibi"])).toEqual([null, "Owner"]);
-    expect(map(["Kayıt Sahibi.id"])).toEqual([null]);
+    expect(map(["Kayıt Sahibi.id"])).toEqual(["Owner"]);
     expect(map(["Kayıt Sahibi Id"])).toEqual(["Owner"]);
     expect(map(["Kayıt Sahibi"])).toEqual(["Owner"]);
   });
-  it("never suggests dotted ids, including literal field labels and record ids", () => {
+  it("suggests dotted ids only for lookup and owner fields", () => {
     expect(
       suggestMapping(
         ["Bağlandı.id", "Record.id", "Owner.ID  "],
         [{ apiName: "Connected_To", label: "Bağlandı.id", type: "text" }, ...fields],
       ).map((item) => item.field),
-    ).toEqual([null, null, null]);
+    ).toEqual([null, null, "Owner"]);
+  });
+  it("uses either language for lookup and audit IDs and still prefers the name", () => {
+    const lookupFields = [
+      { apiName: "Account_Name", label: "Firma Adı", type: "lookup", aliases: ["Account Name"] },
+      { apiName: "Created_By", label: "Oluşturan", type: "ownerlookup", aliases: ["Created By"] },
+    ];
+    expect(suggestMapping(["Firma Adı.id", "Oluşturan.id", "Created By"], lookupFields)).toEqual([
+      { column: 0, field: "Account_Name" },
+      { column: 1, field: null },
+      { column: 2, field: "Created_By" },
+    ]);
+    expect(suggestMapping(["Created By.id"], lookupFields)).toEqual([
+      { column: 0, field: "Created_By" },
+    ]);
   });
   it("does not guess between fields that share an alias", () => {
     const shared = [

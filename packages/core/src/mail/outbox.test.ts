@@ -168,6 +168,18 @@ describe("mail outbox compose", () => {
       s.outbox.compose(s.mail({ attachments: [file("1", MAX_OUTBOUND_ATTACHMENT_BYTES)] })),
     ).resolves.toBeTruthy();
   });
+  it.each(["ıletişim@örnek.test", "İnfo@example.test", "first@example.test\nsecond@example.test"])(
+    "rejects an unsendable address before writing mail or queuing a job",
+    async (address) => {
+      const s = await setup();
+      await expect(s.outbox.compose(s.mail({ to: [{ address }] }))).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+      expect((await s.repository.read("org-a")).outbox).toHaveLength(0);
+      expect(await s.queue.claim({ workerId: "w", limit: 10, leaseMs: 1000 })).toHaveLength(0);
+    },
+  );
+
   it("requires a recipient and rejects the same key on another mailbox", async () => {
     const s = await setup();
     await expect(s.outbox.compose(s.mail({ to: [] }))).rejects.toBeInstanceOf(ValidationError);

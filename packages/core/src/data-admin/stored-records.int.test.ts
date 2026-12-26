@@ -1,7 +1,7 @@
-import { closeDb, createDb, type Database } from "@crm/db";
+import { closeDb, createDb, type Database, schema } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
@@ -97,6 +97,93 @@ describe("storage", () => {
 });
 
 describe("sample data", () => {
+  it("clears open activity reminders for removed samples and normal deletes only", async () => {
+    await install(true);
+    const { ctx } = await createTestOrganization();
+    const { ctx: other } = await createTestOrganization();
+    const records = service(ctx);
+    const samples = await findSampleData(ctx);
+    const removed = ["Calls", "Tasks", "Events"].map((module) => {
+      const id = samples.modules.find((entry) => entry.module === module)?.ids[0];
+      if (!id) throw new Error(`Missing sample for ${module}`);
+      return { module, id };
+    });
+    const own = {
+      module: "Tasks",
+      id: (await records.create("Tasks", { Subject: "Own task" })).id,
+    };
+    const seedReminders = (org: OrgContext, activities: typeof removed) =>
+      withOrg(org, async (tx) => {
+        for (const { module, id } of activities) {
+          await tx.insert(schema.activityReminders).values({
+            organizationId: org.orgId,
+            recordModule: module,
+            recordId: id,
+            slot: "test",
+            dueAt: new Date(),
+            outcome: "delivered",
+            executedAt: new Date(),
+          });
+          await tx.insert(schema.notifications).values([
+            {
+              organizationId: org.orgId,
+              recipientUserId: org.userId,
+              kind: "activity_reminder",
+              subject: { recordModule: module, recordId: id },
+            },
+            {
+              organizationId: org.orgId,
+              recipientUserId: org.userId,
+              kind: "activity_reminder",
+              subject: { recordModule: module, recordId: id },
+              readAt: new Date(),
+            },
+          ]);
+        }
+      });
+    const retained = (org: OrgContext) =>
+      withOrg(org, async (tx) => {
+        // The integration connection reads across tenants, so scope each snapshot explicitly.
+        const deliveries = await tx
+          .select({ recordId: schema.activityReminders.recordId })
+          .from(schema.activityReminders)
+          .where(eq(schema.activityReminders.organizationId, org.orgId))
+          .orderBy(schema.activityReminders.recordId);
+        const notices = await tx
+          .select({ readAt: schema.notifications.readAt, subject: schema.notifications.subject })
+          .from(schema.notifications)
+          .where(eq(schema.notifications.organizationId, org.orgId))
+          .orderBy(schema.notifications.id);
+        return {
+          deliveries: deliveries.map(({ recordId }) => recordId),
+          open: notices.filter(({ readAt }) => readAt === null).map(({ subject }) => subject),
+          read: notices.filter(({ readAt }) => readAt !== null).length,
+        };
+      });
+    await seedReminders(ctx, [...removed, own]);
+    await seedReminders(other, removed);
+    const foreign = await retained(other);
+    expect(foreign.deliveries).toEqual(removed.map(({ id }) => id).sort());
+    expect(foreign.open).toHaveLength(removed.length);
+    expect(foreign.read).toBe(removed.length);
+    await withOrg(ctx, (tx) =>
+      tx.execute(
+        sql`SELECT public.clear_removed_activity_notices(ARRAY['Tasks'], ARRAY[${own.id}]::text[])`,
+      ),
+    );
+    expect((await retained(ctx)).open).toHaveLength(4);
+
+    await removeSampleData(ctx);
+    expect(await retained(ctx)).toEqual({
+      deliveries: [own.id],
+      open: [{ recordModule: own.module, recordId: own.id }],
+      read: 4,
+    });
+    await records.delete("Tasks", [own.id]);
+    expect(await retained(ctx)).toEqual({ deliveries: [], open: [], read: 4 });
+    expect(await retained(other)).toEqual(foreign);
+  });
+
   it("offers only records of the seed that nobody changed or used", async () => {
     await install(true);
     const { ctx } = await createTestOrganization();

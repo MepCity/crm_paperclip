@@ -385,6 +385,15 @@ describe("activity automation", () => {
           idempotencyKey: "outsider",
         }),
       ).toBe("not_sent");
+      const unsendable = { userId: null, address: "ıletişim@örnek.test" };
+      await expect(
+        send(ctx, {
+          module: "Tasks",
+          record,
+          to: [unsendable],
+          idempotencyKey: "unsendable",
+        }),
+      ).resolves.toBe("not_sent");
       const member = await addTestMember(ctx, "member");
       expect(
         await send(ctx, {
@@ -392,6 +401,7 @@ describe("activity automation", () => {
           record,
           to: [
             { userId: member.ctx.userId, address: null },
+            unsendable,
             { userId: elsewhere.userId, address: null },
           ],
           idempotencyKey: "member",

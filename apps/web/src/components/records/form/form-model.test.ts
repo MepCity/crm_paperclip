@@ -54,6 +54,23 @@ const metadata: ModuleMetadata = {
 };
 
 describe("metadata form model", () => {
+  it("keeps the IDs of identically named sections when form columns are overridden", () => {
+    const sections = metadata.layout.map((section, index) => ({
+      ...section,
+      id: `section-${index}`,
+      label: "Information",
+    }));
+    const custom = { ...metadata, layout: sections };
+    const form = buildFormModel(custom, "create");
+    const placed = applySectionColumnOverrides(
+      form,
+      { Information: [["Required"]] },
+      custom,
+      "create",
+    );
+    expect(placed.map(({ id }) => id)).toEqual(["section-0", "section-1"]);
+  });
+
   it("keeps section/column order, filters by surface and retains required/read-only flags", () => {
     const create = buildFormModel(metadata, "create");
     expect(create.map((s) => s.label)).toEqual(["First section", "Second section"]);

@@ -112,6 +112,14 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
   assertWrite(module: string, record: RecordData, write: LockedWrite, input?: RecordInput): void;
   /** Whether the lock was set under a configuration, unlike the ones from before there was any. */
   configured(module: string, id: string): boolean;
+  canImportLock(module: string): Promise<boolean>;
+  setManualLock(
+    module: string,
+    record: RecordData,
+    reason: string,
+    importJobId?: string,
+  ): RecordData;
+  ownsImportLock(module: string, id: string, jobId: string): boolean;
   /** Brings the locks of everything this commit wrote up to date. */
   settle(before: { modules: Modules; locks: Locks }, mechanism: string): LockChange[];
 } {
@@ -345,6 +353,36 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
     return access.can(module, "edit") && access.tool("lock", module);
   };
 
+  const setManualLock = (
+    module: string,
+    record: RecordData,
+    reason: string,
+    importJobId?: string,
+  ): RecordData => {
+    assertLockable(module);
+    if (!mayLock(module)) throw new ForbiddenError(undefined, "permission_denied");
+    if (!state.locking.get(module)?.manual)
+      throw new ConflictError(
+        errorText("manualLockOff", "Records of this module cannot be locked by hand."),
+      );
+    if (record.fields.Converted__s === true)
+      throw new ConflictError(
+        errorText("leadConverted", "This lead is converted and can no longer be changed."),
+      );
+    if (record.fields[LOCK_FIELD] === true)
+      throw new ConflictError(errorText("alreadyLocked", "This record is already locked."));
+    state.locks = new Map(state.locks).set(lockKey(module, record.id), {
+      source: "manual",
+      by: deps.ctx.userId,
+      reason,
+      time: deps.now().toISOString(),
+      ...(importJobId ? { importJobId } : {}),
+    });
+    const locked = withFlag(record, true);
+    deps.moduleStore(module).records.set(record.id, locked);
+    return locked;
+  };
+
   const mayUnlock = (module: string, lock: RecordLock | undefined) => {
     if (!deps.member) return false;
     if (!lock) return isAdministrator();
@@ -356,6 +394,20 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
 
   return {
     assertWrite,
+    setManualLock,
+    async canImportLock(module) {
+      const access = await deps.access();
+      return (
+        isLockable(deps.fields(module)) &&
+        state.locking.get(module)?.manual === true &&
+        !access?.hiddenFields(module).has(LOCK_FIELD) &&
+        mayLock(module)
+      );
+    },
+    ownsImportLock(module, id, jobId) {
+      const lock = state.locks.get(lockKey(module, id));
+      return lock?.source === "manual" && lock.importJobId === jobId;
+    },
     configured: (module, id) => state.locks.has(lockKey(module, id)),
     settle(before, mechanism) {
       const changes: LockChange[] = [];
@@ -539,24 +591,7 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
           }),
         );
       await deps.atomic({ module, mechanism: "lock" }, () => {
-        const record = deps.record(module, id);
-        if (!state.locking.get(module)?.manual)
-          throw new ConflictError(
-            errorText("manualLockOff", "Records of this module cannot be locked by hand."),
-          );
-        if (record.fields.Converted__s === true)
-          throw new ConflictError(
-            errorText("leadConverted", "This lead is converted and can no longer be changed."),
-          );
-        if (record.fields[LOCK_FIELD] === true)
-          throw new ConflictError(errorText("alreadyLocked", "This record is already locked."));
-        state.locks = new Map(state.locks).set(lockKey(module, id), {
-          source: "manual",
-          by: deps.ctx.userId,
-          reason,
-          time: deps.now().toISOString(),
-        });
-        deps.moduleStore(module).records.set(id, withFlag(record, true));
+        setManualLock(module, deps.record(module, id), reason);
       });
     },
     async unlock(module, id) {

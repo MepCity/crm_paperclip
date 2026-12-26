@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { LAST_ACTIVITY_TIME } from "../../activity-automation/record-activity";
 import { isCommentList, recordComments } from "../comments";
 import type {
   FieldDefinition,
@@ -28,7 +29,7 @@ const audit = new Set([
   "Created_Time",
   "Modified_By",
   "Modified_Time",
-  "Last_Activity_Time",
+  LAST_ACTIVITY_TIME,
   // Locks have entries of their own.
   LOCK_FIELD,
 ]);

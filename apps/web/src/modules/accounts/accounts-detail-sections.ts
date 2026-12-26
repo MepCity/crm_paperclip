@@ -93,6 +93,6 @@ export function buildAccountsDetailSections(
           });
         }
       });
-      return { title: section.label, fields };
+      return { id: section.id, title: section.label, fields };
     });
 }

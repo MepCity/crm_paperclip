@@ -77,7 +77,7 @@ function buildLeadInformationSection(
       });
     }
   });
-  return { title: section.label, fields };
+  return { id: section.id, title: section.label, fields };
 }
 
 function buildAddressSection(
@@ -86,6 +86,7 @@ function buildAddressSection(
   record: RecordData,
 ): DetailSection {
   return {
+    id: section.id,
     title: section.label,
     fields: [
       ...buildCompositeAddressDetailFields(
@@ -121,7 +122,7 @@ function buildDescriptionSection(
       value: fieldOnRecord(record, apiName) ?? null,
     });
   }
-  return { title: section.label, fields };
+  return { id: section.id, title: section.label, fields };
 }
 
 export function buildLeadsDetailSections(

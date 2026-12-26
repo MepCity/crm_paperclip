@@ -295,15 +295,8 @@ function TypedFieldInput({
           value={text}
           maxLength={field.maxLength}
           placeholder={placeholder}
-          type={
-            field.dataType === "phone"
-              ? "tel"
-              : field.dataType === "email"
-                ? "email"
-                : field.dataType === "website"
-                  ? "url"
-                  : "text"
-          }
+          type={field.dataType === "phone" ? "tel" : field.dataType === "website" ? "url" : "text"}
+          inputMode={field.dataType === "email" ? "email" : undefined}
           prefix={
             textPrefix ? (
               <span className="record-prefix pl-(--space-3)">{textPrefix}</span>

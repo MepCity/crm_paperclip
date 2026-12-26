@@ -5,6 +5,7 @@ import {
   coordinateRange,
   type FieldDefinition,
   type FieldValue,
+  isEmailAddress,
   isFileField,
   isSubform,
   isValidPhone,
@@ -49,17 +50,7 @@ function textsFor(formatEmpty?: ((label: string) => string) | ValidationTexts): 
   return typeof formatEmpty === "function" ? { ...ENGLISH_TEXTS, empty: formatEmpty } : formatEmpty;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function isEmailFormatValid(value: string): boolean {
-  if (typeof document !== "undefined") {
-    const probe = document.createElement("input");
-    probe.type = "email";
-    probe.value = value;
-    return probe.checkValidity();
-  }
-  return EMAIL_PATTERN.test(value);
-}
+export const isEmailFormatValid = isEmailAddress;
 
 function skippedField(field: FieldDefinition): boolean {
   return (
@@ -97,7 +88,7 @@ function validateField(
   const untouched = saved !== undefined && textValue(value) === textValue(saved);
 
   if (field.dataType === "email" && !untouched) {
-    const text = textValue(value);
+    const text = textValue(normalized);
     if (text && !isEmailFormatValid(text)) return texts.format(label);
   }
 

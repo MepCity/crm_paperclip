@@ -504,6 +504,7 @@ export async function readFixtureModuleProjection(
       layout: effective.inheritsBaselineLayouts
         ? structuredClone(bundle.metadata.layout)
         : layout.sections.map((section) => ({
+            id: section.id,
             label: section.label,
             columnCount: section.columnCount,
             columns: section.columns.map((column) => column.map(apiName)),

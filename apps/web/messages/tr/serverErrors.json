@@ -213,6 +213,7 @@
     "mappingMisfit": "{field} için seçilen müşteri adayı alanı uymuyor.",
     "viewNameMissing": "Özel görünüm adını girin.",
     "viewNameTooLong": "Görünüm adı çok uzun.",
+    "sectionNameTaken": "Bu bölüm zaten var. Mevcut bölümü kullanın.",
     "viewNameTaken": "Bu adda bir görünüm zaten var.",
     "viewColumnsMissing": "En az bir sütun seçin.",
     "viewColumnsUnknown": "Seçilen sütunlardan biri artık yok ya da size kapalı.",

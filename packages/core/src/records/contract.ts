@@ -256,6 +256,7 @@ export function fieldFractionDigits(
 }
 
 export interface LayoutSection {
+  id?: string;
   label: string;
   columnCount: number;
   columns: readonly (readonly string[])[];
@@ -608,9 +609,13 @@ export interface RecordWriteOptions {
   expectedRevision?: string | Readonly<Record<string, string>>;
   /**
    * Source timestamps kept by a data import (ISO 8601, UTC). Only the import path sets them;
-   * `createdTime` applies to create, `modifiedTime` to create and update.
+   * Only create stores `createdTime` on the row. An activity can use it to date a parent touch.
    */
-  sourceTimes?: { createdTime?: string; modifiedTime?: string };
+  sourceTimes?: { createdTime?: string; modifiedTime?: string; lastActivityTime?: string };
+  /** Internal identifier of the import that owns the lock, including during its undo. */
+  importJobId?: string;
+  /** Create only. Import a manual lock in the same write as the record. */
+  sourceLocked?: true;
   /** Source audit actors resolved by an import. The history entry still uses the writer. */
   sourceActors?: { createdBy?: string; modifiedBy?: string };
   /** Create only: numbers mapped by an import, with a receipt for each replaced duplicate. */
@@ -876,6 +881,8 @@ export interface RecordService {
     ownerId: string,
     options?: RecordWriteOptions,
   ): Promise<void>;
+  /** Whether the importer can map the manual-lock field for this module. */
+  canImportLock?(module: ModuleApiName): Promise<boolean>;
   /**
    * Deletes the records with their related records (delete-cascade.ts) in one atomic write: all
    * of them go to the Recycle Bin or none.

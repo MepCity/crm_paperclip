@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { outgoingFields } from "../compliance/limits";
 import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { mailParticipantSchema } from "../mail/types";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
 import { queueTaskNotice, type TaskNoticeSubject } from "./task-notices";
@@ -50,7 +51,11 @@ export function outboxReminderMail(
     const addresses = new Set(
       to.flatMap(({ userId, address }) => (userId && emailOf.get(userId)) || address || []),
     );
-    if (!from || addresses.size === 0) return "not_sent";
+    const recipients = [...addresses].flatMap((address) => {
+      const parsed = mailParticipantSchema.safeParse({ address });
+      return parsed.success ? [parsed.data] : [];
+    });
+    if (!from || recipients.length === 0) return "not_sent";
     // The mail leaves the application: a title that may not is left out, the reminder still arrives.
     const outgoing = await outgoingFields(ctx, module, record, "external");
     const title = outgoing?.[TITLE_FIELDS[module] ?? ""];
@@ -58,7 +63,7 @@ export function outboxReminderMail(
       idempotencyKey,
       mailboxId: mailbox.id,
       from: { address: from },
-      to: [...addresses].map((address) => ({ address })),
+      to: recipients,
       subject: typeof title === "string" ? title : "",
       summary: "Activity reminder",
     });

@@ -1,3 +1,4 @@
+import { LAST_ACTIVITY_TIME } from "../../activity-automation/record-activity";
 import type { FieldValue, ListView, ModuleMetadata, RecordData, RecordInput } from "../contract";
 import { MADE_NAME_FIELD, madeModuleNumber } from "../made-modules";
 import { REGISTRATION_DECISION_FIELDS } from "../partners";
@@ -144,7 +145,7 @@ export const leadsManagedFields = new Set([
   "Modified_By",
   "Created_Time",
   "Modified_Time",
-  "Last_Activity_Time",
+  LAST_ACTIVITY_TIME,
   "Converted_Date_Time",
   "Lead_Conversion_Time",
   "Lead_Status_Modified_Time",
@@ -156,7 +157,7 @@ const contactsManaged = new Set([
   "Modified_By",
   "Created_Time",
   "Modified_Time",
-  "Last_Activity_Time",
+  LAST_ACTIVITY_TIME,
   "id",
 ]);
 
@@ -444,7 +445,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
       "Modified_By",
       "Created_Time",
       "Modified_Time",
-      "Last_Activity_Time",
+      LAST_ACTIVITY_TIME,
     ]),
     searchFields: ["Campaign_Name", "Description"],
     initialNextId: 220000000000000000n,

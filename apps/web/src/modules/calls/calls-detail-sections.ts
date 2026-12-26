@@ -90,6 +90,6 @@ export function buildCallsDetailSections(
         });
       }
     }
-    return { title: section.label, fields };
+    return { id: section.id, title: section.label, fields };
   });
 }

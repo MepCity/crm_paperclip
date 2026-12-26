@@ -6,13 +6,14 @@ import {
   type FieldValue,
   lookupTargetModules,
   type RecordInput,
+  type RecordWriteOptions,
 } from "../contract";
 import { isFileField, recordFiles } from "../files";
 import { isJsonArray, isJsonObject } from "../json";
 import { isMultiLookup, MAX_LINKED_RECORDS, singleLookup } from "../multi-lookup";
 import { isOpenPicklist } from "../picklist-policy";
 import { isSubform, subformRows } from "../subform";
-import { coordinateRange } from "../value-rules";
+import { coordinateRange, isEmailAddress } from "../value-rules";
 import { checkRows, rowListErrors } from "./subforms";
 
 function valueLength(value: FieldValue): number | undefined {
@@ -175,26 +176,21 @@ export function validateInput(
     throw new ValidationError(errors, undefined, mandatory ? "mandatory" : "invalid");
 }
 
+const SOURCE_TIME_FIELDS = {
+  createdTime: "Created_Time",
+  modifiedTime: "Modified_Time",
+  lastActivityTime: "Last_Activity_Time",
+};
 const SOURCE_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 /** Import-supplied timestamps must be UTC ISO 8601 instants. */
-export function assertSourceTimes(
-  times: { createdTime?: string; modifiedTime?: string } | undefined,
-) {
+export function assertSourceTimes(times: RecordWriteOptions["sourceTimes"]) {
   for (const [key, value] of Object.entries(times ?? {}))
     if (value !== undefined && !(SOURCE_TIME.test(value) && Number.isFinite(Date.parse(value))))
       throw new ValidationError({
-        [key === "createdTime" ? "Created_Time" : "Modified_Time"]: [
+        [SOURCE_TIME_FIELDS[key as keyof typeof SOURCE_TIME_FIELDS]]: [
           "Enter a UTC date and time as YYYY-MM-DDTHH:mm:ssZ.",
         ],
       });
-}
-
-/** The browser's e-mail check (WHATWG "valid e-mail address"), so form and server agree. */
-const EMAIL_FORMAT =
-  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-
-export function isEmailAddress(value: string): boolean {
-  return EMAIL_FORMAT.test(value);
 }
 
 /**

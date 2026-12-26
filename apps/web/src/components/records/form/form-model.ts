@@ -23,6 +23,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 
 export type FormMode = "create" | "edit";
 export interface FormSectionModel {
+  id?: string;
   label: string;
   columns: FieldDefinition[][];
 }
@@ -38,6 +39,7 @@ export function buildFormModel(
   const placedFields = (name: string) =>
     fields.get(name)?.dataType === "address" ? [name, ...addressPartNames(name)] : [name];
   return metadata.layout.map((section) => ({
+    ...(section.id ? { id: section.id } : {}),
     label: section.label,
     columns: section.columns.map((column) =>
       column.flatMap(placedFields).flatMap((name) => {
@@ -84,7 +86,7 @@ export function applySectionColumnOverrides(
       column.filter((field) => !placed.has(field.apiName)),
     );
     return {
-      label: section.label,
+      ...section,
       columns: Array.from(
         { length: Math.max(override.length, section.columns.length) },
         (_, index) =>

@@ -3,7 +3,7 @@ import { ADDRESS_PARTS, type FieldDefinition } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { PIPELINE_FIELD, STANDARD_PIPELINE } from "@crm/core/records/pipelines";
 import type { NameTranslations } from "@crm/core/translations/model";
-import { english, turkish } from "./catalogs";
+import { english, type MessageKey, turkish } from "./catalogs";
 import type { ModuleName, ModuleNames } from "./module-names";
 import type { UiLanguage } from "./resolve-language";
 
@@ -221,6 +221,21 @@ export function translatedTitle(
     entries.find(([source]) => source === title)?.[1] ??
     entries.find(([, text]) => text === title)?.[1]
   );
+}
+
+export function layoutSectionLabel(
+  names: NameTranslations | null,
+  module: string,
+  title: string,
+  language: UiLanguage,
+  t: (key: MessageKey) => string,
+): string {
+  const translated = translatedTitle(names, "sections", module, title);
+  if (translated !== undefined) return translated;
+  const builtIn = own(english.metadata.sections as Record<string, string>, title);
+  return language === "tr" && builtIn === title
+    ? t(`metadata.sections.${title}` as MessageKey)
+    : title;
 }
 
 export const translatedRelatedList = (names: NameTranslations | null, key: string) =>

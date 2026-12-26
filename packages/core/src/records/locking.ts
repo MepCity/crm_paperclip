@@ -59,7 +59,7 @@ export interface LockingInput extends Omit<LockingConfiguration, "rules"> {
 
 /** Why and by whom a record is locked, stored beside the record under `<module>/<id>`. */
 export type RecordLock = { time: string } & (
-  | { source: "manual"; by: string; reason: string }
+  | { source: "manual"; by: string; reason: string; importJobId?: string }
   | { source: "rule"; ruleId: string }
 );
 

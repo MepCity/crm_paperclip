@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "../errors";
 import { type Job, JobExecutionError, type JobHandler, type JobQueue, jobKey } from "../jobs";
 import { NotificationService } from "../notifications";
@@ -11,7 +11,8 @@ import {
   systemOrgContext,
   withOrg,
 } from "../tenancy";
-import type { OrgContext } from "../tenancy/types";
+import type { OrgContext, Transaction } from "../tenancy/types";
+import { RELATED_ACTIVITIES } from "./record-activity";
 import { ACTIVITY_REMINDER_JOB_KIND } from "./types";
 import { type PlannedReminder, planReminders } from "./values";
 
@@ -109,6 +110,26 @@ function recipients(record: RecordData, reminder: PlannedReminder) {
   });
 }
 
+/** Serializes delivery against removal of the activity and its notices in the record store. */
+async function reminderActivityExists(
+  tx: Transaction,
+  orgId: string,
+  module: string,
+  recordId: string,
+): Promise<boolean> {
+  if (!RELATED_ACTIVITIES.has(module)) return true;
+  const row = await tx.execute(sql`
+    SELECT 1 WHERE
+      NOT EXISTS (SELECT FROM record_store_heads WHERE organization_id = ${orgId})
+      OR EXISTS (
+        SELECT FROM record_store_entries
+        WHERE organization_id = ${orgId} AND kind = 'record'
+          AND module = ${module} AND entry_key = ${recordId}
+        FOR SHARE
+      )`);
+  return row.rows.length > 0;
+}
+
 /** Delivers one reminder. The delivery row and the notifications commit together. */
 export async function deliverReminder(
   deps: ActivityAutomationDeps,
@@ -133,6 +154,7 @@ export async function deliverReminder(
   );
   if (!reminder) return "superseded";
   return withOrg(ctx, async (tx) => {
+    if (!(await reminderActivityExists(tx, orgId, module, recordId))) return "superseded";
     const to = recipients(record, reminder);
     // Outside participants have no pop-up, so theirs is always an email.
     const byMail = to.filter(({ userId }) => reminder.action !== "POPUP" || userId === null);
@@ -212,8 +234,9 @@ export function createReminderHandler(deps: ActivityAutomationDeps): JobHandler 
     async onFailed(job) {
       const { moduleRef, recordId, slotRef, dueRef } = job.payload;
       if (!moduleRef || !recordId || !slotRef || !dueRef) return;
-      await withOrg(systemOrgContext(job.organizationId), (tx) =>
-        tx
+      await withOrg(systemOrgContext(job.organizationId), async (tx) => {
+        if (!(await reminderActivityExists(tx, job.organizationId, moduleRef, recordId))) return;
+        await tx
           .insert(schema.activityReminders)
           .values({
             organizationId: job.organizationId,
@@ -224,8 +247,8 @@ export function createReminderHandler(deps: ActivityAutomationDeps): JobHandler 
             outcome: "failed",
             reason: job.lastErrorCode ?? "internal",
           })
-          .onConflictDoNothing(),
-      );
+          .onConflictDoNothing();
+      });
     },
   };
 }

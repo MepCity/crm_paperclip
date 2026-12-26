@@ -100,8 +100,8 @@ export function RecordPrintScreen({
           {choice?.chooser}
         </PrintToolbar>
         <AllDayProvider value={record.fields.All_day === true}>
-          {sections.map((section) => (
-            <section key={section.title} className="print-page__section">
+          {sections.map((section, index) => (
+            <section key={section.id ?? index} className="print-page__section">
               <h2 className="print-page__section-title">
                 {metadata.getLayoutSectionLabel(definition.apiName, section.title)}
               </h2>

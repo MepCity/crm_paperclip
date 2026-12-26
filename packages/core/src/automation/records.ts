@@ -1,3 +1,4 @@
+import { LAST_ACTIVITY_TIME } from "../activity-automation/record-activity";
 import {
   DOTTED_DAY_FIRST_FORMAT,
   formatDate,
@@ -60,7 +61,7 @@ export type RuleRecordsFactory = (
 };
 
 /** Changes nobody made on purpose; they never count as an edit. */
-const BOOKKEEPING = new Set(["Modified_Time", "Modified_By", "Last_Activity_Time", "Tag"]);
+const BOOKKEEPING = new Set(["Modified_Time", "Modified_By", LAST_ACTIVITY_TIME, "Tag"]);
 
 const isReference = (value: unknown): value is { module: string; id: string } =>
   typeof value === "object" && value !== null && "module" in value && "id" in value;

@@ -1,3 +1,4 @@
+import { LAST_ACTIVITY_TIME, RELATED_ACTIVITIES } from "../activity-automation/record-activity";
 import { alarmValue } from "../activity-automation/values";
 import { AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
 import {
@@ -14,17 +15,19 @@ import {
   zonedDay,
 } from "../format";
 import { enteredField, isClosed, looksMasked, type MaskedType } from "../masking/model";
-import type {
-  FieldDefinition,
-  FieldValue,
-  ListView,
-  ModuleMetadata,
-  PicklistOption,
-  RecordData,
-  RecordService,
-  RecordWriteOptions,
+import {
+  type FieldDefinition,
+  type FieldValue,
+  type ListView,
+  lookupTargetModules,
+  type ModuleMetadata,
+  type PicklistOption,
+  type RecordData,
+  type RecordService,
+  type RecordWriteOptions,
 } from "../records/contract";
 import { isFileField } from "../records/files";
+import { LOCK_FIELD } from "../records/locking";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
 import { isOpenPicklist } from "../records/picklist-policy";
@@ -49,6 +52,7 @@ import {
   type ColumnFormat,
   type DateOrder,
   formatKind,
+  isDottedIdHeader,
   isReferenceType,
   matchPicklistOption,
   matchPicklistOptions,
@@ -106,7 +110,8 @@ const managed = new Set([
   "Modified_By",
   "Created_Time",
   "Modified_Time",
-  "Locked__s",
+  LAST_ACTIVITY_TIME,
+  LOCK_FIELD,
 ]);
 export const writable = (field: FieldDefinition) =>
   !field.readOnly &&
@@ -115,21 +120,31 @@ export const writable = (field: FieldDefinition) =>
   field.dataType !== "subform" &&
   !isFileField(field) &&
   (field.views.create || field.views.edit);
-const TIME_FIELDS = new Set(["Created_Time", "Modified_Time"]);
+function coerceBoolean(field: FieldDefinition, raw: string): boolean {
+  const word = normalizeKey(raw);
+  if (["true", "yes", "evet", "1"].includes(word)) return true;
+  if (["false", "no", "hayir", "0"].includes(word)) return false;
+  throw new RowError("invalid_value", field.apiName);
+}
+
+const TIME_FIELDS = new Set(["Created_Time", "Modified_Time", LAST_ACTIVITY_TIME]);
 const ACTOR_FIELDS = new Set(["Created_By", "Modified_By"]);
 const isAddedAutoNumber = (field: FieldDefinition) =>
   field.dataType === "autonumber" && field.autoNumber !== undefined;
 /** Writable fields plus the system values that a file can carry over. */
 export const importable = (field: FieldDefinition) =>
-  writable(field) ||
+  (writable(field) &&
+    (!isReferenceType(field.dataType) ||
+      field.dataType === "ownerlookup" ||
+      lookupTargetModules(field).length > 0)) ||
   (TIME_FIELDS.has(field.apiName) && field.dataType === "datetime") ||
   (!isClosed(field) &&
-    ((ACTOR_FIELDS.has(field.apiName) && field.dataType === "ownerlookup") ||
+    ((field.apiName === LOCK_FIELD && field.dataType === "boolean") ||
+      (ACTOR_FIELDS.has(field.apiName) && field.dataType === "ownerlookup") ||
       isAddedAutoNumber(field)));
 /** The form of a call has no owner to choose, but a file says whose call it was. */
 const isCallOwner = (module: TransferModule, field: FieldDefinition) =>
   module === "Calls" && field.apiName === "Owner" && !field.readOnly;
-const activityModule = (module: TransferModule) => ["Tasks", "Events", "Calls"].includes(module);
 
 /** The field whose target module `$se_module` names: what a note or an activity belongs to. */
 const parentField = (module: TransferModule) =>
@@ -137,7 +152,7 @@ const parentField = (module: TransferModule) =>
     ? "Parent_Id"
     : module === "Appointments__s"
       ? "Appointment_For"
-      : activityModule(module)
+      : RELATED_ACTIVITIES.has(module)
         ? "What_Id"
         : undefined;
 
@@ -466,10 +481,22 @@ export function validateMapping(
   module: TransferModule,
   upload: Upload,
   settings: ImportSettings,
+  canImportLock = false,
 ): string | null {
   if (!["add", "update", "both"].includes(settings.mode))
     throw new ValidationError({ mode: ["Invalid import mode."] });
-  const seen = validateColumns(metadata.fields, upload, settings.mapping, importable);
+  const mapping =
+    settings.mode === "update"
+      ? settings.mapping.map((item) =>
+          item.field === LOCK_FIELD ? { ...item, field: null } : item,
+        )
+      : settings.mapping;
+  const seen = validateColumns(
+    metadata.fields,
+    upload,
+    mapping,
+    (field) => importable(field) && (field.apiName !== LOCK_FIELD || canImportLock),
+  );
   const defaults = new Set<string>();
   for (const item of settings.defaults) {
     if (defaults.has(item.field))
@@ -560,12 +587,11 @@ function numberCell(field: FieldDefinition, text: string, format: FormatOptions)
   return parsed.value;
 }
 
-function actorId(field: string, raw: string, actors: readonly Actor[]): string {
+function actorId(field: string, raw: string, actors: readonly Actor[], idOnly = false): string {
   const byId = actors.filter((actor) => actor.id === raw);
   const key = normalizeKey(raw);
-  const candidates = byId.length
-    ? byId
-    : actors.filter((actor) => normalizeKey(actor.name) === key);
+  const candidates =
+    byId.length || idOnly ? byId : actors.filter((actor) => normalizeKey(actor.name) === key);
   const [actor] = candidates;
   if (!actor || candidates.length !== 1)
     throw new RowError(candidates.length ? "multiple_matches" : "not_found", field);
@@ -577,15 +603,23 @@ async function convert(
   raw: string,
   records: RecordService,
   actors: readonly Actor[],
-  activityReference = false,
-  moduleHint?: string,
+  {
+    activityReference = false,
+    moduleHint,
+    idOnly = false,
+    narrow,
+  }: {
+    activityReference?: boolean;
+    moduleHint?: string;
+    idOnly?: boolean;
+    /** Picks among matches by the related account; empty keeps all. */
+    narrow?: (
+      candidates: { module: string; id: string }[],
+    ) => Promise<{ module: string; id: string }[]>;
+  } = {},
   optionLabels: (option: PicklistOption) => readonly string[] = () => [],
   timeZone: string = DEFAULT_ORGANIZATION_TIME_ZONE,
   numberFormat: FormatOptions = PLAIN_NUMBERS,
-  /** Picks among several name matches (for example by the related account); empty keeps all. */
-  narrow?: (
-    candidates: { module: string; id: string }[],
-  ) => Promise<{ module: string; id: string }[]>,
 ): Promise<FieldValue> {
   if (raw === "") return null;
   if (field.dataType === "datetime") {
@@ -599,12 +633,7 @@ async function convert(
     return day;
   }
   if (isNumeric(field)) return numberCell(field, raw, numberFormat);
-  if (field.dataType === "boolean") {
-    const word = normalizeKey(raw);
-    if (["true", "yes", "evet", "1"].includes(word)) return true;
-    if (["false", "no", "hayir", "0"].includes(word)) return false;
-    throw new RowError("invalid_value", field.apiName);
-  }
+  if (field.dataType === "boolean") return coerceBoolean(field, raw);
   if (field.dataType === "picklist" && field.picklist?.length) {
     const option = matchPicklistOption(field.picklist, raw.trim(), optionLabels);
     if (option) return option.storedValue;
@@ -624,22 +653,19 @@ async function convert(
   if (field.dataType === "ownerlookup" && field.acceptsJsonArray) {
     const ids: string[] = [];
     for (const one of raw.split(";").map((item) => item.trim()))
-      if (one)
-        ids.push(
-          String(await convert({ ...field, acceptsJsonArray: false }, one, records, actors)),
-        );
+      if (one) ids.push(actorId(field.apiName, one, actors, idOnly));
     return ids;
   }
-  if (field.dataType === "ownerlookup") return actorId(field.apiName, raw, actors);
+  if (field.dataType === "ownerlookup") return actorId(field.apiName, raw, actors, idOnly);
   if (isMultiLookup(field)) {
     const refs: FieldValue[] = [];
     // All or none: a list without the record nobody found would look complete.
     for (const name of raw.split(OPTION_SEPARATOR).map((part) => part.trim()))
-      if (name) refs.push(await convert(singleLookup(field), name, records, actors));
+      if (name) refs.push(await convert(singleLookup(field), name, records, actors, { idOnly }));
     return storedLinks(refs);
   }
   if (field.dataType === "lookup" || field.dataType === "multi_module_lookup") {
-    const modules = field.lookup?.modules ?? (field.lookup ? [field.lookup.module] : []);
+    const modules = lookupTargetModules(field);
     if (moduleHint && !modules.includes(moduleHint))
       throw new RowError("invalid_value", "$se_module");
     let candidates: { module: string; id: string }[] = [];
@@ -652,7 +678,7 @@ async function convert(
       } catch (error) {
         if (!isAppError(error)) throw error;
         if (error.code === "forbidden") {
-          if (!activityReference) throw error;
+          if (!activityReference && !idOnly) throw error;
           unreadable = true;
           continue;
         }
@@ -663,6 +689,7 @@ async function convert(
         candidates.push(...ids.map((record) => ({ module, id: record.id })));
         continue;
       }
+      if (idOnly) continue;
       // A target module this deployment does not hold (for example Products) has no records.
       const metadata = await definitionOf(records, module).metadata.catch((error: unknown) => {
         if (isAppError(error) && error.code === "not_found") return undefined;
@@ -698,6 +725,7 @@ async function dependentReference(
   records: RecordService,
   field: FieldDefinition,
   raw: string,
+  idOnly = false,
 ): Promise<RecordData> {
   const module = field.lookup?.module;
   if (!module) throw new RowError("not_found", field.apiName);
@@ -707,6 +735,7 @@ async function dependentReference(
       throw error;
     });
     if (byId[0]) return byId[0];
+    if (idOnly) throw new RowError("not_found", field.apiName);
     const metadata = await definitionOf(records, module).metadata;
     const name = nameFieldOf(metadata);
     const candidates = new Map<string, RecordData>();
@@ -896,6 +925,7 @@ function dependentReader(module: TransferModule, plan: DependentPlan) {
             {
               ...entry,
               definition,
+              idOnly: isDottedIdHeader(plan.upload.headers[entry.column] ?? ""),
               numbers: isNumeric(definition) ? new Map<string, number>() : undefined,
             },
           ]
@@ -982,7 +1012,7 @@ async function attachDependentRows({
         let amountDiscount = false;
         let percentDiscount = false;
         let explicitTax = false;
-        for (const { column, definition, format, replaceEmptyWith, numbers } of columns) {
+        for (const { column, definition, format, replaceEmptyWith, numbers, idOnly } of columns) {
           const actual = sourceRow[column] ?? "";
           const raw = (actual || replaceEmptyWith || "").trim();
           if (!raw && position !== undefined && ignoreEmptyOnUpdate) continue;
@@ -990,9 +1020,9 @@ async function attachDependentRows({
             cells.Line_Tax = importTaxes(raw, taxes, "Line_Tax").map(({ name }) => ({ name }));
             explicitTax = true;
           } else if (raw && definition.dataType === "lookup") {
-            const key = `${definition.lookup?.module}\u0000${raw}`;
+            const key = `${definition.lookup?.module}\u0000${idOnly}\u0000${raw}`;
             const found =
-              lineLookups.get(key) ?? (await dependentReference(records, definition, raw));
+              lineLookups.get(key) ?? (await dependentReference(records, definition, raw, idOnly));
             lineLookups.set(key, found);
             if (productList && definition.apiName === "Product_Name") selectedProduct = found;
             cells[definition.apiName] = { module: definition.lookup?.module ?? "", id: found.id };
@@ -1024,8 +1054,7 @@ async function attachDependentRows({
                 source.text,
                 records,
                 actors,
-                false,
-                undefined,
+                { idOnly },
                 (option) => locale.optionLabels(module, definition, option),
                 timeZone,
                 source.numbers,
@@ -1128,6 +1157,11 @@ export async function startImport(
     metadata.fields.filter(isAddedAutoNumber).map(({ apiName }) => apiName),
   );
   const matchColumn = settings.mapping.find(({ field }) => field === matchField);
+  const idFields = new Set(
+    settings.mapping.flatMap(({ field, column }) =>
+      field && isDottedIdHeader(upload.headers[column] ?? "") ? [field] : [],
+    ),
+  );
   const productList = documentItemsField(upload.module);
   const hasProductFile = plans.some(({ field }) => field.apiName === productList);
   const readers = plans.map((plan) => dependentReader(upload.module, plan));
@@ -1164,17 +1198,23 @@ export async function startImport(
         raw[field] = row[column] || (autoNumberFields.has(field) ? "" : replaceEmptyWith || "");
     for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
     // A lead an activity is about is its person here; the source names it as the related record.
-    if (
-      activityModule(upload.module) &&
+    const relatedPerson =
+      RELATED_ACTIVITIES.has(upload.module) &&
       normalizeKey(raw.$se_module ?? "") === "leads" &&
-      raw.What_Id &&
       !raw.Who_Id
-    ) {
-      raw.Who_Id = raw.What_Id;
+        ? raw.What_Id
+        : undefined;
+    if (relatedPerson) {
+      raw.Who_Id = relatedPerson;
       raw.What_Id = "";
     }
     const key = matchField === null ? "" : (raw[matchField] ?? "");
-    return { raw, key, canonical: matchField === "id" ? key : foldCase(key) };
+    return {
+      raw,
+      key,
+      canonical: matchField === "id" ? key : foldCase(key),
+      relatedAsPerson: Boolean(relatedPerson),
+    };
   };
   const used = new Set<string>();
   /** The keys that were added to `used` since `keep`. */
@@ -1208,7 +1248,7 @@ export async function startImport(
         return;
       }
       const texts = textsOf(row);
-      const { raw, key, canonical } = texts;
+      const { raw, key, canonical, relatedAsPerson } = texts;
       const cells: Record<string, SourceCell | undefined> = Object.create(null);
       for (const { field, column, format } of settings.mapping) {
         // What was typed in the wizard is written as the person writes it.
@@ -1263,6 +1303,7 @@ export async function startImport(
         string,
         () => Promise<{ resolved: FieldValue } | { failure: RowError }>
       >();
+      let sourceLocked: true | undefined;
       let optOutMode: RecordWriteOptions["optOutMode"];
       const sourceTimes: NonNullable<RecordWriteOptions["sourceTimes"]> = {};
       const sourceActors: NonNullable<RecordWriteOptions["sourceActors"]> = {};
@@ -1277,22 +1318,37 @@ export async function startImport(
         const value = raw[field.apiName];
         if (value === undefined || (target && settings.ignoreEmptyOnUpdate && value === ""))
           continue;
+        if (field.apiName === LOCK_FIELD) {
+          if (!target && value.trim() && coerceBoolean(field, value)) sourceLocked = true;
+          continue;
+        }
         if (TIME_FIELDS.has(field.apiName)) {
-          // Source timestamps are carried over as given; Created Time only applies to new records.
-          if (value === "" || (target && field.apiName === "Created_Time")) continue;
+          // Created Time stays fixed on updates, but it can date an activity's parent touch.
+          if (
+            value === "" ||
+            (target &&
+              field.apiName === "Created_Time" &&
+              !RELATED_ACTIVITIES.has(upload.module) &&
+              upload.module !== "Notes")
+          )
+            continue;
           const { format } = cells[field.apiName] ?? {};
           const time = format ? readDate(value, format as DateOrder) : value;
           const instant = time && parseSourceTime(time, timeZone);
           if (!instant) warnings.push({ field: field.apiName, code: "value_cleared" });
           else if (field.apiName === "Created_Time") sourceTimes.createdTime = instant;
-          else sourceTimes.modifiedTime = instant;
+          else if (field.apiName === "Modified_Time") sourceTimes.modifiedTime = instant;
+          else sourceTimes.lastActivityTime = instant;
           continue;
         }
+        const idOnly = idFields.has(
+          relatedAsPerson && field.apiName === "Who_Id" ? "What_Id" : field.apiName,
+        );
         if (ACTOR_FIELDS.has(field.apiName)) {
           const text = value.trim();
           if (!text || (target && field.apiName === "Created_By")) continue;
           try {
-            const actor = actorId(field.apiName, text, auditActors);
+            const actor = actorId(field.apiName, text, auditActors, idOnly);
             if (field.apiName === "Created_By") sourceActors.createdBy = actor;
             else sourceActors.modifiedBy = actor;
           } catch (error) {
@@ -1326,7 +1382,7 @@ export async function startImport(
               : undefined;
           const parent = values.What_Id;
           const parentId =
-            activityModule(upload.module) &&
+            RELATED_ACTIVITIES.has(upload.module) &&
             field.apiName === "Who_Id" &&
             parent &&
             typeof parent === "object" &&
@@ -1386,19 +1442,23 @@ export async function startImport(
               source.text,
               records,
               actors,
-              field.apiName === parentField(upload.module) ||
-                (activityModule(upload.module) && field.apiName === "Who_Id"),
-              hint,
+              {
+                activityReference:
+                  field.apiName === parentField(upload.module) ||
+                  (RELATED_ACTIVITIES.has(upload.module) && field.apiName === "Who_Id"),
+                moduleHint: hint,
+                idOnly,
+                narrow,
+              },
               (option) => locale.optionLabels(upload.module, field, option),
               allDay && ["Start_DateTime", "End_DateTime"].includes(field.apiName)
                 ? "UTC"
                 : timeZone,
               source.numbers,
-              narrow,
             );
           if ((isReference(field) && field.dataType !== "ownerlookup") || field.picklist) {
             // The same record or option is named on many rows: resolve each of them once per run.
-            const cacheKey = `${field.apiName}\u0000${hint ?? ""}\u0000${parentId ?? ""}\u0000${value}`;
+            const cacheKey = `${field.apiName}\u0000${hint ?? ""}\u0000${parentId ?? ""}\u0000${idOnly}\u0000${value}`;
             const lookUp = async () => {
               const found = await convertValue().then(
                 (resolved) => ({ resolved }),
@@ -1455,12 +1515,14 @@ export async function startImport(
       const allowEmptyLines = Boolean(productList) || upload.module === "Price_Books";
       if (optOutMode && !raw.Email_Opt_Out?.trim()) values.Email_Opt_Out = true;
       const writeOptions: RecordWriteOptions = {
+        ...(sourceLocked || (target && settings.mode === "both") ? { importJobId: job.id } : {}),
+        ...(sourceLocked ? { sourceLocked } : {}),
         ...(dependent?.locations.size ? { importIdOnly: true } : {}),
         ...(allowEmptyLines ? { allowEmptyLines: true } : {}),
         ...(settings.expectedRevision === undefined
           ? {}
           : { expectedRevision: settings.expectedRevision }),
-        ...(sourceTimes.createdTime || sourceTimes.modifiedTime ? { sourceTimes } : {}),
+        ...(Object.keys(sourceTimes).length ? { sourceTimes } : {}),
         ...(sourceActors.createdBy || sourceActors.modifiedBy ? { sourceActors } : {}),
         ...(Object.keys(sourceAutoNumbers).length
           ? {

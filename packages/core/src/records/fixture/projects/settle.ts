@@ -1,3 +1,4 @@
+import { isLaterActivity, LAST_ACTIVITY_TIME } from "../../../activity-automation/record-activity";
 import type { FieldValue, RecordData } from "../../contract";
 import {
   hoursOf,
@@ -38,7 +39,7 @@ function changes({ before, after }: Settling, module: string) {
  */
 export function settleSchedule(
   settling: Settling,
-  stamp: { Modified_By: FieldValue; Modified_Time: FieldValue },
+  stamp: { Modified_By: FieldValue; Modified_Time: string },
 ): { record: RecordData; previous: RecordData }[] {
   const plans = new Map<string, string[]>();
   const relocated: string[] = [];
@@ -74,6 +75,9 @@ export function settleSchedule(
         fields: {
           ...previous.fields,
           ...stamp,
+          ...(isLaterActivity(stamp.Modified_Time, previous.fields[LAST_ACTIVITY_TIME])
+            ? { [LAST_ACTIVITY_TIME]: stamp.Modified_Time }
+            : {}),
           [TASK_START]: days.start,
           ...(previous.fields.Due_Date ? { Due_Date: days.end } : {}),
         },

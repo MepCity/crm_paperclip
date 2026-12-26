@@ -7,6 +7,10 @@ import {
   RecordStoreUnknownOutcomeError,
 } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
+import {
+  clearActivityReminders,
+  removedReminderActivities,
+} from "../../activity-automation/reminder-cleanup";
 import { readBookingCalendar } from "../../calendar/booking-calendar";
 import { RecordsChangedError } from "../../errors";
 import { systemOrgContext } from "../../tenancy";
@@ -14,7 +18,7 @@ import type { OrgContext } from "../../tenancy/types";
 import { renameStoredBindings } from "../fixture/field-uses";
 import { openRecordStore, type RecordPersistence } from "../fixture/open-store";
 import { createSeedState } from "../fixture/seed-state";
-import type { LoadedState, RecordUnit, StorePersistence } from "../fixture/store";
+import type { CommitWork, LoadedState, RecordUnit, StorePersistence } from "../fixture/store";
 import type { RecordWriteObserver, WriteOrigin } from "../write-observer";
 import { advancedState, restoreState, stateChanges, stateChangesInTurns } from "./state";
 
@@ -62,7 +66,14 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
           if (!changes.upserts.length && !changes.deletes.length && !also) return revision;
           try {
             const repository = await options.repository();
-            return await repository.commit(ctx.orgId, revision, changes, locked, also);
+            const activities = removedReminderActivities(changes.deletes);
+            const alongside: CommitWork | undefined = activities.length
+              ? async (tx) => {
+                  await clearActivityReminders(tx, ctx.orgId, activities);
+                  await also?.(tx);
+                }
+              : also;
+            return await repository.commit(ctx.orgId, revision, changes, locked, alongside);
           } catch (error) {
             if (error instanceof RecordStoreStaleError) throw new RecordsChangedError();
             // The caller knows what its own writes were about.

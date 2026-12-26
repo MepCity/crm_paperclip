@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import { childRecordLevel, levelAllows, maxLevel } from "../../access/evaluate";
 import type { TeamChildAction } from "../../access/team-model";
 import type { AccessLevel, AccessSnapshot } from "../../access/types";
+import {
+  type ActivityTouch,
+  isLaterActivity,
+  LAST_ACTIVITY_TIME,
+  RELATED_ACTIVITIES,
+} from "../../activity-automation/record-activity";
 import { isAttachmentParent } from "../../attachments/modules";
 import { isAutomationModule } from "../../automation/model";
 import {
@@ -773,6 +779,7 @@ function effectiveBundle(
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
         : (effective.layouts[0]?.sections.map((section) => ({
+            id: section.id,
             label: section.label,
             columnCount: section.columnCount,
             columns: section.columns.map((column) => column.map(name)),
@@ -942,6 +949,7 @@ export type FixtureRecordService = RecordService &
       | "atomically"
       | "markUnit"
       | "othersWait"
+      | "canImportLock"
       | "storeWithUnit"
       | "unitStored"
       | "createView"
@@ -1041,6 +1049,7 @@ const FIXTURE_SERVICE_SHAPE = {
   massUpdate: "call",
   changeOwner: "call",
   previewDelete: "call",
+  canImportLock: "call",
   delete: "call",
   portalSelect: "sync",
   attachmentLifecycle: "sync",
@@ -1223,6 +1232,27 @@ export function createFixtureRecordService(
       },
     };
   };
+  const hasActivityTime = (bundle: FixtureModuleBundle) =>
+    bundle.metadata.fields.some(
+      ({ apiName, dataType }) => apiName === LAST_ACTIVITY_TIME && dataType === "datetime",
+    );
+  const editTimes = (
+    bundle: FixtureModuleBundle,
+    before: RecordData,
+    stamp: string,
+    mapped?: string,
+  ) => ({
+    Modified_Time: stamp,
+    ...(hasActivityTime(bundle)
+      ? {
+          [LAST_ACTIVITY_TIME]:
+            mapped ??
+            (isLaterActivity(stamp, before.fields[LAST_ACTIVITY_TIME])
+              ? stamp
+              : before.fields[LAST_ACTIVITY_TIME]),
+        }
+      : {}),
+  });
   const bookingPreferences = () => state.booking.get("preferences") ?? DEFAULT_BOOKING_PREFERENCES;
   const readSettings = () => ({
     preferences: bookingPreferences(),
@@ -2448,15 +2478,40 @@ export function createFixtureRecordService(
     const listener = observes(writeOptions);
     const checkCall =
       operation.module === "Calls" ? await recordRestrictions()?.callGuard(ctx) : undefined;
+    const activity = RELATED_ACTIVITIES.has(operation.module) || operation.module === "Notes";
     const checked = () => {
       const result = write();
       for (const written of checkCall ? observed(result) : [])
         if (written.module === "Calls") checkCall?.(written);
       return result;
     };
+    let finishBookkeeping: (() => void) | undefined;
     const { result, events, moves, commit } = await state.transact(() => {
       const before = snapshot();
-      const result = atomicNow(operation, checked);
+      const result = atomicNow(
+        {
+          ...operation,
+          afterSettling(result) {
+            const mapped = writeOptions?.sourceTimes?.lastActivityTime;
+            const writes = activity || mapped ? observed(result) : [];
+            const touches = activity ? parentTouches(writes, writeOptions?.sourceTimes) : [];
+            if (movedTasks.length)
+              touches.push(...parentTouches(withMovedTasks(writes).slice(writes.length)));
+            if (!mapped && !touches.length) return;
+            const apply = () => {
+              if (mapped)
+                for (const { module, record } of writes)
+                  state.preferSourceActivity({ module, id: record.id });
+              state.touchActivityParents(touches);
+            };
+            // In memory the observer may reject one row of a unit that goes on with the others.
+            if (!state.persistence && state.inLongUnit && listener?.submit)
+              finishBookkeeping = apply;
+            else apply();
+          },
+        },
+        checked,
+      );
       const events = listener
         ? withMovedTasks(observed(result)).map((write) => ({
             ...writeEvent(write),
@@ -2476,6 +2531,7 @@ export function createFixtureRecordService(
     if (!listener || !moves) return result;
     try {
       await listener.submit?.(events, moves);
+      finishBookkeeping?.();
     } catch (error) {
       rollback(commit);
       throw error;
@@ -2490,6 +2546,37 @@ export function createFixtureRecordService(
     for (const event of events) await attempt(() => listener.afterWrite(event));
     for (const deletion of moves.deleted) await attempt(() => listener.afterDelete?.(deletion));
     return result;
+  };
+  const parentTouches = (
+    writes: readonly ObservedWrite[],
+    source?: RecordWriteOptions["sourceTimes"],
+  ) => {
+    const touches: ActivityTouch[] = [];
+    const supported = new Map<string, boolean>();
+    for (const { module, record } of writes) {
+      const parents =
+        module === "Notes"
+          ? ["Parent_Id"]
+          : RELATED_ACTIVITIES.has(module)
+            ? ["What_Id", "Who_Id"]
+            : [];
+      if (!parents.length) continue;
+      const stored = state.modules.get(module)?.records.get(record.id);
+      if (!stored) continue;
+      const time = source?.modifiedTime ?? source?.createdTime ?? stored.fields.Modified_Time;
+      if (typeof time !== "string") continue;
+      for (const field of parents) {
+        const parent = attachmentParent(stored.fields[field]);
+        if (!parent || !state.modules.get(parent.module)?.records.has(parent.id)) continue;
+        let hasTime = supported.get(parent.module);
+        if (hasTime === undefined) {
+          hasTime = registered(parent.module) && hasActivityTime(bundleFor(parent.module));
+          supported.set(parent.module, hasTime);
+        }
+        if (hasTime) touches.push({ ...parent, time });
+      }
+    }
+    return touches;
   };
   const withMovedTasks = (writes: readonly ObservedWrite[]): readonly ObservedWrite[] => {
     const known = new Set(
@@ -2648,8 +2735,10 @@ export function createFixtureRecordService(
     module: string,
     ids: readonly string[],
     trees: readonly (readonly CascadeRow[])[],
+    importJobId?: string,
   ) => {
-    for (const id of ids) assertWritable(module, recordFor(module, id), "delete");
+    for (const id of ids)
+      assertWritable(module, recordFor(module, id), "delete", undefined, importJobId);
     await assertUnlocked(module, ids, "delete");
     await assertCascadeDeletable(trees);
   };
@@ -2674,9 +2763,13 @@ export function createFixtureRecordService(
     record: RecordData,
     operation: LockedWrite = "update",
     input?: RecordInput,
+    importJobId?: string,
   ) => {
     if (state.awaitsApproval(record.id)) throw new RecordLockedForApprovalError();
-    if (record.fields[LOCK_FIELD] === true)
+    if (
+      record.fields[LOCK_FIELD] === true &&
+      !(importJobId && recordLocking.ownsImportLock(module, record.id, importJobId))
+    )
       recordLocking.assertWrite(module, record, operation, input);
     if (operation !== "delete" && record.fields.Converted__s === true)
       throw new ConflictError(
@@ -3353,12 +3446,13 @@ export function createFixtureRecordService(
       );
   };
   /** Resolves once the write is stored; plain memory stays synchronous. */
-  type EngineOperation = FixtureHistoryOperation & {
+  type EngineOperation<T> = FixtureHistoryOperation & {
     territories?: { module: string; ids: readonly string[] };
+    afterSettling?: (result: T) => void;
   };
-  const atomic = <T>(operation: EngineOperation, write: () => T): T | Promise<T> =>
+  const atomic = <T>(operation: EngineOperation<T>, write: () => T): T | Promise<T> =>
     state.transact(() => atomicNow(operation, write));
-  const atomicNow = <T>(operation: EngineOperation, write: () => T): T =>
+  const atomicNow = <T>(operation: EngineOperation<T>, write: () => T): T =>
     schema.commit(ctx.orgId, () => atomicWrite(operation, write));
   /** Moves the records of this commit through their blueprints, or refuses the commit. */
   const settleBlueprints = (
@@ -3399,7 +3493,7 @@ export function createFixtureRecordService(
   };
   /** What the last commit moved besides the records that were written. */
   let movedTasks: readonly { record: RecordData; previous: RecordData }[] = [];
-  const atomicWrite = <T>(operation: EngineOperation, write: () => T): T => {
+  const atomicWrite = <T>(operation: EngineOperation<T>, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
@@ -3629,6 +3723,7 @@ export function createFixtureRecordService(
         now: clock(),
         calendar: { timeZone: orgTimeZone, weekStartsOn: DEFAULT_WEEK_START, fiscalYear },
       });
+      operation.afterSettling?.(result);
       return result;
     } catch (error) {
       state.modules = previous;
@@ -3937,7 +4032,8 @@ export function createFixtureRecordService(
         const inputOf = (record: RecordData) =>
           typeof change === "function" ? change(record) : change;
         for (const record of records) assertWritable(module, record, "update", inputOf(record));
-        previous = observer ? records.map(copy) : [];
+        previous =
+          observer || RELATED_ACTIVITIES.has(module) || module === "Notes" ? records.map(copy) : [];
         const stamp = clock().toISOString();
         const moduleState = moduleStore(module);
         const overrides = new Map<string, Record<string, FieldValue>>();
@@ -3947,7 +4043,7 @@ export function createFixtureRecordService(
             ...copy(record.fields),
             ...input,
             Modified_By: ctx.userId,
-            Modified_Time: stamp,
+            ...editTimes(bundle, record, stamp),
           };
           settleCurrency(bundle, fields, record.fields);
           settleChoices(module, fields, record.fields, input);
@@ -4083,6 +4179,8 @@ export function createFixtureRecordService(
       fields.Created_Time = sourceTimes.createdTime;
     if (sourceTimes?.modifiedTime && "Modified_Time" in fields)
       fields.Modified_Time = sourceTimes.modifiedTime;
+    if (sourceTimes?.lastActivityTime && hasActivityTime(bundle))
+      fields[LAST_ACTIVITY_TIME] = sourceTimes.lastActivityTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
     assignAddedAutoNumbers(
       moduleState,
@@ -4249,7 +4347,7 @@ export function createFixtureRecordService(
           Created_By: oldest.fields.Created_By ?? null,
           Created_Time: oldest.fields.Created_Time ?? null,
           Modified_By: ctx.userId,
-          Modified_Time: clock().toISOString(),
+          ...editTimes(bundle, master, clock().toISOString()),
         };
         if (bundle.metadata.fields.some(isCommentList)) mergeComments(fields, group);
         settleCurrency(bundle, fields, master.fields);
@@ -4695,7 +4793,7 @@ export function createFixtureRecordService(
               ...copy(existing.fields),
               ...normalized,
               Modified_By: ctx.userId,
-              Modified_Time: stamp,
+              ...editTimes(bundle, existing, stamp),
             };
             settleCurrency(bundle, fields, existing.fields);
             settleChoices(module, fields, existing.fields, normalized);
@@ -4771,7 +4869,7 @@ export function createFixtureRecordService(
             Converted_Date_Time: stamp,
             ...(conversionDays === null ? {} : { Lead_Conversion_Time: conversionDays }),
             Modified_By: ctx.userId,
-            Modified_Time: stamp,
+            ...editTimes(bundleFor("Leads"), lead, stamp),
           },
         };
         moduleStore("Leads").records.set(leadId, convertedLead);
@@ -4982,7 +5080,7 @@ export function createFixtureRecordService(
             Registered_Account: accountRef,
             Registered_Deal: dealRef,
             Modified_By: ctx.userId,
-            Modified_Time: stamp,
+            ...editTimes(bundleFor(DEAL_REGISTRATIONS), before, stamp),
           },
         };
         moduleStore(DEAL_REGISTRATIONS).records.set(id, record);
@@ -6156,6 +6254,7 @@ export function createFixtureRecordService(
         ...(id === undefined ? {} : { recordId: id }),
       });
     },
+    canImportLock: (module) => recordLocking.canImportLock(module),
     async create(module, rawInput, createOpts) {
       assertCadenceCanAccess(module);
       const input = portalActor ? portalCreateInput(module, rawInput) : rawInput;
@@ -6284,9 +6383,14 @@ export function createFixtureRecordService(
               webformModuleStatus(module, state.made.get(module)) !== "available"
             )
               throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
-            const record = insertRecord(module, normalized, createOpts, undefined, members);
+            let record = insertRecord(module, normalized, createOpts, undefined, members);
             if (!createOpts?.webformSubmission)
               assertLayoutRules(module, record, undefined, writer);
+            if (createOpts?.sourceLocked) {
+              writer?.assert(module, record.fields, "edit");
+              if (writer) assertTeamWrite(writer, module, "edit", record.fields);
+              record = recordLocking.setManualLock(module, record, "", createOpts.importJobId);
+            }
             const alongside = createOpts?.alongside;
             if (alongside && state.persistence && state.inUnit)
               state.alsoInCommit((tx) => alongside(tx, record.id));
@@ -6433,7 +6537,7 @@ export function createFixtureRecordService(
           const record = recordFor(module, id);
           if (portalActor) assertPortalEdit(module, id, input);
           if (takesTransition(module, id)) assertWritable(module, record, "transition");
-          else assertWritable(module, record, "update", normalized);
+          else assertWritable(module, record, "update", normalized, options?.importJobId);
           previous = copy(record);
           let written = normalized;
           if (guarded && options) {
@@ -6464,7 +6568,12 @@ export function createFixtureRecordService(
             ...copy(record.fields),
             ...settled,
             Modified_By: options?.sourceActors?.modifiedBy ?? ctx.userId,
-            Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
+            ...editTimes(
+              bundle,
+              record,
+              options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
+              options?.sourceTimes?.lastActivityTime,
+            ),
           };
           settleCurrency(bundle, fields, record.fields);
           settleChoices(module, fields, record.fields, written);
@@ -6647,7 +6756,7 @@ export function createFixtureRecordService(
         ...(refusal ? { refusal } : {}),
       };
     },
-    async delete(module, ids) {
+    async delete(module, ids, writeOptions) {
       assertWebformCanMutate();
       if (isCadenceActor || isJourneyActor)
         throw new ForbiddenError(
@@ -6672,7 +6781,7 @@ export function createFixtureRecordService(
         module,
         targets.map((id) => recordFor(module, id)),
       );
-      await assertDeletable(module, targets, checked);
+      await assertDeletable(module, targets, checked, writeOptions?.importJobId);
       const known = new Set(checked.flatMap((tree) => tree.map((row) => row.record.id)));
       const operationId = randomUUID();
       let deleted: RecordSet[] = [];
@@ -6687,7 +6796,8 @@ export function createFixtureRecordService(
         for (const [name, own] of rows) {
           if (DEPENDENT_MODULES.has(name) && name !== module) continue;
           if (own.some((record) => !known.has(record.id))) throw new RecordsChangedError();
-          for (const record of own) assertWritable(name, record, "delete");
+          for (const record of own)
+            assertWritable(name, record, "delete", undefined, writeOptions?.importJobId);
         }
         // The stage history of a deal is no module that anything could listen to.
         deleted = [...rows]

@@ -424,11 +424,17 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     /** Compares the patch with other modules in the commit itself, where nothing can come between. */
     guard?: () => void,
     fieldSets: readonly FieldSetPublication[] = [],
+    /** Runs after the definition's existing validation and before it is published. */
+    beforePublish?: () => void,
   ): Promise<EffectiveModuleDefinition> {
     if (this.storage.open) await this.storage.open(orgId);
     return this.storage.transact(orgId, () => {
       guard?.();
-      if (!fieldSets.length) return this.prepare(orgId, module, expectedRevision, input, audit)();
+      if (!fieldSets.length) {
+        const publish = this.prepare(orgId, module, expectedRevision, input, audit);
+        beforePublish?.();
+        return publish();
+      }
 
       const before = this.readEffectiveSync(orgId, module);
       if (before.revision !== expectedRevision)
@@ -451,14 +457,16 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
             picklist: noneOf(properties?.picklist ?? field?.picklist),
           };
         }
-        return this.prepare(
+        const publish = this.prepare(
           orgId,
           module,
           expectedRevision,
           { ...input, fieldPatches },
           audit,
           before,
-        )();
+        );
+        beforePublish?.();
+        return publish();
       } catch (error) {
         for (const id of added) this.storage.replaceGlobalSet?.(orgId, id, undefined);
         throw error;

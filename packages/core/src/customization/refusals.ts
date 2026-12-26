@@ -111,6 +111,7 @@ export const REFUSAL_TEXTS = {
   mappingMisfit: "The lead field chosen for {field} does not fit.",
   viewNameMissing: "Enter a custom view name.",
   viewNameTooLong: "The view name is too long.",
+  sectionNameTaken: "This section already exists. Use section.",
   viewNameTaken: "A view with this name already exists.",
   viewColumnsMissing: "Select at least one column.",
   viewColumnsUnknown: "A chosen column no longer exists or is hidden from you.",

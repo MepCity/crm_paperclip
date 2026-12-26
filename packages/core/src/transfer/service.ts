@@ -9,7 +9,8 @@ import {
   ValidationError,
 } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, type FormatOptions, zonedDay } from "../format";
-import type { FieldDefinition, ModuleMetadata } from "../records/contract";
+import type { FieldDefinition, ModuleMetadata, RecordService } from "../records/contract";
+import { LOCK_FIELD } from "../records/locking";
 import type { OrgContext } from "../tenancy/types";
 import { turnTaker } from "../turns";
 import { columnHint } from "./column-format";
@@ -69,6 +70,20 @@ import type {
 } from "./types";
 import { canImport, englishLocale } from "./types";
 import { serializeXlsx } from "./xlsx";
+
+async function checkedMapping(
+  records: RecordService,
+  metadata: ModuleMetadata,
+  module: TransferModule,
+  upload: Upload,
+  settings: ImportSettings,
+): Promise<string | null> {
+  const mayMapLock =
+    settings.mode !== "update" &&
+    settings.mapping.some(({ field }) => field === LOCK_FIELD) &&
+    (await records.canImportLock?.(module));
+  return validateMapping(metadata, module, upload, settings, mayMapLock);
+}
 
 export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
   fileBytes: 25_000_000,
@@ -322,9 +337,15 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     const left = JSON.parse(source) as ImportSource;
     try {
       await working(ctx, "import", id, async () => {
-        const definition = await deps.records(left.ctx, left.way).getModule(job.module);
-        const metadata = importMetadata(definition, job.module);
-        const matchField = validateMapping(metadata, job.module, left.upload, left.settings);
+        const records = deps.records(left.ctx, left.way);
+        const metadata = importMetadata(await records.getModule(job.module), job.module);
+        const matchField = await checkedMapping(
+          records,
+          metadata,
+          job.module,
+          left.upload,
+          left.settings,
+        );
         const rest = { attempt, ...(progress ? { progress } : {}) };
         const plans = planDependents(metadata, left.upload, left.dependents ?? []);
         await takeRows(left, job, metadata, matchField, { parts: part }, plans, rest);
@@ -442,7 +463,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       }
       if (file.bytes.byteLength > limits.fileBytes)
         throw new AppError("file_too_large", "The file exceeds the upload budget.");
-      const metadata = importMetadata(await deps.records(ctx).getModule(module), module);
+      const records = deps.records(ctx);
+      const metadata = importMetadata(await records.getModule(module), module);
       const locale = await localeOf(ctx);
       const dependent =
         file.dependentField === undefined
@@ -455,9 +477,15 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           "mapping_system_field",
           errorText("chooseWritableFields", "Choose writable fields."),
         );
+      const canLock =
+        !dependent &&
+        metadata.fields.some(({ apiName }) => apiName === LOCK_FIELD) &&
+        (await records.canImportLock?.(module));
       const definitions = dependent
         ? dependentColumns(module, dependent).filter(writable)
-        : metadata.fields.filter(importable);
+        : metadata.fields.filter(
+            (field) => importable(field) && (field.apiName !== LOCK_FIELD || canLock),
+          );
       const fields: ImportPreview["fields"] = definitions.map((field) => {
         const label = locale.fieldLabel(module, field);
         const aliases = [field.label, ...locale.fieldAliases(module, field)].filter(
@@ -597,7 +625,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const way = settings.triggerAutomation === false ? "quiet_import" : "import";
       const records = deps.records(ctx, way);
       const metadata = importMetadata(await records.getModule(module), module);
-      const matchField = validateMapping(metadata, module, upload, settings);
+      const matchField = await checkedMapping(records, metadata, module, upload, settings);
       const dependentUploads = (settings.dependents ?? []).map((mapping) => {
         const file = uploads.get(mapping.uploadId);
         if (!file || file.userId !== ctx.userId || file.module !== module || !file.dependentField)
@@ -753,7 +781,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           }
           try {
             await records.get(job.module, recordId);
-            await records.delete(job.module, [recordId]);
+            await records.delete(job.module, [recordId], { importJobId: id });
           } catch (error) {
             // Already gone: by hand, or by an undo that was cut off.
             if (!isAppError(error) || error.code !== "not_found") throw error;

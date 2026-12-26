@@ -37,10 +37,10 @@ export function buildInventoryDetailSections(
     });
     if (items) {
       if (!Object.hasOwn(record.fields, items)) return [];
-      return [
+      const detail =
         subforms[items]?.(record, section.label) ??
-          lineItemDetailSection(record, items, section.label),
-      ];
+        lineItemDetailSection(record, items, section.label);
+      return [{ ...detail, id: section.id }];
     }
     const fields: DetailFieldEntry[] = [];
     section.columns.forEach((column, index) => {
@@ -66,6 +66,6 @@ export function buildInventoryDetailSections(
         });
       }
     });
-    return [{ title: section.label, fields }];
+    return [{ id: section.id, title: section.label, fields }];
   });
 }

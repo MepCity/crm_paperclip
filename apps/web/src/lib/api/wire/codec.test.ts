@@ -652,6 +652,17 @@ describe("wire codec", () => {
         { api_name: "phone" },
       ],
     });
+    const customized = {
+      ...module,
+      layout: module.layout.map((section) => ({ ...section, id: "custom-section" })),
+    };
+    expect(
+      decodeModule(
+        json(encodeModule(customized)),
+        json(customized.fields.map(encodeField)),
+        json(encodeLayout(customized)),
+      ).layout,
+    ).toEqual(customized.layout);
     const hiddenCard = { ...module, businessCard: { shown: false } };
     expect(
       decodeModule(

@@ -45,6 +45,26 @@ test("Hide Details toggles sections and aria-expanded", async () => {
   expect(screen.getByRole("button", { name: "Show Details" })).toBeTruthy();
 });
 
+test("keeps same-title layout sections keyed by their IDs when reordered", () => {
+  const first = {
+    id: "built-in",
+    title: "Firma Bilgileri",
+    fields: [],
+    node: <p>First content</p>,
+  };
+  const second = {
+    id: "custom",
+    title: "Firma Bilgileri",
+    fields: [],
+    node: <p>Second content</p>,
+  };
+  const { rerender } = render(<DetailsCard format={DEFAULT_FORMAT} sections={[first, second]} />);
+  const node = screen.getByText("First content");
+  expect(screen.getAllByRole("heading", { name: "Firma Bilgileri" })).toHaveLength(2);
+  rerender(<DetailsCard format={DEFAULT_FORMAT} sections={[second, first]} />);
+  expect(screen.getByText("First content")).toBe(node);
+});
+
 test("pencil control is omitted without onEdit", () => {
   render(
     <DetailsCard

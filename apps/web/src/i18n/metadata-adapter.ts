@@ -13,6 +13,7 @@ import type { ModuleNames } from "./module-names";
 import {
   addressPartLabel,
   isActivityContact,
+  layoutSectionLabel,
   optionTexts,
   shownModuleNames,
   translatedField,
@@ -198,16 +199,7 @@ export function createMetadataDisplayAdapter(
   }
 
   function getLayoutSectionLabel(moduleApiName: string, sectionTitle: string): string {
-    const translated = translatedTitle(translations, "sections", moduleApiName, sectionTitle);
-    if (translated !== undefined) return translated;
-    const builtIn = (english.metadata.sections as Record<string, string>)[sectionTitle];
-    if (!builtIn || sectionTitle !== builtIn) {
-      return sectionTitle;
-    }
-    if (isTr) {
-      return t(`metadata.sections.${sectionTitle}` as MessageKey);
-    }
-    return sectionTitle;
+    return layoutSectionLabel(translations, moduleApiName, sectionTitle, language, t);
   }
 
   function getPicklistOptionLabel(

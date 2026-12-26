@@ -9,8 +9,12 @@ import {
 } from "@crm/core/records/fixture/metadata-projection";
 import { GlobalSetService } from "@crm/core/records/global-set-service";
 import { type MessageKey, translator } from "@/i18n/catalogs";
+import { layoutSectionLabel } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
+import { resolveLanguage } from "@/i18n/resolve-language";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
+import { personLanguage } from "@/server/personal-settings/language";
+import { shownTranslations } from "@/server/translations/shown-names";
 import { moduleNameGuard } from "./made-modules";
 
 async function readyReports() {
@@ -45,5 +49,17 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
     usesOf(ctx),
     (module) => maskedFieldsOf(ctx, module),
     (module) => getGlobalSetService(ctx).prepareFieldSets(module),
+    async (module) => {
+      const preferred = ctx.userId ? await personLanguage(ctx.userId) : resolveLanguage(undefined);
+      const languages = [preferred, preferred === "tr" ? "en" : "tr"] as const;
+      return Promise.all(
+        languages.map(async (language) => {
+          const t = translator(language);
+          const names = await shownTranslations(ctx, language);
+          return (name: string) =>
+            layoutSectionLabel(names, module, name, language, t).trim().toLocaleLowerCase(language);
+        }),
+      );
+    },
   );
 }

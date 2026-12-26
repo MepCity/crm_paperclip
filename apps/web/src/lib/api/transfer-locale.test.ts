@@ -194,6 +194,49 @@ for (const language of ["tr", "en"] as const) {
         ),
       ).toEqual(["Employees", "Ticker_Symbol", "SIC_Code", null]);
     });
+    it("resolves a standalone lookup ID without treating an unknown ID as a name", async () => {
+      const foreignId = "900000000000000001";
+      const account = await records.create("Accounts", { Account_Name: foreignId });
+      const headers = ["Soyadı", "Firma Adı.id"];
+      const preview = await service.previewImport(ctx, "Contacts", {
+        name: "synthetic.csv",
+        bytes: new TextEncoder().encode(
+          serializeCsv(headers, [
+            ["Unresolved ID", foreignId],
+            ["Resolved ID", account.id],
+          ]),
+        ),
+        charset: "UTF-8",
+      });
+      expect(preview.suggestedMapping.map(({ field }) => field)).toEqual([
+        "Last_Name",
+        "Account_Name",
+      ]);
+      const job = await service.runImport(ctx, "Contacts", preview.uploadId, {
+        mode: "add",
+        mapping: preview.suggestedMapping,
+        defaults: [],
+        ignoreEmptyOnUpdate: false,
+      });
+      expect(job.counts).toMatchObject({ created: 2, errors: 0, warnings: 1 });
+      expect(job.rows).toEqual([
+        { row: 2, outcome: "warning", code: "not_found", field: "Account_Name" },
+      ]);
+      const contacts = (
+        await records.list("Contacts", {
+          viewId: "all-contacts",
+          page: 1,
+          perPage: 10,
+          filters: { field: "Last_Name", comparator: "contains", value: "solved ID" },
+        })
+      ).records;
+      expect(
+        contacts.find(({ fields }) => fields.Last_Name === "Unresolved ID")?.fields.Account_Name,
+      ).toBeNull();
+      expect(
+        contacts.find(({ fields }) => fields.Last_Name === "Resolved ID")?.fields.Account_Name,
+      ).toMatchObject({ module: "Accounts", id: account.id });
+    });
     it.each(["Accounts", "Contacts", "Leads", "Deals"] as const)(
       "translates all built-in %s export headers",
       async (module) => {

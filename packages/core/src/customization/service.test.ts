@@ -56,6 +56,60 @@ function setup() {
   return { ctx, metadata, records, service, read, revision, execute, audit };
 }
 
+it("rejects a new section whose visible name matches a translated section", async () => {
+  const t = setup();
+  const service = new CustomizationService(
+    t.ctx,
+    t.metadata,
+    true,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => [
+      (name) => (name === "Account Information" ? "Firma Bilgileri" : name).toLocaleLowerCase("tr"),
+    ],
+  );
+  const current = t.metadata.readEffectiveSync(t.ctx.orgId, "Accounts");
+  const layout = required(current.layouts[0]);
+  const extra = {
+    id: "extra",
+    label: "  FİRMA BİLGİLERİ  ",
+    columnCount: 1,
+    columns: [[]],
+    fields: [],
+  };
+  const save = (label: string) =>
+    service.execute(
+      "Accounts",
+      {
+        expectedRevision: schemaRevision(current),
+        command: {
+          type: "layout.save",
+          layout: { ...layout, sections: [...layout.sections, { ...extra, label }] },
+          create: [],
+          patch: [],
+          retire: [],
+        },
+      },
+      allCommands,
+    );
+  await expect(save(extra.label)).rejects.toMatchObject({
+    messageKey: "sectionNameTaken",
+    fieldErrors: { extra: ["This section already exists. Use section."] },
+  });
+  await expect(save("Ek Bilgiler")).resolves.toMatchObject({
+    savedLayout: {
+      layout: { sections: expect.arrayContaining([expect.objectContaining({ id: "extra" })]) },
+    },
+  });
+  expect((await t.records.getModule("Accounts")).layout).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: "extra", label: "Ek Bilgiler" })]),
+  );
+});
+
 describe("admin customization commands", () => {
   it("denies members and disabled or uncoordinated services before decoding", async () => {
     const t = setup();
@@ -605,6 +659,22 @@ describe("layout.save", () => {
         ],
       }),
     ).rejects.toMatchObject({ fieldErrors: { "field:Last_Name": [expect.any(String)] } });
+    const first = required(command.layout.sections[0]);
+    await expect(
+      t.execute({
+        ...command,
+        layout: {
+          ...command.layout,
+          sections: [
+            ...command.layout.sections,
+            { ...first, id: "repeated-section", fields: [], columns: first.columns.map(() => []) },
+          ],
+        },
+        patch: [{ fieldId: "field:Last_Name", properties: { required: false } }],
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: { "field:Last_Name": [expect.any(String)] },
+    });
     for (const { field } of command.create) {
       field.dataType = "lookup";
       field.lookup = { module: "Unavailable_Module" };

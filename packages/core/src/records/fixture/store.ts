@@ -1,5 +1,10 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
 import type { OrgTransaction } from "@crm/db/tenancy";
+import {
+  type ActivityTouch,
+  isLaterActivity,
+  LAST_ACTIVITY_TIME,
+} from "../../activity-automation/record-activity";
 import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import type { FieldRename } from "../../customization/field-rename";
@@ -9,6 +14,7 @@ import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "..
 import type { OrgContext } from "../../tenancy/types";
 import type { AbmSegment, AbmSettings } from "../abm";
 import type { BookingPreferences } from "../booking";
+import type { ModuleRecordReference } from "../contract";
 import type { CpqRule } from "../cpq/model";
 import type { StoredCurrency } from "../currencies";
 import type { DealTeamSettings, PreferredMember } from "../deal-team";
@@ -124,10 +130,32 @@ export interface RecordUnit {
   /** Runs many writes, so their copies of the collections are versions of one map. */
   long?: boolean;
   notice?: Notice;
+  activityTouches?: Map<string, ActivityTouch>;
   /** Runs inside the transaction that stores the unit; a failure stores nothing of either. */
   also?: CommitWork;
   /** Set for a reader: it keeps `state` until this process commits, or (`always`) to its end. */
   reads?: number | "always";
+}
+
+const activityKey = ({ module, id }: ModuleRecordReference) => `${module}:${id}`;
+
+/** Keeps only the latest write to each active parent, outside the record edit lifecycle. */
+function applyActivityTouches(state: RecordState, touches: Iterable<ActivityTouch>): void {
+  const modules = new Map(state.modules);
+  for (const { module, id, time } of touches) {
+    const store = modules.get(module);
+    const parent = store?.records.get(id);
+    if (!store || !parent || !isLaterActivity(time, parent.fields[LAST_ACTIVITY_TIME])) continue;
+    const records =
+      store !== state.modules.get(module)
+        ? store.records
+        : store.records instanceof VersionedMap
+          ? store.records.fork()
+          : trackedCopy(store.records);
+    records.set(id, { ...parent, fields: { ...parent.fields, [LAST_ACTIVITY_TIME]: time } });
+    if (records !== store.records) modules.set(module, { ...store, records });
+  }
+  state.modules = modules;
 }
 
 /** A state and the revision of the database it stands for. */
@@ -623,6 +651,23 @@ export class FixtureStore {
     unit.also = work;
   }
 
+  /** Source values replace earlier activity touches in the same import unit. */
+  preferSourceActivity(record: ModuleRecordReference): void {
+    this.unit()?.activityTouches?.delete(activityKey(record));
+  }
+
+  touchActivityParents(touches: readonly ActivityTouch[]): void {
+    if (!touches.length) return;
+    const unit = this.unit();
+    const pending = unit?.activityTouches ?? new Map<string, ActivityTouch>();
+    if (unit) unit.activityTouches = pending;
+    for (const touch of touches) {
+      const key = activityKey(touch);
+      if (isLaterActivity(touch.time, pending.get(key)?.time)) pending.set(key, touch);
+    }
+    if (!unit) applyActivityTouches(this.current, pending.values());
+  }
+
   /** Whether other writes wait for the one that runs now. */
   get othersWait(): boolean {
     return this.queued > 0;
@@ -727,6 +772,8 @@ export class FixtureStore {
       const unit: RecordUnit = { state: { ...this.committed }, open: true, long: true };
       try {
         const result = await units.run(unit, work);
+        if (unit.activityTouches?.size)
+          applyActivityTouches(unit.state, unit.activityTouches.values());
         this.committed = released(unit.state);
         return result;
       } finally {
@@ -856,6 +903,7 @@ export class FixtureStore {
       unit.open = false;
     }
     const { notice } = unit;
+    if (unit.activityTouches?.size) applyActivityTouches(unit.state, unit.activityTouches.values());
     const state = released(unit.state);
     if (notice) {
       if (!this.behind)

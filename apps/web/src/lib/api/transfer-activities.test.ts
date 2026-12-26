@@ -124,7 +124,7 @@ describe("reference activity exports", () => {
     expect(mapped(upload)).toMatchObject({
       Sahibi: "Owner",
       "Sahibi.id": null,
-      Düzenleyen: null,
+      Düzenleyen: "Modified_By",
       "Düzenleyen.id": null,
       Başlık: "Event_Title",
       Konum: "Venue",

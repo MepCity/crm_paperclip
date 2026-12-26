@@ -52,7 +52,7 @@ export function buildDocumentDetailSections(
         !byName.get(name)?.subform &&
         byName.get(name)?.dataType === "subform",
     );
-    if (items) return lineItemDetailSection(record, items, section.label);
+    if (items) return { ...lineItemDetailSection(record, items, section.label), id: section.id };
     const fields: DetailFieldEntry[] = [];
     section.columns.forEach((column, index) => {
       for (const name of column) {
@@ -85,7 +85,7 @@ export function buildDocumentDetailSections(
         });
       }
     });
-    return { title: section.label, fields };
+    return { id: section.id, title: section.label, fields };
   });
 }
 

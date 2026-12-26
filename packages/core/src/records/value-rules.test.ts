@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import { createFixtureRecordService } from "./fixture";
 import { fixtureModules } from "./fixture/registry";
-import { isEmailAddress, validateValueRules } from "./fixture/validation";
+import { validateValueRules } from "./fixture/validation";
+import { isEmailAddress } from "./value-rules";
 
 const leadsMetadata = () => {
   const bundle = fixtureModules.Leads;
@@ -33,6 +34,10 @@ describe("e-mail format on every write path", () => {
   it("accepts addresses and refuses free text", () => {
     expect(isEmailAddress("ayse.sahin@example.test")).toBe(true);
     expect(isEmailAddress("a+b@sub.example.test")).toBe(true);
+    expect(isEmailAddress("ıletişim@örnek.test")).toBe(true);
+    expect(isEmailAddress("İnfo@example.test")).toBe(true);
+    expect(isEmailAddress("ıletişim@örnek")).toBe(false);
+    expect(isEmailAddress("ıletişim@örnek.test\n")).toBe(false);
     for (const bad of ["bad@", "@example.test", "no at sign", "a b@example.test", "a@b@c"])
       expect(isEmailAddress(bad)).toBe(false);
   });
@@ -51,6 +56,18 @@ describe("e-mail format on every write path", () => {
     );
     const saved = await service.update("Leads", lead.id, { Email: "good@example.test" });
     expect(saved.fields.Email).toBe("good@example.test");
+  });
+
+  it("stores Unicode letters unchanged through create and update", async () => {
+    const service = make();
+    const lead = await service.create("Leads", {
+      Last_Name: "Example",
+      Company: "Example",
+      Email: "ıletişim@örnek.test",
+    });
+    expect(lead.fields.Email).toBe("ıletişim@örnek.test");
+    await service.update("Leads", lead.id, { Email: "İnfo@example.test" });
+    expect((await service.get("Leads", lead.id)).fields.Email).toBe("İnfo@example.test");
   });
 
   it("never refuses an old stored value sent back beside a changed field", () => {

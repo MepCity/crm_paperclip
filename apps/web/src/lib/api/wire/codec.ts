@@ -570,6 +570,7 @@ export function encodeLayout(
     id: metadata.layoutId ?? baselineLayoutId(metadata.apiName),
     default: true,
     sections: metadata.layout.map((section) => ({
+      ...(section.id ? { id: section.id } : {}),
       display_label: section.label,
       column_count: section.columnCount,
       columns: section.columns.map((column) => [...column]),
@@ -670,6 +671,7 @@ export function decodeModule(
       : { businessCard: { shown: module.show_business_card } }),
     fields: fields.map(decodeField),
     layout: layout.sections.map((section) => ({
+      ...(section.id ? { id: section.id } : {}),
       label: section.display_label,
       columnCount: section.column_count,
       columns: section.columns.map((column) =>

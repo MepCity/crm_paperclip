@@ -85,7 +85,14 @@ describe("Contacts fixture CRUD", () => {
       Description: "Original description",
     });
     const updated = await service.update("Contacts", created.id, { Phone: "000-002" });
-    expect(updated).toEqual({ ...created, fields: { ...created.fields, Phone: "000-002" } });
+    expect(updated).toEqual({
+      ...created,
+      fields: {
+        ...created.fields,
+        Phone: "000-002",
+        Last_Activity_Time: "2026-10-14T12:00:00.000Z",
+      },
+    });
     expect(await service.get("Contacts", created.id)).toEqual(updated);
     await expect(
       service.update("Contacts", "missing-contact", { Phone: "000-003" }),

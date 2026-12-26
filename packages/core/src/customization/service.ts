@@ -157,6 +157,9 @@ export class CustomizationService {
     private readonly fieldSetBuilder?: (
       module: string,
     ) => Promise<(field: CustomizationField, name: string) => GlobalSet>,
+    private readonly sectionNameKeys?: (
+      module: string,
+    ) => Promise<readonly ((name: string) => string)[]>,
   ) {
     this.context = { ...context };
   }
@@ -806,7 +809,7 @@ export class CustomizationService {
     return { patch, guard, id };
   }
 
-  private publish(
+  private async publish(
     module: string,
     current: EffectiveModuleDefinition,
     patch: CustomizationPatch,
@@ -814,8 +817,47 @@ export class CustomizationService {
     guard?: () => void,
     sets?: readonly FieldSetPublication[],
   ) {
+    let checkSectionNames: (() => void) | undefined;
+    const layout = patch.layouts?.[0];
+    if (layout) {
+      const prior = new Map(
+        current.layouts[0]?.sections.map(({ id, label }) => [id, label.trim()]),
+      );
+      const changed = layout.sections.filter(({ id, label }) => prior.get(id) !== label.trim());
+      if (changed.length) {
+        const keys = (await this.sectionNameKeys?.(module)) ?? [
+          (name: string) => name.toLowerCase(),
+        ];
+        for (const key of keys) {
+          const counts = new Map<string, number>();
+          for (const { label } of layout.sections) {
+            const name = key(label.trim());
+            counts.set(name, (counts.get(name) ?? 0) + 1);
+          }
+          const duplicate = changed.find(({ label }) => (counts.get(key(label.trim())) ?? 0) > 1);
+          if (!duplicate) continue;
+          checkSectionNames = () => {
+            throw refusal(
+              duplicate.id,
+              "This section already exists. Use section.",
+              "sectionNameTaken",
+            );
+          };
+          break;
+        }
+      }
+    }
     return this.metadata
-      .applyPatch(this.context.orgId, module, current.revision, patch, audit, guard, sets)
+      .applyPatch(
+        this.context.orgId,
+        module,
+        current.revision,
+        patch,
+        audit,
+        guard,
+        sets,
+        checkSectionNames,
+      )
       .catch((error: unknown) => {
         if (error instanceof CustomizationConflictError)
           throw new SchemaStaleError(this.metadata.revision(this.context.orgId, module));

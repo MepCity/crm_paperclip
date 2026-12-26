@@ -165,8 +165,8 @@ function Designed({
     feeds: page?.tabs.get("feeds"),
     lines: lines.length ? (
       <div className="flex flex-col gap-3">
-        {lines.map((section) => (
-          <section key={section.title} aria-label={section.title}>
+        {lines.map((section, index) => (
+          <section key={section.id ?? index} aria-label={section.title}>
             <h3 className="canvas-section-title mb-2">{section.title}</h3>
             {section.node}
           </section>

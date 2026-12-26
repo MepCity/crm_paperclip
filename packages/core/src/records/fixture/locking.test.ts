@@ -478,6 +478,25 @@ describe("what a lock stops", () => {
 });
 
 describe("locking by hand", () => {
+  it("does not let an importer bypass the profile's lock permission", async () => {
+    const { admin, as } = organization();
+    await admin.locking.configure("Leads", config());
+    const barred = as("member", {}, (permissions) => {
+      permissions.tools.lock = [];
+    });
+    expect(await barred.canImportLock("Leads")).toBe(false);
+    await expect(
+      barred.create(
+        "Leads",
+        { Last_Name: "Example", Company: "Example" },
+        {
+          sourceLocked: true,
+          importJobId: "import",
+        },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("needs the switch, the profile permission, edit rights and a reason", async () => {
     const { admin, member, as } = organization();
     const row = await lead(admin);

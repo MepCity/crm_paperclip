@@ -50,6 +50,19 @@ function Controlled({
 }
 afterEach(cleanup);
 
+test("record email accepts Unicode in a native form", () => {
+  const address = "ıletişim@örnek.test";
+  render(
+    <form aria-label="Record">
+      <Controlled type="email" initial={address} />
+    </form>,
+  );
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Example" });
+  expect(input.value).toBe(address);
+  expect(input.inputMode).toBe("email");
+  expect(input.checkValidity()).toBe(true);
+});
+
 test.each(["text", "email", "phone", "website", "textarea"] as const)(
   "%s preserves text and maps empty to null",
   async (type) => {
