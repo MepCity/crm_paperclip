@@ -15,11 +15,12 @@ import type { SubformFormat } from "../records/subform";
 import { criteriaFields, ruleFields } from "../records/validation-rules";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
-import { type CustomizationCommand, customizationRequestSchema } from "./commands";
+import type { CustomizationCommand } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { fitsBusinessCard } from "./field-types";
 import {
   canUseSet,
+  type GlobalSet,
   joinedValues,
   MAX_SET_FIELDS,
   noneOf,
@@ -28,10 +29,20 @@ import {
   withoutNone,
 } from "./global-sets";
 import { withFieldPlaced } from "./layout-placement";
-import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
+import {
+  type FieldCommand,
+  type LayoutSaveResult,
+  parseRequest,
+  remapLayout,
+  saveLayoutDraft,
+} from "./layout-save";
+import {
+  CustomizationConflictError,
+  type FieldSetPublication,
+  type InMemoryCustomizationAdapter,
+} from "./memory";
 import { refusal, refusalText, usedRefusal } from "./refusals";
 import { invalid } from "./resolver";
-import { parse } from "./schema";
 import type {
   ConversionMapping,
   CustomizationField,
@@ -136,6 +147,9 @@ export class CustomizationService {
     private readonly masksOf?: (
       module: string,
     ) => Promise<ReadonlyMap<string, { profiles: readonly string[] }>>,
+    private readonly fieldSetBuilder?: (
+      module: string,
+    ) => Promise<(field: CustomizationField, name: string) => GlobalSet>,
   ) {
     this.context = { ...context };
   }
@@ -205,6 +219,7 @@ export class CustomizationService {
     id: string,
     field: Pick<CustomizationField, "apiName" | "dataType" | "formula" | "rollup">,
     given: Pick<Partial<CustomizationField>, "picklist" | "defaultValue">,
+    checkCapacity = true,
   ) {
     const { orgId } = this.context;
     const set = this.metadata.globalSets(orgId)?.get(id);
@@ -212,7 +227,7 @@ export class CustomizationService {
     if (!canUseSet(field)) throw refusal("globalSet", "Unusable field.", "globalSetField");
     if (withoutNone(given.picklist).length)
       throw refusal("picklist", "The set has the values.", "globalSetOwnsValues");
-    if ((this.metadata.fieldsOnSets(orgId).get(id)?.length ?? 0) >= MAX_SET_FIELDS)
+    if (checkCapacity && (this.metadata.fieldsOnSets(orgId).get(id)?.length ?? 0) >= MAX_SET_FIELDS)
       throw refusal("globalSet", "Too many fields.", "globalSetFieldLimit", {
         max: String(MAX_SET_FIELDS),
       });
@@ -234,6 +249,7 @@ export class CustomizationService {
     current: EffectiveModuleDefinition,
     command: Extract<CustomizationCommand, { type: "field.patch" }>,
     properties: Partial<FieldProperties>,
+    checkCapacity: boolean,
   ): Promise<Pick<CustomizationPatch, "fieldPatches" | "replaceValues">> {
     const { fieldId, replaceValues: chosen } = command;
     const field = current.fields.find(({ id }) => id === fieldId);
@@ -257,7 +273,7 @@ export class CustomizationService {
       this.assertSetDefault(field.picklist, properties.defaultValue);
       return plain;
     }
-    const set = this.joinSet(target, field, properties);
+    const set = this.joinSet(target, field, properties, checkCapacity);
     const joined = joinedValues(field.picklist, set, chosen);
     await this.assertValuesFree(
       module,
@@ -407,23 +423,14 @@ export class CustomizationService {
     module: string,
     input: unknown,
     allowed: readonly CustomizationCommand["type"][],
-  ): Promise<{ revision: string }> {
+  ): Promise<{ revision: string; savedLayout?: LayoutSaveResult }> {
     this.assertAllowed(module);
-    const { command, expectedRevision } = parse(customizationRequestSchema, input);
+    const { command, expectedRevision } = parseRequest(input);
     if (!allowed.includes(command.type)) invalid("Command is not supported by this route.");
     const current = await this.metadata.readEffective(this.context.orgId, module);
     if (expectedRevision !== schemaRevision(current))
       throw new SchemaStaleError(schemaRevision(current));
     if (module === "Attachments" && "ruleId" in command) invalid("Files have no rules.");
-    if (
-      "fieldId" in command &&
-      isSystemFieldId(command.fieldId) &&
-      !(
-        command.type === "field.patch" &&
-        Object.keys(command.properties).every((name) => ["label", "tooltip"].includes(name))
-      )
-    )
-      throw refusal("customization", "The server keeps this field.", "fieldProtected");
     const stamp = { by: this.context.userId, at: this.now().toISOString() };
     const patch: CustomizationPatch = {};
     let guard: (() => void) | undefined;
@@ -434,93 +441,61 @@ export class CustomizationService {
       patch.layouts = [layout];
       targetIds.push(layout.id);
     };
-    const renumber = (fieldId: string) => {
-      const { orgTimeZone, timeZone = DEFAULT_ORGANIZATION_TIME_ZONE } = this.context;
-      patch.renumber = { fieldIds: [fieldId], timeZone: orgTimeZone ?? timeZone };
-    };
+    if (command.type === "layout.save") {
+      setLayout(command.layout);
+      const retired = this.metadata.retiredFields(this.context.orgId, module);
+      const restoring = new Set(command.restore);
+      const beforeEdits = restoring.size
+        ? {
+            ...current,
+            fields: [...current.fields, ...retired.filter(({ id }) => restoring.has(id))],
+          }
+        : current;
+      return saveLayoutDraft({
+        command,
+        current,
+        retired,
+        actorId: this.context.userId,
+        timestamp: stamp.at,
+        plan: (field) => this.planField(module, beforeEdits, field, false),
+        publish: (patch, audit, guard, sets) =>
+          this.publish(module, current, patch, audit, guard, sets),
+        createSet: command.patch.some(({ setName }) => setName)
+          ? await this.fieldSetBuilder?.(module)
+          : undefined,
+        assertSetCapacity: (changes) => {
+          if (!changes.length) return;
+          const counts = this.metadata.fieldsOnSets(this.context.orgId);
+          for (const [id, count, fieldId] of changes) {
+            if (count > 0 && (counts.get(id)?.length ?? 0) + count > MAX_SET_FIELDS)
+              throw refusal(fieldId, "Too many fields.", "globalSetFieldLimit", {
+                max: String(MAX_SET_FIELDS),
+              });
+          }
+        },
+      });
+    }
     if ("layout" in command && command.layout) setLayout(command.layout);
     switch (command.type) {
-      case "field.create": {
-        if (isReservedFieldName(command.field.apiName))
-          throw refusal("fields", "The server uses this API name.", "fieldNameReserved");
-        const id = randomUUID();
-        const shown = current.layouts[0];
-        if (command.placed && !command.layout && shown)
-          setLayout(withFieldPlaced(shown, command.field.apiName));
-        guard = () => this.assertTargets(module, command.field);
-        const { globalSet } = command.field;
-        if (globalSet) {
-          const set = this.joinSet(globalSet, command.field, command.field);
-          this.assertSetDefault(
-            [...(command.field.picklist ?? []), ...setOptions(set)],
-            command.field.defaultValue,
-          );
+      case "field.create":
+      case "field.patch":
+      case "field.retire":
+      case "field.restore": {
+        const planned = await this.planField(module, current, command);
+        Object.assign(patch, planned.patch);
+        guard = planned.guard;
+        if (command.type === "field.create") {
+          const shown = current.layouts[0];
+          if (command.placed && !command.layout && shown)
+            setLayout(withFieldPlaced(shown, command.field.apiName));
+          if (patch.layouts)
+            patch.layouts = patch.layouts.map((layout) =>
+              remapLayout(layout, new Map([[command.field.apiName, planned.id]])),
+            );
         }
-        patch.addFields = [
-          {
-            ...command.field,
-            ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
-            id,
-            lifecycle: "active",
-          },
-        ];
-        // A create can place the generated identity using the new API name only.
-        if (patch.layouts)
-          patch.layouts = patch.layouts.map((layout) => ({
-            ...layout,
-            sections: layout.sections.map((section) => ({
-              ...section,
-              fields: section.fields.map((value) => (value === command.field.apiName ? id : value)),
-              columns: section.columns.map((column) =>
-                column.map((value) => (value === command.field.apiName ? id : value)),
-              ),
-            })),
-          }));
-        if (command.renumber) renumber(id);
-        targetIds.push(id);
+        targetIds.push(planned.id);
         break;
       }
-      case "field.patch": {
-        // No form asks for a value the system gives, and every new record would be refused.
-        const field = current.fields.find(({ id }) => id === command.fieldId);
-        if (command.properties.required && field && !field.required && !field.views.create)
-          throw refusal("customization", "The system gives this value.", "fieldProtected");
-        if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
-          throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
-        guard = () => this.assertTargets(module, command.properties);
-        Object.assign(
-          patch,
-          await this.withSet(module, current, command, withRemovedColumns(current, command)),
-        );
-        if (command.renumber) renumber(command.fieldId);
-        targetIds.push(command.fieldId);
-        break;
-      }
-      case "field.retire": {
-        const uses = await this.fieldUses(module, command.fieldId);
-        if (uses.length)
-          throw usedRefusal(
-            current.fields.find(({ id }) => id === command.fieldId)?.apiName ?? "field",
-            "fieldInUse",
-            uses,
-          );
-        patch.retireFields = [command.fieldId];
-        targetIds.push(command.fieldId);
-        break;
-      }
-      case "field.restore":
-        patch.restoreFields = [command.fieldId];
-        guard = () => {
-          // The module the field pointed to may have been deleted in the meantime.
-          this.assertTargets(
-            module,
-            this.metadata
-              .retiredFields(this.context.orgId, module)
-              .find((field) => field.id === command.fieldId),
-          );
-        };
-        targetIds.push(command.fieldId);
-        break;
       case "module.patch": {
         const { defaultLayoutId, ...labels } = command.properties;
         if (defaultLayoutId !== undefined && defaultLayoutId !== current.layouts[0]?.id)
@@ -613,20 +588,131 @@ export class CustomizationService {
         break;
       }
     }
-    // The adapter compares the revision again in the commit that publishes the patch.
-    const audit = {
-      actorId: this.context.userId,
-      operation: command.type,
-      targetIds,
-      timestamp: stamp.at,
+    const next = await this.publish(
+      module,
+      current,
+      patch,
+      {
+        actorId: this.context.userId,
+        operation: command.type,
+        targetIds,
+        timestamp: stamp.at,
+      },
+      guard,
+    );
+    return { revision: schemaRevision(next) };
+  }
+
+  private async planField(
+    module: string,
+    current: EffectiveModuleDefinition,
+    command: FieldCommand,
+    checkCapacity = true,
+  ) {
+    if (
+      "fieldId" in command &&
+      isSystemFieldId(command.fieldId) &&
+      !(
+        command.type === "field.patch" &&
+        Object.keys(command.properties).every((name) => ["label", "tooltip"].includes(name))
+      )
+    )
+      throw refusal("customization", "The server keeps this field.", "fieldProtected");
+    const patch: CustomizationPatch = {};
+    let guard: (() => void) | undefined;
+    const id = "fieldId" in command ? command.fieldId : randomUUID();
+    const renumber = (fieldId: string) => {
+      const { orgTimeZone, timeZone = DEFAULT_ORGANIZATION_TIME_ZONE } = this.context;
+      patch.renumber = { fieldIds: [fieldId], timeZone: orgTimeZone ?? timeZone };
     };
-    const next = await this.metadata
-      .applyPatch(this.context.orgId, module, current.revision, patch, audit, guard)
+    switch (command.type) {
+      case "field.create": {
+        if (isReservedFieldName(command.field.apiName))
+          throw refusal("fields", "The server uses this API name.", "fieldNameReserved");
+        guard = () => this.assertTargets(module, command.field);
+        const { globalSet } = command.field;
+        if (globalSet) {
+          const set = this.joinSet(globalSet, command.field, command.field, checkCapacity);
+          this.assertSetDefault(
+            [...(command.field.picklist ?? []), ...setOptions(set)],
+            command.field.defaultValue,
+          );
+        }
+        patch.addFields = [
+          {
+            ...command.field,
+            ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
+            id,
+            lifecycle: "active",
+          },
+        ];
+        if (command.renumber) renumber(id);
+        break;
+      }
+      case "field.patch": {
+        if (!Object.keys(command.properties).length && !command.renumber)
+          invalid("No field properties were changed.");
+        // No form asks for a value the system gives, and every new record would be refused.
+        const field = current.fields.find(({ id }) => id === command.fieldId);
+        if (command.properties.required && field && !field.required && !field.views.create)
+          throw refusal("customization", "The system gives this value.", "fieldProtected");
+        if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
+          throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
+        guard = () => this.assertTargets(module, command.properties);
+        Object.assign(
+          patch,
+          await this.withSet(
+            module,
+            current,
+            command,
+            withRemovedColumns(current, command),
+            checkCapacity,
+          ),
+        );
+        if (command.renumber) renumber(command.fieldId);
+        break;
+      }
+      case "field.retire": {
+        const uses = await this.fieldUses(module, command.fieldId);
+        if (uses.length)
+          throw usedRefusal(
+            current.fields.find(({ id }) => id === command.fieldId)?.apiName ?? "field",
+            "fieldInUse",
+            uses,
+          );
+        patch.retireFields = [command.fieldId];
+        break;
+      }
+      case "field.restore":
+        patch.restoreFields = [command.fieldId];
+        guard = () => {
+          // The module the field pointed to may have been deleted in the meantime.
+          this.assertTargets(
+            module,
+            this.metadata
+              .retiredFields(this.context.orgId, module)
+              .find((field) => field.id === command.fieldId),
+          );
+        };
+        break;
+    }
+    return { patch, guard, id };
+  }
+
+  private publish(
+    module: string,
+    current: EffectiveModuleDefinition,
+    patch: CustomizationPatch,
+    audit: Parameters<InMemoryCustomizationAdapter["applyPatch"]>[4],
+    guard?: () => void,
+    sets?: readonly FieldSetPublication[],
+  ) {
+    return this.metadata
+      .applyPatch(this.context.orgId, module, current.revision, patch, audit, guard, sets)
       .catch((error: unknown) => {
         if (error instanceof CustomizationConflictError)
           throw new SchemaStaleError(this.metadata.revision(this.context.orgId, module));
         throw error;
       });
-    return { revision: schemaRevision(next) };
   }
 }

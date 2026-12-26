@@ -29,7 +29,7 @@ export function FieldSource({
   busy: boolean;
   onChoose: (set: SetChoice | undefined) => void;
   onReplace: (replace: Record<string, string>) => void;
-  onSaveAsSet: (name: string) => void;
+  onSaveAsSet?: (name: string) => void;
 }) {
   const t = useUiTranslations();
   const text = (key: string, values?: MessageValues) =>
@@ -79,7 +79,11 @@ export function FieldSource({
           onChange={onReplace}
         />
       ) : null}
-      {draft.field && !draft.globalSet && !draft.field.globalSet && !draft.field.readOnly ? (
+      {onSaveAsSet &&
+      draft.field &&
+      !draft.globalSet &&
+      !draft.field.globalSet &&
+      !draft.field.readOnly ? (
         name === null ? (
           <div className="flex items-center gap-3">
             <button

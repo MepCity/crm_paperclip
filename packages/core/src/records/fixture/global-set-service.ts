@@ -21,7 +21,7 @@ import {
 import type { InMemoryCustomizationAdapter, SetField } from "../../customization/memory";
 import { refusal, usedRefusal } from "../../customization/refusals";
 import type { FieldUse } from "../../customization/service";
-import type { CustomizationPatch } from "../../customization/types";
+import type { CustomizationField, CustomizationPatch } from "../../customization/types";
 import { ForbiddenError, NotFoundError, SchemaStaleError } from "../../errors";
 import { apiNameOf } from "../../kiosks/model";
 import type { OrgContext } from "../../tenancy/types";
@@ -493,30 +493,11 @@ export class GlobalSetService {
         if (schemaRevision(effective) !== revision)
           throw new SchemaStaleError(schemaRevision(effective));
         const field = this.fieldOf(metadata, module, fieldId);
-        if (!canUseSet(field) || field.readOnly || field.globalSet)
-          throw refusal("globalSet", "Unusable field.", "globalSetField");
-        const options = withoutNone(field.picklist);
-        const { name, description, values } = parsed({
-          ...input,
-          values: options.map(({ displayValue, color: shade }) => ({
-            label: displayValue,
-            ...(shade ? { color: shade } : {}),
-          })),
-        });
-        this.assertName(metadata, name);
-        id = this.newId(metadata, name);
-        const lists = settledValues(
-          options,
-          {
-            values: values.map((one, index) => ({ ...one, value: options[index]?.storedValue })),
-            unused: [],
-          },
-          valueLimit(id),
-        );
-        const colors = options.some((option) => option.color);
+        const set = this.setFromField(metadata, field, input);
+        id = set.id;
         return {
           id,
-          set: this.stamped({ id, name, description, alphabetical: false, colors, ...lists }),
+          set,
           modules: [
             {
               module,
@@ -531,6 +512,42 @@ export class GlobalSetService {
       this.audit("globalSet.createFromField", [fieldId]),
     );
     return id;
+  }
+  /** Authorizes a layout draft to create a set alongside its field in the same transaction. */
+  async prepareFieldSets(module: string) {
+    const { metadata, closed } = await this.open();
+    if (closed.has(module)) throw new NotFoundError("Field not found.");
+    return (field: CustomizationField, name: string) =>
+      this.setFromField(metadata, field, { name });
+  }
+
+  private setFromField(
+    metadata: InMemoryCustomizationAdapter,
+    field: CustomizationField,
+    input: { name: string; description?: string },
+  ): GlobalSet {
+    if (!canUseSet(field) || field.readOnly || field.globalSet)
+      throw refusal("globalSet", "Unusable field.", "globalSetField");
+    const options = withoutNone(field.picklist);
+    const { name, description, values } = parsed({
+      ...input,
+      values: options.map(({ displayValue, color: shade }) => ({
+        label: displayValue,
+        ...(shade ? { color: shade } : {}),
+      })),
+    });
+    this.assertName(metadata, name);
+    const id = this.newId(metadata, name);
+    const lists = settledValues(
+      options,
+      {
+        values: values.map((one, index) => ({ ...one, value: options[index]?.storedValue })),
+        unused: [],
+      },
+      valueLimit(id),
+    );
+    const colors = options.some((option) => option.color);
+    return this.stamped({ id, name, description, alphabetical: false, colors, ...lists });
   }
 }
 

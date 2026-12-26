@@ -56,16 +56,8 @@ type Failure = { message: string; stale: boolean };
 
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
 
-/**
- * The commands behind the field dialog, for the field list and the layout editor. A layout being
- * edited (`draftLayout`) is stored with every field command, so its unsaved moves are kept.
- */
-export function useFieldDialog(
-  orgSlug: string,
-  module: string,
-  data: FieldEditorData,
-  draftLayout?: { onSaved: () => void },
-) {
+/** Immediate field commands on the Fields settings page. */
+function useFieldDialog(orgSlug: string, module: string, data: FieldEditorData) {
   const { timeZone } = useFormat();
   const router = useRouter();
   const [draft, setDraft] = useState<FieldDraft | null>(null);
@@ -94,7 +86,6 @@ export function useFieldDialog(
     const failed = result.ok ? null : { message: result.message, stale: result.stale };
     setFailure(failed);
     if (!failed) {
-      draftLayout?.onSaved();
       refresh();
     }
     return failed;
@@ -110,8 +101,7 @@ export function useFieldDialog(
     if (!field) {
       const names = [...data.fields, ...data.retired].map((f) => f.apiName);
       const added = fieldOf(draft, names);
-      const layout =
-        draft.section || draftLayout ? { layout: layoutFor(added.apiName, draft.section) } : {};
+      const layout = draft.section ? { layout: layoutFor(added.apiName, draft.section) } : {};
       if (
         !(await send("POST", "fields", {
           type: "field.create",
@@ -125,7 +115,7 @@ export function useFieldDialog(
     }
     const properties = changesOf(draft, field);
     const moved = draft.section !== sectionOf(data.layout, field.id);
-    const layout = moved || draftLayout ? { layout: layoutFor(field.id, draft.section) } : {};
+    const layout = moved ? { layout: layoutFor(field.id, draft.section) } : {};
     const failed =
       Object.keys(properties).length || draft.renumber
         ? await send("PATCH", "fields", {
@@ -229,7 +219,7 @@ export function useFieldDialog(
 }
 
 /** A field that something uses stays; the person sees where it has to go first. */
-function FieldUsesDialog({
+export function FieldUsesDialog({
   field,
   uses,
   onClose,

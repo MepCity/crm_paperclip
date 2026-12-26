@@ -20,6 +20,7 @@ import {
   FORMULA_RETURN_TYPES,
   FormulaError,
   isFileField,
+  isSubform,
   MAX_FIELD_IMAGES,
   MAX_FIXED_ROWS,
   MAX_SUBFORM_COLUMNS,
@@ -568,6 +569,19 @@ export const columnField = (column: SubformColumn): CustomizationField =>
     views: { ...VIEWS, quickCreate: false },
     custom: true,
   }) as unknown as CustomizationField;
+
+/** The subforms whose rows a field in this module can add up. */
+export function relatedSubforms(
+  module: string,
+  fields: readonly CustomizationField[],
+): RelatedModule[] {
+  return fields.filter(isSubform).map(({ apiName, label, subform }) => ({
+    module,
+    links: [apiName],
+    subform: label,
+    fields: subform.columns.map(columnField),
+  }));
+}
 
 /** The columns as they will be stored; new ones are named after their labels. */
 export function columnsOf({ columns, removed = [] }: SubformDraft): SubformColumn[] {

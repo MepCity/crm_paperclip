@@ -1,628 +1,613 @@
 "use client";
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
-import {
-  AlertCircle,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  CheckCircle2,
-  Columns2,
-  EyeOff,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import {
   leaveOpenForms,
   useChanged,
   useUnsavedChanges,
 } from "@/components/records/form/use-unsaved-changes";
+import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
-import type { SetChoice } from "../global-sets/set-draft";
-import { fieldSections, withFieldPlaced } from "./fields-api";
-import { useFieldDialog } from "./fields-editor";
-import { typeLabel } from "./fields-model";
+import { useFormat } from "@/lib/format-context";
+import {
+  changesOf,
+  draftOf,
+  type FieldDraft,
+  type FieldKind,
+  newDraft,
+  relatedSubforms,
+  withKind,
+} from "./field-draft";
+import { fieldSections, sectionOf, withFieldPlaced, withFieldRemoved } from "./fields-api";
+import type { FieldEditorData } from "./fields-editor";
+import { LayoutActions, LayoutCanvas, sectionClosed } from "./layout-canvas";
+import { LayoutProperties, LayoutRemoval, useLayoutRemoval } from "./layout-dialogs";
+import {
+  CONFIGURED_KINDS,
+  draftCommand,
+  draftIssues,
+  type FieldEdit,
+  fieldPreviews,
+  isCustomField,
+  kindDisabled,
+  type LayoutText,
+  startDraft,
+} from "./layout-draft";
+import { useLayoutDrag } from "./layout-drag";
+import { LayoutPalette } from "./layout-palette";
 import {
   addSection,
-  hideField,
-  moveFieldInColumn,
-  moveFieldToColumn,
-  removeSection,
-  renameSection,
+  type FieldPosition,
+  placeField,
   reorderSection,
-  saveLayout,
-  setSectionColumnCount,
+  saveLayoutDraft,
 } from "./layouts-api";
+
+type EditorProps = Omit<FieldEditorData, "revision" | "layout" | "retired"> & {
+  orgSlug: string;
+  module: string;
+  initialLayout: LayoutDefinition;
+  layouts?: readonly LayoutDefinition[];
+  retired?: CustomizationField[];
+  initialRevision: string;
+  onCancel: () => void;
+  onSaved?: (
+    layout: LayoutDefinition,
+    nextRevision: string,
+    fields: CustomizationField[],
+    retired: CustomizationField[],
+  ) => void;
+};
+
+type Properties = { id: string; initial: FieldDraft; cancelCreation?: boolean };
+const EMPTY_FIELDS: CustomizationField[] = [];
+const EMPTY_RELATED: NonNullable<FieldEditorData["related"]> = [];
+const EMPTY_IDS: readonly string[] = [];
 
 export function LayoutEditor({
   orgSlug,
   module,
   initialLayout,
+  layouts,
   fields,
-  closed = [],
-  retired = [],
-  sets = [],
+  closed = EMPTY_IDS,
+  retired = EMPTY_FIELDS,
+  related: loadedRelated = EMPTY_RELATED,
+  users,
+  sets,
   health,
   initialRevision,
   onCancel,
   onSaved,
-}: {
-  orgSlug: string;
-  module: string;
-  initialLayout: LayoutDefinition;
-  fields: CustomizationField[];
-  /** Ids of fields whose app is not installed: they keep their place, unseen. */
-  closed?: readonly string[];
-  retired?: CustomizationField[];
-  /** The global sets a pick list can take its values from. */
-  sets?: readonly SetChoice[];
-  health?: boolean;
-  initialRevision: string;
-  onCancel: () => void;
-  onSaved?: (layout: LayoutDefinition, nextRevision: string) => void;
-}) {
+}: EditorProps) {
   const t = useUiTranslations();
-  const text = (key: string, values?: Record<string, string | number>) =>
-    t(`settings.layoutEditor.${key}` as MessageKey, values);
+  const text: LayoutText = (key, values) => t(`settings.layoutEditor.${key}` as MessageKey, values);
   const copy = useSettingsLabel();
   const display = useMetadataDisplayAdapter();
+  const { timeZone } = useFormat();
   const router = useRouter();
-  const [layout, setLayout] = useState<LayoutDefinition>(initialLayout);
-  const [revision, setRevision] = useState(initialRevision);
-  const [changed, keep] = useChanged(layout);
+  const [draft, setDraft] = useState(() => startDraft(initialLayout));
+  const [stored, setStored] = useState({ revision: initialRevision, fields, retired });
+  const [changed, keep] = useChanged(draft);
   const unsaved = useUnsavedChanges(changed);
-  // A field saved from here was stored together with this draft, so the next definition replaces it.
-  const reload = useRef(false);
-  const latest = useRef(initialLayout);
-  latest.current = initialLayout;
-  useEffect(() => {
-    setRevision(initialRevision);
-    if (!reload.current) return;
-    reload.current = false;
-    setLayout(latest.current);
-    keep(latest.current);
-  }, [initialRevision, keep]);
-  const [sending, setSaving] = useState(false);
+  const previousRevision = useRef(initialRevision);
+  const lastPosition = useRef<FieldPosition | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState<{ id: string; select: boolean; control?: string }>();
+  const [properties, setProperties] = useState<Properties>();
+  const [sending, setSending] = useState(false);
+  const lock = useRef(false);
   const [refreshing, startRefresh] = useTransition();
   const saving = sending || refreshing;
-  const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; stale: boolean } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string[]>>({});
+  const [saved, setSaved] = useState(false);
+  const removal = useLayoutRemoval(orgSlug, module);
+  const { layout } = draft;
 
-  const [addingSection, setAddingSection] = useState(false);
-  const [newSectionLabel, setNewSectionLabel] = useState("");
-  const [newSectionColumns, setNewSectionColumns] = useState<1 | 2>(2);
+  useEffect(() => {
+    setStored({ revision: initialRevision, fields, retired });
+  }, [initialRevision, fields, retired]);
 
-  // Map of field metadata by ID
-  const fieldsById = useMemo(() => new Map(fields.map((f) => [f.id, f])), [fields]);
+  useEffect(() => {
+    if (previousRevision.current === initialRevision) return;
+    previousRevision.current = initialRevision;
+    if (changed) return;
+    const latest =
+      initialLayout.id === layout.id ? initialLayout : layouts?.find(({ id }) => id === layout.id);
+    if (!latest) return;
+    const next = startDraft(latest);
+    setDraft(next);
+    keep(next);
+  }, [changed, initialLayout, initialRevision, keep, layout.id, layouts]);
 
-  // Find placed vs unplaced fields
-  const placedFieldIds = useMemo(() => {
-    return new Set(layout.sections.flatMap((s) => s.columns.flat()));
-  }, [layout]);
+  useEffect(() => {
+    if (!focus) return;
+    const item = [
+      ...(root.current?.querySelectorAll<HTMLElement>("[data-layout-item]") ?? []),
+    ].find((node) => node.dataset.layoutItem === focus.id);
+    const frame = requestAnimationFrame(() => {
+      const control =
+        item?.querySelector<HTMLElement>(focus.control ?? "[data-layout-focus]") ??
+        item?.querySelector<HTMLElement>("button");
+      control?.focus();
+      if (focus.select && control instanceof HTMLInputElement) control.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
 
-  const unplacedFields = useMemo(() => {
-    return fields.filter((f) => !placedFieldIds.has(f.id) && !closed.includes(f.id));
-  }, [fields, closed, placedFieldIds]);
-
-  const editor = useFieldDialog(
-    orgSlug,
-    module,
-    { revision, layout, fields, retired, sets, health },
-    {
-      onSaved: () => {
-        reload.current = true;
-        setError(null);
-      },
-    },
+  const active = useMemo(
+    () => fieldPreviews(draft, stored.fields, stored.retired),
+    [draft, stored.fields, stored.retired],
   );
+  const related = useMemo(
+    () => [
+      ...relatedSubforms(
+        module,
+        active.filter((field) => !closed.includes(field.id)),
+      ),
+      ...loadedRelated.filter(({ subform }) => subform === undefined),
+    ],
+    [module, active, closed, loadedRelated],
+  );
+  const byId = useMemo(() => new Map(active.map((field) => [field.id, field])), [active]);
+  const base = useMemo(
+    () => new Map([...stored.fields, ...stored.retired].map((field) => [field.id, field])),
+    [stored.fields, stored.retired],
+  );
+  const labelOf = (field: CustomizationField) =>
+    isCustomField(field.id) ? field.label : copy(display.getFieldLabel(module, field));
+  const shown = (item: LayoutDefinition) =>
+    item.isDefault && ["Default", "", "Standard"].includes(item.label)
+      ? copy("Standard")
+      : item.label;
+  const visibleSections = fieldSections(layout).filter(
+    (section) => !sectionClosed(section, closed),
+  );
+  const placed = new Set(layout.sections.flatMap((section) => section.columns.flat()));
+  const unused = active.filter((field) => !placed.has(field.id) && !closed.includes(field.id));
+  const removed = stored.retired.filter((field) => !draft.restore.includes(field.id));
+  for (const field of stored.fields)
+    if (draft.retire.includes(field.id) && !closed.includes(field.id))
+      removed.push({ ...field, lifecycle: "retired" });
 
-  async function handleSave() {
-    setError(null);
-    setSuccess(null);
-    setSaving(true);
+  function focusItem(id: string, select = false, control?: string) {
+    setFocus({ id, select, control });
+  }
 
-    const result = await saveLayout(orgSlug, module, revision, layout);
-    setSaving(false);
+  function update(transform: (current: typeof draft) => typeof draft, id?: string) {
+    setSaved(false);
+    setDraft(transform);
+    if (id && errors[id]) setErrors(({ [id]: _, ...rest }) => rest);
+  }
+  function changeLayout(transform: (current: LayoutDefinition) => LayoutDefinition) {
+    update((current) => ({ ...current, layout: transform(current.layout) }));
+  }
 
-    if (result.ok) {
-      setRevision(result.revision);
-      keep(layout);
-      setSuccess(text("saved"));
-      onSaved?.(layout, result.revision);
+  function insertSection(index = layout.sections.length) {
+    const appended = addSection(layout, text("newSection"));
+    const id = appended.sections.at(-1)?.id;
+    lastPosition.current = id ? { section: id, column: 0 } : null;
+    changeLayout(() => reorderSection(appended, appended.sections.length - 1, index));
+    if (id) focusItem(id, true, "[data-layout-focus]");
+  }
+
+  function addField(kind: FieldKind, target?: FieldPosition) {
+    if (saving || kindDisabled(kind, module, active, related)) return;
+    const remembered = lastPosition.current;
+    const last =
+      visibleSections.find(({ id }) => id === remembered?.section) ?? visibleSections.at(-1);
+    let next = layout;
+    if (!target) {
+      // An image-only or legacy empty layout still needs somewhere to put the first field.
+      if (!last) next = addSection(layout, text("newSection"));
+      const section = last ?? next.sections.at(-1);
+      if (!section) return;
+      const column =
+        section.id === remembered?.section && section.columns[remembered.column]
+          ? remembered.column
+          : 0;
+      target = { section: section.id, column };
+    }
+    const id = `draft:${crypto.randomUUID()}`;
+    const field = withKind(newDraft(target.section, "Accounts"), kind);
+    lastPosition.current = { section: target.section, column: target.column };
+    const placedLayout = placeField(next, id, target);
+    update((current) => ({
+      ...current,
+      layout: placedLayout,
+      create: { ...current.create, [id]: field },
+    }));
+    if (CONFIGURED_KINDS.has(kind)) setProperties({ id, initial: field, cancelCreation: true });
+    else focusItem(id, true, "[data-layout-focus]");
+  }
+
+  function placeExisting(id: string, target?: FieldPosition) {
+    if (closed.includes(id)) return;
+    update((current) => {
+      const section = visibleSections[0];
+      const placement =
+        target || section ? current.layout : addSection(current.layout, text("newSection"));
+      const next = target
+        ? placeField(placement, id, target)
+        : withFieldPlaced(placement, id, section?.id ?? placement.sections.at(-1)?.id);
+      if (!sectionOf(next, id)) return current;
+      return {
+        ...current,
+        layout: next,
+        retire: current.retire.filter((candidate) => candidate !== id),
+        restore:
+          stored.retired.some((field) => field.id === id) && !current.restore.includes(id)
+            ? [...current.restore, id]
+            : current.restore,
+      };
+    }, id);
+    if (target) lastPosition.current = { section: target.section, column: target.column };
+  }
+
+  const drag = useLayoutDrag((item, destination) => {
+    if (destination.type === "column") {
+      if (item.type === "newField") addField(item.kind, destination.position);
+      if (item.type === "field") placeExisting(item.id, destination.position);
     } else {
-      setError({ message: result.message, stale: result.stale });
+      if (item.type === "newSection") insertSection(destination.index);
+      if (item.type === "section") {
+        const from = layout.sections.findIndex(({ id }) => id === item.id);
+        changeLayout((current) =>
+          reorderSection(current, from, destination.index - Number(from < destination.index)),
+        );
+      }
+    }
+  });
+
+  function stageProperties(current: typeof draft, id: string, edit: FieldEdit) {
+    const original = base.get(id);
+    if (!original) return current;
+    const { [id]: old, ...rest } = current.patch;
+    const properties = { ...old?.properties, ...edit.properties };
+    for (const key of Object.keys(properties) as (keyof typeof properties)[])
+      if (JSON.stringify(properties[key]) === JSON.stringify(original[key])) delete properties[key];
+    const combined = { ...old, ...edit, properties };
+    if (properties.globalSet === undefined) delete combined.replaceValues;
+    if (properties.globalSet) delete combined.setName;
+    return {
+      ...current,
+      patch:
+        Object.keys(properties).length || combined.renumber || combined.setName
+          ? { ...rest, [id]: combined }
+          : rest,
+    };
+  }
+
+  function changeLabel(field: CustomizationField, label: string) {
+    update((current) => {
+      const created = current.create[field.id];
+      return created
+        ? { ...current, create: { ...current.create, [field.id]: { ...created, label } } }
+        : stageProperties(current, field.id, { properties: { label } });
+    }, field.id);
+  }
+
+  function toggleRequired(field: CustomizationField) {
+    update((current) => {
+      const required = !field.required;
+      const created = current.create[field.id];
+      return created
+        ? { ...current, create: { ...current.create, [field.id]: { ...created, required } } }
+        : stageProperties(current, field.id, { properties: { required } });
+    }, field.id);
+  }
+
+  function remove(id: string, retire: boolean) {
+    update((current) => {
+      const { [id]: created, ...create } = current.create;
+      const { [id]: _edit, ...patch } = current.patch;
+      return {
+        ...current,
+        layout: withFieldRemoved(current.layout, id),
+        ...(retire && created ? { create } : {}),
+        ...(retire
+          ? {
+              patch,
+              restore: current.restore.filter((candidate) => candidate !== id),
+              retire:
+                base.get(id)?.lifecycle === "active" ? [...current.retire, id] : current.retire,
+            }
+          : {}),
+      };
+    }, id);
+  }
+
+  function applyProperties(id: string, edited: FieldDraft, setName?: string) {
+    update((current) => {
+      const previous = sectionOf(current.layout, id);
+      const next =
+        previous === edited.section
+          ? current.layout
+          : edited.section
+            ? withFieldPlaced(current.layout, id, edited.section)
+            : withFieldRemoved(current.layout, id);
+      const moved = { ...current, layout: next };
+      if (!edited.field) return { ...moved, create: { ...current.create, [id]: edited } };
+      const replaceValues = Object.fromEntries(
+        Object.entries(edited.replace).filter(([, value]) => value),
+      );
+      return stageProperties(moved, id, {
+        properties: changesOf(edited, edited.field),
+        ...(Object.keys(replaceValues).length ? { replaceValues } : {}),
+        ...(edited.renumber ? { renumber: true } : {}),
+        ...(setName ? { setName } : {}),
+      });
+    }, id);
+    setProperties(undefined);
+    focusItem(id);
+  }
+
+  function showErrors(next: Record<string, string[]>) {
+    setErrors(next);
+    const order = layout.sections.flatMap((section) => [section.id, ...section.columns.flat()]);
+    const first = [...order, ...Object.keys(next)].find((id) => id !== "customization" && next[id]);
+    if (first) focusItem(first, true, "[data-layout-focus], [aria-invalid=true]");
+  }
+
+  async function save(close: boolean) {
+    if (lock.current || !changed) return;
+    setFailure(null);
+    const invalid = draftIssues(draft, module, active, related, t);
+    if (Object.keys(invalid).length) {
+      showErrors(invalid);
+      return;
+    }
+    lock.current = true;
+    setSending(true);
+    try {
+      const result = await saveLayoutDraft(
+        orgSlug,
+        module,
+        stored.revision,
+        draftCommand(draft, active),
+      );
+      if (!result.ok || !result.savedLayout) {
+        if (result.ok) setFailure({ message: text("saveError"), stale: false });
+        else {
+          showErrors(result.fields ?? {});
+          setFailure({ message: result.message, stale: result.stale });
+        }
+        return;
+      }
+      const savedLayout = result.savedLayout.layout;
+      const nextFields = [...result.savedLayout.fields];
+      const nextRetired = [
+        ...stored.retired.filter((field) => !draft.restore.includes(field.id)),
+        ...stored.fields
+          .filter((field) => draft.retire.includes(field.id))
+          .map((field) => ({ ...field, lifecycle: "retired" as const })),
+      ];
+      const next = startDraft(savedLayout);
+      setStored({ revision: result.revision, fields: nextFields, retired: nextRetired });
+      setDraft(next);
+      keep(next);
+      setErrors({});
+      setSaved(true);
+      onSaved?.(savedLayout, result.revision, nextFields, nextRetired);
+      await unsaved.settle();
+      if (close) onCancel();
+      startRefresh(() => router.refresh());
+    } finally {
+      lock.current = false;
+      setSending(false);
     }
   }
 
-  const labelOf = (field: CustomizationField) =>
-    copy(display.getFieldLabel(module, { ...field, custom: !field.id.startsWith("field:") }));
-  const isClosed = ({ columns }: LayoutDefinition["sections"][number]) => {
-    const placed = columns.flat();
-    return placed.length > 0 && placed.every((id) => closed.includes(id));
+  const leave = () => {
+    if (!saving) leaveOpenForms(onCancel);
   };
-  /** Where a field can go; the section it already is in is always listed. */
-  const sectionChoices = (sectionId: string) => {
-    const open = new Set(fieldSections(layout).map((section) => section.id));
-    return layout.sections.filter(
-      (section) => !isClosed(section) && (open.has(section.id) || section.id === sectionId),
-    );
+  const heading = text("createRecord", { module: display.getModuleSingular(module) });
+  const data: FieldEditorData = {
+    revision: stored.revision,
+    layout,
+    fields: stored.fields,
+    retired: stored.retired,
+    closed,
+    sets,
+    health,
+    related,
+    users,
   };
-
-  function handleAddSection() {
-    if (!newSectionLabel.trim()) return;
-    setLayout((prev) => addSection(prev, newSectionLabel, newSectionColumns));
-    setNewSectionLabel("");
-    setAddingSection(false);
-  }
 
   return (
-    <div className="flex flex-col gap-6" data-layout-editor>
-      {unsaved.dialog}
-      {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => leaveOpenForms(onCancel)}
-            className="flex items-center gap-1.5 text-sm font-semibold text-text hover:text-text-muted"
-            aria-label={text("back")}
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {text("back")}
-          </button>
-          <span className="text-text-muted">/</span>
-          <h2 className="text-lg font-semibold text-text">
-            {text("title", { name: copy(layout.label || "Standard") })}
-          </h2>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => leaveOpenForms(onCancel)}
-            disabled={saving}
-            className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface-muted disabled:opacity-50"
-          >
-            {t("common.actions.cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-md bg-primary px-4 py-1.5 text-sm font-semibold text-primary-text hover:bg-primary/90 disabled:opacity-50"
-          >
-            {text(saving ? "saving" : "save")}
-          </button>
-        </div>
-      </div>
-
-      {/* Alert Banners */}
-      {error ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-4 text-sm text-error"
-        >
-          <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
-          <div className="flex-1">
-            <p className="font-semibold">
-              {error.stale ? text("stale") : error.message || text("saveError")}
-            </p>
-            {error.stale ? (
-              <>
-                <p className="mt-1 text-xs opacity-90">{text("staleHelp")}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    startRefresh(() => router.refresh());
-                  }}
-                  className="mt-2 rounded-md border border-border bg-surface px-3 py-1 text-xs font-semibold text-text"
+    <ModalOverlay isOpen isKeyboardDismissDisabled className="fixed inset-0 z-[45] bg-surface">
+      <Modal className="h-full w-full outline-none">
+        <Dialog aria-label={heading} className="h-full outline-none">
+          <div ref={root} className="flex h-full flex-col" data-layout-editor>
+            {unsaved.dialog}
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={text("back")}
+                  onPress={leave}
+                  isDisabled={saving}
                 >
-                  {t("settings.fieldEditor.refresh")}
-                </button>
-              </>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {success ? (
-        <div
-          role="status"
-          className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-4 text-sm text-success-hover"
-        >
-          <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
-          <p className="font-semibold">{success}</p>
-        </div>
-      ) : null}
-
-      {/* Main Grid: Layout Canvas on Left, Available Fields on Right */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left Column: Sections (2 cols) */}
-        <div className="flex flex-col gap-6 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-text">{text("sections")}</h3>
-            {!addingSection ? (
-              <button
-                type="button"
-                onClick={() => setAddingSection(true)}
-                className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface-muted"
-                aria-label={text("addSection")}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {text("addSection")}
-              </button>
-            ) : null}
-          </div>
-
-          {/* Add Section Form */}
-          {addingSection ? (
-            <div className="rounded-lg border border-border bg-surface-muted p-4">
-              <h4 className="mb-3 text-sm font-semibold text-text">{text("newSection")}</h4>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <input
-                  type="text"
-                  aria-label={text("newSectionName")}
-                  placeholder={text("sectionName")}
-                  value={newSectionLabel}
-                  onChange={(e) => setNewSectionLabel(e.target.value)}
-                  className="flex-1 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-hidden"
-                />
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-text-muted">{text("columns")}</span>
-                  <button
-                    type="button"
-                    onClick={() => setNewSectionColumns(1)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${newSectionColumns === 1 ? "bg-primary text-primary-text" : "border border-border bg-surface text-text"}`}
-                  >
-                    1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewSectionColumns(2)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${newSectionColumns === 2 ? "bg-primary text-primary-text" : "border border-border bg-surface text-text"}`}
-                  >
-                    2
-                  </button>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleAddSection}
-                    disabled={!newSectionLabel.trim()}
-                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-text hover:bg-primary/90 disabled:opacity-50"
-                  >
-                    {t("common.actions.add")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAddingSection(false);
-                      setNewSectionLabel("");
-                    }}
-                    className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text hover:bg-surface-muted"
-                  >
-                    {t("common.actions.cancel")}
-                  </button>
-                </div>
+                  <ArrowLeft className="size-5" aria-hidden="true" />
+                </Button>
+                <span className="truncate font-semibold text-text">
+                  {display.getModulePlural(module)}
+                </span>
+                <span aria-hidden="true" className="h-5 border-l border-border" />
+                <LayoutActions
+                  label={shown(layout)}
+                  disabled={saving}
+                  trigger={
+                    <>
+                      {shown(layout)} <ChevronDown aria-hidden="true" className="ml-1 size-4" />
+                    </>
+                  }
+                >
+                  {(close) =>
+                    (layouts ?? [layout]).map((choice) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-surface-muted"
+                        aria-current={choice.id === layout.id ? "true" : undefined}
+                        onClick={() => {
+                          close();
+                          if (choice.id === layout.id) return;
+                          leaveOpenForms(() => {
+                            const next = startDraft(choice);
+                            setDraft(next);
+                            keep(next);
+                            setErrors({});
+                            setFailure(null);
+                            setSaved(false);
+                            lastPosition.current = null;
+                          });
+                        }}
+                      >
+                        {shown(choice)}
+                      </button>
+                    ))
+                  }
+                </LayoutActions>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" size="sm" onPress={leave} isDisabled={saving}>
+                  {t("common.actions.cancel")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => void save(true)}
+                  isDisabled={!changed || saving}
+                >
+                  {text("saveAndClose")}
+                </Button>
+                <Button size="sm" onPress={() => void save(false)} isDisabled={!changed || saving}>
+                  {text(saving && !saved ? "saving" : "save")}
+                </Button>
+              </div>
+            </header>
+            {failure ? (
+              <div
+                role="alert"
+                className="border-b border-error/30 bg-error/10 px-4 py-2 text-sm text-error"
+              >
+                <p>{failure.stale ? text("stale") : failure.message || text("saveError")}</p>
+                {failure.stale ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <p>{text("staleHelp")}</p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => {
+                        setFailure(null);
+                        startRefresh(() => router.refresh());
+                      }}
+                    >
+                      {t("settings.fieldEditor.refresh")}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : saved ? (
+              <p
+                role="status"
+                className="border-b border-border px-4 py-2 text-sm text-success-hover"
+              >
+                {text("saved")}
+              </p>
+            ) : null}
+            <div className="flex min-h-0 flex-1 flex-col min-[1024px]:flex-row">
+              <LayoutPalette
+                text={text}
+                module={module}
+                drag={drag}
+                active={active}
+                unused={unused}
+                retired={removed}
+                related={related}
+                busy={saving}
+                labelOf={labelOf}
+                errors={errors}
+                addField={addField}
+                addSection={() => insertSection()}
+                placeUnused={placeExisting}
+              />
+              <LayoutCanvas
+                text={text}
+                module={module}
+                heading={heading}
+                layout={layout}
+                byId={byId}
+                closed={closed}
+                drag={drag}
+                errors={errors}
+                busy={saving}
+                changeLayout={changeLayout}
+                labelOf={labelOf}
+                selectPosition={(position) => {
+                  lastPosition.current = position;
+                }}
+                moveSection={(id, section) =>
+                  changeLayout((current) => withFieldPlaced(current, id, section))
+                }
+                renameField={changeLabel}
+                toggleRequired={toggleRequired}
+                editField={(field) => {
+                  const created = draft.create[field.id];
+                  const section = sectionOf(layout, field.id);
+                  setProperties({
+                    id: field.id,
+                    initial: created ? { ...created, section } : draftOf(field, section, timeZone),
+                  });
+                }}
+                removeField={(field) =>
+                  isCustomField(field.id)
+                    ? removal.ask(field, base.get(field.id)?.lifecycle === "active")
+                    : remove(field.id, false)
+                }
+                focusItem={focusItem}
+              />
             </div>
-          ) : null}
-
-          {/* Sections List */}
-          <div className="flex flex-col gap-5">
-            {layout.sections.map((section, sIdx) => {
-              if (isClosed(section)) return null;
-              const sectionLabel = display.getLayoutSectionLabel(module, section.label);
-              return (
-                <div
-                  key={section.id}
-                  className="rounded-lg border border-border bg-surface p-4 shadow-2xs"
-                  data-section={section.id}
-                >
-                  {/* Section Header */}
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-                    <div className="flex flex-1 items-center gap-2">
-                      <input
-                        type="text"
-                        aria-label={text("sectionNameOf", { name: sectionLabel })}
-                        value={sectionLabel}
-                        onChange={(e) =>
-                          setLayout((prev) => renameSection(prev, section.id, e.target.value))
-                        }
-                        className="rounded-md border border-border bg-surface px-2.5 py-1 text-sm font-semibold text-text focus:border-primary focus:outline-hidden"
-                      />
-                    </div>
-
-                    {/* Section Controls */}
-                    <div className="flex items-center gap-2">
-                      {/* Columns Selector */}
-                      <div className="flex items-center gap-1 border-r border-border pr-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLayout((prev) => setSectionColumnCount(prev, section.id, 1))
-                          }
-                          aria-label={text("setOne", { name: sectionLabel })}
-                          aria-pressed={section.columnCount === 1}
-                          className={`rounded px-2 py-1 text-xs font-semibold ${section.columnCount === 1 ? "bg-primary text-primary-text" : "text-text-muted hover:text-text"}`}
-                        >
-                          {text("oneColumn")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLayout((prev) => setSectionColumnCount(prev, section.id, 2))
-                          }
-                          aria-label={text("setTwo", { name: sectionLabel })}
-                          aria-pressed={section.columnCount === 2}
-                          className={`rounded px-2 py-1 text-xs font-semibold ${section.columnCount === 2 ? "bg-primary text-primary-text" : "text-text-muted hover:text-text"}`}
-                        >
-                          <Columns2 className="inline size-3.5 mr-1" aria-hidden="true" />
-                          {text("twoColumns")}
-                        </button>
-                      </div>
-
-                      {/* Move Up / Down */}
-                      <button
-                        type="button"
-                        disabled={sIdx === 0}
-                        onClick={() => setLayout((prev) => reorderSection(prev, sIdx, sIdx - 1))}
-                        aria-label={text("sectionUp", { name: sectionLabel })}
-                        className="rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text disabled:opacity-30"
-                      >
-                        <ArrowUp className="size-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={sIdx === layout.sections.length - 1}
-                        onClick={() => setLayout((prev) => reorderSection(prev, sIdx, sIdx + 1))}
-                        aria-label={text("sectionDown", { name: sectionLabel })}
-                        className="rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text disabled:opacity-30"
-                      >
-                        <ArrowDown className="size-4" aria-hidden="true" />
-                      </button>
-
-                      {/* Delete Section */}
-                      {layout.sections.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => setLayout((prev) => removeSection(prev, section.id))}
-                          aria-label={text("deleteSection", { name: sectionLabel })}
-                          className="rounded p-1 text-error/70 hover:bg-error/10 hover:text-error"
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Section Columns */}
-                  <div
-                    className={`grid gap-4 ${section.columnCount === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}
-                  >
-                    {section.columns.map((column, colIdx) => (
-                      <div
-                        key={colIdx === 0 ? `${section.id}-left` : `${section.id}-right`}
-                        className="flex flex-col gap-2 rounded-md border border-dashed border-border bg-surface-muted/40 p-2.5 min-h-[100px]"
-                        data-column={colIdx}
-                      >
-                        <div className="flex items-center justify-between text-xs font-semibold text-text-muted px-1">
-                          <span>{text("column", { number: colIdx + 1 })}</span>
-                          <span>{text("fieldCount", { count: column.length })}</span>
-                        </div>
-
-                        {column.length === 0 ? (
-                          <div className="flex flex-1 items-center justify-center p-3 text-xs italic text-text-muted">
-                            {text("empty")}
-                          </div>
-                        ) : (
-                          column.map((fieldId, fIdx) => {
-                            if (closed.includes(fieldId)) return null;
-                            const field = fieldsById.get(fieldId);
-                            const fieldLabel = field ? labelOf(field) : fieldId;
-                            const isRequired = Boolean(field?.required);
-
-                            return (
-                              <div
-                                key={fieldId}
-                                className="flex items-center justify-between rounded-md border border-border bg-surface p-2 shadow-2xs hover:border-primary/50"
-                                data-field-id={fieldId}
-                              >
-                                <div className="min-w-0 flex-1 pr-2">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="truncate text-xs font-semibold text-text">
-                                      {fieldLabel}
-                                    </span>
-                                    {isRequired ? (
-                                      <span className="rounded bg-error/10 px-1 py-0.2 text-[10px] font-semibold text-error">
-                                        {text("required")}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  <span className="text-[11px] text-text-muted">
-                                    {field ? copy(typeLabel(field)) : ""}
-                                  </span>
-                                </div>
-
-                                {/* Field Action Buttons */}
-                                <div className="flex items-center gap-0.5">
-                                  <select
-                                    aria-label={text("toSection", { name: fieldLabel })}
-                                    value={section.id}
-                                    onChange={(event) =>
-                                      setLayout((prev) =>
-                                        withFieldPlaced(prev, fieldId, event.target.value),
-                                      )
-                                    }
-                                    className="w-20 rounded border border-border bg-surface px-1 py-0.5 text-[11px] text-text-muted"
-                                  >
-                                    {sectionChoices(section.id).map((choice) => (
-                                      <option key={choice.id} value={choice.id}>
-                                        {display.getLayoutSectionLabel(module, choice.label)}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {field ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => editor.edit(field)}
-                                      aria-label={t("settings.fieldEditor.editField", {
-                                        field: fieldLabel,
-                                      })}
-                                      className="rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text"
-                                    >
-                                      <Pencil className="size-3.5" aria-hidden="true" />
-                                    </button>
-                                  ) : null}
-                                  {/* Move Up */}
-                                  <button
-                                    type="button"
-                                    disabled={fIdx === 0}
-                                    onClick={() =>
-                                      setLayout((prev) =>
-                                        moveFieldInColumn(prev, section.id, colIdx, fIdx, fIdx - 1),
-                                      )
-                                    }
-                                    aria-label={text("fieldUp", { name: fieldLabel })}
-                                    className="rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text disabled:opacity-20"
-                                  >
-                                    <ArrowUp className="size-3.5" aria-hidden="true" />
-                                  </button>
-
-                                  {/* Move Down */}
-                                  <button
-                                    type="button"
-                                    disabled={fIdx === column.length - 1}
-                                    onClick={() =>
-                                      setLayout((prev) =>
-                                        moveFieldInColumn(prev, section.id, colIdx, fIdx, fIdx + 1),
-                                      )
-                                    }
-                                    aria-label={text("fieldDown", { name: fieldLabel })}
-                                    className="rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text disabled:opacity-20"
-                                  >
-                                    <ArrowDown className="size-3.5" aria-hidden="true" />
-                                  </button>
-
-                                  {/* Move to other column if 2-col */}
-                                  {section.columnCount === 2 ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setLayout((prev) =>
-                                          moveFieldToColumn(
-                                            prev,
-                                            section.id,
-                                            colIdx,
-                                            colIdx === 0 ? 1 : 0,
-                                            fieldId,
-                                          ),
-                                        )
-                                      }
-                                      aria-label={text("toColumn", {
-                                        name: fieldLabel,
-                                        number: colIdx === 0 ? 2 : 1,
-                                      })}
-                                      className="rounded p-1 text-text-muted hover:bg-surface-muted hover:text-text"
-                                    >
-                                      {colIdx === 0 ? (
-                                        <ArrowRight className="size-3.5" aria-hidden="true" />
-                                      ) : (
-                                        <ArrowLeft className="size-3.5" aria-hidden="true" />
-                                      )}
-                                    </button>
-                                  ) : null}
-
-                                  {/* Hide / Remove field from layout */}
-                                  <button
-                                    type="button"
-                                    onClick={() => setLayout((prev) => hideField(prev, fieldId))}
-                                    aria-label={text("hide", { name: fieldLabel })}
-                                    className="rounded p-1 text-text-muted hover:bg-error/10 hover:text-error"
-                                  >
-                                    <EyeOff className="size-3.5" aria-hidden="true" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+            {properties ? (
+              <LayoutProperties
+                key={properties.id}
+                orgSlug={orgSlug}
+                module={module}
+                id={properties.id}
+                initial={properties.initial}
+                data={data}
+                fields={active}
+                onApply={(edited, setName) => applyProperties(properties.id, edited, setName)}
+                onClose={() => {
+                  if (properties.cancelCreation) remove(properties.id, true);
+                  setProperties(undefined);
+                }}
+              />
+            ) : null}
+            {removal.pending ? (
+              <LayoutRemoval
+                pending={removal.pending}
+                label={labelOf(removal.pending.field)}
+                close={removal.close}
+                confirm={() => {
+                  if (removal.pending) remove(removal.pending.field.id, true);
+                  removal.close();
+                }}
+              />
+            ) : null}
           </div>
-        </div>
-
-        {/* Right Column: Available / Unused Fields Panel */}
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-text">{text("available")}</h3>
-            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-text-muted">
-              {unplacedFields.length}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => editor.add()}
-            className="flex items-center justify-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface-muted"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            {t("settings.fieldEditor.new")}
-          </button>
-
-          <p className="text-xs text-text-muted">{text("availableHelp")}</p>
-
-          <div
-            className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 max-h-[600px] overflow-y-auto"
-            data-unused-fields
-          >
-            {unplacedFields.length === 0 ? (
-              <p className="py-8 text-center text-xs italic text-text-muted">{text("allPlaced")}</p>
-            ) : (
-              unplacedFields.map((field) => (
-                <div
-                  key={field.id}
-                  className="flex items-center justify-between rounded-md border border-border bg-surface-muted/30 p-2 text-xs"
-                >
-                  <div className="min-w-0 flex-1 pr-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-semibold text-text truncate">{labelOf(field)}</span>
-                      {field.required ? (
-                        <span className="rounded bg-error/10 px-1 py-0.2 text-[10px] font-semibold text-error">
-                          {text("required")}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className="text-[11px] text-text-muted">{copy(typeLabel(field))}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setLayout((prev) => withFieldPlaced(prev, field.id))}
-                    aria-label={text("addField", { name: labelOf(field) })}
-                    className="flex items-center gap-1 rounded bg-surface border border-border px-2 py-1 text-xs font-semibold text-text hover:bg-surface-muted hover:border-primary"
-                  >
-                    <Plus className="size-3" aria-hidden="true" />
-                    {t("common.actions.add")}
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-      {editor.dialog}
-    </div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   );
 }

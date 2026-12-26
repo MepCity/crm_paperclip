@@ -1,17 +1,45 @@
 import type { LayoutDefinition } from "@crm/core/customization";
-import { type FieldsApiResult, sendFieldCommand } from "./fields-api";
+import { type FieldsApiResult, sendFieldCommand, withFieldRemoved } from "./fields-api";
+import type { draftCommand } from "./layout-draft";
 
-/** Sends one revisioned layout patch command to the existing settings route. */
-export function saveLayout(
+export function saveLayoutDraft(
   orgSlug: string,
   module: string,
   expectedRevision: string,
-  layout: LayoutDefinition,
+  command: ReturnType<typeof draftCommand>,
 ): Promise<FieldsApiResult> {
-  return sendFieldCommand(orgSlug, module, "PATCH", "layouts", expectedRevision, {
-    type: "layout.patch",
-    layout,
-  });
+  return sendFieldCommand(orgSlug, module, "PATCH", "layouts", expectedRevision, command);
+}
+
+/** A drop position is before a field, or at the end of a column. */
+export type FieldPosition = { section: string; column: number; before?: string };
+
+export function placeField(
+  layout: LayoutDefinition,
+  id: string,
+  target: FieldPosition,
+): LayoutDefinition {
+  if (target.before === id) return layout;
+  const section = layout.sections.find(({ id }) => id === target.section);
+  if (!section?.columns[target.column]) return layout;
+  const rest = withFieldRemoved(layout, id);
+  return {
+    ...rest,
+    sections: rest.sections.map((section) => {
+      if (section.id !== target.section) return section;
+      const columns = section.columns.map((column, index) => {
+        if (index !== target.column) return column;
+        const next = [...column];
+        const before = target.before === undefined ? -1 : next.indexOf(target.before);
+        next.splice(before < 0 ? next.length : before, 0, id);
+        return next;
+      });
+      const undisplayed = section.fields.filter(
+        (member) => !section.columns.flat().includes(member),
+      );
+      return { ...section, columns, fields: [...columns.flat(), ...undisplayed] };
+    }),
+  };
 }
 
 /** Pure helper to reorder sections in layout */
@@ -36,7 +64,7 @@ export function addSection(
   columnCount: 1 | 2 = 2,
 ): LayoutDefinition {
   const cleanLabel = label.trim() || `Section ${layout.sections.length + 1}`;
-  const id = `${layout.id}:section:${Date.now()}`;
+  const id = `${layout.id}:section:${crypto.randomUUID()}`;
   const columns: string[][] = columnCount === 1 ? [[]] : [[], []];
   return {
     ...layout,
@@ -154,17 +182,5 @@ export function moveFieldToColumn(
         ),
       };
     }),
-  };
-}
-
-/** Pure helper to hide a field from all sections */
-export function hideField(layout: LayoutDefinition, fieldId: string): LayoutDefinition {
-  return {
-    ...layout,
-    sections: layout.sections.map((s) => ({
-      ...s,
-      fields: s.fields.filter((id) => id !== fieldId),
-      columns: s.columns.map((col) => col.filter((id) => id !== fieldId)),
-    })),
   };
 }

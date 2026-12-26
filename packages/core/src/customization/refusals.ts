@@ -147,3 +147,25 @@ export function usedRefusal(
     { ...values, uses: [...titles].join(", ") },
   );
 }
+
+const attributedFields = new WeakMap<ValidationError, string>();
+
+/** Keep existing validation responses while allowing a batch to identify the failed field. */
+export function atField<T>(id: string, validate: () => T): T {
+  try {
+    return validate();
+  } catch (error) {
+    if (error instanceof ValidationError && !attributedFields.has(error))
+      attributedFields.set(error, id);
+    throw error;
+  }
+}
+
+export const errorField = (error: ValidationError) => attributedFields.get(error);
+
+/** A field-level refusal whose standalone command keeps its existing error key. */
+export function refusalAt(id: string, ...reason: Parameters<typeof refusal>): ValidationError {
+  const error = refusal(...reason);
+  if (id) attributedFields.set(error, id);
+  return error;
+}

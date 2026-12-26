@@ -1,7 +1,8 @@
-export type { CustomizationCommand, CustomizationRequest } from "./commands";
+export type { CustomizationCommand, CustomizationRequest, LayoutSaveCommand } from "./commands";
 export { customizationCommandSchema, customizationRequestSchema } from "./commands";
 export { InMemorySchemaCoordinator, schemaRevision } from "./coordinator";
 export { ADDABLE_FIELD_TYPES } from "./field-types";
+export type { LayoutSaveResult } from "./layout-save";
 export { CustomizationConflictError, InMemoryCustomizationAdapter } from "./memory";
 export { REFUSAL_TEXTS, refusal } from "./refusals";
 export { resolveEffectiveModule, viewWithApiNames } from "./resolver";

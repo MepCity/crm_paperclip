@@ -100,6 +100,7 @@ export const customizationOperations = {
   patchModule: mutation("PATCH", "/crm/v2.2/settings/modules/{module}", ["module.patch"]),
   patchLayout: mutation("PATCH", "/crm/v2.1/settings/layouts", [
     "layout.patch",
+    "layout.save",
     "businessCard.save",
   ]),
   patchConversion: mutation("PATCH", "/crm/v2.2/settings/conversion_mapping", ["conversion.patch"]),

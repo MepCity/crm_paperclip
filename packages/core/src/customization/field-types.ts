@@ -76,3 +76,8 @@ const NOT_ON_CARD: ReadonlySet<string> = new Set([
 ]);
 export const fitsBusinessCard = (field: Pick<FieldDefinition, "dataType" | "views"> | undefined) =>
   field?.views.view === true && !NOT_ON_CARD.has(field.dataType);
+
+export { MAX_FILE_FIELDS } from "../records/files";
+export { MAX_MULTI_LOOKUPS } from "../records/multi-lookup";
+export { MAX_ROLLUPS } from "../records/rollup";
+export { MAX_SUBFORMS, NO_SUBFORM_MODULES } from "../records/subform";

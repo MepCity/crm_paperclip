@@ -190,6 +190,90 @@ describe("customization HTTP authorization and publication", () => {
     expect(fixtureCustomizationPort().auditEntries(a.org.id, "Leads")).toHaveLength(6);
   });
 
+  it("writes one layout revision with one audit entry for each field, and rejects failed batches", async () => {
+    const snapshot = () => required(getCustomizationCoordinator()).read(a.org.id, "Leads");
+    const before = snapshot();
+    const layout = structuredClone(required(before.layouts[0]));
+    const section = required(
+      layout.sections.find(({ columns }) =>
+        columns.some((column) => column.includes("field:City")),
+      ),
+    );
+    const columns = section.columns.map((column, index) =>
+      index === 0 ? [...column, "draft:inspection"] : column,
+    );
+    const draft = {
+      type: "layout.save",
+      layout: {
+        ...layout,
+        sections: layout.sections.map((item) =>
+          item.id === section.id
+            ? { ...item, columns, fields: [...item.fields, "draft:inspection"] }
+            : item,
+        ),
+      },
+      create: [
+        {
+          tempId: "draft:inspection",
+          field: { ...field, apiName: "Inspection_Note", label: "Inspection note" },
+        },
+      ],
+      patch: [{ fieldId: "field:City", properties: { label: "Inspection city" } }],
+      retire: [],
+    };
+    const token = await revision();
+    const auditBefore = fixtureCustomizationPort().auditEntries(a.org.id, "Leads").length;
+    const refused = await call(operations.patchLayout, {
+      expectedRevision: token,
+      command: {
+        ...draft,
+        create: [{ ...draft.create[0], field: { ...field, label: "" } }],
+      },
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      details: { fields: { "draft:inspection": [expect.any(String)] } },
+    });
+    expect(snapshot()).toEqual(before);
+    expect(fixtureCustomizationPort().auditEntries(a.org.id, "Leads")).toHaveLength(auditBefore);
+
+    const response = await call(operations.patchLayout, {
+      expectedRevision: token,
+      command: draft,
+    });
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    const id = result.savedLayout.created["draft:inspection"];
+    expect(snapshot().revision).toBe(before.revision + 1);
+    expect(snapshot().fields).toContainEqual(
+      expect.objectContaining({ id, label: "Inspection note" }),
+    );
+    expect(fixtureCustomizationPort().auditEntries(a.org.id, "Leads").slice(auditBefore)).toEqual([
+      expect.objectContaining({ operation: "layout.save", revision: before.revision + 1 }),
+      expect.objectContaining({
+        operation: "field.create",
+        targetIds: [id],
+        revision: before.revision + 1,
+      }),
+      expect.objectContaining({
+        operation: "field.patch",
+        targetIds: ["field:City"],
+        revision: before.revision + 1,
+      }),
+    ]);
+    const { entries } = await listAudit(a.ctx, { entity: "setting:modules_fields" });
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: "created", targetId: id, targetName: "Inspection note" }),
+        expect.objectContaining({
+          action: "updated",
+          targetId: "field:City",
+          targetName: "Inspection city",
+        }),
+      ]),
+    );
+  });
+
   it("exposes what the role may customize", async () => {
     const { GET } = await import("@/app/crm/v2.2/settings/modules/[module]/route");
     const read = async (headers: Headers) => {

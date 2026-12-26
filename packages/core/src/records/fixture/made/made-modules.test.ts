@@ -98,6 +98,9 @@ describe("names of a made module", () => {
       label: "Proje Adı",
       required: true,
     });
+    expect(
+      fixtureCustomizationPort().readEffectiveSync(ctx.orgId, made.apiName).layouts[0]?.label,
+    ).toBe("Standard");
     expect(module.layout.map((section) => section.label)).toEqual([
       "Proje Görseli",
       "Proje Bilgileri",

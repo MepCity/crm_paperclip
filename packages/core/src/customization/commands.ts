@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ADDABLE_FIELD_TYPES } from "./field-types";
+import { MAX_SET_NAME } from "./global-sets";
 import {
   businessCardSchema,
   conversionMappingSchema,
@@ -27,10 +28,7 @@ const typed = {
 const propertyPatch = propertiesSchema
   .extend(typed)
   .partial()
-  .refine(
-    (value) =>
-      Object.keys(value).length > 0 && Object.values(value).every((entry) => entry !== undefined),
-  );
+  .refine((value) => Object.values(value).every((entry) => entry !== undefined));
 export const newFieldSchema = fieldSchema.omit({ id: true, lifecycle: true }).extend({
   ...typed,
   // Every stored record object already answers to `constructor` or `toString`; such a field would
@@ -41,25 +39,26 @@ export const newFieldSchema = fieldSchema.omit({ id: true, lifecycle: true }).ex
   dataType: z.enum(ADDABLE_FIELD_TYPES),
 });
 const layout = { layout: layoutSchema.optional() };
+const createField = {
+  field: newFieldSchema,
+  renumber: z.literal(true).optional(),
+};
+const patchField = {
+  fieldId: id,
+  properties: propertyPatch,
+  /** The option of the set that takes the place of one of the field's own, by stored value. */
+  replaceValues: z.record(id, id).optional(),
+  renumber: z.literal(true).optional(),
+};
 export const customizationCommandSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("field.create"),
-    field: newFieldSchema,
-    renumber: z.literal(true).optional(),
+    ...createField,
     /** Shows the field in the first section, for a caller that has not read the layout. */
     placed: z.literal(true).optional(),
     ...layout,
   }),
-  z.strictObject({
-    type: z.literal("field.patch"),
-    fieldId: id,
-    properties: propertyPatch,
-    /** The option of the set that takes the place of one of the field's own, by stored value. */
-    replaceValues: z.record(id, id).optional(),
-    /** Gives every existing record a new number in the order they were created. */
-    renumber: z.literal(true).optional(),
-    ...layout,
-  }),
+  z.strictObject({ type: z.literal("field.patch"), ...patchField, ...layout }),
   z.strictObject({ type: z.literal("field.retire"), fieldId: id, ...layout }),
   z.strictObject({ type: z.literal("field.restore"), fieldId: id, ...layout }),
   z.strictObject({
@@ -77,6 +76,26 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
       ),
   }),
   z.strictObject({ type: z.literal("layout.patch"), layout: layoutSchema }),
+  z.strictObject({
+    type: z.literal("layout.save"),
+    layout: layoutSchema,
+    create: z.array(
+      z.strictObject({
+        tempId: id,
+        ...createField,
+        field: newFieldSchema.extend({ label: typed.label.trim().min(1) }),
+      }),
+    ),
+    patch: z.array(
+      z.strictObject({
+        ...patchField,
+        properties: propertyPatch.safeExtend({ label: typed.label.trim().min(1).optional() }),
+        setName: z.string().trim().min(1).max(MAX_SET_NAME).optional(),
+      }),
+    ),
+    retire: z.array(id),
+    restore: z.array(id).optional(),
+  }),
   z.strictObject({ type: z.literal("businessCard.save"), card: businessCardSchema }),
   z.strictObject({ type: z.literal("conversion.patch"), mapping: conversionMappingSchema }),
   z.strictObject({
@@ -125,3 +144,5 @@ export const customizationRequestSchema = z.strictObject({
 });
 export type CustomizationCommand = z.infer<typeof customizationCommandSchema>;
 export type CustomizationRequest = z.infer<typeof customizationRequestSchema>;
+
+export type LayoutSaveCommand = Extract<CustomizationCommand, { type: "layout.save" }>;

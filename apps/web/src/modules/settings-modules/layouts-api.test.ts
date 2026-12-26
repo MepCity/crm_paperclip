@@ -1,15 +1,15 @@
 import type { LayoutDefinition } from "@crm/core/customization";
 import { describe, expect, it, vi } from "vitest";
-import { withFieldPlaced } from "./fields-api";
+import { withFieldPlaced, withFieldRemoved } from "./fields-api";
+import { draftCommand, startDraft } from "./layout-draft";
 import {
   addSection,
-  hideField,
   moveFieldInColumn,
   moveFieldToColumn,
   removeSection,
   renameSection,
   reorderSection,
-  saveLayout,
+  saveLayoutDraft,
   setSectionColumnCount,
 } from "./layouts-api";
 
@@ -37,6 +37,8 @@ const sampleLayout: LayoutDefinition = {
     },
   ],
 };
+
+const command = draftCommand(startDraft(sampleLayout), []);
 
 describe("layouts-api pure layout transforms", () => {
   it("reorders sections correctly", () => {
@@ -105,7 +107,7 @@ describe("layouts-api pure layout transforms", () => {
   });
 
   it("hides a field completely from columns and membership", () => {
-    const hidden = hideField(sampleLayout, "field:Email");
+    const hidden = withFieldRemoved(sampleLayout, "field:Email");
     expect(hidden.sections[0]?.columns[1]).toEqual(["field:Phone"]);
     expect(hidden.sections[0]?.fields).not.toContain("field:Email");
   });
@@ -130,7 +132,7 @@ describe("saveLayout API caller", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await saveLayout("acme", "Leads", "v1:1", sampleLayout);
+    const result = await saveLayoutDraft("acme", "Leads", "v1:1", command);
     expect(result).toEqual({ ok: true, revision: "v1:2" });
     expect(fetchMock).toHaveBeenCalledWith(
       "/crm/v2.1/settings/layouts?module=Leads",
@@ -149,7 +151,7 @@ describe("saveLayout API caller", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await saveLayout("acme", "Leads", "v1:1", sampleLayout);
+    const result = await saveLayoutDraft("acme", "Leads", "v1:1", command);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.stale).toBe(true);
@@ -167,7 +169,7 @@ describe("saveLayout API caller", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await saveLayout("acme", "Leads", "v1:1", sampleLayout);
+    const result = await saveLayoutDraft("acme", "Leads", "v1:1", command);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.stale).toBe(false);
