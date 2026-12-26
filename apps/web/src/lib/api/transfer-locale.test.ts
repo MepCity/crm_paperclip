@@ -299,3 +299,40 @@ describe("everyday column names", () => {
     ]);
   });
 });
+
+it.each(["en", "tr"] as const)(
+  "suggests dependent mappings from both languages in the %s UI",
+  async (language) => {
+    const ctx = {
+      orgId: randomUUID(),
+      orgSlug: "example",
+      orgName: "Example",
+      userId: "member",
+      role: "admin" as const,
+    };
+    const service = createTransferService({
+      records: (who) => createFixtureRecordService(who),
+      authorize: async () => {},
+      listActors: async () => [{ id: ctx.userId, name: "Importer" }],
+      locale: async () => createTransferLocale(language),
+    });
+    const preview = await service.previewImport(ctx, "Quotes", {
+      name: "lines.csv",
+      charset: "UTF-8",
+      dependentField: "Quoted_Items",
+      bytes: new TextEncoder().encode(
+        "Üst Kayıt Kimliği,Product Code,Miktar,Liste Fiyatı,Discount Percentage,Vergi,Satır Kimliği\nA,W-1,2,5,10,Vat,row1",
+      ),
+    });
+    expect(preview.parentColumn).toBe(0);
+    expect(preview.suggestedMapping.map(({ field }) => field)).toEqual([
+      null,
+      "Product_Name",
+      "Quantity",
+      "List_Price",
+      "Discount_Percentage",
+      "Line_Tax",
+      "id",
+    ]);
+  },
+);

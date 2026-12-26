@@ -2,6 +2,7 @@ import { serializeXlsx, XLSX_MIME } from "@crm/core/transfer/xlsx";
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
+import { money } from "./support/line-items";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -91,6 +92,45 @@ test.describe("CSV import and export", () => {
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("link", { name: "ImportOne" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "ImportTwo" })).toHaveCount(0);
+  });
+
+  test("Quotes: imports a companion product file and shows its lines and total", async ({
+    page,
+  }) => {
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
+    const account = await createRecord(page, "Accounts", org.slug, {
+      Account_Name: "Quote customer",
+    });
+    const product = await createRecord(page, "Products", org.slug, {
+      Product_Name: "Import widget",
+    });
+    await openImport(page, org.slug, "Quotes");
+    await page.getByTestId("csv-input").setInputFiles({
+      name: "quote.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(`Parent ID,Subject,Account Name\nA,Imported quote,${account}\n`),
+    });
+    await page.getByTestId("csv-input-Quoted_Items").setInputFiles({
+      name: "lines.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `Parent ID,Product Name,Quantity,List Price,Description\nA,${product},2,10,First line\nA,${product},3,5,Second line\n`,
+      ),
+    });
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("How should records be handled?")).toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Parent ID", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page.getByTestId("count-added")).toHaveText("1");
+    await expect(page.getByTestId("count-failed")).toHaveText("0");
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("link", { name: "Imported quote" }).click();
+    const lines = page.getByTestId("line-item-table");
+    await expect(lines.getByText("First line")).toBeVisible();
+    await expect(lines.getByText("Second line")).toBeVisible();
+    await expect(lines.locator('[data-total="grand"]')).toHaveText(money(35));
   });
 
   test("Deals: a spreadsheet keeps its dates and numbers, and gives back what was not taken", async ({

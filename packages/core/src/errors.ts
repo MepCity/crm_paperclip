@@ -30,6 +30,7 @@ export type ErrorCode =
   | "database_unavailable"
   | "busy"
   | "import_unconfirmed"
+  | "duplicate_parent"
   | "mapping_duplicate_field"
   | "mapping_missing_required"
   | "mapping_system_field"

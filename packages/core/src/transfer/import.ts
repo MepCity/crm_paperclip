@@ -21,16 +21,28 @@ import type {
   PicklistOption,
   RecordData,
   RecordService,
+  RecordWriteOptions,
 } from "../records/contract";
 import { isFileField } from "../records/files";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import { isRestricted } from "../records/restrictions";
+import { isBlankRow, type SubformRow, subformRows } from "../records/subform";
+import { organisationTaxes, type TaxDefinition } from "../records/tax";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { turnTaker } from "../turns";
 import { isColumnFormat, numberFormatOf, readDate } from "./column-format";
+import {
+  type DependentPlan,
+  type DependentSource,
+  dependentColumns,
+  dependentFields,
+  documentItemsField,
+  groupDependent,
+  isProductList,
+} from "./dependents";
 import type { Upload } from "./history";
 import {
   type ColumnFormat,
@@ -46,7 +58,9 @@ import { DATE_CELL, lineOf, NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   type Actor,
   englishLocale,
+  type FieldMapping,
   type ImportJob,
+  type ImportRowResult,
   type ImportSettings,
   type RefusedRows,
   type TransferDependencies,
@@ -118,7 +132,23 @@ const parentField = (module: TransferModule) =>
 /** The CSV discriminator narrows the parent field; it is never stored as a record field. */
 export function importMetadata(shown: ModuleMetadata, module: TransferModule): ModuleMetadata {
   // Whoever only sees a mask still enters a value of the field's own kind.
-  const metadata = { ...shown, fields: shown.fields.map(enteredField) };
+  const optOut = shown.fields.find(({ apiName }) => apiName === "Email_Opt_Out");
+  const metadata = {
+    ...shown,
+    fields: shown.fields.map(enteredField).map((field) =>
+      ["Leads", "Contacts"].includes(module) &&
+      field.apiName === "Unsubscribed_Mode" &&
+      optOut &&
+      writable(optOut) &&
+      !isClosed(field)
+        ? {
+            ...field,
+            readOnly: false,
+            views: { ...field.views, create: optOut.views.create, edit: optOut.views.edit },
+          }
+        : field,
+    ),
+  };
   const name = parentField(module);
   const parent = metadata.fields.find((field) => field.apiName === name && writable(field));
   if (!parent) return metadata;
@@ -323,22 +353,20 @@ class RowError extends Error {
   constructor(
     readonly code: string,
     readonly field?: string,
+    readonly details?: Partial<Pick<ImportRowResult, "fileName" | "row" | "value" | "systemRate">>,
   ) {
     super(code);
   }
 }
-/** Answers the field that recognizes existing records, or null when nothing is looked for. */
-export function validateMapping(
-  metadata: ModuleMetadata,
-  module: TransferModule,
+function validateColumns(
+  fields: readonly FieldDefinition[],
   upload: Upload,
-  settings: ImportSettings,
-): string | null {
-  if (!["add", "update", "both"].includes(settings.mode))
-    throw new ValidationError({ mode: ["Invalid import mode."] });
+  mappingItems: FieldMapping[],
+  allowed: (field: FieldDefinition) => boolean,
+) {
   const seen = new Set<string>();
   const columns = new Set<number>();
-  for (const mapping of settings.mapping) {
+  for (const mapping of mappingItems) {
     if (
       !Number.isInteger(mapping.column) ||
       mapping.column < 0 ||
@@ -353,16 +381,53 @@ export function validateMapping(
     seen.add(mapping.field);
     if (
       mapping.field !== "id" &&
-      !metadata.fields.some((field) => field.apiName === mapping.field && importable(field))
+      !fields.some((field) => field.apiName === mapping.field && allowed(field))
     )
       throw new AppError(
         "mapping_system_field",
         errorText("chooseWritableFields", "Choose writable fields."),
       );
-    const type = metadata.fields.find((field) => field.apiName === mapping.field)?.dataType ?? "";
+    const type = fields.find((field) => field.apiName === mapping.field)?.dataType ?? "";
     if (mapping.format !== undefined && !isColumnFormat(type, mapping.format))
       throw new ValidationError({ mapping: ["Choose a format that fits the field."] });
   }
+  return seen;
+}
+
+export function planDependents(
+  metadata: ModuleMetadata,
+  main: Upload,
+  sources: readonly DependentSource[],
+): DependentPlan[] {
+  const fields = dependentFields(metadata, main.module);
+  const seen = new Set<string>();
+  return sources.map((source) => {
+    const field = fields.find((field) => field.apiName === source.upload.dependentField);
+    if (!field || seen.has(field.apiName))
+      throw new AppError(
+        "mapping_system_field",
+        errorText("chooseWritableFields", "Choose writable fields."),
+      );
+    seen.add(field.apiName);
+    validateColumns(
+      dependentColumns(main.module, field),
+      source.upload,
+      source.settings.mapping,
+      writable,
+    );
+    return groupDependent(main, source, field);
+  });
+}
+/** Answers the field that recognizes existing records, or null when nothing is looked for. */
+export function validateMapping(
+  metadata: ModuleMetadata,
+  module: TransferModule,
+  upload: Upload,
+  settings: ImportSettings,
+): string | null {
+  if (!["add", "update", "both"].includes(settings.mode))
+    throw new ValidationError({ mode: ["Invalid import mode."] });
+  const seen = validateColumns(metadata.fields, upload, settings.mapping, importable);
   const defaults = new Set<string>();
   for (const item of settings.defaults) {
     if (defaults.has(item.field))
@@ -447,6 +512,12 @@ function readCell(
   return { text: cell.kind === DATE_CELL ? shownCell(raw, cell.kind, usual) : raw, numbers: usual };
 }
 
+function numberCell(field: FieldDefinition, text: string, format: FormatOptions): number {
+  const parsed = parseNumberInput(text, format);
+  if (parsed.kind !== "number") throw new RowError("invalid_value", field.apiName);
+  return parsed.value;
+}
+
 async function convert(
   field: FieldDefinition,
   raw: string,
@@ -473,11 +544,7 @@ async function convert(
     if (!day) throw new RowError("invalid_value", field.apiName);
     return day;
   }
-  if (["integer", "double", "currency"].includes(field.dataType)) {
-    const parsed = parseNumberInput(raw, numberFormat);
-    if (parsed.kind !== "number") throw new RowError("invalid_value", field.apiName);
-    return parsed.value;
-  }
+  if (isNumeric(field)) return numberCell(field, raw, numberFormat);
   if (field.dataType === "boolean") {
     const word = normalizeKey(raw);
     if (["true", "yes", "evet", "1"].includes(word)) return true;
@@ -581,6 +648,137 @@ async function convert(
   }
   return raw;
 }
+/** An explicit ID wins. Otherwise a code, unique field or name must identify one record. */
+async function dependentReference(
+  records: RecordService,
+  field: FieldDefinition,
+  raw: string,
+): Promise<RecordData> {
+  const module = field.lookup?.module;
+  if (!module) throw new RowError("not_found", field.apiName);
+  try {
+    const byId = await matching(records, module, "id", raw).catch((error: unknown) => {
+      if (isAppError(error) && error.code === "validation") return [];
+      throw error;
+    });
+    if (byId[0]) return byId[0];
+    const metadata = await definitionOf(records, module).metadata;
+    const name = nameFieldOf(metadata);
+    const candidates = new Map<string, RecordData>();
+    for (const key of metadata.fields) {
+      if (
+        !key.views.view ||
+        key.masked ||
+        !(key === name || key.unique || (module === "Products" && key.apiName === "Product_Code"))
+      )
+        continue;
+      const value = isNumeric(key) ? Number(raw) : raw;
+      if (typeof value === "number" && !Number.isFinite(value)) continue;
+      for (const found of await matching(records, module, key.apiName, value))
+        candidates.set(found.id, found);
+    }
+    if (!candidates.size && name?.views.view && !name.masked)
+      for (const found of await fuzzyByName(records, module, name.apiName, raw))
+        candidates.set(found.id, found);
+    if (candidates.size > 1) throw new RowError("multiple_matches", field.apiName);
+    const found = candidates.keys().next().value;
+    if (found) return await records.get(module, found);
+  } catch (error) {
+    if (
+      !isAppError(error) ||
+      !["not_found", "forbidden", "permission_denied", "field_forbidden"].includes(error.code)
+    )
+      throw error;
+  }
+  throw new RowError("not_found", field.apiName);
+}
+
+function importTaxes(raw: string, taxes: readonly TaxDefinition[], field: string): TaxDefinition[] {
+  const selected = new Map<string, TaxDefinition>();
+  for (const value of raw
+    .split(";")
+    .map((one) => one.trim())
+    .filter(Boolean)) {
+    const rate = /^(.*?)\s*-\s*([+-]?\d+(?:[.,]\d+)?)\s*%$/.exec(value);
+    const exact = taxes.find(({ name }) => foldCase(name) === foldCase(value));
+    const tax =
+      exact ?? taxes.find(({ name }) => foldCase(name) === foldCase(rate?.[1]?.trim() ?? ""));
+    if (!tax) throw new RowError("tax_not_found", field, { value });
+    if (!exact && Number(rate?.[2]?.replace(",", ".")) !== tax.percentage)
+      throw new RowError("tax_rate_mismatch", field, { value, systemRate: tax.percentage });
+    selected.set(tax.name, tax);
+  }
+  return [...selected.values()];
+}
+
+function matchText(row: readonly string[], settings: ImportSettings, field: string | null) {
+  const mapped = settings.mapping.find((entry) => entry.field === field);
+  const cell = mapped ? row[mapped.column] : undefined;
+  return (
+    cell ||
+    mapped?.replaceEmptyWith ||
+    settings.defaults.find((item) => item.field === field)?.value ||
+    ""
+  );
+}
+
+function matchInput(
+  upload: Upload,
+  field: FieldDefinition | undefined,
+  column: FieldMapping | undefined,
+  index: number,
+  key: string,
+  numberFormat: FormatOptions,
+) {
+  if (!key || !field || !isNumeric(field)) return key;
+  const cell =
+    column && upload.rows[index]?.[column.column]
+      ? {
+          kind: upload.kinds?.[index]?.[column.column] ?? TEXT_CELL,
+          ...(column.format ? { format: column.format } : {}),
+        }
+      : undefined;
+  return numberCell(field, key, readCell(field, key, cell, numberFormat).numbers);
+}
+
+/** Snapshot record IDs for mappings that join on the existing record itself. */
+export async function dependentParentIds(
+  records: RecordService,
+  main: Upload,
+  settings: ImportSettings,
+  metadata: ModuleMetadata,
+  matchField: string | null,
+  numberFormat: FormatOptions,
+): Promise<(string | null)[]> {
+  if (settings.mode !== "update" || !matchField)
+    throw new ValidationError({
+      dependents: [errorText("chooseImportParent", "Choose the parent columns.")],
+    });
+  const column = settings.mapping.find((entry) => entry.field === matchField);
+  const field = metadata.fields.find((field) => field.apiName === matchField);
+  const ids: (string | null)[] = [];
+  const turn = turnTaker();
+  for (const [index, row] of main.rows.entries()) {
+    const wait = turn();
+    if (wait) await wait;
+    const key = matchText(row, settings, matchField);
+    let found: readonly RecordData[] = [];
+    try {
+      if (key)
+        found = await matching(
+          records,
+          main.module,
+          matchField,
+          matchInput(main, field, column, index, key, numberFormat),
+        );
+    } catch (error) {
+      if (!(error instanceof RowError)) throw error;
+    }
+    ids.push(found.length === 1 ? (found[0]?.id ?? null) : null);
+  }
+  return ids;
+}
+
 const nameIndexes = new WeakMap<RecordService, Map<string, Map<string, RecordData[]>>>();
 const NAME_INDEX_PAGES = 60;
 /** Name match ignoring case, diacritics, spacing and a leading salutation (Bay, Mr., ...). */
@@ -636,6 +834,206 @@ async function fuzzyByName(
       there.push(record);
   return there;
 }
+function dependentReader(module: TransferModule, plan: DependentPlan) {
+  const definitions = new Map(
+    dependentColumns(module, plan.field)
+      .filter(writable)
+      .map((column) => [column.apiName, column]),
+  );
+  return {
+    plan,
+    idColumn: plan.settings.mapping.find(({ field }) => field === "id")?.column,
+    productColumn: isProductList(module, plan.field) ? definitions.get("Product_Name") : undefined,
+    columns: plan.settings.mapping.flatMap((entry) => {
+      const definition = entry.field === null ? undefined : definitions.get(entry.field);
+      return definition
+        ? [
+            {
+              ...entry,
+              definition,
+              numbers: isNumeric(definition) ? new Map<string, number>() : undefined,
+            },
+          ]
+        : [];
+    }),
+  };
+}
+
+async function attachDependentRows({
+  readers,
+  index,
+  target,
+  values,
+  records,
+  actors,
+  numberFormat,
+  timeZone,
+  locale,
+  module,
+  ignoreEmptyOnUpdate,
+  taxes,
+  lineLookups,
+}: {
+  readers: ReturnType<typeof dependentReader>[];
+  index: number;
+  target: RecordData | undefined;
+  values: Record<string, FieldValue>;
+  records: RecordService;
+  actors: readonly Actor[];
+  numberFormat: FormatOptions;
+  timeZone: string;
+  locale: TransferLocale;
+  module: TransferModule;
+  ignoreEmptyOnUpdate: boolean;
+  taxes: readonly TaxDefinition[];
+  lineLookups: Map<string, RecordData>;
+}) {
+  const locations = new Map<string, { upload: Upload; rows: Map<number, number>; first: number }>();
+  const importLineTaxRows: number[] = [];
+  for (const { plan, columns, idColumn, productColumn } of readers) {
+    const { field, groups } = plan;
+    const sourceRows = groups.get(index);
+    if (!sourceRows?.length) {
+      if (!target && productColumn !== undefined)
+        throw new RowError("missing_dependent_rows", field.apiName);
+      continue;
+    }
+    if (plan.parentIds && target?.id !== plan.parentIds[index])
+      throw new RowError("parent_not_found", field.apiName, {
+        fileName: plan.upload.fileName,
+        row: lineOf(plan.upload, sourceRows[0] ?? 0),
+      });
+    const productList = productColumn !== undefined;
+    const existing = target ? subformRows(target.fields[field.apiName]) : [];
+    const lines: SubformRow[] = [...existing];
+    const positions =
+      idColumn === undefined
+        ? undefined
+        : new Map(existing.map((row, position) => [row.id, position]));
+    const fixed =
+      field.subform?.type === "fixed"
+        ? new Set(field.subform.rows?.map(({ id }) => id))
+        : undefined;
+    const incoming = new Set<string>();
+    const rows = new Map<number, number>();
+    const first = lineOf(plan.upload, sourceRows[0] ?? 0);
+    locations.set(field.apiName, { upload: plan.upload, rows, first });
+    for (const sourceIndex of sourceRows) {
+      const sourceRow = plan.upload.rows[sourceIndex] ?? [];
+      const rowNumber = lineOf(plan.upload, sourceIndex);
+      try {
+        if (!field.views[target ? "edit" : "create"])
+          throw new RowError("permission_denied", field.apiName);
+        const id =
+          idColumn === undefined || (!target && !fixed) ? "" : (sourceRow[idColumn] ?? "").trim();
+        const position = id ? positions?.get(id) : undefined;
+        if ((id && position === undefined && !fixed?.has(id)) || (!id && fixed))
+          throw new RowError("line_id_not_found", "id");
+        if (id && incoming.has(id)) throw new RowError("duplicate_line_id", "id");
+        if (id) incoming.add(id);
+        const cells: SubformRow = position === undefined ? {} : { ...lines[position] };
+        if (id) cells.id = id;
+        let selectedProduct: RecordData | undefined;
+        let amountDiscount = false;
+        let percentDiscount = false;
+        let explicitTax = false;
+        for (const { column, definition, format, replaceEmptyWith, numbers } of columns) {
+          const actual = sourceRow[column] ?? "";
+          const raw = (actual || replaceEmptyWith || "").trim();
+          if (!raw && position !== undefined && ignoreEmptyOnUpdate) continue;
+          if (productList && definition.apiName === "Line_Tax") {
+            cells.Line_Tax = importTaxes(raw, taxes, "Line_Tax").map(({ name }) => ({ name }));
+            explicitTax = true;
+          } else if (raw && definition.dataType === "lookup") {
+            const key = `${definition.lookup?.module}\u0000${raw}`;
+            const found =
+              lineLookups.get(key) ?? (await dependentReference(records, definition, raw));
+            lineLookups.set(key, found);
+            if (productList && definition.apiName === "Product_Name") selectedProduct = found;
+            cells[definition.apiName] = { module: definition.lookup?.module ?? "", id: found.id };
+          } else {
+            const kind = plan.upload.kinds?.[sourceIndex]?.[column] ?? TEXT_CELL;
+            const read = () =>
+              readCell(
+                definition,
+                raw,
+                actual ? { kind, ...(format ? { format } : {}) } : undefined,
+                numberFormat,
+              );
+            let value: FieldValue;
+            if (raw && numbers) {
+              const key = `${actual ? kind : "replacement"}:${raw}`;
+              const known = numbers.get(key);
+              if (known !== undefined) value = known;
+              else {
+                const source = read();
+                const text = definition.percent ? source.text.replace(/^%|%$/, "") : source.text;
+                value = numberCell(definition, text, source.numbers);
+                // Repeated quantities and prices need one parse. Distinct values stay bounded.
+                if (numbers.size < 256) numbers.set(key, value);
+              }
+            } else {
+              const source = read();
+              value = await convert(
+                definition,
+                source.text,
+                records,
+                actors,
+                false,
+                undefined,
+                (option) => locale.optionLabels(module, definition, option),
+                timeZone,
+                source.numbers,
+              );
+            }
+            cells[definition.apiName] = value;
+            if (definition.apiName === "Discount") amountDiscount = value !== null;
+            if (definition.apiName === "Discount_Percentage") percentDiscount = value !== null;
+          }
+        }
+        if (productColumn) {
+          const product = cells.Product_Name;
+          if (
+            !product ||
+            typeof product !== "object" ||
+            !("id" in product) ||
+            typeof product.id !== "string"
+          )
+            throw new RowError("required_missing", "Product_Name");
+          cells.Quantity ??= 1;
+          if (cells.List_Price == null) {
+            const current =
+              selectedProduct ?? (await dependentReference(records, productColumn, product.id));
+            if (
+              !Object.hasOwn(current.fields, "Unit_Price") ||
+              (current.fields.Unit_Price !== null && typeof current.fields.Unit_Price !== "number")
+            )
+              throw new RowError("permission_denied", "List_Price");
+            cells.List_Price = current.fields.Unit_Price ?? 0;
+          }
+          if (percentDiscount) cells.Discount = null;
+          else if (amountDiscount) cells.Discount_Percentage = null;
+          if (explicitTax) importLineTaxRows.push(position ?? lines.length);
+        } else if (isBlankRow(cells)) {
+          throw new RowError("invalid_value", field.apiName);
+        }
+        rows.set(position ?? lines.length, rowNumber);
+        if (position === undefined) lines.push(cells);
+        else lines[position] = cells;
+      } catch (error) {
+        if (!(error instanceof RowError)) throw error;
+        throw new RowError(error.code, error.field, {
+          ...error.details,
+          fileName: plan.upload.fileName,
+          row: rowNumber,
+        });
+      }
+    }
+    values[field.apiName] = lines;
+  }
+  return { locations, importLineTaxRows };
+}
+
 /** How far an import got: everything about the rows before `next`. */
 export interface ImportProgress {
   next: number;
@@ -666,12 +1064,18 @@ export async function startImport(
   job: ImportJob,
   locale: TransferLocale = englishLocale,
   from?: ImportProgress,
+  plans: readonly DependentPlan[] = [],
 ): Promise<ImportRun> {
   const actors = await deps.listActors(ctx);
   const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const calendar = await deps.thresholdCalendar?.(ctx);
   const numberFormat = (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS;
   const byName = new Map(metadata.fields.map((field) => [field.apiName, field]));
+  const matchColumn = settings.mapping.find(({ field }) => field === matchField);
+  const productList = documentItemsField(upload.module);
+  const hasProductFile = plans.some(({ field }) => field.apiName === productList);
+  const readers = plans.map((plan) => dependentReader(upload.module, plan));
+  let taxes = organisationTaxes;
   /** A value that does not fit may be dropped when its field is optional and not the match key. */
   const droppable = (name: string) => {
     const field = byName.get(name);
@@ -715,6 +1119,7 @@ export async function startImport(
   };
   const referenceCache = new Map<string, { resolved: FieldValue } | { failure: RowError }>();
   // The related record is read first: it tells apart several contacts of the same name.
+  const lineLookups = new Map<string, RecordData>();
   const fieldOrder = [...metadata.fields].sort(
     (a, b) => Number(b.apiName === "What_Id") - Number(a.apiName === "What_Id"),
   );
@@ -727,6 +1132,7 @@ export async function startImport(
     if (wait) {
       await wait;
       allowed.clear();
+      lineLookups.clear();
     }
     try {
       if (erased?.has(addressOf(row))) {
@@ -759,20 +1165,7 @@ export async function startImport(
       if (!key && settings.mode !== "add")
         throw new RowError("required_missing", matchField ?? undefined);
       const keyField = matchField ? byName.get(matchField) : undefined;
-      const wanted =
-        key && keyField && isNumeric(keyField)
-          ? ((await convert(
-              keyField,
-              key,
-              records,
-              actors,
-              false,
-              undefined,
-              undefined,
-              timeZone,
-              readCell(keyField, key, cells[keyField.apiName], numberFormat).numbers,
-            )) as number)
-          : key;
+      const wanted = matchInput(upload, keyField, matchColumn, index, key, numberFormat);
       const matches =
         key && matchField ? await matching(records, upload.module, matchField, wanted) : [];
       if (matches.length > 1) throw new RowError("multiple_matches", matchField ?? undefined);
@@ -797,12 +1190,13 @@ export async function startImport(
         allowed.add(action);
       }
       const values: Record<string, FieldValue> = Object.create(null);
-      const warnings: { field: string; code: string }[] = [];
+      const warnings: Omit<ImportRowResult, "row" | "outcome">[] = [];
       /** Links that an earlier row found, with the way to look for them again. */
       const known = new Map<
         string,
         () => Promise<{ resolved: FieldValue } | { failure: RowError }>
       >();
+      let optOutMode: RecordWriteOptions["optOutMode"];
       const sourceTimes: { createdTime?: string; modifiedTime?: string } = {};
       // An all-day event is stored on its day, whatever zone the file was written in.
       const allDay =
@@ -868,6 +1262,29 @@ export async function startImport(
               }
             : undefined;
           const source = readCell(field, value, cells[field.apiName], numberFormat);
+          if (upload.module === "Products" && field.apiName === "Tax") {
+            values.Tax = importTaxes(value, taxes, field.apiName).map(({ name }) => name);
+            continue;
+          }
+          if (
+            field.apiName === "Unsubscribed_Mode" &&
+            ["Leads", "Contacts"].includes(upload.module)
+          ) {
+            const entered = source.text.trim();
+            const option =
+              matchPicklistOption(field.picklist ?? [], entered, (item) =>
+                locale.optionLabels(upload.module, field, item),
+              )?.storedValue ?? (/^\S+ Campaigns$/i.test(entered) ? "Campaigns" : undefined);
+            if (
+              option === "Campaigns" ||
+              option === "Consent form" ||
+              option === "Manual" ||
+              option === "Unsubscribe link"
+            )
+              optOutMode = option;
+            else if (entered) throw new RowError("invalid_value", field.apiName);
+            continue;
+          }
           const convertValue = () =>
             convert(
               field,
@@ -912,32 +1329,47 @@ export async function startImport(
             warnings.push({ field: field.apiName, code: "owner_defaulted" });
           } else if (isReference(field) && error.code !== "invalid_value") {
             warnings.push({ field: field.apiName, code: error.code });
+          } else if (error.code === "tax_not_found" || error.code === "tax_rate_mismatch") {
+            if (error.code === "tax_rate_mismatch") values[field.apiName] = [];
+            warnings.push({ field: field.apiName, code: error.code, ...error.details });
           } else if (error.code === "invalid_value") {
             warnings.push({ field: field.apiName, code: "value_cleared" });
           } else throw error;
         }
       }
-      // A file cannot carry the rows of a document or a price book.
-      const allowEmptyLines = [
-        "Quotes",
-        "Sales_Orders",
-        "Purchase_Orders",
-        "Invoices",
-        "Price_Books",
-      ].includes(upload.module);
-      const options =
-        settings.expectedRevision === undefined &&
-        !sourceTimes.createdTime &&
-        !sourceTimes.modifiedTime &&
-        !allowEmptyLines
-          ? undefined
-          : {
-              ...(allowEmptyLines ? { allowEmptyLines: true } : {}),
-              ...(settings.expectedRevision === undefined
-                ? {}
-                : { expectedRevision: settings.expectedRevision }),
-              ...(sourceTimes.createdTime || sourceTimes.modifiedTime ? { sourceTimes } : {}),
-            };
+      const dependent = readers.length
+        ? await attachDependentRows({
+            readers,
+            index,
+            target,
+            values,
+            records,
+            actors,
+            numberFormat,
+            timeZone,
+            locale,
+            module: upload.module,
+            ignoreEmptyOnUpdate: settings.ignoreEmptyOnUpdate,
+            taxes,
+            lineLookups,
+          })
+        : undefined;
+      // Without a product file, only new empty documents suppress the header adjustment.
+      if (productList && !hasProductFile && !target) delete values.Adjustment;
+      const allowEmptyLines = Boolean(productList) || upload.module === "Price_Books";
+      if (optOutMode && !raw.Email_Opt_Out?.trim()) values.Email_Opt_Out = true;
+      const options: RecordWriteOptions = {
+        ...(dependent?.locations.size ? { importIdOnly: true } : {}),
+        ...(allowEmptyLines ? { allowEmptyLines: true } : {}),
+        ...(settings.expectedRevision === undefined
+          ? {}
+          : { expectedRevision: settings.expectedRevision }),
+        ...(sourceTimes.createdTime || sourceTimes.modifiedTime ? { sourceTimes } : {}),
+        ...(dependent?.importLineTaxRows.length
+          ? { importLineTaxRows: dependent.importLineTaxRows }
+          : {}),
+        ...(optOutMode ? { optOutMode } : {}),
+      };
       const assigned =
         !target && settings.assignmentRuleId
           ? await deps.assignOwner?.(ctx, upload.module, settings.assignmentRuleId, values)
@@ -963,6 +1395,22 @@ export async function startImport(
         } catch (error) {
           // The record layer rejected some optional values: import without them.
           const bad = error instanceof ValidationError ? Object.keys(error.fieldErrors) : [];
+          for (const name of bad) {
+            const indexed = /^(.+?)\[(\d+)\](?:\.(.+))?$/.exec(name);
+            const location = dependent?.locations.get(indexed?.[1] ?? name);
+            if (!location) continue;
+            await assigned?.release();
+            throw new RowError(
+              error instanceof ValidationError && error.reason === "mandatory"
+                ? "required_missing"
+                : "invalid_value",
+              indexed?.[3] ?? name,
+              {
+                fileName: location.upload.fileName,
+                row: location.rows.get(Number(indexed?.[2])) ?? location.first,
+              },
+            );
+          }
           // Between two parts somebody may have deleted or merged a record that was found before.
           let again = false;
           for (const name of bad) {
@@ -996,13 +1444,14 @@ export async function startImport(
         job.rows.push({
           row: lineOf(upload, index),
           outcome: "warning",
-          code: warning.code,
-          field: warning.field,
+          ...warning,
         });
       }
       if (target) job.counts.updated++;
       else {
         job.counts.created++;
+        if (productList && !hasProductFile)
+          job.counts.createdWithoutLines = (job.counts.createdWithoutLines ?? 0) + 1;
         createdIds.push(result.id);
       }
       use(texts);
@@ -1033,7 +1482,11 @@ export async function startImport(
                     ? "already_exists"
                     : error.code === "schema_stale"
                       ? "schema_stale"
-                      : "invalid_value";
+                      : error.code === "record_locked" ||
+                          error.code === "record_locked_for_approval"
+                        ? error.code
+                        : "invalid_value";
+      const details = error instanceof RowError ? error.details : undefined;
       job.counts.errors++;
       job.rows.push({
         row: lineOf(upload, index),
@@ -1041,11 +1494,21 @@ export async function startImport(
         code,
         ...(field ? { field } : {}),
         ...(code === "validation_rule" ? { message: (error as Error).message } : {}),
+        ...(details?.fileName ? { parentRow: lineOf(upload, index) } : {}),
+        ...details,
       });
       refuse(index, row);
     }
   };
   let next = 0;
+  if (!from) {
+    if (productList && !hasProductFile && settings.mode !== "update")
+      job.counts.createdWithoutLines = 0;
+    for (const { orphans } of plans) {
+      job.counts.errors += orphans.length;
+      for (const orphan of orphans) job.rows.push(orphan);
+    }
+  }
   if (from) {
     next = from.next;
     job.counts = { ...from.counts };
@@ -1053,7 +1516,11 @@ export async function startImport(
     createdIds.push(...from.createdIds);
     // What is not stored follows from the rows and their outcomes.
     const outcomes = new Map(
-      job.rows.flatMap((row) => (row.outcome === "warning" ? [] : [[row.row, row] as const])),
+      job.rows.flatMap((row) =>
+        row.outcome === "warning" || (row.fileName && row.parentRow === undefined)
+          ? []
+          : [[row.parentRow ?? row.row, row] as const],
+      ),
     );
     for (const [index, row] of upload.rows.slice(0, next).entries()) {
       const outcome = outcomes.get(lineOf(upload, index));
@@ -1078,6 +1545,9 @@ export async function startImport(
       taken = true;
       allowed.clear();
       definitions.delete(records);
+      lineLookups.clear();
+      if (hasProductFile || upload.module === "Products")
+        taxes = (await records.listTaxes?.()) ?? organisationTaxes;
       // Asked for each part: somebody may be erased between two of them.
       erased = addresses
         ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.slice(next).map(addressOf))])

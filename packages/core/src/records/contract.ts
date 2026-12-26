@@ -600,6 +600,10 @@ export interface RecordWriteOptions {
   sourceTimes?: { createdTime?: string; modifiedTime?: string };
   /** Allows imported quotes or invoices to be stored without line items (ADR 0016 §9). */
   allowEmptyLines?: boolean;
+  /** Imported line positions whose explicitly mapped tax selections use today's rates. */
+  importLineTaxRows?: readonly number[];
+  /** Internal import receipt. The caller reads only the ID, so the response has no fields. */
+  importIdOnly?: true;
   /** Optional idempotency key for deduplication across retried operations. */
   idempotencyKey?: string;
   /**
@@ -620,7 +624,7 @@ export interface RecordWriteOptions {
    */
   assignment?: RuleAssignment;
   /** What took the person out of the mailings with this write; "Manual" when omitted. */
-  optOutMode?: "Unsubscribe link";
+  optOutMode?: "Unsubscribe link" | "Manual" | "Consent form" | "Campaigns";
   /** Change of owner only: the teams of the deals end with it. Without it they stay. */
   removeTeam?: boolean;
 }

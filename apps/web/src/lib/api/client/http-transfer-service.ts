@@ -26,6 +26,7 @@ export interface TransferClient {
       charset: Charset;
       delimiter?: CsvDelimiter;
       sheet?: string;
+      dependentField?: string;
     },
   ): Promise<ImportPreview>;
   runImport(module: TransferModule, uploadId: string, settings: ImportSettings): Promise<ImportJob>;
@@ -93,10 +94,11 @@ export function createHttpTransferClient(
     return { fileName: fileNameOf(response, fallback), blob };
   }
   return {
-    async previewImport(module, { file, name, charset, delimiter, sheet }) {
+    async previewImport(module, { file, name, charset, delimiter, sheet, dependentField }) {
       const form = new FormData();
       form.set("charset", charset);
       if (delimiter) form.set("delimiter", csvDelimiterName(delimiter));
+      if (dependentField !== undefined) form.set("dependentField", dependentField);
       if (sheet !== undefined) form.set("sheet", sheet);
       form.set("file", file, name ?? (file instanceof File ? file.name : "import.csv"));
       return (await call(path("previewImport", { module }), {

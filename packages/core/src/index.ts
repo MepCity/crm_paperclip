@@ -127,6 +127,7 @@ export type {
   Actor,
   Charset,
   CsvDelimiter,
+  DependentMapping,
   ExportJob,
   ExportRequest,
   FieldMapping,

@@ -47,8 +47,11 @@ export async function readSourceFile(
   },
   limits: TransferLimits,
   fields: readonly { apiName: string; label: string }[],
+  allowVcf = true,
 ): Promise<ReadFile> {
   const kind = kindOf(module, file.name, file.bytes);
+  if (kind === "vcf" && !allowVcf)
+    throw new AppError("unsupported_file", "Choose a CSV or spreadsheet for the dependent list.");
   if (file.sheet !== undefined && kind !== "xlsx")
     throw new ValidationError({ sheet: ["Only a spreadsheet has sheets."] });
   if (kind === "xlsx")

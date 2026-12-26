@@ -17,12 +17,14 @@ import {
   downloadCsv,
   ISSUE_PAGE_SIZE,
   type IssueRow,
+  issueLocation,
+  issueMessage,
   issueRows,
   issuesCsv,
   issuesFileName,
 } from "./issues";
 import { RefusedRowsButton } from "./refused-rows-button";
-import { codeMessage, type ImportJob, type RefusedRows } from "./types";
+import type { ImportJob, RefusedRows } from "./types";
 
 const TITLES = {
   running: "records.transfer.importing",
@@ -75,9 +77,9 @@ function IssueTable({
         <TableBody columnCount={3}>
           {shown.map((r) => (
             <TableRow key={keyOf(r)}>
-              <TableCell>{r.row}</TableCell>
+              <TableCell>{issueLocation(r, t)}</TableCell>
               <TableCell>{r.field ?? ""}</TableCell>
-              <TableCell>{r.message ?? codeMessage(r.code, t) ?? r.code ?? ""}</TableCell>
+              <TableCell>{issueMessage(r, t)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -133,6 +135,11 @@ export function ImportSummary({ job, historyHref, onDone, loadRefused }: ImportS
           </div>
         ) : null}
       </dl>
+      {job.counts.createdWithoutLines !== undefined ? (
+        <p className="text-sm text-text">
+          {t("records.transfer.createdWithoutLines", { count: job.counts.createdWithoutLines })}
+        </p>
+      ) : null}
       {failures.length > 0 ? (
         <IssueTable rows={failures} testId="failure-rows" keyPrefix="f" />
       ) : null}

@@ -14,6 +14,7 @@ export interface Upload extends SourceTable {
   userId: string;
   module: TransferModule;
   fileName: string;
+  dependentField?: string;
   at: number;
 }
 /**

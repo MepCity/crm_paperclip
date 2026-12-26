@@ -6,19 +6,22 @@ import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { ApprovalService } from "../approvals/service";
 import { createFixtureRecordService, openRecordStore } from "../records/fixture";
 import { forgetRecordStoresForTests, loadedStore } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import { subformRows } from "../records/subform";
 import { type RecordWriteObserver, WriteObserverFailure } from "../records/write-observer";
 import { type OrgContext, withOrg } from "../tenancy";
-import { createTestOrganization } from "../testing";
+import { addTestMember, createTestOrganization } from "../testing";
 import { createDiskExportFiles } from "./disk-export-files";
 import { createPostgresTransferStore, forgetInTransfers } from "./postgres-store";
 import { createTransferService, TRANSFER_LEASE_MS } from "./service";
 import { ImportTakenOverError, type TransferStore } from "./store";
 import { describeTransferStoreContract } from "./store-contract-suite";
-import type { TransferDependencies } from "./types";
+import type { ImportJob, TransferDependencies } from "./types";
+import { serializeXlsx } from "./xlsx";
 
 let db: Database;
 let admin: pg.Client;
@@ -203,37 +206,26 @@ describe("an import in several parts", () => {
     });
     return () => clock.mockRestore();
   };
-  /** A server that dies while it stores the given part, before or after its commit. */
-  async function dies(ctx: OrgContext, at: number, when: "before" | "after", names: string[]) {
+  /** Interrupts the write before its checkpoint commits and leaves the original lease in place. */
+  function interruptPart(at: number, failure: Error): Partial<TransferStore> {
     const store = createPostgresTransferStore();
-    let reached = () => {};
-    const died = new Promise<void>((resolve) => {
-      reached = resolve;
-    });
-    const never = new Promise<void>(() => {});
-    const service = start(
-      {
-        async storePart(...args) {
-          const { part } = args[2];
-          if (when === "before" && part === at) {
-            // The connection goes with the process, and with it what was not committed.
-            reached();
-            throw new Error("the server died");
-          }
-          if (when === "after" && part === at + 1) {
-            reached();
-            throw new Error("the server died");
-          }
-          await store.storePart(...args);
-        },
-        releaseImport: () => never,
+    return {
+      async storePart(...args) {
+        if (args[2].part === at) throw failure;
+        await store.storePart(...args);
       },
-      undefined,
-      PARTS,
-    );
-    void runImport(service, ctx, names);
-    await died;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+      // Let the request finish while keeping recovery for the server that takes over the lease.
+      async releaseImport() {},
+    };
+  }
+  async function expectInterrupted(run: () => Promise<ImportJob>, failure: Error) {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(run()).rejects.toMatchObject({ code: "import_unconfirmed" });
+      expect(log.mock.calls).toEqual([["The outcome of an import is unknown", failure]]);
+    } finally {
+      log.mockRestore();
+    }
   }
   const settled = (service: Service, ctx: OrgContext, id: string) =>
     vi.waitFor(
@@ -249,21 +241,20 @@ describe("an import in several parts", () => {
     "goes on after a crash %s a part was stored, without losing or doubling a row",
     async (when) => {
       const { ctx } = await createTestOrganization();
-      const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      const restore = slowly();
+      onTestFinished(slowly());
       const names = people(60);
       // One row that cannot be taken in the first part, and one near the end.
       names[1] = "";
       names[55] = "";
-      await dies(ctx, 3, when, names);
+      const failure = new Error("The import stopped while storing a part");
+      const first = start(interruptPart(when === "before" ? 3 : 4, failure), undefined, PARTS);
+      await expectInterrupted(() => runImport(first, ctx, names), failure);
       const { id, progress } = await row(ctx);
       expect(progress.part).toBe(when === "before" ? 2 : 3);
       expect(progress.next).toBeLessThan(55);
       const service = start({}, later, PARTS);
       expect((await service.listImports(ctx))[0]).toMatchObject({ id, status: "running" });
       const job = await settled(service, ctx, id);
-      restore();
-      log.mockRestore();
       expect(job).toMatchObject({
         ...{ status: "completed_with_errors", undoable: true, refusedKept: true },
         counts: { created: 58, updated: 0, skipped: 0, errors: 2 },
@@ -281,6 +272,160 @@ describe("an import in several parts", () => {
       expect(await stored(ctx)).toEqual([]);
     },
   );
+
+  it("resumes a quote import with its workbook and does not double appended lines", async () => {
+    const { ctx } = await createTestOrganization();
+    const failure = new Error("Interrupted after the first part");
+    const first = start(interruptPart(2, failure), undefined, PARTS);
+    const records = createFixtureRecordService(ctx);
+    const account = await records.create("Accounts", { Account_Name: "Example" });
+    const item = await records.create("Products", { Product_Name: "Stock", Unit_Price: 5 });
+    const existing = await records.create("Quotes", {
+      Subject: "Imported 1",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [
+        { Product_Name: { module: "Products", id: item.id }, Quantity: 1, List_Price: 5 },
+      ],
+    });
+    const subjects = Array.from({ length: 40 }, (_, i) => `Imported ${i + 1}`);
+    const main = await first.previewImport(ctx, "Quotes", {
+      name: "quotes.csv",
+      charset: "UTF-8",
+      bytes: new TextEncoder().encode(
+        ["Subject,Account Name", ...subjects.map((name) => `${name},${account.id}`)].join("\n"),
+      ),
+    });
+    const sheet = await first.previewImport(ctx, "Quotes", {
+      name: "lines.xlsx",
+      charset: "UTF-8",
+      dependentField: "Quoted_Items",
+      bytes: serializeXlsx("Lines", [
+        { cells: ["Parent ID", "Product Name", "Quantity", "List Price"] },
+        ...subjects.flatMap((name) =>
+          [2, 3].map((quantity) => ({ cells: [name, item.id, quantity, 5.5] })),
+        ),
+      ]),
+    });
+    onTestFinished(slowly());
+    await expectInterrupted(
+      () =>
+        first.runImport(ctx, "Quotes", main.uploadId, {
+          mode: "both",
+          matchField: "Subject",
+          ignoreEmptyOnUpdate: true,
+          defaults: [],
+          mapping: main.suggestedMapping,
+          dependents: [
+            {
+              uploadId: sheet.uploadId,
+              parentColumn: 0,
+              mainColumn: 0,
+              mapping: sheet.suggestedMapping,
+            },
+          ],
+        }),
+      failure,
+    );
+    const { id, progress, status } = await row(ctx);
+    expect(status).toBe("running");
+    expect(progress.part).toBe(1);
+    expect(progress.next).toBeGreaterThan(0);
+    expect(progress.next).toBeLessThan(subjects.length);
+    const after = start({}, later, PARTS);
+    const job = await settled(after, ctx, id);
+    expect(job.counts).toEqual({ created: 39, updated: 1, errors: 0, skipped: 0 });
+    const reopened = createFixtureRecordService(ctx);
+    const { records: found } = await reopened.list("Quotes", {
+      viewId: "all-quotes",
+      page: 1,
+      perPage: 100,
+    });
+    expect(found).toHaveLength(40);
+    for (const quote of found) {
+      const isExisting = quote.id === existing.id;
+      const lines = subformRows(quote.fields.Quoted_Items);
+      expect(lines.map(({ Quantity }) => Quantity)).toEqual(isExisting ? [1, 2, 3] : [2, 3]);
+      expect(quote.fields.Grand_Total).toBe(isExisting ? 32.5 : 27.5);
+    }
+    expect((await after.undoImport(ctx, job.id)).status).toBe("undone");
+    expect(await reopened.count("Quotes", { viewId: "all-quotes" })).toBe(1);
+    expect(
+      subformRows((await reopened.get("Quotes", existing.id)).fields.Quoted_Items),
+    ).toHaveLength(3);
+  });
+
+  it("respects approval locks when appending lines to an existing quote", async () => {
+    const { ctx: admin } = await createTestOrganization();
+    const { ctx } = await addTestMember(admin, "member");
+    const { ctx: approver } = await addTestMember(admin, "member");
+    const approvals = new ApprovalService({
+      systemRecords: (ctx) => createFixtureRecordService(ctx, { system: true }),
+    });
+    const process = await approvals.processes.create(admin, "approval", {
+      name: "Quote approval",
+      module: "Quotes",
+      trigger: "create",
+      steps: [
+        { name: "Review", rule: "any", approvers: { kind: "users", refs: [approver.userId] } },
+      ],
+    });
+    await approvals.processes.update(admin, "approval", process.id, { active: true });
+    const account = await createFixtureRecordService(admin).create("Accounts", {
+      Account_Name: "Example",
+    });
+    const product = await createFixtureRecordService(admin).create("Products", {
+      Product_Name: "Stock",
+      Unit_Price: 10,
+    });
+    const observer = approvals.writeObserver(ctx);
+    const records = createFixtureRecordService(ctx, { writeObserver: observer });
+    const quote = await records.create("Quotes", {
+      Subject: "Pending",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [
+        { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 10 },
+      ],
+    });
+    const [pending] = (await approvals.listQueue(approver, { type: "approval" })).items;
+    expect(pending).toBeDefined();
+    const transfers = start({}, undefined, { observer });
+    const update = async () => {
+      const main = await transfers.previewImport(ctx, "Quotes", {
+        name: "quotes.csv",
+        charset: "UTF-8",
+        bytes: new TextEncoder().encode(`Record ID\n${quote.id}\n`),
+      });
+      const lines = await transfers.previewImport(ctx, "Quotes", {
+        name: "lines.csv",
+        charset: "UTF-8",
+        dependentField: "Quoted_Items",
+        bytes: new TextEncoder().encode(`Parent ID,Product Name\n${quote.id},${product.id}\n`),
+      });
+      return transfers.runImport(ctx, "Quotes", main.uploadId, {
+        mode: "update",
+        matchField: "id",
+        ignoreEmptyOnUpdate: true,
+        defaults: [],
+        mapping: main.suggestedMapping,
+        dependents: [
+          {
+            uploadId: lines.uploadId,
+            parentColumn: 0,
+            mainColumn: 0,
+            mapping: lines.suggestedMapping,
+          },
+        ],
+      });
+    };
+    expect((await update()).rows).toMatchObject([
+      { code: "record_locked_for_approval", outcome: "error" },
+    ]);
+    await approvals.decide(approver, pending?.id ?? "", "approve");
+    expect((await update()).counts).toMatchObject({ updated: 1, errors: 0 });
+    const saved = await createFixtureRecordService(ctx).get("Quotes", quote.id);
+    expect(subformRows(saved.fields.Quoted_Items)).toHaveLength(2);
+    expect(saved.fields.Grand_Total).toBe(20);
+  });
 
   it("lets a process that was taken for dead store nothing more", async () => {
     const { ctx } = await createTestOrganization();
@@ -363,17 +508,16 @@ describe("an import in several parts", () => {
 
   it("ends with what it has when it cannot go on, and can be undone", async () => {
     const { ctx } = await createTestOrganization();
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const restore = slowly();
-    await dies(ctx, 3, "after", people(40));
+    onTestFinished(slowly());
+    const failure = new Error("Interrupted after the third part");
+    const first = start(interruptPart(4, failure), undefined, PARTS);
+    await expectInterrupted(() => runImport(first, ctx, people(40)), failure);
     // Somebody is erased: the file is not kept any longer.
     await withOrg(ctx, (tx) => forgetInTransfers(tx, ctx.orgId, [], []));
     const { id, source, progress } = await row(ctx);
     expect(source).toBeNull();
     const service = start({}, later, PARTS);
     const job = await settled(service, ctx, id);
-    restore();
-    log.mockRestore();
     expect(job).toMatchObject({
       ...{ status: "failed", code: "incomplete", undoable: true },
       counts: { created: progress.next, errors: 0 },

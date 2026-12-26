@@ -14,6 +14,12 @@ import type { OrgContext } from "../tenancy/types";
 import { turnTaker } from "../turns";
 import { columnHint } from "./column-format";
 import { serializeCsv } from "./csv";
+import {
+  type DependentPlan,
+  type DependentSource,
+  dependentColumns,
+  dependentFields,
+} from "./dependents";
 import { exportFields, exportRecords, exportScope } from "./export";
 import { createMemoryExportFiles } from "./export-file";
 import {
@@ -26,6 +32,7 @@ import {
 } from "./history";
 import {
   defaultMatch,
+  dependentParentIds,
   type ImportProgress,
   importable,
   importMetadata,
@@ -33,6 +40,7 @@ import {
   matchFields,
   PLAIN_NUMBERS,
   parseSourceTime,
+  planDependents,
   shownCell,
   startImport,
   validateMapping,
@@ -51,6 +59,7 @@ import type {
   Actor,
   ExportJob,
   ImportJob,
+  ImportPreview,
   ImportSettings,
   TransferDependencies,
   TransferLimits,
@@ -115,6 +124,7 @@ interface ImportSource {
   way: "import" | "quiet_import";
   upload: Upload;
   settings: ImportSettings;
+  dependents?: DependentSource[];
 }
 /**
  * Runs imports and exports within the request that asks for them. Their history, results and
@@ -210,11 +220,12 @@ export function createTransferService(deps: TransferDependencies): TransferServi
    * counts the parts, also for a caller who hears of a failure.
    */
   const takeRows = async (
-    { ctx, way, upload, settings }: ImportSource,
+    { ctx, way, upload, settings, dependents }: ImportSource,
     job: ImportJob,
     metadata: ModuleMetadata,
     matchField: string | null,
     stored: { parts: number },
+    plans: readonly DependentPlan[],
     before?: { attempt: number; progress?: ImportProgress },
   ): Promise<void> => {
     const records = deps.records(ctx, way);
@@ -229,6 +240,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       job,
       await localeOf(ctx),
       before?.progress,
+      plans,
     );
     const attempt = before?.attempt ?? 0;
     // Whoever goes on reads the rights of the person again.
@@ -259,7 +271,13 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const progress = { part: stored.parts + 1, ...run.progress() };
       const source =
         stored.parts === 0
-          ? JSON.stringify({ ctx: who, way, upload, settings } satisfies ImportSource)
+          ? JSON.stringify({
+              ctx: who,
+              way,
+              upload,
+              settings,
+              ...(dependents?.length ? { dependents } : {}),
+            } satisfies ImportSource)
           : undefined;
       const keep = (tx?: OrgTransaction) => {
         const writer = { attempt, ...(tx ? { tx } : {}) };
@@ -308,7 +326,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         const metadata = importMetadata(definition, job.module);
         const matchField = validateMapping(metadata, job.module, left.upload, left.settings);
         const rest = { attempt, ...(progress ? { progress } : {}) };
-        await takeRows(left, job, metadata, matchField, { parts: part }, rest);
+        const plans = planDependents(metadata, left.upload, left.dependents ?? []);
+        await takeRows(left, job, metadata, matchField, { parts: part }, plans, rest);
       });
     } catch (error) {
       if (error instanceof ImportTakenOverError) throw error;
@@ -425,7 +444,21 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         throw new AppError("file_too_large", "The file exceeds the upload budget.");
       const metadata = importMetadata(await deps.records(ctx).getModule(module), module);
       const locale = await localeOf(ctx);
-      const fields = metadata.fields.filter(importable).map((field) => {
+      const dependent =
+        file.dependentField === undefined
+          ? undefined
+          : dependentFields(metadata, module).find(
+              ({ apiName }) => apiName === file.dependentField,
+            );
+      if (file.dependentField !== undefined && !dependent)
+        throw new AppError(
+          "mapping_system_field",
+          errorText("chooseWritableFields", "Choose writable fields."),
+        );
+      const definitions = dependent
+        ? dependentColumns(module, dependent).filter(writable)
+        : metadata.fields.filter(importable);
+      const fields: ImportPreview["fields"] = definitions.map((field) => {
         const label = locale.fieldLabel(module, field);
         const aliases = [field.label, ...locale.fieldAliases(module, field)].filter(
           (name, index, all) =>
@@ -449,7 +482,21 @@ export function createTransferService(deps: TransferDependencies): TransferServi
             : {}),
         };
       });
-      const source = await readSourceFile(module, file, limits, fields);
+      const source = await readSourceFile(
+        module,
+        file,
+        dependent ? { ...limits, importRows: limits.importRows * 4 } : limits,
+        fields,
+        !dependent,
+      );
+      if (dependent)
+        fields.push({
+          apiName: "id",
+          ...(locale.lineIdAliases?.length ? { aliases: [...locale.lineIdAliases] } : {}),
+          label: locale.lineIdLabel ?? "Line ID",
+          required: false,
+          type: "text",
+        });
       const usual: FormatOptions = (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS;
       const turn = turnTaker();
       const columns: ColumnHint[] = [];
@@ -464,18 +511,37 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const typeOf = new Map(fields.map((field) => [field.apiName, field.type]));
       const suggested =
         mapping?.map((field, column) => ({ column, field })) ??
-        suggestMapping(headers, fields, [englishLocale.recordIdLabel, locale.recordIdLabel]);
+        suggestMapping(
+          headers,
+          dependent
+            ? [
+                ...fields.filter(({ apiName }) => apiName !== "id"),
+                {
+                  apiName: "$parent",
+                  label: "Parent ID",
+                  type: "text",
+                  aliases: locale.parentIdAliases ?? [],
+                },
+              ]
+            : fields,
+          dependent
+            ? ["Line ID", ...(locale.lineIdAliases ?? [])]
+            : [englishLocale.recordIdLabel, locale.recordIdLabel],
+        );
       const uploadId = crypto.randomUUID();
       const uploads = uploadsIn(ctx);
-      while (uploads.size >= 5) {
-        const oldest = uploads.keys().next().value;
-        if (oldest) uploads.delete(oldest);
-      }
+      const related = [...uploads.values()].filter(
+        (upload) => !!upload.dependentField === !!dependent,
+      );
+      const keep = dependent ? 12 : 5;
+      for (const { id: oldest } of related.slice(0, Math.max(0, related.length - keep + 1)))
+        uploads.delete(oldest);
       uploads.set(uploadId, {
         id: uploadId,
         userId: ctx.userId,
         module,
-        fileName: file.name,
+        fileName: file.name.replaceAll("\u0000", "").slice(0, 500),
+        ...(dependent ? { dependentField: dependent.apiName } : {}),
         headers,
         rows,
         ...(kinds ? { kinds } : {}),
@@ -499,7 +565,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           ),
         rowCount: rows.length,
         columns,
+        ...(dependent
+          ? { parentColumn: suggested.find(({ field }) => field === "$parent")?.column ?? null }
+          : {}),
         suggestedMapping: suggested.map(({ column, field }) => {
+          if (field === "$parent") return { column, field: null };
           const type = field === null ? undefined : typeOf.get(field);
           if (type === "picklist" && isTimestampColumn(rows, column))
             return { column, field: null };
@@ -507,7 +577,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           return { column, field, ...(format ? { format } : {}) };
         }),
         fields,
-        matchFields: matchFields(metadata, module, locale),
+        matchFields: dependent ? [] : matchFields(metadata, module, locale),
         defaultMatchField: defaultMatch(module),
       });
     },
@@ -517,16 +587,49 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       await authorizeImport(ctx, module, settings.mode);
       const uploads = uploadsIn(ctx);
       const upload = uploads.get(uploadId);
-      if (!upload || upload.userId !== ctx.userId || upload.module !== module)
+      if (
+        !upload ||
+        upload.userId !== ctx.userId ||
+        upload.module !== module ||
+        upload.dependentField
+      )
         throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
       const way = settings.triggerAutomation === false ? "quiet_import" : "import";
       const records = deps.records(ctx, way);
       const metadata = importMetadata(await records.getModule(module), module);
       const matchField = validateMapping(metadata, module, upload, settings);
+      const dependentUploads = (settings.dependents ?? []).map((mapping) => {
+        const file = uploads.get(mapping.uploadId);
+        if (!file || file.userId !== ctx.userId || file.module !== module || !file.dependentField)
+          throw new AppError(
+            "upload_expired",
+            errorText("uploadAgain", "Upload again to continue."),
+          );
+        return { upload: file, settings: mapping };
+      });
+      const parentIds = dependentUploads.some(({ settings }) => settings.mainColumn === null)
+        ? await dependentParentIds(
+            records,
+            upload,
+            settings,
+            metadata,
+            matchField,
+            (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS,
+          )
+        : undefined;
+      const dependents = dependentUploads.map((source) => ({
+        ...source,
+        ...(source.settings.mainColumn === null && parentIds ? { parentIds } : {}),
+      }));
+      const plans = planDependents(metadata, upload, dependents);
       // Claim once after asynchronous preflight, preventing concurrent reuse.
-      if (uploadsIn(ctx).get(uploadId) !== upload)
+      if (
+        uploadsIn(ctx).get(uploadId) !== upload ||
+        dependents.some(({ upload: file }) => uploads.get(file.id) !== file)
+      )
         throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
       uploads.delete(uploadId);
+      for (const { upload: file } of dependents) uploads.delete(file.id);
       const job: ImportJob = {
         id: crypto.randomUUID(),
         module,
@@ -545,11 +648,12 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         // Refused rows are reported; a failure keeps none of the rows of its part.
         await working(ctx, "import", job.id, () =>
           takeRows(
-            { ctx, way, upload, settings: copy(settings) },
+            { ctx, way, upload, settings: copy(settings), dependents },
             job,
             metadata,
             matchField,
             parts,
+            plans,
           ),
         );
       } catch (error) {
@@ -583,7 +687,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           throw unconfirmed();
         }
         // Nothing was stored, so the same file can be tried again.
-        if (isDatabaseFailure(error)) uploadsIn(ctx).set(uploadId, upload);
+        if (isDatabaseFailure(error)) {
+          const waiting = uploadsIn(ctx);
+          waiting.set(uploadId, upload);
+          for (const { upload: file } of dependents) waiting.set(file.id, file);
+        }
         throw error;
       }
       // The records are stored: should this fail, the next look at the history repeats it.

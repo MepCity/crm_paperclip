@@ -112,7 +112,10 @@ async function readUpload(input: TransferInput) {
   const files = entries.filter(([, value]) => typeof value !== "string");
   if (files.length !== 1 || files[0]?.[0] !== "file") invalid("file", "Send exactly one file.");
   for (const [key, value] of entries) {
-    if (typeof value === "string" && !["charset", "delimiter", "sheet"].includes(key))
+    if (
+      typeof value === "string" &&
+      !["charset", "delimiter", "sheet", "dependentField"].includes(key)
+    )
       invalid(key, "Unexpected field.");
   }
   const file = files[0]?.[1] as File;
@@ -123,12 +126,14 @@ async function readUpload(input: TransferInput) {
   const delimiter = typeof delimiterName === "string" ? DELIMITERS[delimiterName] : undefined;
   if (delimiterName !== null && !delimiter) invalid("delimiter", "Choose comma, semicolon or tab.");
   const sheet = form.get("sheet");
+  const dependentField = form.get("dependentField");
   return {
     name: file.name,
     bytes: new Uint8Array(await file.arrayBuffer()),
     charset: (charset ?? "UTF-8") as Charset,
     ...(delimiter ? { delimiter } : {}),
     ...(typeof sheet === "string" ? { sheet } : {}),
+    ...(typeof dependentField === "string" ? { dependentField } : {}),
   };
 }
 
@@ -137,21 +142,9 @@ function strings(value: unknown, key: string): string[] {
   return value as string[];
 }
 
-function decodeSettings(value: unknown): ImportSettings {
-  const body = onlyKeys(object(value, "settings"), [
-    ...["mode", "matchField", "ignoreEmptyOnUpdate", "assignmentRuleId", "mapping", "defaults"],
-    "triggerAutomation",
-  ]);
-  if (body.mode !== "add" && body.mode !== "update" && body.mode !== "both") invalid("mode");
-  if (body.matchField != null && typeof body.matchField !== "string") invalid("matchField");
-  if (body.triggerAutomation !== undefined && typeof body.triggerAutomation !== "boolean")
-    invalid("triggerAutomation");
-  if (typeof body.ignoreEmptyOnUpdate !== "boolean") invalid("ignoreEmptyOnUpdate");
-  if (body.assignmentRuleId !== undefined && typeof body.assignmentRuleId !== "string")
-    invalid("assignmentRuleId");
-  if (!Array.isArray(body.mapping)) invalid("mapping");
-  if (!Array.isArray(body.defaults)) invalid("defaults");
-  const mapping = (body.mapping as unknown[]).map((item) => {
+function decodeMapping(value: unknown) {
+  if (!Array.isArray(value)) invalid("mapping");
+  return (value as unknown[]).map((item) => {
     const entry = onlyKeys(object(item, "mapping"), [
       "column",
       "field",
@@ -173,6 +166,26 @@ function decodeSettings(value: unknown): ImportSettings {
       ...(entry.format === undefined ? {} : { format: entry.format as ColumnFormat }),
     };
   });
+}
+
+function decodeSettings(value: unknown): ImportSettings {
+  const body = onlyKeys(object(value, "settings"), [
+    ...["mode", "matchField", "ignoreEmptyOnUpdate", "assignmentRuleId", "mapping", "defaults"],
+    "triggerAutomation",
+    "dependents",
+  ]);
+  if (body.mode !== "add" && body.mode !== "update" && body.mode !== "both") invalid("mode");
+  if (body.matchField != null && typeof body.matchField !== "string") invalid("matchField");
+  if (body.triggerAutomation !== undefined && typeof body.triggerAutomation !== "boolean")
+    invalid("triggerAutomation");
+  if (typeof body.ignoreEmptyOnUpdate !== "boolean") invalid("ignoreEmptyOnUpdate");
+  if (body.assignmentRuleId !== undefined && typeof body.assignmentRuleId !== "string")
+    invalid("assignmentRuleId");
+  const mapping = decodeMapping(body.mapping);
+  if (!Array.isArray(body.defaults)) invalid("defaults");
+  const dependents = body.dependents;
+  if (dependents !== undefined && (!Array.isArray(dependents) || dependents.length > 6))
+    invalid("dependents");
   const defaults = (body.defaults as unknown[]).map((item) => {
     const entry = onlyKeys(object(item, "defaults"), ["field", "value"]);
     if (typeof entry.field !== "string" || typeof entry.value !== "string") invalid("defaults");
@@ -184,6 +197,33 @@ function decodeSettings(value: unknown): ImportSettings {
     ignoreEmptyOnUpdate: body.ignoreEmptyOnUpdate as boolean,
     mapping,
     defaults,
+    ...(Array.isArray(dependents)
+      ? {
+          dependents: dependents.map((item) => {
+            const entry = onlyKeys(object(item, "dependents"), [
+              "uploadId",
+              "parentColumn",
+              "mainColumn",
+              "mapping",
+            ]);
+            if (
+              typeof entry.uploadId !== "string" ||
+              !entry.uploadId ||
+              !Number.isSafeInteger(entry.parentColumn) ||
+              Number(entry.parentColumn) < 0 ||
+              (entry.mainColumn !== null &&
+                (!Number.isSafeInteger(entry.mainColumn) || Number(entry.mainColumn) < 0))
+            )
+              invalid("dependents");
+            return {
+              uploadId: entry.uploadId as string,
+              parentColumn: entry.parentColumn as number,
+              mainColumn: entry.mainColumn as number | null,
+              mapping: decodeMapping(entry.mapping),
+            };
+          }),
+        }
+      : {}),
     ...(body.assignmentRuleId ? { assignmentRuleId: body.assignmentRuleId as string } : {}),
     ...(body.triggerAutomation === undefined
       ? {}

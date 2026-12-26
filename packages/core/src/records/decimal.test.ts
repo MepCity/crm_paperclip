@@ -69,3 +69,10 @@ describe("documents", () => {
     expect(priceBookUnitPrice(terms, 0.1, 3)).toBe(0.093333333);
   });
 });
+
+it("keeps the exact integer amount across the safe-integer boundary", () => {
+  const last = Number.MAX_SAFE_INTEGER;
+  expect(Decimal.of(last).minus(1).round(0)).toBe(last - 1);
+  expect(Decimal.of(-last).plus(1).round(0)).toBe(-last + 1);
+  expect(Decimal.of(1e20).compare(Decimal.of(last))).toBe(1);
+});

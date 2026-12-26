@@ -228,9 +228,9 @@ function assertProductTaxes(
 ): void {
   const errors: FieldErrorInput = {};
   items.forEach((item, index) => {
-    const names = (item.Line_Tax ?? []).map((tax) => tax.name);
     const id = item.Product_Name?.id;
-    if (names.length === 0 || !id) return;
+    if (!item.Line_Tax?.length || !id) return;
+    const names = item.Line_Tax.map((tax) => tax.name);
     const unchanged = kept(item, index).some(
       (row) => productId(row) === id && names.every((name) => taxNames(row).includes(name)),
     );
@@ -336,14 +336,18 @@ export function lineItemRules(
       kept: keptAt,
       priceHidden: ctx.unitPriceHidden?.() === true,
     });
+    const importedRates = options?.importLineTaxRows && new Set(options.importLineTaxRows);
     const items = priced.map((item, index) => {
+      if (!item.Line_Tax?.length) return item;
       const own = keptAt(item, index).filter((row) => productId(row) === item.Product_Name?.id);
+      const inputIndex = configured.from[index];
+      const keepRate = keepsRates && (inputIndex == null || !importedRates?.has(inputIndex));
       return {
         ...item,
-        Line_Tax: (item.Line_Tax ?? []).map(({ name }) => {
+        Line_Tax: item.Line_Tax.map(({ name }) => {
           const today = findTax(name, organisation)?.percentage;
           const before = storedRate(own, name);
-          const percentage = keepsRates ? (before ?? today) : (today ?? before);
+          const percentage = keepRate ? (before ?? today) : (today ?? before);
           if (percentage === undefined)
             throw new ValidationError({
               [`${itemsField}[${index}].Line_Tax`]: [

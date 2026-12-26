@@ -4065,6 +4065,9 @@ export function createFixtureRecordService(
     assertUniqueOverrides(bundle.metadata.fields, moduleState.records, new Map([[id, fields]]));
     moduleState.records.set(id, record);
     bundle.afterWrite?.(record, undefined, hookContext);
+    // The record still goes through the full write. The importer only needs its receipt.
+    if (options?.importIdOnly)
+      return observes(options) ? resolveRead(module, record, clock(), false) : record;
     return copy(resolveRead(module, record, clock(), false));
   };
 
@@ -6196,6 +6199,8 @@ export function createFixtureRecordService(
       await loadBooking(module, normalized);
       const members = await membersFor(createOpts);
       const writer = await accessFor();
+      if (createOpts?.optOutMode)
+        writer?.assertWrite(module, { Unsubscribed_Mode: createOpts.optOutMode });
       assertTeamWrite(writer, module, "create", normalized);
       // A default is the organization's choice, also for a field that the person may not fill in.
       writer?.assertWrite(
@@ -6236,6 +6241,7 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
+      if (createOpts?.importIdOnly) return { id: created.id, fields: {} };
       const shown = () => shownRecord(module, withLock(module, created));
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
@@ -6319,6 +6325,8 @@ export function createFixtureRecordService(
         settleLinks(module, id, normalized, recordFor(module, id).fields),
         recordFor(module, id).fields,
       );
+      if (options?.optOutMode)
+        writer?.assertWrite(module, { Unsubscribed_Mode: options.optOutMode }, current);
       assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
       await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
@@ -6368,12 +6376,15 @@ export function createFixtureRecordService(
           );
           bundle.afterWrite?.(updated, copy(record), hookContext);
           moduleState.records.set(id, updated);
+          if (options?.importIdOnly)
+            return observes(options) ? resolveRead(module, updated, clock(), false) : updated;
           return copy(resolveRead(module, updated, clock(), false));
         },
         (record) => [{ module, kind: "edit", record, previous }],
         options,
       );
       const viewer = await accessFor();
+      if (options?.importIdOnly) return { id: updatedRecord.id, fields: {} };
       const shown = shownRecord(module, withLock(module, updatedRecord));
       return viewer ? viewer.project(module, shown) : shown;
     },

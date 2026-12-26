@@ -744,7 +744,13 @@ describe("importRows", () => {
     };
     const matchField = validateMapping(metadata, "Quotes", quoteUpload, quoteSettings);
     await importRows(ctx, records, deps, quoteUpload, quoteSettings, metadata, matchField, job);
-    expect(job.counts).toEqual({ created: 1, updated: 0, skipped: 0, errors: 0 });
+    expect(job.counts).toEqual({
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      createdWithoutLines: 1,
+    });
 
     const list = await records.list("Quotes", {
       viewId: "all-quotes",

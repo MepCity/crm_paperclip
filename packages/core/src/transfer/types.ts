@@ -72,6 +72,7 @@ export interface ImportPreview {
   sampleRows: string[][];
   rowCount: number;
   suggestedMapping: FieldMapping[];
+  parentColumn?: number | null;
   /** What the values of each column look like. */
   columns: ColumnHint[];
   fields: {
@@ -92,7 +93,16 @@ export interface ImportPreview {
   defaultMatchField: string;
   assignmentRules?: readonly { id: string; name: string }[];
 }
+export interface DependentMapping {
+  uploadId: string;
+  /** Column of the dependent file holding the parent key. */
+  parentColumn: number;
+  /** Column of the main file, or null to use the matched record's ID in update mode. */
+  mainColumn: number | null;
+  mapping: FieldMapping[];
+}
 export interface ImportSettings {
+  dependents?: DependentMapping[];
   /** Mapping revision forwarded unchanged at every record commit boundary. */
   expectedRevision?: string;
   mode: ImportMode;
@@ -127,6 +137,11 @@ export interface ImportRowResult {
   /** What a validation rule of the organization says about the row, as typed. */
   message?: string;
   recordId?: string;
+  fileName?: string;
+  /** Main-file row when an error in a dependent file prevented its write. */
+  parentRow?: number;
+  value?: string;
+  systemRate?: number;
 }
 export interface Actor {
   id: string;
@@ -155,6 +170,7 @@ export interface ImportJob {
     errors: number;
     /** Values cleared or defaulted; present only when at least one was. */
     warnings?: number;
+    createdWithoutLines?: number;
   };
   undoable: boolean;
   /** The skipped and failed rows are kept and can be downloaded. */
@@ -205,6 +221,7 @@ export interface TransferService {
     file: {
       name: string;
       bytes: Uint8Array;
+      dependentField?: string;
       charset: Charset;
       delimiter?: CsvDelimiter;
       /** Sheet of a spreadsheet; omitted means the first one with a value. */
@@ -269,6 +286,9 @@ export interface TransferLocale {
   optionLabel?(module: string, field: FieldDefinition, option: PicklistOption): string | undefined;
   moduleLabel?(module: TransferModule): string;
   recordIdLabel: string;
+  lineIdLabel?: string;
+  lineIdAliases?: readonly string[];
+  parentIdAliases?: readonly string[];
   /** Header of the companion id column written next to a name column. */
   idColumnLabel(label: string): string;
 }

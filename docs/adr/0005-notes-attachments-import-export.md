@@ -239,8 +239,8 @@ maps or describe process memory as durable storage.
 request, but its history does not depend on the process any more:
 
 - Jobs, row results and the ids Undo deletes are in PostgreSQL (`transfer_imports`,
-  `transfer_exports`, ADR 0020). A job whose process died is shown as failed, reason
-  "interrupted"; it is not continued.
+  `transfer_exports`, ADR 0020). An import with committed parts can continue after a
+  restart. A job without a committed result or checkpoint is marked interrupted.
 - Export files lie in `MEP_EXPORTS_DIR`, by default `exports` next to the attachments,
   as `<organization>/<export>.csv.gz`; a file gets that name only once it is complete.
   The budget of 256 MB and the seven days are unchanged. A download checks the
@@ -412,3 +412,40 @@ questions and identify accepted local deviations. The accepted §3 authorizes on
 the bounded first delivery described above; it does not change ADR 0002 or bypass
 the module board gate. Proposed §2 remains
 subject to its own acceptance.
+
+**Dependent files for product lines and subforms.** Add one optional CSV or XLSX per
+list in the Upload step. Each file uses its own charset, delimiter and sheet selection.
+File, column and unpacking limits are the same as for the main file. The row budget
+for each dependent file is four times the main file's budget (20,000 rows by default).
+
+Map Parent ID to a column in the dependent file and to a column in the main file.
+In update-only mode, it can instead match the ID of the record found by the main
+file's update key. Parent keys match exactly after trimming whitespace. Repeated
+main-file parent keys stop the import before it writes. Unmatched dependent rows
+are errors and other parent records can still import. The issues download gives
+the dependent filename and row number, and the main-file row when applicable.
+
+New records take their dependent rows in file order. Updates append rows without
+a Line ID and edit rows whose ID belongs to that parent. Existing rows keep their
+positions and unmapped values. Fixed subforms require IDs from the list's definition.
+A rejected line prevents the entire parent write. A new document with a product
+file must have at least one matching line. With no product file, the wizard warns
+before submission and reports the number of empty documents afterward.
+
+Product references accept visible record IDs, codes, unique field values and names.
+Quantity and list price default to one and the visible product price on new lines.
+The record service calculates totals from the resulting lines and applies price
+book rules. New lines with no tax selection have no line tax. Separate tax names with a semicolon. A supplied rate must equal the
+organization's rate. Unknown or mismatched product taxes generate warnings with
+the file value. A mismatch on a document line refuses the document. Explicit line
+tax selections use the current organization rates, while unmapped historical
+selections keep the saved rates.
+
+The parent's write, its lines and the import checkpoint commit together. A
+resumed import continues from the last stored parent. History and undo use the
+ordinary import rules. Undo removes documents created by the job, including
+their lines. Updates to existing documents remain.
+
+In Leads and Contacts, the former stored Campaigns unsubscribe value is read as
+Campaigns. An imported unsubscribe mode implies email opt-out when the file
+does not say otherwise.

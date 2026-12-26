@@ -518,3 +518,76 @@ describe("previewImport upload", () => {
     expect((error as AppError).code).toBe("file_too_large");
   });
 });
+
+it("reads a dependent upload and takes its submitted mapping through the import operation", async () => {
+  const context = {
+    orgId: crypto.randomUUID(),
+    orgName: "Example",
+    orgSlug: "example",
+    userId: "member",
+    role: "admin" as const,
+  };
+  const { createTransferService } = await import("@crm/core");
+  const { createFixtureRecordService } = await import("@crm/core/records/fixture");
+  const records = createFixtureRecordService(context);
+  const transfer = createTransferService({
+    records: () => records,
+    authorize: async () => {},
+    listActors: async () => [{ id: context.userId, name: "Importer" }],
+  });
+  const account = await records.create("Accounts", { Account_Name: "Customer" });
+  const part = await records.create("Products", { Product_Name: "Part", Unit_Price: 20 });
+  const params = { module: "Quotes" };
+  const preview = async (body: string, dependentField?: string) => {
+    const form = new FormData();
+    if (dependentField) form.set("dependentField", dependentField);
+    form.set("file", new File([body], "example.csv"));
+    return transferOperations.previewImport.run(
+      transfer,
+      input({
+        ctx: context,
+        params,
+        request: new Request("http://localhost/x", { method: "POST", body: form }),
+      }),
+    );
+  };
+  const main = await preview(`Subject,Account Name\nWeb import,${account.id}`);
+  const lines = await preview(
+    `Parent ID,Product Name,Quantity\nWeb import,${part.id},3`,
+    "Quoted_Items",
+  );
+  const settings = {
+    ...goodSettings,
+    mapping: main.suggestedMapping,
+    dependents: [
+      { uploadId: lines.uploadId, mainColumn: 0, parentColumn: 0, mapping: lines.suggestedMapping },
+    ],
+  };
+  const bad = { ...settings, dependents: [{ ...settings.dependents[0], parentColumn: "0" }] };
+  await expect(
+    transferOperations.runImport.run(
+      transfer,
+      input({
+        ctx: context,
+        params,
+        body: JSON.stringify({ uploadId: main.uploadId, settings: bad }),
+      }),
+    ),
+  ).rejects.toBeInstanceOf(ValidationError);
+  const job = await transferOperations.runImport.run(
+    transfer,
+    input({
+      ctx: context,
+      params,
+      body: JSON.stringify({ uploadId: main.uploadId, settings }),
+    }),
+  );
+  expect(job.counts).toMatchObject({ created: 1, errors: 0 });
+  const result = await records.list("Quotes", {
+    viewId: "all-quotes",
+    page: 1,
+    perPage: 100,
+    filters: { field: "Subject", comparator: "equal", value: "Web import" },
+  });
+  expect(result.records[0]?.fields.Grand_Total).toBe(60);
+});

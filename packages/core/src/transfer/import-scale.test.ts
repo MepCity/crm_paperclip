@@ -377,3 +377,89 @@ describe("an import in several parts", () => {
     expect(await result({ partMs: 1, sharedPartMs: 1 })).toEqual(whole);
   });
 });
+
+it("imports 5,000 quotes with four lines each within the per-record budget", async () => {
+  async function prepare(count: number, withLines: boolean) {
+    const ctx: OrgContext = {
+      orgId: randomUUID(),
+      orgSlug: "quote-scale",
+      orgName: "Example",
+      userId: "importer",
+      role: "admin",
+    };
+    const records = createFixtureRecordService(ctx);
+    const product = await records.create("Products", { Product_Name: "Part", Unit_Price: 5 });
+    const account = await records.create("Accounts", { Account_Name: "Example account" });
+    const transfers = createTransferService({
+      records: () => records,
+      authorize: async () => {},
+      listActors: async () => [{ id: ctx.userId, name: "Importer" }],
+    });
+    const subjects = names("Scale Import", count);
+    const main = await transfers.previewImport(ctx, "Quotes", {
+      name: "quotes.csv",
+      charset: "UTF-8",
+      bytes: new TextEncoder().encode(
+        serializeCsv(
+          ["Subject", "Account Name"],
+          subjects.map((subject) => [subject, account.id]),
+        ),
+      ),
+    });
+    const lines = withLines
+      ? await transfers.previewImport(ctx, "Quotes", {
+          name: "lines.csv",
+          charset: "UTF-8",
+          dependentField: "Quoted_Items",
+          bytes: new TextEncoder().encode(
+            serializeCsv(
+              ["Parent ID", "Product Name", "Quantity", "List Price"],
+              subjects.flatMap((subject) =>
+                [1, 2, 3, 4].map((quantity) => [subject, product.id, String(quantity), "5"]),
+              ),
+            ),
+          ),
+        })
+      : undefined;
+    return async () => {
+      const began = performance.now();
+      const job = await transfers.runImport(ctx, "Quotes", main.uploadId, {
+        mode: "add",
+        ignoreEmptyOnUpdate: false,
+        mapping: main.suggestedMapping,
+        defaults: [],
+        ...(lines
+          ? {
+              dependents: [
+                {
+                  uploadId: lines.uploadId,
+                  mainColumn: 0,
+                  parentColumn: 0,
+                  mapping: lines.suggestedMapping,
+                },
+              ],
+            }
+          : {}),
+      });
+      const perRecord = (performance.now() - began) / job.counts.created;
+      expect(job.counts).toMatchObject({ created: count, errors: 0, skipped: 0 });
+      const {
+        records: [last],
+      } = await records.list("Quotes", {
+        viewId: "all-quotes",
+        page: 1,
+        perPage: 100,
+        filters: { field: "Subject", comparator: "equal", value: subjects.at(-1) ?? "" },
+      });
+      expect(last?.fields.Grand_Total).toBe(withLines ? 50 : 0);
+      return perRecord;
+    };
+  }
+  await (await prepare(200, false))();
+  await (await prepare(200, true))();
+  const baseline = await prepare(5_000, false);
+  const withLines = await prepare(5_000, true);
+  const ordinaryCost = await baseline();
+  const lineCost = await withLines();
+  expect(lineCost).toBeLessThanOrEqual(ordinaryCost * (4 / 3));
+}, 45_000);

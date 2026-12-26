@@ -1,21 +1,26 @@
 "use client";
+import { documentItemsField } from "@crm/core/transfer/dependents";
+import { normalizeKey } from "@crm/core/transfer/mapping";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { UnmappedColumn } from "./create-fields-dialog";
+import { type DependentFile, DependentMappingStep, emptyDependent } from "./dependent-mapping-step";
 import { ImportSummary } from "./import-summary";
 import { ImportMappingStep } from "./mapping-step";
 import { RecordHandlingStep } from "./record-handling-step";
 import {
   type Charset,
   type CsvDelimiter,
+  type DependentMapping,
   errorMessage,
   type FieldMapping,
   type ImportJob,
   type ImportMode,
   type ImportPreview,
   type ImportWizardProps,
+  reasonMessage,
 } from "./types";
 import { UploadStep } from "./upload-step";
 
@@ -28,6 +33,7 @@ const STEP_KEYS = [
 export function ImportWizard({
   module,
   moduleLabel,
+  dependentLists = [],
   client,
   onCancel,
   onDone,
@@ -43,6 +49,16 @@ export function ImportWizard({
   const [sheetAsked, setSheetAsked] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [dependentFiles, setDependentFiles] = useState<Record<string, DependentFile>>({});
+  const patchDependent = (field: string, change: Partial<DependentFile>) =>
+    setDependentFiles((current) => {
+      const file = current[field] ?? emptyDependent;
+      if (
+        Object.entries(change).every(([key, value]) => file[key as keyof DependentFile] === value)
+      )
+        return current;
+      return { ...current, [field]: { ...file, ...change } };
+    });
   const [mode, setMode] = useState<ImportMode>("add");
   const [assignmentRuleId, setAssignmentRuleId] = useState<string>();
   const [matchField, setMatchField] = useState("");
@@ -80,22 +96,25 @@ export function ImportWizard({
 
   async function next() {
     if (step === 0 && file) {
-      // The sheet shown is the one that was read last: nothing has to be read again.
-      if (sheetAsked && preview?.sheet === sheet) {
-        setSheetAsked(false);
-        setStep(1);
-        return;
-      }
       setBusy(true);
       setFileError(null);
       try {
+        // Read all selected files before asking about sheets so they can be chosen together.
         const separator = delimiter === "auto" ? undefined : delimiter;
-        const result =
-          sheet !== undefined
+        const mainUnchanged =
+          sheetAsked &&
+          preview &&
+          preview.sheet === sheet &&
+          preview.charset === charset &&
+          (preview.delimiter ?? "auto") === delimiter;
+        const result = mainUnchanged
+          ? preview
+          : sheet !== undefined
             ? await client.preview(file, charset, separator, sheet)
             : separator
               ? await client.preview(file, charset, separator)
               : await client.preview(file, charset);
+        if (!result) return;
         setPreview(result);
         setDelimiter(result.delimiter ?? "auto");
         setSheet(result.sheet);
@@ -104,10 +123,63 @@ export function ImportWizard({
         setMatchField(
           (result.matchFields.find((m) => m.field !== "id") ?? result.matchFields[0])?.field ?? "",
         );
-        // Which of several sheets is meant is for the person to say.
-        const ask = sheet === undefined && (result.sheets?.length ?? 0) > 1;
+        let ask = sheet === undefined && (result.sheets?.length ?? 0) > 1;
+        let failed = false;
+        const mainColumnsChanged =
+          !preview ||
+          preview.headers.length !== result.headers.length ||
+          preview.headers.some((name, index) => name !== result.headers[index]);
+        const suggestedParent = (lines: ImportPreview) => {
+          const header = lines.parentColumn == null ? undefined : lines.headers[lines.parentColumn];
+          const matches = header
+            ? result.headers.flatMap((name, index) =>
+                normalizeKey(name) === normalizeKey(header) ? [index] : [],
+              )
+            : [];
+          return matches.length === 1 ? matches[0] : undefined;
+        };
+        for (const { apiName } of dependentLists) {
+          const entry = dependentFiles[apiName];
+          if (!entry?.file) continue;
+          if (entry.preview && !entry.dirty) {
+            if (mainColumnsChanged)
+              patchDependent(apiName, { mainColumn: suggestedParent(entry.preview) });
+            continue;
+          }
+          try {
+            const lines = await client.preview(
+              entry.file,
+              entry.charset,
+              entry.delimiter === "auto" ? undefined : entry.delimiter,
+              entry.sheet,
+              apiName,
+            );
+            patchDependent(apiName, {
+              preview: lines,
+              dirty: false,
+              error: undefined,
+              delimiter: lines.delimiter ?? "auto",
+              sheet: lines.sheet,
+              parentColumn: lines.parentColumn ?? undefined,
+              mainColumn: suggestedParent(lines),
+              mapping: lines.suggestedMapping,
+              valid: true,
+            });
+            ask ||= entry.sheet === undefined && (lines.sheets?.length ?? 0) > 1;
+          } catch (error) {
+            failed = true;
+            const message =
+              error &&
+              typeof error === "object" &&
+              "code" in error &&
+              error.code === "too_many_rows"
+                ? reasonMessage("too_many_rows", t)
+                : errorMessage(error, t);
+            patchDependent(apiName, { error: message });
+          }
+        }
         setSheetAsked(ask);
-        if (!ask) setStep(1);
+        if (!ask && !failed) setStep(1);
       } catch (error) {
         setFileError(errorMessage(error, t));
       } finally {
@@ -118,8 +190,32 @@ export function ImportWizard({
     }
   }
 
+  const selected = dependentLists.flatMap(({ apiName, label }) => {
+    const entry = dependentFiles[apiName];
+    return entry?.file ? [{ apiName, entry, label }] : [];
+  });
+  const dependents = selected.flatMap(({ entry }): DependentMapping[] =>
+    entry.preview &&
+    entry.parentColumn !== undefined &&
+    entry.mainColumn !== undefined &&
+    (entry.mainColumn !== null || mode === "update") &&
+    entry.valid
+      ? [
+          {
+            uploadId: entry.preview.uploadId,
+            parentColumn: entry.parentColumn,
+            mainColumn: entry.mainColumn,
+            mapping: entry.mapping,
+          },
+        ]
+      : [],
+  );
+  const items = documentItemsField(module);
+  const withoutLines =
+    items && mode !== "update" && !selected.some(({ apiName }) => apiName === items);
+
   async function run() {
-    if (!preview) return;
+    if (!preview || dependents.length !== selected.length) return;
     setBusy(true);
     setRunError(null);
     try {
@@ -128,6 +224,7 @@ export function ImportWizard({
         matchField: mode === "add" ? skipField : matchField,
         ignoreEmptyOnUpdate: mode === "add" ? false : ignoreEmpty,
         mapping,
+        ...(dependents.length ? { dependents } : {}),
         defaults: defaults.filter((entry) => entry.field && entry.value.trim()),
         ...(automation ? {} : { triggerAutomation: false }),
         ...(assignmentRuleId && mode !== "update" ? { assignmentRuleId } : {}),
@@ -141,7 +238,7 @@ export function ImportWizard({
   }
 
   function cancel() {
-    if (file) setConfirmOpen(true);
+    if (file || selected.length) setConfirmOpen(true);
     else onCancel();
   }
 
@@ -208,6 +305,7 @@ export function ImportWizard({
             onFileChange={(next) => {
               setFile(next);
               setPreview(null);
+              setSheetAsked(false);
               setSheet(undefined);
               setDelimiter("auto");
             }}
@@ -215,6 +313,42 @@ export function ImportWizard({
             onError={setFileError}
           />
         ) : null}
+        {step === 0 &&
+          dependentLists.map(({ apiName, label }) => {
+            const entry = dependentFiles[apiName] ?? emptyDependent;
+            const title = t("records.transfer.addDependentFile", { list: label });
+            return (
+              <section key={apiName} className="space-y-2">
+                <h2 className="font-semibold text-text">{title}</h2>
+                <UploadStep
+                  module={module}
+                  dependentField={apiName}
+                  groupLabel={title}
+                  file={entry.file}
+                  charset={entry.charset}
+                  delimiter={entry.delimiter}
+                  sheets={entry.preview?.sheets}
+                  sheet={entry.sheet}
+                  error={entry.error ?? null}
+                  disabled={busy}
+                  onFileChange={(file) =>
+                    patchDependent(apiName, {
+                      ...emptyDependent,
+                      file,
+                      charset: entry.charset,
+                      dirty: true,
+                    })
+                  }
+                  onCharsetChange={(charset) => patchDependent(apiName, { charset, dirty: true })}
+                  onDelimiterChange={(delimiter) =>
+                    patchDependent(apiName, { delimiter, dirty: true })
+                  }
+                  onSheetChange={(sheet) => patchDependent(apiName, { sheet, dirty: true })}
+                  onError={(error) => patchDependent(apiName, { error: error ?? undefined })}
+                />
+              </section>
+            );
+          })}
         {step === 1 && preview ? (
           <RecordHandlingStep
             moduleLabel={moduleLabel}
@@ -250,34 +384,60 @@ export function ImportWizard({
             onCreateFields={onCreateFields}
           />
         ) : null}
+        {last && preview
+          ? selected.map(({ apiName, entry, label }) =>
+              entry.preview ? (
+                <DependentMappingStep
+                  key={apiName}
+                  label={label}
+                  main={preview}
+                  preview={entry.preview}
+                  entry={entry}
+                  updateOnly={mode === "update"}
+                  onChange={(change) => patchDependent(apiName, change)}
+                  onValidityChange={(valid) => patchDependent(apiName, { valid })}
+                />
+              ) : null,
+            )
+          : null}
         {runError ? (
           <p role="alert" className="text-sm text-danger">
             {runError}
           </p>
         ) : null}
       </div>
-      <footer className="sticky bottom-0 flex items-center justify-between border-t border-border bg-surface px-6 py-3">
-        <Button variant="secondary" isDisabled={busy} onPress={cancel}>
-          {t("records.transfer.cancel")}
-        </Button>
-        <div className="flex items-center gap-3">
-          {busy && last ? (
-            <span className="text-sm text-text-muted">{t("records.transfer.importing")}</span>
-          ) : null}
-          {step > 0 ? (
-            <Button variant="secondary" isDisabled={busy} onPress={() => setStep(step - 1)}>
-              {t("records.transfer.back")}
-            </Button>
-          ) : null}
-          {last ? (
-            <Button isDisabled={busy || !mappingValid} onPress={run}>
-              {t("records.transfer.import")}
-            </Button>
-          ) : (
-            <Button isDisabled={nextDisabled} isPending={busy} onPress={next}>
-              {t("records.transfer.next")}
-            </Button>
-          )}
+      <footer className="sticky bottom-0 border-t border-border bg-surface px-6 py-3">
+        {last && withoutLines ? (
+          <p role="status" className="mb-3 text-sm text-text">
+            {t("records.transfer.withoutLinesWarning")}
+          </p>
+        ) : null}
+        <div className="flex items-center justify-between">
+          <Button variant="secondary" isDisabled={busy} onPress={cancel}>
+            {t("records.transfer.cancel")}
+          </Button>
+          <div className="flex items-center gap-3">
+            {busy && last ? (
+              <span className="text-sm text-text-muted">{t("records.transfer.importing")}</span>
+            ) : null}
+            {step > 0 ? (
+              <Button variant="secondary" isDisabled={busy} onPress={() => setStep(step - 1)}>
+                {t("records.transfer.back")}
+              </Button>
+            ) : null}
+            {last ? (
+              <Button
+                isDisabled={busy || !mappingValid || selected.length !== dependents.length}
+                onPress={run}
+              >
+                {t("records.transfer.import")}
+              </Button>
+            ) : (
+              <Button isDisabled={nextDisabled} isPending={busy} onPress={next}>
+                {t("records.transfer.next")}
+              </Button>
+            )}
+          </div>
         </div>
       </footer>
       <ConfirmDialog
