@@ -1,6 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { OrgContext } from "@crm/core";
-import { grantCode, type McpScope, registerClient, tradeCode } from "@crm/core/mcp";
+import {
+  grantCode,
+  type McpScope,
+  readMcpResourceSettings,
+  registerClient,
+  tradeCode,
+} from "@crm/core/mcp";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { answerMcp, appOrigin } from "./endpoint";
 
@@ -15,8 +21,10 @@ export async function connectClient(
   const client = registerClient({ client_name: "Test client", redirect_uris: [REDIRECT] });
   if (!client) throw new Error("not registered");
   const verifier = randomBytes(32).toString("base64url");
+  const target = await readMcpResourceSettings(ctx, server);
+  if (!target) throw new Error("unknown server");
   const code = await grantCode(ctx, {
-    ...{ server, client, scopes, redirectUri: REDIRECT },
+    ...{ server: target.id, resource: target.resource, client, scopes, redirectUri: REDIRECT },
     challenge: createHash("sha256").update(verifier).digest("base64url"),
   });
   const tokens = await tradeCode({

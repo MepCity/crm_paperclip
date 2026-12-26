@@ -82,6 +82,7 @@ export function toClientPermissions(
       managePortals: admin || p.admin.managePortals,
       manageCompliance: admin || p.admin.manageCompliance,
       manageMotivator: admin || p.admin.manageMotivator,
+      manageMcpServers: admin || p.admin.manageMcpServers,
       manageIncentives: right("manageIncentives"),
       manageTeamspace: admin || p.admin.manageTeamspace,
       createTeamModule: admin || p.admin.createTeamModule,

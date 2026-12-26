@@ -2,7 +2,6 @@ import { readBoundedBody } from "@crm/core";
 import {
   type IssuedTokens,
   MCP_SCOPES,
-  type McpServerEntry,
   mcpServerPath,
   registerClient,
   revokeToken,
@@ -12,6 +11,7 @@ import {
 } from "@crm/core/mcp";
 import { visitLimit } from "@crm/core/mcp/limits";
 import { appOrigin } from "./endpoint";
+import type { ResolvedMcpServer } from "./servers";
 
 /** The parts of OAuth that clients call themselves (ADR 0062). None of them reads a cookie. */
 
@@ -22,8 +22,8 @@ const oauthError = (error: string, description: string, status = 400) =>
   Response.json({ error, error_description: description }, { status, headers: NO_STORE });
 
 /** RFC 9728: which server signs people in to a server of ours, and what can be asked for. */
-export const protectedResource = (orgSlug: string, server: McpServerEntry) => ({
-  resource: `${appOrigin()}${mcpServerPath(orgSlug, server.name)}`,
+export const protectedResource = (orgSlug: string, server: ResolvedMcpServer) => ({
+  resource: `${appOrigin()}${mcpServerPath(orgSlug, server.resource)}`,
   resource_name: server.name,
   authorization_servers: [appOrigin()],
   scopes_supported: server.access.map((kind) => MCP_SCOPES[kind]),

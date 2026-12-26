@@ -217,6 +217,7 @@
     "./api-usage/notice-model": "./src/api-usage/notice-model.ts",
     "./mcp": "./src/mcp/index.ts",
     "./mcp/catalogue": "./src/mcp/catalogue.ts",
+    "./mcp/log-model": "./src/mcp/log-model.ts",
     "./mcp/limits": "./src/mcp/limits.ts",
     "./connections": "./src/connections/index.ts",
     "./connections/model": "./src/connections/model.ts",

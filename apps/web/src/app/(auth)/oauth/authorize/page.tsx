@@ -1,5 +1,6 @@
 import { isEntryRefusal } from "@crm/core/errors";
 import { MCP_SCOPES, redirectTarget } from "@crm/core/mcp";
+import { availableServer, isOwnMcpServer } from "@crm/core/mcp/catalogue";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthTitle } from "@/components/auth/auth-scene";
@@ -72,7 +73,12 @@ export default async function AuthorizePage({
           <div>
             <dt className="font-semibold">{t("mcp.consent.server")}</dt>
             <dd>
-              {t(`mcp.servers.${server.key}.name`)} ({server.name})
+              {server.global
+                ? t("mcp.servers.global.name")
+                : isOwnMcpServer(server.id)
+                  ? server.name
+                  : t(`mcp.servers.${availableServer(server.id)?.key ?? "insights"}.name`)}
+              {!isOwnMcpServer(server.id) && ` (${server.name})`}
             </dd>
           </div>
           <div>

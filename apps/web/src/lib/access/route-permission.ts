@@ -65,6 +65,7 @@ export type AdminKey =
   | "manageMotivator"
   | "manageTeamspace"
   | "managePartners"
+  | "manageMcpServers"
   | "manageIncentives"
   | "manageAbm"
   | "createTeamModule"

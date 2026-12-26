@@ -2,9 +2,8 @@ export {
   allowedScopes,
   isMcpManager,
   notAllowed,
+  requireMcpManager,
   type ServerAudience,
-  saveServerAudience,
-  serverAudiences,
 } from "./access";
 export * from "./catalogue";
 export {
@@ -29,4 +28,7 @@ export {
   tradeRefresh,
   withdrawConnection,
 } from "./connections";
+export * from "./log-model";
+export * from "./logs";
 export { pruneRequestKeys, REQUEST_KEY_HOURS, RequestKeyTaken, requestKeys } from "./request-keys";
+export * from "./servers";

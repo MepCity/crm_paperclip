@@ -202,6 +202,7 @@ export type ClientPermissions = {
     managePortals: boolean;
     manageCompliance: boolean;
     manageMotivator: boolean;
+    manageMcpServers: boolean;
     manageIncentives: boolean;
     manageTeamspace: boolean;
     createTeamModule: boolean;

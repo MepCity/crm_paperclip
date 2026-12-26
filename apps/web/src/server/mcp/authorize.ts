@@ -10,19 +10,19 @@ import {
   MCP_SCOPES,
   type McpClient,
   type McpScope,
-  type McpServerEntry,
-  readServerAddress,
+  readMcpResource,
+  readMcpResourceSettings,
   redirectTarget,
-  serverAudiences,
 } from "@crm/core/mcp";
 import { consentLimit } from "@crm/core/mcp/limits";
 import { appOrigin } from "./endpoint";
+import { type ResolvedMcpServer, resolveMcpServer } from "./servers";
 
 /** What the consent page asks a person, once everything a client sent has been checked. */
 export interface Authorization {
   client: McpClient;
   ctx: OrgContext;
-  server: McpServerEntry;
+  server: ResolvedMcpServer;
   /** What the person can hand on: asked for by the client and allowed to them. */
   scopes: readonly McpScope[];
   redirectUri: string;
@@ -87,9 +87,9 @@ export async function readAuthorization(
     (state?.length ?? 0) > 2000
   )
     return refused("request", "invalid_request");
-  const address = readServerAddress(one("resource") ?? "", appOrigin());
+  const address = readMcpResource(one("resource") ?? "", appOrigin());
   if (!address) return refused("server", "invalid_target");
-  const { orgSlug, server } = address;
+  const { orgSlug, resource } = address;
   let ctx: OrgContext;
   try {
     ctx = await requireOrgContext(headers, orgSlug);
@@ -98,11 +98,16 @@ export async function readAuthorization(
       return refused("organization", "access_denied");
     throw error;
   }
-  const [access, audiences] = await Promise.all([getAccessSnapshot(ctx), serverAudiences(ctx)]);
+  const [access, settings] = await Promise.all([
+    getAccessSnapshot(ctx),
+    readMcpResourceSettings(ctx, resource),
+  ]);
+  if (!settings?.enabled) return refused("server", "invalid_target");
+  const server = resolveMcpServer(settings);
   const known: readonly string[] = Object.values(MCP_SCOPES);
   // Scopes of others, such as one for refresh tokens, are left out as the protocol asks.
   const asked = (one("scope") ?? "").split(" ").filter((scope) => known.includes(scope));
-  const scopes = allowedScopes(access, server, audiences.get(server.name) ?? null).filter(
+  const scopes = allowedScopes(access, server, server.audience).filter(
     (scope) => !asked.length || asked.includes(scope),
   );
   if (!scopes.length) return refused("notAllowed", "access_denied");
@@ -118,7 +123,8 @@ export async function answerAuthorization(
   if (consentLimit(ctx))
     return answerAddress(redirectUri, state, { error: "temporarily_unavailable" });
   const code = await grantCode(ctx, {
-    server: server.name,
+    server: server.id,
+    resource: server.resource,
     client,
     scopes,
     redirectUri,

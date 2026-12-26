@@ -27,7 +27,7 @@ const data = (changes: Partial<McpPageData> = {}): McpPageData => ({
   orgSlug: "acme",
   choices: null,
   servers: MCP_SERVERS.map(({ name, key, tags }) => ({
-    ...{ name, key, tags, allowed: key === "insights", audience: null },
+    ...{ id: name, name, key, tags, allowed: key === "insights", audience: null },
     url: key === "insights" ? url : null,
     tools: key === "insights" ? [{ name: "getModules", access: "read" as const }] : [],
   })),
@@ -140,10 +140,10 @@ describe("the page of the MCP servers", () => {
 
 describe("the menu", () => {
   const link = shellNav.links.find(({ id }) => id === "mcp");
-  const permissions = (kind: string, getData: boolean, userManagement = false) =>
+  const permissions = (kind: string, getData: boolean, manageMcpServers = false) =>
     ({
       profile: { kind },
-      admin: { userManagement },
+      admin: { manageMcpServers },
       features: { mcp: { getData, executeActions: false } },
     }) as unknown as Parameters<typeof isNavLinkAllowed>[1];
 

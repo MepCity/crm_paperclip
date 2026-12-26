@@ -237,6 +237,7 @@
       "onlyListSubordinates": "Only list subordinates",
       "recordTimeline": "Record timeline",
       "manageDealTeam": "Manage deal teams",
+      "manageMcpServers": "Manage MCP servers",
       "userManagement": "User Management",
       "moduleCustomization": "Module Customization",
       "manageCurrencies": "Manage Currencies",

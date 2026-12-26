@@ -11,7 +11,7 @@ import { CopyAddress } from "./copy-address";
 import { LINKED_CLIENTS, linkParts, type McpPageData, type ServerCard } from "./model";
 import { ServerDetails } from "./server-details";
 
-const looks: Record<ServerCard["key"], { icon: Icon; tone: string }> = {
+const looks: Record<Exclude<ServerCard["key"], "own" | "global">, { icon: Icon; tone: string }> = {
   insights: { icon: Icons.barChart, tone: "bg-accent-blue/10 text-accent-blue" },
   operations: { icon: Icons.file, tone: "bg-accent-orange/10 text-accent-orange" },
   customization: { icon: Icons.grid, tone: "bg-accent-purple/10 text-accent-purple" },
@@ -72,8 +72,11 @@ function InstallMenu({
 
 function Card({ server, onDetails }: { server: ServerCard; onDetails(): void }) {
   const t = useUiTranslations();
-  const { icon: ServerIcon, tone } = looks[server.key];
-  const name = t(`mcp.servers.${server.key}.name`);
+  const { icon: ServerIcon, tone } =
+    server.key === "own" || server.key === "global" ? looks.insights : looks[server.key];
+  const name = server.key === "own" ? server.name : t(`mcp.servers.${server.key}.name`);
+  const description =
+    server.key === "own" ? server.description : t(`mcp.servers.${server.key}.text`);
   return (
     <li
       aria-label={name}
@@ -85,7 +88,9 @@ function Card({ server, onDetails }: { server: ServerCard; onDetails(): void }) 
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-md font-semibold text-text">{name}</h3>
-          <p className="break-all text-sm text-text-muted">{server.name}</p>
+          {server.key !== "own" && (
+            <p className="break-all text-sm text-text-muted">{server.name}</p>
+          )}
         </div>
         {server.url && (
           <CopyAddress
@@ -94,7 +99,7 @@ function Card({ server, onDetails }: { server: ServerCard; onDetails(): void }) 
           />
         )}
       </div>
-      <p className="text-sm text-text">{t(`mcp.servers.${server.key}.text`)}</p>
+      {description && <p className="text-sm text-text">{description}</p>}
       <McpTags tags={server.tags} />
       <div className="mt-auto flex items-center gap-3">
         {server.url ? (
@@ -109,7 +114,9 @@ function Card({ server, onDetails }: { server: ServerCard; onDetails(): void }) 
             </Button>
           </>
         ) : (
-          <p className="text-sm text-text-muted">{t("mcp.later")}</p>
+          <p className="text-sm text-text-muted">
+            {t(server.enabled === false ? "mcp.settings.disabled" : "mcp.later")}
+          </p>
         )}
       </div>
     </li>
@@ -120,7 +127,7 @@ function Card({ server, onDetails }: { server: ServerCard; onDetails(): void }) 
 export function McpScreen({ orgSlug, servers, choices }: McpPageData) {
   const t = useUiTranslations();
   const [open, setOpen] = useState<string | null>(null);
-  const shown = servers.find(({ name }) => name === open);
+  const shown = servers.find(({ id }) => id === open);
   return (
     <section className="flex flex-col gap-5 p-6" aria-labelledby="mcp-title">
       <div className="flex items-start gap-4">
@@ -141,7 +148,7 @@ export function McpScreen({ orgSlug, servers, choices }: McpPageData) {
       </div>
       <ul className="grid gap-5 lg:grid-cols-2">
         {servers.map((server) => (
-          <Card key={server.name} server={server} onDetails={() => setOpen(server.name)} />
+          <Card key={server.id} server={server} onDetails={() => setOpen(server.id)} />
         ))}
       </ul>
       {shown?.url && (
@@ -149,7 +156,7 @@ export function McpScreen({ orgSlug, servers, choices }: McpPageData) {
           orgSlug={orgSlug}
           server={shown}
           url={shown.url}
-          choices={choices}
+          choices={shown.key === "own" || shown.key === "global" ? null : choices}
           onClose={() => setOpen(null)}
         />
       )}

@@ -122,7 +122,7 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
 /** Whoever may use an MCP server or decides who may; the pages ask the same. */
 const isMcpShown = ({ profile, admin, features }: ClientPermissions): boolean =>
   profile.kind === "administrator" ||
-  admin.userManagement ||
+  admin.manageMcpServers ||
   Boolean(features.mcp?.getData || features.mcp?.executeActions);
 
 const setsUpTeamModules = ({ admin, teamModules }: ClientPermissions): boolean =>
