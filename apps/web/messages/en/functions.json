@@ -2,7 +2,7 @@
   "title": "Functions",
   "failures": "Failures",
   "schedules": "Schedules",
-  "intro": "Functions are small programs that add your own steps to the CRM. Workflow rules, schedules, buttons and circuits can run them.",
+  "intro": "Functions are small programs that add your own steps to the CRM. Workflow rules, schedules, buttons, circuits and kiosks can run them.",
   "tabs": "Functions pages",
   "search": "Search functions",
   "allCategories": "All Categories",
@@ -31,10 +31,10 @@
     "signals": "Signals"
   },
   "categoryHint": {
-    "standalone": "Runs from the editor and from circuits.",
+    "standalone": "Runs from the editor, from circuits and from kiosks.",
     "automation": "Runs as an action of workflow rules and from circuits.",
     "schedule": "Runs at the times of a schedule.",
-    "button": "Runs when somebody presses a custom button."
+    "button": "Runs when somebody presses a custom button or from a kiosk."
   },
   "notAvailable": "{name} (not available)",
   "languageHint": "Only JavaScript can be run safely here. Java, Python and Node.js functions are not available.",
@@ -147,7 +147,8 @@
     "schedule": "Schedule",
     "automation": "Workflow rule",
     "button": "Button",
-    "circuit": "Circuit"
+    "circuit": "Circuit",
+    "kiosk": "Kiosk"
   },
   "runDetails": "Run details",
   "startValues": "Start values",
@@ -164,7 +165,7 @@
   "restoreTitle": "Restore version {version}?",
   "restoreText": "Its code and arguments become the newest version. The versions in between are kept. Changes that are not saved are lost.",
   "uses": "Used by",
-  "usesNone": "No schedule, workflow rule, saved action, circuit or button uses it.",
+  "usesNone": "No schedule, workflow rule, saved action, circuit, button or kiosk uses it.",
   "usesHint": "The category cannot be changed while something uses the function.",
   "failuresEmpty": "No run has failed.",
   "failuresIntro": "Functions that could not run are listed here. Search by name, module or reason.",

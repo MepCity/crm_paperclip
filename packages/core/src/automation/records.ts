@@ -17,6 +17,7 @@ import type {
   RecordInput,
   RecordWriteOptions,
 } from "../records/contract";
+import { fileNames, isFileField } from "../records/files";
 import type { TagService } from "../records/tags";
 import type { RecordWriteObserver } from "../records/write-observer";
 import type { OrgContext } from "../tenancy/types";
@@ -110,6 +111,7 @@ export function mergeFields(
     const field = definitions.find(({ apiName }) => apiName === name);
     const shown = (item: unknown) =>
       field?.picklist?.find((option) => option.storedValue === item)?.displayValue ?? String(item);
+    if (field && isFileField(field)) return fileNames(value);
     if (Array.isArray(value)) return field?.picklist ? value.map(shown).join(", ") : "";
     if (field?.picklist) return shown(value);
     if (field?.dataType === "ownerlookup") return people.get(String(value)) ?? "";

@@ -5,7 +5,9 @@ import {
   fieldUpdateValueSchema,
   isRuleWritable,
 } from "../automation/model";
+import { type FunctionArgument, MAX_ARGUMENTS } from "../functions/model";
 import type { FieldDataType, FieldDefinition, FieldValue } from "../records/contract";
+import { isFileField, MAX_FIELD_FILES } from "../records/files";
 
 /**
  * A kiosk leads a person through screens, decisions and actions joined by lines. This file is
@@ -63,8 +65,18 @@ export const INPUT_TYPES = [
   "double",
   "percent",
   "website",
+  "file",
 ] as const;
 export type KioskInputType = (typeof INPUT_TYPES)[number];
+
+/** Summary of a function a kiosk action may run, shared with the browser. */
+export interface KioskFunctionInfo {
+  id: string;
+  name: string;
+  arguments: readonly FunctionArgument[];
+  /** False when disabled; omitted or true means enabled. */
+  enabled?: boolean;
+}
 
 const itemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), id, text: z.string().trim().max(4000) }),
@@ -78,6 +90,8 @@ const itemSchema = z.discriminatedUnion("kind", [
     tooltip: z.string().trim().max(255),
     options: z.array(z.string().trim().min(1).max(120)).max(200),
     value: kioskValueSchema.nullable(),
+    /** For a file input: optional module file/image field it inherits type and limit from. */
+    bind: z.object({ module: automationModuleSchema, field: fieldName }).nullable().optional(),
   }),
   /** Fields of the record the kiosk opened on, or of one it created. */
   z.object({
@@ -135,6 +149,41 @@ export const kioskActionSchema = z.discriminatedUnion("kind", [
     method: z.enum(["POST", "PUT", "GET"]),
     url: z.string().trim().max(2000),
     values: z.array(reference).max(50),
+  }),
+  z.object({
+    kind: z.literal("function"),
+    functionId: z.string().max(64),
+    arguments: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(50),
+          from: z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("value"), value: z.json() }),
+            z.object({ kind: z.literal("ref"), ref: reference }),
+            z.object({ kind: z.literal("record"), target: reference }),
+          ]),
+        }),
+      )
+      .max(MAX_ARGUMENTS),
+    wait: z.boolean().default(false),
+  }),
+  z.object({
+    kind: z.literal("convert"),
+    target: reference,
+    /** Owner for created records; null keeps the lead's owner. */
+    owner: kioskValueSchema.nullable(),
+    /** Null creates no deal. */
+    deal: z
+      .object({
+        module: z.literal("Deals"),
+        fields: z.object({
+          Deal_Name: kioskValueSchema,
+          Closing_Date: kioskValueSchema,
+          Stage: kioskValueSchema,
+          Pipeline: kioskValueSchema.nullable().optional(),
+        }),
+      })
+      .nullable(),
   }),
   z.object({ kind: z.literal("open_record"), target: reference }),
   z.object({
@@ -355,7 +404,35 @@ export function loopBody(
 }
 
 /** The input as a field, so the record form's controls and checks serve it. */
-export function inputField(input: KioskInput, apiName = input.id): FieldDefinition {
+export function inputField(
+  input: KioskInput,
+  apiName = input.id,
+  fieldsOf?: FieldsOf,
+): FieldDefinition {
+  if (input.type === "file") {
+    const bound =
+      input.bind && fieldsOf
+        ? fieldsOf(input.bind.module).find(({ apiName: name }) => name === input.bind?.field)
+        : undefined;
+    const dataType: FieldDataType = bound && isFileField(bound) ? bound.dataType : "fileupload";
+    const maxFiles =
+      bound && isFileField(bound)
+        ? Math.min(MAX_FIELD_FILES, bound.upload?.maxFiles ?? 1)
+        : MAX_FIELD_FILES;
+    return {
+      apiName,
+      label: input.label,
+      dataType,
+      required: input.required,
+      readOnly: input.readOnly,
+      unique: false,
+      massUpdate: false,
+      custom: true,
+      views: { view: true, create: true, edit: true, quickCreate: true },
+      upload: { maxFiles },
+      ...(input.tooltip ? { tooltip: input.tooltip } : {}),
+    };
+  }
   const type: FieldDataType = input.type === "percent" ? "double" : input.type;
   const chosen = input.type === "picklist" || input.type === "multiselectpicklist";
   return {
@@ -384,8 +461,19 @@ export function kioskModules({ elements }: KioskDefinition, module: string | nul
   const names = new Set(module ? [module] : []);
   for (const element of elements) {
     if (element.kind === "screen")
-      for (const item of element.items) if (item.kind === "records") names.add(item.module);
-    if (element.kind === "action" && "module" in element.action) names.add(element.action.module);
+      for (const item of element.items) {
+        if (item.kind === "records") names.add(item.module);
+        if (item.kind === "input" && item.bind) names.add(item.bind.module);
+      }
+    if (element.kind === "action") {
+      if ("module" in element.action) names.add(element.action.module);
+      if (element.action.kind === "convert") {
+        names.add("Leads");
+        names.add("Contacts");
+        names.add("Accounts");
+        if (element.action.deal) names.add("Deals");
+      }
+    }
   }
   return [...names];
 }
@@ -401,6 +489,10 @@ export interface ReferenceTexts {
   organization: string;
   count: string;
   round: string;
+  contact?: string;
+  account?: string;
+  deal?: string;
+  functionResult?: string;
 }
 const NO_TEXTS: ReferenceTexts = {
   current: "",
@@ -444,6 +536,8 @@ const REFERABLE = new Set<FieldDataType>([
   "ownerlookup",
   "multiselectpicklist",
   "autonumber",
+  "fileupload",
+  "imageupload",
 ]);
 export const isReferable = (field: FieldDefinition) => REFERABLE.has(field.dataType);
 
@@ -458,7 +552,7 @@ export interface RecordSource {
 export function recordSources(
   definition: KioskDefinition,
   module: string | null,
-  texts: Pick<ReferenceTexts, "current"> = NO_TEXTS,
+  texts: Pick<ReferenceTexts, "current" | "contact" | "account" | "deal"> = NO_TEXTS,
 ): RecordSource[] {
   const lists = new Map<string, KioskRecords>();
   for (const element of definition.elements)
@@ -475,16 +569,41 @@ export function recordSources(
     ...definition.elements.flatMap((element): RecordSource[] => {
       if (element.kind === "action") {
         const { action } = element;
-        return action.kind === "create" || action.kind === "form"
-          ? [
-              {
-                ref: `created.${element.id}`,
-                label: element.name,
-                module: action.module,
-                many: false,
-              },
-            ]
-          : [];
+        if (action.kind === "create" || action.kind === "form")
+          return [
+            {
+              ref: `created.${element.id}`,
+              label: element.name,
+              module: action.module,
+              many: false,
+            },
+          ];
+        if (action.kind === "convert")
+          return [
+            {
+              ref: `created.${element.id}_contact`,
+              label: texts.contact ? `${element.name} (${texts.contact})` : element.name,
+              module: "Contacts",
+              many: false,
+            },
+            {
+              ref: `created.${element.id}_account`,
+              label: texts.account ? `${element.name} (${texts.account})` : element.name,
+              module: "Accounts",
+              many: false,
+            },
+            ...(action.deal
+              ? [
+                  {
+                    ref: `created.${element.id}_deal`,
+                    label: texts.deal ? `${element.name} (${texts.deal})` : element.name,
+                    module: "Deals",
+                    many: false,
+                  },
+                ]
+              : []),
+          ];
+        return [];
       }
       if (element.kind !== "loop" || element.times.kind !== "records") return [];
       const list = lists.get(element.times.item);
@@ -507,7 +626,7 @@ export function kioskReferences(
   return [
     ...items.flatMap((item) =>
       item.kind === "input"
-        ? [{ ...inputField(item, `input.${item.id}`), required: false, readOnly: true }]
+        ? [{ ...inputField(item, `input.${item.id}`, fieldsOf), required: false, readOnly: true }]
         : [],
     ),
     ...recordSources(definition, module, texts).flatMap((source) =>
@@ -531,7 +650,15 @@ export function kioskReferences(
     ...definition.elements.flatMap((element) =>
       element.kind === "loop"
         ? [plainField(`loop.${element.id}.round`, `${element.name}: ${texts.round}`, "integer")]
-        : [],
+        : element.kind === "action" && element.action.kind === "function" && element.action.wait
+          ? [
+              plainField(
+                `function.${element.id}`,
+                texts.functionResult ? `${element.name}: ${texts.functionResult}` : element.name,
+                "text",
+              ),
+            ]
+          : [],
     ),
     plainField("user.id", texts.userId, "ownerlookup"),
     plainField("user.name", texts.userName, "text"),
@@ -543,8 +670,26 @@ export function kioskReferences(
 /** Fields whose value may hold references. */
 export const TEXTS = new Set(["text", "textarea", "email", "phone", "website"]);
 const NUMBERS = new Set(["integer", "currency", "double", "bigint"]);
+const FUNCTION_TARGETS = new Set<FieldDataType>([
+  "text",
+  "textarea",
+  "email",
+  "phone",
+  "website",
+  "integer",
+  "currency",
+  "double",
+  "bigint",
+  "boolean",
+  "date",
+  "datetime",
+  "picklist",
+  "ownerlookup",
+]);
 /** Whether a value of one kind of field can be put into another. */
 export function fits(from: FieldDefinition, to: FieldDefinition): boolean {
+  if (isFileField(from) || isFileField(to)) return from.dataType === to.dataType;
+  if (from.apiName.startsWith("function.")) return FUNCTION_TARGETS.has(to.dataType);
   if (TEXTS.has(to.dataType)) return true;
   if (NUMBERS.has(to.dataType)) return NUMBERS.has(from.dataType);
   if (to.dataType === "date" || to.dataType === "datetime")
@@ -560,7 +705,8 @@ export const tokensIn = (text: string): string[] =>
 /** Fields a kiosk may set. The rest is worked out, set by the system or edited in its own form. */
 export const isKioskWritable = (field: FieldDefinition): boolean =>
   (isRuleWritable(field) ||
-    (field.dataType === "lookup" && !field.readOnly && !field.acceptsJsonArray)) &&
+    (field.dataType === "lookup" && !field.readOnly && !field.acceptsJsonArray) ||
+    (isFileField(field) && !field.readOnly && field.views.edit)) &&
   !["Tag", "Currency", "Exchange_Rate"].includes(field.apiName);
 
 /** The module's short form: what a new record needs, and what its quick form shows. */

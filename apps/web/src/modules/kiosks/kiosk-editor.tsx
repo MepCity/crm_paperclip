@@ -7,6 +7,7 @@ import {
   KIOSK_LIMITS,
   type Kiosk,
   type KioskDefinition,
+  type KioskFunctionInfo,
   type KioskHead,
   type KioskPlace,
   kioskReferences,
@@ -50,6 +51,7 @@ export function KioskEditor({
   fields: loaded,
   users,
   profiles,
+  functions = [],
 }: {
   orgSlug: string;
   kiosk: Kiosk;
@@ -58,6 +60,8 @@ export function KioskEditor({
   fields: Readonly<Record<string, readonly FieldDefinition[]>>;
   users: readonly Named[];
   profiles: readonly Named[];
+  /** Allowed functions of the organization; null when the caller is not an administrator. */
+  functions?: readonly KioskFunctionInfo[] | null;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -90,11 +94,18 @@ export function KioskEditor({
     const current = kiosk.module
       ? t("kiosks.ref.current", { module: display.getModuleSingular(kiosk.module) })
       : "";
+    const sourceTexts = {
+      current,
+      contact: display.getModuleSingular("Contacts"),
+      account: display.getModuleSingular("Accounts"),
+      deal: display.getModuleSingular("Deals"),
+    };
     return {
       definition,
       module: kiosk.module,
       modules: modules.map((id) => ({ id, label: display.getModulePlural(id) })),
       users,
+      functions,
       fieldsOf,
       load: (module) => {
         if (asked.current.has(module)) return;
@@ -108,17 +119,18 @@ export function KioskEditor({
           });
       },
       references: kioskReferences(definition, kiosk.module, fieldsOf, {
-        current,
+        ...sourceTexts,
         userId: t("kiosks.ref.user"),
         userName: t("kiosks.ref.userName"),
         userEmail: t("kiosks.ref.userEmail"),
         organization: t("kiosks.ref.organization"),
         count: t("kiosks.ref.count"),
         round: t("kiosks.ref.round"),
+        functionResult: t("kiosks.ref.functionResult"),
       }),
-      sources: recordSources(definition, kiosk.module, { current }),
+      sources: recordSources(definition, kiosk.module, sourceTexts),
     };
-  }, [definition, kiosk.module, fields, display, modules, users, orgSlug, t]);
+  }, [definition, kiosk.module, fields, display, modules, users, functions, orgSlug, t]);
 
   const change = (next: KioskDefinition) => {
     setMessage("");
@@ -222,17 +234,22 @@ export function KioskEditor({
       element.kind === "action" &&
       ("module" in element.action
         ? element.action.module
-        : "target" in element.action
-          ? kit.sources.find(
-              ({ ref }) =>
-                element.action.kind !== "webhook" &&
-                "target" in element.action &&
-                ref === element.action.target,
-            )?.module
-          : undefined);
-    const field = module
-      ? kit.fieldsOf(module).find(({ apiName }) => apiName === inner)?.label
-      : undefined;
+        : element.action.kind === "convert"
+          ? "Deals"
+          : "target" in element.action
+            ? kit.sources.find(
+                ({ ref }) =>
+                  element.action.kind !== "webhook" &&
+                  "target" in element.action &&
+                  ref === element.action.target,
+              )?.module
+            : undefined);
+    const field =
+      element.kind === "action" && element.action.kind === "convert" && inner === "owner"
+        ? t("automation.newOwner")
+        : module
+          ? kit.fieldsOf(module).find(({ apiName }) => apiName === inner)?.label
+          : undefined;
     const label = item
       ? "label" in item && item.label
         ? item.label

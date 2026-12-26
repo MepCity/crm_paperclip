@@ -35,6 +35,10 @@ const CODES = [
   "endless",
   "nesting",
   "inputs",
+  "function",
+  "function_gone",
+  "function_args",
+  "leads_only",
 ] as const;
 
 type Translate = ReturnType<typeof useUiTranslations>;

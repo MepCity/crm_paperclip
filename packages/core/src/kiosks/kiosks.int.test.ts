@@ -1,11 +1,21 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: references in kiosk texts look like this
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository, type RecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAccessSnapshot, profileChoices } from "../access";
+import {
+  LocalDiskBlobStore,
+  sweepRecordFiles,
+  uploadedKioskFiles,
+  uploadedRecordFiles,
+  uploadRecordFile,
+} from "../attachments";
 import { BlueprintRunner, blueprintKioskUses } from "../blueprints";
 import {
   publishTestBlueprint,
@@ -22,6 +32,14 @@ import {
 import { NO_HEALTH } from "../compliance/model";
 import { addTestFields, fieldBase } from "../customization/test-fields";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import {
+  Functions,
+  type FunctionsOptions,
+  functionJobDefinitions,
+  type KioskFunctionResult,
+  type KioskFunctionRun,
+} from "../functions";
+import { InMemoryJobQueue, JobCatalog } from "../jobs";
 import { saveMaskingSettings } from "../masking";
 import { NO_MASKING } from "../masking/model";
 import { createFixtureRecordService, createFixtureTagService } from "../records/fixture";
@@ -36,10 +54,12 @@ import {
   type Kiosk,
   type KioskAction,
   type KioskDefinition,
+  type KioskFunctionInfo,
   KioskRunner,
   type KioskRunView,
   KioskSetup,
   kioskStatus,
+  loadKioskFunctions,
 } from "./index";
 import { act, decision, fixed, input, kiosk, loop, ref, screen } from "./testing";
 
@@ -74,12 +94,39 @@ const records = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, {
     access: async () => getAccessSnapshot(ctx),
     listMemberIds: memberIds(ctx),
+    uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     writeObserver: realObserver(ctx),
   });
 const assertManager = async (ctx: OrgContext) => {
   if ((await getAccessSnapshot(ctx)).profileKind !== "administrator") throw new ForbiddenError();
 };
-const setup = new KioskSetup({ assertManager, records, blueprintUses: blueprintKioskUses });
+const jobQueue = new InMemoryJobQueue(new JobCatalog(functionJobDefinitions));
+let fakeRunCode: FunctionsOptions["runCode"];
+const functionsService = new Functions({
+  records: (ctx) => records(ctx),
+  jobQueue,
+  runCode: (task) =>
+    fakeRunCode
+      ? fakeRunCode(task)
+      : Promise.resolve({ ok: true, value: "ok", log: [], computeMs: 1 }),
+});
+let disabledFunctionIds = new Set<string>();
+const functionsMap = async (ctx: OrgContext): Promise<ReadonlyMap<string, KioskFunctionInfo>> => {
+  const all = await loadKioskFunctions(ctx);
+  if (!disabledFunctionIds.size) return all;
+  return new Map(
+    [...all].map(([id, info]) => [
+      id,
+      disabledFunctionIds.has(id) ? { ...info, enabled: false } : info,
+    ]),
+  );
+};
+const setup = new KioskSetup({
+  assertManager,
+  records,
+  blueprintUses: blueprintKioskUses,
+  functions: functionsMap,
+});
 const webhook = vi.fn(async () => ({ status: 200 }));
 let clock: (() => Date) | undefined;
 let refuseLists = false;
@@ -93,6 +140,13 @@ const runner: KioskRunner = new KioskRunner({
   people: async (ctx) =>
     new Map((await listMembers(ctx)).map(({ userId, name, email }) => [userId, { name, email }])),
   webhook,
+  kioskFiles: uploadedKioskFiles,
+  functions: {
+    get: async (ctx, id) => (await functionsMap(ctx)).get(id) ?? null,
+    list: functionsMap,
+    run: (ctx: OrgContext, call: KioskFunctionRun): Promise<KioskFunctionResult> =>
+      functionsService.runForKiosk(ctx, call),
+  },
   askedByBlueprint: (ctx, record, id) => blueprints.asksForKiosk(ctx, record, id),
   now: () => clock?.() ?? new Date(),
 });
@@ -113,6 +167,8 @@ let member: OrgContext;
 let standard: string;
 beforeEach(async () => {
   clock = undefined;
+  fakeRunCode = undefined;
+  disabledFunctionIds = new Set();
   webhook.mockClear();
   ({ ctx } = await createTestOrganization());
   member = (await addAccessTestMember(ctx)).ctx;
@@ -845,4 +901,416 @@ it("shows a masked value as its mask also to people who may see it, and still co
   expect(page).not.toContain("gizli-faks");
   const made = await system(ctx).readAll("Contacts", { fields: ["Skype_ID"] });
   expect(made.map(({ fields }) => fields.Skype_ID)).toEqual(["gizli-faks"]);
+});
+
+describe("file inputs", () => {
+  let dir: string;
+  let blobs: LocalDiskBlobStore;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "kiosk-files-"));
+    blobs = new LocalDiskBlobStore(dir);
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+  const upload = (who: OrgContext, name: string, body: string, type: string, kioskRunId?: string) =>
+    uploadRecordFile(
+      who,
+      blobs,
+      {
+        fileName: name,
+        mediaType: type,
+        expectedBytes: Buffer.byteLength(body),
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(body));
+            controller.close();
+          },
+        }),
+      },
+      false,
+      kioskRunId ? { kioskRunId } : undefined,
+    );
+
+  it("uploads for the run, shows on a later screen, writes to matching fields, rejects foreign ids and cleans up unused files", async () => {
+    await addTestFields(ctx, "Leads", [
+      {
+        ...fieldBase,
+        massUpdate: false,
+        acceptsJsonArray: true,
+        apiName: "Brochure",
+        label: "Brochure",
+        dataType: "fileupload",
+        upload: { maxFiles: 2 },
+      },
+    ]);
+    await addTestFields(ctx, "Contacts", [
+      {
+        ...fieldBase,
+        massUpdate: false,
+        acceptsJsonArray: true,
+        apiName: "Resume",
+        label: "Resume",
+        dataType: "fileupload",
+        upload: { maxFiles: 3 },
+      },
+    ]);
+    const { id: recordId } = await lead();
+    const { run } = await open(
+      kiosk(
+        screen("s1", "s2", [
+          input("f1", {
+            type: "file",
+            required: true,
+            bind: { module: "Leads", field: "Brochure" },
+          }),
+          input("unused", { type: "file" }),
+        ]),
+        screen("s2", "a1", [
+          input("show", { type: "file", readOnly: true, value: ref("input.f1") }),
+        ]),
+        act(
+          "a1",
+          {
+            kind: "update",
+            target: "current",
+            fields: [{ field: "Brochure", value: ref("input.f1") }],
+          },
+          "a2",
+        ),
+        act("a2", {
+          kind: "create",
+          module: "Contacts",
+          fields: [
+            { field: "Last_Name", value: fixed("Attached") },
+            { field: "Resume", value: ref("input.f1") },
+          ],
+          parent: null,
+        }),
+      ),
+      { module: "Leads", recordId },
+    );
+
+    // Foreign file uploaded by another user or outside this run is rejected on submit.
+    const foreign = await upload(member, "other.txt", "foreign", "text/plain");
+    const anotherRunFile = await upload(ctx, "wrong-run.txt", "other-run", "text/plain");
+    await expect(go(run, { f1: [foreign] })).rejects.toMatchObject({
+      fieldErrors: { f1: expect.anything() },
+    });
+    await expect(go(run, { f1: [anotherRunFile] })).rejects.toMatchObject({
+      fieldErrors: { f1: expect.anything() },
+    });
+
+    const own = await upload(ctx, "offer.txt", "hello-kiosk", "text/plain", run.id);
+    const leftBehind = await upload(ctx, "temp.txt", "unused-file", "text/plain", run.id);
+    const second = await go(run, { f1: [own], unused: [leftBehind] });
+    expect(second.page?.kind === "screen" && second.page.items[0]).toMatchObject({
+      kind: "input",
+      value: [expect.objectContaining({ id: own.id, name: "offer.txt" })],
+    });
+    expect(await runner.findRunFile(ctx, run.id, own.id)).toMatchObject({ id: own.id });
+
+    // Double submit on second screen writes only once and creates one contact.
+    await Promise.all([go(second), go(second)]);
+    const end = await runner.view(ctx, run.id);
+    expect(end.status).toBe("finished");
+    const updatedLead = await system(ctx).get("Leads", recordId);
+    expect(updatedLead.fields.Brochure).toMatchObject([{ id: own.id, name: "offer.txt" }]);
+    const contacts = await system(ctx).readAll("Contacts", { fields: ["Last_Name", "Resume"] });
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]?.fields.Resume).toMatchObject([{ id: own.id, name: "offer.txt" }]);
+
+    // Existing clean-up removes the unused file once the run finished, while keeping the used one.
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE record_files SET unused_since = now() - interval '2 days'
+        WHERE organization_id = ${ctx.orgId}`),
+    );
+    await sweepRecordFiles(ctx, blobs, 24);
+    const remaining = await withOrg(ctx, async (tx) =>
+      (
+        await tx.execute(sql`SELECT name FROM record_files WHERE organization_id = ${ctx.orgId}`)
+      ).rows.map((r) => String(r.name)),
+    );
+    expect(remaining).toContain("offer.txt");
+    expect(remaining).not.toContain("temp.txt");
+
+    // A run that is removed later lets go of its files instead of blocking the removal.
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`DELETE FROM kiosk_runs WHERE organization_id = ${ctx.orgId}`),
+    );
+    const kept = await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT kiosk_run_id FROM record_files
+        WHERE organization_id = ${ctx.orgId} AND name = 'offer.txt'`),
+    );
+    expect(kept.rows).toEqual([{ kiosk_run_id: null }]);
+  });
+});
+
+describe("function actions", () => {
+  const makeFn = async (apiName: string, category: "standalone" | "button" = "standalone") => {
+    const created = await functionsService.create(ctx, {
+      name: apiName,
+      apiName,
+      description: "",
+      category,
+    });
+    return functionsService.save(
+      ctx,
+      created.id,
+      {
+        code: "return prefix + ':' + company;",
+        arguments: [
+          { name: "prefix", type: "string", value: "def" },
+          { name: "company", type: "string", value: null },
+        ],
+      },
+      created.revision,
+    );
+  };
+
+  it("runs with wait (using returned value), without wait, tracks where-used, and guards double submit", async () => {
+    const fn = await makeFn("score_lead", "button");
+    const { id: recordId } = await lead();
+    let calls = 0;
+    fakeRunCode = async (task) => {
+      calls++;
+      const [prefix, company] = task.values as [string, string];
+      return { ok: true, value: `${prefix}-${company}`, log: [], computeMs: 4 };
+    };
+    const definition = kiosk(
+      screen("s1", "a1", [input("p1")]),
+      act(
+        "a1",
+        {
+          kind: "function",
+          functionId: fn.id,
+          arguments: [
+            { name: "prefix", from: { kind: "ref", ref: "input.p1" } },
+            { name: "company", from: { kind: "ref", ref: "current.Company" } },
+          ],
+          wait: true,
+        },
+        "a2",
+      ),
+      act(
+        "a2",
+        {
+          kind: "update",
+          target: "current",
+          fields: [{ field: "Description", value: ref("function.a1") }],
+        },
+        "a3",
+      ),
+      act("a3", { kind: "function", functionId: fn.id, arguments: [], wait: false }),
+    );
+    const { id: kioskId, run } = await open(definition, { module: "Leads", recordId });
+
+    // Where-used lists the kiosk and blocks deleting the function.
+    expect(await functionsService.uses(ctx, fn.id)).toEqual([
+      expect.objectContaining({ kind: "kiosk", id: kioskId }),
+    ]);
+    await expect(functionsService.remove(ctx, fn.id)).rejects.toBeInstanceOf(ConflictError);
+
+    // Double submit executes the waiting function once and enqueues the non-waiting one once.
+    await Promise.all([go(run, { p1: "VIP" }), go(run, { p1: "VIP" })]);
+    const end = await runner.view(ctx, run.id);
+    expect(end.status).toBe("finished");
+    expect(calls).toBe(1);
+    expect((await system(ctx).get("Leads", recordId)).fields.Description).toBe("VIP-Kaya Ltd");
+
+    const runs = await functionsService.runs(ctx, { functionId: fn.id });
+    expect(runs.map((r) => [r.source, r.status]).sort()).toEqual([
+      ["kiosk", "done"],
+      ["kiosk", "queued"],
+    ]);
+
+    // Copying the kiosk preserves the function action.
+    const copied = await setup.copy(ctx, kioskId, "Copy");
+    expect(copied.draft).toEqual(definition);
+  });
+
+  it("reports a disabled function before publishing and takes the failure path on disabled or timed-out runs", async () => {
+    const fn = await makeFn("slow_fn");
+    const def = kiosk(
+      screen("s1", "a1"),
+      act("a1", { kind: "function", functionId: fn.id, arguments: [], wait: true }, "s2", {
+        next: "fail",
+      }),
+      screen("s2", null),
+      screen("fail", null),
+    );
+    const { run } = await open(def);
+
+    // Disabled at validation time refuses publishing.
+    disabledFunctionIds.add(fn.id);
+    const made = await setup.create(ctx, {
+      name: "Dis",
+      apiName: "Dis",
+      description: "",
+      module: null,
+    });
+    await expect(
+      setup.publish(ctx, made.id, made.revision, {
+        head: { name: "Dis", description: "" },
+        definition: def,
+      }),
+    ).rejects.toMatchObject({ fieldErrors: { "elements.a1": ["function_gone"] } });
+
+    // Disabled at runtime takes the failure path.
+    const onDisabled = await go(run);
+    expect(onDisabled).toMatchObject({
+      status: "waiting",
+      page: { title: "Screen fail" },
+      log: [{ state: "failed", failure: { key: "kioskFunctionGone" } }],
+    });
+
+    // Timeout (10s limit) takes the failure path with kioskFunctionTimeout.
+    disabledFunctionIds.clear();
+    fakeRunCode = async (task) => {
+      expect(task.limits?.totalMs).toBe(10_000);
+      return { ok: false, reason: "time_limit", log: [], computeMs: 5_000 };
+    };
+    const { run: run2 } = await open(def);
+    const onTimeout = await go(run2);
+    expect(onTimeout).toMatchObject({
+      status: "waiting",
+      page: { title: "Screen fail" },
+      log: [{ state: "failed", failure: { key: "kioskFunctionTimeout" } }],
+    });
+  });
+});
+
+describe("convert actions", () => {
+  it("converts a lead with a deal, exposes created contact/account/deal to later elements, and guards double submit", async () => {
+    const { id: recordId } = await lead();
+    const { run } = await open(
+      kiosk(
+        screen("s1", "c1"),
+        act(
+          "c1",
+          {
+            kind: "convert",
+            target: "current",
+            owner: ref("user.id"),
+            deal: {
+              module: "Deals",
+              fields: {
+                Deal_Name: fixed("Deal for ${current.Company}"),
+                Closing_Date: { kind: "days", days: 10 },
+                Stage: fixed("Qualification"),
+              },
+            },
+          },
+          "u1",
+        ),
+        act(
+          "u1",
+          {
+            kind: "update",
+            target: "created.c1_contact",
+            fields: [{ field: "Description", value: fixed("From kiosk") }],
+          },
+          "o1",
+        ),
+        act("o1", { kind: "open_record", target: "created.c1_deal" }),
+      ),
+      { module: "Leads", recordId },
+    );
+
+    await Promise.all([go(run), go(run)]);
+    const end = await runner.view(ctx, run.id);
+    expect(end.status).toBe("finished");
+    expect(end.links).toEqual([expect.objectContaining({ kind: "record", module: "Deals" })]);
+    const convertedLead = await system(ctx).get("Leads", recordId);
+    expect(convertedLead.fields.Converted__s).toBe(true);
+    const contacts = await system(ctx).readAll("Contacts", {
+      fields: ["Last_Name", "Description"],
+    });
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]?.fields.Description).toBe("From kiosk");
+    const deals = await system(ctx).readAll("Deals", { fields: ["Deal_Name", "Stage"] });
+    expect(deals).toHaveLength(1);
+    expect(deals[0]?.fields).toMatchObject({
+      Deal_Name: "Deal for Kaya Ltd",
+      Stage: "Qualification",
+    });
+  });
+
+  it("handles already converted leads, missing convert right, and ambiguous duplicates", async () => {
+    // 1. Ambiguous duplicate accounts -> takes failure path with clear message.
+    await system(ctx).create("Accounts", { Account_Name: "Dup Co", Owner: ctx.userId });
+    await system(ctx).create("Accounts", { Account_Name: "Dup Co", Owner: ctx.userId });
+    const dupLead = await lead(ctx.userId, { Company: "Dup Co" });
+    const { run: dupRun } = await open(
+      kiosk(
+        screen("s1", "c1"),
+        act("c1", { kind: "convert", target: "current", owner: null, deal: null }, null, {
+          next: "fail",
+        }),
+        screen("fail", null),
+      ),
+      { module: "Leads", recordId: dupLead.id },
+    );
+    expect(await go(dupRun)).toMatchObject({
+      status: "waiting",
+      page: { title: "Screen fail" },
+      log: [{ state: "failed", failure: { key: "kioskConvertChoice" } }],
+    });
+
+    // 2. Already converted lead: without failure path it skips with a message; with one it takes it.
+    const doneLead = await lead(ctx.userId, { Company: "Unique Co" });
+    await system(ctx).convertLead(doneLead.id, { contact: { create: {} } });
+    const { run: skipRun } = await open(
+      kiosk(
+        screen("s1", "c1"),
+        act("c1", { kind: "convert", target: "current", owner: null, deal: null }, "s2"),
+        screen("s2", null),
+      ),
+      { module: "Leads", recordId: doneLead.id },
+    );
+    expect(await go(skipRun)).toMatchObject({
+      status: "waiting",
+      page: { title: "Screen s2" },
+      log: [{ state: "skipped", failure: { key: "kioskLeadConverted" } }],
+    });
+
+    // 3. No right to convert: strip convert tool from Standard profile.
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE access_profiles
+        SET permissions = jsonb_set(permissions, '{tools,convert}', '[]'::jsonb)
+        WHERE organization_id = ${ctx.orgId} AND id = ${standard}`),
+    );
+    await withOrg(ctx, (tx) =>
+      tx.execute(
+        sql`UPDATE access_versions SET version = version + 1 WHERE organization_id = ${ctx.orgId}`,
+      ),
+    );
+    const ownLead = await lead(member.userId, { Company: "Member Co" });
+    const { run: noRightSkip } = await open(
+      kiosk(
+        screen("s1", "c1"),
+        act("c1", { kind: "convert", target: "current", owner: null, deal: null }, "s2"),
+        screen("s2", null),
+      ),
+      { module: "Leads", recordId: ownLead.id, as: member },
+    );
+    expect(await go(noRightSkip, {}, {}, member)).toMatchObject({
+      status: "waiting",
+      page: { title: "Screen s2" },
+      log: [{ state: "skipped", failure: { key: "kioskNoConvertRight" } }],
+    });
+    const { run: noRightFail } = await open(
+      kiosk(
+        screen("s1", "c1"),
+        act("c1", { kind: "convert", target: "current", owner: null, deal: null }, null, {
+          next: "fail",
+        }),
+        screen("fail", null),
+      ),
+      { module: "Leads", recordId: ownLead.id, as: member },
+    );
+    expect(await go(noRightFail, {}, {}, member)).toMatchObject({
+      status: "waiting",
+      page: { title: "Screen fail" },
+      log: [{ state: "failed", failure: { key: "kioskNoConvertRight" } }],
+    });
+  });
 });

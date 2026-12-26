@@ -12,7 +12,7 @@ import { KioskList, type ListedKiosk } from "./kiosk-list";
 import { RecordKiosks } from "./offered-kiosks";
 import * as api from "./run-api";
 
-const { router, actions } = vi.hoisted(() => ({
+const { router, actions, uploadFile } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
   actions: {
     loadKioskFields: vi.fn(),
@@ -26,9 +26,11 @@ const { router, actions } = vi.hoisted(() => ({
     placeKiosk: vi.fn(),
     removeKioskPlace: vi.fn(),
   },
+  uploadFile: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./actions", () => actions);
+vi.mock("@/lib/api/client/upload", () => ({ uploadFile }));
 vi.mock("./run-api", () => ({
   startKiosk: vi.fn(),
   fetchKioskRun: vi.fn(),
@@ -41,7 +43,10 @@ vi.mock("@/lib/api/client/hooks", async (original) => ({
   useUsers: () => ({ data: [] }),
   useUserNames: () => ({}),
 }));
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  actions.loadKioskFields.mockResolvedValue({ ok: true, value: [] });
+});
 afterEach(cleanup);
 
 const wrap = (ui: React.ReactElement) =>
@@ -152,15 +157,45 @@ describe("list", () => {
 });
 
 describe("builder", () => {
-  const show = (more: Partial<Kiosk> = {}) =>
+  const dealFields = [
+    field("Deal_Name", { required: true }),
+    field("Closing_Date", { dataType: "date", required: true }),
+    field("Stage", {
+      dataType: "picklist",
+      required: true,
+      picklist: [{ displayValue: "Qualification", storedValue: "Qualification" }],
+    }),
+  ];
+  const sampleFunctions = [
+    {
+      id: "fn-1",
+      name: "Score lead",
+      arguments: [
+        { name: "prefix", type: "string" as const, value: "A" },
+        { name: "lead", type: "record" as const, value: null },
+      ],
+    },
+  ];
+  const show = (
+    more: Partial<Kiosk> = {},
+    functions: typeof sampleFunctions | null = sampleFunctions,
+  ) =>
     wrap(
       <KioskEditor
         orgSlug="acme"
         kiosk={kiosk({ module: "Leads", ...more })}
         places={[]}
-        fields={{ Leads: [field("Last_Name", { required: true }), field("City")] }}
+        fields={{
+          Leads: [
+            field("Last_Name", { required: true }),
+            field("City"),
+            field("Brochure", { dataType: "fileupload", upload: { maxFiles: 2 } }),
+          ],
+          Deals: dealFields,
+        }}
         users={[{ id: "u1", name: "Ada" }]}
         profiles={[{ id: "s", name: "Standard" }]}
+        functions={functions}
       />,
     );
   const panel = () => within(screen.getByRole("complementary"));
@@ -178,10 +213,11 @@ describe("builder", () => {
     await userEvent.type(panel().getByLabelText("Label"), "Where");
     await userEvent.click(screen.getByRole("button", { name: "Add action" }));
     const what = panel().getByLabelText("What to do");
-    for (const later of ["Email notification", "Function", "Convert"])
-      expect(
-        within(what).getByRole("option", { name: new RegExp(`^${later} \\(not available yet`) }),
-      ).toHaveProperty("disabled", true);
+    expect(
+      within(what).getByRole("option", { name: /^Email notification \(not available yet/ }),
+    ).toHaveProperty("disabled", true);
+    for (const active of ["Function", "Convert"])
+      expect(within(what).getByRole("option", { name: active })).toHaveProperty("disabled", false);
     await userEvent.selectOptions(what, "update");
     await userEvent.selectOptions(panel().getByLabelText("+ Add field"), "City");
     await userEvent.selectOptions(panel().getByLabelText("City: comes from"), "ref");
@@ -198,6 +234,77 @@ describe("builder", () => {
     });
     expect(
       await screen.findByText("Action 1, City: uses a value the kiosk does not have"),
+    ).toBeTruthy();
+  });
+
+  it("configures a file input, a waiting function action, and a lead convert action", async () => {
+    actions.publishKiosk.mockResolvedValue({ ok: true, value: kiosk({ enabled: true }) });
+    show();
+    // 1. File input bound to a module field.
+    await userEvent.click(screen.getByRole("button", { name: "Add screen" }));
+    await userEvent.selectOptions(panel().getByLabelText("+ Add to the screen"), "input");
+    await userEvent.selectOptions(panel().getByLabelText("Type"), "file");
+    expect(panel().getByText("API name: input1")).toBeTruthy();
+    await userEvent.click(panel().getByLabelText("Take from a module field"));
+    await userEvent.selectOptions(panel().getByLabelText("Module field"), "Brochure");
+    expect(panel().getByText("At most 2 files.")).toBeTruthy();
+
+    // 2. Function action with Wait for completion (off by default) and mapped arguments.
+    await userEvent.click(screen.getByRole("button", { name: "Add action" }));
+    await userEvent.selectOptions(panel().getByLabelText("What to do"), "function");
+    await userEvent.selectOptions(panel().getByLabelText("Function"), "fn-1");
+    await userEvent.selectOptions(panel().getByLabelText(/^Value of prefix/), "value");
+    await userEvent.type(panel().getByLabelText("Value of prefix: A fixed value"), "VIP");
+    await userEvent.selectOptions(panel().getByLabelText(/^Value of lead/), "record");
+    const waitBox = panel().getByLabelText(/Wait for completion/);
+    expect(waitBox).toHaveProperty("checked", false);
+    await userEvent.click(waitBox);
+
+    // 3. Convert action with deal creation.
+    await userEvent.click(screen.getByRole("button", { name: "Add action" }));
+    await userEvent.selectOptions(panel().getByLabelText("What to do"), "convert");
+    await userEvent.click(panel().getByLabelText("Create a deal"));
+    await userEvent.type(panel().getByLabelText("Deal Name *"), "New deal");
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+    const [, , , payload] = actions.publishKiosk.mock.calls[0] ?? [];
+    expect(payload.definition.elements).toMatchObject([
+      {
+        kind: "screen",
+        items: [{ kind: "input", type: "file", bind: { module: "Leads", field: "Brochure" } }],
+      },
+      {
+        kind: "action",
+        action: {
+          kind: "function",
+          functionId: "fn-1",
+          wait: true,
+          arguments: expect.arrayContaining([
+            { name: "prefix", from: { kind: "value", value: "VIP" } },
+            { name: "lead", from: { kind: "record", target: "current" } },
+          ]),
+        },
+      },
+      {
+        kind: "action",
+        action: {
+          kind: "convert",
+          target: "current",
+          deal: {
+            module: "Deals",
+            fields: { Deal_Name: { kind: "fixed", value: "New deal" } },
+          },
+        },
+      },
+    ]);
+  });
+
+  it("shows an administrator-only notice when a non-administrator opens a function action", async () => {
+    show({}, null);
+    await userEvent.click(screen.getByRole("button", { name: "Add action" }));
+    await userEvent.selectOptions(panel().getByLabelText("What to do"), "function");
+    expect(
+      panel().getByText("Only administrators can choose what function a kiosk runs."),
     ).toBeTruthy();
   });
 
@@ -325,5 +432,75 @@ describe("run", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.leaveKiosk).toHaveBeenCalledWith("acme", "r1");
+  });
+
+  it("uploads a file through the kiosk run endpoint and displays skipped action messages", async () => {
+    const stored = {
+      id: "file-00000000-0000-4000-8000-000000000001",
+      name: "doc.pdf",
+      size: 12,
+      type: "application/pdf",
+    };
+    uploadFile.mockResolvedValue({ data: [stored] });
+    vi.mocked(api.startKiosk).mockResolvedValue({
+      run: view({
+        page: {
+          kind: "screen",
+          title: "Attach",
+          items: [
+            {
+              kind: "input",
+              id: "f1",
+              field: field("f1", {
+                label: "Contract",
+                dataType: "fileupload",
+                required: true,
+                upload: { maxFiles: 5 },
+              }),
+              value: null,
+            },
+          ],
+          buttons: [{ id: "button1", label: "Continue", style: "primary" }],
+        },
+      }),
+    });
+    vi.mocked(api.answerKiosk).mockResolvedValue(
+      view({
+        status: "finished",
+        page: null,
+        log: [
+          {
+            element: "Convert lead",
+            action: "convert",
+            state: "skipped",
+            failure: { code: "conflict", message: "This lead is already converted." },
+          },
+        ],
+      }),
+    );
+    const dialog = await show();
+    const picker = dialog
+      .getByRole("group", { name: "Contract" })
+      .querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(picker, new File(["hello"], "doc.pdf", { type: "application/pdf" }));
+    await waitFor(() =>
+      expect(uploadFile).toHaveBeenCalledWith(
+        "",
+        "/crm/v2.2/kiosk_runs/r1/files?input=f1",
+        expect.any(File),
+        expect.anything(),
+      ),
+    );
+    expect(await dialog.findByText("doc.pdf")).toBeTruthy();
+    await userEvent.click(dialog.getByRole("button", { name: "Continue" }));
+    expect(api.answerKiosk).toHaveBeenCalledWith("acme", "r1", {
+      step: 1,
+      button: "button1",
+      values: { f1: [stored] },
+      chosen: {},
+    });
+    expect(
+      await dialog.findByText("Convert lead: skipped — This lead is already converted."),
+    ).toBeTruthy();
   });
 });

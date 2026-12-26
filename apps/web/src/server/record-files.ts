@@ -15,6 +15,7 @@ import {
   subformColumns,
 } from "@crm/core/records";
 import { filesOf } from "@crm/core/records/fixture";
+import { getKioskRunner } from "@/lib/kiosks";
 import { getRecordService } from "@/lib/records";
 import { fileResponse } from "@/server/mail/files";
 import { acceptUpload, readUpload } from "@/server/upload";
@@ -87,6 +88,34 @@ export async function readDraftFile(
     ({ id }) => id === fileId,
   );
   const [file] = named ? await uploadedRecordFiles(ctx, [fileId]) : [];
+  if (!file) throw new NotFoundError();
+  return download(ctx, file);
+}
+
+/** Uploads one file for an editable file input of the caller's active kiosk run. */
+export async function uploadForKioskRun(
+  ctx: OrgContext,
+  runId: string,
+  inputId: string | undefined,
+  request: Request,
+): Promise<RecordFile> {
+  if (!inputId) throw new ValidationError({ input: ["Name a file input on the current screen."] });
+  const { image } = await getKioskRunner().fileInputTarget(ctx, runId, inputId);
+  const { size, ...upload } = readUpload(request);
+  return acceptUpload(MAX_FIELD_FILE_BYTES, () =>
+    uploadRecordFile(ctx, blobs(), { ...upload, expectedBytes: size }, image, {
+      kioskRunId: runId,
+    }),
+  );
+}
+
+/** Reads a file that belongs to the caller's own kiosk run. */
+export async function readKioskRunFile(
+  ctx: OrgContext,
+  runId: string,
+  fileId: string,
+): Promise<Response> {
+  const file = await getKioskRunner().findRunFile(ctx, runId, fileId);
   if (!file) throw new NotFoundError();
   return download(ctx, file);
 }

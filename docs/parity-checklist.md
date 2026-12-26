@@ -1938,6 +1938,12 @@ Behaviour that was neither seen nor documented is marked "guess".
 | P2-WZ-08 | Saving goes through the record service like the standard form; the server recomputes the rules and accepts only what the way to the button asks; one save per form | Done | `server/wizards.int.test.ts` |
 | P2-WZ-09 | Access per profile, default per profile for new records, copy (starts switched off), switch off, delete | Done; the defaults are a tab of the list (guess) | `wizard-list.test.tsx`, `server/wizards.int.test.ts` |
 
+## Phase 2 — Kiosk Studio
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-KS-01 | Settings › Kiosk Studio: screens, decisions, loops, actions, places (home, record button, blueprint), test run, draft/publish, copy | Done. File inputs (up to 5 or bound module field limit, run-scoped ownership, equal-type write, `is_empty`/`is_not_empty` criteria), Function actions (standalone/button, argument mapping, optional "Wait for completion" with 10s limit and return value, where-used), and Lead Convert actions (optional deal and owner, duplicate rules, created contact/account/deal sources) are active. E-mail notification remains unavailable | `packages/core/src/kiosks/kiosks.test.ts`, `kiosks.int.test.ts`, `modules/kiosks/kiosks.test.tsx`, `e2e/custom-buttons.spec.ts` |
+
 ## Phase 2 — Translations
 
 Observed: the settings page with its two tabs and its empty history. The rest follows the public

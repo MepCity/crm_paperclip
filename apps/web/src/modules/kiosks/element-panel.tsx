@@ -11,6 +11,7 @@ import {
   outletsOf,
   withOutlet,
 } from "@crm/core/kiosks/model";
+import { isFileField } from "@crm/core/records";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -175,27 +176,85 @@ function ItemEditor({
       </>
     );
   const chosen = item.type === "picklist" || item.type === "multiselectpicklist";
+  const isFile = item.type === "file";
+  const boundModule = item.bind?.module ?? "";
+  const boundFileFields = boundModule ? kit.fieldsOf(boundModule).filter(isFileField) : [];
+  const field = inputField(item, item.id, kit.fieldsOf);
   return (
     <>
       {label}
+      <p className="text-sm text-text-muted">{t("kiosks.inputApiName", { name: item.id })}</p>
       <Labeled label={t("kiosks.type")}>
         <select
           className={controlClass}
           value={item.type}
-          onChange={(event) =>
-            onChange({ ...item, type: event.target.value as KioskInputType, value: null })
-          }
+          onChange={(event) => {
+            const type = event.target.value as KioskInputType;
+            onChange({
+              ...item,
+              type,
+              value: null,
+              bind: type === "file" ? (item.bind ?? null) : null,
+            });
+          }}
         >
           {INPUT_TYPES.map((type) => (
             <option key={type} value={type}>
               {t(`kiosks.types.${type}`)}
             </option>
           ))}
-          <option disabled value="file">
-            {t("kiosks.types.file")}
-          </option>
         </select>
       </Labeled>
+      {isFile && (
+        <>
+          <Tick
+            label={t("kiosks.bindFileField")}
+            value={Boolean(item.bind)}
+            onChange={(bound) => {
+              const firstModule = kit.module ?? kit.modules[0]?.id ?? "Leads";
+              if (bound) kit.load(firstModule);
+              onChange({
+                ...item,
+                bind: bound ? { module: firstModule, field: "" } : null,
+                value: null,
+              });
+            }}
+          />
+          {item.bind && (
+            <>
+              <Choice
+                label={t("kiosks.module")}
+                value={boundModule}
+                options={kit.modules}
+                onChange={(module) => {
+                  kit.load(module);
+                  onChange({ ...item, bind: { module, field: "" }, value: null });
+                }}
+              />
+              <Choice
+                label={t("kiosks.boundField")}
+                value={
+                  boundFileFields.some((f) => f.apiName === item.bind?.field) ? item.bind.field : ""
+                }
+                options={[
+                  { id: "", label: t("criteria.selectField") },
+                  ...boundFileFields.map((f) => ({ id: f.apiName, label: f.label })),
+                ]}
+                onChange={(fieldName) =>
+                  onChange({
+                    ...item,
+                    bind: { module: item.bind?.module ?? "Leads", field: fieldName },
+                    value: null,
+                  })
+                }
+              />
+            </>
+          )}
+          <p className="text-sm text-text-muted">
+            {t("kiosks.fileLimitHint", { max: field.upload?.maxFiles ?? 5 })}
+          </p>
+        </>
+      )}
       {chosen && (
         <OptionsInput
           key={item.id}
@@ -225,14 +284,21 @@ function ItemEditor({
         label={t("kiosks.hasValue")}
         value={item.value !== null}
         onChange={(has) =>
-          onChange({ ...item, value: has ? { kind: "fixed", value: null } : null })
+          onChange({
+            ...item,
+            value: has
+              ? isFile
+                ? { kind: "ref", ref: "" }
+                : { kind: "fixed", value: null }
+              : null,
+          })
         }
       />
       {item.value && (
         <ValueEditor
           label={t("kiosks.firstValue")}
           module=""
-          field={{ ...inputField(item), readOnly: false }}
+          field={{ ...field, readOnly: false }}
           value={item.value}
           kit={kit}
           onChange={(value) => onChange({ ...item, value })}
@@ -248,6 +314,8 @@ export function SourceChoice({
   kit,
   one = false,
   optional = false,
+  module,
+  label,
   onChange,
 }: {
   value: string;
@@ -255,18 +323,23 @@ export function SourceChoice({
   /** Leaves out what stands for several records. */
   one?: boolean;
   optional?: boolean;
+  /** Restricts to sources of this module. */
+  module?: string;
+  label?: string;
   onChange: (ref: string) => void;
 }) {
   const t = useUiTranslations();
-  const options = kit.sources.filter(({ many }) => !one || !many);
+  const options = kit.sources.filter(
+    ({ many, module: sourceModule }) => (!one || !many) && (!module || sourceModule === module),
+  );
   return (
     <>
       <Choice
-        label={t(one ? "kiosks.ofRecord" : "kiosks.ofRecords")}
+        label={label ?? t(one ? "kiosks.ofRecord" : "kiosks.ofRecords")}
         value={options.some(({ ref }) => ref === value) ? value : ""}
         options={[
           { id: "", label: t(optional ? "kiosks.noRecord" : "kiosks.chooseRecord") },
-          ...options.map(({ ref, label }) => ({ id: ref, label })),
+          ...options.map(({ ref, label: optionLabel }) => ({ id: ref, label: optionLabel })),
         ]}
         onChange={onChange}
       />
@@ -400,7 +473,7 @@ function ScreenEditor({
           ))}
         </select>
         <p className="text-sm text-text-muted">
-          {t("kiosks.inputLimit", { max: KIOSK_LIMITS.inputs })} {t("kiosks.fileNote")}
+          {t("kiosks.inputLimit", { max: KIOSK_LIMITS.inputs })}
         </p>
       </section>
       <section aria-label={t("kiosks.buttons")} className="space-y-3">

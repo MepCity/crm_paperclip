@@ -4,6 +4,7 @@ import { ValidationError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, ModuleApiName } from "@crm/core/records";
 import { useId, useRef, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RecordFilesProvider } from "@/components/records/files/record-files-context";
 import { FieldInput } from "@/components/records/form/field-input";
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
@@ -265,6 +266,7 @@ function End({ run, onAgain }: { run: KioskRunView; onAgain: () => void }) {
               // biome-ignore lint/suspicious/noArrayIndexKey: the log is finished
               <li key={index}>
                 {entry.element}: {t(`kiosks.run.state.${entry.state}`)}
+                {entry.failure && entry.state === "skipped" ? ` — ${entry.failure.message}` : ""}
               </li>
             ))}
           </ul>
@@ -410,25 +412,27 @@ function Page({
           {t("kiosks.run.noRecord")}
         </p>
       ) : (
-        <dl key={part.id} className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-text">
-          {part.fields.map(({ field, value }) => {
-            const shown = display.adaptField(part.module, field);
-            return (
-              <div key={field.apiName} className="contents">
-                <dt className="text-text-muted">{shown.label}</dt>
-                <dd>
-                  <FieldValueView
-                    field={shown}
-                    value={value}
-                    ownerNames={ownerNames}
-                    format={format}
-                    orgSlug={orgSlug}
-                  />
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+        <RecordFilesProvider key={part.id} module={part.module} recordId={part.recordId}>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-text">
+            {part.fields.map(({ field, value }) => {
+              const shown = display.adaptField(part.module, field);
+              return (
+                <div key={field.apiName} className="contents">
+                  <dt className="text-text-muted">{shown.label}</dt>
+                  <dd>
+                    <FieldValueView
+                      field={shown}
+                      value={value}
+                      ownerNames={ownerNames}
+                      format={format}
+                      orgSlug={orgSlug}
+                    />
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </RecordFilesProvider>
       );
     return (
       <RecordsTable
@@ -474,7 +478,15 @@ function Page({
         )}
       </div>
       {problem && <Alert variant="danger">{problem}</Alert>}
-      {page.kind === "form" ? inputs.map(({ field }) => input(field)) : page.items.map(item)}
+      {page.kind === "form" ? (
+        <RecordFilesProvider module={page.module}>
+          {inputs.map(({ field }) => input(field))}
+        </RecordFilesProvider>
+      ) : (
+        <RecordFilesProvider module="" kioskRunId={run.id}>
+          {page.items.map(item)}
+        </RecordFilesProvider>
+      )}
       <div className="flex flex-row-reverse flex-wrap gap-3">
         {page.kind === "form" ? (
           <Button type="submit" isDisabled={sending}>

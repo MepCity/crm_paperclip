@@ -13,6 +13,8 @@ export interface RecordFilesPlace {
   recordId?: string;
   /** The reader's own wizard draft that the form was opened from. */
   draftId?: string;
+  /** The caller's active kiosk run when editing or viewing a kiosk file input. */
+  kioskRunId?: string;
   /** The subform whose rows are written, so an upload can name its column. */
   subform?: string;
 }
@@ -24,9 +26,13 @@ export function RecordFilesProvider({
   module,
   recordId,
   draftId,
+  kioskRunId,
   children,
 }: RecordFilesPlace & { children: ReactNode }) {
-  const place = useMemo(() => ({ module, recordId, draftId }), [module, recordId, draftId]);
+  const place = useMemo(
+    () => ({ module, recordId, draftId, kioskRunId }),
+    [module, recordId, draftId, kioskRunId],
+  );
   return <PlaceContext.Provider value={place}>{children}</PlaceContext.Provider>;
 }
 
@@ -52,7 +58,7 @@ export function useFileContent(file: RecordFile, enabled = true) {
   const place = useRecordFilesPlace();
   return useQuery({
     queryKey: contentKey(file.id),
-    enabled: enabled && Boolean(org && (place?.recordId || place?.draftId)),
+    enabled: enabled && Boolean(org && (place?.recordId || place?.draftId || place?.kioskRunId)),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
     queryFn: async (): Promise<Blob> => {
@@ -61,6 +67,12 @@ export function useFileContent(file: RecordFile, enabled = true) {
           credentials: "same-origin",
           headers: { [CRM_ORG_HEADER]: org ?? "" },
         });
+      if (place?.kioskRunId && !place.recordId) {
+        const response = await read(`kiosk_runs/${encodeURIComponent(place.kioskRunId)}`);
+        if (!response.ok)
+          throw decodeError(response.status, await response.json().catch(() => null));
+        return response.blob();
+      }
       const draft = place?.draftId && `wizards/drafts/${encodeURIComponent(place.draftId)}`;
       let response = await read(
         place?.recordId || !draft

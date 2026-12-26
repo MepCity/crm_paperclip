@@ -28,6 +28,7 @@ export async function uploadRecordFile(
   blobs: BlobStore,
   upload: Omit<BlobUpload, "maxBytes">,
   image: boolean,
+  options?: { kioskRunId?: string },
 ): Promise<RecordFile> {
   if (upload.fileName.length > 255)
     throw new ValidationError({ file: [errorText("fileNameLong", "The file name is too long.")] });
@@ -44,14 +45,15 @@ export async function uploadRecordFile(
       });
   }
   await sweep(ctx, blobs);
+  const kioskRunId = options?.kioskRunId ?? null;
   return storeContentBlob(
     ctx,
     blobs,
     { ...upload, maxBytes: MAX_FIELD_FILE_BYTES },
     async (tx, blob) => {
       const { rows } = await tx.execute(sql`
-        insert into record_files (organization_id, blob_id, name, created_by)
-        values (${ctx.orgId}, ${blob.id}, ${upload.fileName}, ${ctx.userId}) returning id`);
+        insert into record_files (organization_id, blob_id, name, created_by, kiosk_run_id)
+        values (${ctx.orgId}, ${blob.id}, ${upload.fileName}, ${ctx.userId}, ${kioskRunId}) returning id`);
       const { id } = rows[0] as { id: string };
       return {
         id: PREFIX + id,
@@ -61,6 +63,36 @@ export async function uploadRecordFile(
       };
     },
   );
+}
+
+/** The files among `ids` that the caller uploaded for a specific kiosk run. */
+export async function uploadedKioskFiles(
+  ctx: OrgContext,
+  runId: string,
+  ids: readonly string[],
+): Promise<RecordFile[]> {
+  const known = ids.flatMap((id) => rowId(id) ?? []);
+  if (!known.length) return [];
+  return withOrg(ctx, async (tx) => {
+    const { rows } = await tx.execute(sql`
+      update record_files f
+      set unused_since = case when f.unused_since is null then null else now() end
+      from content_blobs b
+      where b.organization_id = f.organization_id and b.id = f.blob_id
+        and f.organization_id = ${ctx.orgId} and f.created_by = ${ctx.userId}
+        and f.kiosk_run_id = ${runId}
+        and f.id in (${sql.join(
+          known.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})
+      returning f.id, f.name, b.byte_size, b.media_type`);
+    return rows.map((row) => ({
+      id: PREFIX + String(row.id),
+      name: String(row.name),
+      size: Number(row.byte_size),
+      type: String(row.media_type),
+    }));
+  });
 }
 
 /** The files among `ids` that the caller uploaded, kept for the write that is about to name them. */
@@ -149,6 +181,10 @@ async function dropUnused(tx: Transaction, orgId: string, hours: number): Promis
       where e.organization_id = ${orgId} and e.kind in ('record', 'deleted_record')
       union all
       select d.form_values::text from wizard_drafts d where d.organization_id = ${orgId}
+      union all
+      select r.state::text from kiosk_runs r
+      where r.organization_id = ${orgId} and r.status in ('waiting', 'running')
+        and r.updated_at > now() - interval '1 day'
     ), used as materialized (
       select distinct (regexp_matches(data, '"file-([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"',
         'g'))[1]::uuid as id

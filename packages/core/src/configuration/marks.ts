@@ -89,6 +89,23 @@ function walk(value: Json, swap: Swap): Json {
   // A parameter of its own, such as those of a web tab.
   if (typeof name === "string" && typeof held === "string" && held && isSecretName(name))
     return { ...value, value: /^(\$|%24)/.test(held) ? held : swap(held) };
+  // A fixed argument of a function action whose name indicates a secret.
+  if (
+    typeof name === "string" &&
+    isSecretName(name) &&
+    value.from !== undefined &&
+    isObject(value.from) &&
+    value.from.kind === "value" &&
+    typeof value.from.value === "string" &&
+    value.from.value
+  )
+    return {
+      ...value,
+      from: {
+        ...value.from,
+        value: /^(\$|%24)/.test(value.from.value) ? value.from.value : swap(value.from.value),
+      },
+    };
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,

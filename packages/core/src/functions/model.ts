@@ -4,6 +4,9 @@ import { endSchema, repeatSchema } from "./recurrence";
 
 export const FUNCTION_CATEGORIES = ["standalone", "automation", "schedule", "button"] as const;
 export type FunctionCategory = (typeof FUNCTION_CATEGORIES)[number];
+/** Categories of functions a kiosk action may run. */
+export const kioskFunction = (category: unknown): boolean =>
+  category === "standalone" || category === "button";
 export const ARGUMENT_TYPES = ["string", "number", "boolean", "map", "list", "record"] as const;
 export type ArgumentType = (typeof ARGUMENT_TYPES)[number];
 export const MAX_ARGUMENTS = 20;
@@ -71,7 +74,14 @@ export const functionCodeSchema = z.object({
 export type FunctionInput = z.infer<typeof functionInputSchema>;
 export type FunctionCode = z.infer<typeof functionCodeSchema>;
 
-export const RUN_SOURCES = ["test", "schedule", "automation", "button", "circuit"] as const;
+export const RUN_SOURCES = [
+  "test",
+  "schedule",
+  "automation",
+  "button",
+  "circuit",
+  "kiosk",
+] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 export type FunctionRunStatus = "queued" | "running" | "done" | "failed";
 /** Why a run ended before its function did; the interface has a sentence for each. */
@@ -123,7 +133,7 @@ export interface FunctionRun extends FunctionRunSummary {
   writes: number;
 }
 export interface FunctionUse {
-  kind: "schedule" | "workflow" | "action" | "circuit" | "button";
+  kind: "schedule" | "workflow" | "action" | "circuit" | "button" | "kiosk";
   id: string;
   name: string;
   /** The module a button belongs to. */

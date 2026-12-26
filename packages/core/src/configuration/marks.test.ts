@@ -28,6 +28,11 @@ describe("marks in place of secrets", () => {
     expect(marked({ url: "https://a.example/?%74oken=abc&x%=1" }, SALT).url).not.toContain("abc");
     expect(marked({ name: "access_token", value: "abc" }, SALT).value).toMatch(/^hidden-value-/);
     expect(marked({ name: "Monkey", value: "abc" }, SALT).value).toBe("abc");
+    const fnArg = marked(
+      { name: "api_key", from: { kind: "value", value: "secret-val" } },
+      SALT,
+    ) as { from: { value: string } };
+    expect(fnArg.from.value).toMatch(/^hidden-value-/);
   });
 
   it("replaces the key of a function's address, and those in the links of an e-mail", () => {

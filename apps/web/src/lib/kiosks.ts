@@ -1,9 +1,11 @@
 import { listMembers, storedNames } from "@crm/core";
+import { uploadedKioskFiles } from "@crm/core/attachments";
 import { sendWebhook } from "@crm/core/automation";
 import { blueprintKioskUses } from "@crm/core/blueprints";
-import { KioskRunner, KioskSetup } from "@crm/core/kiosks";
+import { KioskRunner, KioskSetup, loadKioskFunctions } from "@crm/core/kiosks";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { getBlueprintRunner } from "./blueprints";
+import { getFunctions } from "./functions";
 import { getRecordService, getTagService } from "./records";
 
 const assertManager = (ctx: Parameters<typeof requireActionPermission>[0]) =>
@@ -35,6 +37,12 @@ export const getKioskRunner = (): KioskRunner =>
         ]),
       ),
     webhook: sendWebhook,
+    kioskFiles: uploadedKioskFiles,
+    functions: {
+      get: async (ctx, id) => (await loadKioskFunctions(ctx)).get(id) ?? null,
+      list: loadKioskFunctions,
+      run: (ctx, call) => getFunctions().runForKiosk(ctx, call),
+    },
     askedByBlueprint: (ctx, record, kioskId) =>
       getBlueprintRunner().asksForKiosk(ctx, record, kioskId),
   }));

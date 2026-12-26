@@ -156,8 +156,8 @@ reason. Its own scripting language is not imitated.
 
 - A schedule cannot give values to arguments; their default values are used.
 - Functions are not offered after blueprint transitions or on wizard buttons; a workflow rule, a saved
-  action it uses or a circuit ([ADR 0038](0038-saved-actions-connected-workflows-circuits.md)) can
-  start one.
+  action it uses, a circuit ([ADR 0038](0038-saved-actions-connected-workflows-circuits.md)), a
+  custom button or a kiosk (`packages/core/src/kiosks/README.md`) can start one.
 - Nobody is notified when a schedule switches itself off; the list and the failures show it.
 - The engine is a dependency to keep current: a bug in it stays in its memory, but may give wrong
   results.
