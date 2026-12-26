@@ -2349,6 +2349,7 @@ export function createFixtureRecordService(
     record: RecordData;
     previous: RecordData | undefined;
     merged?: readonly string[];
+    conversion?: RecordWriteEvent["conversion"];
   };
   /** The state before an observed commit and the module map that commit produced. */
   type ObservedCommit = {
@@ -2482,8 +2483,11 @@ export function createFixtureRecordService(
     record,
     previous,
     merged,
+    conversion,
   }: ObservedWrite): RecordWriteEvent => ({
     eventId: randomUUID(),
+    occurredAt: clock().toISOString(),
+    ...(conversion ? { conversion } : {}),
     module,
     kind,
     record: copy(withScores(module, record)),
@@ -4744,6 +4748,10 @@ export function createFixtureRecordService(
           kind: "edit",
           record: convertedLead,
           previous: copy(lead),
+          conversion: targets.flatMap(([module, , , resultKey]) => {
+            const id = ids[resultKey];
+            return id ? [{ module, id }] : [];
+          }),
         });
         return {
           accountId: ids.accountId ?? null,
@@ -5739,7 +5747,7 @@ export function createFixtureRecordService(
     },
     async getModuleProjection(module) {
       assertWebformCanRead();
-      bundleFor(module);
+      const { displayNameField } = bundleFor(module);
       const stored = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
       const taxes = state.taxes.get("list");
       const acc = await accessFor();
@@ -5747,6 +5755,7 @@ export function createFixtureRecordService(
       const lists = linkedLists.of(module, acc);
       const projection = {
         ...stored,
+        displayNameField,
         ...(taxes ? { fields: offerTaxes(stored.fields, taxes) } : {}),
         ...(lists.length ? { linkedLists: lists } : {}),
       };

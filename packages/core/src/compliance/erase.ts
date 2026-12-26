@@ -7,6 +7,7 @@ import { deleteRecordFiles } from "../attachments/record-files";
 import { forgetMerges } from "../document-merges/forget";
 import { ConflictError, errorText } from "../errors";
 import { forgetInMail } from "../mail/postgres-repository";
+import { unlinkPathFinderRecords } from "../path-finder/tracking";
 import { activitiesOf, eraseFromState, type RecordRef } from "../records/fixture/erase";
 import { bundleOf } from "../records/fixture/made/store";
 import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
@@ -218,6 +219,7 @@ async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[]
       WHERE organization_id = ${orgId} AND deleted_at IS NULL
         AND strpos(lower(body), ${email}) > 0`);
   await forgetInSeries(tx, orgId, refs, email);
+  await unlinkPathFinderRecords(tx, orgId, refs, email);
   const words = JSON.stringify([...refs.map(({ id }) => `"${id}"`), ...(email ? [email] : [])]);
   const names = (text: SQL) => sql`EXISTS (SELECT 1
     FROM jsonb_array_elements_text(${words}::jsonb) AS w(word) WHERE strpos(lower(${text}), w.word) > 0)`;

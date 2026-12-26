@@ -5,6 +5,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 
 /** Pages that hold items but are no entries of their own in the settings menu. */
 const OUTSIDE_SETUP: Readonly<Record<string, MessageKey>> = {
+  "path-finder": "modules.journeys.list.pathFinderTab",
   reports: "shell.reports",
   dashboards: "shell.analytics",
   abm: "shell.abm",

@@ -26,6 +26,7 @@ import {
   mailSendJobDefinition,
   mailSyncJobDefinition,
 } from "@crm/core/mail";
+import { pathFinderJobDefinition, pathFinderJobHandler } from "@crm/core/path-finder";
 import type { RecordService } from "@crm/core/records";
 import { schemaGate } from "@crm/core/schema-gate";
 import { HandlerRegistry, Worker } from "./worker";
@@ -180,6 +181,7 @@ export function createEphemeralRuntime(options?: {
     ...mailDefinitions,
     ...cadenceJobDefinitions,
     ...journeyJobDefinitions,
+    pathFinderJobDefinition,
   ]);
   const queue = new InMemoryJobQueue(catalog);
   const repository = createInMemoryMailRepository();
@@ -245,7 +247,12 @@ export function createEphemeralRuntime(options?: {
     createJourneySweepHandler({ ...journeyDeps, recordService, jobQueue: queue }),
   ];
 
-  const handlers = new HandlerRegistry([...mailHandlers, ...cadenceHandlers, ...journeyHandlers]);
+  const handlers = new HandlerRegistry([
+    ...mailHandlers,
+    ...cadenceHandlers,
+    ...journeyHandlers,
+    pathFinderJobHandler,
+  ]);
   return { catalog, queue, repository, handlers };
 }
 

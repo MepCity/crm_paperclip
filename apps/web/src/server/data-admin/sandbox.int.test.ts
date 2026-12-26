@@ -295,7 +295,7 @@ it("has what every organization starts with only once, as production does", asyn
   expect(await ready(ctx.orgId)).toHaveLength(2);
   expect(await ready(inside.orgId)).toEqual(await ready(ctx.orgId));
   expect((await sandboxChanges(ctx, sandbox.id)).changes).toEqual([]);
-  // PathFinder stays in production, also when older organizations are given theirs.
+  // The sandbox has its own copy, and giving older organizations theirs adds none to it.
   const file = "../../../../../packages/db/migrations/0347_path_finder_for_all.sql";
   const owner = createDb(process.env.DATABASE_URL ?? "");
   await owner.$client
@@ -303,7 +303,7 @@ it("has what every organization starts with only once, as production does", asyn
     .finally(() => closeDb(owner));
   const finders = "SELECT id FROM path_finders WHERE organization_id = $1";
   expect(await rows(ctx.orgId, finders, [ctx.orgId])).toHaveLength(1);
-  expect(await rows(inside.orgId, finders, [inside.orgId])).toEqual([]);
+  expect(await rows(inside.orgId, finders, [inside.orgId])).toHaveLength(1);
 });
 
 it("deploys chosen changes with what they need, and puts secrets back", async () => {

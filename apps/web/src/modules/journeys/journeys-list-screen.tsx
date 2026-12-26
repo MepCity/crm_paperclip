@@ -18,9 +18,10 @@ import type { JourneyModule, JourneySummary } from "./types";
 
 interface JourneysListScreenProps {
   orgSlug: string;
+  showPathFinder?: boolean;
 }
 
-export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
+export function JourneysListScreen({ orgSlug, showPathFinder = true }: JourneysListScreenProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const router = useRouter();
@@ -91,7 +92,11 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
   return (
     <div className="flex flex-col w-full">
       <div className="px-6 pt-3">
-        <CommandCenterTabs orgSlug={orgSlug} current="journey-builder" />
+        <CommandCenterTabs
+          orgSlug={orgSlug}
+          current="journey-builder"
+          showPathFinder={showPathFinder}
+        />
       </div>
 
       <div className="flex flex-col gap-5 p-6 max-w-7xl mx-auto w-full">

@@ -49,6 +49,13 @@
     "invalid": "This value is not valid."
   },
   "messages": {
+    "finderStagesUnique": "Stage names must be unique.",
+    "finderEndRequired": "Choose an end state.",
+    "finderDistinctPoints": "Choose distinct touchpoints.",
+    "finderInvalidPoint": "Choose a valid layout and visible fields of the module.",
+    "finderNameInUse": "A PathFinder already has this name.",
+    "finderChanged": "The PathFinder changed. Open it again.",
+    "finderInactive": "PathFinder is inactive.",
     "duplicateImportParent": "{file}: rows {first} and {row} have the same parent ID.",
     "chooseImportParent": "Choose the parent columns.",
     "concurrentRowsRequired": "Send a list of rows.",

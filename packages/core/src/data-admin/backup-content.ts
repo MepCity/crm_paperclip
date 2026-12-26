@@ -5,6 +5,7 @@ import { PassThrough } from "node:stream";
 import { BlobNotFoundError, type BlobStore } from "../attachments/blob-store";
 import { openRecordFile } from "../attachments/record-files";
 import { NotFoundError } from "../errors";
+import { exportPathFinders } from "../path-finder/configuration";
 import type { FieldDefinition, RecordService, RecordViewReader } from "../records/contract";
 import { isFileField, recordFiles } from "../records/files";
 import {
@@ -147,8 +148,7 @@ const isRowsField = (field: FieldDefinition) => field.dataType === "subform" || 
 
 /**
  * Writes the archives of one organization into `directory`. Only fields of the module metadata
- * reach a CSV, so nothing the server keeps for itself can, and nothing outside the record store
- * and its files is read at all: accounts, password hashes, sessions and keys are not here.
+ * reach a CSV. PathFinder definitions are also included as drafts.
  * Modules are read one after the other; each is consistent in itself.
  */
 export async function writeBackup(
@@ -257,6 +257,19 @@ export async function writeBackup(
   };
 
   try {
+    await checkpoint();
+    const pathFinders = await exportPathFinders(ctx);
+    if (pathFinders.length) {
+      await data.add(
+        "Configuration/PathFinder.json",
+        (async function* () {
+          yield Buffer.from(
+            JSON.stringify(pathFinders.map((finder) => ({ ...finder, status: "draft" }))),
+          );
+        })(),
+      );
+    }
+
     for (const module of await storedModuleNames(ctx)) {
       await checkpoint();
       const { fields } = await records.getModule(module);
