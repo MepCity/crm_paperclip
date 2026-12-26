@@ -10,6 +10,7 @@ import {
   type CanvasText,
   type EditorPart,
   FIELD_STATES,
+  isFormCanvas,
   type ListStyle,
   type PartOf,
 } from "@crm/core/canvas/model";
@@ -25,8 +26,10 @@ import {
   Underline,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { ComponentForm } from "@/modules/home/component-form";
 import type { ModuleFacts } from "../module-facts";
 import type { ContrastProblem } from "./contrast-check";
 import { Check, ColourBox, Group, NumberBox, Pick, Segments, TextBox } from "./controls";
@@ -181,6 +184,7 @@ function Properties({
   elementProperties?: (part: PartOf<"element">) => ReactNode;
 }) {
   const t = useUiTranslations();
+  const [editingHome, setEditingHome] = useState(false);
   const patch = (changes: Readonly<Record<string, unknown>>, key?: string) =>
     store.patch(part.id, changes, key);
   const gap = (value: number | undefined) => (
@@ -314,12 +318,29 @@ function Properties({
       {part.type === "icon" ? icons(part.icon, false) : null}
       {part.type === "image" ? (
         <>
-          <Pick
-            label={t("canvas.props.image")}
-            value={part.image}
-            options={choices("images", ["record", "owner"])}
-            onChange={(image) => patch({ image })}
-          />
+          {store.kind.kind === "home" ? (
+            <>
+              <TextBox
+                label={t("canvas.home.imageUrl")}
+                value={part.source ?? ""}
+                maxLength={2000}
+                onChange={(source) => patch({ source: source || undefined }, "source")}
+              />
+              <BothTexts
+                label={t("canvas.home.imageAlt")}
+                value={part.alt}
+                optional
+                onChange={(alt) => patch({ alt }, "alt")}
+              />
+            </>
+          ) : (
+            <Pick
+              label={t("canvas.props.image")}
+              value={part.image}
+              options={choices("images", ["record", "owner"])}
+              onChange={(image) => patch({ image })}
+            />
+          )}
           <Check
             label={t("canvas.props.round")}
             checked={part.round}
@@ -355,17 +376,26 @@ function Properties({
       ) : null}
       {part.type === "button" ? (
         <>
-          <Pick
-            label={t("canvas.props.action")}
-            value={part.action}
-            options={[
-              ...(facts.actions.some((action) => action.id === part.action)
-                ? []
-                : [{ id: part.action, label: t("canvas.editor.goneButton") }]),
-              ...facts.actions,
-            ]}
-            onChange={(action) => patch({ action })}
-          />
+          {store.kind.kind === "home" ? (
+            <TextBox
+              label={t("canvas.home.buttonUrl")}
+              value={part.href ?? ""}
+              maxLength={2000}
+              onChange={(href) => patch({ href: href || undefined }, "href")}
+            />
+          ) : (
+            <Pick
+              label={t("canvas.props.action")}
+              value={part.action}
+              options={[
+                ...(facts.actions.some((action) => action.id === part.action)
+                  ? []
+                  : [{ id: part.action, label: t("canvas.editor.goneButton") }]),
+                ...facts.actions,
+              ]}
+              onChange={(action) => patch({ action })}
+            />
+          )}
           <BothTexts
             label={t("canvas.props.caption")}
             value={part.caption}
@@ -379,7 +409,7 @@ function Properties({
             onChange={(look) => patch({ look })}
           />
           {icons(part.icon, true)}
-          <p className="ce-hint">{t("canvas.editor.buttonHint")}</p>
+          {store.kind.kind !== "home" && <p className="ce-hint">{t("canvas.editor.buttonHint")}</p>}
         </>
       ) : null}
       {part.type === "related" ? (
@@ -395,6 +425,23 @@ function Properties({
           onChange={(list) => patch({ list })}
         />
       ) : null}
+      {part.type === "homeComponent" && (
+        <>
+          <Button size="sm" variant="secondary" onPress={() => setEditingHome(true)}>
+            {t("homePages.editComponent")}
+          </Button>
+          {editingHome && (
+            <ComponentForm
+              component={part.component}
+              onClose={() => setEditingHome(false)}
+              onApply={(component) => {
+                patch({ component });
+                setEditingHome(false);
+              }}
+            />
+          )}
+        </>
+      )}
       <Group title={t("canvas.props.more")}>
         <TextBox
           label={t("canvas.props.name")}
@@ -426,7 +473,8 @@ function Styles({ store, part }: { store: EditorStore; part: CanvasPart }) {
   const spots = SPOTS[part.type] ?? (["style"] as const);
   const [spot, setSpot] = useState<Spot>(part.type === "field" ? "valueStyle" : "style");
   const [state, setState] = useState<(typeof FIELD_STATES)[number]>("normal");
-  const stateStyle = store.kind.kind === "form" && part.type === "field" && spot === "valueStyle";
+  const stateStyle =
+    isFormCanvas(store.kind.kind) && part.type === "field" && spot === "valueStyle";
   const style = stateStyle
     ? (part.states?.[state] ?? {})
     : ((part as Partial<Record<Spot, CanvasStyle>>)[spot] ?? {});

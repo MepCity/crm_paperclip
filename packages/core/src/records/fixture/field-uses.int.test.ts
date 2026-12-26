@@ -319,3 +319,20 @@ describe("uses of a value", () => {
     expect(await valueUses("east")).toEqual([]);
   });
 });
+
+it("names a form template with a destination mapping and a home that uses a Canvas list", async () => {
+  const { ctx, uses } = await organization();
+  const [template, listing] = [randomUUID(), randomUUID()];
+  await withOrg(ctx, async (tx) => {
+    await tx.execute(sql`INSERT INTO canvas_designs (organization_id, id, kind, module, layout_id, list_style, name, definition)
+      VALUES (${ctx.orgId}, ${template}, 'templates', 'Contacts', 'layout', NULL, 'Mapped form', '{}'),
+        (${ctx.orgId}, ${listing}, 'list', 'Leads', NULL, 'tile', 'List', ${json({ nodes: { p1: { field: "Zone" } } })})`);
+    await tx.execute(sql`INSERT INTO canvas_template_views (organization_id, template_id, module, layout_id, draft)
+      VALUES (${ctx.orgId}, ${template}, 'Leads', 'layout', ${json({ fields: { p1: { source: "Region", target: "Zone" } } })})`);
+    await tx.execute(sql`INSERT INTO canvas_designs (organization_id, kind, module, name, definition)
+      VALUES (${ctx.orgId}, 'home', 'Home', 'Home with list',
+        ${json({ nodes: { p1: { type: "homeComponent", component: { canvasId: listing } } } })})`);
+  });
+  const canvasUses = (await uses()).filter(({ kind }) => kind === "canvas").map(({ name }) => name);
+  expect(canvasUses).toEqual(expect.arrayContaining(["Mapped form", "List", "Home with list"]));
+});

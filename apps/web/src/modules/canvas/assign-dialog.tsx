@@ -157,7 +157,11 @@ export function AssignDialog({
                       >
                         <option value="">{t("canvas.assign.standard")}</option>
                         {offered.map((item) => (
-                          <option key={item.id} value={item.id}>
+                          <option
+                            key={item.id}
+                            value={item.id}
+                            disabled={Boolean(item.templateId && !item.enabled)}
+                          >
                             {designName(t, item)}
                           </option>
                         ))}

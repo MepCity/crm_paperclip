@@ -1,12 +1,6 @@
 "use client";
 
-import type {
-  CanvasStyle,
-  CanvasText,
-  EditorPart,
-  PartOf,
-  SealedPart,
-} from "@crm/core/canvas/model";
+import type { CanvasStyle, EditorPart, PartOf, SealedPart } from "@crm/core/canvas/model";
 import type { CanvasState } from "@crm/core/canvas/rules";
 import { ChevronDown } from "lucide-react";
 import {
@@ -30,6 +24,7 @@ import "@/components/parts.css";
 
 /** Draws the parts that show data. A page, a list row and the editor each bring their own. */
 export interface CanvasParts {
+  homeComponent?(part: PartOf<"homeComponent">): ReactNode;
   field(part: PartOf<"field">): ReactNode;
   related?(part: PartOf<"related">): ReactNode;
   block?(part: PartOf<"block">): ReactNode;
@@ -50,6 +45,7 @@ interface View {
   shown?: ReadonlySet<string>;
   /** The editor draws hidden parts too. */
   editing?: boolean;
+  partDecoration?(id: string): string | undefined;
   /** The printed sheet shows every visible tab and opens collapsible sections. */
   staticContent?: boolean;
   revealTabs?: ReadonlyMap<string, string>;
@@ -145,7 +141,9 @@ const Part = memo(function Part({ id }: { id: string }) {
         "data-part": id,
         ...(isHidden ? { "data-part-hidden": true } : {}),
         style,
-        className: isLeaf(part) ? "" : "canvas-wide",
+        className: [isLeaf(part) ? "" : "canvas-wide", view.partDecoration?.(id)]
+          .filter(Boolean)
+          .join(" "),
       }}
     />
   );
@@ -270,6 +268,18 @@ function Drawn({ part, root, ruled }: { part: EditorPart; root: Root; ruled?: Ca
           {parts.block?.(part)}
         </div>
       );
+    case "homeComponent":
+      return (
+        <div
+          {...root}
+          className={named("canvas-home-card")}
+          data-chart={
+            ["dashboard", "report", "pipeline"].includes(part.component.kind) || undefined
+          }
+        >
+          {parts.homeComponent?.(part)}
+        </div>
+      );
     case "element":
       return (
         <div {...root} className={named("canvas-leaf")}>
@@ -339,8 +349,17 @@ function Section({ part, root }: { part: PartOf<"section">; root: Root }) {
 }
 
 function TabGroup({ part, root }: { part: PartOf<"tabs">; root: Root }) {
-  const { store, state, shown, editing, language, staticContent, revealTabs, revealToken } =
-    useView();
+  const {
+    store,
+    state,
+    shown,
+    editing,
+    language,
+    staticContent,
+    revealTabs,
+    revealToken,
+    partDecoration,
+  } = useView();
   const nodes = useSyncExternalStore(
     store.subscribe,
     () => store.get().nodes,
@@ -397,6 +416,8 @@ function TabGroup({ part, root }: { part: PartOf<"tabs">; root: Root }) {
             type="button"
             role="tab"
             data-tab={tab.id}
+            data-part-hidden={tab.hidden || undefined}
+            className={partDecoration?.(tab.id)}
             aria-selected={tab === active}
             aria-controls={`${baseId}-panel`}
             tabIndex={tab === active ? 0 : -1}
@@ -414,7 +435,7 @@ function TabGroup({ part, root }: { part: PartOf<"tabs">; root: Root }) {
           role="tabpanel"
           aria-labelledby={`${baseId}-${active.id}`}
           data-part={active.id}
-          className="canvas-tab-panel"
+          className={`canvas-tab-panel ${partDecoration?.(active.id) ?? ""}`}
           style={cssOf(active.style)}
         >
           <Children ids={active.children} />

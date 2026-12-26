@@ -19,6 +19,7 @@ import { newDesignPath } from "./names";
 export interface ModuleLayout {
   module: string;
   layoutId: string;
+  layoutName?: string;
 }
 const ICONS = { custom: Rows3, tile: LayoutGrid, table: Table } as const;
 
@@ -39,7 +40,10 @@ export function CreateDialog({
   const router = useRouter();
   const [module, setModule] = useState(layouts[0]?.module ?? "");
   const [style, setStyle] = useState<ListStyle>("custom");
-  const layoutId = layouts.find((item) => item.module === module)?.layoutId ?? null;
+  const [layout, setLayout] = useState(layouts[0]?.layoutId ?? "");
+  const choices = layouts.filter((item) => item.module === module);
+  const layoutId =
+    choices.find((item) => item.layoutId === layout)?.layoutId ?? choices[0]?.layoutId ?? null;
   return (
     <TopAlignedModal
       isOpen
@@ -67,9 +71,9 @@ export function CreateDialog({
         <Choice
           label={t("canvas.list.module")}
           value={module}
-          options={layouts.map((item) => ({
-            id: item.module,
-            label: display.getModulePlural(item.module),
+          options={[...new Set(layouts.map((item) => item.module))].map((id) => ({
+            id,
+            label: display.getModulePlural(id),
           }))}
           onChange={setModule}
         />
@@ -77,8 +81,11 @@ export function CreateDialog({
           <Choice
             label={t("canvas.list.layout")}
             value={layoutId ?? ""}
-            options={[{ id: layoutId ?? "", label: t("canvas.list.standardLayout") }]}
-            onChange={() => {}}
+            options={choices.map(({ layoutId: id, layoutName }) => ({
+              id,
+              label: layoutName ?? t("canvas.list.standardLayout"),
+            }))}
+            onChange={setLayout}
           />
         ) : kind === "list" ? (
           <fieldset>

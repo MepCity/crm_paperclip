@@ -308,6 +308,7 @@ export const TABLE_KINDS: readonly TableKind[] = [
     kind: "canvas_design",
     table: "canvas_designs",
     children: [
+      { table: "canvas_template_views", parent: "template_id", primaryKey: ["id"] },
       {
         table: "canvas_assignments",
         parent: "design_id",
@@ -422,7 +423,8 @@ export type ModuleKind = (typeof MODULE_KINDS)[number];
 export const isModuleKind = (kind: string): kind is ModuleKind =>
   (MODULE_KINDS as readonly string[]).includes(kind);
 
-export const kindInfo = (kind: string): { page: ItemPage; right: ItemRight } => {
+export const kindInfo = (kind: string, rowKind?: unknown): { page: ItemPage; right: ItemRight } => {
+  if (kind === "canvas_design" && rowKind === "home") return right("canvas", "customizeHome");
   if (kind === "pipelines") return right("pipelines", "moduleCustomization");
   if (isModuleKind(kind)) return right("modules-and-fields", "moduleCustomization");
   const known = [...TABLE_KINDS, ...STATE_KINDS].find((one) => one.kind === kind);

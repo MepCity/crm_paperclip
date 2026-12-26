@@ -328,6 +328,15 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ownerLevels: ownerLevelsByModule,
     defaults,
     subordinateUserIds,
+    isSubordinateOf: (userId) => tree.below(userId).has(data.userId),
+    territoryIds: new Set(
+      data.territories
+        ?.filter(
+          ({ managerId, memberIds }) =>
+            managerId === data.userId || memberIds.includes(data.userId),
+        )
+        .map(({ id }) => id),
+    ),
     groupIds: new Set(
       [...new Set(data.groupMembers.map(({ groupId }) => groupId))].filter((id) =>
         subjectUsers("group", id, data, tree, memo).has(data.userId),

@@ -25,11 +25,11 @@
     "templates": "Form Şablonu Oluştur"
   },
   "later": {
-    "home": "Ana sayfa tasarımı henüz yok. Ana sayfa kendi ayarlarından düzenlenebilir.",
-    "templates": "Kayıtlı şablon kitaplığı henüz yok. Yeni tasarım hazır tasarımlardan başlar; her tasarım kopyalanabilir ve dışa aktarılabilir.",
     "mobile": "Mobil uygulama için tasarım henüz yok."
   },
   "kinds": {
+    "home": "Görünüm",
+    "templates": "Form Şablonu",
     "list": "Liste Görünümü",
     "form": "Form Görünümü",
     "print": "Yazdırma Görünümü",
@@ -72,6 +72,14 @@
     "createdBy": "Oluşturan"
   },
   "empty": {
+    "templates": {
+      "title": "Form şablonu yok",
+      "text": "Bir tasarımı birden fazla modülde kullanmak için şablon oluşturun."
+    },
+    "home": {
+      "title": "Ana sayfa tasarımı yok",
+      "text": "Bileşenleri düzenlemek ve paylaşmak için ana sayfa oluşturun."
+    },
     "form": {
       "title": "Form tasarımı yok",
       "text": "Bir form tasarlayın, etkinleştirin ve profillere atayın."
@@ -90,6 +98,8 @@
     }
   },
   "create": {
+    "templates": "Form Şablonu Oluştur",
+    "home": "Ana Sayfa Oluştur",
     "form": "Form Sayfası Oluştur",
     "print": "Yazdırma Görünümü Oluştur",
     "detail": "Yeni kayıt sayfası tasarımı",
@@ -135,12 +145,14 @@
     }
   },
   "fresh": {
+    "button": "Düğme",
     "section": "Yeni bölüm",
     "tab": "Yeni sekme",
     "column": "Yeni sütun",
     "text": "Metin"
   },
   "parts": {
+    "homeComponent": "Ana Sayfa Bileşeni",
     "section": "Bölüm",
     "box": "Kutu",
     "row": "Satır",
@@ -554,5 +566,42 @@
     "center": "Ortala",
     "autoWidth": "Otomatik Genişlik",
     "cuttingLines": "Kesim Çizgileri"
+  },
+  "template": {
+    "published": "Şablon yayınlandı",
+    "hide": "Öğeyi gizle",
+    "editor": "Şablon",
+    "mapping": "Eşleme",
+    "associated": "İlişkili Modüller",
+    "associate": "Modülleri İlişkilendir",
+    "sample": "Örnek Modül",
+    "proceed": "Eşlemeye Geç",
+    "yes": "Evet, Modülleri Seç",
+    "later": "Daha Sonra",
+    "ask": "Bu şablonla modülleri ilişkilendirmek ister misiniz?",
+    "publish": "Yayınla",
+    "saved": "Kaydedildi",
+    "unsaved": "Kaydedilmedi",
+    "save": "Kaydet: {module}",
+    "na": "N/A",
+    "mapField": "{field} alanını eşle",
+    "destination": "Eşlenen alan",
+    "editStyle": "Stili Düzenle",
+    "highlight": "Stil Farklarını Vurgula",
+    "restoreStyle": "Stilleri Geri Yükle",
+    "restoreAll": "Tüm Stilleri Geri Yükle",
+    "unsync": "Şablondan Ayır",
+    "unsyncHint": "Bağımsız form tasarımı için yeni bir ad girin.",
+    "clone": "Klonla",
+    "delete": "Şablon ve aşağıdaki bağlı form tasarımları silinecek. Bu tasarımların profilleri standart formu kullanacak."
+  },
+  "home": {
+    "territory": "Bölgeler",
+    "subordinates": "Astlar",
+    "imageUrl": "Görsel adresi",
+    "imageAlt": "Alternatif metin",
+    "buttonUrl": "Düğme bağlantısı",
+    "canvasLists": "Canvas Liste Tasarımları",
+    "queries": "İlişkili Sorgular"
   }
 }

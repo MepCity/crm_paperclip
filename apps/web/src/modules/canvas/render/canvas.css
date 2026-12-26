@@ -398,3 +398,28 @@
   width: auto;
   min-width: 0;
 }
+
+.canvas-designed-home .canvas-home-card {
+  min-width: 0;
+}
+.canvas-designed-home .canvas-home-card article {
+  background-color: inherit;
+}
+.canvas-designed-home .canvas-home-card[data-chart] :is(.text-text, .text-text-muted) {
+  color: inherit;
+}
+@container (width < 640px) {
+  .canvas-designed-home .canvas-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas-designed-home .canvas-box[data-direction="row"] {
+    flex-direction: column;
+    /* biome-ignore lint/complexity/noImportantStyles: the narrow layout overrides inline row alignment. */
+    align-items: stretch !important;
+  }
+  .canvas-designed-home .canvas-box[data-direction="row"] > * {
+    flex: none;
+    /* biome-ignore lint/complexity/noImportantStyles: the narrow layout overrides the design width. */
+    width: 100% !important;
+  }
+}

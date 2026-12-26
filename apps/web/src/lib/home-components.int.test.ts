@@ -6,6 +6,7 @@ import {
   putFieldPermissions,
   updateProfile,
 } from "@crm/core/access";
+import { build } from "@crm/core/canvas/build";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import {
   CLASSIC_COMPONENTS,
@@ -14,6 +15,7 @@ import {
   MANAGER_HOME_DASHBOARD,
   OWN_COMPONENTS,
 } from "@crm/core/home-pages/model";
+import { createQuery } from "@crm/core/queries";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
@@ -23,8 +25,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { READY_TITLES } from "@/modules/analytics/ready-made";
 import type { HomeResult } from "@/modules/home/port";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
+import { getCanvas } from "./canvas";
 import { homeChoices } from "./home-choices";
 import { runHomeComponents } from "./home-components";
+import { getHomePages } from "./home-pages";
 import { getRecordService } from "./records";
 
 const place = { title: "", width: 6, height: 2 };
@@ -199,6 +203,47 @@ describe("components of a home page", () => {
     const choices = await homeChoices(closed);
     expect(choices.modules.map(({ apiName }) => apiName)).not.toContain("Leads");
     expect([choices.dashboards, choices.reports]).toEqual([[], []]);
+  });
+
+  it("shares a home design without giving its readers access to its view, report or dashboard", async () => {
+    const canvas = getCanvas();
+    const query = await createQuery(admin, {
+      name: "Lead names",
+      apiName: "Lead_Names",
+      text: "select Last_Name from Leads",
+    });
+    const queryCard: HomeComponent = { ...place, id: "q", kind: "query", queryId: query.id };
+    const id = await canvas.create(admin, {
+      place: { kind: "home", module: "Home", layoutId: null, listStyle: null },
+      name: "Shared design",
+      definition: build(
+        { gap: 8, maxWidth: null },
+        [leads, kpi, report, queryCard].map((component) => ({ type: "homeComponent", component })),
+      ),
+    });
+    const shared = await canvas.shareHome(admin, id, 1, {
+      name: "Shared design",
+      description: "",
+      subjects: [{ kind: "user", id: closed.userId }],
+    });
+    const enabled = await canvas.setEnabled(admin, id, true, shared.revision);
+    await getHomePages().choose(closed, id);
+    const home = await getHomePages().personal(closed);
+    expect(home.current.id).toBe(id);
+    expect(home.current.canvas).toBeDefined();
+    const results = await runHomeComponents(closed, home.current.components, { designId: id });
+    expect(Object.keys(results)).toHaveLength(4);
+    expect(Object.values(results)).toEqual(
+      home.current.components.map(() => ({
+        state: "unavailable",
+        reason: "forbidden",
+      })),
+    );
+    await expect(getHomePages().choose(limited, id)).rejects.toThrow("not found");
+    await canvas.setEnabled(admin, id, false, enabled.revision);
+    expect((await getHomePages().personal(closed)).pages.some((page) => page.id === id)).toBe(
+      false,
+    );
   });
 
   it("hides another person's private view, and other organizations' things", async () => {

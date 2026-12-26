@@ -206,6 +206,7 @@ export const canvasTableContracts: readonly TableContract[] = [
   "canvas_versions",
   "canvas_assignments",
   "canvas_ready",
+  "canvas_template_views",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** What each user opened last (bottom bar "Recent Items"). */

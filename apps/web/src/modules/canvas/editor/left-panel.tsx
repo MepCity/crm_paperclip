@@ -2,7 +2,12 @@
 
 import type { Draft } from "@crm/core/canvas/build";
 import { field } from "@crm/core/canvas/build";
-import type { CanvasBlock, EditorDefinition, ListStyle } from "@crm/core/canvas/model";
+import {
+  type CanvasBlock,
+  type EditorDefinition,
+  isFormCanvas,
+  type ListStyle,
+} from "@crm/core/canvas/model";
 import { isSystemGiven } from "@crm/core/records";
 import {
   Columns3,
@@ -12,6 +17,7 @@ import {
   type LucideIcon,
   Minus,
   PanelTop,
+  RectangleHorizontal,
   Rows3,
   Search,
   SquareStack,
@@ -47,6 +53,7 @@ export interface LeftPanelProps {
   facts: ModuleFacts;
   listStyle: ListStyle | null;
   tab: LeftTab;
+  homeData?: ReactNode;
   onAdd: (draft: Draft, label: string) => void;
   dragRef: RefObject<((start: DragStart, event: PointerEvent) => void) | null>;
   onKeyDown: (event: KeyboardEvent) => void;
@@ -59,7 +66,7 @@ export function LeftPanel(props: LeftPanelProps) {
   const definition = useSyncExternalStore(store.subscribe, store.get, store.get);
   switch (props.tab) {
     case "data":
-      return <DataPanel {...props} definition={definition} />;
+      return props.homeData ?? <DataPanel {...props} definition={definition} />;
     case "components":
       return <ComponentsPanel {...props} />;
     case "layers":
@@ -128,7 +135,7 @@ function DataPanel({
   const passes = (key: string, label: string) =>
     (!wanted || label.toLocaleLowerCase("tr").includes(wanted)) &&
     (show === "all" || used.has(key) === (show === "used"));
-  const form = store.kind.kind === "form";
+  const form = isFormCanvas(store.kind.kind);
   const print = store.kind.kind === "print";
   const pickedFields = facts.fields.filter((field) => {
     if (form) return !isSystemGiven(field) && (field.views.create || field.views.edit);
@@ -253,6 +260,7 @@ const PALETTE_ICONS: Readonly<Record<PaletteId, LucideIcon>> = {
   icon: Star,
   image: ImageIcon,
   line: Minus,
+  button: RectangleHorizontal,
 };
 
 export function ComponentsPanel({

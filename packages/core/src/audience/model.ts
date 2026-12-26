@@ -19,7 +19,9 @@ export interface AudienceChoice {
 export type AudienceChoices = Readonly<Record<AudienceKind, readonly AudienceChoice[]>>;
 
 /** Each subject once, in the order it was chosen. */
-export function distinctSubjects(subjects: readonly AudienceSubject[]): AudienceSubject[] {
+export function distinctSubjects<T extends { kind: string; id: string }>(
+  subjects: readonly T[],
+): T[] {
   const seen = new Set<string>();
   return subjects.filter(({ kind, id }) => {
     const key = `${kind} ${id}`;

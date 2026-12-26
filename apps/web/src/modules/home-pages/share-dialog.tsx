@@ -2,7 +2,7 @@
 
 import type { AudienceChoices } from "@crm/core/audience/model";
 import { HOME_LIMITS, type HomePageInput } from "@crm/core/home-pages/model";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -23,12 +23,16 @@ export function ShareDialog({
   save,
   onSaved,
   onClose,
+  extraAudience,
+  maxName = HOME_LIMITS.name,
 }: {
   page: HomePageInput;
   choices: AudienceChoices;
   save(page: HomePageInput): Promise<ActionState>;
   onSaved(): void | Promise<void>;
   onClose(): void;
+  extraAudience?: { content: ReactNode; selected: boolean };
+  maxName?: number;
 }) {
   const t = useUiTranslations();
   const [name, setName] = useState(page.name);
@@ -38,7 +42,7 @@ export function ShareDialog({
   const [problems, setProblems] = useState<readonly string[]>([]);
 
   async function submit() {
-    if (!name.trim()) return setProblems([t("homePages.problem.name", { max: HOME_LIMITS.name })]);
+    if (!name.trim()) return setProblems([t("homePages.problem.name", { max: maxName })]);
     setBusy(true);
     setProblems([]);
     const result = await save({ ...page, name, description, subjects }).catch(
@@ -77,7 +81,7 @@ export function ShareDialog({
           <input
             className={controlClass}
             value={name}
-            maxLength={HOME_LIMITS.name}
+            maxLength={maxName}
             onChange={(event) => setName(event.target.value)}
           />
         </Labeled>
@@ -89,15 +93,18 @@ export function ShareDialog({
             onChange={(event) => setDescription(event.target.value)}
           />
         </Labeled>
-        <p className="text-sm text-text-muted">
-          {t("homePages.shareHint", { max: HOME_LIMITS.perRole })}
-        </p>
+        {!extraAudience && (
+          <p className="text-sm text-text-muted">
+            {t("homePages.shareHint", { max: HOME_LIMITS.perRole })}
+          </p>
+        )}
         <AudiencePicker choices={choices} value={subjects} onChange={setSubjects} />
+        {extraAudience?.content}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" isDisabled={busy} onPress={onClose}>
             {t("common.actions.cancel")}
           </Button>
-          <Button type="submit" isDisabled={busy || !subjects.length}>
+          <Button type="submit" isDisabled={busy || (!subjects.length && !extraAudience?.selected)}>
             {t("common.actions.save")}
           </Button>
         </div>

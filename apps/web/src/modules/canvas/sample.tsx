@@ -1,6 +1,13 @@
 "use client";
 
-import type { CanvasBlock, CanvasKind, CanvasStyle, SealedPart } from "@crm/core/canvas/model";
+import {
+  CANVAS_HOME_MODULE,
+  type CanvasBlock,
+  type CanvasKind,
+  type CanvasStyle,
+  isFormCanvas,
+  type SealedPart,
+} from "@crm/core/canvas/model";
 import { PLAIN_STATE } from "@crm/core/canvas/rules";
 import type { FormatOptions } from "@crm/core/format";
 import type { ListQuery, ModuleApiName, RecordData } from "@crm/core/records";
@@ -15,6 +22,7 @@ import { SubformTable } from "@/components/records/subform/subform-table";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useRecordList, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { HomeImage } from "./designed-home";
 import type { ModuleFacts } from "./module-facts";
 import { CanvasButton } from "./render/action";
 import type { CanvasRow } from "./render/list-view";
@@ -33,7 +41,7 @@ export const nameOf = (
 
 /** A few records of the module, as this person may see them, to design with. */
 export function useSampleRecords(module: string, count: number): readonly RecordData[] {
-  const views = useViews(module as ModuleApiName);
+  const views = useViews(module as ModuleApiName, { enabled: module !== CANVAS_HOME_MODULE });
   const viewId = views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id;
   const query: ListQuery = { viewId: viewId ?? "pending", page: 1, perPage: 50 };
   const list = useRecordList(module as ModuleApiName, query, { enabled: viewId !== undefined });
@@ -64,6 +72,12 @@ export function useSampleParts(
     return shown.map((record, index) => {
       const name = nameOf(facts, record) || t("canvas.editor.sampleName");
       const parts: CanvasParts = {
+        homeComponent: ({ component, name }) => (
+          <Mock
+            title={component.title || name || t(`homePages.kinds.${component.kind}`)}
+            rows={2}
+          />
+        ),
         field: (part) => {
           const field = fields.get(part.field);
           if (!field) return gone(t("canvas.editor.goneField"));
@@ -85,9 +99,9 @@ export function useSampleParts(
               label={field.label}
               language={language}
               empty={false}
-              editing={kind === "form"}
+              editing={isFormCanvas(kind)}
             >
-              {kind === "form" ? (
+              {isFormCanvas(kind) ? (
                 <div inert style={cssOf({ ...part.valueStyle, ...part.states?.normal })}>
                   {field.subform ? (
                     <SubformField
@@ -125,6 +139,14 @@ export function useSampleParts(
             gone(t("canvas.editor.goneBlock"))
           ),
         button: (part) => {
+          if (kind === "home")
+            return (
+              <CanvasButton
+                part={part}
+                action={{ id: part.id, label: t("canvas.parts.button") }}
+                inert
+              />
+            );
           const action = facts.actions.find(({ id }) => id === part.action);
           return action ? (
             <CanvasButton part={part} action={action} inert />
@@ -132,15 +154,18 @@ export function useSampleParts(
             gone(t("canvas.editor.goneButton"))
           );
         },
-        image: (part) => (
-          <CanvasPortrait
-            name={
-              part.image === "owner" ? (ownerNames[String(record?.fields.Owner)] ?? "A B") : name
-            }
-            size={part.size}
-            round={part.round}
-          />
-        ),
+        image: (part) =>
+          kind === "home" ? (
+            <HomeImage part={part} />
+          ) : (
+            <CanvasPortrait
+              name={
+                part.image === "owner" ? (ownerNames[String(record?.fields.Owner)] ?? "A B") : name
+              }
+              size={part.size}
+              round={part.round}
+            />
+          ),
         sealed: (_part: SealedPart) => (
           <span className="canvas-gone">
             <EyeOff aria-hidden width={14} height={14} />

@@ -10,13 +10,17 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { homeAudienceChoices, homeAudienceSchema, knownHomeSubjects } from "../home-pages/audience";
+import { HOME_LIMITS } from "../home-pages/model";
 import type { FieldDefinition } from "../records/contract";
+import { sanitizeNoteHtml } from "../records/note-html";
 import { criteriaFields } from "../records/validation-rules";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type CanvasReader, definitionForEditor, definitionForViewer, unseal } from "./access";
 import { assertReferences, assertRequiredFormFields, parseEditorDefinition } from "./check";
 import {
+  CANVAS_HOME_MODULE,
   CANVAS_KINDS,
   CANVAS_LIMITS,
   type CanvasAssignments,
@@ -33,17 +37,24 @@ import {
   type ListStyle,
 } from "./model";
 import { READY_LIST_MODULES, readyKey, readyList } from "./ready-lists";
+import {
+  lockCanvasOrganization,
+  templateOperations,
+  templateViewSummary,
+} from "./template-service";
 
 /** What designs need to know of a module, for the person who asks. */
 export interface CanvasModule extends CanvasReader {
   /** Fields the person may see. */
   fields: readonly FieldDefinition[];
+  label?: string;
   layoutIds: readonly string[];
   formFields?: readonly FieldDefinition[];
 }
 export interface CanvasDependencies {
   /** Throws unless the caller may manage designs. */
   assertManager(ctx: OrgContext): Promise<void>;
+  assertHomeManager?(ctx: OrgContext): Promise<void>;
   /** Null when the module does not exist, or not for this person. */
   module(ctx: OrgContext, module: string): Promise<CanvasModule | null>;
   /** Every field of a module whatever the caller may see; used for ready-made designs. */
@@ -64,6 +75,7 @@ const placeSchema = z
     listStyle: z.enum(LIST_STYLES).nullable(),
   })
   .strict()
+  .refine((place) => (place.kind === "home") === (place.module === CANVAS_HOME_MODULE))
   .refine((place) => hasCanvasLayout(place.kind) === (place.layoutId !== null))
   .refine((place) => (place.kind === "list") === (place.listStyle !== null));
 const revisionSchema = z.number().int().min(1);
@@ -92,6 +104,26 @@ export class CanvasStaleError extends ConflictError {
 }
 
 export function createCanvasService(deps: CanvasDependencies) {
+  const manageKind = (ctx: OrgContext, kind: unknown) => {
+    if (kind !== "home") return deps.assertManager(ctx);
+    if (!deps.assertHomeManager) throw new ForbiddenError(undefined, "permission_denied");
+    return deps.assertHomeManager(ctx);
+  };
+  const stale = (row: Row) =>
+    new CanvasStaleError(
+      Number(row.revision),
+      (row.updated_by as string | null) ?? null,
+      iso(row.updated_at),
+    );
+  const editable = (row: Row) => {
+    if (row.template_id)
+      throw new ForbiddenError(
+        errorText("canvasLinkedForm", "Open this form through its template."),
+      );
+    return row;
+  };
+  const moduleOf = (ctx: OrgContext, module: string) =>
+    module === CANVAS_HOME_MODULE ? Promise.resolve(null) : deps.module(ctx, module);
   const summary = (row: Row, modules: ReadonlyMap<string, CanvasModule | null>): CanvasSummary => {
     const module = modules.get(String(row.module));
     const layoutId = (row.layout_id as string | null) ?? null;
@@ -103,7 +135,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       listStyle: (row.list_style as ListStyle | null) ?? null,
       name: String(row.name),
       readyKey: (row.ready_key as string | null) ?? null,
-      enabled: row.enabled === true,
+      enabled: row.enabled === true && row.template_enabled !== false,
       revision: Number(row.revision),
       parts: Number(row.parts ?? 0),
       rules: Number(row.rule_count ?? 0),
@@ -112,11 +144,31 @@ export function createCanvasService(deps: CanvasDependencies) {
       updatedBy: (row.updated_by as string | null) ?? null,
       updatedAt: iso(row.updated_at),
       profileIds: (row.profile_ids as string[] | null) ?? [],
-      orphaned: !module || (layoutId !== null && !module.layoutIds.includes(layoutId)),
+      orphaned:
+        row.kind !== "home" &&
+        (!module || (layoutId !== null && !module.layoutIds.includes(layoutId))),
+      templateId: (row.template_id as string | null) ?? null,
+      ...(row.kind === "templates"
+        ? {
+            templateViews: ((row.template_views ?? []) as Row[])
+              .filter(
+                (view) =>
+                  modules.has(String(view.module)) && modules.get(String(view.module)) !== null,
+              )
+              .map(templateViewSummary),
+          }
+        : {}),
     };
   };
   const COLUMNS = sql`d.id, d.kind, d.module, d.layout_id, d.list_style, d.name, d.ready_key,
-    d.enabled, d.revision, d.created_by, d.created_at, d.updated_by, d.updated_at,
+    d.enabled, d.template_id, d.revision, d.home_subjects, d.home_description,
+    (SELECT parent.enabled FROM canvas_designs parent WHERE parent.organization_id = d.organization_id
+      AND parent.id = d.template_id) AS template_enabled,
+    CASE WHEN d.kind = 'templates' THEN (SELECT coalesce(json_agg(v ORDER BY v.module, v.layout_id), '[]')
+      FROM (SELECT tv.id, tv.module, tv.layout_id, tv.saved, form.name AS published_name
+        FROM canvas_template_views tv LEFT JOIN canvas_designs form ON form.organization_id = tv.organization_id
+          AND form.id = tv.id AND form.template_id = tv.template_id
+        WHERE tv.organization_id = d.organization_id AND tv.template_id = d.id) v) END AS template_views, d.created_by, d.created_at, d.updated_by, d.updated_at,
     jsonb_array_length(d.definition->'rules') AS rule_count,
     (SELECT count(*) FROM jsonb_object_keys(d.definition->'nodes'))::int AS parts,
     (SELECT coalesce(json_agg(a.profile_id), '[]') FROM canvas_assignments a
@@ -128,13 +180,13 @@ export function createCanvasService(deps: CanvasDependencies) {
       SELECT ${COLUMNS}, d.definition FROM canvas_designs d
       WHERE d.organization_id = ${ctx.orgId} AND d.id = ${id}`);
     if (!rows[0]) throw missing();
-    // Only the setup reads one design by its id.
-    await assertSetupOpen(ctx, [String(rows[0].module)], missing);
+    await manageKind(ctx, rows[0].kind);
+    if (rows[0].kind !== "home") await assertSetupOpen(ctx, [String(rows[0].module)], missing);
     return rows[0];
   };
   const forEditor = async (ctx: OrgContext, row: Row): Promise<CanvasForEditor> => {
     const name = String(row.module);
-    const module = await deps.module(ctx, name);
+    const module = await moduleOf(ctx, name);
     return {
       ...summary(row, new Map([[name, module]])),
       definition: definitionForEditor(row.definition as CanvasDefinition, module ?? NOTHING),
@@ -157,14 +209,15 @@ export function createCanvasService(deps: CanvasDependencies) {
     name: string,
     definition: CanvasDefinition,
     ready: string | null = null,
+    link?: { id: string; templateId: string },
   ): Promise<string> => {
     const by = ready ? null : ctx.userId;
     const { rows } = await tx.execute(sql`
       INSERT INTO canvas_designs
-        (organization_id, kind, module, layout_id, list_style, name, ready_key, definition,
-         created_by, updated_by, enabled)
-      VALUES (${ctx.orgId}, ${place.kind}, ${place.module}, ${place.layoutId}, ${place.listStyle},
-        ${name}, ${ready}, ${JSON.stringify(definition)}::jsonb, ${by}, ${by}, ${place.kind !== "form"})
+        (organization_id, id, kind, module, layout_id, list_style, name, ready_key, definition,
+         created_by, updated_by, enabled, template_id)
+      VALUES (${ctx.orgId}, coalesce(${link?.id ?? null}::uuid, uuidv7()), ${place.kind}, ${place.module}, ${place.layoutId}, ${place.listStyle},
+        ${name}, ${ready}, ${JSON.stringify(definition)}::jsonb, ${by}, ${by}, ${Boolean(link) || (place.kind !== "form" && place.kind !== "home")}, ${link?.templateId ?? null})
       RETURNING id`);
     const id = String((rows[0] as Row).id);
     await store(tx, ctx, id);
@@ -179,6 +232,19 @@ export function createCanvasService(deps: CanvasDependencies) {
       throw new ValidationError({ name: [text] }, text);
     }
   };
+
+  async function assertRoom(tx: Transaction, ctx: OrgContext, kind: CanvasPlace["kind"]) {
+    await lockCanvasOrganization(tx, ctx);
+    const cap =
+      kind === "templates" || kind === "home" ? CANVAS_LIMITS[kind] : CANVAS_LIMITS.designs;
+    const { rows } = await tx.execute(sql`
+      SELECT count(*)::int AS count FROM canvas_designs WHERE organization_id = ${ctx.orgId}
+        AND (${cap === CANVAS_LIMITS.designs} OR kind = ${kind})`);
+    if (Number(rows[0]?.count) >= cap)
+      throw new ConflictError(
+        errorText("canvasCount", `There can be at most ${cap} designs.`, { max: cap }),
+      );
+  }
 
   /** The five modules of the reference start with one design of every list style. */
   const ensureReady = async (ctx: OrgContext): Promise<void> => {
@@ -267,7 +333,7 @@ export function createCanvasService(deps: CanvasDependencies) {
     current: CanvasDefinition | null,
     id: string | null = null,
   ): Promise<CanvasDefinition> => {
-    const module = await deps.module(ctx, place.module);
+    const module = await moduleOf(ctx, place.module);
     const sent = parseEditorDefinition(input, place);
     const stored =
       current && id ? await withOlder(ctx, id, sent, current, module ?? NOTHING) : current;
@@ -277,6 +343,37 @@ export function createCanvasService(deps: CanvasDependencies) {
       stored,
       new Map((module?.fields ?? []).map((field) => [field.apiName, field])),
     );
+    if (place.kind === "home") {
+      const cards = Object.values(definition.nodes).filter((part) => part.type === "homeComponent");
+      if (cards.length > HOME_LIMITS.components)
+        throw new ValidationError({
+          definition: [
+            errorText("canvasHomeCards", "This home design has too many components.", {
+              max: HOME_LIMITS.components,
+            }),
+          ],
+        });
+      return {
+        ...definition,
+        nodes: Object.fromEntries(
+          Object.entries(definition.nodes).map(([id, part]) => [
+            id,
+            part.type === "homeComponent"
+              ? {
+                  ...part,
+                  component: {
+                    ...part.component,
+                    id,
+                    ...(part.component.kind === "text"
+                      ? { html: sanitizeNoteHtml(part.component.html) }
+                      : {}),
+                  },
+                }
+              : part,
+          ]),
+        ),
+      };
+    }
     return definition;
   };
 
@@ -285,18 +382,26 @@ export function createCanvasService(deps: CanvasDependencies) {
     ctx: OrgContext,
     id: string,
     revision: number,
-    next: { name?: string; definition?: CanvasDefinition; enabled?: boolean },
+    next: {
+      name?: string;
+      definition?: CanvasDefinition;
+      enabled?: boolean;
+      share?: { subjects: unknown; description: string };
+    },
   ) =>
     named(
       withOrg(ctx, async (tx) => {
+        const current = editable(await read(tx, ctx, id));
         const { rows } = await tx.execute(sql`
           UPDATE canvas_designs SET
             name = coalesce(${next.name ?? null}, name),
             ready_key = CASE WHEN ${next.name ?? null}::text IS NULL THEN ready_key END,
             definition = coalesce(${next.definition ? JSON.stringify(next.definition) : null}::jsonb, definition),
+            home_subjects = coalesce(${next.share ? JSON.stringify(next.share.subjects) : null}::jsonb, home_subjects),
+            home_description = coalesce(${next.share?.description ?? null}, home_description),
             revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
           WHERE organization_id = ${ctx.orgId} AND id = ${id} AND revision = ${revision}
-            AND (${next.enabled ?? null}::boolean IS NULL OR enabled = ${next.enabled ?? null})
+            AND template_id IS NULL AND (${next.enabled ?? null}::boolean IS NULL OR enabled = ${next.enabled ?? null})
           RETURNING id`);
         if (!rows.length) {
           const now = await read(tx, ctx, id);
@@ -306,6 +411,9 @@ export function createCanvasService(deps: CanvasDependencies) {
             iso(now.updated_at),
           );
         }
+        if (current.kind === "templates" && (next.definition || next.name))
+          await tx.execute(sql`UPDATE canvas_template_views SET saved = false
+            WHERE organization_id = ${ctx.orgId} AND template_id = ${id}`);
         await store(tx, ctx, id);
         // Refuses, and takes back, a change to a design of a closed team module.
         return read(tx, ctx, id);
@@ -315,6 +423,14 @@ export function createCanvasService(deps: CanvasDependencies) {
   const manage = async (ctx: OrgContext, module?: string) => {
     await deps.assertManager(ctx);
     await assertSetupOpen(ctx, [module], missing);
+  };
+  const assertTemplateTargetsOpen = async (ctx: OrgContext, row: Row) => {
+    const views = (row.template_views ?? []) as Row[];
+    await assertSetupOpen(
+      ctx,
+      views.map((view) => String(view.module)),
+      missing,
+    );
   };
   const checkPublish = async (ctx: OrgContext, row: Row, definition: CanvasDefinition) => {
     if (row.kind !== "form") return;
@@ -331,17 +447,32 @@ export function createCanvasService(deps: CanvasDependencies) {
   };
 
   return {
-    async list(ctx: OrgContext): Promise<CanvasSummary[]> {
-      await manage(ctx);
-      await ensureReady(ctx);
+    ...templateOperations(deps, { read, stale, store, insert, named }),
+    async list(ctx: OrgContext, scope: "module" | "home" = "module"): Promise<CanvasSummary[]> {
+      await manageKind(ctx, scope);
+      if (scope === "module") await ensureReady(ctx);
       const { rows } = await withOrg(ctx, (tx) =>
         tx.execute(sql`
           SELECT ${COLUMNS} FROM canvas_designs d WHERE d.organization_id = ${ctx.orgId}
+            AND (d.kind = 'home') = ${scope === "home"}
           ORDER BY d.module, d.kind, lower(d.name)`),
       );
-      const names = [...new Set(rows.map((row) => String(row.module)))];
+      if (scope === "home") return rows.map((row) => summary(row, new Map()));
+      const names = [
+        ...new Set(
+          rows.flatMap((row) => [
+            String(row.module),
+            ...((row.template_views ?? []) as Row[]).map((view) => String(view.module)),
+          ]),
+        ),
+      ];
+      const closed = await closedSetups(ctx);
       const modules = new Map(
-        await Promise.all(names.map(async (name) => [name, await deps.module(ctx, name)] as const)),
+        await Promise.all(
+          names.map(
+            async (name) => [name, closed.has(name) ? null : await moduleOf(ctx, name)] as const,
+          ),
+        ),
       );
       return openSetups(
         ctx,
@@ -350,7 +481,6 @@ export function createCanvasService(deps: CanvasDependencies) {
     },
 
     async get(ctx: OrgContext, id: string): Promise<CanvasForEditor> {
-      await manage(ctx);
       return forEditor(ctx, await withOrg(ctx, (tx) => read(tx, ctx, id)));
     },
 
@@ -359,14 +489,17 @@ export function createCanvasService(deps: CanvasDependencies) {
       ctx: OrgContext,
       input: { place: CanvasPlace; name: string; definition: unknown; from?: string },
     ): Promise<string> {
-      await manage(ctx);
       const parsed = placeSchema.safeParse(input.place);
       if (!parsed.success) throw new ValidationError({ module: ["Choose a module."] });
       const place = parsed.data;
-      await manage(ctx, place.module);
+      await manageKind(ctx, place.kind);
+      if (place.kind !== "home") await assertSetupOpen(ctx, [place.module], missing);
       const { name } = parseInput(z.object({ name: nameSchema }), { name: input.name });
-      const module = await deps.module(ctx, place.module);
-      if (!module || (place.layoutId && !module.layoutIds.includes(place.layoutId)))
+      const module = await moduleOf(ctx, place.module);
+      if (
+        place.kind !== "home" &&
+        (!module || (place.layoutId && !module.layoutIds.includes(place.layoutId)))
+      )
         throw new NotFoundError(errorText("canvasModule", "This module or layout does not exist."));
       const source = input.from
         ? await withOrg(ctx, (tx) => read(tx, ctx, String(input.from)))
@@ -378,14 +511,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       const definition = await checked(ctx, place, input.definition, stored, input.from ?? null);
       return named(
         withOrg(ctx, async (tx) => {
-          const { rows } = await tx.execute(sql`
-            SELECT count(*)::int AS count FROM canvas_designs WHERE organization_id = ${ctx.orgId}`);
-          if (Number((rows[0] as Row).count) >= CANVAS_LIMITS.designs)
-            throw new ConflictError(
-              errorText("canvasCount", `There can be at most ${CANVAS_LIMITS.designs} designs.`, {
-                max: CANVAS_LIMITS.designs,
-              }),
-            );
+          await assertRoom(tx, ctx, place.kind);
           return insert(tx, ctx, place, name, definition);
         }),
       );
@@ -398,8 +524,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       revision: number,
       input: { name?: string; definition: unknown },
     ): Promise<CanvasForEditor> {
-      await manage(ctx);
-      const row = await withOrg(ctx, (tx) => read(tx, ctx, id));
+      const row = editable(await withOrg(ctx, (tx) => read(tx, ctx, id)));
       const place = summary(row, new Map());
       const name =
         input.name === undefined
@@ -424,36 +549,43 @@ export function createCanvasService(deps: CanvasDependencies) {
     },
 
     async rename(ctx: OrgContext, id: string, revision: number, name: string) {
-      await manage(ctx);
       const parsed = parseInput(z.object({ name: nameSchema }), { name });
       const row = await change(ctx, id, parseInput(revisionSchema, revision), parsed);
       return summary(row, new Map());
     },
 
     async copy(ctx: OrgContext, id: string, name: string): Promise<string> {
-      await manage(ctx);
       const parsed = parseInput(z.object({ name: nameSchema }), { name });
       return named(
         withOrg(ctx, async (tx) => {
-          const row = await read(tx, ctx, id);
-          return insert(
-            tx,
-            ctx,
-            summary(row, new Map()),
-            parsed.name,
-            row.definition as CanvasDefinition,
-          );
+          const row = editable(await read(tx, ctx, id));
+          const place = summary(row, new Map());
+          await assertRoom(tx, ctx, place.kind);
+          return insert(tx, ctx, place, parsed.name, row.definition as CanvasDefinition);
         }),
       );
     },
 
-    async setEnabled(ctx: OrgContext, id: string, enabled: boolean): Promise<CanvasSummary> {
-      await manage(ctx);
+    async setEnabled(
+      ctx: OrgContext,
+      id: string,
+      enabled: boolean,
+      revision?: number,
+    ): Promise<CanvasSummary> {
       return withOrg(ctx, async (tx) => {
-        const row = await read(tx, ctx, id);
+        const row = editable(await read(tx, ctx, id));
+        await assertTemplateTargetsOpen(ctx, row);
+        if (revision !== undefined && Number(row.revision) !== revision) throw stale(row);
+        if (row.kind === "home" && enabled && !(row.home_subjects as unknown[]).length)
+          throw new ValidationError({
+            subjects: [
+              errorText("homePageShare", "Choose at least one person or group of people."),
+            ],
+          });
         if (enabled === true) await checkPublish(ctx, row, row.definition as CanvasDefinition);
         const updated = await tx.execute(sql`
-          UPDATE canvas_designs SET enabled = ${enabled === true}
+          UPDATE canvas_designs SET enabled = ${enabled === true},
+            revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
           WHERE organization_id = ${ctx.orgId} AND id = ${id} AND revision = ${Number(row.revision)}
           RETURNING id`);
         if (!updated.rows.length) {
@@ -464,24 +596,30 @@ export function createCanvasService(deps: CanvasDependencies) {
             iso(now.updated_at),
           );
         }
-        return summary({ ...row, enabled: enabled === true }, new Map());
+        await store(tx, ctx, id);
+        return summary(
+          { ...row, enabled: enabled === true, revision: Number(row.revision) + 1 },
+          new Map(),
+        );
       });
     },
 
-    async remove(ctx: OrgContext, id: string): Promise<CanvasSummary> {
-      await manage(ctx);
+    async remove(ctx: OrgContext, id: string, revision?: number): Promise<CanvasSummary> {
       return withOrg(ctx, async (tx) => {
-        const row = await read(tx, ctx, id);
-        await tx.execute(sql`
-          DELETE FROM canvas_designs WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
+        const row = editable(await read(tx, ctx, id));
+        await assertTemplateTargetsOpen(ctx, row);
+        if (revision !== undefined && Number(row.revision) !== revision) throw stale(row);
+        const removed = await tx.execute(sql`
+          DELETE FROM canvas_designs WHERE organization_id = ${ctx.orgId} AND id = ${id}
+            AND revision = ${Number(row.revision)} AND template_id IS NULL RETURNING id`);
+        if (!removed.rows.length) throw stale(await read(tx, ctx, id));
         return summary(row, new Map());
       });
     },
 
     async versions(ctx: OrgContext, id: string): Promise<CanvasVersion[]> {
-      await manage(ctx);
       return withOrg(ctx, async (tx) => {
-        await read(tx, ctx, id);
+        editable(await read(tx, ctx, id));
         const { rows } = await tx.execute(sql`
           SELECT revision, name, saved_by, saved_at FROM canvas_versions
           WHERE organization_id = ${ctx.orgId} AND design_id = ${id} ORDER BY revision DESC`);
@@ -495,18 +633,16 @@ export function createCanvasService(deps: CanvasDependencies) {
     },
 
     async version(ctx: OrgContext, id: string, revision: number): Promise<EditorDefinition> {
-      await manage(ctx);
       const [design, old] = await withOrg(ctx, async (tx) => [
         await read(tx, ctx, id),
         await loadVersion(tx, ctx, id, parseInput(revisionSchema, revision)),
       ]);
-      const module = await deps.module(ctx, String(design.module));
+      const module = await moduleOf(ctx, String(editable(design).module));
       return definitionForEditor(old.definition, module ?? NOTHING);
     },
 
     /** An old version becomes the newest one; nothing in between is lost. */
     async restore(ctx: OrgContext, id: string, revision: number, old: number) {
-      await manage(ctx);
       const [row, { definition }] = await withOrg(
         ctx,
         async (tx) =>
@@ -515,6 +651,7 @@ export function createCanvasService(deps: CanvasDependencies) {
             await loadVersion(tx, ctx, id, parseInput(revisionSchema, old)),
           ] as const,
       );
+      editable(row);
       if (row.enabled === true) await checkPublish(ctx, row, definition);
       return forEditor(
         ctx,
@@ -525,15 +662,58 @@ export function createCanvasService(deps: CanvasDependencies) {
       );
     },
 
+    async homeSharing(ctx: OrgContext, id: string) {
+      await manageKind(ctx, "home");
+      const [row, choices] = await Promise.all([
+        withOrg(ctx, (tx) => read(tx, ctx, id)),
+        homeAudienceChoices(ctx),
+      ]);
+      if (row.kind !== "home") throw missing();
+      return {
+        choices,
+        name: String(row.name),
+        description: String(row.home_description),
+        subjects: homeAudienceSchema.parse(row.home_subjects),
+        revision: Number(row.revision),
+      };
+    },
+
+    async shareHome(ctx: OrgContext, id: string, revision: number, raw: unknown) {
+      await manageKind(ctx, "home");
+      const { name, description, subjects } = parseInput(
+        z.object({
+          name: nameSchema,
+          description: z.string().trim().max(HOME_LIMITS.description),
+          subjects: homeAudienceSchema,
+        }),
+        raw,
+      );
+      const [row, choices] = await Promise.all([
+        withOrg(ctx, (tx) => read(tx, ctx, id)),
+        homeAudienceChoices(ctx),
+      ]);
+      if (row.kind !== "home") throw missing();
+      const known = knownHomeSubjects(choices, subjects);
+      if (!known.length)
+        throw new ValidationError({
+          subjects: [errorText("homePageShare", "Choose at least one person or group of people.")],
+        });
+      return forEditor(
+        ctx,
+        await change(ctx, id, revision, { name, share: { subjects: known, description } }),
+      );
+    },
+
     /** A design from a file, fitted to a module; answers how many parts had to be left out. */
     async fit(
       ctx: OrgContext,
       place: CanvasPlace,
       input: unknown,
     ): Promise<{ definition: EditorDefinition; dropped: number }> {
-      await manage(ctx, place.module);
+      await manageKind(ctx, place.kind);
+      if (place.kind !== "home") await assertSetupOpen(ctx, [place.module], missing);
       const parsed = parseEditorDefinition(input, place);
-      const module = await deps.module(ctx, place.module);
+      const module = await moduleOf(ctx, place.module);
       const whole = unseal(parsed, null);
       const definition = unseal(definitionForEditor(whole, module ?? NOTHING), null);
       return {
@@ -585,12 +765,15 @@ export function createCanvasService(deps: CanvasDependencies) {
           throw new ConflictError(
             errorText("canvasAssignments", "Somebody else changed the assignment. Open it again."),
           );
-        const ids = [...new Set(Object.values(wanted))];
+        const additions = Object.entries(wanted).filter(([profile, id]) => now[profile] !== id);
         const { rows } = await tx.execute(sql`
-          SELECT id FROM canvas_designs WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
-            AND module = ${module} AND layout_id = ${layoutId}`);
+          SELECT d.id FROM canvas_designs d
+          LEFT JOIN canvas_designs template ON template.organization_id = d.organization_id AND template.id = d.template_id
+          WHERE d.organization_id = ${ctx.orgId} AND d.kind = ${kind}
+            AND d.module = ${module} AND d.layout_id = ${layoutId}
+            AND (d.template_id IS NULL OR template.enabled)`);
         const known = new Set(rows.map((row) => String(row.id)));
-        if (!ids.every((id) => known.has(id))) throw missing();
+        if (!additions.every(([, id]) => known.has(id))) throw missing();
         await tx.execute(sql`
           DELETE FROM canvas_assignments WHERE organization_id = ${ctx.orgId}
             AND module = ${module} AND layout_id = ${layoutId} AND kind = ${kind}`);
@@ -621,10 +804,11 @@ export function createCanvasService(deps: CanvasDependencies) {
         tx.execute(sql`
           SELECT d.id, d.name, d.ready_key, d.definition FROM canvas_assignments a
           JOIN canvas_designs d ON d.organization_id = a.organization_id AND d.id = a.design_id
+          LEFT JOIN canvas_designs template ON template.organization_id = d.organization_id AND template.id = d.template_id
           WHERE a.organization_id = ${ctx.orgId} AND a.module = ${module}
             AND a.layout_id = ${layout} AND a.profile_id = ${access.profileId}
             AND a.kind = ${kind} AND d.kind = a.kind
-            AND d.enabled AND d.module = a.module AND d.layout_id = a.layout_id`),
+            AND d.enabled AND (d.template_id IS NULL OR template.enabled) AND d.module = a.module AND d.layout_id = a.layout_id`),
       );
       return rows[0] ? forViewer(rows[0], known) : null;
     },
@@ -676,7 +860,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       const { rows } = await withOrg(ctx, (tx) =>
         tx.execute(sql`
           SELECT id, module, definition FROM canvas_designs
-          WHERE organization_id = ${ctx.orgId} AND jsonb_array_length(definition->'rules') > 0
+          WHERE organization_id = ${ctx.orgId} AND template_id IS NULL AND kind <> 'home' AND jsonb_array_length(definition->'rules') > 0
           ORDER BY module, lower(name)`),
       );
       const closed = await closedSetups(ctx);

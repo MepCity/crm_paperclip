@@ -57,6 +57,8 @@
     "agents": "Aracı bulunamadı."
   },
   "kinds": {
+    "widget": "Araç",
+    "query": "Sorgu",
     "dashboard": "Pano bileşeni",
     "view": "Görünüm",
     "report": "Rapor",

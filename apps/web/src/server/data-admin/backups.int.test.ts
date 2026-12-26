@@ -20,6 +20,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { POST as attach } from "@/app/crm/v2.2/[module]/[recordId]/Attachments/route";
 import { POST as upload } from "@/app/crm/v2.2/[module]/actions/upload_file/route";
 import { GET } from "@/app/crm/v9/settings/data-backup/[backupId]/[part]/route";
+import { getCanvas } from "@/lib/canvas";
 import { getRecordService } from "@/lib/records";
 import { jobCatalog } from "@/server/automation/queue";
 import { runAppJobs } from "@/server/automation/testing";
@@ -127,6 +128,22 @@ it("packs every module and file, for administrators only", async () => {
 
   const noticeSettings = { enabled: false, thresholds: [75, 95], recipients: [ctx.userId] };
   await saveApiUsageNotices(ctx, noticeSettings);
+  const canvas = getCanvas();
+  const title = "Backed up home";
+  const design = await canvas.create(ctx, {
+    place: { kind: "home", module: "Home", layoutId: null, listStyle: null },
+    name: title,
+    definition: { version: 1, page: { gap: 8, maxWidth: null }, root: [], nodes: {}, rules: [] },
+  });
+  const metadata = await service.getModuleProjection("Leads");
+  const template = await canvas.create(ctx, {
+    place: { kind: "templates", module: "Leads", layoutId: metadata.layoutId, listStyle: null },
+    name: "Backed up template",
+    definition: { version: 1, page: { gap: 8, maxWidth: null }, root: [], nodes: {}, rules: [] },
+  });
+  await canvas.associateTemplate(ctx, template, 1, [
+    { module: "Leads", layoutId: metadata.layoutId },
+  ]);
   const id = await backups.start(ctx);
   await expect(backups.start(ctx)).rejects.toMatchObject({ messageKey: "backupPending" });
   expect(await run(ctx)).toMatchObject({ done: 1, failures: [] });
@@ -138,6 +155,18 @@ it("packs every module and file, for administrators only", async () => {
   const response = await download(admin, ctx.orgSlug, id);
   expect(response.headers.get("content-disposition")).toMatch(/CRM_Data_\d{4}-\d\d-\d\d_1\.zip/);
   const data = await unpack(response);
+  expect(JSON.parse(data["Configuration/Canvas.json"] ?? "null")).toMatchObject({
+    version: 1,
+    designs: expect.arrayContaining([
+      expect.objectContaining({
+        design: expect.objectContaining({ id: design, kind: "home", name: title }),
+      }),
+      expect.objectContaining({
+        design: expect.objectContaining({ id: template, kind: "templates" }),
+        views: [expect.objectContaining({ module: "Leads", layout_id: metadata.layoutId })],
+      }),
+    ]),
+  });
   expect(JSON.parse(data["Settings/ApiUsageNotifications.json"] ?? "null")).toEqual(noticeSettings);
   // A cell never starts a formula, and the comma stays inside its cell.
   expect(data["Data/Leads.csv"]).toContain("'=cmd|'/c calc'!A1");

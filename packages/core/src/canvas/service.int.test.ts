@@ -272,3 +272,133 @@ it("returns active print designs only in the reader's organization, with field a
   expect(JSON.stringify(visible)).not.toContain("Phone");
   expect(await canvas.printDesigns(other, "Leads")).toEqual([]);
 });
+
+const templatePlace = { ...PLACE, kind: "templates" } as const;
+const homePlace = { kind: "home", module: "Home", layoutId: null, listStyle: null } as const;
+const required = [field("Company"), field("Last_Name")];
+const withRequired = (value: string) => build(PAGE, [text(value), ...required]);
+const leadsView = { module: "Leads", layoutId: "Leads:layout:default" };
+const contactsView = { module: "Contacts", layoutId: "Contacts:layout:default" };
+
+it("requires saved views and checks each destination's required fields atomically", async () => {
+  const { ctx } = await createTestOrganization();
+  const id = await canvas.create(ctx, {
+    place: templatePlace,
+    name: "Template",
+    definition: design("Missing"),
+  });
+  const associated = await canvas.associateTemplate(ctx, id, 1, [contactsView, leadsView]);
+  await expect(canvas.publishTemplate(ctx, id, associated.revision)).rejects.toThrow(
+    "Save every associated view",
+  );
+  const views = await canvas.templateViews(ctx, id);
+  let revision = associated.revision;
+  for (const view of views) {
+    revision = (await canvas.saveTemplateView(ctx, id, revision, view.id, view.draft)).revision;
+  }
+  await expect(canvas.publishTemplate(ctx, id, revision)).rejects.toThrow(/Contacts.*Last Name/);
+  expect((await canvas.list(ctx)).filter((design) => design.kind === "form")).toEqual([]);
+});
+
+it("publishes independently of drafts, suspends linked forms, and preserves only detached forms on deletion", async () => {
+  const { ctx } = await createTestOrganization();
+  const id = await canvas.create(ctx, {
+    place: templatePlace,
+    name: "Template",
+    definition: withRequired("Published"),
+  });
+  let { revision } = await canvas.associateTemplate(ctx, id, 1, [leadsView, contactsView]);
+  const views = await canvas.templateViews(ctx, id);
+  for (const view of views) {
+    revision = (await canvas.saveTemplateView(ctx, id, revision, view.id, view.draft)).revision;
+  }
+  const first = await canvas.publishTemplate(ctx, id, revision);
+  const lead = views.find(({ module }) => module === "Leads");
+  const contact = views.find(({ module }) => module === "Contacts");
+  if (!lead || !contact) throw new Error("Missing associated views.");
+  const profile = await profileOf(ctx, "administrator");
+  await canvas.assign(ctx, "Leads", lead.layoutId, {}, { [profile]: lead.id }, "form");
+  await canvas.assign(ctx, "Contacts", contact.layoutId, {}, { [profile]: contact.id }, "form");
+  await expect(
+    canvas.save(ctx, lead.id, 1, { definition: withRequired("Direct edit") }),
+  ).rejects.toBeInstanceOf(ForbiddenError);
+  const next = await canvas.save(ctx, id, first.revision, {
+    definition: withRequired("New draft"),
+  });
+  expect((await canvas.templateViews(ctx, id)).every((view) => !view.saved)).toBe(true);
+  expect(JSON.stringify(await canvas.recordDesign(ctx, "Leads", lead.layoutId, "form"))).toContain(
+    "Published",
+  );
+  await expect(canvas.publishTemplate(ctx, id, next.revision)).rejects.toThrow(
+    "Save every associated view",
+  );
+  revision = next.revision;
+  for (const view of await canvas.templateViews(ctx, id))
+    revision = (await canvas.saveTemplateView(ctx, id, revision, view.id, view.draft)).revision;
+  revision = (await canvas.publishTemplate(ctx, id, revision)).revision;
+  expect(JSON.stringify(await canvas.recordDesign(ctx, "Leads", lead.layoutId, "form"))).toContain(
+    "New draft",
+  );
+  const off = await canvas.setEnabled(ctx, id, false, revision);
+  expect(await canvas.recordDesign(ctx, "Leads", lead.layoutId, "form")).toBeNull();
+  const on = await canvas.setEnabled(ctx, id, true, off.revision);
+  expect(await canvas.recordDesign(ctx, "Leads", lead.layoutId, "form")).not.toBeNull();
+  revision = (await canvas.unsyncTemplateView(ctx, id, on.revision, lead.id, "Separate form"))
+    .revision;
+  await canvas.remove(ctx, id, revision);
+  expect(await canvas.recordDesign(ctx, "Leads", lead.layoutId, "form")).toMatchObject({
+    name: "Separate form",
+  });
+  expect(await canvas.recordDesign(ctx, "Contacts", contact.layoutId, "form")).toBeNull();
+  await expect(canvas.get(ctx, contact.id)).rejects.toThrow("does not exist");
+});
+
+it("does not let another organization read, associate, or save a template mapping", async () => {
+  const [{ ctx }, { ctx: stranger }] = await Promise.all([
+    createTestOrganization(),
+    createTestOrganization(),
+  ]);
+  const id = await canvas.create(ctx, {
+    place: templatePlace,
+    name: "Template",
+    definition: withRequired("Local"),
+  });
+  await canvas.associateTemplate(ctx, id, 1, [leadsView]);
+  const [view] = await canvas.templateViews(ctx, id);
+  if (!view) throw new Error("Missing associated view.");
+  await expect(canvas.get(stranger, id)).rejects.toThrow("does not exist");
+  await expect(canvas.templateViews(stranger, id)).rejects.toThrow("does not exist");
+  await expect(canvas.associateTemplate(stranger, id, 2, [contactsView])).rejects.toThrow(
+    "does not exist",
+  );
+  await expect(canvas.saveTemplateView(stranger, id, 2, view.id, view.draft)).rejects.toThrow(
+    "does not exist",
+  );
+});
+
+it.each([
+  ["templates", 10],
+  ["home", 50],
+] as const)("enforces the %s limit when writers race", async (kind, limit) => {
+  const { ctx } = await createTestOrganization();
+  const service = createCanvasService({ ...deps, assertHomeManager: deps.assertManager });
+  const place = kind === "home" ? homePlace : templatePlace;
+  const make = (index: number) =>
+    service.create(ctx, {
+      place,
+      name: `Design ${index}`,
+      definition: emptyDefinition(place),
+    });
+  for (let index = 1; index < limit; index++) await make(index);
+  const raced = await Promise.allSettled([make(limit), make(limit + 1)]);
+  expect(raced.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+  const refused = raced.find((result) => result.status === "rejected");
+  expect(String(refused?.reason)).toContain(`at most ${limit}`);
+  const stored = (await service.list(ctx, kind === "home" ? "home" : "module")).filter(
+    (item) => item.kind === kind,
+  );
+  expect(stored).toHaveLength(limit);
+  await expect(service.copy(ctx, stored[0]?.id ?? "", "Another")).rejects.toThrow(
+    `at most ${limit}`,
+  );
+});

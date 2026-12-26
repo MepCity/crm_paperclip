@@ -1,8 +1,10 @@
+import type { CanvasView } from "@crm/core/canvas/model";
 import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards/types";
 import type { HomeActivityKind } from "@crm/core/home-pages/model";
 import type { SortSpec } from "@crm/core/records";
 import type { RecordAccess } from "@/lib/access";
 import type { ComponentResult } from "@/modules/analytics/port";
+import type { TestResult } from "@/modules/developer/query-result";
 import type { ReportResult } from "@/modules/reports/port";
 
 /** Records on one page of a list until the person chooses another size, and of a report. */
@@ -88,6 +90,7 @@ export type HomeResult =
     }
   | {
       state: "records";
+      canvas?: CanvasView;
       viewId: string;
       name: string;
       systemDefined: boolean;
@@ -112,6 +115,8 @@ export type HomeResult =
       cut: boolean;
       access: HomeAccess;
     }
+  | { state: "query"; result: TestResult }
+  | { state: "widget"; widgetId: string; title: string }
   | { state: "kiosk"; title: string; description: string }
   | { state: "unavailable"; reason: "forbidden" | "missing" | "failed" };
 export type HomeResults = Readonly<Record<string, HomeResult>>;
@@ -125,8 +130,16 @@ export interface HomeChoices {
   }[];
   modules: readonly {
     apiName: string;
-    views: readonly { id: string; name: string; systemDefined: boolean }[];
+    designs?: readonly {
+      id: string;
+      name: string;
+      readyKey: string | null;
+      listStyle: CanvasView["listStyle"];
+    }[];
+    views: readonly { id: string; name: string; systemDefined: boolean; isDefault?: boolean }[];
   }[];
   reports: readonly { id: string; name: string; readyMade: boolean }[];
+  widgets?: readonly { id: string; name: string }[];
+  queries?: readonly { id: string; name: string }[];
   kiosks: readonly { id: string; title: string }[];
 }

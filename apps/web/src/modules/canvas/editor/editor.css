@@ -600,3 +600,27 @@
   font-weight: 600;
   text-decoration: underline;
 }
+
+.ce-template-map {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+.ce-template-tabs,
+.ce-template-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.ce-template-panel {
+  padding-top: 0;
+}
+.ce-mapped-sheet .ce-style-override {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.ce-mapped-sheet [data-part-hidden] {
+  opacity: 0.5;
+}
