@@ -257,6 +257,7 @@ describe("builder", () => {
     await userEvent.type(panel().getByLabelText("Value of prefix: A fixed value"), "VIP");
     await userEvent.selectOptions(panel().getByLabelText(/^Value of lead/), "record");
     const waitBox = panel().getByLabelText(/Wait for completion/);
+    expect(panel().getByText(/the function has 30 seconds to finish/)).toBeTruthy();
     expect(waitBox).toHaveProperty("checked", false);
     await userEvent.click(waitBox);
 

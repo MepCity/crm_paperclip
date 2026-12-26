@@ -100,6 +100,7 @@ export function storedServiceAccess<T extends object>(
   ctx: OrgContext,
   now: () => Date,
   build: () => T,
+  freshReads = false,
 ): ServiceAccess<T> | undefined {
   if (!runtime[persistenceKey] || stores.get(ctx.orgId)?.inUnit) return undefined;
   stores.get(ctx.orgId)?.memberIds.add(ctx.userId);
@@ -123,7 +124,8 @@ export function storedServiceAccess<T extends object>(
   const isOpen = () =>
     store?.inUnit
       ? service !== undefined
-      : reader !== undefined &&
+      : !freshReads &&
+        reader !== undefined &&
         Date.now() - opened < LONGEST_READER_MS &&
         (running > 0 || Date.now() - rested < RESTING_MS);
   return {

@@ -178,6 +178,8 @@ export interface FieldViewFlags {
 export const MAX_SELECTED_RECORDS = 500;
 /** Sizes a page of a list may have. */
 export const RECORD_PAGE_SIZES = [10, 20, 30, 40, 50, 100] as const;
+/** Larger page accepted by the record service when serving functions. */
+export const FUNCTION_RECORD_PAGE_SIZE = 200;
 /** The page of a read that goes on to the last one, for a few named fields: fewer searches. */
 export const WHOLE_READ_PAGE_SIZE = 500;
 
@@ -821,7 +823,7 @@ export interface RecordService {
     id?: RecordId,
   ): Promise<AssignmentPermit>;
   getHomeCurrency(): Promise<CurrencyDefinition>;
-  getModule(module: ModuleApiName): Promise<ModuleMetadata>;
+  getModule(module: ModuleApiName, options?: { forLookupWrite?: true }): Promise<ModuleMetadata>;
   listViews(module: ModuleApiName): Promise<readonly ListView[]>;
   getView(module: ModuleApiName, viewId: string): Promise<ListView>;
   list(module: ModuleApiName, query: ListQuery): Promise<ListResult>;

@@ -101,6 +101,7 @@ import type {
   SortSpec,
 } from "../contract";
 import {
+  FUNCTION_RECORD_PAGE_SIZE,
   isCalculated,
   MAX_SELECTED_RECORDS,
   RECORD_PAGE_SIZES,
@@ -609,6 +610,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
    * copy each time. Only for callers that never change it.
    */
   sharedMetadata?: boolean;
+  /** For a service reused across requests, refresh durable state before each operation. */
+  freshReads?: boolean;
   /** Bounded principal (ADR 0019 §3.1). */
   actor?: ActorRef;
   /** Definitions and records commit through it; shared by every service for this organization. */
@@ -1140,7 +1143,12 @@ export function createFixtureRecordService(
   const orgTimeZone = ctx.orgTimeZone ?? timeZone;
   const access = opened
     ? undefined
-    : storedServiceAccess(ctx, clock, () => createFixtureRecordService(context, options, true));
+    : storedServiceAccess(
+        ctx,
+        clock,
+        () => createFixtureRecordService(context, options, true),
+        options?.freshReads,
+      );
   if (access) return deferredService(FIXTURE_SERVICE_SHAPE, access);
   const state = readyStore(ctx, clock);
   if (!state) throw new Error("Record state is unavailable");
@@ -5766,7 +5774,7 @@ export function createFixtureRecordService(
         views,
       };
     },
-    async getModule(module) {
+    async getModule(module, metadataOptions) {
       assertWebformCanRead();
       const acc = await accessFor();
       assertKnown(acc, module);
@@ -5778,7 +5786,11 @@ export function createFixtureRecordService(
       }
       return copy(
         acc
-          ? projectMetadataForViewer(knownTargets(acc, metadata), restrictionsOf(module, acc))
+          ? projectMetadataForViewer(
+              // Lookup shorthand needs the original number of targets, even for a limited reader.
+              metadataOptions?.forLookupWrite ? metadata : knownTargets(acc, metadata),
+              restrictionsOf(module, acc),
+            )
           : metadata,
       );
     },
@@ -5830,6 +5842,7 @@ export function createFixtureRecordService(
         errors.page = ["Choose a positive integer page."];
       if (
         !(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage) &&
+        !(query.perPage === FUNCTION_RECORD_PAGE_SIZE && options?.source === "function") &&
         !(query.perPage === WHOLE_READ_PAGE_SIZE && query.fields)
       )
         errors.perPage = ["Choose a supported page size."];

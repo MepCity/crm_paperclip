@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
+import { FUNCTION_LIMITS, functionLimits } from "@crm/core/functions/limits";
 import type {
   FunctionCode,
   FunctionRun,
@@ -53,6 +53,9 @@ const HELP = [
   ],
   ["create", 'crm.create("Tasks", { Subject: "…" })'],
   ["update", 'crm.update("Leads", id, { City: "…" })'],
+  ["related", 'crm.related("Accounts", id, "Contacts", { fields: ["Full_Name"], perPage: 200 })'],
+  ["users", "crm.users()"],
+  ["call", 'crm.call("Api_Name", { city: "İzmir" })'],
   ["variable", 'crm.getVariable("Api_Name"), crm.setVariable("Api_Name", value)'],
   ["query", 'crm.query("Api_Name", { city: "İzmir" }).records'],
   [
@@ -236,6 +239,8 @@ export function FunctionEditor({
   const [changed, keep] = useChanged(input);
   const unsaved = useUnsavedChanges(changed);
   const settings = `/crm/${orgSlug}/settings`;
+  const scheduled = fn.category === "schedule";
+  const limits = functionLimits(scheduled ? "schedule" : "test");
 
   const refreshRuns = async () => {
     const next = await loadFunctionRuns(orgSlug, { functionId: fn.id }).catch(() => NO_ANSWER);
@@ -339,12 +344,24 @@ export function FunctionEditor({
             <p className="text-text-muted">{t("functions.rights")}</p>
             <p className="text-text-muted">
               {t("functions.limits", {
-                seconds: FUNCTION_LIMITS.computeMs / 1000,
-                memory: FUNCTION_LIMITS.memoryBytes / 1024 ** 2,
-                calls: FUNCTION_LIMITS.calls,
-                writes: FUNCTION_LIMITS.writes,
+                duration: scheduled
+                  ? t("functions.limitMinutes", { count: limits.totalMs / 60_000 })
+                  : t("functions.limitSeconds", { count: limits.totalMs / 1000 }),
+                seconds: limits.computeMs / 1000,
+                memory: limits.memoryBytes / 1024 ** 2,
+                calls: limits.calls,
               })}
             </p>
+            {scheduled && (
+              <p className="text-text-muted">
+                {t("functions.scheduleTestLimits", {
+                  seconds: FUNCTION_LIMITS.totalMs / 1000,
+                  compute: FUNCTION_LIMITS.computeMs / 1000,
+                  memory: FUNCTION_LIMITS.memoryBytes / 1024 ** 2,
+                  calls: FUNCTION_LIMITS.calls,
+                })}
+              </p>
+            )}
           </section>
           <section aria-label={t("functions.uses")} className="space-y-2 text-sm">
             <h3 className="text-lg font-semibold text-text">{t("functions.uses")}</h3>

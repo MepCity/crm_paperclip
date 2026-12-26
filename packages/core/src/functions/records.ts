@@ -1,13 +1,25 @@
+import { setImmediate } from "node:timers/promises";
 import { z } from "zod";
 import { CONNECTION_LIMITS } from "../connections/model";
 import { isDatabaseFailure } from "../database-failure";
-import { type AppError, isAppError } from "../errors";
-import type { Criteria, RecordData, RecordInput, RecordService } from "../records/contract";
+import { type AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
+import {
+  type Criteria,
+  type FieldDefinition,
+  lookupTargetModules,
+  type RecordData,
+  type RecordInput,
+  type RecordService,
+} from "../records/contract";
+import { isJsonObject } from "../records/json";
+import { isMultiLookup, singleLookup } from "../records/multi-lookup";
+import { subformColumns } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { FUNCTION_LIMITS, type FunctionLimits } from "./limits";
+import type { FunctionArgument } from "./model";
 import { StopRunError } from "./sandbox";
-import { clean, UnusableValueError } from "./values";
+import { argumentValues, clean, UnusableValueError } from "./values";
 
 /** The part of the ordinary record service a function reaches, bound to one person. */
 export type FunctionRecords = Pick<
@@ -43,7 +55,7 @@ const query = z.strictObject({
   sort: z.strictObject({ field: name, order: z.enum(["asc", "desc"]) }).optional(),
   page: z.number().int().min(1).max(10_000).default(1),
   perPage: z
-    .union([10, 20, 30, 40, 50, 100].map((size) => z.literal(size)))
+    .union([10, 20, 30, 40, 50, 100, FUNCTION_LIMITS.maxPerPage].map((size) => z.literal(size)))
     .default(FUNCTION_LIMITS.perPage),
 });
 const plainValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
@@ -58,6 +70,15 @@ const requestSchema = z.union([
   z.tuple([z.literal("search"), name, query]),
   z.tuple([z.literal("create"), name, fields]),
   z.tuple([z.literal("update"), name, id, fields]),
+  z.tuple([
+    z.literal("related"),
+    name,
+    id,
+    name,
+    query.pick({ fields: true, page: true, perPage: true }).extend({ field: name.optional() }),
+  ]),
+  z.tuple([z.literal("users")]),
+  z.tuple([z.literal("call"), z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,49}$/), fields]),
 ]);
 type Request = z.infer<typeof requestSchema>;
 
@@ -75,6 +96,22 @@ export interface FunctionTools {
   invokeUrl: (ctx: OrgContext, request: Record<string, unknown>) => Promise<unknown>;
   /** A signal of the administrator's own about a person the run may see (ADR 0039). */
   raiseSignal: (ctx: OrgContext, signal: Record<string, unknown>) => Promise<unknown>;
+  users: (
+    ctx: OrgContext,
+  ) => Promise<readonly { id: string; name: string; email: string; active: boolean }[]>;
+}
+
+interface FunctionCalls {
+  resolve(
+    ctx: OrgContext,
+    apiName: string,
+  ): Promise<{
+    apiName: string;
+    code: string;
+    arguments: readonly FunctionArgument[];
+  } | null>;
+  remember(values: Readonly<Record<string, unknown>>): void;
+  signal?: AbortSignal;
 }
 
 export interface ErrorForCode {
@@ -83,10 +120,8 @@ export interface ErrorForCode {
 }
 const WRITES = new Set(["create", "update", "setVariable", "raiseSignal"]);
 export interface RecordGate {
-  call: (request: string) => Promise<string>;
+  call: (request: string, signal?: AbortSignal, depth?: number) => Promise<string>;
   used: { calls: number; writes: number };
-  /** Values the code read under a secret name: its log and result must not show them. */
-  secrets: Record<string, unknown[]>;
   /** Whether it asked for anything that stays: a write or a call to another service. */
   changed: boolean;
   /** The database failure that stopped the run; the code is not told and cannot go on. */
@@ -96,11 +131,92 @@ export interface RecordGate {
 /** `$access` says what the person may do, not what the record holds. */
 const plain = ({ id: recordId, fields: values }: RecordData) => ({ id: recordId, ...values });
 
+function lookupInput(field: FieldDefinition, value: unknown, path: string): unknown {
+  if (field.subform && Array.isArray(value)) {
+    const columns = subformColumns(field);
+    return value.map((row, index) =>
+      isJsonObject(row) ? lookupFields(columns, row, `${path}[${index}].`) : row,
+    );
+  }
+  if (isMultiLookup(field) && Array.isArray(value))
+    return value.map((ref, index) => lookupInput(singleLookup(field), ref, `${path}[${index}]`));
+  if (field.dataType !== "lookup" && field.dataType !== "multi_module_lookup") return value;
+  const ref = typeof value === "string" ? { id: value } : value;
+  if (!isJsonObject(ref) || typeof ref.id !== "string" || Object.hasOwn(ref, "module"))
+    return value;
+  const targets = lookupTargetModules(field);
+  if (targets.length !== 1)
+    throw new ValidationError({
+      [path]: [
+        errorText(
+          "functionLookupModule",
+          "Specify the module together with the record ID for this lookup.",
+        ),
+      ],
+    });
+  return { ...ref, module: targets[0] };
+}
+
+function lookupFields(
+  definitions: readonly FieldDefinition[],
+  input: Record<string, unknown>,
+  path = "",
+): RecordInput {
+  const result = { ...input };
+  for (const field of definitions)
+    if (!field.readOnly && field.masked?.open !== false && Object.hasOwn(input, field.apiName))
+      result[field.apiName] = lookupInput(field, input[field.apiName], path + field.apiName);
+  return result as RecordInput;
+}
+
+async function related(
+  records: FunctionRecords,
+  [, module, recordId, relatedModule, { field, page, perPage, fields: wanted }]: Extract<
+    Request,
+    ["related", ...unknown[]]
+  >,
+) {
+  await records.get(module, recordId);
+  const metadata = await records.getModule(relatedModule);
+  const candidates = metadata.fields.filter(
+    (candidate) =>
+      (candidate.dataType === "lookup" || isMultiLookup(candidate)) &&
+      lookupTargetModules(candidate).includes(module),
+  );
+  const lookup = field ? candidates.find((item) => item.apiName === field) : candidates[0];
+  if (!lookup || (!field && candidates.length > 1))
+    throw new ValidationError({
+      field: [
+        candidates.length > 1 && !field
+          ? errorText(
+              "functionRelatedAmbiguous",
+              "Several lookups point to this module. Specify the lookup field.",
+            )
+          : errorText("functionRelatedLookup", "Choose a lookup field that points to this module."),
+      ],
+    });
+  const converted =
+    relatedModule === "Leads" && lookup.apiName.startsWith("Converted_")
+      ? (await records.listViews(relatedModule)).find(({ id }) => id === "converted-leads")
+      : undefined;
+  const view = converted ?? (await allView(records, relatedModule));
+  const result = await records.list(relatedModule, {
+    viewId: view.id,
+    page,
+    perPage,
+    ...(wanted ? { fields: wanted } : {}),
+    filters: { field: lookup.apiName, comparator: "equal", value: { module, id: recordId } },
+  });
+  return { records: result.records.map(plain), more: result.moreRecords };
+}
+
 async function perform(
   ctx: OrgContext,
-  records: FunctionRecords,
+  recordService: () => FunctionRecords | Promise<FunctionRecords>,
   tools: Partial<FunctionTools> | undefined,
   request: Request,
+  functions: FunctionCalls | undefined,
+  signal: AbortSignal | undefined,
 ): Promise<unknown> {
   switch (request[0]) {
     case "getVariable":
@@ -113,13 +229,47 @@ async function perform(
       return tools?.invokeUrl?.(ctx, request[1]);
     case "raiseSignal":
       return tools?.raiseSignal?.(ctx, request[1]);
+    case "users":
+      return tools?.users?.(ctx);
+    case "call": {
+      const [, apiName, given] = request;
+      const fn = await functions?.resolve(ctx, apiName);
+      if (!fn)
+        throw new NotFoundError(
+          errorText("functionCallNotFound", `Function "${apiName}" was not found.`, { apiName }),
+        );
+      const { values, wrong } = argumentValues(fn.arguments, given);
+      functions?.remember(values);
+      if (wrong.length)
+        throw new ValidationError(Object.fromEntries(wrong.map((key) => [key, ["type"]])));
+      return {
+        apiName: fn.apiName,
+        code: fn.code,
+        names: Object.keys(values),
+        values: Object.values(values),
+      };
+    }
     case "get":
-      return plain(await records.get(request[1], request[2]));
+      return plain(await (await recordService()).get(request[1], request[2]));
     case "create":
-      return plain(await records.create(request[1], request[2] as RecordInput));
-    case "update":
-      return plain(await records.update(request[1], request[2], request[3] as RecordInput));
+    case "update": {
+      const [operation, module] = request;
+      const input = operation === "create" ? request[2] : request[3];
+      const records = await recordService();
+      const values = functions
+        ? lookupFields((await records.getModule(module, { forLookupWrite: true })).fields, input)
+        : (input as RecordInput);
+      signal?.throwIfAborted();
+      return plain(
+        operation === "create"
+          ? await records.create(module, values)
+          : await records.update(module, request[2], values),
+      );
+    }
+    case "related":
+      return related(await recordService(), request);
     case "search": {
+      const records = await recordService();
       const [, module, { where, match, fields: wanted, sort, page, perPage }] = request;
       const filters: Criteria | undefined = where.length
         ? { groupOperator: match === "any" ? "or" : "and", group: where as Criteria[] }
@@ -147,14 +297,18 @@ export function recordGate(deps: {
   /** Null once the person may not run this any more. */
   person: () => Promise<OrgContext | null>;
   records: (ctx: OrgContext) => FunctionRecords;
+  searchRecords?: (ctx: OrgContext) => FunctionRecords | Promise<FunctionRecords>;
   tools?: Partial<FunctionTools>;
+  functions?: FunctionCalls;
   describeError: (ctx: OrgContext, error: AppError) => Promise<ErrorForCode>;
   limits?: FunctionLimits;
   track?: (ctx: OrgContext, request: Request, ok: boolean) => void;
 }): RecordGate {
   const limits = deps.limits ?? FUNCTION_LIMITS;
+  // The browser's client-code gate keeps its existing wire limit.
+  const answerBytes = deps.functions ? limits.answerBytes : 1024 * 1024;
   const used = { calls: 0, writes: 0 };
-  const secrets: Record<string, unknown[]> = {};
+  const functions = deps.functions;
   let requests = 0;
   const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
   const broke = (error: unknown): never => {
@@ -166,9 +320,10 @@ export function recordGate(deps: {
   };
   const gate: RecordGate = {
     used,
-    secrets,
     changed: false,
-    async call(text) {
+    async call(text, signal = functions?.signal, depth) {
+      if (functions) await setImmediate();
+      if (signal?.aborted) throw new StopRunError("interrupted");
       if (gate.database) throw new StopRunError("engine_error");
       if (used.calls >= limits.calls) throw new StopRunError("call_limit");
       used.calls++;
@@ -188,27 +343,57 @@ export function recordGate(deps: {
         if (!(error instanceof UnusableValueError || error instanceof SyntaxError)) throw error;
         return refusal("invalid_request", "The request cannot be read.");
       }
+      if ((request[0] === "call") !== (depth !== undefined))
+        return refusal("invalid_request", "The request cannot be read.");
+      if (
+        !functions &&
+        (request[0] === "related" ||
+          request[0] === "users" ||
+          request[0] === "call" ||
+          (request[0] === "search" && request[2].perPage > FUNCTION_LIMITS.perPage))
+      )
+        return refusal("invalid_request", "The request cannot be read.");
       if (WRITES.has(request[0])) {
-        if (used.writes >= limits.writes) throw new StopRunError("call_limit");
         used.writes++;
       }
       if (request[0] === "invokeUrl" && ++requests > CONNECTION_LIMITS.requestsPerRun)
         throw new StopRunError("call_limit");
       const ctx = await deps.person().catch(broke);
+      if (signal?.aborted) throw new StopRunError("interrupted");
       if (!ctx) throw new StopRunError("no_access");
       if (WRITES.has(request[0]) || request[0] === "invokeUrl") gate.changed = true;
       let ok = false;
       try {
-        const value = await perform(ctx, deps.records(ctx), deps.tools, request);
+        if (depth !== undefined && depth > limits.callDepth)
+          throw new ValidationError(
+            {},
+            errorText(
+              "functionCallDepth",
+              `Functions can call one another up to ${limits.callDepth} levels deep.`,
+              { depth: limits.callDepth },
+            ),
+          );
+        const value = await perform(
+          ctx,
+          () =>
+            request[0] === "search" && deps.searchRecords
+              ? deps.searchRecords(ctx)
+              : deps.records(ctx),
+          deps.tools,
+          request,
+          functions,
+          signal,
+        );
         // Every value it ever had in this run: a replaced key may still open the other service.
         if (request[0] === "getVariable" || request[0] === "setVariable")
-          secrets[request[1]] = [...(secrets[request[1]] ?? []), value];
+          functions?.remember({ [request[1]]: value });
         const answer = JSON.stringify({ value: value ?? null });
-        ok = Buffer.byteLength(answer) <= limits.answerBytes;
+        ok = Buffer.byteLength(answer) <= answerBytes;
         return ok
           ? answer
           : refusal("too_large", "The answer is too large. Ask for fewer records or fields.");
       } catch (error) {
+        if (signal?.aborted) throw new StopRunError("interrupted");
         if (isDatabaseFailure(error)) return broke(error);
         if (isAppError(error)) {
           const { message, fields: places } = await deps.describeError(ctx, error);

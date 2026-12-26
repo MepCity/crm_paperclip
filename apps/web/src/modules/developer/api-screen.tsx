@@ -3,7 +3,7 @@
 import type { ApiUsage, ApiUsageNoticeSettings, UsageRow } from "@crm/core/api-usage";
 import { CONNECTION_LIMITS } from "@crm/core/connections/model";
 import { formatDate, formatDateTime, formatNumber } from "@crm/core/format";
-import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
+import { FUNCTION_LIMITS, SCHEDULE_FUNCTION_LIMITS } from "@crm/core/functions/limits";
 import { QUERY_LIMITS } from "@crm/core/queries/model";
 import { type FieldDefinition, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
@@ -435,8 +435,15 @@ function Limits() {
     written: MAX_RECORDS_PER_REQUEST,
     search: MAX_SEARCH_LENGTH,
     functionTime: FUNCTION_LIMITS.totalMs / 1000,
+    functionCompute: FUNCTION_LIMITS.computeMs / 1000,
+    functionMemory: FUNCTION_LIMITS.memoryBytes / 1024 ** 2,
     functionCalls: FUNCTION_LIMITS.calls,
-    functionWrites: FUNCTION_LIMITS.writes,
+    functionScheduleTime: SCHEDULE_FUNCTION_LIMITS.totalMs / 60_000,
+    functionScheduleCompute: SCHEDULE_FUNCTION_LIMITS.computeMs / 1000,
+    functionScheduleMemory: SCHEDULE_FUNCTION_LIMITS.memoryBytes / 1024 ** 2,
+    functionScheduleCalls: SCHEDULE_FUNCTION_LIMITS.calls,
+    functionPageSize: FUNCTION_LIMITS.maxPerPage,
+    functionCallDepth: FUNCTION_LIMITS.callDepth,
     queryRows: QUERY_LIMITS.rows,
     queryTime: QUERY_LIMITS.milliseconds / 1000,
     connectionRequests: CONNECTION_LIMITS.requestsPerRun,

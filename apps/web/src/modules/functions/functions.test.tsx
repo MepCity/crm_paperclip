@@ -87,11 +87,11 @@ const show = (children: React.ReactNode, language: "en" | "tr" = "en") =>
       <FormatProvider format={DEFAULT_FORMAT}>{children}</FormatProvider>
     </LanguageProvider>,
   );
-const editor = (language: "en" | "tr" = "en") =>
+const editor = (language: "en" | "tr" = "en", category = stored.category) =>
   show(
     <FunctionEditor
       orgSlug="acme"
-      stored={stored}
+      stored={{ ...stored, category }}
       uses={[]}
       runs={[]}
       versions={[version(2), version(1)]}
@@ -100,6 +100,25 @@ const editor = (language: "en" | "tr" = "en") =>
     />,
     language,
   );
+
+it("shows the selected category's limits and distinguishes scheduled runs from editor tests", () => {
+  editor("tr", "schedule");
+  expect(screen.getByText(/toplam süresi 15 dakika/).textContent).toMatch(
+    /120 saniye.*128 MB.*100\.000/,
+  );
+  expect(screen.getByText(/test çalıştırmasının toplam süresi 30 saniye/).textContent).toMatch(
+    /10 saniye.*64 MB.*5\.000/,
+  );
+  expect(screen.getByText('crm.call("Api_Name", { city: "İzmir" })')).toBeTruthy();
+  expect(screen.getByText("crm.users()")).toBeTruthy();
+  expect(screen.getByText(/crm\.related\(/)).toBeTruthy();
+  cleanup();
+  editor("en");
+  expect(screen.getByText(/One run has 30 seconds/).textContent).toMatch(
+    /10 seconds.*64 MB.*5,000/,
+  );
+  expect(screen.queryByText(/A test from this editor/)).toBeNull();
+});
 
 it("makes a function with an API name taken from its name", async () => {
   const user = userEvent.setup();

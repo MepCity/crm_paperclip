@@ -9,7 +9,7 @@ import {
   Functions,
   type FunctionsOptions,
 } from "@crm/core/functions";
-import { PostgresJobQueue } from "@crm/core/jobs";
+import { HandlerRegistry, PostgresJobQueue, Worker } from "@crm/core/jobs";
 import {
   addAccessTestMember,
   addTestMember,
@@ -247,16 +247,17 @@ describe("a test run", () => {
     ]);
   });
 
-  it("ends after too many requests, also when the code catches errors", async () => {
+  it("accepts more than 100 requests and more than 50 writes in an editor run", async () => {
     const { test, records } = await setup();
-    const reads = await test('for (;;) try { crm.search("Leads", { perPage: 10 }) } catch {}');
-    expect(reads).toMatchObject({ status: "failed", reason: "call_limit", calls: 100 });
-    const writes = await test(
-      'for (;;) try { crm.create("Leads", { Last_Name: "Many", Company: "x" }) } catch {}',
-    );
-    expect(writes).toMatchObject({ reason: "call_limit", writes: 50 });
+    const run = await test(`
+      for (let i = 0; i < 60; i++) {
+        crm.create("Leads", { Last_Name: "Many", Company: "x" });
+        crm.search("Leads", { perPage: 10 });
+      }
+    `);
+    expect(run).toMatchObject({ status: "done", calls: 120, writes: 60 });
     const { total } = (await records.search({ text: "Many", modules: ["Leads"] }))[0] ?? {};
-    expect(total).toBe(50);
+    expect(total).toBe(60);
   }, 60_000);
 
   it("keeps secrets out of the history", async () => {
@@ -275,6 +276,35 @@ describe("a test run", () => {
       message: "bad ••••••",
     });
     expect(JSON.stringify(run)).not.toMatch(/very-secret|hunter/);
+  });
+
+  it("calls the latest saved function in its own organization and allows deleting the callee", async () => {
+    const { ctx, functions, write } = await setup();
+    const other = await setup();
+    const callee = await write("return quantity", {
+      category: "schedule",
+      args: [{ name: "quantity", type: "number", value: 2 }],
+    });
+    await other.write('return "different organization"', { category: "automation" });
+    const caller = await write(`return crm.call("${callee.apiName.toUpperCase()}");`);
+    expect(await functions.test(ctx, caller.id, caller, {})).toMatchObject({ result: 2, calls: 1 });
+    await functions.save(
+      ctx,
+      callee.id,
+      {
+        code: "return quantity * 3",
+        arguments: callee.arguments,
+      },
+      callee.revision,
+    );
+    expect(await functions.test(ctx, caller.id, caller, {})).toMatchObject({ result: 6, calls: 1 });
+    expect(await functions.runs(ctx, { functionId: callee.id })).toEqual([]);
+    await functions.remove(ctx, callee.id);
+    expect(await functions.test(ctx, caller.id, caller, {})).toMatchObject({
+      status: "failed",
+      reason: "script_error",
+      line: 1,
+    });
   });
 
   it("stores characters and depths that the database would refuse", async () => {
@@ -609,6 +639,145 @@ describe("a schedule", () => {
     expect(await runs()).toMatchObject([{ status: "done" }]);
   });
 
+  it("renews a schedule's lease and executes workflow functions while that schedule is running", async () => {
+    const { ctx, write } = await setup();
+    const other = await setup();
+    const scheduled = await write(
+      'return crm.create("Accounts", { Account_Name: "Scheduled write" }).id;',
+      { category: "schedule" },
+    );
+    const localRule = await write('return "local workflow";', { category: "automation" });
+    const remoteRule = await other.write('return "other workflow";', { category: "automation" });
+    let now = START;
+    const queue = new PostgresJobQueue(jobCatalog, () => now);
+    const starts = vi.fn();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const functions = new Functions({
+      jobQueue: queue,
+      now: () => new Date(now),
+      records: (person) => {
+        const records = getRecordService(person);
+        return {
+          ...records,
+          async create(...args) {
+            starts();
+            await held;
+            return records.create(...args);
+          },
+        };
+      },
+    });
+    const schedules = new FunctionSchedules({
+      functions,
+      jobQueue: queue,
+      now: () => new Date(now),
+    });
+    const schedule = await schedules.save(ctx, {
+      name: "Daily",
+      description: "",
+      functionId: scheduled.id,
+      startDate: "2027-01-05",
+      startTime: "09:00",
+      repeat: { kind: "daily" },
+      end: { kind: "never" },
+      active: true,
+    });
+    now = Date.parse("2027-01-05T06:00:00Z");
+    const handlers = createFunctionHandlers(functions, schedules);
+    const renewMs = 30;
+    const worker = new Worker({
+      queue,
+      catalog: jobCatalog,
+      handlers: new HandlerRegistry(
+        jobHandlers().map(
+          (handler) => handlers.find(({ kind }) => kind === handler.kind) ?? handler,
+        ),
+      ),
+      workerId: "function-lease-test",
+      concurrency: 4,
+      pollMs: 10,
+      leaseMs: 3 * renewMs,
+      renewMs,
+    });
+    const renew = vi.spyOn(queue, "renew");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    worker.start();
+    try {
+      await vi.waitFor(() => expect(starts).toHaveBeenCalledTimes(1));
+      const [run] = await functions.runs(ctx, { scheduleId: schedule.id });
+      if (!run) throw new Error("Schedule run did not start.");
+      const findJob = () =>
+        withOrg(
+          ctx,
+          async (tx) =>
+            (
+              await tx.execute(sql`SELECT id, status, attempts, lease_expires_at
+          FROM jobs WHERE organization_id = ${ctx.orgId} AND payload->>'runId' = ${run.id}`)
+            ).rows[0],
+        );
+      const original = await findJob();
+      for (let step = 0; step < 8; step++) {
+        const previous = renew.mock.calls.length;
+        now += renewMs;
+        await vi.advanceTimersByTimeAsync(renewMs);
+        expect(renew.mock.calls.length).toBeGreaterThan(previous);
+        expect(
+          await Promise.all(renew.mock.results.slice(previous).map(({ value }) => value)),
+        ).not.toContain(false);
+        await queue.recoverExpired(100);
+        const job = await findJob();
+        expect(job).toMatchObject({ id: original?.id, status: "running", attempts: 1 });
+        expect(new Date(String(job?.lease_expires_at)).getTime()).toBeGreaterThan(now);
+      }
+      const otherWorker = new Functions({
+        jobQueue: queue,
+        now: () => new Date(now),
+        records: (person) => getRecordService(person),
+      });
+      await otherWorker.recover(ctx.orgId);
+      await otherWorker.runQueued(ctx.orgId, run.id);
+      for (const [person, fn] of [
+        [ctx, localRule],
+        [other.ctx, remoteRule],
+      ] as const)
+        await withOrg(person, (tx) =>
+          functions.enqueue(tx, person.orgId, {
+            functionId: fn.id,
+            source: "automation",
+            userId: person.userId,
+            values: {},
+          }),
+        );
+      await vi.waitFor(async () => {
+        expect(await functions.runs(ctx, { functionId: localRule.id })).toMatchObject([
+          { status: "done" },
+        ]);
+        expect(await functions.runs(other.ctx, { functionId: remoteRule.id })).toMatchObject([
+          { status: "done" },
+        ]);
+      });
+      expect(await functions.getRun(ctx, run.id)).toMatchObject({ status: "running" });
+      release();
+      await vi.waitFor(async () => {
+        expect(await functions.getRun(ctx, run.id)).toMatchObject({ status: "done", writes: 1 });
+        expect(await findJob()).toMatchObject({
+          id: original?.id,
+          status: "succeeded",
+          attempts: 1,
+        });
+      });
+      expect(starts).toHaveBeenCalledTimes(1);
+      expect(await functions.runs(ctx, { scheduleId: schedule.id })).toHaveLength(1);
+    } finally {
+      release();
+      await worker.stop();
+      vi.useRealTimers();
+    }
+  });
+
   it("makes up for all missed times with one run", async () => {
     const { ctx, schedule, schedules, restarted, at, runs } = await planned();
     // The server was off for five days; another process starts.
@@ -636,7 +805,10 @@ describe("a schedule", () => {
     const fresh = restarted();
     await at("2027-01-05T06:10:00Z", fresh);
     await fresh.functions.recover(ctx.orgId);
-    await at("2027-01-05T06:11:00Z", fresh);
+    expect(await runs()).toMatchObject([{ status: "running" }]);
+    await at("2027-01-05T06:17:00Z", fresh);
+    await fresh.functions.recover(ctx.orgId);
+    await at("2027-01-05T06:18:00Z", fresh);
     expect(await runs()).toMatchObject([{ status: "failed", reason: "interrupted" }]);
     await at("2027-01-06T06:00:00Z", fresh);
     expect((await runs()).map(({ status }) => status)).toEqual(["done", "failed"]);

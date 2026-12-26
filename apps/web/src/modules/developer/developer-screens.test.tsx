@@ -253,6 +253,36 @@ it("lists the parts without records and marks modules made here among the API na
   expect(screen.getAllByRole("row")).toHaveLength(2);
 });
 
+it("lists the separate limits for ordinary and scheduled functions", () => {
+  show(
+    <ApiScreen
+      orgSlug="acme"
+      tab="limits"
+      span="day"
+      usage={null}
+      credits={null}
+      notices={null}
+      days={7}
+      users={[]}
+      modules={[]}
+      module=""
+      fields={[]}
+      calls={[]}
+    />,
+  );
+  for (const [label, value] of [
+    ["Zamanlama dışındaki işlev çalıştırması, düzenleyici testleri dahil (saniye)", "30"],
+    ["Zamanlama dışındaki hesaplama süresi (saniye)", "10"],
+    ["Zamanlama dışındaki işlev belleği (MB)", "64"],
+    ["Zamanlama dışındaki istekler, yazma işlemleri dahil", "5.000"],
+    ["Zamanlanmış işlev çalıştırması (dakika)", "15"],
+    ["Zamanlanmış hesaplama süresi (saniye)", "120"],
+    ["Zamanlanmış işlev belleği (MB)", "128"],
+    ["Zamanlanmış istekler, yazma işlemleri dahil", "100.000"],
+  ])
+    expect(screen.getByRole("row", { name: `${label} ${value}` })).toBeTruthy();
+});
+
 it("configures credit notices with distinct thresholds and the enabling administrator", async () => {
   const user = userEvent.setup();
   notices.saveApiNotices.mockImplementation(async (_org: string, value: unknown) => ({
