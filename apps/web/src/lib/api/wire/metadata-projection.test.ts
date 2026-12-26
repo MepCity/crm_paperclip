@@ -112,7 +112,7 @@ describe("effective metadata wire projection", () => {
   it("keeps attachment fields unchanged and layouts unavailable", async () => {
     const baseline = present(baselines.find((entry) => entry.apiName === "Attachments"));
     expect(baseline.layouts).toEqual([expect.objectContaining({ isDefault: true, sections: [] })]);
-    expect(baseline.capabilities).toEqual({ layouts: false });
+    expect(baseline.capabilities).toEqual({ layouts: false, picklistHistory: false });
     expect(
       baseline.fields
         .filter((field) => field.required && field.serverValue)

@@ -105,7 +105,13 @@ export {
   MAX_LINKED_RECORDS,
   MAX_MULTI_LOOKUPS,
 } from "./multi-lookup";
-export * from "./picklist-history";
+export {
+  HISTORY_HOURS,
+  HISTORY_MOVED_TO,
+  isPicklistHistoryModule,
+  STAGE_HISTORY_COLUMNS,
+  supportsPicklistHistory,
+} from "./picklist-history";
 export type { PriceBookTerms, PriceRange, ProductPriceBooks } from "./price-books";
 export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-books";
 export type * from "./record-links";
