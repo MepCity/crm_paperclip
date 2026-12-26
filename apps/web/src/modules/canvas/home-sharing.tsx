@@ -1,7 +1,8 @@
 "use client";
 
 import { CANVAS_LIMITS } from "@crm/core/canvas/model";
-import { EXTRA_HOME_AUDIENCES, type HomeAudience } from "@crm/core/home-pages/audience";
+import type { HomeAudience } from "@crm/core/home-pages/audience";
+import { EXTRA_HOME_AUDIENCES } from "@crm/core/home-pages/model";
 import { useEffect, useRef, useState } from "react";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { useUiTranslations } from "@/i18n/client-provider";

@@ -4,8 +4,8 @@ import type { AccessSnapshot } from "../access/types";
 import { audienceChoices, distinctSubjects } from "../audience";
 import { AUDIENCE_KINDS, isInAudience } from "../audience/model";
 import { type OrgContext, withOrg } from "../tenancy";
+import { EXTRA_HOME_AUDIENCES } from "./model";
 
-export const EXTRA_HOME_AUDIENCES = ["territory", "subordinates"] as const;
 export const homeAudienceSchema = z
   .array(
     z.object({

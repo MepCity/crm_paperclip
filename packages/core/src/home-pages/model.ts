@@ -3,6 +3,9 @@ import { type AudienceSubject, audienceSchema } from "../audience/model";
 import type { CanvasDefinition } from "../canvas/model";
 import { webAddress } from "../web-tabs/model";
 
+/** People a home design can be shared with besides the usual audience. */
+export const EXTRA_HOME_AUDIENCES = ["territory", "subordinates"] as const;
+
 /** Shared with the browser. A switched-off page counts like any other. */
 export const HOME_LIMITS = {
   name: 100,
