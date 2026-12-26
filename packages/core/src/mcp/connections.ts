@@ -300,6 +300,7 @@ async function isOver(orgId: string, grant: Grant, now = new Date()): Promise<bo
 export interface Connection {
   ctx: OrgContext;
   grantId: string;
+  client: { id: string; name: string };
   scopes: readonly McpScope[];
 }
 
@@ -333,7 +334,12 @@ export async function openConnection(
         UPDATE mcp_grants SET last_used_at = now()
         WHERE organization_id = ${orgId} AND id = ${grant.id}`),
     );
-  return { ctx, grantId: grant.id, scopes: grant.scopes };
+  return {
+    ctx,
+    grantId: grant.id,
+    client: { id: sha256(grant.clientId), name: grant.clientName },
+    scopes: grant.scopes,
+  };
 }
 
 async function userOf(id: string): Promise<SessionUser | null> {

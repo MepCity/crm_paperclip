@@ -1,6 +1,6 @@
 import { getSession, type OrgContext, parseEnv, requireOrgContext, storedNames } from "@crm/core";
 import { getAccessSnapshot, throughChannel } from "@crm/core/access";
-import { countApiCall } from "@crm/core/api-usage";
+import { type ApiApplication, countApiCall } from "@crm/core/api-usage";
 import { defaultLanguage } from "@crm/core/default-language";
 import {
   errorText,
@@ -31,6 +31,7 @@ export type ApiHandlerInput<Params extends Record<string, string>> = {
   request: Request;
   params: Params;
   query: Record<string, string>;
+  attributeUsage: (application: ApiApplication) => void;
 };
 
 type ApiHandler<Params extends Record<string, string>> = (
@@ -75,6 +76,7 @@ export function apiRoute<Params extends Record<string, string>>(
 ) {
   return async (request: Request, context: { params?: Promise<Params> }): Promise<Response> => {
     let userId: string | undefined;
+    let application: ApiApplication | undefined;
     let count: ((ok: boolean, found: boolean) => void) | undefined;
     if ((await schemaGate().state()) !== "ready") return maintenanceResponse(request);
     try {
@@ -99,13 +101,23 @@ export function apiRoute<Params extends Record<string, string>>(
           route: routeOf(new URL(request.url).pathname, params),
           // A name that does not exist is not worth a row of its own.
           ...(found && params.module ? { module: params.module } : {}),
+          ...(application ? { application } : {}),
           ok,
         });
       const query = readQuery(request);
       // Profile gate (ADR 0017 §7.1): declared per entry point, runs before the handler.
       await assertApiPermission(ctx, options.permission, { params, query, method: request.method });
       const noteSetting = await watchSettingRequest(request, ctx, params, query);
-      const answer = (reader: OrgContext) => handler({ ctx: reader, request, params, query });
+      const answer = (reader: OrgContext) =>
+        handler({
+          ctx: reader,
+          request,
+          params,
+          query,
+          attributeUsage: (source) => {
+            application = source;
+          },
+        });
       // The order a person chose for names is for their screens; a program gets the stored names.
       const result = await (fromProgram(request)
         ? throughChannel("api", () => answer(storedNames(ctx)))

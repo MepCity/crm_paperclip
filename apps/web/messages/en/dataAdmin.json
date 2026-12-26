@@ -365,6 +365,7 @@
       "sharing_rule": "Sharing rule",
       "variable_group": "Variable group",
       "variable": "Variable",
+      "api_usage_notices": "API credit notifications",
       "query": "Query",
       "function": "Function",
       "static_resource": "Static resource",

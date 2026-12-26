@@ -16,6 +16,7 @@ import {
   MCP_SCOPES,
   MCP_SERVERS,
   registerClient,
+  revokeToken,
   saveServerAudience,
   tradeCode,
 } from "@crm/core/mcp";
@@ -33,8 +34,9 @@ const REDIRECT = "https://client.example/cb";
 /** Long enough not to turn up in an id or a time by chance. */
 const PULSE = 61_006_100;
 
-async function connect(ctx: OrgContext): Promise<string> {
-  const client = registerClient({ client_name: "Test client", redirect_uris: [REDIRECT] });
+const clientOf = (name: string) => registerClient({ client_name: name, redirect_uris: [REDIRECT] });
+
+async function connect(ctx: OrgContext, client = clientOf("Test client")): Promise<string> {
   if (!client) throw new Error("not registered");
   const verifier = randomBytes(32).toString("base64url");
   const code = await grantCode(ctx, {
@@ -193,6 +195,26 @@ describe("the door of an MCP server", () => {
     const usage = JSON.stringify(await readApiUsage(ctx, 24));
     expect(usage).toContain(`/mcp/${ctx.orgSlug}/${SERVER}/searchRecords`);
     expect(usage).not.toContain("Confidential");
+  });
+
+  it("groups OAuth calls by client across grants and keeps the name after removal", async () => {
+    const client = clientOf("Inventory connector");
+    if (!client) throw new Error("Missing client");
+    const [one, two] = await Promise.all([connect(ctx, client), connect(member.ctx, client)]);
+    await call("searchRecords", { text: "Example" }, one);
+    await call("searchRecords", { text: "Example" }, two);
+
+    // Disconnect both grants before the counters are read. The label comes from the call.
+    await revokeToken(one, client.id);
+    await revokeToken(two, client.id);
+    expect((await send(one, list, at())).status).toBe(401);
+    const { rows } = await readApiUsage(ctx, 24);
+    const counted = rows.filter(({ applicationName }) => applicationName === client.name);
+    expect(new Set(counted.map(({ applicationId }) => applicationId)).size).toBe(1);
+    expect(counted.map(({ userId }) => userId).sort()).toEqual(
+      [ctx.userId, member.ctx.userId].sort(),
+    );
+    expect(counted.reduce((sum, row) => sum + row.done + row.failed, 0)).toBe(2);
   });
 
   it("counts a call that the schema of its input refuses", async () => {

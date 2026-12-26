@@ -1,5 +1,5 @@
 import { closedModules } from "@crm/core/access";
-import { readApiUsage, USAGE_DAYS } from "@crm/core/api-usage";
+import { readApiCredits, readApiUsage, readApiUsageNotices, USAGE_DAYS } from "@crm/core/api-usage";
 import { REPORT_MODULES } from "@crm/core/definitions/report-relations";
 import { madeModuleNames } from "@crm/core/records/made";
 import { PageTitle } from "@/components/shell/page-title";
@@ -32,10 +32,10 @@ export default async function ApiPage({
   const tab = apiTabs.find((id) => id === one(asked.tab)) ?? "usage";
   const span = one(asked.span) === "week" ? "week" : "day";
   const module = modules.find((name) => name === one(asked.module)) ?? "";
-  const [usage, users, fields] = await Promise.all([
-    tab === "usage" || tab === "credits"
-      ? readApiUsage(ctx, tab === "usage" && span === "week" ? USAGE_DAYS * 24 : 24)
-      : null,
+  const [usage, credits, notices, users, fields] = await Promise.all([
+    tab === "usage" ? readApiUsage(ctx, span === "week" ? USAGE_DAYS * 24 : 24) : null,
+    tab === "credits" ? readApiCredits(ctx) : null,
+    tab === "usage" ? readApiUsageNotices(ctx) : null,
     tab === "usage" ? loadUsers(ctx) : [],
     tab === "names" && module
       ? getRecordService(ctx)
@@ -51,6 +51,8 @@ export default async function ApiPage({
         tab={tab}
         span={span}
         usage={usage}
+        credits={credits}
+        notices={notices ? { settings: notices, userId: ctx.userId } : null}
         days={USAGE_DAYS}
         users={users}
         modules={modules}

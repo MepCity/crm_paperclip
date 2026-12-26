@@ -67,6 +67,7 @@
   "mailTaskAssigned": "Size bir görev atandı.",
   "mailTaskReminder": "Görev hatırlatmanızın zamanı geldi.",
   "bellTaskAssigned": "Size bir görev atandı",
+  "bellApiUsageThreshold": "Günlük API kredi limitinin %{percent} eşiğine ulaşıldı: {used} / {limit} kredi kullanıldı.",
   "bellRecordShared": "{actor} sizinle bir kayıt paylaştı{module, select, none {} other { ({module})}}",
   "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
   "bellMergeReady": "{title} belgeniz indirilmeye hazır.",

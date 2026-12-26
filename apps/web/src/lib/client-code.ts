@@ -1,5 +1,6 @@
 import { type OrgContext, parseEnv } from "@crm/core";
 import { catalogueNameOf, getAccessSnapshot, throughChannel } from "@crm/core/access";
+import type { ApiApplication } from "@crm/core/api-usage";
 import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources, Widgets } from "@crm/core/client-code";
 import { CommandWindow } from "@crm/core/command-window";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
@@ -57,7 +58,11 @@ const callSchema = z.strictObject({
  * Does one request with the rights of the signed-in person. Code that was switched off since the
  * page was opened gets no answer any more.
  */
-export async function answerCall(ctx: OrgContext, raw: unknown): Promise<unknown> {
+export async function answerCall(
+  ctx: OrgContext,
+  raw: unknown,
+  attributeUsage?: (application: ApiApplication) => void,
+): Promise<unknown> {
   const parsed = callSchema.safeParse(raw);
   if (!parsed.success) throw new ValidationError({ request: ["invalid"] });
   const { source, request } = parsed.data;
@@ -74,6 +79,7 @@ export async function answerCall(ctx: OrgContext, raw: unknown): Promise<unknown
     throw new ForbiddenError(
       errorText("clientCodeOff", "This script or widget has been switched off."),
     );
+  attributeUsage?.({ id: `${source.kind}:${runs.id}`, name: runs.name });
   takeTurn(ctx);
   const gate = recordGate({
     person: async () => ctx,

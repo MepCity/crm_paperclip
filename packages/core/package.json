@@ -211,6 +211,7 @@
     "./queries/language": "./src/queries/language.ts",
     "./queries/model": "./src/queries/model.ts",
     "./api-usage": "./src/api-usage/index.ts",
+    "./api-usage/notice-model": "./src/api-usage/notice-model.ts",
     "./mcp": "./src/mcp/index.ts",
     "./mcp/catalogue": "./src/mcp/catalogue.ts",
     "./mcp/limits": "./src/mcp/limits.ts",

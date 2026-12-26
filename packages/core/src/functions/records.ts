@@ -150,6 +150,7 @@ export function recordGate(deps: {
   tools?: Partial<FunctionTools>;
   describeError: (ctx: OrgContext, error: AppError) => Promise<ErrorForCode>;
   limits?: FunctionLimits;
+  track?: (ctx: OrgContext, request: Request, ok: boolean) => void;
 }): RecordGate {
   const limits = deps.limits ?? FUNCTION_LIMITS;
   const used = { calls: 0, writes: 0 };
@@ -196,15 +197,17 @@ export function recordGate(deps: {
       const ctx = await deps.person().catch(broke);
       if (!ctx) throw new StopRunError("no_access");
       if (WRITES.has(request[0]) || request[0] === "invokeUrl") gate.changed = true;
+      let ok = false;
       try {
         const value = await perform(ctx, deps.records(ctx), deps.tools, request);
         // Every value it ever had in this run: a replaced key may still open the other service.
         if (request[0] === "getVariable" || request[0] === "setVariable")
           secrets[request[1]] = [...(secrets[request[1]] ?? []), value];
         const answer = JSON.stringify({ value: value ?? null });
-        return Buffer.byteLength(answer) > limits.answerBytes
-          ? refusal("too_large", "The answer is too large. Ask for fewer records or fields.")
-          : answer;
+        ok = Buffer.byteLength(answer) <= limits.answerBytes;
+        return ok
+          ? answer
+          : refusal("too_large", "The answer is too large. Ask for fewer records or fields.");
       } catch (error) {
         if (isDatabaseFailure(error)) return broke(error);
         if (isAppError(error)) {
@@ -224,6 +227,8 @@ export function recordGate(deps: {
         // Not the code's business: it may name files, tables or addresses.
         console.error("A record request of a function failed", error);
         return refusal("internal", "The request could not be done. Try again.");
+      } finally {
+        deps.track?.(ctx, request, ok);
       }
     },
   };

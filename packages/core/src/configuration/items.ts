@@ -148,7 +148,9 @@ function tableItems({ tables }: RawConfiguration): Item[] {
       return { child, rows };
     });
     for (const stored of tables.get(kind.table) ?? []) {
-      const row = without(stored, "organization_id");
+      const configuration =
+        kind.kind === "api_usage_notices" ? without(stored, "notified") : stored;
+      const row = without(configuration, "organization_id");
       const key = kind.primaryKey.map((column) => String(row[column])).join(":");
       items.push({
         kind: kind.kind,

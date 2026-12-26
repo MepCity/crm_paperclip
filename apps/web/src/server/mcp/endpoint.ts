@@ -154,7 +154,7 @@ async function serve(
   });
   // The library answers these by itself, without the tool.
   if (called && usable.includes(called) && !called.input.safeParse(params?.arguments ?? {}).success)
-    countCall(asked, connection.ctx, called, false);
+    countCall(asked, connection, called, false);
   const handler = createMcpHandler(() => mcpServer(asked, connection, usable), {
     maxRequestBodySize: requestLimit(asked.server),
     onerror: (error) => console.warn("MCP request refused:", error.message.slice(0, 200)),
@@ -167,13 +167,14 @@ async function serve(
 /** Calls of tools count among those of the API (ADR 0035), with the module only when it is one. */
 function countCall(
   { server, orgSlug }: { orgSlug: string; server: McpServerEntry },
-  ctx: Connection["ctx"],
+  { ctx, client }: Connection,
   tool: McpTool,
   ok: boolean,
   module?: string,
 ): void {
   countApiCall(ctx, {
     method: "POST",
+    application: { id: `oauth:${client.id}`, name: client.name },
     route: `/mcp/${orgSlug}/${server.name}/${tool.name}`,
     ...(ok && module ? { module } : {}),
     ok,
@@ -182,9 +183,10 @@ function countCall(
 
 function mcpServer(
   { server, orgSlug }: { orgSlug: string; server: McpServerEntry },
-  { ctx }: Connection,
+  connection: Connection,
   tools: readonly McpTool[],
 ): McpServer {
+  const { ctx } = connection;
   const mcp = new McpServer(
     { name: server.name, version: "1.0.0", title: `${server.name} (${ctx.orgName})` },
     { instructions: instructionsOf(server.name) },
@@ -208,7 +210,7 @@ function mcpServer(
       async (input: Record<string, unknown>) => {
         const module = tool.module?.(input);
         const toText = tool.access === "execute" ? changedText : answerText;
-        const count = (ok: boolean) => countCall({ server, orgSlug }, ctx, tool, ok, module);
+        const count = (ok: boolean) => countCall({ server, orgSlug }, connection, tool, ok, module);
         try {
           // The limits for programs and for somebody else's software hold together (ADR 0042).
           const text = await throughChannel("api", () =>

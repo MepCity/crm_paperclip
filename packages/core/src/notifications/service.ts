@@ -51,13 +51,18 @@ function iso(value: unknown): string {
 }
 
 /** What was told about records of a team module goes with the person's place in it (ADR 0046). */
-async function aboutOpenModules(ctx: OrgContext) {
+async function visibleSubjects(ctx: OrgContext) {
   const closed = closedTeamModules(await getAccessSnapshot(ctx));
-  return closed.length
+  const openModule = closed.length
     ? sql`NOT EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb) closed (module)
         WHERE closed.module IN (n.subject->>'recordModule', n.subject->>'mergeModule'))`
     : sql`true`;
+  return sql`${openModule} AND (n.kind <> 'api_usage_threshold' OR EXISTS (
+    SELECT 1 FROM member_access a
+    JOIN access_profiles p ON p.organization_id = a.organization_id AND p.id = a.profile_id
+    WHERE a.organization_id = n.organization_id AND a.user_id = n.recipient_user_id
+      AND p.kind = 'administrator'))`;
 }
 
 export class NotificationService {
@@ -110,7 +115,7 @@ export class NotificationService {
             WHERE n.organization_id = ${ctx.orgId} AND n.recipient_user_id = ${ctx.userId}
               ${params.kind ? sql`AND n.kind = ${params.kind}` : sql``}
               ${params.unread ? sql`AND n.read_at IS NULL` : sql``}
-              AND ${await aboutOpenModules(ctx)}
+              AND ${await visibleSubjects(ctx)}
               ${after ? sql`AND (n.created_at, n.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
             ORDER BY n.created_at DESC, n.id DESC LIMIT ${limit + 1}`,
       );
@@ -144,7 +149,7 @@ export class NotificationService {
       const rows = await tx.execute(
         sql`SELECT count(*)::int AS count FROM notifications n
             WHERE organization_id = ${ctx.orgId} AND recipient_user_id = ${ctx.userId}
-              AND ${await aboutOpenModules(ctx)}
+              AND ${await visibleSubjects(ctx)}
               AND seen_at IS NULL`,
       );
       return { count: Number((rows.rows[0] as { count?: number } | undefined)?.count ?? 0) };
@@ -170,7 +175,7 @@ export class NotificationService {
       const result = await tx.execute(
         sql`UPDATE notifications n SET read_at = COALESCE(read_at, now()), seen_at = COALESCE(seen_at, now())
             WHERE organization_id = ${ctx.orgId} AND recipient_user_id = ${ctx.userId} AND id = ${id}
-              AND ${await aboutOpenModules(ctx)}
+              AND ${await visibleSubjects(ctx)}
             RETURNING id`,
       );
       if (result.rows.length === 0) throw new NotFoundError();

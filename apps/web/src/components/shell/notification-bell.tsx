@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate, formatDateTime } from "@crm/core/format";
+import { formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import type { NotificationItem, NotificationPage } from "@crm/core/notifications";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -76,6 +76,7 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (typeof recordModule === "string" && typeof recordId === "string")
     return moduleRecordPath(orgSlug, recordModule, recordId);
   if (item.kind === "data_backup") return `/crm/${orgSlug}/settings/data-backup`;
+  if (item.kind === "api_usage_threshold") return `/crm/${orgSlug}/settings/api`;
   if (item.kind === "document_merge" && typeof item.subject.mergeModule === "string")
     return moduleListDefaultPath(orgSlug, item.subject.mergeModule);
   if (item.kind === "incentive_approval")
@@ -273,16 +274,22 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                   >
                     {item.signal
                       ? signalName(t, item.signal.source, item.signal.custom)
-                      : key
-                        ? t(key, {
-                            actor: item.actor?.name ?? "",
-                            title: typeof title === "string" ? title : "",
-                            count: Number(item.subject.count ?? 1),
-                            module: moduleName(t, item.subject.recordModule),
+                      : item.kind === "api_usage_threshold"
+                        ? t("feeds.bellApiUsageThreshold", {
+                            percent: formatNumber(Number(item.subject.percent), format),
+                            used: formatNumber(Number(item.subject.used), format),
+                            limit: formatNumber(Number(item.subject.limit), format),
                           })
-                        : item.kind === "workflow_rule"
-                          ? String(item.subject.message ?? "")
-                          : item.kind}
+                        : key
+                          ? t(key, {
+                              actor: item.actor?.name ?? "",
+                              title: typeof title === "string" ? title : "",
+                              count: Number(item.subject.count ?? 1),
+                              module: moduleName(t, item.subject.recordModule),
+                            })
+                          : item.kind === "workflow_rule"
+                            ? String(item.subject.message ?? "")
+                            : item.kind}
                     {item.signal ? <SignalContent orgSlug={orgSlug} signal={item.signal} /> : null}
                     {item.kind === "workflow_rule" ? (
                       <span className="block text-sm font-normal text-text-muted">

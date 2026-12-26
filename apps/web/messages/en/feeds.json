@@ -67,6 +67,7 @@
   "mailTaskAssigned": "A task was assigned to you.",
   "mailTaskReminder": "Your task reminder is due.",
   "bellTaskAssigned": "A task was assigned to you",
+  "bellApiUsageThreshold": "API usage reached the {percent}% threshold: {used} of {limit} daily credits used.",
   "bellRecordShared": "{actor} shared a record with you{module, select, none {} other { ({module})}}",
   "bellRegistration": "A deal registration is waiting for your review",
   "bellMergeReady": "Your document {title} is ready to download.",

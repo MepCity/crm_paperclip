@@ -50,7 +50,8 @@ const DATA_TABLES = `
   access_versions activity_occurrences activity_reminders activity_series ad_campaigns ad_groups
   ad_items ad_keywords admin_tool_deletions api_usage approval_actions
   approval_request_approvers approval_requests assignment_turns audit_log automation_runs
-  cadence_enrollments cadence_step_runs calendar_incoming_invitations calendar_invitation_states
+  cadence_enrollments cadence_step_runs calendar_booking_daily calendar_bookings
+  calendar_incoming_invitations calendar_invitation_states
   command_shortcuts command_window_state calendar_preferences calendar_processed_messages calendar_unavailability chat_conversations
   chat_members chat_messages chat_presence chat_stars chat_thread_reads circuit_runs
   circuit_steps compliance_consents compliance_erasures compliance_history compliance_links
@@ -99,6 +100,7 @@ it("knows every table of an organization as configuration or as data", async () 
 type Row = Record<string, unknown>;
 const ids = new Map<string, string>();
 const idOf = (table: string) => {
+  if (table === "api_usage_notice_settings") return "API";
   const id = ids.get(table) ?? randomUUID();
   ids.set(table, id);
   return id;
@@ -123,6 +125,8 @@ const special = (userId: string): Record<string, Row> => ({
     in_templates: true,
   },
   functions: { category: "standalone" },
+  api_usage_notice_settings: { enabled: true, thresholds: [70, 95] },
+  api_usage_notice_recipients: { user_id: userId },
   client_scripts: { page: "create", event: "load", field: null },
   widgets: { type: "home", module: null },
   widget_versions: { hosting: "internal" },
