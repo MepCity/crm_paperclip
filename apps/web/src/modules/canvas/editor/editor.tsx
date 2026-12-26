@@ -306,7 +306,7 @@ export function CanvasEditor({
       {home && preview ? (
         <div
           className="overflow-auto"
-          style={{ width: WIDTHS[width] ?? undefined, marginInline: "auto" }}
+          style={{ width: WIDTHS[width] ?? "100%", marginInline: "auto" }}
         >
           <DesignedHome orgSlug={orgSlug} definition={definition} preview />
         </div>
