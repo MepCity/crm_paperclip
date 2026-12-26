@@ -2,6 +2,7 @@
 
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { EditorSave } from "@/components/records/conflict/use-record-conflict";
 import { FieldInput } from "@/components/records/form/field-input";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ export interface StageChangeDialogProps {
   initialValues: StageChangeFormValues;
   reasonForLossOptions: readonly { storedValue: string; displayValue: string }[];
   showReasonForLoss: boolean;
-  onSubmit: (values: StageChangeFormValues) => Promise<void>;
+  onSubmit: (values: StageChangeFormValues) => EditorSave;
   isPending?: boolean;
   currencyPrefix?: string;
 }
@@ -153,8 +154,7 @@ export function StageChangeDialog({
     setSubmitError(null);
     setSubmitting(true);
     try {
-      await onSubmit(values);
-      onOpenChange(false);
+      if ((await onSubmit(values)) !== false) onOpenChange(false);
     } catch (error) {
       if (error instanceof StageChangeSubmitError) {
         const shown: StageChangeFieldErrors = {};

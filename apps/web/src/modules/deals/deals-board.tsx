@@ -31,6 +31,7 @@ import {
   type RecordBoardProps,
 } from "@/components/records/board/record-board";
 import { useBoardCards } from "@/components/records/board/use-board-cards";
+import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { controlClass } from "@/components/records/criteria/control-class";
 import {
   type StageBarStage,
@@ -312,6 +313,7 @@ function StageBoard({
   const ui = useUiTranslations();
   const router = useRouter();
   const service = useClientRecordService();
+  const { save, dialog } = useRecordConflict();
   const queryClient = useQueryClient();
   const [pendingMove, setPendingMove] = useState<PendingMoveState | null>(null);
 
@@ -492,12 +494,23 @@ function StageBoard({
 
       if (targetStage.stage?.category === "Open") {
         try {
-          await service.update("Deals", cardId, { Stage: toKey });
+          const saved = await save(
+            { Stage: toKey },
+            { Stage: fromKey },
+            metadata.fields,
+            (input, seen) => service.update("Deals", cardId, input, { seen }),
+          );
+          if (!saved) return "cancelled";
           invalidateModuleLists(queryClient, orgSlug, "Deals", cardId);
           void queryClient.invalidateQueries({
             queryKey: summarizeQueriesPrefix(orgSlug, "Deals"),
           });
-          return "moved";
+          const stage = saved.fields.Stage;
+          return stage === toKey
+            ? "moved"
+            : typeof stage === "string"
+              ? { to: stage }
+              : "cancelled";
         } catch (error) {
           toast({
             variant: "danger",
@@ -531,7 +544,7 @@ function StageBoard({
         });
       });
     },
-    [orgSlug, queryClient, service, stageOptions, stageCards, t],
+    [metadata.fields, orgSlug, queryClient, save, service, stageOptions, stageCards, t],
   );
 
   const handleDialogSubmit = useCallback(
@@ -540,17 +553,32 @@ function StageBoard({
       const targetStage = stageOptions.find((s) => s.storedValue === values.stage);
       const isLost = targetStage?.stage?.category === "Closed Lost";
       try {
-        await service.update("Deals", pendingMove.cardId, {
-          Stage: values.stage,
-          Amount: values.amount,
-          Closing_Date: values.closingDate,
-          ...(isLost ? { Reason_For_Loss__s: values.reasonForLoss } : { Reason_For_Loss__s: null }),
-        });
+        const saved = await save(
+          {
+            Stage: values.stage,
+            Amount: values.amount,
+            Closing_Date: values.closingDate,
+            ...(isLost
+              ? { Reason_For_Loss__s: values.reasonForLoss }
+              : { Reason_For_Loss__s: null }),
+          },
+          { ...pendingMove.deal?.fields, Stage: pendingMove.fromKey },
+          metadata.fields,
+          (input, seen) => service.update("Deals", pendingMove.cardId, input, { seen }),
+        );
+        if (!saved) return false as const;
         invalidateModuleLists(queryClient, orgSlug, "Deals", pendingMove.cardId);
         void queryClient.invalidateQueries({
           queryKey: summarizeQueriesPrefix(orgSlug, "Deals"),
         });
-        pendingMove.resolve(values.stage === pendingMove.toKey ? "moved" : { to: values.stage });
+        const stage = saved.fields.Stage;
+        pendingMove.resolve(
+          stage === pendingMove.toKey
+            ? "moved"
+            : typeof stage === "string"
+              ? { to: stage }
+              : "cancelled",
+        );
         setPendingMove(null);
       } catch (error) {
         if (error instanceof ValidationError) {
@@ -570,7 +598,7 @@ function StageBoard({
         });
       }
     },
-    [orgSlug, pendingMove, queryClient, service, stageOptions, t],
+    [metadata.fields, orgSlug, pendingMove, queryClient, save, service, stageOptions, t],
   );
 
   const handleDialogCancel = useCallback(() => {
@@ -610,6 +638,7 @@ function StageBoard({
         loading={isLoading}
         headerStyle={kanbanView?.headerStyle}
       />
+      {dialog}
       {pendingMove ? (
         <StageChangeDialog
           isOpen

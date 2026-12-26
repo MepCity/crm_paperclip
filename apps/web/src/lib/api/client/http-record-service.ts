@@ -777,12 +777,15 @@ export function createHttpRecordService({
       return service.get(module, requiredWire(write.data[0], "Created record").details.id);
     },
 
-    async update(module: ModuleApiName, id: RecordId, input: RecordInput): Promise<RecordData> {
+    async update(module, id, input, options): Promise<RecordData> {
       const metadata = await loadModuleMetadata(module);
       const path = operationPath(operations.update, { module, recordId: id });
       const write = (await request(path, {
         method: operations.update.method,
-        body: { data: [encodeInput(input, metadata)] },
+        body: {
+          data: [encodeInput(input, metadata)],
+          ...(options?.seen ? { seen: encodeInput(options.seen, metadata) } : {}),
+        },
       })) as import("../wire/types").WireWriteResult;
       return service.get(module, requiredWire(write.data[0], "Updated record").details.id);
     },

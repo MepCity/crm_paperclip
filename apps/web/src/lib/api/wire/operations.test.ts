@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { CustomizationService } from "@crm/core/customization";
+import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
+import { subformRows } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeView, encodeCriteria, encodeModule } from "./codec";
 import { customizationOperations } from "./customization";
-import { encodeError } from "./errors";
+import { decodeError, encodeError } from "./errors";
 import {
   type Operation,
   type OperationDeps,
@@ -679,3 +683,405 @@ it.each(["Tasks", "Events", "Calls", "Campaigns", "Cases", "Solutions"])(
     }
   },
 );
+
+describe("guarded record updates", () => {
+  const updateRequest = (recordId: string, body: unknown, date?: string, module = "Leads") => ({
+    params: { module, recordId },
+    query: {},
+    body,
+    ...(date === undefined
+      ? {}
+      : {
+          request: new Request("http://localhost", {
+            headers: { "If-Unmodified-Since": date },
+          }),
+        }),
+  });
+
+  it("refuses stale headers for single, batch and upsert writes", async () => {
+    const lead = await deps.records.create("Leads", {
+      Last_Name: "Example",
+      Company: "Original",
+      Email: "lead@example.test",
+    });
+    const old = "Sun, 04 Oct 2026 11:59:59 GMT";
+    const failure = { code: "ALREADY_MODIFIED", status: "error", details: {} };
+    await expect(
+      operations.update.run(deps, updateRequest(lead.id, { data: [{ Company: "Refused" }] }, old)),
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(encodeError(error)).toMatchObject({ status: 412, body: failure });
+      return true;
+    });
+    await expect(
+      operations.updateSeveral.run(
+        deps,
+        updateRequest(
+          lead.id,
+          {
+            data: [{ id: lead.id, Company: "Refused" }],
+          },
+          old,
+        ),
+      ),
+    ).resolves.toMatchObject({ status: 412, body: { data: [failure] } });
+    await expect(
+      operations.upsert.run(
+        deps,
+        updateRequest(
+          lead.id,
+          {
+            data: [
+              { Email: "lead@example.test", Company: "Refused" },
+              { Last_Name: "New", Company: "Inserted", Email: "new@example.test" },
+            ],
+          },
+          old,
+        ),
+      ),
+    ).resolves.toMatchObject({ status: 207, body: { data: [failure, { action: "insert" }] } });
+    expect((await deps.records.get("Leads", lead.id)).fields.Company).toBe("Original");
+  });
+
+  it("uses header precision and rejects unreadable dates as INVALID_DATA", async () => {
+    const lead = await deps.records.create(
+      "Leads",
+      { Last_Name: "Example", Company: "Original" },
+      {
+        sourceTimes: { modifiedTime: "2026-10-04T12:00:00.123Z" },
+      },
+    );
+    const body = { data: [{ Company: "Accepted" }] };
+    for (const bad of ["2026-10-04", "2026-10-04T12:00:00", "2026-02-30T12:00:00Z"]) {
+      const error = await operations.update
+        .run(deps, updateRequest(lead.id, body, bad))
+        .catch((error: unknown) => error);
+      expect(encodeError(error)).toMatchObject({
+        status: 400,
+        body: {
+          code: "INVALID_DATA",
+          details: { fields: { "If-Unmodified-Since": expect.any(Array) } },
+        },
+      });
+    }
+    await expect(
+      operations.update.run(deps, updateRequest(lead.id, body, "2026-10-04T15:00:00.122+03:00")),
+    ).rejects.toMatchObject({ code: "already_modified" });
+    await expect(
+      operations.update.run(deps, updateRequest(lead.id, body, "2026-10-04T15:00:00+03:00")),
+    ).resolves.toMatchObject({ status: 200 });
+  });
+
+  it("requires exactly one seen entry for every updated field", async () => {
+    const lead = await deps.records.create("Leads", { Last_Name: "Example", Company: "Original" });
+    for (const seen of [null, [], {}, { Company: "Original", Phone: null }]) {
+      await expect(
+        operations.update.run(
+          deps,
+          updateRequest(lead.id, {
+            data: [{ Company: "Changed" }],
+            seen,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "validation" });
+    }
+    const error = await operations.update
+      .run(
+        deps,
+        updateRequest(lead.id, {
+          data: [{ Company: "Changed" }],
+          seen: { Company: false },
+        }),
+      )
+      .catch((error: unknown) => error);
+    expect(encodeError(error)).toMatchObject({
+      status: 409,
+      body: { code: "record_changed", details: { current: { Company: "Original" } } },
+    });
+    expect(decodeError(409, encodeError(error).body)).toMatchObject({
+      code: "record_changed",
+      current: { Company: "Original" },
+    });
+  });
+
+  it("patches subform cells using the row's current value and deletes omitted rows", async () => {
+    const ctx = {
+      orgId: randomUUID(),
+      orgSlug: "wire-subform",
+      orgName: "Example organization",
+      userId: "editor",
+      role: "admin" as const,
+    };
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...fieldBase,
+        apiName: "Work",
+        label: "Work",
+        dataType: "subform",
+        acceptsJsonArray: true,
+        massUpdate: false,
+        subform: {
+          type: "standard",
+          maxRows: 5,
+          reorder: true,
+          columns: [
+            { apiName: "Hours", label: "Hours", dataType: "integer" },
+            { apiName: "Task", label: "Task", dataType: "text" },
+          ],
+        },
+      },
+    ]);
+    const records = createFixtureRecordService(ctx);
+    const account = await records.create("Accounts", {
+      Account_Name: "Example",
+      Work: [
+        { Task: "Keep", Hours: 2 },
+        { Task: "Remove", Hours: 3 },
+      ],
+    });
+    const [row] = subformRows(account.fields.Work);
+    await expect(
+      operations.update.run(
+        { ...deps, records },
+        updateRequest(
+          account.id,
+          {
+            data: [
+              {
+                Work: [
+                  { id: row?.id, Hours: 5 },
+                  { Task: "Add", Hours: 7 },
+                ],
+              },
+            ],
+          },
+          undefined,
+          "Accounts",
+        ),
+      ),
+    ).resolves.toMatchObject({ status: 200 });
+    expect((await records.get("Accounts", account.id)).fields.Work).toMatchObject([
+      { id: row?.id, Task: "Keep", Hours: 5 },
+      { Task: "Add", Hours: 7 },
+    ]);
+  });
+
+  it("accepts a stored value from a retired subform column in seen while saving beside it", async () => {
+    const ctx = {
+      orgId: randomUUID(),
+      orgSlug: "wire-retired-column",
+      orgName: "Example organization",
+      userId: "editor",
+      role: "admin" as const,
+    };
+    const task = { apiName: "Task", label: "Task", dataType: "text" } as const;
+    const subform = { type: "standard", maxRows: 5, reorder: true } as const;
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...fieldBase,
+        apiName: "Work",
+        label: "Work",
+        dataType: "subform",
+        acceptsJsonArray: true,
+        massUpdate: false,
+        subform: {
+          ...subform,
+          columns: [task, { apiName: "Hours", label: "Hours", dataType: "integer" }],
+        },
+      },
+    ]);
+    const records = createFixtureRecordService(ctx);
+    const account = await records.create("Accounts", {
+      Account_Name: "Example",
+      Work: [{ Task: "Keep", Hours: 2 }],
+    });
+    const before = (await records.get("Accounts", account.id)).fields;
+    const [row] = subformRows(before.Work);
+    expect(row).toMatchObject({ Task: "Keep", Hours: 2 });
+    const { fields, revision } = await records.getModuleProjection("Accounts");
+    const fieldId = fields.find(({ apiName }) => apiName === "Work")?.id;
+    if (!row?.id || !fieldId) throw new Error("Expected the saved row and field.");
+    await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+      "Accounts",
+      {
+        expectedRevision: revision,
+        command: {
+          type: "field.patch",
+          fieldId,
+          properties: { subform: { ...subform, columns: [task] } },
+        },
+      },
+      ["field.patch"],
+    );
+
+    await expect(records.validateUpdate("Accounts", { Work: [row] })).rejects.toMatchObject({
+      code: "validation",
+      fieldErrors: { "Work[0].Hours": ["Unknown field."] },
+    });
+    await expect(
+      operations.update.run(
+        { ...deps, records },
+        updateRequest(
+          account.id,
+          {
+            data: [{ Account_Name: "Renamed", Work: [{ id: row.id, Task: "Keep" }] }],
+            seen: { Account_Name: before.Account_Name, Work: before.Work },
+          },
+          undefined,
+          "Accounts",
+        ),
+      ),
+    ).resolves.toMatchObject({ status: 200 });
+    const saved = (await records.get("Accounts", account.id)).fields;
+    expect(saved.Account_Name).toBe("Renamed");
+    expect(saved.Work).toEqual([{ id: row.id, Task: "Keep" }]);
+  });
+
+  it("validates the seen row list and its IDs without validating its cells", async () => {
+    const account = await deps.records.create("Accounts", { Account_Name: "Example" });
+    const quote = await deps.records.create("Quotes", {
+      Subject: "Example",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [
+        {
+          Product_Name: { module: "Products", id: "310000000000000001" },
+          Quantity: 2,
+          List_Price: 100,
+        },
+      ],
+    });
+    const [row] = subformRows(quote.fields.Quoted_Items);
+    if (!row?.id) throw new Error("Expected a saved line.");
+    const write = (seen: unknown) =>
+      operations.update.run(
+        deps,
+        updateRequest(
+          quote.id,
+          {
+            data: [{ Subject: "Renamed", Quoted_Items: [row] }],
+            seen: { Subject: "Example", Quoted_Items: seen },
+          },
+          undefined,
+          "Quotes",
+        ),
+      );
+    for (const malformed of [
+      row,
+      [null],
+      [{}],
+      [{ id: 1 }],
+      [row, row],
+      Array.from({ length: 201 }, (_, id) => ({ id: String(id) })),
+    ]) {
+      await expect(write(malformed)).rejects.toMatchObject({
+        code: "validation",
+        fieldErrors: { seen: expect.any(Array) },
+      });
+    }
+    await expect(
+      write([{ ...row, Net_Total: "200.00", Legacy_Cell: { opaque: true } }]),
+    ).resolves.toMatchObject({ status: 200 });
+    expect((await deps.records.get("Quotes", quote.id)).fields).toMatchObject({
+      Subject: "Renamed",
+      Grand_Total: 200,
+    });
+  });
+
+  it("switches line and document discounts between amount and percentage on API updates", async () => {
+    const account = await deps.records.create("Accounts", { Account_Name: "Example" });
+    const quote = await deps.records.create("Quotes", {
+      Subject: "Example",
+      Account_Name: { module: "Accounts", id: account.id },
+      Discount_Percentage: 10,
+      Quoted_Items: [
+        {
+          Product_Name: { module: "Products", id: "310000000000000001" },
+          Quantity: 2,
+          List_Price: 100,
+          Discount_Percentage: 10,
+        },
+      ],
+    });
+    const [row] = subformRows(quote.fields.Quoted_Items);
+    if (!row?.id) throw new Error("Expected a saved line.");
+    const patch = async (data: object) => {
+      await expect(
+        operations.update.run(deps, updateRequest(quote.id, { data: [data] }, undefined, "Quotes")),
+      ).resolves.toMatchObject({ status: 200 });
+      return (await deps.records.get("Quotes", quote.id)).fields;
+    };
+    expect(await patch({ Quoted_Items: [{ id: row.id, Discount: 5 }] })).toMatchObject({
+      Quoted_Items: [{ id: row.id, Discount: 5, Discount_Percentage: null, Net_Total: 195 }],
+      Discount_Percentage: 10,
+      Grand_Total: 175.5,
+    });
+    expect(await patch({ Discount: 10 })).toMatchObject({
+      Discount: 10,
+      Discount_Percentage: null,
+      Grand_Total: 185,
+    });
+    expect(await patch({ Quoted_Items: [{ id: row.id, Discount_Percentage: 20 }] })).toMatchObject({
+      Quoted_Items: [{ id: row.id, Discount: 40, Discount_Percentage: 20, Net_Total: 160 }],
+      Grand_Total: 150,
+    });
+    expect(await patch({ Discount_Percentage: 25 })).toMatchObject({
+      Discount: 40,
+      Discount_Percentage: 25,
+      Grand_Total: 120,
+    });
+    await expect(
+      operations.update.run(
+        deps,
+        updateRequest(
+          quote.id,
+          {
+            data: [{ Discount: 5 }],
+            seen: { Discount: 40 },
+          },
+          undefined,
+          "Quotes",
+        ),
+      ),
+    ).resolves.toMatchObject({ status: 200 });
+    expect((await deps.records.get("Quotes", quote.id)).fields).toMatchObject({
+      Discount: 5,
+      Discount_Percentage: null,
+      Grand_Total: 155,
+    });
+  });
+
+  it("patches, deletes and creates product rows and refuses unknown ids", async () => {
+    const account = await deps.records.create("Accounts", { Account_Name: "Example" });
+    const line = {
+      Product_Name: { module: "Products", id: "310000000000000001" },
+      List_Price: 100,
+      Quantity: 2,
+    };
+    const quote = await deps.records.create("Quotes", {
+      Subject: "Example",
+      Account_Name: { module: "Accounts", id: account.id },
+      Quoted_Items: [line, line, line],
+    });
+    const [kept, removed] = subformRows(quote.fields.Quoted_Items);
+    const patch = (rows: unknown[]) =>
+      operations.update.run(
+        deps,
+        updateRequest(quote.id, { data: [{ Quoted_Items: rows }] }, undefined, "Quotes"),
+      );
+    await expect(patch([{ id: "unknown", Quantity: 9 }])).rejects.toMatchObject({
+      code: "validation",
+    });
+    await expect(
+      patch([
+        { id: kept?.id, Quantity: 5 },
+        { id: removed?.id, _delete: null },
+        { ...line, Quantity: 7 },
+      ]),
+    ).resolves.toMatchObject({ status: 200 });
+    const record = await deps.records.get("Quotes", quote.id);
+    expect(record.fields.Grand_Total).toBe(1200);
+    expect(record.fields.Quoted_Items).toMatchObject([
+      { id: kept?.id, List_Price: 100, Quantity: 5 },
+      { Quantity: 7 },
+    ]);
+  });
+});

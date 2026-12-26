@@ -4,6 +4,7 @@ import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, ModuleApiName, RecordData } from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { InlineFieldEditor } from "@/components/records/detail/inline-field-editor";
 import { createsActivities } from "@/components/records/detail/record-call-context";
 import type { OwnerOption } from "@/components/records/form/field-input";
@@ -81,6 +82,7 @@ export function SheetView({
   const t = useUiTranslations();
   const mayEdit = useModulePermission(module, "edit");
   const update = useUpdateRecord(module);
+  const conflict = useRecordConflict();
   const metadata = useModule(module).data;
   const grid = useRef<HTMLTableElement>(null);
   const [active, setActive] = useState<Cell>({ row: 0, column: 0 });
@@ -256,9 +258,16 @@ export function SheetView({
                           users={users}
                           lookupOwnerNames={ownerNames}
                           quiet
-                          onSave={async (input) => {
+                          onSave={async (input, baseline) => {
                             try {
-                              await update.mutateAsync({ id: record.id, input });
+                              const saved = await conflict.save(
+                                input,
+                                baseline,
+                                columns,
+                                (changes, seen) =>
+                                  update.mutateAsync({ id: record.id, input: changes, seen }),
+                              );
+                              if (!saved) return false;
                             } catch (failure) {
                               // The cell that could say so is already closed.
                               if (
@@ -319,6 +328,7 @@ export function SheetView({
           )}
         </div>
       ) : null}
+      {conflict.dialog}
       <RecordTableFooter {...footer} />
     </div>
   );

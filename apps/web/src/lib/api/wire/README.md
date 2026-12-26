@@ -85,6 +85,29 @@ or layout are server errors, not caller validation errors.
 | `{ token: "AGEINDAYS", offset: 31 }` | `"${AGEINDAYS}+31"` |
 | `{ token: "CATEGORY", name: "Junk" }` | `"${CATEGORY.Junk}"` |
 
+## Conditional updates
+
+Single-record and batch `PUT` and `POST /{module}/upsert` accept the
+`If-Unmodified-Since` header. Send an ISO 8601 timestamp with an offset
+(`Z` is valid) or an HTTP date. An invalid value returns `400 INVALID_DATA`
+with `If-Unmodified-Since` in the field errors. A record modified after the
+supplied timestamp returns `412 ALREADY_MODIFIED`. The comparison uses
+whole seconds for a timestamp without a fraction and the supplied number
+of fractional digits otherwise. Batch updates and upserts report the error in the
+corresponding result. The header applies to the update branch of an upsert.
+
+In updates to product lines and subforms, a row with an existing `id` can
+carry only its changed cells. A row without an ID is inserted. Omit a row or
+send `{"id":"…","_delete":null}` to delete it. Unknown and repeated IDs are
+invalid. This array describes the complete list of rows to retain.
+
+The application uses a guarded single-record update with a top-level `seen`
+object alongside `data`. It has exactly the fields in the update and uses
+the record field encodings. Lists contain the editor's full proposed rows.
+A `409 record_changed` error returns projected `details.current` values for
+the conflicting fields, plus `modifiedBy` and `modifiedTime` when visible.
+The edit is atomic. Concurrent changes to different rows are merged.
+
 ## Interim resource behavior
 
 - Write methods/paths and envelopes follow ADR 0004 §5. Create/update accept one

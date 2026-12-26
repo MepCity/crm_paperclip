@@ -3,6 +3,7 @@
 import { isAppError, type ValidationError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, RecordInput } from "@crm/core/records";
 import { useEffect, useId, useRef, useState } from "react";
+import type { EditorSave } from "@/components/records/conflict/use-record-conflict";
 import { Icons } from "@/components/ui/icon";
 import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
@@ -19,8 +20,10 @@ import { useUiTranslations } from "@/i18n/client-provider";
 export interface InlineFieldEditorProps {
   field: FieldDefinition;
   value: FieldValue;
+  /** The record projection, which can still hold the mask of a revealed value. */
+  seenValue?: FieldValue;
   users?: readonly OwnerOption[];
-  onSave: (input: RecordInput) => Promise<void>;
+  onSave: (input: RecordInput, seen: RecordInput) => EditorSave;
   onCancel: () => void;
   onComplete: () => void;
   initialError?: string;
@@ -40,6 +43,7 @@ const CHOSEN_AT_ONCE = ["picklist", "ownerlookup", "lookup", "boolean"];
 export function InlineFieldEditor({
   field,
   value,
+  seenValue = value,
   users,
   onSave,
   onCancel,
@@ -59,11 +63,14 @@ export function InlineFieldEditor({
     lookupOwnerNames ??
     inline?.ownerNames ??
     (users ? Object.fromEntries(users.map((u) => [u.id, u.name])) : undefined);
+  const [baseline] = useState(value);
+  const [projected] = useState(seenValue);
   const [draft, setDraft] = useState(value);
   const dateOnly = useDayOnly(field);
   const [error, setError] = useState(initialError);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  const restoreFocus = useRef(false);
   const mounted = useRef(true);
   const root = useRef<HTMLDivElement>(null);
   const saveLatest = useRef<() => Promise<void>>(async () => {});
@@ -98,10 +105,16 @@ export function InlineFieldEditor({
     };
   }, [field.dataType, opensMenu, autoFocus]);
 
+  useEffect(() => {
+    if (busy || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    root.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
+  }, [busy]);
+
   async function save() {
     if (inFlight.current || disabled) return;
     const values = { [field.apiName]: draft };
-    const input = formPayload([field], values, { [field.apiName]: value });
+    const input = formPayload([field], values, { [field.apiName]: baseline });
     if (Object.keys(input).length === 0) {
       onComplete();
       return;
@@ -117,8 +130,9 @@ export function InlineFieldEditor({
     setSaving(true);
     setError(undefined);
     try {
-      await onSave(input);
-      if (mounted.current) onComplete();
+      const saved = await onSave(input, { [field.apiName]: projected });
+      if (saved === false) restoreFocus.current = true;
+      else if (mounted.current) onComplete();
     } catch (failure) {
       if (mounted.current) {
         const messages =

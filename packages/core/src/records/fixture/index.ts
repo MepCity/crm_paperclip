@@ -28,6 +28,7 @@ import {
   ValidationError,
 } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
+import { withMasks } from "../../masking/access";
 import { looksMasked } from "../../masking/model";
 import { withoutMasks } from "../../masking/write";
 import type { OrgContext } from "../../tenancy/types";
@@ -370,6 +371,7 @@ import { assertUniqueOverrides, prepareUnique } from "./unique";
 import { concealingUnseen } from "./unseen-errors";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 import { changedKeys, indexedRows, openRows, settleRows, VersionedMap } from "./versioned-map";
+import { assertUnmodified, guardedWrite, keepUnshownCells } from "./write-guards";
 
 const copy = <T>(value: T): T => structuredClone(value);
 /** The same for one value of a field; nearly all are plain, which a list of many records feels. */
@@ -600,6 +602,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   access?: RecordAccessSource;
   /** Marks an intentional system actor (automation, worker, approval write-back). */
   system?: boolean;
+  /** Compare and return the masks a record page starts with, including ones it can lift. */
+  coverWriteConflicts?: boolean;
   /**
    * `getModule` answers a system actor the same object until the definition changes, instead of a
    * copy each time. Only for callers that never change it.
@@ -1087,6 +1091,7 @@ export function createFixtureRecordService(
       throw new ForbiddenError("Webform actor cannot read records", "permission_denied");
     }
   };
+  const coverWriteConflicts = options?.coverWriteConflicts;
   const assertWebformCanMutate = () => {
     if (isWebformActor) {
       throw new ForbiddenError(
@@ -6281,45 +6286,57 @@ export function createFixtureRecordService(
       assertSourceTimes(options?.sourceTimes);
       const bundle = bundleFor(module);
       recordFor(module, id);
+      const definitions = bundle.metadata.fields;
       const stringFields = stringFieldNames(bundle);
-      const safe = concealUnreadable(module, input, {
-        fields: recordFor(module, id).fields,
-        mode: "update",
-      });
-      const restored = restoreRefs(module, safe, id, "update");
-      const entered = dropIgnored(
-        bundle,
-        normalizeInput(restored.input, stringFields, bundle.metadata.fields),
-      );
+      const guarded =
+        options?.seen !== undefined ||
+        options?.patchRows === true ||
+        options?.unmodifiedSince !== undefined;
+      const enter = (values: RecordInput, record: RecordData) => {
+        const safe = concealUnreadable(module, values, { fields: record.fields, mode: "update" });
+        return dropIgnored(
+          bundle,
+          normalizeInput(restoreRefs(module, safe, id, "update").input, stringFields, definitions),
+        );
+      };
+      const validate = (values: RecordInput, current: RecordData["fields"]) => {
+        validateInput(
+          values,
+          true,
+          withStoredTaxes(relaxRequired(bundle, { ...current, ...values }, options), current),
+          bundle.managedFields,
+        );
+        validateValueRules(values, definitions, current);
+        assertNoParentLoop(module, id, values);
+        assertUniqueName(module, id, values);
+        validateReferences(module, values);
+        assertNoConvertedLead(module, values, current);
+      };
+      const writer = await accessFor();
+      if (guarded && Object.keys(input).some((name) => writer?.absentFields(module).has(name)))
+        throw new ForbiddenError(undefined, "field_forbidden");
+      const entered = guarded
+        ? dropIgnored(bundle, normalizeInput(input, stringFields, definitions))
+        : enter(input, recordFor(module, id));
       await loadUploads(module, entered);
       const current = recordFor(module, id).fields;
-      const normalized = withFiles(module, entered, [{ module, fields: current }], current);
-      validateInput(
-        normalized,
-        true,
-        withStoredTaxes(
-          relaxRequired(bundle, { ...recordFor(module, id).fields, ...normalized }, options),
-          recordFor(module, id).fields,
-        ),
-        bundle.managedFields,
-      );
-      validateValueRules(normalized, bundle.metadata.fields, recordFor(module, id).fields);
-      assertNoParentLoop(module, id, normalized);
-      assertUniqueName(module, id, normalized);
-      validateReferences(module, normalized);
-      assertNoConvertedLead(module, normalized, recordFor(module, id).fields);
+      const normalized = guarded
+        ? entered
+        : withFiles(module, entered, [{ module, fields: current }], current);
+      if (!guarded) validate(normalized, current);
       await validateUsers(module, normalized);
       if (Object.hasOwn(normalized, "Owner"))
         await assertOwnerFree(module, [id], normalized.Owner ?? null);
       await assertProjectRow(module, normalized, recordFor(module, id).fields);
       await loadBooking(module, normalized, [id]);
-      const writer = await accessFor();
-      writer?.assertWrite(
-        module,
-        settleLinks(module, id, normalized, recordFor(module, id).fields),
-        recordFor(module, id).fields,
-      );
-      assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
+      if (!guarded) {
+        writer?.assertWrite(
+          module,
+          settleLinks(module, id, normalized, recordFor(module, id).fields),
+          recordFor(module, id).fields,
+        );
+        assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
+      }
       await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update");
@@ -6341,18 +6358,43 @@ export function createFixtureRecordService(
           if (takesTransition(module, id)) assertWritable(module, record, "transition");
           else assertWritable(module, record, "update", normalized);
           previous = copy(record);
+          let written = normalized;
+          if (guarded && options) {
+            writer?.assert(module, record.fields, "edit");
+            if (writer && !takesTransition(module, id))
+              assertTeamWrite(writer, module, "edit", record.fields);
+            assertUnmodified(record.fields.Modified_Time, options.unmodifiedSince);
+            const read = resolveRead(module, record);
+            const shown = writer ? writer.project(module, read) : read;
+            const comparison =
+              writer && coverWriteConflicts
+                ? withMasks(shown.fields, writer.shownMasks(module))
+                : shown.fields;
+            const proposed = guardedWrite(definitions, input, comparison, options);
+            written = withFiles(
+              module,
+              enter(proposed, record),
+              [{ module, fields: record.fields }],
+              record.fields,
+            );
+            validate(written, record.fields);
+            written = keepUnshownCells(definitions, written, shown.fields, record.fields);
+            assertAppointmentAction(module, written, record.fields, writer);
+          }
+          const settled = settleLinks(module, id, written, record.fields);
+          if (guarded) writer?.assertWrite(module, settled, record.fields);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
-            ...settleLinks(module, id, normalized, record.fields),
+            ...settled,
             Modified_By: ctx.userId,
             Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
           };
           settleCurrency(bundle, fields, record.fields);
-          settleChoices(module, fields, record.fields, normalized);
+          settleChoices(module, fields, record.fields, written);
           if (options !== undefined) {
-            bundle.applyRules?.(fields, normalized, copy(record.fields), hookContext, options);
+            bundle.applyRules?.(fields, written, copy(record.fields), hookContext, options);
           } else {
-            bundle.applyRules?.(fields, normalized, copy(record.fields), hookContext);
+            bundle.applyRules?.(fields, written, copy(record.fields), hookContext);
           }
           fields[bundle.displayNameField] = bundle.fullName(fields);
           const updated = { id, fields };

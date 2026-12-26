@@ -155,7 +155,12 @@ test("edit initializes saved values and submits only changed fields", async () =
   await user.paste("After");
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
-    expect(update).toHaveBeenCalledWith("Leads", record.id, { Company: "After" }),
+    expect(update).toHaveBeenCalledWith(
+      "Leads",
+      record.id,
+      { Company: "After" },
+      { seen: { Company: record.fields.Company ?? null } },
+    ),
   );
   expect(navigate).toHaveBeenCalledWith(`detail:${record.id}`);
 });
@@ -532,10 +537,15 @@ test("clearing the country on an edited record sends the saved state as null", a
   await user.click(screen.getByRole("option", { name: "-None-" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(navigate).toHaveBeenCalledWith(`detail:${record.id}`));
-  expect(update).toHaveBeenCalledWith("Leads", record.id, {
-    [names.country]: null,
-    [names.state]: null,
-  });
+  expect(update).toHaveBeenCalledWith(
+    "Leads",
+    record.id,
+    {
+      [names.country]: null,
+      [names.state]: null,
+    },
+    { seen: { [names.country]: "Synthetic Country", [names.state]: "Synthetic State" } },
+  );
 });
 
 test("Clear All clears writable address subfields without clearing identity", async () => {
@@ -694,9 +704,14 @@ test("completing a half-typed date clears the message and saves the calendar day
   expect(screen.queryByText("Please enter a valid Date of Birth.")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
-    expect(update).toHaveBeenCalledWith("Contacts", "saved-contact", {
-      Date_of_Birth: "1996-03-15",
-    }),
+    expect(update).toHaveBeenCalledWith(
+      "Contacts",
+      "saved-contact",
+      {
+        Date_of_Birth: "1996-03-15",
+      },
+      { seen: { Date_of_Birth: "1990-03-15" } },
+    ),
   );
 });
 
@@ -707,7 +722,12 @@ test("clearing an optional date completely saves null", async () => {
   await user.clear(dateOfBirthInput());
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
-    expect(update).toHaveBeenCalledWith("Contacts", "saved-contact", { Date_of_Birth: null }),
+    expect(update).toHaveBeenCalledWith(
+      "Contacts",
+      "saved-contact",
+      { Date_of_Birth: null },
+      { seen: { Date_of_Birth: "1990-03-15" } },
+    ),
   );
 });
 

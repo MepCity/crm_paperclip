@@ -84,7 +84,7 @@ test("Save and Enter send only the changed field; unchanged Save closes without 
   const input = screen.getByRole("textbox", { name: "Company" });
   await user.clear(input);
   await user.type(input, "New{Enter}");
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ Company: "New" }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ Company: "New" }, { Company: "Old" }));
 });
 
 test.each(["Cancel", "Escape"])("%s discards without writing", async (action) => {
@@ -117,7 +117,9 @@ test("date is edited through the mask and saves the contract day", async () => {
   expect(input.value).toBe("15.02.2026");
   await user.clear(input);
   await user.type(input, "29.02.2024{Enter}");
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ Company: "2024-02-29" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith({ Company: "2024-02-29" }, { Company: "2026-02-15" }),
+  );
   expect(complete).toHaveBeenCalledOnce();
 });
 
@@ -218,7 +220,7 @@ test("numeric Enter commits the current typed value before saving", async () => 
   const input = screen.getByRole("textbox", { name: "Company" });
   await user.clear(input);
   await user.type(input, "23{Enter}");
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ Company: 23 }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ Company: 23 }, { Company: 12 }));
 });
 
 test("integer keeps a typed decimal and refuses the write with the format message", async () => {
@@ -349,5 +351,27 @@ test("names owners in the lookup picker and picks a record by its name", async (
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Account Name" }).value).toBe(
     "Acme Corp",
+  );
+});
+
+test("a revealed value is editable while the save still carries the read projection", async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(
+    <InlineFieldEditor
+      field={field("text")}
+      value="Revealed"
+      seenValue="********"
+      onSave={onSave}
+      onCancel={() => {}}
+      onComplete={() => {}}
+    />,
+  );
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Company" });
+  await user.clear(input);
+  await user.type(input, "Changed");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith({ Company: "Changed" }, { Company: "********" }),
   );
 });

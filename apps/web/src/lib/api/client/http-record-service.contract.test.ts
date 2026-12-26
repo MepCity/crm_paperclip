@@ -301,3 +301,44 @@ function withMetadataRevision(body: unknown): unknown {
   }
   return body;
 }
+
+it("round trips seen lookup values and reports the projected current value to the editor", async () => {
+  const ctx: OrgContext = {
+    orgId: randomUUID(),
+    orgSlug: "guarded-records",
+    orgName: "Example organization",
+    userId: "editor",
+    role: "admin",
+  };
+  const deps = operationDeps(ctx);
+  const service = createHttpRecordService({
+    orgSlug: ctx.orgSlug,
+    fetch: (path, options) => operationApiFetch(deps, path, options),
+  });
+  const first = await service.create("Accounts", { Account_Name: "Original account" });
+  const second = await service.create("Accounts", { Account_Name: "Current account" });
+  const contact = await service.create("Contacts", {
+    Last_Name: "Example",
+    Account_Name: { module: "Accounts", id: first.id },
+  });
+  const seen = { Account_Name: contact.fields.Account_Name ?? null };
+  await deps.records.update("Contacts", contact.id, {
+    Account_Name: { module: "Accounts", id: second.id },
+  });
+  await expect(
+    service.update("Contacts", contact.id, { Account_Name: null }, { seen }),
+  ).rejects.toMatchObject({
+    code: "record_changed",
+    current: { Account_Name: { module: "Accounts", id: second.id, name: "Current account" } },
+  });
+  await expect(
+    service.update(
+      "Contacts",
+      contact.id,
+      { Account_Name: null },
+      {
+        seen: { Account_Name: { module: "Accounts", id: second.id } },
+      },
+    ),
+  ).resolves.toMatchObject({ fields: { Account_Name: null } });
+});

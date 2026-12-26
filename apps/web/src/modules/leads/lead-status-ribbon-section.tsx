@@ -3,6 +3,7 @@
 import { isAppError } from "@crm/core/errors";
 import type { FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records";
 import { useCallback, useRef, useState } from "react";
+import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { StatusRibbon } from "@/components/records/detail/status-ribbon";
 import { useUpdateRecord } from "@/lib/api/client/hooks";
 import { useCrmTranslate } from "@/modules/leads/crm-i18n";
@@ -34,6 +35,7 @@ export function LeadStatusRibbonSection({
   beforeSave,
 }: LeadStatusRibbonSectionProps) {
   const update = useUpdateRecord(module);
+  const { save, dialog } = useRecordConflict();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const t = useCrmTranslate();
   const stages = buildLeadStatusStages(field, t);
@@ -51,7 +53,9 @@ export function LeadStatusRibbonSection({
       setErrorMessage(null);
       try {
         if (beforeSave) await beforeSave({ Lead_Status: next });
-        await update.mutateAsync({ id: recordId, input: { Lead_Status: next } });
+        await save({ Lead_Status: next }, { Lead_Status: previous }, [field], (input, seen) =>
+          update.mutateAsync({ id: recordId, input, seen }),
+        );
       } catch (error) {
         onValueChange(previous);
         setErrorMessage(
@@ -62,11 +66,12 @@ export function LeadStatusRibbonSection({
         onValueChange(undefined);
       }
     },
-    [beforeSave, onValueChange, readOnly, recordId, t, update, value],
+    [beforeSave, field, onValueChange, readOnly, recordId, save, t, update, value],
   );
 
   return (
     <div className="flex flex-col gap-1" data-lead-status-ribbon>
+      {dialog}
       <StatusRibbon
         stages={stages}
         value={value}

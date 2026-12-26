@@ -1,0 +1,170 @@
+import type { FieldDefinition, FieldValue, JsonValue, RecordInput } from "./contract";
+import { isRestrictedId } from "./restricted";
+import { canonicalJson, sameValue } from "./same-value";
+import { type SubformRow, subformColumns, subformRows } from "./subform";
+
+export const PRODUCT_LINE_FIELDS: ReadonlySet<string> = new Set([
+  "Quoted_Items",
+  "Ordered_Items",
+  "Purchase_Items",
+  "Invoiced_Items",
+]);
+
+export const DISCOUNT_FIELDS = ["Discount", "Discount_Percentage"] as const;
+
+const unordered = new Set([
+  "multiselectlookup",
+  "multiselectpicklist",
+  "fileupload",
+  "imageupload",
+]);
+const setFields = new Set(["Header_Tax", "Line_Tax"]);
+
+function referenceKey(value: unknown, multipleTargets = false, rowCell = false): unknown {
+  if (value === null || typeof value !== "object" || !("id" in value)) return value;
+  const id = rowCell && isRestrictedId(value.id) ? "restricted" : value.id;
+  return multipleTargets && "module" in value ? { id, module: value.module } : id;
+}
+
+export function sameWriteValue(
+  field: Pick<FieldDefinition, "apiName" | "dataType" | "lookup">,
+  left: FieldValue | undefined,
+  right: FieldValue | undefined,
+  rowCell = false,
+): boolean {
+  const { apiName, dataType } = field;
+  const set = unordered.has(dataType) || setFields.has(apiName);
+  const key = (value: FieldValue | undefined): unknown => {
+    if (value == null || value === "") return null;
+    if (set && Array.isArray(value)) {
+      const items = value.map((item: JsonValue) =>
+        apiName === "Line_Tax" && item && typeof item === "object" && "name" in item
+          ? item.name
+          : dataType === "multiselectpicklist" || apiName === "Header_Tax"
+            ? item
+            : referenceKey(item),
+      );
+      return items.length ? [...new Set(items.map(canonicalJson))].sort() : null;
+    }
+    if (["lookup", "ownerlookup", "multi_module_lookup"].includes(dataType))
+      return referenceKey(
+        value,
+        dataType === "multi_module_lookup" || Boolean(field.lookup?.modules),
+        rowCell,
+      );
+    if (dataType === "datetime" && typeof value === "string") {
+      const time = Date.parse(value);
+      const fraction = /\.(\d+)/.exec(value)?.[1]?.replace(/0+$/, "") ?? "";
+      return Number.isFinite(time) ? [Math.floor(time / 1000), fraction] : value;
+    }
+    return value;
+  };
+  return sameValue(key(left), key(right));
+}
+
+/** Entering an amount without a percentage switches an existing discount to amount mode. */
+export function withAmountDiscount<T extends RecordInput>(input: T): T {
+  return Object.hasOwn(input, "Discount") && !Object.hasOwn(input, "Discount_Percentage")
+    ? { ...input, Discount_Percentage: null }
+    : input;
+}
+
+/** In percent mode only the percentage is entered. Amount mode has a zero default. */
+export function sameDiscount(a: RecordInput, b: RecordInput): boolean {
+  const percent = (value: RecordInput) => value.Discount_Percentage ?? null;
+  return (
+    sameValue(percent(a), percent(b)) &&
+    (percent(a) !== null || sameValue(a.Discount ?? 0, b.Discount ?? 0))
+  );
+}
+
+const lineColumns = [
+  ["Product_Name", "lookup"],
+  ["Description", "text"],
+  ["Quantity", "double"],
+  ["List_Price", "currency"],
+  ["Discount", "currency"],
+  ["Discount_Percentage", "double"],
+  ["Line_Tax", "text"],
+  ["Price_Book_Name", "lookup"],
+] as const;
+
+export function differentRowCells(
+  field: FieldDefinition,
+  left: SubformRow,
+  right: SubformRow,
+): readonly string[] {
+  const columns = field.subform
+    ? subformColumns(field).filter((column) => !column.readOnly)
+    : lineColumns.map(([apiName, dataType]) => ({ apiName, dataType }));
+  return columns.flatMap((column) => {
+    const name = column.apiName;
+    if (!field.subform && name === "Discount")
+      return sameDiscount(left, right) ||
+        left.Discount_Percentage != null ||
+        right.Discount_Percentage != null
+        ? []
+        : [name];
+    return sameWriteValue(column, left[name], right[name], true) ? [] : [name];
+  });
+}
+
+/** Restricted lookup tokens carry a row's position on the wire, not its identity. */
+function rebaseRestrictedCells(
+  own: SubformRow,
+  base?: SubformRow,
+  latest?: SubformRow,
+): SubformRow {
+  if (!base || !latest || own === latest) return own;
+  const token = (cell: unknown) =>
+    cell && typeof cell === "object" && "id" in cell && isRestrictedId(cell.id) ? cell.id : null;
+  const cells = Object.entries(own).flatMap(([key, value]) => {
+    const next = latest[key];
+    return next !== undefined && token(value) && token(value) === token(base[key]) && token(next)
+      ? [[key, next] as const]
+      : [];
+  });
+  return Object.assign({}, own, Object.fromEntries(cells));
+}
+
+export type RowChoice = "mine" | "current";
+
+export type RowConflict = {
+  id: string;
+  mine?: SubformRow;
+  current?: SubformRow;
+  seen?: SubformRow;
+};
+
+export function mergeWriteRows(
+  field: FieldDefinition,
+  seen: FieldValue | undefined,
+  mine: FieldValue,
+  current: FieldValue | undefined,
+  choose?: (id: string) => RowChoice | undefined,
+): { rows: SubformRow[]; conflicts: RowConflict[] } {
+  const before = new Map(subformRows(seen).map((row) => [row.id, row]));
+  const after = new Map(subformRows(current).map((row) => [row.id, row]));
+  const submitted = subformRows(mine);
+  const ownIds = new Set(submitted.map((row) => row.id));
+  const conflicts: RowConflict[] = [];
+  const same = (a?: SubformRow, b?: SubformRow) =>
+    a && b ? differentRowCells(field, a, b).length === 0 : a === b;
+  const resolve = (id: string, own?: SubformRow): SubformRow[] => {
+    const base = before.get(id);
+    const latest = after.get(id);
+    const sameAsBase = same(base, own);
+    if (!sameAsBase && !same(base, latest) && !same(own, latest)) {
+      conflicts.push({ id, mine: own, current: latest, seen: base });
+      const chosen = choose?.(id) === "mine" ? own : latest;
+      return chosen ? [rebaseRestrictedCells(chosen, base, latest)] : [];
+    }
+    const chosen = sameAsBase || same(own, latest) ? latest : own;
+    return chosen ? [rebaseRestrictedCells(chosen, base, latest)] : [];
+  };
+  const rows = [
+    ...submitted.flatMap((row) => (row.id ? resolve(row.id, row) : [row])),
+    ...[...after].flatMap(([id]) => (id && !ownIds.has(id) ? resolve(id) : [])),
+  ];
+  return { rows, conflicts };
+}

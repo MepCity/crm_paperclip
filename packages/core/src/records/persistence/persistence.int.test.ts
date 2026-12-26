@@ -352,6 +352,25 @@ describe("commit", () => {
     expect((await service(ctx).get("Leads", id)).fields).toMatchObject(edits);
   });
 
+  it("commits exactly one of two concurrent edits with the same seen value", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Shared"));
+    const seen = { Company: "Example" };
+    const outcomes = await Promise.allSettled(
+      ["First edit", "Second edit"].map((Company) =>
+        service(ctx).update("Leads", id, { Company }, { seen }),
+      ),
+    );
+    const committed = outcomes.filter((outcome) => outcome.status === "fulfilled");
+    const refused = outcomes.filter((outcome) => outcome.status === "rejected");
+    expect(committed).toHaveLength(1);
+    expect(refused).toMatchObject([{ reason: { code: "record_changed" } }]);
+    restart();
+    expect((await service(ctx).get("Leads", id)).fields.Company).toBe(
+      committed[0]?.value.fields.Company,
+    );
+  });
+
   it("changes nothing in memory when the database refuses", async () => {
     const ctx = context();
     const records = service(ctx);

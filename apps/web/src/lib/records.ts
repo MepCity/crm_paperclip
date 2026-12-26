@@ -110,10 +110,12 @@ export function getRecordService(
     blueprint,
     channel,
     automation = true,
+    coverWriteConflicts,
     ...rules
   }: {
     /** False starts no workflow, approval, journey or cadence for what is written. */
     automation?: boolean;
+    coverWriteConflicts?: boolean;
     background?: boolean;
     source?: HistorySource;
     layoutRules?: boolean;
@@ -131,6 +133,7 @@ export function getRecordService(
     readonly sharing: RecordSharingService;
   } {
   return createFixtureRecordService(ctx, {
+    ...(coverWriteConflicts === undefined ? {} : { coverWriteConflicts }),
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),
     ...(blueprint?.transition ? { transition: blueprint.transition } : {}),
@@ -151,7 +154,9 @@ export function getRecordService(
  * can lift there (ADR 0053).
  */
 export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
-  coveredRecords(namedRecords(getRecordService(ctx)), () => channelAccess(ctx));
+  coveredRecords(namedRecords(getRecordService(ctx, { coverWriteConflicts: true })), () =>
+    channelAccess(ctx),
+  );
 
 /**
  * Ends what teams of deals, territories, projects and shared records gave to somebody who was

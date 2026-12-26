@@ -11,8 +11,10 @@ import type {
 import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
+import { sameDiscount, sameWriteValue } from "@crm/core/records/write-conflict";
 import type { WizardButton } from "@crm/core/wizards/model";
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { useRecordLock } from "@/components/records/locking/record-lock";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
@@ -387,6 +389,7 @@ function LoadedRecordForm({
         }
       : undefined;
   const itemsField = fields.find(hasProductLines)?.apiName;
+  const [seenOnOpen] = useState(() => sourceRecord?.fields ?? {});
   const [baseline] = useState(() =>
     intent === "edit"
       ? {
@@ -507,6 +510,7 @@ function LoadedRecordForm({
   const recordService = useOptionalClientRecordService();
   const create = useCreateRecord(config.module, intent === "clone" ? sourceRecord?.id : undefined);
   const update = useUpdateRecord(config.module);
+  const conflict = useRecordConflict();
   // After a save that leaves the form, the form stays locked until the next page shows: a second
   // Save in between would write the record again.
   const [savedAndLeaving, setSavedAndLeaving] = useState(false);
@@ -1200,9 +1204,33 @@ function LoadedRecordForm({
       const input = subformField
         ? { ...payload, ...pickLineItemExtras(given), ...headerPayload(given) }
         : payload;
+      const documentEdit = editing && subformField ? { ...input } : null;
+      if (documentEdit) {
+        if (sameDiscount(given, baseline)) {
+          delete documentEdit.Discount;
+          delete documentEdit.Discount_Percentage;
+        } else {
+          documentEdit.Discount_Percentage = given.Discount_Percentage ?? null;
+        }
+        if (given.Adjustment === baseline.Adjustment) delete documentEdit.Adjustment;
+        if (
+          sameWriteValue(
+            { apiName: "Header_Tax", dataType: "multiselectpicklist" },
+            given.Header_Tax,
+            baseline.Header_Tax,
+          )
+        )
+          delete documentEdit.Header_Tax;
+      }
       const saved = editing
-        ? await update.mutateAsync({ id: editing.id, input })
+        ? await conflict.save(
+            documentEdit ?? input,
+            seenOnOpen,
+            formMetadata.fields,
+            (changes, seen) => update.mutateAsync({ id: editing.id, input: changes, seen }),
+          )
         : await create.mutateAsync(input);
+      if (!saved) return;
       if (editing && orgSlug && scope === "later" && shared.length) {
         try {
           await applyToSeries(orgSlug, config.module, editing.id, shared);
@@ -1916,6 +1944,7 @@ function LoadedRecordForm({
           />
         ) : null}
       </RecordFormShell>
+      {conflict.dialog}
       <UnsavedChangesDialog
         isOpen={leaveRequest !== null}
         onOpenChange={(open) => {

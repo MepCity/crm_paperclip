@@ -546,8 +546,8 @@ export function useUpdateRecord(module: ModuleApiName) {
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: RecordId; input: RecordInput }) =>
-      service.update(module, id, input),
+    mutationFn: ({ id, input, seen }: { id: RecordId; input: RecordInput; seen?: RecordInput }) =>
+      seen ? service.update(module, id, input, { seen }) : service.update(module, id, input),
     onSuccess: async (record) => {
       await queryClient.cancelQueries({ queryKey: apiKeys.record(orgSlug, module, record.id) });
       queryClient.setQueryData(apiKeys.record(orgSlug, module, record.id), record);

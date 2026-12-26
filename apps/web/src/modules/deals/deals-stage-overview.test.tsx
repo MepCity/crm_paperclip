@@ -76,6 +76,7 @@ test("lost to won clears the stale loss reason in the request", async () => {
   await waitFor(() => expect(saveRecord).toHaveBeenCalled());
   expect(saveRecord).toHaveBeenCalledWith(
     expect.objectContaining({ Stage: "Closed Won", Reason_For_Loss__s: null }),
+    lostRecord.fields,
   );
 });
 
