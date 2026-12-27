@@ -85,7 +85,7 @@ describe("SetupScreen", () => {
     expect(screen.getByRole("heading", { name: "Genel" })).toBeDefined();
     expect(screen.getByRole("heading", { name: "Geliştirici Merkezi" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Kurulumu Özelleştir" })).toBeDefined();
-    expect(screen.getByRole("link", { name: "Cadence’ler" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Cadence'ler" })).toBeDefined();
   });
 
   it("has the settings of partner management only while that app is installed", () => {

@@ -3,6 +3,7 @@ import type { LayoutDefinition } from "@crm/core/customization";
 import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { StatusSwitch } from "@/components/ui/switch";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { LayoutEditor } from "./layout-editor";
@@ -154,24 +155,15 @@ export function LayoutsScreen({
                 <td className="px-4 py-4 text-text-muted">{copy(row.sharedTo)}</td>
                 <td className="px-4 py-4 text-text-muted">{row.lastModifiedAt ?? ""}</td>
                 <td className="px-4 py-4">
-                  <button
-                    type="button"
-                    role="switch"
-                    data-switch-track
-                    data-selected={row.status || undefined}
-                    aria-checked={row.status}
-                    aria-label={t("settings.layoutStatus", {
-                      name: row.name === "Standard" ? copy(row.name) : row.name,
-                    })}
-                    disabled
-                    title={t("settings.notAvailable")}
-                    className={`relative inline-flex h-5 w-9 rounded-full opacity-60 cursor-not-allowed ${row.status ? "bg-success" : "bg-border"}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`absolute top-0.5 size-4 rounded-full bg-surface ${row.status ? "right-0.5" : "left-0.5"}`}
+                  <span title={t("settings.notAvailable")}>
+                    <StatusSwitch
+                      aria-label={t("settings.layoutStatus", {
+                        name: row.name === "Standard" ? copy(row.name) : row.name,
+                      })}
+                      isSelected={row.status}
+                      disabled
                     />
-                  </button>
+                  </span>
                 </td>
               </tr>
             ))}

@@ -25,6 +25,7 @@ import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { StatusSwitch } from "@/components/ui/switch";
 import { accessName } from "@/i18n/access-names";
 import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
@@ -32,6 +33,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useAdminPermission } from "@/lib/access";
 import { useFormat } from "@/lib/format-context";
+import { moduleEntry } from "@/modules/directory";
 import { CreateModuleDialog } from "./create-module-dialog";
 import { TEAM_MODULE_TABS } from "./fields-model";
 import { MadeModuleActions, MadeModuleStatus } from "./made-module-actions";
@@ -178,7 +180,7 @@ export function SettingsModulesScreen({
                           <>
                             <Link
                               href={`/crm/${orgSlug}/settings/modules/${r.editor.module}/fields`}
-                              className="text-primary"
+                              className="font-semibold text-[length:var(--text-settings-module-name)] text-primary"
                             >
                               {r.name}
                             </Link>
@@ -206,7 +208,9 @@ export function SettingsModulesScreen({
                             ) : null}
                           </>
                         ) : (
-                          r.name
+                          <span className="font-semibold text-[length:var(--text-settings-module-name)] text-primary">
+                            {r.name}
+                          </span>
                         )}
                       </span>
                     </td>
@@ -262,22 +266,13 @@ export function SettingsModulesScreen({
                             hidden={r.made.hidden}
                           />
                         ) : (
-                          <button
-                            type="button"
-                            role="switch"
-                            data-switch-track
-                            data-selected
-                            aria-checked
-                            aria-label={t("settings.moduleStatus", { name: r.name })}
-                            disabled
-                            title={t("settings.moduleNames.fixed")}
-                            className="relative inline-flex h-5 w-9 rounded-full bg-success opacity-60"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="absolute right-0.5 top-0.5 size-4 rounded-full bg-surface"
+                          <span title={t("settings.moduleNames.fixed")}>
+                            <StatusSwitch
+                              aria-label={t("settings.moduleStatus", { name: r.name })}
+                              isSelected
+                              disabled
                             />
-                          </button>
+                          </span>
                         )}
                         {(r.apiName === "Leads" || r.apiName === "Contacts") && (
                           <Info
@@ -313,12 +308,14 @@ export function SettingsModulesScreen({
 }
 
 function ModuleIcon({ apiName, made, team }: { apiName: string; made: boolean; team: boolean }) {
-  const Icon = team ? Network : (MODULE_ICONS[apiName] ?? LayoutGrid);
+  const Icon = team
+    ? Network
+    : (MODULE_ICONS[apiName] ?? moduleEntry(apiName)?.navigation.icon ?? LayoutGrid);
   return (
     <span
       data-testid="module-icon"
       aria-hidden="true"
-      className="flex size-6 items-center justify-center rounded-md bg-surface-muted text-text-muted"
+      className="flex size-(--size-settings-module-icon) shrink-0 items-center justify-center rounded-md bg-primary-subtle text-text-muted"
     >
       <Icon className="size-4" />
       {made && !team ? <Settings className="-ml-1.5 size-2 self-end" /> : null}

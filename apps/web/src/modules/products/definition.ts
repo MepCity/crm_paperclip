@@ -37,7 +37,6 @@ export const productsScreenDefinition: ModuleScreenDefinition = {
   form: {
     rules: productsFormRules,
     inventoryChrome: true,
-    inventoryFooterEnd: true,
     profileImageLaterModule: "M6",
   },
   detail: {

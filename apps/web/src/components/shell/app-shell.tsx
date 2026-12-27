@@ -73,9 +73,29 @@ interface AppShellProps {
   partnerCommissions?: boolean;
 }
 
+/** A print page has no bar for the title; the page still names the browser tab. */
+const ignoreTitle = () => {};
+
 export function AppShell(props: AppShellProps) {
+  const pathname = usePathname();
+  const [titleSlot] = useState(createPageTitleSlot);
   const reminders = useRef<RemindersControls>(null);
   const panelOpening = useCallback(() => reminders.current?.close(), []);
+  const tabRoot = `/crm/${encodeURIComponent(props.orgSlug)}/tab/`;
+  if (
+    pathname?.startsWith(tabRoot) &&
+    /^[^/]+\/[^/]+\/print\/?$/.test(pathname.slice(tabRoot.length))
+  ) {
+    return (
+      <PageTitleContext.Provider value={ignoreTitle}>
+        <PageTitleSlotContext.Provider value={titleSlot}>
+          <FeedsAccessProvider value={props.feedsAccess ?? { view: true, post: true }}>
+            {props.children}
+          </FeedsAccessProvider>
+        </PageTitleSlotContext.Provider>
+      </PageTitleContext.Provider>
+    );
+  }
   return (
     <PreferenceProvider orgSlug={props.orgSlug} userId={props.user.id}>
       <PanelOpeningContext.Provider value={panelOpening}>

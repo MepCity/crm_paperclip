@@ -138,28 +138,41 @@ export function DesignedPrint({
   moduleLabel,
   chooser,
   loading,
-}: PrintProps & { records: readonly RecordData[]; loading?: boolean }) {
+  onClose,
+}: PrintProps & { records: readonly RecordData[]; loading?: boolean; onClose?: () => void }) {
   const fetching = useIsFetching();
+  const sheets = (
+    <PrintContent.Provider value>
+      <PrintSheets
+        definition={design.definition}
+        records={records}
+        render={(record) => (
+          <PrintedRecord
+            orgSlug={orgSlug}
+            module={module}
+            screen={definition}
+            record={record}
+            definition={design.definition}
+          />
+        )}
+      />
+    </PrintContent.Provider>
+  );
   return (
-    <div className="print-page" data-print-kind="canvas">
-      <PrintToolbar title={title} moduleLabel={moduleLabel} disabled={loading || fetching > 0}>
+    <div
+      className={onClose ? "print-page print-page--preview" : "print-page"}
+      data-print-kind="canvas"
+    >
+      <PrintToolbar
+        title={title}
+        moduleLabel={moduleLabel}
+        disabled={loading || fetching > 0}
+        onClose={onClose}
+        preview={Boolean(onClose)}
+      >
         {chooser}
       </PrintToolbar>
-      <PrintContent.Provider value>
-        <PrintSheets
-          definition={design.definition}
-          records={records}
-          render={(record) => (
-            <PrintedRecord
-              orgSlug={orgSlug}
-              module={module}
-              screen={definition}
-              record={record}
-              definition={design.definition}
-            />
-          )}
-        />
-      </PrintContent.Provider>
+      {onClose ? <div className="print-preview__ground">{sheets}</div> : sheets}
     </div>
   );
 }

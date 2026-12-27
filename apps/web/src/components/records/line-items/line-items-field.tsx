@@ -22,6 +22,7 @@ export interface LineItemsFieldProps {
   /** Subform API name, e.g. `Quoted_Items`. */
   field: string;
   title: string;
+  labels?: Readonly<Record<string, string>>;
   values: Readonly<Record<string, unknown>>;
   disabled?: boolean;
   /** Form errors keyed by field name; `Quoted_Items[0].Quantity` style keys are mapped. */
@@ -35,6 +36,7 @@ export interface LineItemsFieldProps {
 export function LineItemsField({
   field,
   title,
+  labels,
   values,
   disabled,
   errors,
@@ -81,6 +83,7 @@ export function LineItemsField({
     <LineItemEditor
       module={DOCUMENT_OF[field]}
       title={title}
+      labels={labels}
       rows={rows}
       header={header}
       taxes={taxes}

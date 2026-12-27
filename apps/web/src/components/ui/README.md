@@ -315,6 +315,11 @@ what the "no colour constants" rule forbids.
 | `--size-settings-tab-row` | `42px` | Settings layout and navigation › settings tab row | existing value |
 | `--size-settings-tab-marker` | `3px` | Settings layout and navigation › settings tab marker | existing value |
 | `--size-settings-table-row` | `40px` | Settings layout and navigation › settings table row | existing value |
+| `--size-settings-modules-row` | `52px` | Settings modules row | measured |
+| `--size-settings-switch-width` | `28px` | Settings switch width | measured |
+| `--size-settings-switch-height` | `16px` | Settings switch height | measured |
+| `--size-settings-module-icon` | `32px` | Settings module icon | measured |
+| `--text-settings-module-name` | `14px` | Settings module name | measured |
 | `--size-settings-table-divider` | `1px` | Settings layout and navigation › settings table divider | existing value |
 | `--size-settings-filter-caret-width` | `8px` | Settings filter caret width | measured |
 | `--size-settings-filter-caret-height` | `5px` | Settings filter caret height | measured |
@@ -1022,6 +1027,35 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-call-form-required` | `#ff5d5a` | Activity forms and inventory line items | Form layout |
 | `--radius-line-items-frame` | `8px` | Activity forms and inventory line items | Form layout |
 | `--size-line-items-total-row` | `56px` | Activity forms and inventory line items | Form layout |
+| `--size-line-items-header` | `33px` | Line items header | measured |
+| `--size-line-items-control` | `34px` | Line items control | measured |
+| `--size-line-items-serial` | `170px` | Line items serial | measured |
+| `--size-line-items-serial-label` | `7ch` | Line items serial label | measured |
+| `--size-line-items-product` | `324px` | Line items product | measured |
+| `--size-line-items-description` | `64px` | Line items description | measured |
+| `--size-line-items-quantity` | `89px` | Line items quantity | measured |
+| `--size-line-items-price` | `109px` | Line items price | measured |
+| `--size-line-items-amount` | `150px` | Line items amount | measured |
+| `--size-line-items-adjustment` | `120px` | Line items adjustment | measured |
+| `--size-line-items-add-width` | `88px` | Line items add width | measured |
+| `--size-line-items-add-height` | `32px` | Line items add height | measured |
+| `--size-line-items-add-offset` | `45px` | Line items add offset | measured |
+| `--size-line-items-totals` | `377px` | Line items totals | measured |
+| `--size-line-items-total-value` | `180px` | Line items total value | measured |
+| `--size-line-items-order-band` | `58px` | Line items order band | measured |
+| `--text-line-items` | `13px` | Line items | measured |
+| `--text-line-items-section` | `14px` | Line items section | measured |
+| `--text-detail-details-toggle` | `12px` | Detail details toggle | measured |
+| `--size-record-print-sidebar` | `250px` | Record print sidebar | measured |
+| `--size-record-print-margin` | `20px` | Record print margin | measured |
+| `--size-record-print-select-width` | `150px` | Record print select width | measured |
+| `--size-record-print-select-height` | `34px` | Record print select height | measured |
+| `--size-record-print-row` | `30px` | Record print row | measured |
+| `--text-record-print-heading` | `18px` | Record print heading | measured |
+| `--text-record-print-section` | `14px` | Record print section | measured |
+| `--text-record-print-field` | `13px` | Record print field | measured |
+| `--color-record-print-ground` | `#c6cedb` | Record print ground | measured |
+| `--color-record-print-divider` | `#ebecf0` | Record print divider | measured |
 | `--color-chart-1` | `#1f6be8` | Charts | moved here from a single screen, same value |
 | `--color-chart-2` | `#10b981` | Charts | moved here from a single screen, same value |
 | `--color-chart-3` | `#f59e0b` | Charts | moved here from a single screen, same value |

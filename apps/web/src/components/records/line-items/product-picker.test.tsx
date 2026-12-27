@@ -38,6 +38,7 @@ beforeEach(async () => {
   });
   for (const Product_Name of ["Zinc Pipe", "Zinc Plate"])
     await service.create("Products", { Product_Name });
+  await service.create("Products", { Product_Name: "Brass Flange", Product_Code: "P-01" });
   render(
     <ApiProvider
       orgSlug="products"
@@ -91,4 +92,16 @@ test("creates a product from the list and puts it on the line", async () => {
     expect(picked.map((product) => product.Product_Name)).toEqual(["Copper Rod"]),
   );
   expect(entry().value).toBe("Copper Rod");
+});
+
+test("offers the product code in brackets and the new product action from the keyboard", async () => {
+  const user = userEvent.setup();
+  await user.type(entry(), "brass");
+  const hit = await screen.findByRole("button", { name: "Brass Flange (P-01)" });
+  expect(hit.textContent).toContain("(P-01)");
+  await user.clear(entry());
+  await user.type(entry(), "Copper Tube");
+  await screen.findByText("No active products found");
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(await screen.findByRole("button", { name: "Save" })).toBeTruthy();
 });

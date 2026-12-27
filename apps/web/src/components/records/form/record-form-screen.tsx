@@ -221,7 +221,6 @@ export interface RecordFormConfig {
   currencyPrefix?: string;
   sectionColumnOverrides?: Readonly<Record<string, readonly (readonly string[])[]>>;
   inventoryChrome?: boolean;
-  inventoryFooterEnd?: boolean;
   /** Pins the inventory footer to the bottom edge of the form view instead of below the last field. */
   inventoryFooterPinned?: boolean;
   profileImageLaterModule?: ModuleKey;
@@ -1514,6 +1513,14 @@ function LoadedRecordForm({
             key={linesVersion}
             field={field.apiName}
             title={field.label}
+            labels={Object.fromEntries(
+              rawMetadata.fields
+                .filter(({ apiName, label }) => {
+                  const standard = (english.metadata.fields as Record<string, string>)[apiName];
+                  return standard && label !== standard;
+                })
+                .map((item) => [item.apiName, adapter.getFieldLabel(metadata.apiName, item)]),
+            )}
             values={values}
             disabled={saving || locked}
             errors={errors}
@@ -2232,10 +2239,7 @@ function LoadedRecordForm({
           );
         })}
         {config.inventoryChrome && config.variant !== "activity" && !wizard ? (
-          <RecordFormInventoryFooter
-            alignEnd={config.inventoryFooterEnd}
-            pinBottom={config.inventoryFooterPinned}
-          />
+          <RecordFormInventoryFooter pinBottom={config.inventoryFooterPinned} />
         ) : null}
       </RecordFormShell>
       {conflict.dialog}

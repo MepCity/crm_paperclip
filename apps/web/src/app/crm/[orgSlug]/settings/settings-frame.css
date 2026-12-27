@@ -170,19 +170,29 @@
   text-transform: none;
 }
 
-.settings-page table [data-switch-track][data-selected],
-.settings-page [data-settings-run-switch] [data-switch-track][data-selected] {
-  border-color: var(--color-success);
+.settings-page {
+  --size-switch-width: var(--size-settings-switch-width);
+  --size-switch-height: var(--size-settings-switch-height);
+}
+
+.settings-page [data-switch-track][data-selected] {
   background: var(--color-success);
 }
 
-.settings-page table [data-switch-track][data-selected] .crm-switch-slider > span,
-.settings-page
-  [data-settings-run-switch]
-  [data-switch-track][data-selected]
-  .crm-switch-slider
-  > span {
+.settings-page [data-switch-track][data-selected]:not([data-invalid]) {
+  border-color: var(--color-success);
+}
+
+.settings-page [data-switch-track][data-selected] .crm-switch-slider > span {
   background: var(--color-success-text);
+}
+
+html[data-switch-labels] .settings-page [data-switch-track][data-selected]::before {
+  color: var(--color-success-text);
+}
+
+.settings-page [data-settings-modules] tbody td {
+  height: var(--size-settings-modules-row);
 }
 
 /* Tables without a scroll wrapper still need an outer frame. */

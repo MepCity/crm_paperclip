@@ -257,6 +257,11 @@
   --size-settings-tab-row: 42px;
   --size-settings-tab-marker: 3px;
   --size-settings-table-row: 40px;
+  --size-settings-modules-row: 52px;
+  --size-settings-switch-width: 28px;
+  --size-settings-switch-height: 16px;
+  --size-settings-module-icon: 32px;
+  --text-settings-module-name: 14px;
   --size-settings-table-divider: 1px;
   --size-settings-filter-caret-width: 8px;
   --size-settings-filter-caret-height: 5px;
@@ -1048,6 +1053,35 @@
   --color-call-form-required: #ff5d5a;
   --radius-line-items-frame: 8px;
   --size-line-items-total-row: 56px;
+  --size-line-items-header: 33px;
+  --size-line-items-control: 34px;
+  --size-line-items-serial: 170px;
+  --size-line-items-serial-label: 7ch;
+  --size-line-items-product: 324px;
+  --size-line-items-description: 64px;
+  --size-line-items-quantity: 89px;
+  --size-line-items-price: 109px;
+  --size-line-items-amount: 150px;
+  --size-line-items-adjustment: 120px;
+  --size-line-items-add-width: 88px;
+  --size-line-items-add-height: 32px;
+  --size-line-items-add-offset: 45px;
+  --size-line-items-totals: 377px;
+  --size-line-items-total-value: 180px;
+  --size-line-items-order-band: 58px;
+  --text-line-items: 13px;
+  --text-line-items-section: 14px;
+  --text-detail-details-toggle: 12px;
+  --size-record-print-sidebar: 250px;
+  --size-record-print-margin: 20px;
+  --size-record-print-select-width: 150px;
+  --size-record-print-select-height: 34px;
+  --size-record-print-row: 30px;
+  --text-record-print-heading: 18px;
+  --text-record-print-section: 14px;
+  --text-record-print-field: 13px;
+  --color-record-print-ground: #c6cedb;
+  --color-record-print-divider: #ebecf0;
 }
 /* Colours that single screens used to write themselves. They keep their values by day. */
 :root {

@@ -23,18 +23,11 @@ export function RecordFormClientScriptTab() {
   );
 }
 
-export function RecordFormInventoryFooter({
-  alignEnd = false,
-  pinBottom = false,
-}: {
-  alignEnd?: boolean;
-  pinBottom?: boolean;
-}) {
+export function RecordFormInventoryFooter({ pinBottom = false }: { pinBottom?: boolean }) {
   const t = useUiTranslations();
   return (
     <footer
       className="record-form-inventory-footer"
-      data-align-end={alignEnd || undefined}
       data-pin-bottom={pinBottom || undefined}
       data-record-form-inventory-footer
     >

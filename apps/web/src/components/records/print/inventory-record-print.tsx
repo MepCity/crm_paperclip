@@ -37,12 +37,16 @@ export function InventoryRecordPrint({
   record,
   port: givenPort,
   chooser,
+  selectedTemplate,
+  onClose,
 }: {
   orgSlug: string;
   module: DocumentModule;
   singularLabel: string;
   record: RecordData;
   chooser?: import("react").ReactNode;
+  selectedTemplate?: string;
+  onClose?: () => void;
   port?: Pick<InventoryTemplatesPort, "print" | "printPdf" | "imageUrl">;
 }) {
   const t = useUiTranslations();
@@ -53,7 +57,8 @@ export function InventoryRecordPrint({
     [givenPort, orgSlug],
   );
   /** Null: the default of the module. */
-  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [chosenTemplate, setTemplateId] = useState<string | null>(null);
+  const templateId = selectedTemplate ?? chosenTemplate;
   const [shown, setShown] = useState<PrintResult | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [pending, setPending] = useState<"download" | "print" | "email" | null>(null);
@@ -109,28 +114,40 @@ export function InventoryRecordPrint({
   const singular = display.getModuleSingular(module, singularLabel);
   const subject = typeof record.fields.Subject === "string" ? record.fields.Subject : "";
   return (
-    <div className="print-page" data-print-kind="inventory">
-      <PrintToolbar title={subject || singular} moduleLabel={singular} file={{ download, print }}>
+    <div
+      className={onClose ? "print-page print-page--preview" : "print-page"}
+      data-print-kind="inventory"
+    >
+      <PrintToolbar
+        title={subject || singular}
+        moduleLabel={singular}
+        file={{ download, print: onClose ? () => window.print() : print }}
+        onClose={onClose}
+        preview={Boolean(onClose)}
+        disabled={Boolean(onClose && !shown)}
+      >
         {chooser}
         {shown ? (
           <>
-            <div className="w-64">
-              <Select
-                label={t("inventoryTemplates.print.template")}
-                items={shown.templates}
-                value={shown.templateId}
-                onChange={(key) => key !== null && setTemplateId(String(key))}
-              >
-                {(item) => {
-                  const name = shownName(t, { ...item, module });
-                  return (
-                    <SelectItem id={item.id} textValue={name}>
-                      {name}
-                    </SelectItem>
-                  );
-                }}
-              </Select>
-            </div>
+            {!selectedTemplate && (
+              <div className="w-64">
+                <Select
+                  label={t("inventoryTemplates.print.template")}
+                  items={shown.templates}
+                  value={shown.templateId}
+                  onChange={(key) => key !== null && setTemplateId(String(key))}
+                >
+                  {(item) => {
+                    const name = shownName(t, { ...item, module });
+                    return (
+                      <SelectItem id={item.id} textValue={name}>
+                        {name}
+                      </SelectItem>
+                    );
+                  }}
+                </Select>
+              </div>
+            )}
             <Button
               variant="secondary"
               isPending={pending === "download"}
@@ -152,22 +169,24 @@ export function InventoryRecordPrint({
           </>
         ) : null}
       </PrintToolbar>
-      {error ? (
-        <p role="alert" className="print-page__error mt-4 text-danger">
-          {t(error)}
-        </p>
-      ) : null}
-      {shown ? (
-        <div className="print-page__sheet">
-          <PrintSheet
-            document={shown.document}
-            imageUrl={port.imageUrl}
-            label={t("inventoryTemplates.preview.document")}
-          />
-        </div>
-      ) : error ? null : (
-        <Spinner />
-      )}
+      <div className={onClose ? "print-preview__ground" : undefined}>
+        {error ? (
+          <p role="alert" className="print-page__error mt-4 text-danger">
+            {t(error)}
+          </p>
+        ) : null}
+        {shown ? (
+          <div className="print-page__sheet">
+            <PrintSheet
+              document={shown.document}
+              imageUrl={port.imageUrl}
+              label={t("inventoryTemplates.preview.document")}
+            />
+          </div>
+        ) : error ? null : (
+          <Spinner />
+        )}
+      </div>
       {attached ? (
         <RecordCompose
           record={{ module, id: recordId }}

@@ -1,5 +1,3 @@
-/* Module 6 print page: interim own layout (reference print page not captured). */
-
 .print-page {
   min-height: 100%;
   background: var(--color-surface);
@@ -33,40 +31,115 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.print-page--preview {
+  display: grid;
+  grid-template-columns: var(--size-record-print-sidebar) minmax(0, 1fr);
+  min-height: 100dvh;
+  padding: 0;
+}
+
+.print-page--preview .print-page__toolbar {
+  align-items: flex-start;
+  align-self: start;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: var(--size-record-print-margin);
+  border: 0;
+}
+
+.print-page--preview .print-page__title {
+  font-size: var(--text-record-print-heading);
+}
+
+.print-preview__category {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  flex-basis: 100%;
+  font-size: var(--text-record-print-field);
+}
+
+.print-preview__category select {
+  width: var(--size-record-print-select-width);
+  height: var(--size-record-print-select-height);
+  padding-inline: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-overflow: ellipsis;
+}
+
+.print-preview__ground {
+  min-width: 0;
+  padding: var(--size-record-print-margin);
+  overflow-x: auto;
+  background: var(--color-record-print-ground);
+}
+
+.print-preview__paper {
+  padding: var(--size-record-print-margin);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
 .print-page__section {
-  margin-top: 20px;
-  break-inside: avoid;
+  margin-block: var(--size-record-print-margin);
 }
 
 .print-page__section-title {
-  font-size: var(--text-md);
+  margin-block-end: var(--space-2);
+  font-size: var(--text-record-print-section);
   font-weight: var(--font-weight-semibold);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--color-border);
+  break-after: avoid;
 }
 
 .print-page__fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 32px;
+  border: 1px solid var(--color-record-print-divider);
 }
 
 .print-page__field {
   display: grid;
-  grid-template-columns: 40% minmax(0, 1fr);
-  column-gap: 12px;
-  padding-block: 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  min-height: var(--size-record-print-row);
+  break-inside: avoid;
+}
+
+.print-page__field + .print-page__field {
+  border-top: 1px solid var(--color-record-print-divider);
+}
+
+.print-page__label,
+.print-page__value,
+.print-page__value .detail-field-value {
+  font-size: var(--text-record-print-field);
+  overflow-wrap: anywhere;
+}
+
+.print-page__label,
+.print-page__value {
+  padding: var(--space-1) var(--space-2);
 }
 
 .print-page__label {
   text-align: right;
-  font-size: var(--text-md);
   color: var(--color-text-muted);
 }
 
 .print-page__value {
-  font-size: var(--text-md);
-  overflow-wrap: anywhere;
+  border-inline-start: 1px solid var(--color-record-print-divider);
+}
+
+.print-preview__ground .detail-audit-timestamp {
+  display: block;
+}
+
+@media (max-width: 47.999rem) {
+  .print-page--preview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
 }
 
 .print-page__table {
@@ -94,6 +167,12 @@
   padding: 24px;
   overflow-x: auto;
   background: var(--color-bg);
+}
+
+.print-preview__ground .print-page__sheet {
+  margin: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .print-page__labels {
@@ -138,8 +217,20 @@
     overflow: visible;
   }
 
-  .print-page {
+  .print-page,
+  .print-preview__ground,
+  .print-preview__paper {
+    display: block;
+    min-height: 0;
     padding: 0;
+    overflow: visible;
+    background: transparent;
+    color-scheme: light;
+  }
+
+  .print-page--preview .print-page__toolbar,
+  .print-page--preview .print-page__error {
+    display: none;
   }
 
   .print-page__sheet {

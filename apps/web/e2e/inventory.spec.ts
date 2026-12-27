@@ -91,11 +91,12 @@ test("a sales order takes over its quote; print preview shows it", async ({ page
   await save(page, org.slug, "SalesOrders");
   await expect(grand(page)).toHaveText(money(2545));
   await page.getByRole("button", { name: "More Options" }).click();
+  const opened = page.context().waitForEvent("page");
   await page.getByRole("menuitem", { name: "Print Preview" }).click();
-  await expect(page.locator(".print-page")).toContainText(subject);
+  const preview = await opened;
+  await expect(preview.locator(".print-page")).toContainText(subject);
 
   // A template of one's own is offered beside the ready one, and the server writes the PDF.
-  const printPage = page.url();
   await page.goto(`/crm/${org.slug}/settings/templates?type=inventory`);
   await expect(page.getByText("Sales Order Template")).toBeVisible();
   const made = await page.request.post("/crm/v2.2/settings/inventory_templates", {
@@ -119,16 +120,18 @@ test("a sales order takes over its quote; print preview shows it", async ({ page
     },
   });
   expect(made.status(), await made.text()).toBe(200);
-  await page.goto(printPage);
-  await expect(page.locator(".print-page")).toContainText(subject);
-  await page.getByRole("button", { name: /Template/ }).click();
-  await page.getByRole("option", { name: "Short order" }).click();
-  await expect(page.locator(".print-page")).toContainText(`Order of ${subject}`);
-  const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download PDF" }).click();
+  await preview.reload();
+  await expect(preview.locator(".print-page")).toContainText(subject);
+  await preview
+    .getByRole("combobox", { name: "Select a Template Category" })
+    .selectOption({ label: "Short order" });
+  await expect(preview.locator(".print-page")).toContainText(`Order of ${subject}`);
+  const downloading = preview.waitForEvent("download");
+  await preview.getByRole("button", { name: "Download PDF" }).click();
   const chunks: Buffer[] = [];
   for await (const chunk of await (await downloading).createReadStream()) chunks.push(chunk);
   expect(Buffer.concat(chunks).subarray(0, 5).toString()).toBe("%PDF-");
+  await preview.close();
 });
 
 test("a price book prices a purchase order line by quantity", async ({ page }) => {
@@ -363,6 +366,7 @@ test("orders and price books come in from a CSV file, and a rule acts on an orde
 test("the quote form frames its line table and saves a completed row beside an empty one", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1512, height: 771 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await open(page, org.slug, "Quotes", "Quote");
@@ -375,11 +379,26 @@ test("the quote form frames its line table and saves a completed row beside an e
   const table = editor.getByRole("table", { name: "Quoted Items" });
   await expect(editor).toHaveCSS("border-top-left-radius", "8px");
   await expect(table.getByRole("row")).toHaveCount(2);
-  await expect(table.getByPlaceholder("Description")).toBeVisible();
+  const description = table.getByPlaceholder("Description");
+  await expect(description).toBeVisible();
+  await expect(description).toHaveCSS("width", "324px");
+  await expect(description).toHaveCSS("height", "64px");
+  await expect(table.getByRole("textbox", { name: "Product Name 1" })).toHaveCSS("height", "34px");
+  await expect(table.getByRole("textbox", { name: "Quantity 1" })).toHaveCSS("width", "89px");
+  await expect(table.getByRole("columnheader", { name: "Serial Number" })).toHaveCSS(
+    "width",
+    "170px",
+  );
+  await expect(table.getByRole("columnheader", { name: "Product Name" })).toHaveCSS(
+    "height",
+    "33px",
+  );
+  await expect(editor.getByRole("button", { name: "Add row" })).toHaveCSS("height", "32px");
+  await expect(editor.locator('[data-total="order"]')).toHaveText("TL 0");
   await expect(editor.locator(".line-items__totals > div").first()).toHaveCSS("height", "56px");
   await expect(table.getByRole("columnheader", { name: "Product Name" })).toHaveCSS(
     "border-left-width",
-    "1px",
+    "0px",
   );
 
   await page.getByRole("button", { name: "Save", exact: true }).click();

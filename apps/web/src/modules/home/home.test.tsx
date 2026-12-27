@@ -888,7 +888,7 @@ describe("home page visual layout, comparison table and card loader", () => {
 
     const card = await screen.findByRole("region", { name: "Satış Fırsatları Bu Ay Oluşturuldu" });
     expect(card.className).toContain("rounded-md");
-    expect(card.className).toContain("border-transparent");
+    expect(card.className.split(/\s+/)).not.toContain("border");
     expect((card.parentElement as HTMLElement).style.gap).toBe("var(--size-card-grid-gap)");
 
     const kpiValue = within(card).getByRole("img", { name: /12/ });

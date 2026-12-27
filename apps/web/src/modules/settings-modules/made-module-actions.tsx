@@ -4,6 +4,7 @@ import type { ModuleDeletion } from "@crm/core/records/made";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useTransition } from "react";
+import { StatusSwitch } from "@/components/ui/switch";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -75,24 +76,14 @@ export function MadeModuleStatus({
   const { change, error, busy } = useChange();
   return (
     <>
-      <button
-        type="button"
-        role="switch"
-        data-switch-track
-        data-selected={!hidden || undefined}
-        aria-checked={!hidden}
+      <StatusSwitch
         aria-label={text("shown", { module: name })}
+        isSelected={!hidden}
         disabled={busy}
-        onClick={() =>
-          change(() => arrangeModules(orgSlug, [{ api_name: module, visible: hidden }]))
-        }
-        className={`relative inline-flex h-5 w-9 rounded-full disabled:opacity-60 ${hidden ? "bg-border" : "bg-success"}`}
-      >
-        <span
-          aria-hidden="true"
-          className={`absolute top-0.5 size-4 rounded-full bg-surface ${hidden ? "left-0.5" : "right-0.5"}`}
-        />
-      </button>
+        onClick={() => {
+          void change(() => arrangeModules(orgSlug, [{ api_name: module, visible: hidden }]));
+        }}
+      />
       {error ? (
         <span role="alert" className="text-sm text-danger">
           {error}

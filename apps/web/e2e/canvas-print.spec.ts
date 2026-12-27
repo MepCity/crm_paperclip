@@ -44,7 +44,14 @@ test("chooses an active print design for the selected records", async ({ page })
   await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
   await page.locator("table tbody tr").first().getByRole("link").first().click();
   await page.getByRole("button", { name: "More Options", exact: true }).click();
+  const opened = page.context().waitForEvent("page");
   await page.getByRole("menuitem", { name: "Print Preview" }).click();
-  await page.getByRole("combobox", { name: "Print View" }).selectOption({ label: "Company sheet" });
-  await expect(page.locator('[data-print-kind="canvas"]').getByRole("article")).toHaveCount(1);
+  const preview = await opened;
+  const chooser = preview.getByRole("combobox", { name: "Select a Template Category" });
+  await chooser.selectOption({ label: "Company sheet" });
+  await expect(preview.locator('[data-print-kind="canvas"]').getByRole("article")).toHaveCount(1);
+  await expect(chooser).toBeFocused();
+  await chooser.selectOption({ label: "Default Print Template" });
+  await expect(preview.locator('[data-print-kind="record"]')).toBeVisible();
+  await preview.close();
 });

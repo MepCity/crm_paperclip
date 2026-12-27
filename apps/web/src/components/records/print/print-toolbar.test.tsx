@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { PrintToolbar } from "./print-toolbar";
@@ -33,4 +33,14 @@ test("Print Preview waits for the Print button", () => {
   vi.advanceTimersByTime(1000);
   expect(print).not.toHaveBeenCalled();
   expect(screen.queryByText(/Save as PDF/)).toBeNull();
+});
+
+test("the preview uses localized Print and Cancel actions immediately", () => {
+  const close = vi.fn();
+  render(<PrintToolbar title="Document" moduleLabel="Quote" onClose={close} preview />);
+  expect(screen.getByRole("heading", { name: "Print Preview" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Print" }));
+  expect(print).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(close).toHaveBeenCalledOnce();
 });
