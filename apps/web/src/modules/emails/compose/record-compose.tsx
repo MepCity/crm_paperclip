@@ -1,28 +1,32 @@
 "use client";
 
+import { escapeHtml } from "@crm/core/mail/merge";
+import { forwardSubject, replySubject } from "@crm/core/mail/reply";
 import { isMaskText } from "@crm/core/masking/model";
 import { useEffect, useState } from "react";
 import { useRecord } from "@/lib/api/client/hooks";
+import type { EmailConversation } from "../inbox/view-model";
 import type { RecordRef } from "./drafts-port";
-import { fetchComposeMailboxes } from "./http-port";
+import { fetchComposeSenders } from "./http-port";
 import { MailCompose, type MailComposeProps } from "./mail-compose";
-import type { ComposeMailbox } from "./port";
 
 /** The connected accounts; null until they are known, and nothing can be sent before that. */
-export function useComposeMailboxes(): readonly ComposeMailbox[] | null {
-  const [mailboxes, setMailboxes] = useState<readonly ComposeMailbox[] | null>(null);
+function useComposeSenders() {
+  const [senders, setSenders] = useState<Awaited<ReturnType<typeof fetchComposeSenders>> | null>(
+    null,
+  );
   useEffect(() => {
     let live = true;
-    fetchComposeMailboxes().then(
-      (rows) => live && setMailboxes(rows),
+    fetchComposeSenders().then(
+      (rows) => live && setSenders(rows),
       // The server decides on Send.
-      () => live && setMailboxes([]),
+      () => live && setSenders({ data: [] }),
     );
     return () => {
       live = false;
     };
   }, []);
-  return mailboxes;
+  return senders;
 }
 
 /** Whom a message about a record goes to: its own address, or the person it is linked to. */
@@ -48,10 +52,39 @@ type Props = Pick<
   "record" | "draftId" | "initialFiles" | "onClose" | "onSent"
 > & {
   recipient?: RecordRecipient;
+  replyTo?: EmailConversation;
+  forwardOf?: EmailConversation;
 };
 
 /** Compose window for one record, or for one of its drafts. */
-export function RecordCompose({ recipient = null, ...props }: Props) {
+export function RecordCompose({ recipient = null, replyTo, forwardOf, ...props }: Props) {
+  const message = replyTo?.messages.at(-1);
+  if (replyTo && message) {
+    const people = replyTo.folder === "sent" ? message.to : [message.from];
+    return (
+      <ConnectedCompose
+        initialTo={people.map(({ address }) => address).join(", ")}
+        reply={{
+          id: message.id,
+          senderId: replyTo.replySenderId,
+          subject: replySubject(replyTo.subject).slice(0, 998),
+        }}
+        {...props}
+      />
+    );
+  }
+  const forwarded = forwardOf?.messages.at(-1);
+  if (forwardOf && forwarded) {
+    return (
+      <ConnectedCompose
+        forward={{
+          subject: forwardSubject(forwardOf.subject).slice(0, 998),
+          bodyHtml: `<p></p><blockquote>${escapeHtml(forwarded.body).replace(/\r?\n/g, "<br>")}</blockquote>`,
+        }}
+        {...props}
+      />
+    );
+  }
   if (recipient && "person" in recipient && !props.draftId) {
     return <PersonCompose person={recipient.person} {...props} />;
   }
@@ -73,5 +106,12 @@ function PersonCompose({ person, ...props }: { person: RecordRef } & Omit<Props,
 }
 
 function ConnectedCompose(props: Omit<MailComposeProps, "mailboxes">) {
-  return <MailCompose mailboxes={useComposeMailboxes()} {...props} />;
+  const senders = useComposeSenders();
+  return (
+    <MailCompose
+      mailboxes={senders?.data ?? null}
+      senderSelection={senders?.selection}
+      {...props}
+    />
+  );
 }

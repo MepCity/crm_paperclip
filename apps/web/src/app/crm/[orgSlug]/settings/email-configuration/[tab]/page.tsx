@@ -64,7 +64,7 @@ export default async function EmailConfigurationTabPage({
     // Names of roles and profiles show only to those who may manage them.
     Promise.all([listMemberAccess(ctx), listRoles(ctx), listProfiles(ctx)]).catch(() => null),
   ]);
-  const accounts = await listConnectedMailboxes(ctx, user);
+  const accounts = await listConnectedMailboxes(ctx, user, false);
   const accessOf = (userId: string) => {
     const own = access?.[0].find((row) => row.userId === userId);
     return {

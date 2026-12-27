@@ -67,8 +67,9 @@ afterAll(async () => {
 });
 
 const EMAIL = "ayse@example.test";
-async function setup() {
+async function setup(prepare?: (ctx: OrgContext) => Promise<void>) {
   const { ctx, admin } = await createTestOrganization();
+  await prepare?.(ctx);
   const sandbox = await createSandbox(ctx, {
     name: "Trial",
     description: "",
@@ -221,4 +222,27 @@ it("keeps the files of a mail merge to itself and deploys only the letter", asyn
   await expect(place(ctx)).rejects.toThrow();
   const there = await getInventoryTemplateStore(ctx).forMerging("Leads", templateId);
   expect(there.name).toBe("Letter");
+});
+
+it("leaves the sender policy and address in production and rejects a foreign binding", async () => {
+  const addressId = crypto.randomUUID();
+  const { ctx, inside } = await setup(async (production) => {
+    await withOrg(production, async (tx) => {
+      await tx.execute(sql`INSERT INTO organization_email_addresses
+        (organization_id, id, display_name, address_normalized, idempotency_key, created_by)
+        VALUES (${production.orgId}, ${addressId}, 'Support', 'support@example.test', 'sender', ${production.userId})`);
+      await tx.execute(sql`INSERT INTO mail_sender_settings (organization_id, default_address_id, can_choose)
+        VALUES (${production.orgId}, ${addressId}, false)`);
+    });
+  });
+  expect(await count(ctx, "mail_sender_settings")).toBe(1);
+  expect(await count(inside, "mail_sender_settings")).toBe(0);
+  expect(await count(inside, "organization_email_addresses")).toBe(0);
+  await expect(
+    withOrg(inside, (tx) =>
+      tx.execute(sql`
+    INSERT INTO mail_sender_settings (organization_id, default_address_id)
+    VALUES (${inside.orgId}, ${addressId})`),
+    ),
+  ).rejects.toThrow();
 });

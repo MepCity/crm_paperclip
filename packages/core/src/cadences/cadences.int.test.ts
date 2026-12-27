@@ -1695,7 +1695,7 @@ describe("cadences backend integration", () => {
   });
 
   it("email step uses connected mailbox address without fake fallback, and skips if no address available", async () => {
-    const { ctx } = await createTestOrganization();
+    const { ctx, admin } = await createTestOrganization();
     const service = createCadenceService();
     const records = createFixtureRecordService(ctx);
 
@@ -1729,11 +1729,13 @@ describe("cadences backend integration", () => {
     });
 
     // Case A: Mailbox with real address
-    const { createInMemoryMailRepository, createMailJobCatalog } = await import("../mail");
-    const repoWithMailbox = createInMemoryMailRepository();
+    const { createMailJobCatalog } = await import("../mail");
+    const { createPostgresMailRepository } = await import("../mail/storage");
+    const repoWithMailbox = createPostgresMailRepository();
     await repoWithMailbox.createMailbox({
       organizationId: ctx.orgId,
-      id: "sender@example.com",
+      id: "cadence-mailbox",
+      address: "sender@example.com",
       ownerUserId: ctx.userId,
       provider: "google",
       status: "connected",
@@ -1763,6 +1765,13 @@ describe("cadences backend integration", () => {
       deps: makeCadenceDeps(records, { outboxOptions }),
     });
     expect(resA.status).toBe("completed");
+    const waiting = await repoWithMailbox.waiting(ctx.orgId, {
+      ownerUserId: ctx.userId,
+      limit: 10,
+    });
+    expect(waiting.waiting.map(({ message }) => message.from)).toEqual([
+      [{ address: "sender@example.com", name: admin.user.name }],
+    ]);
 
     // Case B: Mailbox without any address and user in DB without email -> skips with missing_mailbox_address
     const lead2 = await records.create("Leads", {

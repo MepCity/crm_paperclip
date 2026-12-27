@@ -6,11 +6,10 @@ import type { OrgContext } from "../tenancy/types";
 import { GOOGLE_OAUTH_TTL_SECONDS } from "./connectors/gmail/oauth";
 import { emailImageIds } from "./email-html";
 import type { MimeAttachment } from "./mime";
+import { failOrganizationMailboxSends } from "./organization-delivery";
 import { MAX_OUTBOUND_ATTACHMENT_BYTES, type MailSendRequest } from "./outbox";
 import { createPostgresMailRepository } from "./postgres-repository";
 import { TEMPLATE_IMAGES_MAX_BYTES } from "./template-files";
-
-type MailActor = Pick<OrgContext, "orgId" | "userId">;
 
 export async function saveGoogleAttempt(
   ctx: OrgContext,
@@ -56,27 +55,19 @@ export function withCurrentMailMember<T>(ctx: OrgContext, work: () => Promise<T>
   });
 }
 
-export async function mailboxLoginAddress(ctx: MailActor): Promise<string | null> {
-  const { rows } = await withOrg(systemOrgContext(ctx.orgId), (tx) =>
-    tx.execute(sql`
-    SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id
-    WHERE m.organization_id = ${ctx.orgId} AND m.user_id = ${ctx.userId}`),
-  );
-  return rows[0] ? String(rows[0].email).trim() : null;
-}
-
 /** A rejection from a send that raced with reconnection cannot expire the new grant. */
 export async function markGoogleAccessExpired(
   organizationId: string,
   mailboxId: string,
   credentialRef: string,
 ) {
-  await withOrg(systemOrgContext(organizationId), (tx) =>
-    tx.execute(sql`
-    UPDATE mail_mailboxes SET status = 'error', last_error = 'auth_revoked'
-    WHERE organization_id = ${organizationId} AND id = ${mailboxId}
-      AND credential_ref = ${credentialRef} AND status = 'connected'`),
-  );
+  await withOrg(systemOrgContext(organizationId), async (tx) => {
+    const result = await tx.execute(sql`
+      UPDATE mail_mailboxes SET status = 'error', last_error = 'auth_revoked'
+      WHERE organization_id = ${organizationId} AND id = ${mailboxId}
+        AND credential_ref = ${credentialRef} AND status = 'connected' RETURNING id`);
+    if (result.rows.length) await failOrganizationMailboxSends(tx, organizationId, mailboxId);
+  });
 }
 
 async function readFile(blobs: BlobStore, orgId: string, blobId: string, size: number) {

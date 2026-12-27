@@ -30,8 +30,11 @@ export interface AudiencePreview {
   skipped: Partial<Record<MassMailSkip, number>>;
   /** Messages the organization may still send today. */
   left: number;
-  /** Null: the person has no connected mail account. */
+  /** Null when the person has no usable sender. */
   sender: { mailboxId: string; address: string; name: string } | null;
+  canChoose?: boolean;
+  defaultUnavailable?: boolean;
+  senders?: NonNullable<AudiencePreview["sender"]>[];
 }
 export interface RecipientRow extends Pick<MassMailRecipient, "position" | "state" | "reason"> {
   /** Null: the reader may not see the record, or the person was erased. */
@@ -53,7 +56,12 @@ export function createMassMailPort(
       const body = await call(`${BASE}/audience${ofModule}`, { method: "POST", body: audience });
       return (body as { data: AudiencePreview }).data;
     },
-    async create(input: { audience: Audience; templateId: string; scheduledAt: string | null }) {
+    async create(input: {
+      audience: Audience;
+      templateId: string;
+      mailboxId?: string;
+      scheduledAt: string | null;
+    }) {
       await call(`${BASE}${ofModule}`, { method: "POST", body: input });
     },
     async change(id: string, change: { action: "stop" | "start" } | { scheduledAt: string }) {

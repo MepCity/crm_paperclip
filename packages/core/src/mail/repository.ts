@@ -178,21 +178,34 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
         return item ? Date.parse(waitingMail(item, row).at) : timeOf(row);
       };
       const groups = new Map<string, Omit<MailConversation, "place">>();
+      const lastSent = new Map<string, MailMessage>();
       for (const row of all.messages) {
         if (row.organizationId !== organizationId) continue;
+        const group = key(row.mailboxId, conversationOf(row));
+        if (row.folder === "sent" && own.has(row.mailboxId)) {
+          const latest = lastSent.get(group);
+          if (
+            !latest ||
+            timeOf(row) > timeOf(latest) ||
+            (timeOf(row) === timeOf(latest) && order(row.id, latest.id) > 0)
+          )
+            lastSent.set(group, row);
+        }
         if (!own.has(row.mailboxId) && !(row.sharedByOwner && linked.has(row.id))) continue;
         if ("folder" in scope ? row.folder !== scope.folder : !linked.has(row.id)) continue;
         const item = outbox.get(row.id);
         // The sent copy has taken its place, or it was taken back.
         if (row.folder === "draft" && item && !waits(item)) continue;
         if (!("folder" in scope) && (row.folder === "draft") !== (scope.waiting ?? false)) continue;
-        const group = key(row.mailboxId, conversationOf(row));
         const found = groups.get(group) ?? { mailboxId: row.mailboxId, messages: [] };
         found.messages.push(row);
         groups.set(group, found);
       }
-      for (const { messages } of groups.values())
-        messages.sort((a, b) => at(a) - at(b) || order(a.id, b.id));
+      for (const [key, group] of groups) {
+        group.messages.sort((a, b) => at(a) - at(b) || order(a.id, b.id));
+        const senderId = lastSent.get(key)?.organizationAddressId;
+        if (senderId) group.replyOrganizationAddressId = senderId;
+      }
       const placeOf = ({ mailboxId, messages }: Omit<MailConversation, "place">): MailPlace => {
         const last = messages.at(-1) as MailMessage;
         return [new Date(at(last)).toISOString(), conversationOf(last), mailboxId];

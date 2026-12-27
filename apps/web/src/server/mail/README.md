@@ -35,7 +35,7 @@ Attachment references remain staging metadata, with no provider upload or
 attachment download endpoint introduced here.
 
 Mailboxes, messages and the outbox are in PostgreSQL (`state.ts`, ADR 0009 Addendum B),
-so they survive a restart and are the same for every process. Without a connected mailbox, a compose
+so they survive a restart and are the same for every process. Without a usable sender, a compose
 request that names no mailbox answers 409 `mail_not_connected`. Tests without a database call
 `keepMailInMemory()`; `createMailSeed` builds `mailbox-demo`.
 
@@ -92,20 +92,20 @@ accounts under ADR 0009.
 
 ## Mailbox selector
 
-`GET /crm/v2.2/mail/mailboxes` returns the authenticated actor's own connected
-mailboxes for compose selection:
+`GET /crm/v2.2/mail/mailboxes` returns the authenticated actor's personal and approved
+organization senders for compose selection:
 
 - Authentication and same-origin required; `X-CRM-ORG` required; responses are
   not cached (`Cache-Control: no-store`). Query parameters are ignored and not echoed.
-- Returns `200 { data: [{ id, address, name? }] }`, sorted by `id` ascending.
-- Selection matches the compose ownership rule: `organizationId === ctx.orgId && ownerUserId === ctx.userId && status === "connected"`.
+- Returns `200 { data: [{ id, address, name? }] }`, with personal mailboxes first, sorted by `id` ascending.
+- Personal selection matches the compose ownership rule: `organizationId === ctx.orgId && ownerUserId === ctx.userId && status === "connected"`.
 - Disconnected, error, other users' (strictly no admin bypass), and other tenants'
   mailboxes are never listed.
 - `address` is the mailbox address, with the member's login email as the fallback for existing
   rows. `name` still comes from the member's profile.
 - Exact key set: never returns `ownerUserId`, `organizationId`, `provider`,
   `credentialRef`, `lastSyncAt`, `lastError`, sync settings or any provider identifier.
-- The route is read-only: it never creates, provisions or changes a mailbox.
+- The route is read-only. Compose provisions a disconnected mailbox for a writer who uses an organization address and has no mailbox.
 
 ## Templates and drafts
 
@@ -149,3 +149,25 @@ Every member can open the personal Email tab. The remaining settings still requi
 Membership removal deletes credentials through the existing mail cleanup. A user who still owns
 a mailbox cannot be permanently deleted, so business mail is never lost with the account.
 Organization deletion also cascades to its credentials. Stage 1 registers no receiving job.
+
+## Organization senders
+
+The Organization Email Addresses settings require `emailSettings` to verify,
+edit, or delete an address. Verification reads the acting administrator's Gmail
+send-as list. A primary address or an accepted alias binds the address to that
+mailbox and its current Google address. Usability follows the live connection and
+membership. Reconnecting the same Google address restores usability for new mail.
+
+The sender selector lists personal mailboxes first, followed by organization
+addresses allowed for the member's current profile. Its organization sender ids
+identify organization address settings. Delivery mailbox information stays on
+the server. The compose endpoint accepts legacy `from` input and uses server-side
+identity. A disconnected writer can keep and read Sent mail. Deleting an address
+or disconnecting its delivery mailbox fails waiting mail with a reason. Replies
+prefer the conversation's last organization sender when it is still available.
+
+The Organization Email Addresses settings also control the default sender and
+whether a member may choose another one. The application resolves the effective
+default per profile and rechecks it at submission when choice is disabled.
+A configured default cannot be deleted. The settings and their address bindings
+stay in the environment where they were configured.

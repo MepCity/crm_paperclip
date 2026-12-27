@@ -2,7 +2,9 @@ import { memberContext, type OrgContext } from "@crm/core";
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { JobHandler } from "@crm/core/jobs";
 import type { EmailTemplateContent } from "@crm/core/mail";
+import { organizationAddressId } from "@crm/core/mail/sender-name";
 import { MASS_MAIL_JOB_KIND, type MassMail, type MassMailStop } from "@crm/core/mass-mail";
+import { organizationSenderFailure } from "@/server/mail/provider";
 import { getTemplateStore } from "@/server/mail/templates";
 import { massMails, maySend, recordsOf, senderOf, sortOut } from "./service";
 import { isRefusal, isRefusedMessage, openTemplateWriter } from "./writer";
@@ -42,13 +44,19 @@ async function senderNow(orgId: string, mail: MassMail) {
   const ctx = await memberContext(orgId, mail.createdBy);
   if (!ctx) throw new Halt("not_a_member");
   if (!(await maySend(ctx, mail.module))) throw new Halt("not_allowed");
-  const sender = await senderOf(ctx, mail.mailboxId);
-  if (!sender) throw new Halt("no_mailbox");
+  const sender = await senderOf(ctx, mail.mailboxId, true).catch((error: unknown) => {
+    if (isAppError(error) && error.code === "sender_choice_disabled") throw new Halt(error.code);
+    throw error;
+  });
+  if (!sender) {
+    const addressId = organizationAddressId(mail.mailboxId);
+    throw new Halt(addressId ? await organizationSenderFailure(orgId, addressId) : "no_mailbox");
+  }
   return { ctx, sender, template: await templateOf(ctx, mail) };
 }
 
 async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<void>): Promise<void> {
-  const { ctx, sender, template } = await senderNow(orgId, mail);
+  const { ctx } = await senderNow(orgId, mail);
   if (mail.status === "scheduled") {
     if (!(await massMails.begin(mail, ctx.orgId, await audienceOf(ctx, mail)))) return;
   }
@@ -56,7 +64,7 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
     const batch = await massMails.waiting(mail, ctx.orgId, BATCH);
     if (!batch.length) return massMails.finish(mail, ctx.orgId);
     // A long one takes a while: rights that were taken away meanwhile count from the next batch.
-    const now = (await senderNow(orgId, mail)).ctx;
+    const { ctx: now, sender, template } = await senderNow(orgId, mail);
     const prepare = await openTemplateWriter(now, { template, sender });
     const verdicts = await sortOut(
       now,

@@ -25,7 +25,7 @@ async function sendMail(
   if (!owner) return "not_sent";
   const t = translator((await readSavedLanguage(ctx.userId)) ?? defaultLanguage());
   try {
-    await createMailOutbox(ctx, { ...source, ...mailProvider }).compose({
+    await createMailOutbox(ctx, { ...source, ...mailProvider, internalSender: true }).compose({
       idempotencyKey,
       mailboxId: mailbox.id,
       from: { address: mailbox.address ?? owner.email },

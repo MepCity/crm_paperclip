@@ -4,6 +4,7 @@ import { isAppError } from "@crm/core/errors";
 import { formatDateTime } from "@crm/core/format";
 import { hasEmailContent } from "@crm/core/mail/email-html";
 import { inMailFont, type MailFont, mailFontStyle } from "@crm/core/mail/mail-font";
+import { organizationAddressId } from "@crm/core/mail/sender-name";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NoteColorPicker } from "@/components/records/notes/note-color-picker";
 import { NoteFormatToolbar } from "@/components/records/notes/note-format-toolbar";
@@ -56,6 +57,7 @@ import {
 import {
   type ComposeMailbox,
   type ComposeMailInput,
+  type ComposeSenderSelection,
   type ComposeSignature,
   composeAttachmentByteLimit,
   fixtureComposePort,
@@ -69,6 +71,7 @@ const recipientFields = ["To", "Cc", "Bcc"] as const;
 export interface MailComposeProps {
   /** Null while they are being read. */
   mailboxes: readonly ComposeMailbox[] | null;
+  senderSelection?: ComposeSenderSelection;
   port?: MailComposePort;
   drafts?: MailDraftsPort;
   templates?: EmailTemplatesPort;
@@ -77,6 +80,8 @@ export interface MailComposeProps {
   /** Reads the font new messages are written in; organization routes use the HTTP default. */
   font?: () => Promise<MailFont>;
   initialTo?: string;
+  forward?: { subject: string; bodyHtml: string };
+  reply?: { id: string; subject: string; senderId?: string };
   /** Attached as soon as the window opens; the message then is a draft. */
   initialFiles?: readonly File[];
   /** The record the message is about: its values fill templates and its card lists the draft. */
@@ -137,12 +142,15 @@ export function MailCompose(props: MailComposeProps) {
 
 function ComposeWindow({
   mailboxes,
+  senderSelection,
   port,
   drafts,
   templates,
   signatures: readSignatures,
   font: readFont,
   initialTo = "",
+  reply,
+  forward,
   initialFiles,
   record,
   draft,
@@ -164,14 +172,26 @@ function ComposeWindow({
   const about = draft ? draft.record : (record ?? null);
   const { status, change, flush, store, discard } = useDraft(drafts, id, draft?.updatedAt);
 
-  const [mailboxId, setMailboxId] = useState(mailboxes?.[0]?.id ?? "");
-  const mailbox = mailboxes?.find((item) => item.id === mailboxId) ?? mailboxes?.[0];
+  const canChoose = senderSelection?.canChoose !== false;
+  const [mailboxId, setMailboxId] = useState<string | null>(null);
+  const chosenId = canChoose ? (mailboxId ?? reply?.senderId) : undefined;
+  const defaultId = senderSelection?.defaultId;
+  const unavailable = senderSelection?.defaultUnavailable === true;
+  const mailbox =
+    mailboxes?.find((item) => item.id === chosenId) ??
+    mailboxes?.find((item) => item.id === defaultId) ??
+    (!senderSelection && canChoose
+      ? mailboxes?.find((item) => !reply || organizationAddressId(item.id) === null)
+      : undefined);
+  const needsSenderChoice = Boolean(!mailbox && (unavailable || mailboxes?.length));
+  const senderLabel = (item: ComposeMailbox) =>
+    item.name ? `${item.name} <${item.address}>` : item.address;
   const [content, setContent] = useState<DraftContent>(() => ({
     to: draft?.to ?? initialTo,
     cc: draft?.cc ?? "",
     bcc: draft?.bcc ?? "",
-    subject: draft?.subject ?? "",
-    bodyHtml: draft?.bodyHtml ?? "",
+    subject: draft?.subject ?? reply?.subject ?? forward?.subject ?? "",
+    bodyHtml: draft?.bodyHtml ?? forward?.bodyHtml ?? "",
     record: about,
   }));
   const latest = useRef(content);
@@ -288,7 +308,7 @@ function ComposeWindow({
 
   /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
   async function send(confirmed = false) {
-    if (busy.current || !mailboxes) return;
+    if (busy.current || !mailboxes || needsSenderChoice) return;
     const { subject, bodyHtml } = latest.current;
     const parsed = recipients();
     if (!parsed) return;
@@ -324,6 +344,7 @@ function ComposeWindow({
         blobRef: `draft:${id}:${file.id}`,
       })),
       ...(about ? { record: about } : {}),
+      ...(reply ? { replyToId: reply.id } : {}),
       ...(plan.current ? { scheduledAt: plan.current } : {}),
       ...(separately.current ? { separately: true } : {}),
     };
@@ -464,21 +485,35 @@ function ComposeWindow({
               void send();
             }}
           >
-            {mailbox ? (
+            {unavailable && (
+              <p role="alert" className="rounded-md bg-accent-yellow/10 p-3 text-sm">
+                {t("modules.emails.defaultSenderUnavailable")}
+              </p>
+            )}
+            {!canChoose && mailbox ? (
+              <dl>
+                <dt>{t("modules.emails.fromField")}</dt>
+                <dd>{senderLabel(mailbox)}</dd>
+              </dl>
+            ) : canChoose && mailboxes?.length ? (
               <Select
                 label={t("modules.emails.fromField")}
-                items={mailboxes ?? []}
-                value={mailbox.id}
+                items={mailboxes}
+                value={mailbox?.id ?? null}
+                placeholder={t("modules.emails.chooseSender")}
                 onChange={(key) => setMailboxId(String(key))}
                 isDisabled={locked}
               >
-                {(item) => (
-                  <SelectItem id={item.id} textValue={item.address}>
-                    {item.address}
-                  </SelectItem>
-                )}
+                {(item) => {
+                  const label = senderLabel(item);
+                  return (
+                    <SelectItem id={item.id} textValue={label}>
+                      {label}
+                    </SelectItem>
+                  );
+                }}
               </Select>
-            ) : mailboxes ? (
+            ) : mailboxes && !unavailable ? (
               <p data-no-mailbox className="rounded-md bg-accent-yellow/10 p-3 text-sm">
                 {t("modules.emails.notConnectedNotice")} <MailboxSettingsLink orgSlug={orgSlug} />
               </p>
@@ -700,7 +735,7 @@ function ComposeWindow({
               </Button>
               <Button
                 variant="secondary"
-                isDisabled={locked || !mailboxes}
+                isDisabled={locked || !mailboxes || needsSenderChoice}
                 onPress={() => {
                   if (recipients()) setDialog("schedule");
                 }}
@@ -711,7 +746,7 @@ function ComposeWindow({
                 variant="primary"
                 type="submit"
                 isPending={pending}
-                isDisabled={locked || !mailboxes}
+                isDisabled={locked || !mailboxes || needsSenderChoice}
               >
                 {t("modules.emails.send")}
               </Button>

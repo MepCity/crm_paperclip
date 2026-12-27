@@ -84,6 +84,10 @@
     "processing_stopped": "Uyumluluk ayarları e-postaya izin vermiyor",
     "delivery_unknown": "Teslim durumu bilinmiyor",
     "member_removed": "Gönderen artık üye değil",
+    "sender_address_changed": "Kişisel posta kutusu artık farklı bir adrese bağlı",
+    "sender_choice_disabled": "Yöneticinizin belirlediği göndereni kullanın.",
+    "organization_sender_deleted": "Organizasyon e-posta adresi silindi",
+    "organization_sender_forbidden": "Oluşturan kişi bu organizasyon e-posta adresinden artık gönderim yapamıyor",
     "other": "Gönderilmedi"
   },
   "screen": {
@@ -126,6 +130,10 @@
     "not_a_member": "Oluşturan kişi artık üye değil",
     "not_allowed": "Oluşturan kişinin toplu e-posta izni kalmadı",
     "no_mailbox": "Oluşturan kişinin e-posta hesabı bağlı değil",
+    "sender_choice_disabled": "Yöneticinizin belirlediği göndereni kullanın.",
+    "organization_sender_deleted": "Organizasyon e-posta adresi silindi",
+    "organization_sender_forbidden": "Oluşturan kişi bu organizasyon e-posta adresinden artık gönderim yapamıyor",
+    "mailbox_disconnected": "Gönderimi yapan posta kutusunun bağlantısı kesildi",
     "template_gone": "Şablon silinmiş ya da oluşturan kişi artık göremiyor",
     "list_gone": "Liste görünümü silinmiş ya da oluşturan kişi artık göremiyor",
     "too_many": "Listede 5.000’den fazla kayıt var",

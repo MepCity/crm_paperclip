@@ -203,6 +203,7 @@
     "skipped": "Atlandı"
   },
   "reason": {
+    "default_sender_unavailable": "Varsayılan organizasyon göndereni kullanılamıyor. Yöneticinizden kontrol etmesini isteyin.",
     "no_mail_account": "bağlı e-posta hesabı yok",
     "delivery_off": "webhook gönderimi kapalı",
     "processing_stopped": "kaydın işlenmesi uyumluluk ayarlarıyla durduruldu",

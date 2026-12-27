@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { render } from "@/test/render";
 import { createMemoryDraftsPort, type MailDraftsPort } from "./drafts-port";
-import { MailCompose } from "./mail-compose";
+import { MailCompose, type MailComposeProps } from "./mail-compose";
 import {
   type ComposeMailbox,
   type ComposeSignature,
@@ -19,6 +19,8 @@ function setup(
     drafts?: MailDraftsPort;
     mailboxes?: readonly ComposeMailbox[];
     draftId?: string;
+    reply?: MailComposeProps["reply"];
+    senderSelection?: MailComposeProps["senderSelection"];
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
     signatures?: () => Promise<ComposeSignature[]>;
@@ -524,4 +526,109 @@ test("sends at the chosen time, and asks for a time only when somebody is to get
   const [input] = vi.mocked(port.send).mock.calls[0] ?? [];
   expect(input?.scheduledAt).toMatch(/:59:00\.000Z$/);
   expect(Date.parse(input?.scheduledAt ?? "")).toBeGreaterThan(Date.now());
+});
+
+test("sends from the available organization address without a personal mailbox", async () => {
+  const { port, onSent } = setup(undefined, {
+    mailboxes: [
+      { id: "organization:support", name: "Çözüm Ekibi", address: "support@example.test" },
+    ],
+  });
+  expect(
+    screen.getByRole("button", { name: /Çözüm Ekibi <support@example.test>.*From/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole("dialog").querySelector("[data-no-mailbox]")).toBeNull();
+  fill("To", "recipient@example.test");
+  fillSubjectAndText();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+  expect(port.send).toHaveBeenCalledWith(
+    expect.objectContaining({ mailboxId: "organization:support" }),
+  );
+});
+
+test.each([true, false])(
+  "reply prefers its organization sender when available (%s)",
+  (available) => {
+    setup(undefined, {
+      reply: { id: "sent-id", subject: "Re: Example", senderId: "organization:support" },
+      mailboxes: [
+        ...fixtureComposeMailboxes,
+        ...(available
+          ? [{ id: "organization:support", address: "support@example.test", name: "Support" }]
+          : []),
+      ],
+    });
+    expect(
+      screen.getByRole("button", {
+        name: available
+          ? /Support <support@example.test>.*From/
+          : (name) => name.includes(`<${fixtureComposeMailboxes[0]?.address}> From`),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveProperty("value", "Re: Example");
+  },
+);
+
+test("a reply with only unrelated organization addresses requires a sender choice", () => {
+  setup(undefined, {
+    reply: { id: "sent-id", subject: "Re: Example", senderId: "organization:former" },
+    mailboxes: [{ id: "organization:support", address: "support@example.test", name: "Support" }],
+  });
+  expect(screen.getByRole("button", { name: /Choose a sender.*From/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
+});
+
+const department = { id: "organization:support", address: "support@example.test", name: "Support" };
+
+test("locked sender displays as text and takes precedence over a reply sender", () => {
+  setup(undefined, {
+    reply: { id: "sent-id", subject: "Re: Example", senderId: "organization:former" },
+    mailboxes: [department],
+    senderSelection: { canChoose: false, defaultId: department.id, defaultUnavailable: false },
+  });
+  expect(screen.getByText("Support <support@example.test>")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /From/ })).toBeNull();
+});
+
+test("preselects the configured sender while allowing a choice", () => {
+  setup(undefined, {
+    mailboxes: [...fixtureComposeMailboxes, department],
+    senderSelection: { canChoose: true, defaultId: department.id, defaultUnavailable: false },
+  });
+  expect(screen.getByRole("button", { name: /Support <support@example.test>.*From/ })).toBeTruthy();
+});
+
+test("an unavailable configured sender is visible and an alternative needs an explicit choice", () => {
+  setup(undefined, {
+    mailboxes: fixtureComposeMailboxes,
+    senderSelection: { canChoose: true, defaultId: null, defaultUnavailable: true },
+  });
+  expect(screen.getByRole("alert").textContent).toContain(
+    "The default organization sender is unavailable.",
+  );
+  expect(screen.getByRole("button", { name: /Choose a sender.*From/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
+});
+
+test("prefers the personal sender of a reply over the configured organization default", () => {
+  const personal = fixtureComposeMailboxes[0];
+  if (!personal) throw new Error("Missing fixture mailbox");
+  setup(undefined, {
+    reply: { id: "sent-id", subject: "Re: Example", senderId: personal.id },
+    mailboxes: [personal, department],
+    senderSelection: { canChoose: true, defaultId: department.id, defaultUnavailable: false },
+  });
+  expect(
+    screen.getByRole("button", { name: (name) => name.includes(`<${personal.address}> From`) }),
+  ).toBeTruthy();
+});
+
+test("requires an explicit organization sender when there is no usable personal default", () => {
+  setup(undefined, {
+    mailboxes: [department],
+    senderSelection: { canChoose: true, defaultId: null, defaultUnavailable: false },
+  });
+  expect(screen.getByRole("button", { name: /Choose a sender.*From/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
 });

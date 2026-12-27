@@ -203,6 +203,7 @@
     "skipped": "Skipped"
   },
   "reason": {
+    "default_sender_unavailable": "The default organization sender is unavailable. Ask your administrator to check it.",
     "no_mail_account": "no mail account is connected",
     "delivery_off": "webhook delivery is turned off",
     "processing_stopped": "the compliance settings stopped the processing of the record",

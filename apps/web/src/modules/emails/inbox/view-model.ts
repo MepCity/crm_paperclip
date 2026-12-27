@@ -13,6 +13,10 @@ export const emailSendStates = [
   "stopped",
   "opted_out",
   "mailbox_disconnected",
+  "sender_address_changed",
+  "sender_choice_disabled",
+  "organization_sender_deleted",
+  "organization_sender_forbidden",
   "unknown",
 ] as const;
 export type EmailSendState = (typeof emailSendStates)[number];
@@ -39,6 +43,7 @@ export type EmailConversation = {
   owner?: { name: string; former: boolean };
   /** Its last message has not been sent: it waits, or it could not be sent. */
   state?: EmailSendState;
+  replySenderId?: string;
   messages: readonly EmailMessage[];
 };
 export type InboxViewModel = {

@@ -4,7 +4,7 @@ import { type AutomationEngineOptions, mergeFields } from "@crm/core/automation"
 import { outgoingFields } from "@crm/core/compliance";
 import { isAppError } from "@crm/core/errors";
 import { htmlToPlainText } from "@crm/core/mail/html-text";
-import { connectedMailbox, createMailOutbox } from "@crm/core/mail/outbox";
+import { createMailOutbox } from "@crm/core/mail/outbox";
 import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
 import { mailProvider } from "./provider";
@@ -12,15 +12,13 @@ import { isMailRecordName, recordModules } from "./service";
 import { fillTemplate, getTemplateStore, templateSendAttachments } from "./templates";
 import { mailWriteSource } from "./write";
 
-/** A workflow uses the triggering member's mailbox and the rule's existing recipient expansion. */
+/** A workflow uses the sender configured for the triggering member and the rule's existing recipient expansion. */
 export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> = async (
   actor,
   input,
 ) => {
   if (await isSandbox(actor.orgId)) return "no_mail_account";
   const source = await mailWriteSource.create(actor);
-  const mailbox = await connectedMailbox(source.repository, actor.orgId, actor.userId);
-  if (!mailbox) return "no_mail_account";
   try {
     const members = await listMembers(actor);
     const owner = members.find(({ userId }) => userId === actor.userId);
@@ -64,8 +62,6 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     await outbox.compose(
       {
         idempotencyKey: input.idempotencyKey,
-        mailboxId: mailbox.id,
-        from: { address: mailbox.address ?? owner.email },
         to,
         subject: subject.slice(0, 998),
         summary: body.slice(0, 2000),
@@ -77,7 +73,11 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     );
     return "queued";
   } catch (error) {
-    if (isAppError(error)) return "refused";
+    if (isAppError(error)) {
+      if (error.code === "mail_not_connected") return "no_mail_account";
+      if (error.code === "default_sender_unavailable") return "default_sender_unavailable";
+      return "refused";
+    }
     throw error;
   }
 };

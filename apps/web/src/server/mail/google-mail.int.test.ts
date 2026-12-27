@@ -1,7 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import { getSession, handleAuthRequest, removeMember, withOrg } from "@crm/core";
+import { listProfiles, setMemberAccess } from "@crm/core/access";
+import { outboxReminderMail } from "@crm/core/activity-automation";
 import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE } from "@crm/core/mail/gmail";
-import { createMailSendHandler, mailSendJobDefinition } from "@crm/core/mail/outbox";
+import {
+  createMailOutbox,
+  createMailSendHandler,
+  mailSendJobDefinition,
+} from "@crm/core/mail/outbox";
+import { organizationSenderId } from "@crm/core/mail/sender-name";
 import { createPostgresCredentialStore } from "@crm/core/mail/storage";
 import {
   addAccessTestMember,
@@ -11,17 +18,28 @@ import {
 } from "@crm/core/testing";
 import { closeDb, createDb, sql } from "@crm/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  PATCH as changeAddress,
+  GET as listAddresses,
+} from "@/app/api/definitions/[orgSlug]/organization-addresses/route";
 import { GET as callback } from "@/app/api/mail/google/callback/route";
 import EmailConfigurationTabPage from "@/app/crm/[orgSlug]/settings/email-configuration/[tab]/page";
 import { DELETE as disconnect } from "@/app/crm/v2.2/mail/mailboxes/[id]/route";
 import { POST as connect } from "@/app/crm/v2.2/mail/mailboxes/google/connect/route";
 import { GET as list } from "@/app/crm/v2.2/mail/mailboxes/route";
 import { POST as compose } from "@/app/crm/v2.2/mail/messages/route";
+import { definitionPorts } from "@/lib/definitions/ports";
+import { getRecordService } from "@/lib/records";
 import { jobCatalog, jobQueue } from "@/server/automation/queue";
+import { runAppJobs } from "@/server/automation/testing";
+import { createMassMail, getMassMail, previewAudience } from "@/server/mass-mail/service";
+import { stickyNotes } from "@/server/sticky-notes";
+import { automationOutbox } from "./automation-outbox";
 import { getDraftStore } from "./drafts";
 import { mailProvider } from "./provider";
 import { listMailConversations } from "./service";
 import { mailState } from "./state";
+import { getTemplateStore } from "./templates";
 import { sendWorkflowMail } from "./workflow";
 
 const { requestHeaders } = vi.hoisted(() => ({ requestHeaders: { current: new Headers() } }));
@@ -53,14 +71,24 @@ const storedCredentials = (ctx: Parameters<typeof withOrg>[0], id: string) =>
   );
 
 function fakeGoogle() {
-  const calls = { verifier: "", sends: [] as string[], revoked: [] as string[] };
+  const calls = {
+    verifier: "",
+    sends: [] as string[],
+    revoked: [] as string[],
+    sendBearers: [] as string[],
+    aliasBearers: [] as string[],
+  };
+  const tokens = new Map<string, string>();
   const grant = {
     scope: bothScopes,
     refresh: refresh as string | undefined,
     address: account,
+    access,
+    aliases: [] as { sendAsEmail: string; isPrimary?: boolean; verificationStatus?: string }[],
     revokeAccess: false,
     lostAnswer: false,
     beforeProfile: async () => {},
+    beforeRefresh: async () => {},
   };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
@@ -68,35 +96,47 @@ function fakeGoogle() {
     expect(init?.redirect).toBe("error");
     const body = new URLSearchParams(String(init?.body ?? ""));
     switch (url.pathname) {
-      case "/token":
+      case "/token": {
         if (body.get("grant_type") === "authorization_code") {
           calls.verifier = body.get("code_verifier") ?? "";
           expect(body.get("code")).toBe(code);
           expect(body.get("redirect_uri")).toBe(`${origin}/api/mail/google/callback`);
           expect(body.get("client_secret")).toBe(clientSecret);
+          if (grant.refresh) tokens.set(grant.refresh, grant.access);
           return Response.json({
-            access_token: access,
+            access_token: grant.access,
             refresh_token: grant.refresh,
             scope: grant.scope,
           });
         }
         if (grant.revokeAccess)
           return Response.json({ error_description: providerBody }, { status: 400 });
-        expect(body.get("refresh_token")).toBe(grant.refresh);
-        return Response.json({ access_token: access, expires_in: 3600 });
+        await grant.beforeRefresh();
+        const token = tokens.get(body.get("refresh_token") ?? "");
+        if (!token) throw new Error("Unexpected refresh token");
+        return Response.json({ access_token: token, expires_in: 3600 });
+      }
       case "/revoke":
         calls.revoked.push(body.get("token") ?? "");
         return new Response(null, { status: 200 });
       case "/gmail/v1/users/me/profile":
-        expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${access}`);
+        expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${grant.access}`);
         await grant.beforeProfile();
         return Response.json({ emailAddress: grant.address, extra: providerBody });
+      case "/gmail/v1/users/me/settings/sendAs":
+        calls.aliasBearers.push(new Headers(init?.headers).get("authorization") ?? "");
+        return Response.json({ sendAs: grant.aliases });
       case "/gmail/v1/users/me/messages/send": {
-        expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${access}`);
+        const authorization = new Headers(init?.headers).get("authorization") ?? "";
+        expect([...tokens.values()].map((token) => `Bearer ${token}`)).toContain(authorization);
+        calls.sendBearers.push(authorization);
         const { raw } = JSON.parse(String(init?.body)) as { raw: string };
         calls.sends.push(Buffer.from(raw, "base64url").toString("utf8"));
         if (grant.lostAnswer) throw new Error(`${providerBody} ${access}`);
-        return Response.json({ id: "accepted-message", extra: providerBody });
+        return Response.json({
+          id: calls.sends.length === 1 ? "accepted-message" : `accepted-${calls.sends.length}`,
+          extra: providerBody,
+        });
       }
       default:
         throw new Error("Unexpected Google endpoint");
@@ -107,6 +147,10 @@ function fakeGoogle() {
 }
 
 beforeEach(() => {
+  const runtime = new URL(process.env.DATABASE_URL ?? "");
+  runtime.username = "crm_app";
+  runtime.password = "test-runtime";
+  vi.stubEnv("CRM_DATABASE_URL", runtime.toString());
   vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
   vi.stubEnv("GMAIL_OAUTH_CLIENT_ID", "test-client");
   vi.stubEnv("GMAIL_OAUTH_CLIENT_SECRET", clientSecret);
@@ -457,6 +501,7 @@ it("delivers the stored body, Turkish subject and private draft attachment with 
     size: attachment.length,
   });
   const item = await queueMail(admin, ctx.orgSlug, box.id, {
+    from: { address: "forged@example.test", name: "Forged sender" },
     attachments: [
       { ...file, contentType: "application/pdf", blobRef: `draft:${draft}:${file.id}` },
     ],
@@ -470,7 +515,9 @@ it("delivers the stored body, Turkish subject and private draft attachment with 
   expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
   expect(google.calls.sends).toHaveLength(1);
   const raw = google.calls.sends[0];
-  expect(raw).toContain(`From: ${account}\r\n`);
+  expect(raw).toContain(`From: ${admin.user.name} <${account}>\r\n`);
+  expect(raw).not.toContain("forged@example.test");
+  expect(raw).not.toContain("Forged sender");
   expect(raw).toContain(`To: ${allowed}\r\n`);
   expect(raw).toContain(`Subject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`);
   expect(raw).toContain(Buffer.from(text).toString("base64"));
@@ -589,7 +636,7 @@ it("keeps business mail when a login account would be permanently deleted", asyn
 
 it("puts workflow e-mail through the same connected mailbox and recipient guard", async () => {
   const google = fakeGoogle();
-  const user = await createTestUser({ email: allowed });
+  const user = await createTestUser({ email: allowed, name: "Çözüm Ekibi" });
   const { ctx, admin } = await createTestOrganization(user);
   const other = await addAccessTestMember(ctx);
   await connectMailbox(admin, ctx.orgSlug);
@@ -605,5 +652,679 @@ it("puts workflow e-mail through the same connected mailbox and recipient guard"
   expect(await sendWorkflowMail(ctx, message)).toBe("queued");
   expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
   expect(google.calls.sends).toHaveLength(1);
-  expect(google.calls.sends[0]).toContain(`From: ${account}`);
+  expect(google.calls.sends[0]).toContain(encodedFrom("Çözüm Ekibi", account));
+});
+
+const alias = "support@example.test";
+const label = "Çözüm Ekibi";
+const encodedFrom = (name: string, address: string) =>
+  `From: =?UTF-8?B?${Buffer.from(name).toString("base64")}?= <${address}>\r\n`;
+
+async function addAddress(
+  ctx: Parameters<typeof withOrg>[0],
+  address = alias,
+  profileIds?: string[],
+) {
+  const result = await (await definitionPorts()).organizationAddresses.add(
+    ctx,
+    { address, displayName: label, profileIds },
+    { idempotencyKey: randomUUID() },
+  );
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value;
+}
+
+function addressRequest(actor: Actor, slug: string, change?: object) {
+  const request = new Request(`${origin}/api/definitions/${slug}/organization-addresses`, {
+    headers: headers(actor, slug),
+    ...(change ? { method: "PATCH", body: JSON.stringify(change) } : {}),
+  });
+  return change ? changeAddress(request, {}) : listAddresses(request, {});
+}
+
+async function verifyAddress(actor: Actor, slug: string, id: string, result = "verified") {
+  const response = await addressRequest(actor, slug, { action: "verify", id });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ result });
+}
+
+async function publicSenders(actor: Actor, slug: string) {
+  const response = await list(
+    new Request(`${origin}${base}/mailboxes`, { headers: headers(actor, slug) }),
+    {},
+  );
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+async function verifiedAddress(profileIds?: "standard") {
+  const google = fakeGoogle();
+  const { ctx, admin } = await createTestOrganization();
+  const delivery = await addAccessTestMember(ctx, { profile: "administrator" });
+  await connectMailbox(delivery, ctx.orgSlug);
+  google.grant.aliases = [{ sendAsEmail: alias, verificationStatus: "accepted" }];
+  const profiles = await listProfiles(ctx);
+  const standard = profiles.find(({ kind }) => kind === "standard");
+  if (!standard) throw new Error("Missing standard profile");
+  const address = await addAddress(ctx, alias, profileIds ? [standard.id] : undefined);
+  const [box] = await repository.mailboxesOf(ctx.orgId, delivery.user.id);
+  if (!box) throw new Error("Missing delivery mailbox");
+  await verifyAddress(delivery, ctx.orgSlug, address.id);
+  return {
+    ctx,
+    admin,
+    delivery,
+    google,
+    address,
+    box,
+    senderId: organizationSenderId(address.id),
+    profiles,
+  };
+}
+
+it("verifies a primary address without a status and only an accepted custom alias", async () => {
+  const google = fakeGoogle();
+  const { ctx, admin } = await createTestOrganization();
+  const member = await addAccessTestMember(ctx);
+  const primary = await addAddress(ctx, account);
+  const accepted = await addAddress(ctx, alias);
+  const pending = await addAddress(ctx, "pending@example.test");
+  const missing = await addAddress(ctx, "missing@example.test");
+  await verifyAddress(admin, ctx.orgSlug, primary.id, "noMailbox");
+  expect(
+    (await addressRequest(member, ctx.orgSlug, { action: "verify", id: primary.id })).status,
+  ).toBe(403);
+  expect(google.calls.aliasBearers).toEqual([]);
+  await connectMailbox(admin, ctx.orgSlug);
+  google.grant.aliases = [
+    { sendAsEmail: `  ${account.toUpperCase()}  `, isPrimary: true },
+    { sendAsEmail: alias.toUpperCase(), verificationStatus: "accepted" },
+    { sendAsEmail: pending.address, verificationStatus: "pending" },
+  ];
+  await verifyAddress(admin, ctx.orgSlug, primary.id);
+  await verifyAddress(admin, ctx.orgSlug, accepted.id);
+  await verifyAddress(admin, ctx.orgSlug, pending.id, "pending");
+  await verifyAddress(admin, ctx.orgSlug, missing.id, "missing");
+  const stored = await (await addressRequest(admin, ctx.orgSlug)).json();
+  expect(stored).toEqual({
+    ok: true,
+    value: expect.arrayContaining([
+      { ...primary, status: "verified" },
+      { ...accepted, status: "verified" },
+      { ...pending, status: "unverified" },
+      { ...missing, status: "unverified" },
+    ]),
+    senderSettings: { defaultAddressId: null, canChoose: true },
+  });
+  expect(stored.value).toHaveLength(4);
+  expect(google.calls.aliasBearers).toEqual(Array.from({ length: 4 }, () => `Bearer ${access}`));
+});
+
+it("uses the delivery grant while a disconnected writer owns the private Sent mail and reply", async () => {
+  const { ctx, delivery, google, address, box, senderId } = await verifiedAddress();
+  const writer = await addAccessTestMember(ctx);
+  expect(await repository.mailboxesOf(ctx.orgId, writer.user.id)).toEqual([]);
+  expect(await publicSenders(writer, ctx.orgSlug)).toEqual({
+    data: [{ id: senderId, address: alias, name: label }],
+    selection: { canChoose: true, defaultId: null, defaultUnavailable: false },
+  });
+  const other = await addAccessTestMember(ctx);
+  google.grant.address = "other@example.test";
+  google.grant.access = "other-access";
+  google.grant.refresh = "other-refresh";
+  await connectMailbox(other, ctx.orgSlug);
+  const forged = await submit(writer, ctx.orgSlug, senderId, { bcc: "other@example.test" });
+  expect(forged.response.status).toBe(400);
+  const item = await queueMail(writer, ctx.orgSlug, senderId, {
+    from: { name: "Forged <other@example.test>", address: "other@example.test" },
+  });
+  const [writerBox] = await repository.mailboxesOf(ctx.orgId, writer.user.id);
+  expect(writerBox).toMatchObject({ status: "disconnected", credentialRef: null });
+  expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
+  expect(google.calls.sendBearers).toEqual([`Bearer ${access}`]);
+  expect(google.calls.sends[0]).toContain(encodedFrom(label, alias));
+  expect(google.calls.sends[0]).not.toContain("other@example.test");
+  const sent = await listMailConversations(writer.ctx, "sent");
+  expect(sent).toMatchObject({
+    connected: false,
+    data: [
+      {
+        replySenderId: organizationSenderId(address.id),
+        messages: [{ from: { name: label, address: alias }, body: text }],
+      },
+    ],
+  });
+  expect(await listMailConversations(delivery.ctx, "sent")).toMatchObject({ data: [] });
+  expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({
+    status: "sent",
+    mailboxId: writerBox?.id,
+  });
+  const original = sent.data[0]?.messages[0]?.id;
+  const reply = await queueMail(writer, ctx.orgSlug, senderId, {
+    replyToId: original,
+    subject: `Re: ${subject}`,
+  });
+  expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
+  expect(google.calls.sends[1]).toContain(encodedFrom(label, alias));
+  const messageId = (await repository.findMessage(ctx.orgId, original ?? ""))?.messageIdHeader;
+  expect(messageId).toBeTruthy();
+  expect(google.calls.sends[1]).toContain(`In-Reply-To: ${messageId}`);
+  expect(await repository.findOutboxItem(ctx.orgId, reply.key)).toMatchObject({ status: "sent" });
+  expect(await repository.findMailbox(ctx.orgId, box.id)).toMatchObject({
+    ownerUserId: delivery.user.id,
+  });
+});
+
+it("keeps organization address selection and verification inside the current tenant", async () => {
+  const { ctx, admin, delivery, google, address, box, senderId } = await verifiedAddress();
+  const foreign = await createTestOrganization(delivery);
+  google.grant.address = "secondary@example.test";
+  await connectMailbox(delivery, foreign.ctx.orgSlug);
+  expect((await publicSenders(delivery, foreign.ctx.orgSlug)).data).not.toContainEqual(
+    expect.objectContaining({ id: senderId }),
+  );
+  expect(
+    (await addressRequest(delivery, foreign.ctx.orgSlug, { action: "verify", id: address.id }))
+      .status,
+  ).toBe(404);
+  expect((await submit(delivery, foreign.ctx.orgSlug, senderId)).response.status).toBe(404);
+  expect((await submit(delivery, foreign.ctx.orgSlug, box.id)).response.status).toBe(404);
+  const foreignAddress = await addAddress(foreign.ctx);
+  expect(
+    (await addressRequest(admin, ctx.orgSlug, { action: "delete", id: foreignAddress.id })).status,
+  ).toBe(404);
+  await expect(
+    withOrg(foreign.ctx, (tx) =>
+      tx.execute(sql`
+    UPDATE organization_email_addresses SET delivery_mailbox_id = ${box.id},
+      verified_mailbox_address = ${account}
+    WHERE organization_id = ${foreign.ctx.orgId} AND id = ${foreignAddress.id}`),
+    ),
+  ).rejects.toThrow();
+});
+
+it("refuses disallowed profiles and rechecks the writer's profile before sending", async () => {
+  const { ctx, admin, google, senderId, profiles } = await verifiedAddress("standard");
+  const writer = await addAccessTestMember(ctx);
+  expect(await publicSenders(admin, ctx.orgSlug)).toEqual({ data: [] });
+  expect((await submit(admin, ctx.orgSlug, senderId)).response.status).toBe(404);
+  const item = await queueMail(writer, ctx.orgSlug, senderId);
+  const administrator = profiles.find(({ kind }) => kind === "administrator");
+  if (!administrator) throw new Error("Missing administrator profile");
+  google.grant.beforeRefresh = async () => {
+    await setMemberAccess(ctx, { userId: writer.user.id, profileId: administrator.id });
+  };
+  await work(ctx.orgId);
+  expect(google.calls.sends).toEqual([]);
+  expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({
+    status: "failed",
+    lastError: "organization_sender_forbidden",
+  });
+});
+
+it("deleting the sender fails waiting mail and never falls back to the writer's connected mailbox", async () => {
+  const { ctx, admin, google, address, senderId } = await verifiedAddress();
+  google.grant.address = "writer@example.test";
+  await connectMailbox(admin, ctx.orgSlug);
+  const item = await queueMail(admin, ctx.orgSlug, senderId);
+  const response = await addressRequest(admin, ctx.orgSlug, { action: "delete", id: address.id });
+  expect(await response.json()).toEqual({ result: "deleted" });
+  expect(await listMailConversations(ctx, "scheduled")).toMatchObject({
+    data: [{ id: item.id, state: "organization_sender_deleted" }],
+  });
+  await work(ctx.orgId);
+  expect(google.calls.sends).toEqual([]);
+});
+
+it("invalidates delivery on disconnect, account change and removal, and restores it on same-account reconnect", async () => {
+  const { ctx, admin, delivery, google, address, box, senderId } = await verifiedAddress();
+  const status = async (expected: "verified" | "unverified") => {
+    expect(await (await addressRequest(admin, ctx.orgSlug)).json()).toMatchObject({
+      ok: true,
+      value: [{ id: address.id, status: expected }],
+    });
+  };
+  const disconnected = await queueMail(admin, ctx.orgSlug, senderId);
+  expect((await disconnectAs(delivery, ctx.orgSlug, box.id)).status).toBe(204);
+  await status("unverified");
+  expect(await repository.findOutboxItem(ctx.orgId, disconnected.key)).toMatchObject({
+    status: "failed",
+    lastError: "mailbox_disconnected",
+  });
+  await connectMailbox(delivery, ctx.orgSlug);
+  await status("verified");
+  const changed = await queueMail(admin, ctx.orgSlug, senderId);
+  google.grant.address = "other@example.test";
+  await connectMailbox(delivery, ctx.orgSlug);
+  await status("unverified");
+  expect(await publicSenders(admin, ctx.orgSlug)).toEqual({ data: [] });
+  expect(await repository.findOutboxItem(ctx.orgId, changed.key)).toMatchObject({
+    status: "failed",
+    lastError: "mailbox_disconnected",
+  });
+  google.grant.address = account;
+  await connectMailbox(delivery, ctx.orgSlug);
+  await status("verified");
+  const removed = await queueMail(admin, ctx.orgSlug, senderId);
+  await removeMember(ctx, { userId: delivery.user.id });
+  expect(await repository.findMailbox(ctx.orgId, box.id)).toBeUndefined();
+  await status("unverified");
+  expect((await submit(admin, ctx.orgSlug, senderId)).response.status).toBe(404);
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, removed.key)).toMatchObject({
+    status: "failed",
+    lastError: "mailbox_disconnected",
+  });
+  expect(google.calls.sends).toEqual([]);
+});
+
+it("marks an expired grant on the delivery mailbox and leaves the writer's mailbox alone", async () => {
+  const { ctx, admin, google, box, senderId } = await verifiedAddress();
+  const item = await queueMail(admin, ctx.orgSlug, senderId);
+  const [writer] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!writer) throw new Error("Missing writer mailbox");
+  google.grant.revokeAccess = true;
+  await work(ctx.orgId);
+  expect(await repository.findMailbox(ctx.orgId, box.id)).toMatchObject({
+    status: "error",
+    lastError: "auth_revoked",
+  });
+  expect(await repository.findMailbox(ctx.orgId, writer.id)).toMatchObject({
+    status: "disconnected",
+    lastError: null,
+  });
+  expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({
+    status: "failed",
+    lastError: "mailbox_disconnected",
+  });
+  expect(google.calls.sends).toEqual([]);
+});
+
+it("delivers mass email through an organization sender and the existing recipient guard", async () => {
+  const { ctx, admin, google, address, senderId } = await verifiedAddress();
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, false)).status).toBe(200);
+  const records = getRecordService(ctx);
+  const lead = await records.create("Leads", {
+    Last_Name: "Example",
+    Company: "Example",
+    Email: allowed,
+  });
+  const denied = await records.create("Leads", {
+    Last_Name: "Other",
+    Company: "Example",
+    Email: "other@example.test",
+  });
+  const template = await getTemplateStore(ctx).create({
+    module: "Leads",
+    name: "Example",
+    subject,
+    bodyHtml: "<p>Example</p>",
+    status: "active",
+    folderId: null,
+  });
+  const audience = { ids: [lead.id, denied.id] };
+  expect(await previewAudience(ctx, "Leads", audience)).toMatchObject({
+    ready: 1,
+    skipped: { test_only: 1 },
+    senders: [{ mailboxId: senderId, address: alias, name: label }],
+  });
+  await expect(
+    createMassMail(ctx, "Leads", { audience, templateId: template.id, mailboxId: "forged" }),
+  ).rejects.toMatchObject({ code: "sender_choice_disabled" });
+  const { id } = await createMassMail(ctx, "Leads", {
+    audience,
+    templateId: template.id,
+    mailboxId: senderId,
+  });
+  await runAppJobs(ctx, { replace: [handler] });
+  expect(await getMassMail(ctx, id)).toMatchObject({ counts: { sent: 1, skipped: 1 } });
+  expect(google.calls.sends).toHaveLength(1);
+  expect(google.calls.sends[0]).toContain(encodedFrom(label, alias));
+  expect(google.calls.sendBearers).toEqual([`Bearer ${access}`]);
+});
+
+it("names scheduled mail whose automatic caller supplies a bare address", async () => {
+  const google = fakeGoogle();
+  const user = await createTestUser({ name: label });
+  const { ctx, admin } = await createTestOrganization(user);
+  await connectMailbox(admin, ctx.orgSlug);
+  const [box] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!box) throw new Error("Missing mailbox");
+  const item = await createMailOutbox(ctx, { ...mailState, ...mailProvider }).compose({
+    idempotencyKey: randomUUID(),
+    mailboxId: box.id,
+    from: { address: "forged@example.test" },
+    to: [{ address: allowed }],
+    subject,
+    summary: text,
+    scheduledAt: new Date(Date.now() - 1000).toISOString(),
+  });
+  expect((await repository.findMessage(ctx.orgId, item.messageId))?.from).toEqual([
+    { name: label, address: account },
+  ]);
+  await work(ctx.orgId);
+  expect(google.calls.sends[0]).toContain(encodedFrom(label, account));
+});
+
+it("uses the mailbox owner's display name for a sticky note and an activity reminder", async () => {
+  const google = fakeGoogle();
+  const user = await createTestUser({ name: label });
+  vi.stubEnv("MAIL_TEST_RECIPIENT", user.user.email);
+  const { ctx, admin } = await createTestOrganization(user);
+  await connectMailbox(admin, ctx.orgSlug);
+
+  const note = await stickyNotes.create(ctx, {
+    color: "yellow",
+    x: 0,
+    y: 0,
+    width: 240,
+    height: 180,
+  });
+  const due = new Date(Date.now() + 60_000);
+  await stickyNotes.change(ctx, note.id, {
+    body: "<p>Reminder</p>",
+    revision: note.revision,
+    remindAt: due.toISOString(),
+  });
+  expect(
+    await stickyNotes.remind(ctx.orgId, note.id, String(Math.floor(due.getTime() / 1000))),
+  ).toBe(true);
+
+  const task = await getRecordService(ctx).create("Tasks", {
+    Subject: "Reminder",
+    Owner: ctx.userId,
+    Status: "Not Started",
+  });
+  const send = outboxReminderMail({
+    ...mailState,
+    ...mailProvider,
+    canReadRecord: () => false,
+    recordAddressLookup: { findByAddress: async () => [] },
+  });
+  expect(
+    await send(ctx, {
+      module: "Tasks",
+      record: task,
+      to: [{ userId: ctx.userId, address: user.user.email }],
+      idempotencyKey: randomUUID(),
+    }),
+  ).toBe("queued");
+
+  await runAppJobs(ctx, { replace: [handler] });
+  expect(google.calls.sends).toHaveLength(2);
+  for (const raw of google.calls.sends) expect(raw).toContain(encodedFrom(label, account));
+});
+
+async function setSenderPolicy(
+  actor: Actor,
+  slug: string,
+  defaultAddressId: string | null,
+  canChoose: boolean,
+) {
+  return addressRequest(actor, slug, { action: "sender_policy", defaultAddressId, canChoose });
+}
+
+async function anotherPersonalMailbox(
+  google: ReturnType<typeof fakeGoogle>,
+  actor: Actor,
+  slug: string,
+) {
+  google.grant.address = "personal@example.test";
+  google.grant.access = "personal-access";
+  google.grant.refresh = "personal-refresh";
+  await connectMailbox(actor, slug);
+  const { data } = await publicSenders(actor, slug);
+  const personal = data.find(
+    ({ address }: { address: string }) => address === google.grant.address,
+  );
+  if (!personal) throw new Error("Missing personal sender");
+  return personal as { id: string; address: string };
+}
+
+it("publishes only effective sender choices to members and audits authorized changes", async () => {
+  const { ctx, admin, google, address, senderId } = await verifiedAddress("standard");
+  const writer = await addAccessTestMember(ctx);
+  const personal = await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  expect((await addressRequest(writer, ctx.orgSlug)).status).toBe(403);
+  expect((await setSenderPolicy(writer, ctx.orgSlug, address.id, false)).status).toBe(403);
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, false)).status).toBe(200);
+  expect(await publicSenders(writer, ctx.orgSlug)).toEqual({
+    data: [{ id: senderId, address: alias, name: label }],
+    selection: { canChoose: false, defaultId: senderId, defaultUnavailable: false },
+  });
+  expect(await publicSenders(admin, ctx.orgSlug)).toMatchObject({
+    data: [{ id: personal.id, address: personal.address }],
+    selection: { canChoose: false, defaultId: personal.id, defaultUnavailable: false },
+  });
+  expect((await submit(admin, ctx.orgSlug, senderId)).response.status).toBe(403);
+  expect(
+    (await submit(admin, ctx.orgSlug, senderId, { internalSender: true })).response.status,
+  ).toBe(400);
+  const item = await queueMail(writer, ctx.orgSlug, senderId, { mailboxId: undefined });
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({
+    status: "sent",
+    organizationAddressId: address.id,
+  });
+  expect(google.calls.sends[0]).toContain(encodedFrom(label, alias));
+  const audit = await withOrg(ctx, (tx) =>
+    tx.execute(sql`
+    SELECT action FROM audit_log WHERE organization_id = ${ctx.orgId}
+      AND area = 'organization_mail_senders'`),
+  );
+  expect(audit.rows).toEqual([{ action: "updated" }]);
+});
+
+it("blocks deleting the default and never silently falls back when the default grant is disconnected", async () => {
+  const { ctx, admin, delivery, google, address, box, senderId } = await verifiedAddress();
+  const personal = await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  const other = await createTestOrganization(admin);
+  expect((await setSenderPolicy(admin, other.ctx.orgSlug, address.id, false)).status).toBe(400);
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, false)).status).toBe(200);
+  expect(
+    (await addressRequest(admin, ctx.orgSlug, { action: "delete", id: address.id })).status,
+  ).toBe(400);
+  expect((await disconnectAs(delivery, ctx.orgSlug, box.id)).status).toBe(204);
+  expect(await publicSenders(admin, ctx.orgSlug)).toEqual({
+    data: [],
+    selection: { canChoose: false, defaultId: null, defaultUnavailable: true },
+  });
+  const blocked = await submit(admin, ctx.orgSlug, senderId, { mailboxId: undefined });
+  expect(blocked.response.status).toBe(409);
+  expect((await blocked.response.json()).code).toBe("default_sender_unavailable");
+  expect((await submit(admin, ctx.orgSlug, personal.id)).response.status).toBe(403);
+
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, true)).status).toBe(200);
+  const manual = await queueMail(admin, ctx.orgSlug, personal.id);
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, manual.key)).toMatchObject({ status: "sent" });
+  expect(google.calls.sendBearers).toEqual(["Bearer personal-access"]);
+  expect((await setSenderPolicy(admin, ctx.orgSlug, null, false)).status).toBe(200);
+  expect(
+    (await addressRequest(admin, ctx.orgSlug, { action: "delete", id: address.id })).status,
+  ).toBe(200);
+});
+
+it("keeps a scheduled sender after a default change and refuses a queued override once locked", async () => {
+  const { ctx, admin, google, address, senderId } = await verifiedAddress();
+  await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  const scheduledAt = new Date(Date.now() - 1000).toISOString();
+
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, true)).status).toBe(200);
+  const kept = await queueMail(admin, ctx.orgSlug, senderId, { scheduledAt });
+  expect((await setSenderPolicy(admin, ctx.orgSlug, null, true)).status).toBe(200);
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, kept.key)).toMatchObject({
+    status: "sent",
+    organizationAddressId: address.id,
+  });
+  expect(google.calls.sendBearers).toEqual([`Bearer ${access}`]);
+
+  const refused = await queueMail(admin, ctx.orgSlug, senderId, { scheduledAt });
+  expect((await setSenderPolicy(admin, ctx.orgSlug, null, false)).status).toBe(200);
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, refused.key)).toMatchObject({
+    status: "failed",
+    organizationAddressId: address.id,
+    lastError: "sender_choice_disabled",
+  });
+  expect(await listMailConversations(ctx, "scheduled")).toMatchObject({
+    data: [{ id: refused.id, state: "sender_choice_disabled" }],
+  });
+  expect(google.calls.sendBearers).toEqual([`Bearer ${access}`]);
+});
+
+it("uses the policy for automated customer mail while staff activity reminders keep the personal mailbox", async () => {
+  const { ctx, admin, google, address } = await verifiedAddress();
+  const personal = await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  vi.stubEnv("MAIL_TEST_RECIPIENT", admin.user.email);
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, false)).status).toBe(200);
+
+  const workflow = randomUUID();
+  expect(
+    await sendWorkflowMail(ctx, {
+      idempotencyKey: workflow,
+      module: "Leads",
+      recordId: null,
+      recipients: [ctx.userId],
+      subject,
+      body: text,
+    }),
+  ).toBe("queued");
+  const templated = randomUUID();
+  const lead = await getRecordService(ctx).create("Leads", {
+    Last_Name: "Example",
+    Company: "Example",
+    Email: admin.user.email,
+  });
+  const template = await getTemplateStore(ctx).create({
+    module: "Leads",
+    name: "Example",
+    subject: "Configured sequence",
+    bodyHtml: "<p>Configured content</p>",
+    status: "active",
+    folderId: null,
+  });
+  const outbox = createMailOutbox(ctx, automationOutbox);
+  expect(
+    await outbox.composeAutomation(
+      {
+        idempotencyKey: templated,
+        subject: "Unused",
+        to: [{ address: admin.user.email }],
+      },
+      { module: "Leads", id: lead.id },
+      template.id,
+    ),
+  ).toBe(true);
+  const reminder = randomUUID();
+  const record = await getRecordService(ctx).create("Tasks", {
+    Subject: "Reminder",
+    Owner: ctx.userId,
+    Status: "Not Started",
+  });
+  const remind = outboxReminderMail({
+    ...mailState,
+    ...mailProvider,
+    canReadRecord: () => false,
+    recordAddressLookup: { findByAddress: async () => [] },
+  });
+  expect(
+    await remind(ctx, {
+      module: "Tasks",
+      record,
+      to: [{ userId: ctx.userId, address: admin.user.email }],
+      idempotencyKey: reminder,
+    }),
+  ).toBe("queued");
+  await runAppJobs(ctx, { replace: [handler] });
+  expect(await repository.findOutboxItem(ctx.orgId, workflow)).toMatchObject({
+    status: "sent",
+    organizationAddressId: address.id,
+  });
+  expect(await repository.findOutboxItem(ctx.orgId, reminder)).toMatchObject({
+    status: "sent",
+    mailboxId: personal.id,
+    internalSender: true,
+  });
+  expect(await repository.findOutboxItem(ctx.orgId, templated)).toMatchObject({
+    status: "sent",
+    organizationAddressId: address.id,
+  });
+  expect(
+    google.calls.sends.find((mime) => mime.includes("Subject: Configured sequence")),
+  ).toContain(Buffer.from("Configured content").toString("base64"));
+  expect([...google.calls.sendBearers].sort()).toEqual(
+    [`Bearer ${access}`, `Bearer ${access}`, "Bearer personal-access"].sort(),
+  );
+  for (const [index, bearer] of google.calls.sendBearers.entries()) {
+    const from =
+      bearer === "Bearer personal-access"
+        ? `From: ${admin.user.name} <${personal.address}>\r\n`
+        : encodedFrom(label, alias);
+    expect(google.calls.sends[index]).toContain(from);
+  }
+});
+
+it("rechecks a sender lock that changes while delivery is being prepared", async () => {
+  const { ctx, admin, google, senderId } = await verifiedAddress();
+  await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  const written = await queueMail(admin, ctx.orgSlug, senderId);
+  google.grant.beforeRefresh = async () => {
+    expect((await setSenderPolicy(admin, ctx.orgSlug, null, false)).status).toBe(200);
+  };
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, written.key)).toMatchObject({
+    status: "failed",
+    lastError: "sender_choice_disabled",
+  });
+  expect(google.calls.sends).toEqual([]);
+});
+
+it("prefers a permitted personal reply sender and uses the default for a new send", async () => {
+  const { ctx, admin, google, address } = await verifiedAddress();
+  const personal = await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  const original = await queueMail(admin, ctx.orgSlug, personal.id);
+  await work(ctx.orgId);
+  const replyToId = `${original.key}-sent`;
+  expect((await setSenderPolicy(admin, ctx.orgSlug, address.id, true)).status).toBe(200);
+  const reply = await queueMail(admin, ctx.orgSlug, personal.id, {
+    mailboxId: undefined,
+    replyToId,
+  });
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, reply.key)).toMatchObject({
+    status: "sent",
+    mailboxId: personal.id,
+  });
+  const forwarded = await queueMail(admin, ctx.orgSlug, personal.id, {
+    mailboxId: undefined,
+    subject: `Fwd: ${subject}`,
+  });
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, forwarded.key)).toMatchObject({
+    status: "sent",
+    organizationAddressId: address.id,
+  });
+  expect(google.calls.sendBearers).toEqual([
+    "Bearer personal-access",
+    "Bearer personal-access",
+    `Bearer ${access}`,
+  ]);
+});
+
+it("refuses a queued personal sender when its mailbox is now connected to another address", async () => {
+  const google = fakeGoogle();
+  const { ctx, admin } = await createTestOrganization();
+  await connectMailbox(admin, ctx.orgSlug);
+  const [box] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!box) throw new Error("Missing personal mailbox");
+  const item = await queueMail(admin, ctx.orgSlug, box.id);
+  await anotherPersonalMailbox(google, admin, ctx.orgSlug);
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({
+    status: "failed",
+    lastError: "sender_address_changed",
+  });
+  expect(google.calls.sends).toEqual([]);
 });

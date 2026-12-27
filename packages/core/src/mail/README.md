@@ -126,3 +126,17 @@ addresses and encrypted, ten-minute authorization attempts consumed in PostgreSQ
 resolves private message bodies and retained blobs before sending through the existing outbox.
 Revoked access marks the current grant as expired. Disconnect deletes credentials and cancels queued
 messages. A lost submission response stays delivery unknown. No receiving job is registered.
+
+## Organization senders
+
+An organization sender is a verified address backed by one connected Google mailbox.
+An outbox intent keeps the organization address id and the writer's mailbox id.
+The writer owns the private message, body, attachments and Sent copy. The delivery
+adapter resolves the approved sender and mailbox again before submitting, and
+uses the delivery mailbox's grant. The sender name comes from the organization
+address or the personal mailbox owner's current CRM name. Unsafe or empty labels
+fall back to CRM. Personal and organization mail share the same recipient guard.
+
+Customer mail applies the organization's sender policy in the outbox. Scheduled
+mail keeps its selected sender and rechecks the current policy at delivery.
+Trusted notices to staff use their personal mailboxes.

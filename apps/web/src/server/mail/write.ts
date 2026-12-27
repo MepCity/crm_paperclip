@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { assertNotSandbox, type OrgContext } from "@crm/core";
 import {
-  AppError,
   errorText,
   ForbiddenError,
   NotFoundError,
@@ -17,6 +16,8 @@ import {
   MAX_OUTBOUND_RECIPIENTS,
 } from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
+import { organizationAddressId, organizationSenderId } from "@crm/core/mail/sender-name";
+import { mailSenderPolicy } from "@crm/core/mail/sender-policy";
 import { createMailService } from "@crm/core/mail/service";
 import { mailRecordModuleSchema } from "@crm/core/mail/types";
 import type { ModuleApiName } from "@crm/core/records";
@@ -24,12 +25,14 @@ import { z } from "zod";
 import { getRecordService } from "@/lib/records";
 import { getDraftStore } from "./drafts";
 import { mailProvider } from "./provider";
-import { isMailRecordName, isOwnConnected, mailReadSource, recordModules } from "./service";
+import { isMailRecordName, mailReadSource, recordModules } from "./service";
 import { mailStates } from "./state";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const recipients = z.union([z.string(), composeMailSchema.shape.to]);
 const composeRequest = composeMailSchema.omit({ bodyRef: true }).extend({
+  from: z.unknown().optional(),
+  replyToId: z.string().min(1).max(256).optional(),
   body: z.string().refine((value) => Buffer.byteLength(value, "utf8") <= MAX_BODY_BYTES, {
     message: "The body exceeds the 1 MB limit.",
   }),
@@ -108,17 +111,16 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
     target && (await source.canReadRecord(ctx, target.module, target.recordId))
       ? target
       : undefined;
-  // Without an account there is no mailbox to name, and the message must not look sent.
-  const mailboxes = await source.repository.mailboxesOf(ctx.orgId, ctx.userId);
-  const named = "mailboxId" in input;
-  if (!named && !mailboxes.some((box) => isOwnConnected(ctx, box))) {
-    throw new AppError(
-      "mail_not_connected",
-      "The message was not sent: no mail account is connected.",
-    );
-  }
   const parsed = parseInput(composeRequest, input);
-  await ownMailbox(ctx, source, parsed.mailboxId);
+  if (parsed.mailboxId && organizationAddressId(parsed.mailboxId) === null)
+    await ownMailbox(ctx, source, parsed.mailboxId);
+  const replyTo = parsed.replyToId
+    ? await createMailService(ctx, source).getMessage(parsed.replyToId)
+    : undefined;
+  if (replyTo) {
+    await ownMailbox(ctx, source, replyTo.mailboxId);
+    if (replyTo.folder === "draft") throw new NotFoundError();
+  }
   // Only the server names a file of a template, after it checked that the writer may use it.
   if (parsed.attachments.some(({ blobRef }) => blobRef.startsWith("template:")))
     throw new ValidationError({ attachments: ["This file is no longer there."] });
@@ -142,9 +144,40 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
       return { ...recipient, address: normalized.address };
     });
   };
-  const { body, bodyHtml: design, separately, ...fields } = parsed;
+  const { body, bodyHtml: design, separately, replyToId: _, ...fields } = parsed;
   const bodyHtml = design && sanitizeEmailHtml(design);
-  const compose = { ...fields, to: normalize("to"), cc: normalize("cc"), bcc: normalize("bcc") };
+  let replySenderId: string | undefined;
+  if (
+    replyTo &&
+    !parsed.mailboxId &&
+    (await mailSenderPolicy(source.repository, ctx.orgId, ctx.userId)).canChoose
+  ) {
+    const remembered =
+      replyTo.threadId && source.repository.replyOrganizationSender
+        ? await source.repository.replyOrganizationSender(
+            ctx.orgId,
+            replyTo.mailboxId,
+            replyTo.threadId,
+          )
+        : replyTo.organizationAddressId;
+    if (remembered) {
+      const [sender] =
+        (await source.repository.organizationMailSenders?.(ctx.orgId, ctx.userId, remembered)) ??
+        [];
+      if (sender) replySenderId = organizationSenderId(sender.id);
+    } else {
+      const personal = await source.repository.findMailbox(ctx.orgId, replyTo.mailboxId);
+      if (personal?.status === "connected") replySenderId = personal.id;
+    }
+  }
+  const compose = {
+    ...fields,
+    ...(replySenderId ? { mailboxId: replySenderId } : {}),
+    from: { address: "notifications@crm.invalid" },
+    to: normalize("to"),
+    cc: normalize("cc"),
+    bcc: normalize("bcc"),
+  };
   const people = [...compose.to, ...compose.cc, ...compose.bcc];
   // Whoever of them used the link would opt somebody else out (ADR 0051).
   if (!separately && severalRecipients(people) && usesUnsubscribe(`${body}\n${bodyHtml ?? ""}`))
@@ -162,7 +195,12 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
     .digest("hex");
   const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
   const write = (message: typeof compose) =>
-    outbox.compose({ ...message, bodyRef }, { body, ...(bodyHtml ? { bodyHtml } : {}) }, about);
+    outbox.compose(
+      { ...message, bodyRef },
+      { body, ...(bodyHtml ? { bodyHtml } : {}) },
+      about,
+      replyTo,
+    );
   const each = separately
     ? [...new Map(people.map((person) => [person.address, person])).values()]
     : [];

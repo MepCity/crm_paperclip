@@ -220,7 +220,7 @@ describe("activity automation", () => {
       expect(await deliver(popup.id)).toBe("delivered");
       const { rows } = await withOrg(ctx, (tx) =>
         tx.execute(sql`
-        SELECT m.subject, m.to_list, b.body FROM mail_outbox o
+        SELECT m.subject, m.from_list, m.to_list, b.body FROM mail_outbox o
         JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
         JOIN mail_bodies b ON b.organization_id = m.organization_id AND b.mailbox_id = m.mailbox_id
           AND b.ref = m.body_ref
@@ -230,6 +230,7 @@ describe("activity automation", () => {
       expect(rows).toEqual([
         {
           subject: "Task reminder",
+          from_list: [{ address: "notifications@crm.invalid", name: "CRM" }],
           to_list: [{ address: owner.user.email }],
           body: expect.stringContaining(`/tab/Tasks/${open.id}`),
         },

@@ -396,6 +396,27 @@ Disconnect deletes the grant locally, requests revocation and cancels queued sen
 the existing outbox and single test recipient policy. A lost submission response stays unknown.
 Inbound synchronization and calendar remain outside this stage.
 
+## Implementation, organization sender
+
+Migration 0377 binds each verified organization address to an administrator's
+Google mailbox and the address of its grant. Sending through the alias requires
+a connected grant for that same Google address, a current mailbox owner, and
+the writer's current profile access. The outbox keeps ownership and content under
+the writer. It resolves the delivery credential and sender name before each
+submission, with the same single-recipient guard as personal mail.
+
+### Product-owner addition to the reference behavior
+
+Administrators can choose the default sender and decide whether users may select
+another sender. The personal mailbox and enabled choice are the initial settings.
+An organization default applies only to allowed profiles. An unavailable default
+requires an explicit alternative when choice is enabled. Queued mail keeps its
+selected address and must still comply with the current profile and choice settings.
+Customer automation uses the effective default. Cadence and journey actions use
+their configured active template and skip delivery if it is unavailable. Staff notices keep their own
+mailbox. Sender settings stay in their environment, alongside the address
+definitions and delivery grants.
+
 ## Alternatives not chosen now
 
 - Building only a UI against a fake backend: rejected by the board decision.

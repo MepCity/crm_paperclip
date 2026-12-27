@@ -9,6 +9,7 @@ export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
   separately?: boolean;
   /** The record it is written on; its lock may forbid email. */
   record?: RecordRef;
+  replyToId?: string;
 };
 /** Without a connected account there is no mailbox to name; the server then refuses. */
 export type UnconnectedMailInput = Omit<ComposeMailInput, "mailboxId" | "from">;
@@ -17,6 +18,11 @@ export interface MailComposePort {
     input: ComposeMailInput | UnconnectedMailInput,
   ): Promise<{ id: string; scheduledAt?: string | null }>;
 }
+export type ComposeSenderSelection = {
+  canChoose: boolean;
+  defaultId: string | null;
+  defaultUnavailable: boolean;
+};
 export type ComposeMailbox = { id: string; address: string; name?: string };
 
 // Fixture-only configuration. Never reads a real mailbox or invokes a transport.

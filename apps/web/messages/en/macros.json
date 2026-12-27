@@ -145,6 +145,7 @@
     "field_gone": "The field was deleted",
     "template_gone": "The template was deleted, or it is not open to you",
     "owner_gone": "The person the task is for has left",
+    "default_sender_unavailable": "The default organization sender is unavailable. Ask your administrator to check it.",
     "no_mailbox": "You have no connected mail account",
     "sandbox": "Nothing is sent from a sandbox",
     "refused": "A rule of the module does not allow this value",

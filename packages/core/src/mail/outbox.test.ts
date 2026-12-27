@@ -14,6 +14,7 @@ import {
   type MailSender,
   type MailSendResult,
 } from "./index";
+import { organizationSenderId } from "./sender-name";
 
 const ctx = (orgId = "org-a", userId = "owner"): OrgContext => ({
   orgId,
@@ -108,6 +109,108 @@ describe("mail outbox compose", () => {
     expect(await s.repository.findMessage("org-a", item.messageId)).toMatchObject({
       from: [{ address: "mailbox@example.test" }],
     });
+  });
+
+  it("stores the member's identity and treats a changed display name as the same intent", async () => {
+    const s = await setup();
+    const profile = { name: "Çözüm Ekibi", email: "login@example.test" };
+    s.repository.personalMailIdentity = async () => profile;
+    const mail = s.mail({ from: { address: "forged@example.test", name: "Forged" } });
+    const first = await s.outbox.compose(mail);
+    expect((await s.repository.findMessage("org-a", first.messageId))?.from).toEqual([
+      { address: profile.email, name: profile.name },
+    ]);
+    profile.name = "Destek Ekibi";
+    expect(await s.outbox.compose(mail)).toEqual(first);
+  });
+
+  it("queues an organization sender under a new disconnected mailbox owned by the writer", async () => {
+    const s = await setup();
+    const id = "018d9dc2-5e47-7120-a1bf-43db75f57cf9";
+    s.repository.organizationMailSenders = async (orgId, writer, addressId) =>
+      orgId === "org-a" && writer === "writer" && addressId === id
+        ? [
+            {
+              id,
+              address: "support@example.test",
+              displayName: "Çözüm Ekibi",
+              deliveryMailboxId: "box-org-a-owner",
+              credentialRef: "ref",
+            },
+          ]
+        : [];
+    const mail = s.mail({ mailboxId: organizationSenderId(id) });
+    await expect(s.outbox.compose(mail)).rejects.toBeInstanceOf(NotFoundError);
+    const outbox = createMailOutbox(ctx("org-a", "writer"), s.options);
+    const item = await outbox.compose(mail);
+    const [writer] = await s.repository.mailboxesOf("org-a", "writer");
+    expect(writer).toMatchObject({ status: "disconnected", credentialRef: null });
+    expect(item).toMatchObject({ organizationAddressId: id, mailboxId: writer?.id });
+    expect(await s.repository.findMessage("org-a", item.messageId)).toMatchObject({
+      mailboxId: writer?.id,
+      from: [{ name: "Çözüm Ekibi", address: "support@example.test" }],
+    });
+    await s.runNext();
+    expect(await s.repository.findMessage("org-a", "send-1-sent")).toMatchObject({
+      mailboxId: writer?.id,
+    });
+  });
+
+  it("keeps a queued sender and rejects a policy override after choice is disabled", async () => {
+    const s = await setup();
+    const defaultAddressId = "018d9dc2-5e47-7120-a1bf-43db75f57cf9";
+    let canChoose = true;
+    s.repository.senderPolicy = async () => ({
+      canChoose,
+      defaultAddressId,
+      defaultUnavailable: false,
+    });
+    const item = await s.outbox.compose(s.mail());
+    canChoose = false;
+    await expect(s.runNext()).rejects.toBeInstanceOf(JobExecutionError);
+    expect(s.calls).toEqual([]);
+    expect(await s.repository.findOutboxItem("org-a", item.id)).toMatchObject({
+      mailboxId: "box-org-a-owner",
+      status: "failed",
+      lastError: "sender_choice_disabled",
+    });
+    await expect(s.outbox.compose(s.mail({ idempotencyKey: "forged" }))).rejects.toMatchObject({
+      code: "sender_choice_disabled",
+    });
+  });
+
+  it("uses the default for automatic customer mail but keeps the staff notice personal", async () => {
+    const s = await setup();
+    const defaultAddressId = "018d9dc2-5e47-7120-a1bf-43db75f57cf9";
+    s.repository.senderPolicy = async () => ({
+      canChoose: false,
+      defaultAddressId,
+      defaultUnavailable: false,
+    });
+    s.repository.organizationMailSenders = async () => [
+      {
+        id: defaultAddressId,
+        address: "support@example.test",
+        displayName: "Support",
+        deliveryMailboxId: "box-org-a-other",
+        credentialRef: "ref",
+      },
+    ];
+    const notice = createMailOutbox(ctx(), { ...s.options, internalSender: true });
+    const staff = await notice.compose(s.mail());
+    expect(staff).toMatchObject({ internalSender: true, mailboxId: "box-org-a-owner" });
+    await s.runNext();
+    expect(s.calls).toHaveLength(1);
+    const customer = await s.outbox.compose(
+      s.mail({ idempotencyKey: "customer", mailboxId: undefined }),
+    );
+    expect(customer).toMatchObject({
+      organizationAddressId: defaultAddressId,
+      mailboxId: "box-org-a-owner",
+    });
+    expect((await s.repository.findMessage("org-a", customer.messageId))?.from).toEqual([
+      { address: "support@example.test", name: "Support" },
+    ]);
   });
 
   it("writes the outbox item and one job; duplicate compose does not enqueue twice", async () => {

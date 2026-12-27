@@ -459,6 +459,7 @@
       "pipelines": "İşlem Hatları",
       "global_sets": "Genel Ayarlar",
       "tags": "Etiketler",
+      "organization_mail_senders": "Organizasyon e-posta gönderenleri",
       "email_templates": "E-posta Şablonları",
       "inventory_templates": "Envanter Şablonları",
       "unsubscribe_links": "Abonelikten Çıkma Bağlantıları",

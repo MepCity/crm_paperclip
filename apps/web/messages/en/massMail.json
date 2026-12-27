@@ -84,6 +84,10 @@
     "processing_stopped": "Compliance settings allow no mail",
     "delivery_unknown": "Delivery unknown",
     "member_removed": "The sender is no longer a member",
+    "sender_address_changed": "The personal mailbox is now connected to a different address",
+    "sender_choice_disabled": "Use the sender set by your administrator.",
+    "organization_sender_deleted": "The organization email address was deleted",
+    "organization_sender_forbidden": "Its creator can no longer send from this organization email address",
     "other": "Not sent"
   },
   "screen": {
@@ -126,6 +130,10 @@
     "not_a_member": "Its creator is no longer a member",
     "not_allowed": "Its creator may no longer send mass e-mail",
     "no_mailbox": "The mail account of its creator is not connected",
+    "sender_choice_disabled": "Use the sender set by your administrator.",
+    "organization_sender_deleted": "The organization email address was deleted",
+    "organization_sender_forbidden": "Its creator can no longer send from this organization email address",
+    "mailbox_disconnected": "The delivery mailbox is disconnected",
     "template_gone": "The template is gone or no longer visible to its creator",
     "list_gone": "The list view is gone or no longer visible to its creator",
     "too_many": "The list has more than 5,000 records",

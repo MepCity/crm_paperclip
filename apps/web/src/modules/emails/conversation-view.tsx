@@ -43,6 +43,31 @@ function addressLabel(person: EmailAddress) {
   return person.name ? `${person.name} <${person.address}>` : person.address;
 }
 
+const stateLabels = {
+  scheduled: "modules.emails.stateScheduled",
+  sending: "modules.emails.stateSending",
+  failed: "modules.emails.stateFailed",
+  stopped: "modules.emails.stateStopped",
+  opted_out: "modules.emails.stateOptedOut",
+  unknown: "modules.emails.stateUnknown",
+  mailbox_disconnected: "modules.emails.stateMailboxDisconnected",
+  sender_address_changed: "modules.emails.stateSenderAddressChanged",
+  sender_choice_disabled: "modules.emails.stateSenderChoiceDisabled",
+  organization_sender_deleted: "modules.emails.stateOrganizationSenderDeleted",
+  organization_sender_forbidden: "modules.emails.stateOrganizationSenderForbidden",
+} as const;
+
+const stateHelp = {
+  stopped: "modules.emails.stateStoppedHelp",
+  opted_out: "modules.emails.stateOptedOutHelp",
+  unknown: "modules.emails.stateUnknownHelp",
+  mailbox_disconnected: "modules.emails.stateMailboxDisconnectedHelp",
+  sender_address_changed: "modules.emails.stateSenderAddressChanged",
+  sender_choice_disabled: "modules.emails.stateSenderChoiceDisabled",
+  organization_sender_deleted: "modules.emails.stateOrganizationSenderDeleted",
+  organization_sender_forbidden: "modules.emails.stateOrganizationSenderForbidden",
+} as const;
+
 /** The person it is from, and what else its row has to say. */
 export function ConversationMarks({ conversation }: { conversation: EmailConversation }) {
   const t = useUiTranslations();
@@ -61,23 +86,9 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
       )}
       {state && (
         <span
-          className={`shrink-0 text-xs ${["failed", "stopped", "opted_out", "unknown", "mailbox_disconnected"].includes(state) ? "text-danger" : "text-text-muted"}`}
+          className={`shrink-0 text-xs ${state === "scheduled" || state === "sending" ? "text-text-muted" : "text-danger"}`}
         >
-          {t(
-            state === "scheduled"
-              ? "modules.emails.stateScheduled"
-              : state === "sending"
-                ? "modules.emails.stateSending"
-                : state === "failed"
-                  ? "modules.emails.stateFailed"
-                  : state === "stopped"
-                    ? "modules.emails.stateStopped"
-                    : state === "opted_out"
-                      ? "modules.emails.stateOptedOut"
-                      : state === "mailbox_disconnected"
-                        ? "modules.emails.stateMailboxDisconnected"
-                        : "modules.emails.stateUnknown",
-          )}
+          {t(stateLabels[state])}
         </span>
       )}
       {owner && <span className="truncate text-xs text-text-muted">{owner.name}</span>}
@@ -147,12 +158,16 @@ export function ConversationView({
   conversation,
   titleId,
   onChange,
+  onReply,
+  onForward,
   actions = httpActions,
 }: {
   conversation: EmailConversation;
   titleId?: string;
   onChange?: (id: string, change: ConversationChange) => void;
   actions?: MailActions;
+  onReply?: () => void;
+  onForward?: () => void;
 }) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
@@ -216,6 +231,22 @@ export function ConversationView({
             />
             {t(conversation.starred ? "modules.emails.unstar" : "modules.emails.star")}
           </Button>
+          {onReply &&
+            last &&
+            !state &&
+            (conversation.folder === "inbox" || conversation.folder === "sent") && (
+              <Button {...button} onPress={onReply}>
+                {t("modules.emails.reply")}
+              </Button>
+            )}
+          {onForward &&
+            last &&
+            !state &&
+            (conversation.folder === "inbox" || conversation.folder === "sent") && (
+              <Button {...button} onPress={onForward}>
+                {t("modules.emails.forward")}
+              </Button>
+            )}
           {state ? null : (
             <Button {...button} onPress={() => mark({ unread: !conversation.unread })}>
               {t(conversation.unread ? "modules.emails.markRead" : "modules.emails.markUnread")}
@@ -230,7 +261,11 @@ export function ConversationView({
           state === "failed" ||
           state === "stopped" ||
           state === "mailbox_disconnected" ||
-          state === "opted_out" ? (
+          state === "opted_out" ||
+          state === "sender_address_changed" ||
+          state === "sender_choice_disabled" ||
+          state === "organization_sender_deleted" ||
+          state === "organization_sender_forbidden" ? (
             <Button {...button} onPress={() => setDialog("withdraw")}>
               {t(
                 state === "scheduled"
@@ -255,20 +290,9 @@ export function ConversationView({
       {conversation.shared ? (
         <p className="mb-4 text-sm text-text-muted">{t("modules.emails.sharedNote")}</p>
       ) : null}
-      {(state === "unknown" ||
-        state === "stopped" ||
-        state === "opted_out" ||
-        state === "mailbox_disconnected") && (
+      {state && Object.hasOwn(stateHelp, state) && (
         <p role="note" className="mb-4 text-sm text-danger">
-          {t(
-            state === "stopped"
-              ? "modules.emails.stateStoppedHelp"
-              : state === "opted_out"
-                ? "modules.emails.stateOptedOutHelp"
-                : state === "mailbox_disconnected"
-                  ? "modules.emails.stateMailboxDisconnectedHelp"
-                  : "modules.emails.stateUnknownHelp",
-          )}
+          {t(stateHelp[state as keyof typeof stateHelp])}
         </p>
       )}
       {error ? (

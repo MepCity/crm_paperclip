@@ -538,7 +538,9 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "motivator_teams",
   // Which ready-made views of the lists are locked.
   "locked_ready_views",
+  // Sender bindings and policy use addresses that belong to this environment.
   "organization_email_addresses",
+  "mail_sender_settings",
   // A program is the portal of its partners, and the partners in it are records.
   "partner_programs",
   "partner_settings",

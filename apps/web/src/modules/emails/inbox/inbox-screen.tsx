@@ -19,6 +19,7 @@ import {
   type MailActions,
 } from "../conversation-view";
 import {
+  type EmailConversation,
   type EmailFolder,
   emailFolders,
   type InboxViewModel,
@@ -54,7 +55,11 @@ export function InboxScreen({
   const orgFormat = useFormat();
   const [deniedDismissed, setDeniedDismissed] = useState(false);
   /** The open compose window: a new message or a stored draft. */
-  const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
+  const [compose, setCompose] = useState<{
+    draftId?: string;
+    replyTo?: EmailConversation;
+    forwardOf?: EmailConversation;
+  } | null>(null);
   const [sent, setSent] = useState("");
   const drafts = useDrafts();
 
@@ -124,6 +129,8 @@ export function InboxScreen({
       {compose && (
         <RecordCompose
           draftId={compose.draftId}
+          replyTo={compose.replyTo}
+          forwardOf={compose.forwardOf}
           onClose={() => setCompose(null)}
           onSent={({ scheduledAt }) => {
             setSent(
@@ -268,6 +275,14 @@ export function InboxScreen({
               key={selected.id}
               conversation={selected}
               onChange={onChange}
+              onForward={() => {
+                setSent("");
+                setCompose({ forwardOf: selected });
+              }}
+              onReply={() => {
+                setSent("");
+                setCompose({ replyTo: selected });
+              }}
               actions={actions}
             />
           ) : (

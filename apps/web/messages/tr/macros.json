@@ -145,6 +145,7 @@
     "field_gone": "Alan silinmiş",
     "template_gone": "Şablon silinmiş ya da size açık değil",
     "owner_gone": "Görevin verileceği kişi ayrılmış",
+    "default_sender_unavailable": "Varsayılan organizasyon göndereni kullanılamıyor. Yöneticinizden kontrol etmesini isteyin.",
     "no_mailbox": "Bağlı bir e-posta hesabınız yok",
     "sandbox": "Korumalı Alandan e-posta gönderilmez",
     "refused": "Modülün bir kuralı bu değere izin vermiyor",

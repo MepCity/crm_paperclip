@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SecretBox } from "../../../secrets/secret-box";
 import { type GmailMessage, mapGmailMessage } from "./mapping";
 import { revokeGoogleToken } from "./oauth";
@@ -93,11 +94,24 @@ function classify(res: HttpResponse, nowMs: number): ConnectorError | null {
   return new ConnectorError("permanent");
 }
 
+const sendAsList = z.object({
+  sendAs: z
+    .array(
+      z.object({
+        sendAsEmail: z.string(),
+        isPrimary: z.boolean().optional(),
+        verificationStatus: z.string().optional(),
+      }),
+    )
+    .default([]),
+});
+
 export function createGmailConnector(options: GmailConnectorOptions): MailConnector & {
   /** Seals and stores the refresh token from the OAuth callback. */
   storeRefreshToken(mailbox: ConnectorMailbox, refreshToken: string): Promise<void>;
   /** Gets what `sendRaw` needs from elsewhere, before the message is given to the provider. */
   authorize(mailbox: ConnectorMailbox, signal?: AbortSignal): Promise<void>;
+  listSendAs(mailbox: ConnectorMailbox): Promise<z.infer<typeof sendAsList>["sendAs"]>;
 } {
   const { config, transport, secretBox, credentials } = options;
   const now = options.now ?? Date.now;
@@ -297,6 +311,12 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
         if ((e as { httpStatus?: number }).httpStatus === 404) return null;
         throw e;
       }
+    },
+
+    async listSendAs(m) {
+      const list = sendAsList.safeParse(await call(m, "GET", `${API}/settings/sendAs`));
+      if (!list.success) throw new ConnectorError("permanent");
+      return list.data.sendAs;
     },
 
     async authorize(m, signal) {

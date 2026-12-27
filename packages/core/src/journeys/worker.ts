@@ -1,10 +1,11 @@
 import { schema } from "@crm/db";
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
-import { can, canOnRecord } from "../access/evaluate";
+import { can, canOnRecord, fieldAccess } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { matchesCriteria } from "../approvals/criteria";
 import { callToMake, dueDateAfter } from "../cadences/delays";
-import { ForbiddenError, NotFoundError } from "../errors";
+import { outgoingFields } from "../compliance/limits";
+import { ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
 import {
   type Job,
   JobCatalog,
@@ -14,7 +15,8 @@ import {
   type JobQueue,
   jobKey,
 } from "../jobs";
-import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { automaticSender } from "../mail/sender-policy";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
@@ -22,6 +24,7 @@ import { isOptedOut, isRestricted } from "../records/restrictions";
 import type { WriteOrigin } from "../records/write-observer";
 import {
   getOrganizationTimeZone,
+  isSandbox,
   organizationSystemContext,
   systemOrgContext,
   withOrg,
@@ -53,6 +56,7 @@ export interface JourneysWorkerDeps {
   ) => RecordService;
   mailRepository?: MailRepository;
   outboxOptions?: OutboxOptions;
+  outboxOptionsFor?: () => Promise<OutboxOptions>;
   accessSnapshotProvider: (ctx: OrgContext, userId: string) => Promise<AccessSnapshot>;
   canAccess?: (
     userId: string,
@@ -327,7 +331,12 @@ export async function executeActionEffect(
     } else {
       const snapshot = await deps.accessSnapshotProvider(ctx, ownerId);
       if (action.kind === "email") {
-        if (!canOnRecord(snapshot, instance.recordModule, "view", ownerId)) {
+        if (
+          !canOnRecord(snapshot, instance.recordModule, "view", ownerId) ||
+          fieldAccess(snapshot, instance.recordModule, "Email") === "hidden" ||
+          (snapshot.profileKind !== "administrator" &&
+            !snapshot.permissions.email?.send.some((module) => module === instance.recordModule))
+        ) {
           hasRight = false;
         }
       } else if (action.kind === "task") {
@@ -385,40 +394,45 @@ export async function executeActionEffect(
 
   try {
     if (action.kind === "email") {
-      const email = record.fields.Email as string | undefined;
-      if (!email) {
+      const writer: OrgContext = {
+        ...ctx,
+        userId: ownerId,
+        role: membership?.role === "admin" ? "admin" : "member",
+        accessVersion: undefined,
+      };
+      const email = (await outgoingFields(writer, instance.recordModule, record, "external"))
+        ?.Email;
+      if (await isSandbox(ctx.orgId))
+        return { outcome: "skipped", outcomeReason: "no_mail_account" };
+      if (typeof email !== "string" || !email) {
         return { outcome: "skipped", outcomeReason: "missing_email" };
       }
-      if (!deps?.outboxOptions) return { outcome: "skipped", outcomeReason: "no_mail_account" };
-      {
-        const outbox = createMailOutbox({ ...ctx, userId: ownerId }, deps.outboxOptions);
-        const mailRepo = deps.mailRepository ?? deps.outboxOptions.repository;
-        const userMailbox = await connectedMailbox(mailRepo, ctx.orgId, ownerId);
-        if (!userMailbox) {
-          return { outcome: "skipped", outcomeReason: "no_mail_account" };
-        }
-        const [ownerUser] = await tx
+      const options = deps?.outboxOptions ?? (await deps?.outboxOptionsFor?.());
+      if (!options) return { outcome: "skipped", outcomeReason: "no_mail_account" };
+      const outbox = createMailOutbox(writer, options);
+      const mailRepo = deps?.mailRepository ?? options.repository;
+      const sender = await automaticSender(mailRepo, ctx.orgId, ownerId, async () => {
+        const [user] = await tx
           .select({ email: schema.users.email })
           .from(schema.users)
           .where(eq(schema.users.id, ownerId));
-
-        const login = ownerUser?.email?.trim();
-        const senderAddress = userMailbox.address ?? (login?.includes("@") ? login : undefined);
-
-        if (!senderAddress) {
-          return { outcome: "skipped", outcomeReason: "missing_mailbox_address" };
-        }
-
-        await outbox.compose({
+        return user?.email;
+      });
+      if (sender.reason) return { outcome: "skipped", outcomeReason: sender.reason };
+      const { reason: _, ...selected } = sender;
+      const queued = await outbox.composeAutomation(
+        {
+          ...selected,
           idempotencyKey,
-          mailboxId: userMailbox.id,
-          from: { address: senderAddress },
           to: [{ address: email }],
           subject: (action as JourneyEmailAction).id || "Journey Notification",
           summary: "Automated journey sequence message",
           attachments: [],
-        });
-      }
+        },
+        { module: instance.recordModule, id: record.id },
+        action.templateId,
+      );
+      if (!queued) return { outcome: "skipped", outcomeReason: "template_unavailable" };
     } else if (action.kind === "task") {
       const recordService = journeyRecords(ctx, instance, deps);
       const taskAction = action as JourneyTaskAction;
@@ -487,6 +501,13 @@ export async function executeActionEffect(
       });
     }
   } catch (err) {
+    if (
+      isAppError(err) &&
+      (err.code === "default_sender_unavailable" || err.code === "record_locked")
+    )
+      return { outcome: "skipped", outcomeReason: err.code };
+    if (err instanceof ValidationError && err.fieldErrors.recipients)
+      return { outcome: "skipped", outcomeReason: "recipient_not_allowed" };
     if (err instanceof ForbiddenError || (err as { name?: string }).name === "ForbiddenError") {
       return { outcome: "skipped", outcomeReason: "actor_lost_access" };
     }

@@ -7,11 +7,11 @@ import { ConnectorError, type ConnectorMailbox } from "./port";
 
 export interface GmailMailSenderOptions {
   connector: ReturnType<typeof createGmailConnector>;
-  /** Trusted tenant-scoped lookup; address must come from the authenticated mailbox. */
+  /** Trusted tenant-scoped lookup of the personal address or authorized organization sender. */
   resolveMailbox(
     organizationId: string,
     mailboxId: string,
-  ): Promise<ConnectorMailbox & { address: string }>;
+  ): Promise<ConnectorMailbox & { address: string; from?: MailParticipant }>;
   /** Trusted content loader; resolves bodyRef and attachment blobRefs within this tenant. */
   loadContent(request: MailSendRequest): Promise<{
     text?: string;
@@ -57,7 +57,10 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
       let content: Awaited<ReturnType<GmailMailSenderOptions["loadContent"]>>;
       try {
         mailbox = await options.resolveMailbox(request.organizationId, request.mailboxId);
-        if (mailbox.organizationId !== request.organizationId || mailbox.id !== request.mailboxId) {
+        if (
+          mailbox.organizationId !== request.organizationId ||
+          (!request.organizationAddressId && mailbox.id !== request.mailboxId)
+        ) {
           return rejected("mailbox_unavailable");
         }
       } catch (error) {
@@ -73,7 +76,7 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
         const linked = withUnsubscribeLinks(request.organizationId, recipients, content);
         content = linked.content;
         raw = composeMime({
-          from: { address: mailbox.address, name: request.message.from[0]?.name },
+          from: mailbox.from ?? { address: mailbox.address, name: request.message.from[0]?.name },
           to: request.message.to,
           cc: request.message.cc,
           bcc: request.message.bcc,
@@ -82,6 +85,9 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
           html: content.html,
           attachments: content.attachments,
           unsubscribeUrl: linked.url,
+          messageId: request.headers?.messageIdHeader ?? undefined,
+          inReplyTo: request.headers?.inReplyTo ?? undefined,
+          references: request.headers?.references,
         });
         raw = submissionMime(raw, request.message.bcc, mailbox.address);
       } catch {

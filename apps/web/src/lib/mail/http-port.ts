@@ -46,6 +46,7 @@ function conversation(v: unknown): v is EmailConversation {
     (v.shared === undefined || typeof v.shared === "boolean") &&
     (v.owner === undefined ||
       (record(v.owner) && string(v.owner.name) && typeof v.owner.former === "boolean")) &&
+    (v.replySenderId === undefined || string(v.replySenderId)) &&
     (v.state === undefined || emailSendStates.some((state) => state === v.state)) &&
     Array.isArray(v.messages) &&
     v.messages.length > 0 &&
@@ -82,7 +83,7 @@ function readResponse(body: unknown, folder?: EmailFolder): MailConversationsRes
     !Array.isArray(body.data) ||
     !body.data.every(conversation) ||
     (folder !== undefined && body.data.some((row) => row.folder !== folder)) ||
-    (!body.connected && body.data.length > 0) ||
+    (!folder && !body.connected && body.data.length > 0) ||
     (body.next !== undefined && !string(body.next)) ||
     (body.total !== undefined && !Number.isInteger(body.total))
   )

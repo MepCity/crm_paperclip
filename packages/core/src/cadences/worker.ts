@@ -1,8 +1,9 @@
 import { schema } from "@crm/db";
 import { and, eq, lte, sql } from "drizzle-orm";
-import { can, canOnRecord } from "../access/evaluate";
+import { can, canOnRecord, fieldAccess } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
-import { ForbiddenError, isAppError, NotFoundError } from "../errors";
+import { outgoingFields } from "../compliance/limits";
+import { ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
 import {
   type Job,
   JobCatalog,
@@ -13,7 +14,8 @@ import {
   jobKey,
 } from "../jobs";
 import type { OutboxOptions } from "../mail/outbox";
-import { connectedMailbox, createMailOutbox } from "../mail/outbox";
+import { createMailOutbox } from "../mail/outbox";
+import { automaticSender } from "../mail/sender-policy";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
@@ -360,6 +362,14 @@ export async function executeCadenceStep(
             )
           )
             hasRight = false;
+          if (
+            fieldAccess(snapshot, enrollment.recordModule, "Email") === "hidden" ||
+            (snapshot.profileKind !== "administrator" &&
+              !snapshot.permissions.email?.send.some(
+                (module) => module === enrollment.recordModule,
+              ))
+          )
+            hasRight = false;
         } else if (currentStep.kind === "task") {
           if (!can(snapshot, "Tasks", "create")) hasRight = false;
         } else if (currentStep.kind === "call") {
@@ -387,49 +397,56 @@ export async function executeCadenceStep(
       const idempotencyKey = `cadence-${enrollment.id}-${currentStep.id}-${enrollment.generation}`;
       try {
         if (currentStep.kind === "email") {
-          const email = record ? (record.fields.Email as string | undefined) : undefined;
-          if (!email) {
+          const writer: OrgContext = {
+            ...ctx,
+            userId: enrollment.enrolledBy,
+            role: membership?.role === "admin" ? "admin" : "member",
+            accessVersion: undefined,
+          };
+          const email = record
+            ? (await outgoingFields(writer, enrollment.recordModule, record, "external"))?.Email
+            : undefined;
+          if (typeof email !== "string" || !email) {
             outcome = "skipped";
             outcomeReason = "missing_email";
           } else if (!params.deps?.outboxOptions) {
             outcome = "skipped";
             outcomeReason = "no_mail_account";
           } else {
-            const outbox = createMailOutbox(
-              { ...ctx, userId: enrollment.enrolledBy },
-              params.deps.outboxOptions,
-            );
-            // Locate user's connected mailbox
+            const outbox = createMailOutbox(writer, params.deps.outboxOptions);
             const mailRepo = params.deps.mailRepository ?? params.deps.outboxOptions.repository;
-            const userMailbox = await connectedMailbox(mailRepo, ctx.orgId, enrollment.enrolledBy);
-            if (!userMailbox) {
+            const sender = await automaticSender(
+              mailRepo,
+              ctx.orgId,
+              enrollment.enrolledBy,
+              async () => {
+                const [user] = await tx
+                  .select({ email: schema.users.email })
+                  .from(schema.users)
+                  .where(eq(schema.users.id, enrollment.enrolledBy));
+                return user?.email;
+              },
+            );
+            if (sender.reason) {
               outcome = "skipped";
-              outcomeReason = "no_mail_account";
+              outcomeReason = sender.reason;
             } else {
-              const [enrollingUser] = await tx
-                .select({ email: schema.users.email })
-                .from(schema.users)
-                .where(eq(schema.users.id, enrollment.enrolledBy));
-
-              const login = enrollingUser?.email?.trim();
-              const senderAddress =
-                userMailbox.address ?? (login?.includes("@") ? login : undefined);
-
-              if (!senderAddress) {
-                outcome = "skipped";
-                outcomeReason = "missing_mailbox_address";
-              } else {
-                await outbox.compose({
+              const { reason: _, ...selected } = sender;
+              const queued = await outbox.composeAutomation(
+                {
+                  ...selected,
                   idempotencyKey,
-                  mailboxId: userMailbox.id,
-                  from: {
-                    address: senderAddress,
-                  },
                   to: [{ address: email }],
                   subject: (currentStep as CadenceEmailStep).name ?? "Cadence Outreach",
                   summary: "Automated sequence message",
                   attachments: [],
-                });
+                },
+                { module: enrollment.recordModule, id: enrollment.recordId },
+                currentStep.templateId,
+              );
+              if (!queued) {
+                outcome = "skipped";
+                outcomeReason = "template_unavailable";
               }
             }
           }
@@ -483,7 +500,19 @@ export async function executeCadenceStep(
           }
         }
       } catch (err) {
-        if (err instanceof ForbiddenError || (err as { name?: string }).name === "ForbiddenError") {
+        if (
+          isAppError(err) &&
+          (err.code === "default_sender_unavailable" || err.code === "record_locked")
+        ) {
+          outcome = "skipped";
+          outcomeReason = err.code;
+        } else if (err instanceof ValidationError && err.fieldErrors.recipients) {
+          outcome = "skipped";
+          outcomeReason = "recipient_not_allowed";
+        } else if (
+          err instanceof ForbiddenError ||
+          (err as { name?: string }).name === "ForbiddenError"
+        ) {
           outcome = "skipped";
           outcomeReason = "actor_lost_access";
         } else if (isRestricted(err)) {

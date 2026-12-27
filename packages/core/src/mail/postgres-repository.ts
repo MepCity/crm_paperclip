@@ -3,6 +3,7 @@ import { ConflictError, NotFoundError, parseInput, ValidationError } from "../er
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { emailImageIds } from "./email-html";
+import { failOrganizationMailboxSends } from "./organization-delivery";
 import { placeToken, readPlace } from "./paging";
 import { normalizeMailAddress } from "./service";
 import {
@@ -97,6 +98,9 @@ const messageOf = (row: Row): MailMessage => ({
   mailboxId: String(row.mailbox_id),
   threadId: orNull(row.thread_id),
   providerMessageKey: String(row.provider_message_key),
+  ...(row.organization_address_id
+    ? { organizationAddressId: String(row.organization_address_id) }
+    : {}),
   messageIdHeader: orNull(row.message_id_header),
   inReplyTo: orNull(row.in_reply_to),
   references: row.reference_ids as string[],
@@ -140,6 +144,10 @@ const outboxOf = (row: Row): OutboxItem => ({
   nextAttemptAt: iso(row.next_attempt_at),
   lastError: orNull(row.last_error),
   scheduledAt: iso(row.scheduled_at),
+  ...(row.internal_sender === true ? { internalSender: true } : {}),
+  ...(row.organization_address_id
+    ? { organizationAddressId: String(row.organization_address_id) }
+    : {}),
 });
 
 const waits = sql`(o.status IN ('queued', 'sending', 'failed')
@@ -182,6 +190,66 @@ export function createPostgresMailRepository(): MailRepository {
       });
     },
 
+    async personalMailIdentity(organizationId, userId) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`
+        SELECT u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.organization_id = ${organizationId} AND m.user_id::text = ${userId}`,
+      );
+      return row ? { email: String(row.email).trim(), name: String(row.name) } : null;
+    },
+    async senderPolicy(organizationId, userId) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`
+        SELECT s.can_choose, a.id AS default_address_id,
+          a.id IS NOT NULL AND NOT public.organization_mail_sender_usable(a.id) AS default_unavailable
+        FROM mail_sender_settings s
+        LEFT JOIN member_access ma ON ma.organization_id = s.organization_id
+          AND ma.user_id::text = ${userId}
+        LEFT JOIN organization_email_addresses a ON
+          (a.organization_id, a.id) = (s.organization_id, s.default_address_id)
+          AND (a.profile_ids IS NULL OR a.profile_ids ? (ma.profile_id::text))
+        WHERE s.organization_id = ${organizationId}`,
+      );
+      return (
+        row && {
+          canChoose: row.can_choose === true,
+          defaultAddressId: orNull(row.default_address_id),
+          defaultUnavailable: row.default_unavailable === true,
+        }
+      );
+    },
+    async organizationMailSenders(organizationId, userId, addressId, lock) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`
+        SELECT a.id, a.address_normalized, a.display_name, b.id AS delivery_id,
+          b.credential_ref
+        FROM organization_email_addresses a
+        JOIN mail_mailboxes b ON (b.organization_id, b.id) = (a.organization_id, a.delivery_mailbox_id)
+        JOIN memberships writer ON writer.organization_id = a.organization_id
+          AND writer.user_id::text = ${userId}
+        LEFT JOIN member_access ma ON (ma.organization_id, ma.user_id) = (writer.organization_id, writer.user_id)
+        WHERE a.organization_id = ${organizationId}
+          AND public.organization_mail_sender_usable(a.id)
+          AND a.status = 'verified' AND b.provider = 'google' AND b.status = 'connected'
+          AND b.credential_ref IS NOT NULL
+          AND lower(btrim(b.address)) = a.verified_mailbox_address
+          AND (a.profile_ids IS NULL OR a.profile_ids ? (ma.profile_id::text))
+          ${addressId === undefined ? sql`` : sql`AND a.id::text = ${addressId}`}
+        ORDER BY a.display_name, a.address_normalized
+        ${lock ? sql`FOR SHARE OF a, b` : sql``}`,
+      );
+      return rows.map((row) => ({
+        id: String(row.id),
+        address: String(row.address_normalized),
+        displayName: String(row.display_name),
+        deliveryMailboxId: String(row.delivery_id),
+        credentialRef: String(row.credential_ref),
+      }));
+    },
     async createMailbox(input) {
       const row = parseInput(mailboxAccountSchema, input);
       const [stored] = await written(
@@ -198,14 +266,17 @@ export function createPostgresMailRepository(): MailRepository {
     },
     async connectMailbox(organizationId, mailboxId, address, credentialRef) {
       const checked = parseInput(mailboxAddressSchema, address);
-      const rows = await written(
-        organizationId,
-        sql`UPDATE mail_mailboxes SET address = ${checked}, credential_ref = ${credentialRef},
-          status = 'connected', last_error = NULL
-          WHERE organization_id = ${organizationId} AND id = ${mailboxId} RETURNING id`,
-        "A mailbox connection already exists.",
-      );
-      if (!rows.length) throw new NotFoundError();
+      await db(organizationId, async (tx) => {
+        const rows = await written(
+          organizationId,
+          sql`UPDATE mail_mailboxes SET address = ${checked},
+            credential_ref = ${credentialRef}, status = 'connected', last_error = NULL
+            WHERE organization_id = ${organizationId} AND id = ${mailboxId} RETURNING id`,
+          "A mailbox connection already exists.",
+        );
+        if (!rows.length) throw new NotFoundError();
+        await failOrganizationMailboxSends(tx, organizationId, mailboxId, checked);
+      });
     },
     async disconnectMailbox(organizationId, mailboxId) {
       await db(organizationId, async (tx) => {
@@ -216,7 +287,8 @@ export function createPostgresMailRepository(): MailRepository {
         if (!result.rows.length) throw new NotFoundError();
         await tx.execute(sql`DELETE FROM mail_credentials WHERE ${inBox}`);
         await tx.execute(sql`UPDATE mail_outbox SET status = 'cancelled', last_error = ${MAILBOX_DISCONNECTED}
-          WHERE ${inBox} AND status = 'queued'`);
+          WHERE ${inBox} AND status = 'queued' AND organization_address_id IS NULL`);
+        await failOrganizationMailboxSends(tx, organizationId, mailboxId);
       });
     },
     async findMailbox(organizationId, mailboxId) {
@@ -322,12 +394,12 @@ export function createPostgresMailRepository(): MailRepository {
         sql`INSERT INTO mail_messages (organization_id, id, mailbox_id, thread_id,
             provider_message_key, message_id_header, in_reply_to, reference_ids, subject, from_list,
             to_list, cc_list, bcc_list, from_addresses, sent_at, received_at, folder, summary,
-            body_ref)
+            body_ref, organization_address_id)
           SELECT ${row.organizationId}, ${row.id}, b.id, ${row.threadId}, ${row.providerMessageKey},
             ${row.messageIdHeader}, ${row.inReplyTo}, ${json(row.references)}, ${row.subject},
             ${json(row.from)}, ${json(row.to)}, ${json(row.cc)}, ${json(row.bcc)},
             ${textArray(addresses)}, ${row.sentAt}::timestamptz, ${row.receivedAt}::timestamptz,
-            ${row.folder}, ${row.summary}, ${row.bodyRef}
+            ${row.folder}, ${row.summary}, ${row.bodyRef}, ${row.organizationAddressId ?? null}::uuid
           FROM mail_mailboxes b
           WHERE b.organization_id = ${row.organizationId} AND b.id = ${row.mailboxId}
             AND (${row.threadId}::text IS NULL OR EXISTS (SELECT FROM mail_threads t
@@ -353,6 +425,17 @@ export function createPostgresMailRepository(): MailRepository {
           WHERE organization_id = ${organizationId} AND id = ${messageId}`,
       );
       return row && messageOf(row);
+    },
+    async replyOrganizationSender(organizationId, mailboxId, threadId) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`
+        SELECT organization_address_id FROM mail_messages
+        WHERE organization_id = ${organizationId} AND mailbox_id = ${mailboxId}
+          AND thread_id = ${threadId} AND folder = 'sent'
+        ORDER BY at DESC, id COLLATE "C" DESC LIMIT 1`,
+      );
+      return row ? orNull(row.organization_address_id) : null;
     },
     async conversations(organizationId, { viewerId, scope, readable, limit, after }) {
       const own = sql`(SELECT id FROM mail_mailboxes
@@ -403,8 +486,16 @@ export function createPostgresMailRepository(): MailRepository {
             ORDER BY latest DESC, conversation COLLATE "C", mailbox_id COLLATE "C"
             LIMIT ${limit + 1}
           )
-          SELECT m.*, p.total, ${moment(sql`p.latest`)} AS latest
+          SELECT m.*, p.total, ${moment(sql`p.latest`)} AS latest,
+            reply.organization_address_id AS reply_organization_address_id
           FROM page p
+          LEFT JOIN LATERAL (
+            SELECT sent.organization_address_id FROM mail_messages sent
+            WHERE sent.organization_id = ${organizationId} AND sent.mailbox_id = p.mailbox_id
+              AND sent.conversation = p.conversation AND sent.folder = 'sent'
+              AND p.mailbox_id IN ${own}
+            ORDER BY sent.at DESC, sent.id COLLATE "C" DESC LIMIT 1
+          ) reply ON true
           JOIN included i ON i.mailbox_id = p.mailbox_id AND i.conversation = p.conversation
           JOIN mail_messages m ON m.organization_id = ${organizationId} AND m.id = i.id
           ORDER BY p.latest DESC, p.conversation COLLATE "C", p.mailbox_id COLLATE "C",
@@ -420,6 +511,9 @@ export function createPostgresMailRepository(): MailRepository {
         const key = JSON.stringify(place.slice(1));
         const group = groups.get(key) ?? {
           mailboxId: place[2],
+          ...(row.reply_organization_address_id
+            ? { replyOrganizationAddressId: String(row.reply_organization_address_id) }
+            : {}),
           messages: [],
           place: placeToken(place),
         };
@@ -658,15 +752,18 @@ export function createPostgresMailRepository(): MailRepository {
       const [stored] = await written(
         row.organizationId,
         sql`INSERT INTO mail_outbox AS o (organization_id, id, mailbox_id, message_id, status,
-            attempts, next_attempt_at, last_error, scheduled_at)
+            attempts, next_attempt_at, last_error, scheduled_at, organization_address_id, internal_sender)
           SELECT m.organization_id, ${row.id}, m.mailbox_id, m.id, ${row.status}, ${row.attempts}::int,
-            ${row.nextAttemptAt}::timestamptz, ${row.lastError}, ${row.scheduledAt}::timestamptz
+            ${row.nextAttemptAt}::timestamptz, ${row.lastError}, ${row.scheduledAt}::timestamptz,
+            ${row.organizationAddressId ?? null}::uuid, ${row.internalSender ?? false}
           FROM mail_messages m WHERE m.organization_id = ${row.organizationId}
             AND m.id = ${row.messageId} AND m.mailbox_id = ${row.mailboxId}
           ON CONFLICT (organization_id, id) DO UPDATE SET status = excluded.status,
             attempts = excluded.attempts, next_attempt_at = excluded.next_attempt_at,
             last_error = excluded.last_error, scheduled_at = excluded.scheduled_at
             WHERE o.message_id = excluded.message_id
+            AND o.organization_address_id IS NOT DISTINCT FROM excluded.organization_address_id
+            AND o.internal_sender = excluded.internal_sender
           RETURNING *`,
         "",
       );

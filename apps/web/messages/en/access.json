@@ -459,6 +459,7 @@
       "pipelines": "Pipelines",
       "global_sets": "Global Sets",
       "tags": "Tags",
+      "organization_mail_senders": "Organization mail senders",
       "email_templates": "Email Templates",
       "inventory_templates": "Inventory Templates",
       "unsubscribe_links": "Unsubscribe Links",

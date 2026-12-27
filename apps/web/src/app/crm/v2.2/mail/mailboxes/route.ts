@@ -1,6 +1,6 @@
 import { getSession, listMembers } from "@crm/core";
 import { apiRoute } from "@/lib/api/server";
-import { listConnectedMailboxes } from "@/server/mail/mailboxes";
+import { composeSenders } from "@/server/mail/mailboxes";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +23,19 @@ export const GET = apiRoute(
       }
     }
 
-    const data = await listConnectedMailboxes(ctx, { email, name });
-    return { data };
+    const { data, policy, defaultId } = await composeSenders(ctx, { email, name });
+    return {
+      data,
+      ...(!policy.canChoose || policy.defaultAddressId || (data.length > 0 && defaultId === null)
+        ? {
+            selection: {
+              canChoose: policy.canChoose,
+              defaultUnavailable: policy.defaultUnavailable,
+              defaultId,
+            },
+          }
+        : {}),
+    };
   },
   { permission: { memberOnly: "Mailbox ownership rules apply in the mail service (ADR 0009)." } },
 );
