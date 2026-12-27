@@ -178,3 +178,12 @@ test("Motivator leads to its settings while it is off, for who may switch it on"
   inside(administrator({ admin: {} } as never));
   expect(screen.queryByRole("link", { name: "Motivator" })).toBeNull();
 });
+
+test("calendar page keeps the product logo on top of the narrow left menu", () => {
+  page.path = "/crm/acme/calendar";
+  mount();
+  const rail = screen.getByRole("complementary", { name: "Navigation rail" });
+  expect(rail.className).toContain("w-20");
+  const logo = within(rail).getByRole("link", { name: "Arslanlı CRM" });
+  expect(logo.getAttribute("href")).toBe("/crm/acme");
+});

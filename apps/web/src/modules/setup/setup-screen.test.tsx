@@ -152,4 +152,33 @@ describe("SetupScreen", () => {
       expect(screen.getByText(name).title).toBe("Your profile does not allow opening this page.");
     }
   });
+
+  it("focuses the search field on open and uses borderless centred cards with title-aligned links", () => {
+    const { container } = render(<SetupScreen orgSlug="demo" />);
+
+    const searchInput = screen.getByRole("searchbox", { name: "Search Setup" });
+    expect(document.activeElement).toBe(searchInput);
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain("mx-auto");
+    expect(root.className).toContain("max-w-(--size-setup-content-max-width)");
+
+    const general = screen.getByRole("region", { name: "General" });
+    expect(general.className).toContain("bg-surface");
+    expect(general.className).not.toContain("border ");
+    expect(general.className).not.toContain("border-border");
+
+    const headingIcon = general.querySelector("h2 svg");
+    expect(headingIcon?.getAttribute("class")).toContain("text-text");
+    expect(headingIcon?.getAttribute("class")).not.toContain("text-text-muted");
+
+    const list = general.querySelector("ul");
+    expect(list?.className).toContain(
+      "pl-[calc(var(--size-setup-card-icon)+var(--size-setup-card-icon-gap))]",
+    );
+    expect(list?.className).toContain("text-[length:var(--size-setup-link-font)]");
+
+    const firstRow = list?.querySelector("li");
+    expect(firstRow?.className).toContain("min-h-(--size-setup-link-pitch)");
+  });
 });

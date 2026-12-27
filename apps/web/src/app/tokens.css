@@ -980,3 +980,18 @@
   --color-sticky-gray: #eceef2;
   --color-sticky-white: #ffffff;
 }
+
+/* Settings home, calendar frame and dashboard/home cards (1485x812 target measurements). */
+:root {
+  --size-setup-content-max-width: 1287px;
+  --size-setup-card-icon: 20px;
+  --size-setup-card-icon-gap: 10px;
+  --size-setup-link-font: 14px;
+  --size-setup-link-pitch: 31px;
+  --size-calendar-heading-row-height: 40px;
+  --size-calendar-day-header-height: 45px;
+  --size-calendar-sidebar-width: 256px;
+  --size-calendar-sidebar-max-width: 356px;
+  --size-card-title-font: 14px;
+  --duration-card-controls: 150ms;
+}

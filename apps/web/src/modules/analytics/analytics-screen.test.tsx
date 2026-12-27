@@ -958,6 +958,40 @@ describe("dashboards", () => {
     backend().analytics.view = false;
     expect(await actions.runDashboard("org", row.id)).toEqual(refused);
   });
+
+  it("styles dashboard card titles, left-aligned KPI with inline change, tray empty state and hover controls", async () => {
+    await open("org-overview", "tr");
+    const card = screen.getByRole("region", { name: "MÜŞTERİ ADAYLARI BU AY" });
+    expect(card.className).toContain("group/card");
+
+    const heading = within(card).getByRole("heading", { level: 2 });
+    expect(heading.className).toContain("text-[length:var(--size-card-title-font)]");
+    expect(heading.className).toContain("font-semibold");
+    expect(heading.className).toContain("text-text");
+    expect(heading.className).not.toContain("tracking-wider");
+    expect(heading.className).not.toContain("text-text-muted");
+
+    const refresh = within(card).getByRole("button", { name: "Bileşeni Yenile" });
+    expect(refresh.className).toContain("opacity-0");
+    expect(refresh.className).toContain("group-hover/card:opacity-100");
+    expect(refresh.className).toContain("group-focus-within/card:opacity-100");
+
+    const actions = within(card).getByRole("button", {
+      name: "Bileşen işlemleri: MÜŞTERİ ADAYLARI BU AY",
+    });
+    expect(actions.className).toContain("opacity-0");
+    expect(actions.className).toContain("group-hover/card:opacity-100");
+    expect(actions.className).toContain("group-focus-within/card:opacity-100");
+
+    // In edit mode, the resize corner also reveals only on hover/focus.
+    const editor = (await open("org-overview")) as User;
+    await editor.click(screen.getByRole("button", { name: "Create Dashboard" }));
+    await addChart(editor, "Editable");
+    const resize = await screen.findByRole("button", { name: "Resize Editable" });
+    expect(resize.className).toContain("opacity-0");
+    expect(resize.className).toContain("group-hover/card:opacity-100");
+    expect(resize.className).toContain("group-focus-within/card:opacity-100");
+  });
 });
 
 async function currentView(id: string) {

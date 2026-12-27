@@ -6,7 +6,15 @@ import { APPOINTMENTS } from "@crm/core/records/booking";
 import { foldCase } from "@crm/core/text";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ownMeetingsForFile,
   rememberCalendarViewAction,
@@ -43,6 +51,7 @@ import { useModulePermission, usePermissions } from "@/lib/access";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { usePreference } from "@/lib/preferences";
 import {
   type AppointmentAction,
   AppointmentDialog,
@@ -89,6 +98,74 @@ import "./calendar.css";
 
 /** The reference shows at most this many overdue activities and "50+" beyond. */
 const OVERDUE_SHOWN = 50;
+const SIDEBAR_DEFAULT_WIDTH = 256;
+const SIDEBAR_MAX_WIDTH = SIDEBAR_DEFAULT_WIDTH + 100;
+const SIDEBAR_KEY_STEP = 20;
+const clampSidebarWidth = (value: number) =>
+  Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_DEFAULT_WIDTH, Math.round(value)));
+
+function CalendarSidebarResizeHandle({
+  width,
+  onDraft,
+  onResize,
+}: {
+  width: number;
+  onDraft: (width: number | null) => void;
+  onResize: (width: number) => void;
+}) {
+  const t = useUiTranslations();
+  const drag = useRef<{ x: number; width: number; next: number | null } | null>(null);
+  const stop = (keep: boolean) => {
+    const next = drag.current?.next ?? null;
+    drag.current = null;
+    onDraft(null);
+    if (keep && next !== null) onResize(next);
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a rule cannot take focus or be dragged.
+    <div
+      role="separator"
+      tabIndex={0}
+      data-part="resize"
+      aria-orientation="vertical"
+      aria-label={t("modules.calendar.resizePanel")}
+      aria-valuemin={SIDEBAR_DEFAULT_WIDTH}
+      aria-valuemax={SIDEBAR_MAX_WIDTH}
+      aria-valuenow={width}
+      title={t("modules.calendar.resizePanelHelp")}
+      className="calendar-sidebar-resize"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        drag.current = { x: event.clientX, width, next: null };
+      }}
+      onPointerMove={(event) => {
+        if (!drag.current) return;
+        const moved = event.clientX - drag.current.x;
+        if (moved === 0 && drag.current.next === null) return;
+        drag.current.next = clampSidebarWidth(drag.current.width + moved);
+        onDraft(drag.current.next);
+      }}
+      onPointerUp={() => stop(true)}
+      onPointerCancel={() => stop(false)}
+      onDoubleClick={() => onResize(SIDEBAR_DEFAULT_WIDTH)}
+      onKeyDown={(event) => {
+        if (event.key === "Delete" || event.key === "Backspace" || event.key === "Home")
+          onResize(SIDEBAR_DEFAULT_WIDTH);
+        else if (event.key === "End") onResize(SIDEBAR_MAX_WIDTH);
+        else if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+          onResize(
+            clampSidebarWidth(
+              width + (event.key === "ArrowRight" ? SIDEBAR_KEY_STEP : -SIDEBAR_KEY_STEP),
+            ),
+          );
+        else return;
+        event.preventDefault();
+      }}
+    />
+  );
+}
 const KIND_ICON = {
   meeting: Icons.calendar,
   call: Icons.phone,
@@ -140,6 +217,19 @@ export function CalendarScreen({
   } | null>(null);
   const [preferences, setPreferences] = useState(initialPreferences);
   const weekStartsOn = preferences.weekStartsOn;
+  const [storedSidebarWidth, setStoredSidebarWidth] = usePreference(
+    "calendar.sidebar.width",
+    SIDEBAR_DEFAULT_WIDTH,
+  );
+  const [draftSidebarWidth, setDraftSidebarWidth] = useState<number | null>(null);
+  const sidebarWidth = clampSidebarWidth(draftSidebarWidth ?? storedSidebarWidth);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const hidePanelRef = useRef<HTMLButtonElement>(null);
+  const showPanelRef = useRef<HTMLButtonElement>(null);
+  const togglePanel = (open: boolean) => {
+    setPanelOpen(open);
+    requestAnimationFrame(() => (open ? hidePanelRef : showPanelRef).current?.focus());
+  };
   const [miniDate, setMiniDate] = useState(date);
   const [search, setSearch] = useState("");
   const [nowWall, setNowWall] = useState(() => wallTime(Date.now(), timeZone));
@@ -514,47 +604,87 @@ export function CalendarScreen({
 
   return (
     <div className="calendar-screen">
-      <aside aria-label={t("modules.calendar.calendars")} className="calendar-sidebar">
-        <h2 className="px-4 py-3 text-lg font-semibold">{t("modules.calendar.calendar")}</h2>
-        <div className="mx-3 mb-2">
-          <TextField
-            label={t("modules.calendar.searchCalendars")}
-            hideLabel
-            placeholder={t("modules.calendar.searchPlaceholder")}
-            value={search}
-            onChange={setSearch}
-          />
-        </div>
-        {[
-          { key: "mine", label: t("modules.calendar.myCalendar") },
-          { key: "all", label: t("modules.calendar.allUsers") },
-        ]
-          .filter((item) => foldCase(item.label).includes(foldCase(search)))
-          .map((item) => (
+      {panelOpen && (
+        <aside
+          id="calendar-sidebar"
+          aria-label={t("modules.calendar.calendars")}
+          className="calendar-sidebar"
+          style={{ "--calendar-sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+        >
+          <div className="calendar-sidebar-header">
+            <h2 className="text-lg font-semibold">{t("modules.calendar.calendar")}</h2>
             <Button
-              key={item.key}
-              variant="ghost"
-              className="mx-3 justify-start text-inherit"
-              aria-pressed={calendarName === item.label}
-              onPress={() => update({ mine: item.key === "mine" })}
+              ref={hidePanelRef}
+              variant="railIcon"
+              size="compact"
+              aria-label={t("modules.calendar.hidePanel")}
+              aria-controls="calendar-sidebar"
+              aria-expanded={true}
+              onPress={() => togglePanel(false)}
             >
-              {item.label}
+              <Icons.hideMenu className="size-4" aria-hidden />
             </Button>
-          ))}
-        <div className="calendar-mini">
-          <MonthPicker
-            shown={miniDate}
-            selected={date}
-            today={today}
-            weekStartsOn={weekStartsOn}
-            onShow={setMiniDate}
-            onSelect={selectDate}
+          </div>
+          <div className="mx-3 mb-2">
+            <TextField
+              label={t("modules.calendar.searchCalendars")}
+              hideLabel
+              placeholder={t("modules.calendar.searchPlaceholder")}
+              value={search}
+              onChange={setSearch}
+            />
+          </div>
+          {[
+            { key: "mine", label: t("modules.calendar.myCalendar") },
+            { key: "all", label: t("modules.calendar.allUsers") },
+          ]
+            .filter((item) => foldCase(item.label).includes(foldCase(search)))
+            .map((item) => (
+              <Button
+                key={item.key}
+                variant="ghost"
+                className="mx-3 justify-start text-inherit"
+                aria-pressed={calendarName === item.label}
+                onPress={() => update({ mine: item.key === "mine" })}
+              >
+                {item.label}
+              </Button>
+            ))}
+          <div className="calendar-mini">
+            <MonthPicker
+              shown={miniDate}
+              selected={date}
+              today={today}
+              weekStartsOn={weekStartsOn}
+              onShow={setMiniDate}
+              onSelect={selectDate}
+            />
+          </div>
+          <CalendarSidebarResizeHandle
+            width={sidebarWidth}
+            onDraft={setDraftSidebarWidth}
+            onResize={(next) => setStoredSidebarWidth(clampSidebarWidth(next))}
           />
-        </div>
-      </aside>
+        </aside>
+      )}
       <section aria-label={t("modules.calendar.calendarSchedule")} className="min-w-0 flex-1">
         <div className="calendar-toolbar">
-          <h2 className="text-lg font-semibold">{calendarName}</h2>
+          <div className="calendar-toolbar-start">
+            {!panelOpen && (
+              <Button
+                ref={showPanelRef}
+                variant="icon"
+                size="compact"
+                aria-label={t("modules.calendar.showPanel")}
+                aria-controls="calendar-sidebar"
+                aria-expanded={false}
+                onPress={() => togglePanel(true)}
+              >
+                <Icons.showMenu className="size-4" aria-hidden />
+              </Button>
+            )}
+            <h2 className="truncate text-lg font-semibold">{calendarName}</h2>
+          </div>
           <fieldset
             aria-label={t("modules.calendar.calendarView")}
             className="calendar-view-switch"
@@ -563,6 +693,7 @@ export function CalendarScreen({
               <Button
                 key={value}
                 variant="ghost"
+                size="sm"
                 aria-pressed={view === value}
                 onPress={() => chooseView(value)}
               >
@@ -570,70 +701,72 @@ export function CalendarScreen({
               </Button>
             ))}
           </fieldset>
-          <MenuTrigger>
-            <Button>
-              {t("modules.calendar.create")}
-              <Icons.chevronDown className="ml-2 size-4" aria-hidden />
-            </Button>
-            <Menu
-              aria-label={t("modules.calendar.createMenu")}
-              onAction={(key) => {
-                if (key === "Meetings")
-                  setDraft(
-                    date === today
-                      ? {}
-                      : selectionValues(
-                          {
-                            allDay: false,
-                            start: `${date}T${preferences.workStart}`,
-                            end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
-                          },
-                          timeZone,
-                        ),
-                  );
-                else if (key === "unavailable")
-                  setMarking({
-                    allDay: false,
-                    start: `${date}T${preferences.workStart}`,
-                    end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
-                  });
-                else if (key === "appointment")
-                  setBooking(
-                    date === today
-                      ? {}
-                      : { start: new Date(wallInstant(`${date}T12:00`, timeZone)).toISOString() },
-                  );
-                else router.push(moduleCreatePath(orgSlug, String(key)));
-              }}
-            >
-              <MenuItem id="Meetings">{t("shell.meeting")}</MenuItem>
-              <MenuItem id="Calls">{t("shell.call")}</MenuItem>
-              <MenuItem id="appointment" isDisabled={!mayBook}>
-                {t("shell.appointment")}
-              </MenuItem>
-              <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
-            </Menu>
-          </MenuTrigger>
-          <MenuTrigger>
-            <Button variant="secondary">
-              {t("modules.calendar.options")}
-              <Icons.chevronDown className="ml-2 size-4" aria-hidden />
-            </Button>
-            <Menu
-              aria-label={t("modules.calendar.options")}
-              onAction={(key) => {
-                if (key === "import") setImportOpen(true);
-                else if (key === "export") void exportCalendar();
-                else if (key === "preferences") setSettingsOpen(true);
-                else router.push(`/crm/${orgSlug}/settings/calendar-booking`);
-              }}
-            >
-              {canImport && <MenuItem id="import">{t("modules.calendar.import")}</MenuItem>}
-              <MenuItem id="export">{t("modules.calendar.export")}</MenuItem>
-              <MenuItem id="preferences">{t("modules.calendar.settings")}</MenuItem>
-              <MenuItem id="booking">{t("shell.calendar-booking")}</MenuItem>
-            </Menu>
-          </MenuTrigger>
+          <div className="calendar-toolbar-end">
+            <MenuTrigger>
+              <Button size="sm">
+                {t("modules.calendar.create")}
+                <Icons.chevronDown className="ml-2 size-4" aria-hidden />
+              </Button>
+              <Menu
+                aria-label={t("modules.calendar.createMenu")}
+                onAction={(key) => {
+                  if (key === "Meetings")
+                    setDraft(
+                      date === today
+                        ? {}
+                        : selectionValues(
+                            {
+                              allDay: false,
+                              start: `${date}T${preferences.workStart}`,
+                              end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
+                            },
+                            timeZone,
+                          ),
+                    );
+                  else if (key === "unavailable")
+                    setMarking({
+                      allDay: false,
+                      start: `${date}T${preferences.workStart}`,
+                      end: `${date}T${String(Math.min(23, Number(preferences.workStart.slice(0, 2)) + 1)).padStart(2, "0")}${preferences.workStart.slice(2)}`,
+                    });
+                  else if (key === "appointment")
+                    setBooking(
+                      date === today
+                        ? {}
+                        : { start: new Date(wallInstant(`${date}T12:00`, timeZone)).toISOString() },
+                    );
+                  else router.push(moduleCreatePath(orgSlug, String(key)));
+                }}
+              >
+                <MenuItem id="Meetings">{t("shell.meeting")}</MenuItem>
+                <MenuItem id="Calls">{t("shell.call")}</MenuItem>
+                <MenuItem id="appointment" isDisabled={!mayBook}>
+                  {t("shell.appointment")}
+                </MenuItem>
+                <MenuItem id="unavailable">{t("modules.calendar.markUnavailable")}</MenuItem>
+              </Menu>
+            </MenuTrigger>
+            <MenuTrigger>
+              <Button variant="secondary" size="sm">
+                {t("modules.calendar.options")}
+                <Icons.chevronDown className="ml-2 size-4" aria-hidden />
+              </Button>
+              <Menu
+                aria-label={t("modules.calendar.options")}
+                onAction={(key) => {
+                  if (key === "import") setImportOpen(true);
+                  else if (key === "export") void exportCalendar();
+                  else if (key === "preferences") setSettingsOpen(true);
+                  else router.push(`/crm/${orgSlug}/settings/calendar-booking`);
+                }}
+              >
+                {canImport && <MenuItem id="import">{t("modules.calendar.import")}</MenuItem>}
+                <MenuItem id="export">{t("modules.calendar.export")}</MenuItem>
+                <MenuItem id="preferences">{t("modules.calendar.settings")}</MenuItem>
+                <MenuItem id="booking">{t("shell.calendar-booking")}</MenuItem>
+              </Menu>
+            </MenuTrigger>
+          </div>
         </div>
         <div className="calendar-date-strip">
           <CalendarDatePicker
@@ -658,11 +791,16 @@ export function CalendarScreen({
             )}
           </span>
           <div className="ml-auto flex gap-2">
-            <Button variant="secondary" onPress={() => selectDate(zonedDay(new Date(), timeZone))}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => selectDate(zonedDay(new Date(), timeZone))}
+            >
               {t("modules.calendar.today")}
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               aria-label={t("modules.calendar.previousView", { view: viewName(view) })}
               onPress={() => selectDate(shiftDate(date, view, -1))}
             >
@@ -670,6 +808,7 @@ export function CalendarScreen({
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               aria-label={t("modules.calendar.nextView", { view: viewName(view) })}
               onPress={() => selectDate(shiftDate(date, view, 1))}
             >

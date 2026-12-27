@@ -4,9 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearToasts, ToastProvider } from "@/components/ui/toast";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { DocumentsScreen } from "./documents-screen";
 import { createFixtureDocumentsPort } from "./fixture-port";
 import { DOCUMENT_SEARCH, type DocumentItem, type DocumentsPort } from "./port";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 let port: DocumentsPort;
 beforeEach(() => {
@@ -304,5 +307,148 @@ describe("DocumentsScreen", () => {
     release([{ ...(await port.getDetails("d1")), name: "Late row" }]);
     await Promise.resolve();
     expect(screen.queryByText("Late row")).toBeNull();
+  });
+
+  it("renders solid green folders, Turkish labels, untranslated standard folders and no Size column", async () => {
+    const user = userEvent.setup();
+    const recordPort: DocumentsPort = {
+      ...port,
+      listItems: async (folderId) => {
+        if (folderId === "my") {
+          return [
+            {
+              id: "my-Accounts",
+              name: "Accounts",
+              kind: "folder",
+              uploadedBy: "Ada",
+              modifiedBy: "Ada",
+              modifiedAt: "2026-10-06T09:30:00Z",
+              createdAt: "2026-10-06T09:30:00Z",
+              parentId: "my",
+              level: "view",
+              size: null,
+              mediaType: null,
+              version: null,
+            },
+            {
+              id: "my-CustomModule5",
+              name: "Mülkler",
+              kind: "folder",
+              uploadedBy: "Ada",
+              modifiedBy: "Ada",
+              modifiedAt: "2026-10-06T09:30:00Z",
+              createdAt: "2026-10-06T09:30:00Z",
+              parentId: "my",
+              level: "view",
+              size: null,
+              mediaType: null,
+              version: null,
+            },
+          ];
+        }
+        if (folderId === "my-CustomModule5") {
+          return [
+            {
+              id: "my-CustomModule5-rec1",
+              name: "Kuzey Villa",
+              kind: "folder",
+              uploadedBy: "Ada",
+              modifiedBy: "Ada",
+              modifiedAt: "2026-10-06T09:30:00Z",
+              createdAt: "2026-10-06T09:30:00Z",
+              parentId: "my-CustomModule5",
+              level: "view",
+              size: null,
+              mediaType: null,
+              version: null,
+            },
+          ];
+        }
+        if (folderId === "my-CustomModule5-rec1") {
+          return [
+            {
+              id: "my-CustomModule5-rec1-attachments",
+              name: "Attachments",
+              kind: "folder",
+              uploadedBy: "Ada",
+              modifiedBy: "Ada",
+              modifiedAt: "2026-10-06T09:30:00Z",
+              createdAt: "2026-10-06T09:30:00Z",
+              parentId: "my-CustomModule5-rec1",
+              level: "view",
+              size: null,
+              mediaType: null,
+              version: null,
+            },
+          ];
+        }
+        return [];
+      },
+      getDetails: async (id) => ({
+        id,
+        name:
+          id === "my-CustomModule5"
+            ? "Mülkler"
+            : id === "my-CustomModule5-rec1"
+              ? "Kuzey Villa"
+              : "Attachments",
+        kind: "folder",
+        uploadedBy: "Ada",
+        modifiedBy: "Ada",
+        modifiedAt: "2026-10-06T09:30:00Z",
+        createdAt: "2026-10-06T09:30:00Z",
+        parentId: "my",
+        level: "view",
+        size: null,
+        mediaType: null,
+        version: null,
+        path:
+          id === "my-CustomModule5"
+            ? [{ id: "my", name: "My Folders" }]
+            : id === "my-CustomModule5-rec1"
+              ? [
+                  { id: "my", name: "My Folders" },
+                  { id: "my-CustomModule5", name: "Mülkler" },
+                ]
+              : [
+                  { id: "my", name: "My Folders" },
+                  { id: "my-CustomModule5", name: "Mülkler" },
+                  { id: "my-CustomModule5-rec1", name: "Kuzey Villa" },
+                ],
+        versionCount: 0,
+        totalSize: 0,
+      }),
+    };
+
+    render(
+      <LanguageProvider language="tr">
+        <ToastProvider>
+          <DocumentsScreen port={recordPort} orgSlug="acme" />
+        </ToastProvider>
+      </LanguageProvider>,
+    );
+
+    await screen.findByRole("button", { name: "Accounts" });
+    expect(screen.getByRole("button", { name: "Mülkler" })).toBeTruthy();
+    expect(screen.queryByText("Hesaplar")).toBeNull();
+    expect(screen.queryByText("Boyut")).toBeNull();
+    expect(screen.getAllByText("Yükleyen: Ada").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/şuna göre: Ada/).length).toBeGreaterThan(0);
+    const breadcrumb = screen.getByRole("navigation", { name: "İçerik haritası" });
+    expect(breadcrumb.textContent).toContain("Uygulamalar");
+
+    const folderSvg = screen
+      .getByRole("button", { name: "Accounts" })
+      .closest("li")
+      ?.querySelector("svg[fill='currentColor']");
+    expect(folderSvg).toBeTruthy();
+    expect(folderSvg?.getAttribute("class")).toContain("text-success");
+
+    await user.click(screen.getByRole("button", { name: "Mülkler" }));
+    await user.click(await screen.findByRole("button", { name: "Kuzey Villa" }));
+    expect(await screen.findByRole("button", { name: "Eklentiler" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Eklentiler" }));
+    await waitFor(() => expect(breadcrumb.textContent).toContain("Mülkler"));
+    expect(breadcrumb.textContent).toContain("Eklentiler");
   });
 });

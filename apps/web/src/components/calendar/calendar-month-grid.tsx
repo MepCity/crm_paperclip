@@ -118,7 +118,10 @@ export function CalendarMonthGrid({
       aria-label={t("modules.calendar.monthCalendar", { month: date.slice(0, 7) })}
       className="calendar-month-grid select-none bg-surface text-text"
     >
-      <div role="row" className="grid grid-cols-7 border-b border-border">
+      <div
+        role="row"
+        className="calendar-day-header grid grid-cols-7 items-center border-b border-border"
+      >
         {(weeks[0] ?? []).map((day, index) => (
           <span
             role="columnheader"

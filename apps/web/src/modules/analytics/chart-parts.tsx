@@ -65,17 +65,19 @@ export function EmptyComponent() {
       className="flex h-full flex-col items-center justify-center p-3 text-center"
     >
       <svg
-        className="mb-2 size-12 text-border"
+        className="size-12 text-text-empty"
         viewBox="0 0 48 48"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
       >
-        <rect x="6" y="8" width="36" height="32" rx="4" />
-        <path d="M12 32l8-10 6 6 10-12" />
+        <path d="M8 26 13 12h22l5 14v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V26Z" />
+        <path d="M8 26h9l3 4h8l3-4h9" />
       </svg>
-      <span className="text-xs text-text-muted">{t("modules.analytics.noDataAvailable")}</span>
+      <span className="sr-only">{t("modules.analytics.noDataAvailable")}</span>
     </div>
   );
 }

@@ -945,6 +945,17 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-sticky-green` | `#d9f5dc` | ground of a green sticky note | moved here from a single screen, same value |
 | `--color-sticky-gray` | `#eceef2` | ground of a gray sticky note | moved here from a single screen, same value |
 | `--color-sticky-white` | `#ffffff` | ground of a white sticky note | moved here from a single screen, same value |
+| `--size-setup-content-max-width` | `1287px` | Settings home centred grid width (99 px side margins at 1485 px) | measured |
+| `--size-setup-card-icon` | `20px` | Settings home card title icon box | measured |
+| `--size-setup-card-icon-gap` | `10px` | Settings home gap between card title icon and text | measured |
+| `--size-setup-link-font` | `14px` | Settings home card link font size | measured |
+| `--size-setup-link-pitch` | `31px` | Settings home card link row pitch | measured |
+| `--size-calendar-heading-row-height` | `40px` | Calendar toolbar and date strip row height | measured |
+| `--size-calendar-day-header-height` | `45px` | Calendar day header row height | measured |
+| `--size-calendar-sidebar-width` | `256px` | Calendar left panel default width | measured |
+| `--size-calendar-sidebar-max-width` | `356px` | Calendar left panel maximum width (+100 px) | measured |
+| `--size-card-title-font` | `14px` | Dashboard and home page card title font size | measured |
+| `--duration-card-controls` | `150ms` | Dashboard and home page card hover/focus control transition | measured |
 
 ### Measured values that carry no token
 

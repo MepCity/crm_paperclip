@@ -731,21 +731,23 @@ function Drawing({
     const relative = (value: string) =>
       t(`dashboards.${home ? "relativeHome" : "relative"}.${span}`, { value });
     return (
-      <div className="flex h-full flex-col items-center justify-center">
-        <Element
-          href={link?.({}) ?? null}
-          label={t("dashboards.element", { name: title, value: amount(result.amount) })}
-          className="text-3xl font-semibold tracking-tight text-text"
-        >
-          <span title={amount(result.amount)}>{brief(result.amount)}</span>
-        </Element>
-        {change !== null && (
-          <span
-            className={`mt-1 text-xs font-semibold ${change < 0 ? "text-danger" : "text-success"}`}
+      <div className="flex h-full flex-col items-start justify-start pt-1">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <Element
+            href={link?.({}) ?? null}
+            label={t("dashboards.element", { name: title, value: amount(result.amount) })}
+            className="text-3xl font-semibold tracking-tight text-text"
           >
-            {change < 0 ? "▼" : "▲"} {formatNumber(Math.abs(change), format)} %
-          </span>
-        )}
+            <span title={amount(result.amount)}>{brief(result.amount)}</span>
+          </Element>
+          {change !== null && (
+            <span
+              className={`text-xs font-semibold ${change < 0 ? "text-danger" : "text-success"}`}
+            >
+              {change < 0 ? "▼" : "▲"} {formatNumber(Math.abs(change), format)} %
+            </span>
+          )}
+        </div>
         {previous && (
           <Element
             href={link?.({ previous: true }) ?? null}

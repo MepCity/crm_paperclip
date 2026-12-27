@@ -267,7 +267,7 @@ export function CalendarTimeGrid({
     >
       <div
         role="row"
-        className="grid border-b border-border"
+        className="calendar-day-header grid items-center border-b border-border"
         style={{ gridTemplateColumns: template }}
       >
         <span role="columnheader" className="p-1 text-xs text-text-muted">

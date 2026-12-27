@@ -11,7 +11,13 @@ export function DocumentIcon({
 }) {
   const category = fileCategory(item);
   if (category === "folders") {
-    return <Icons.folder className={`${className} shrink-0 text-success`} aria-hidden="true" />;
+    return (
+      <Icons.folder
+        fill="currentColor"
+        className={`${className} shrink-0 text-success`}
+        aria-hidden="true"
+      />
+    );
   }
   const tone =
     category === "pdf"
