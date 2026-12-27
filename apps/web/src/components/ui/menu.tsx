@@ -59,12 +59,18 @@ export function MenuHeading({ children }: { children: ReactNode }) {
   return <Header className="px-3 pt-2 pb-1 text-sm text-text-muted">{children}</Header>;
 }
 
-export function MenuGroup({ children }: { children: ReactNode }) {
-  return <MenuSection>{children}</MenuSection>;
+export function MenuGroup(
+  props: Pick<ComponentProps<typeof MenuSection>, "children" | "aria-label">,
+) {
+  return <MenuSection {...props} />;
 }
 
-export function MenuDivider() {
-  return <Separator className="my-(--size-record-menu-inset) h-px w-full bg-border" />;
+export function MenuDivider({
+  className = "my-(--size-record-menu-inset)",
+}: {
+  className?: string;
+} = {}) {
+  return <Separator className={`h-px w-full bg-border ${className}`} />;
 }
 
 /** The rows of a `Submenu`; `appearance` follows the menu it opens from. */
@@ -184,7 +190,7 @@ export function MenuItem<T extends object>({
         className,
         (extra) =>
           `cursor-default outline-none data-disabled:opacity-50 ${appearance === "record" ? "flex items-center h-(--size-menu-item-height) rounded-(--radius-record-menu-row) px-(--size-record-menu-text-inset) text-md font-normal" : appearance === "measured" ? "flex items-center gap-(--size-menu-label-gap) min-h-(--size-menu-item-height) rounded-md px-(--size-menu-inset) text-md font-normal" : "rounded-sm px-3 py-2 text-md font-normal"} ` +
-          `data-focused:bg-surface-hover data-hovered:bg-surface-hover ` +
+          `data-focused:bg-surface-hover data-hovered:bg-surface-hover data-open:bg-surface-hover ` +
           `data-focus-visible:ring-2 data-focus-visible:ring-inset data-focus-visible:ring-focus-ring ` +
           `${variant === "danger" ? "text-danger" : "text-text"} ${extra ?? ""}`,
       )}
@@ -224,12 +230,17 @@ function menuPopoverClass(
   widthClass: string,
   appearance: "default" | "measured" | "record",
   tall = false,
-  rounded: "md" | "lg" = "md",
+  { notch = false, splitScroll = false }: { notch?: boolean; splitScroll?: boolean } = {},
 ) {
+  const heightAndOverflow = splitScroll
+    ? "flex max-h-[min(80vh,var(--size-views-menu-max-height))] flex-col overflow-hidden"
+    : notch
+      ? "overflow-visible"
+      : `${appearance === "record" ? "max-h-screen" : tall ? "max-h-[80vh]" : "max-h-80"} overflow-auto`;
   return (
     `crm-menu-popover ${widthClass} ${appearance === "measured" ? "bg-menu-surface" : "bg-surface"} max-w-full ` +
-    `${appearance === "record" ? "max-h-screen rounded-(--radius-record-menu)" : `${tall ? "max-h-[80vh]" : "max-h-80"} ${rounded === "lg" ? "rounded-lg" : "rounded-md"}`} ` +
-    "overflow-auto border border-border shadow-lg outline-none"
+    "rounded-md " +
+    `${heightAndOverflow} border border-border shadow-(--shadow-popup) outline-none`
   );
 }
 
@@ -261,6 +272,8 @@ export function Menu<T extends object>({
   width,
   appearance = "default",
   placement,
+  offset,
+  notch = false,
   header,
   shouldCloseOnInteractOutside,
   widthPx,
@@ -276,13 +289,17 @@ export function Menu<T extends object>({
   /** Measured outer width in px; overrides the named `width` (Activities Actions menu). */
   widthPx?: number;
   popoverClassName?: string;
-  width?: "create" | "actions" | "settings" | "columnOptions" | "views";
+  width?: "create" | "actions" | "settings" | "columnOptions" | "views" | "viewTypes";
   appearance?: "default" | "measured" | "record";
   placement?: ComponentProps<typeof Popover>["placement"];
+  offset?: number;
+  /** Renders an 8px upward pointer notch at the top-right edge pointing at the trigger. */
+  notch?: boolean;
   header?: ReactNode;
   /** Lets a nested submenu popover count as inside the menu (it portals outside it). */
   shouldCloseOnInteractOutside?: (element: Element) => boolean;
 }) {
+  const splitScroll = width === "views";
   const widthClass =
     appearance === "record"
       ? "w-(--size-record-menu-width)"
@@ -296,19 +313,16 @@ export function Menu<T extends object>({
               ? "w-(--size-popover-column-options-width)"
               : width === "views"
                 ? "w-(--size-popover-views-width)"
-                : appearance === "measured"
-                  ? "w-(--size-menu-width)"
-                  : "w-48";
-  const popoverClass = menuPopoverClass(
-    widthClass,
-    appearance,
-    tall,
-    width === "actions" ? "lg" : "md",
-  );
+                : width === "viewTypes"
+                  ? "w-(--size-popover-view-types-width)"
+                  : appearance === "measured"
+                    ? "w-(--size-menu-width)"
+                    : "w-48";
+  const popoverClass = menuPopoverClass(widthClass, appearance, tall, { notch, splitScroll });
   return (
     <Popover
       placement={placement ?? "bottom end"}
-      offset={appearance === "record" ? 0 : undefined}
+      offset={offset ?? (appearance === "record" ? 0 : undefined)}
       className={popoverClassName ? `${popoverClass} ${popoverClassName}` : popoverClass}
       {...(widthPx ? { style: { width: widthPx } } : {})}
       {...(anchor
@@ -322,16 +336,29 @@ export function Menu<T extends object>({
         : {})}
       {...(shouldCloseOnInteractOutside ? { shouldCloseOnInteractOutside } : {})}
     >
-      {header && <div className="border-b border-border p-3 text-md text-text">{header}</div>}
+      {notch ? (
+        <span
+          aria-hidden="true"
+          data-menu-notch
+          className="pointer-events-none absolute size-(--size-settings-menu-notch) rotate-45 border-border bg-menu-surface"
+        />
+      ) : null}
+      {header && (
+        <div className="shrink-0 border-b border-border p-3 text-md text-text">{header}</div>
+      )}
       <AriaMenu
         {...(anchor ? { autoFocus: "first" as const, onClose: anchor.onClose } : {})}
         {...props}
         className={
-          appearance === "record"
-            ? "py-(--size-record-menu-inset) px-(--size-record-menu-inset-inline) outline-none"
-            : appearance === "measured"
-              ? measuredMenuClass
-              : "p-1 outline-none"
+          splitScroll
+            ? "flex min-h-0 flex-1 flex-col overflow-hidden p-0 outline-none"
+            : appearance === "record"
+              ? "py-(--size-menu-inset) px-(--size-record-menu-inset-inline) outline-none"
+              : appearance === "measured"
+                ? notch
+                  ? `${measuredMenuClass} max-h-80 overflow-auto`
+                  : measuredMenuClass
+                : "px-1 py-(--size-menu-inset) outline-none"
         }
       />
     </Popover>

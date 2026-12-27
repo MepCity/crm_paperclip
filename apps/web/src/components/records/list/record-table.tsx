@@ -310,16 +310,23 @@ export function RecordTable({
               {columns.map((field) => {
                 const isLinkField = field.apiName === linkField;
                 const label = isLinkField && linkFieldLabel ? linkFieldLabel : field.label;
+                const hasOptions =
+                  sortableFields.has(field.apiName) || field.masked?.open || onHideColumn;
                 return (
                   <th
                     key={field.apiName}
                     scope="col"
                     data-part="column"
+                    data-name-column={isLinkField || undefined}
+                    data-alphabet-active={(isLinkField && Boolean(alphabet?.value)) || undefined}
                     aria-label={label}
                     style={columnStyle(field.apiName)}
                     className={`${dataColumn} ${headerBox} ${pinnedClass(field.apiName, "z-30") || "z-20"} group/column`}
                   >
-                    <div className={`flex h-full items-center overflow-hidden ${inset}`}>
+                    <div
+                      data-part="header-content"
+                      className={`flex h-full items-center overflow-hidden ${inset}`}
+                    >
                       <span data-part="header-label" className="min-w-0 truncate">
                         {label}
                       </span>
@@ -332,11 +339,11 @@ export function RecordTable({
                         />
                       ) : null}
                     </div>
-                    {sortableFields.has(field.apiName) || field.masked?.open || onHideColumn ? (
+                    {hasOptions ? (
                       <ColumnOptionsMenu
                         field={field.apiName}
                         label={label}
-                        alwaysVisible={isLinkField}
+                        isNameColumn={isLinkField}
                         onSortChange={sortableFields.has(field.apiName) ? onSortChange : undefined}
                         masks={field.masked?.open ? masks : undefined}
                         pinned={pinnedColumns.includes(field.apiName)}
@@ -556,8 +563,8 @@ export function RecordTable({
                             module={phoneCallModule}
                             record={record}
                             variant="icon"
-                            iconClassName="h-3.5 w-3.5"
-                            className="ms-1 mt-0.5 inline-flex h-4 w-4 shrink-0 p-0 hover:text-text"
+                            iconClassName="size-(--size-list-phone-icon)"
+                            className="ms-(--size-list-phone-icon-gap) mt-0.5 size-(--size-list-phone-icon) data-hovered:bg-transparent! data-pressed:bg-transparent! data-hovered:text-text"
                           />
                         ) : null}
                       </div>
@@ -617,7 +624,7 @@ const hoverReveal = [
 function ColumnOptionsMenu({
   field,
   label,
-  alwaysVisible,
+  isNameColumn,
   onSortChange,
   masks,
   pinned,
@@ -633,7 +640,7 @@ function ColumnOptionsMenu({
   mayHide: boolean;
   field: string;
   label: string;
-  alwaysVisible: boolean;
+  isNameColumn: boolean;
   onSortChange: ((sort: SortSpec) => void) | undefined;
   /** For a masked column whose values the reader may see. */
   masks: Pick<ReturnType<typeof useLiftedMasks>, "lift" | "cover" | "isLifted"> | undefined;
@@ -651,7 +658,7 @@ function ColumnOptionsMenu({
         className={[
           "absolute top-1/2 right-(--size-list-cell-inset) -translate-y-1/2",
           "h-(--size-menu-icon) w-(--size-menu-icon)",
-          alwaysVisible || open ? "" : hoverReveal,
+          isNameColumn || open ? "" : hoverReveal,
         ].join(" ")}
       >
         <Icons.columnMenu

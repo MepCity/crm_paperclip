@@ -27,8 +27,13 @@ export interface ViewSettingsMenuProps {
 
 const iconWidth = "w-(--size-menu-icon) h-(--size-menu-icon) shrink-0";
 
-/** The submenu chevron sits after the value, at the row's right edge. */
-const submenuIndicatorWidth = `${iconWidth} opacity-60`;
+/** Solid small right triangle for submenus, at the row's right edge. */
+const submenuIndicatorClass =
+  "h-(--size-list-filter-chevron-width) w-(--size-list-filter-chevron-height) shrink-0 text-(--color-form-caret)";
+
+/** 6 px container margin + 10 px row padding, 16 px icon + 9 px gap = 25 px text offset. */
+const settingsRowClass =
+  "px-(--size-settings-menu-item-padding-inline)! gap-(--size-settings-menu-icon-gap)!";
 
 /**
  * `typography.md` › Table settings row value (measured from `list-settings`, wght 640–660)
@@ -67,13 +72,15 @@ export function ViewSettingsMenu({
         variant="ghost"
         size="listIcon"
         aria-label={t("records.chrome.viewSettings")}
-        className="shrink-0"
+        className="shrink-0 aria-expanded:rounded-(--radius-list-toolbar-tile) aria-expanded:border aria-expanded:border-(--color-control-border) aria-expanded:bg-surface!"
       >
         <Icons.settingsSliders aria-hidden="true" className={iconWidth} />
       </Button>
       <Menu
         width="settings"
         appearance="measured"
+        notch
+        offset={7}
         aria-label={t("records.chrome.viewSettings")}
         shouldCloseOnInteractOutside={(element) =>
           !element.closest('[data-trigger="SubmenuTrigger"]')
@@ -84,6 +91,7 @@ export function ViewSettingsMenu({
             appearance="measured"
             id="manage-columns"
             textValue={t("records.actions.manageColumns")}
+            className={settingsRowClass}
             shouldCloseOnSelect
             onAction={onManageColumns}
           >
@@ -97,6 +105,7 @@ export function ViewSettingsMenu({
               appearance="measured"
               id="reset-column-size"
               textValue={t("records.chrome.resetColumnSize")}
+              className={settingsRowClass}
               shouldCloseOnSelect
               isDisabled={!onResetColumnSize}
               onAction={onResetColumnSize}
@@ -113,6 +122,7 @@ export function ViewSettingsMenu({
             id="records-per-page"
             aria-label={perPageLabel}
             textValue={perPageLabel}
+            className={settingsRowClass}
           >
             <RowContent
               icon={Icons.list}
@@ -145,6 +155,7 @@ export function ViewSettingsMenu({
             id="view-mode"
             aria-label={viewModeLabel}
             textValue={viewModeLabel}
+            className={settingsRowClass}
           >
             <RowContent icon={Icons.eye} label={t("records.chrome.viewMode")} value={modeLabel} />
           </MenuItem>
@@ -193,7 +204,7 @@ function RowContent({
       <Icon aria-hidden="true" className={iconWidth} />
       <span>{label}</span>
       <span className={rowValueClass}>{value}</span>
-      <Icons.chevronRight aria-hidden="true" className={submenuIndicatorWidth} />
+      <Icons.filterChevronRight aria-hidden="true" className={submenuIndicatorClass} />
     </>
   );
 }

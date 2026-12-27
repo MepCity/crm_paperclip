@@ -81,7 +81,7 @@ test("an outside click closes the menu", async ({ page }) => {
 });
 
 test("the open menu matches every measured Global create menu row", async ({ page }, testInfo) => {
-  const trigger = page.getByRole("button", { name: "Create Records" });
+  const trigger = page.getByRole("button", { name: "Create Records", includeHidden: true });
   const triggerBox = await boxOf(trigger);
 
   // app-shell.md › Top bar/right controls: 28 × 28 box, 1 px #5464F2 edge, about 6 px radius.
@@ -92,6 +92,7 @@ test("the open menu matches every measured Global create menu row", async ({ pag
   await expect(trigger).toHaveCSS("background-color", "rgb(240, 241, 255)");
 
   await openCreateRecords(page);
+  await expect(trigger).toHaveCSS("background-color", "rgb(84, 100, 242)");
   // The measured panel box is the popover's outer border box, so it is read on that element.
   const panel = page.locator("div.create-records-panel");
   await expect(panel).toHaveCount(1);
@@ -101,7 +102,7 @@ test("the open menu matches every measured Global create menu row", async ({ pag
   const glyph = row.locator("svg");
   const label = row.locator("span");
 
-  // Popover panel: 670 × 429, y 50–479, white, 1 px #CED0E1, 4 px bottom corners, anchored to the
+  // Popover panel: 670 × 429, y 50–479, white, 1 px #CED0E1, 10 px corners, anchored to the
   // trigger's right edge (spec: panel x 534–1204 under the quick-create box ending at x 1204).
   await expectBox(panel, {
     width: 670,
@@ -112,9 +113,25 @@ test("the open menu matches every measured Global create menu row", async ({ pag
   await expect(panel).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(panel).toHaveCSS("border-width", "1px");
   await expect(panel).toHaveCSS("border-color", "rgb(206, 208, 225)");
-  await expect(panel).toHaveCSS("border-bottom-left-radius", "4px");
-  await expect(panel).toHaveCSS("border-bottom-right-radius", "4px");
-  await expect(panel).toHaveCSS("border-top-left-radius", "0px");
+  await expect(panel).toHaveCSS("border-radius", "10px");
+  const configurations = panel.locator(".create-records-configurations");
+  for (const label of ["New Organization Module", "New Team Module", "Projects"]) {
+    const link = configurations.getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveCSS("height", "32px");
+    await expect(link.locator("svg")).toHaveCSS("width", "16px");
+  }
+  const dividerInset = await configurations.evaluate((node) => {
+    const style = getComputedStyle(node, "::before");
+    const box = node.getBoundingClientRect();
+    const panelBox = node.closest(".create-records-panel")?.getBoundingClientRect();
+    if (!panelBox) throw new Error("Missing create panel");
+    return [
+      box.top - panelBox.top + Number.parseFloat(style.top),
+      panelBox.bottom - box.bottom + Number.parseFloat(style.bottom),
+      style.width,
+    ];
+  });
+  expect(dividerInset).toEqual([15, 15, "1px"]);
 
   // Left column header: ink starts 31.5 px inside the panel; ink band y 63.5–75 (13.5–25 inside).
   await expectInset(header, panel, { x: 31.5 });
@@ -139,14 +156,13 @@ test("the open menu matches every measured Global create menu row", async ({ pag
     height: 13.5,
   });
 
-  // Module list: the row band starts at y 125 and repeats on the 34 px pitch.
-  await expectInset(row, panel, { y: 75, height: 34 });
-  // Glyph ink x 579.5–586.5, y 138.5–145.5 — the 7 × 7 box is the ink.
-  await expectInset(glyph, panel, { x: 45.5, y: 88.5, width: 7, height: 7 });
+  // Module list: the row band starts at y 125 and repeats on the 32 px pitch.
+  await expectInset(row, panel, { y: 75, height: 32 });
+  await expectInset(glyph, panel, { x: 45.5, y: 87.5, width: 7, height: 7 });
   await expect(glyph).toHaveCSS("color", "rgb(49, 57, 73)");
-  // Label: text starts x 599.5–600.5, ink #313949, cap top y 136.5, baseline y 147.
+  // Label: text starts x 599.5–600.5, ink #313949.
   await expectInset(label, panel, { x: 65.5 });
-  await expectInk(label, panel, { top: 86.5, bottom: 97 });
+  await expectInk(label, panel, { top: 85.5, bottom: 96 });
   await expect(row).toHaveCSS("color", "rgb(49, 57, 73)");
   await expectType(page, row, "--text-md", "--font-weight-normal");
   await expectNoA11yViolations(page);

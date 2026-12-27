@@ -40,7 +40,13 @@ export function CanvasListMenu({ className }: { className: string }) {
           className="w-(--size-list-view-type-arrow-width) h-(--size-list-view-type-arrow-height) shrink-0"
         />
       </TriggerButton>
-      <Menu aria-label={t("canvas.menu.title")}>
+      <Menu
+        aria-label={t("canvas.menu.title")}
+        width="viewTypes"
+        appearance="measured"
+        placement="bottom start"
+        autoFocus={true}
+      >
         {LIST_STYLES.map((style) => {
           const own = designs.filter((design) => design.listStyle === style);
           const Icon = ICONS[style];
@@ -49,12 +55,16 @@ export function CanvasListMenu({ className }: { className: string }) {
             <MenuGroup key={style} aria-label={title}>
               <MenuItem
                 id={`style-${style}`}
+                appearance="measured"
                 textValue={title}
                 isDisabled={!manages}
                 href={manages ? settingsHref : undefined}
               >
                 <span className="flex items-center gap-2">
-                  <Icon aria-hidden className="size-4 shrink-0 text-text-muted" />
+                  <Icon
+                    aria-hidden
+                    className="size-(--size-view-types-menu-icon) shrink-0 text-text-muted"
+                  />
                   {title}
                 </span>
               </MenuItem>
@@ -62,11 +72,12 @@ export function CanvasListMenu({ className }: { className: string }) {
                 <MenuItem
                   key={design.id}
                   id={design.id}
+                  appearance="measured"
                   textValue={designName(t, design)}
                   onAction={() => choose(design.id)}
                 >
-                  <span className="flex items-center gap-2 ps-6">
-                    <span className="max-w-64 truncate">{designName(t, design)}</span>
+                  <span className="flex min-w-0 items-center gap-2 ps-6">
+                    <span className="min-w-0 truncate">{designName(t, design)}</span>
                     {design.id === active?.id ? " ✓" : ""}
                   </span>
                 </MenuItem>

@@ -40,8 +40,11 @@ async function openSubmenu(user: UserEvent, rowName: string) {
 test("opens the View Settings menu with the keyboard and closes it with Escape", async () => {
   const user = userEvent.setup();
   setup();
+  const trigger = screen.getByRole("button", { name: "View Settings" });
   const menu = await openMenu(user);
   expect(menu).toBeTruthy();
+  expect(menu.parentElement?.querySelector("[data-menu-notch]")).toBeTruthy();
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
 
   // Opening focuses the first row, so a highlighted row can be measured without a key press.
   expect(document.activeElement).toBe(

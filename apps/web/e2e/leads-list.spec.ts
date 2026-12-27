@@ -509,6 +509,7 @@ async function leadNameColumnTexts(page: import("@playwright/test").Page): Promi
 }
 
 async function pickLetter(page: import("@playwright/test").Page, letter: string) {
+  await page.getByRole("columnheader", { name: "Lead Name", exact: true }).hover();
   await alphabetControl(page).click();
   await page.getByRole("option", { name: letter, exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -819,10 +820,21 @@ test.describe("Leads list page", () => {
 
     const nameTrigger = page.getByRole("button", { name: "Lead Name column options" });
     const companyTrigger = page.getByRole("button", { name: "Company column options" });
+    const nameHeader = page.getByRole("columnheader", { name: "Lead Name", exact: true });
+    const nameLabel = nameHeader.locator('[data-part="header-label"]');
+    const idleLabel = requireBox(await nameLabel.boundingBox(), "name label");
+    const alphabet = alphabetControl(page);
+    await expect(nameTrigger).toHaveCSS("opacity", "0");
+    await expect(alphabet).toHaveCSS("opacity", "0");
+    await nameHeader.hover();
     await expect(nameTrigger).toHaveCSS("opacity", "1");
+    await expect(alphabet).toHaveCSS("opacity", "1");
+    expect(requireBox(await nameLabel.boundingBox(), "name label").x).toBe(idleLabel.x);
+    await nameTrigger.focus();
     await expect(companyTrigger).toHaveCSS("opacity", "0");
     await page.getByRole("columnheader", { name: "Company" }).hover();
     await expect(companyTrigger).toHaveCSS("opacity", "1");
+    await expect(nameTrigger).toHaveCSS("opacity", "1");
 
     const bulkUrls: string[] = [];
     page.on("request", (request) => {
@@ -856,6 +868,7 @@ test.describe("Leads list page", () => {
     expect(bulkParams.get("sort_by")).toBe("Company");
     expect(bulkParams.get("sort_order")).toBe("desc");
 
+    await nameHeader.hover();
     await nameTrigger.click();
     await page.getByRole("menu").getByRole("menuitem", { name: "Asc" }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
@@ -1630,6 +1643,7 @@ test.describe("Leads list page", () => {
     expectEdge(headerBox.height, headerHeight);
     expectEdge(headerBox.width, columnWidth);
 
+    await page.getByRole("columnheader", { name: "Lead Name", exact: true }).hover();
     await alphabetControl(page).click();
     const panel = page.locator(".alphabet-panel");
     await expect(panel).toBeVisible();

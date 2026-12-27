@@ -48,6 +48,7 @@ export interface SearchableSelectProps<T extends object> {
   /** Gap between the trigger and the panel; a negative value overlaps the trigger's border. */
   offset?: number;
   className?: string;
+  autoFocus?: boolean;
   triggerClassName?: string;
   popoverClassName?: string;
   contentClassName?: string;
@@ -77,6 +78,7 @@ export function SearchableSelect<T extends object>({
   panelTitle,
   offset,
   className,
+  autoFocus,
   triggerClassName,
   popoverClassName,
   contentClassName,
@@ -120,6 +122,7 @@ export function SearchableSelect<T extends object>({
         }}
       >
         <Button
+          autoFocus={autoFocus}
           aria-labelledby={`${labelId} ${valueId}`}
           className={
             triggerClassName ??
@@ -131,7 +134,14 @@ export function SearchableSelect<T extends object>({
           <span id={valueId} className="truncate">
             {valueText}
           </span>
-          <Icons.chevronDown className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+          {variant === "sort" ? (
+            <Icons.recordFormCaret
+              className="h-(--size-form-caret-height) w-(--size-form-caret-width) shrink-0 text-(--color-form-caret)"
+              aria-hidden="true"
+            />
+          ) : (
+            <Icons.chevronDown className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+          )}
         </Button>
         <Popover
           title={panelTitle}

@@ -28,7 +28,14 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     "true",
   );
   await switcher.getByRole("button", { name: "More presentations" }).click();
-  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeVisible();
+  const viewTypes = page.getByRole("menu");
+  const firstType = viewTypes.getByRole("menuitem").first();
+  await expect(firstType).toBeVisible();
+  await expect(firstType).not.toBeFocused();
+  await expect(firstType).toHaveCSS("height", "30px");
+  await expect(firstType.locator("svg")).toHaveCSS("width", "18px");
+  await expect(viewTypes.locator("..")).toHaveCSS("width", "210px");
+  await expect(viewTypes.locator("..")).toHaveCSS("border-radius", "6px");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
@@ -93,6 +100,7 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
   await expect(list.getByRole("columnheader", { name: "Deal Owner", exact: true })).toBeVisible();
 
   // Sort by Deal Name (DL-04)
+  await list.getByRole("columnheader", { name: "Deal Name", exact: true }).hover();
   await list.getByRole("button", { name: "Deal Name column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Deal_Name/);
@@ -106,6 +114,7 @@ test("Deals filters, alphabet, paging and record route", async ({ page }) => {
   await expect(list.getByRole("table", { name: "Records" })).toBeVisible();
 
   // Alphabet filter
+  await list.getByRole("columnheader", { name: "Deal Name", exact: true }).hover();
   await list.getByRole("button", { name: "Filter by first letter" }).click();
   await page.getByRole("option", { name: "D", exact: true }).click();
   await expect(list.getByRole("button", { name: "Filter by first letter" })).toContainText("D");

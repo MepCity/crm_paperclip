@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { LEADS_MODULE, moduleListDefaultPath, moduleRecordClonePath } from "./support/crm-paths";
-import { expectWithin1 } from "./support/geometry";
+import { expectWithin1, inlineContentWidth } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
@@ -120,21 +120,15 @@ test("clone geometry matches create lead layout", async ({ page }) => {
     "--text-2xl",
     "--font-weight-bold",
   );
-  const actions = await page.locator("[data-record-form-actions] > button").evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const box = button.getBoundingClientRect();
-      return { x: box.x, y: box.y, width: box.width, height: box.height };
-    }),
-  );
-  for (const [index, expected] of [
-    [1181, 74],
-    [1263, 119.5],
-    [1390.5, 59.5],
-  ].entries()) {
-    const box = actions[index];
+  const actions = page.locator("[data-record-form-actions] > button");
+  await expect(actions).toHaveCount(3);
+  let right = 1450;
+  for (const button of (await actions.all()).reverse()) {
+    const box = await button.boundingBox();
     if (!box) throw new Error("Missing action");
-    expectWithin1(box.x, expected[0] ?? 0);
-    expectWithin1(box.width, expected[1] ?? 0);
+    expectWithin1(box.x + box.width, right);
+    expectWithin1(box.width, (await inlineContentWidth(button)) + 28);
+    right = box.x - 8;
     expectWithin1(box.y, 62);
     expectWithin1(box.height, 32);
   }

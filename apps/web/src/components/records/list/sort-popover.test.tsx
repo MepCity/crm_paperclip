@@ -43,8 +43,14 @@ test("Sort starts at None/Ascending; choosing a field enables Apply and emits So
   const apply = vi.fn();
   render(<SortPopover fields={fields} sort={null} onApply={apply} />);
   const trigger = screen.getByRole("button", { name: "Sort" });
+  expect(trigger.querySelector("svg[aria-hidden='true']")).toBeTruthy();
   await user.click(trigger);
   const field = screen.getByRole("button", { name: /Sort By/ });
+  expect(document.activeElement).toBe(field);
+  expect(field.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
+  expect(
+    screen.getByRole("button", { name: /Order/ }).querySelector("svg")?.getAttribute("fill"),
+  ).toBe("currentColor");
   expect(field.textContent).toContain("None");
   expect(screen.getByText("Sort By").className).not.toContain("sr-only");
   expect(screen.getByText("Order").className).toContain("sr-only");

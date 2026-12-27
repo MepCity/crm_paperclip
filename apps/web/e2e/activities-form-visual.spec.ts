@@ -73,11 +73,13 @@ async function expectTaskFormVisual(page: Page) {
   // Lookup magnifier icon present on Contact and Account (requirement 8).
   await expect(page.getByRole("button", { name: "Open Contact Name lookup" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Related To lookup" })).toBeVisible();
-  // Toggles are bare 28 × 15 tracks with no text beside them (requirement 11).
+  // The 30 × 18 tracks align with the labels in the form label column.
   for (const field of ["Remind_At", "Recurring_Activity"]) {
     const track = await box(page.locator(`[data-form-field="${field}"] [data-switch-track]`));
-    near(track.width, 28);
-    near(track.height, 15);
+    near(track.width, 30);
+    near(track.height, 18);
+    const label = await box(page.locator(`[data-form-field="${field}"] .record-form-row__label`));
+    near(track.y + track.height / 2, label.y + (label.height + 8) / 2);
     // The label is visually hidden (sr-only): no painted text beside the track.
     const labelWidth = await page
       .locator(

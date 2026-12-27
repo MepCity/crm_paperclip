@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { openGallery } from "./support/gallery";
+import { inlineContentWidth } from "./support/geometry";
 import { expectType } from "./support/typography";
 
 // All expected metrics cite research/specs/list-views.md › Layout › Visual layout.
@@ -109,8 +110,11 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
   const primary = chrome.getByRole("button", { name: "Create Lead" });
   const more = chrome.getByRole("button", { name: "More", exact: true });
   const actions = chrome.getByRole("button", { name: "Actions" });
-  await box("split", split, 137.5, 33);
-  await box("primary", primary, 102.5, 33);
+  const primaryWidth = (await inlineContentWidth(primary)) + 24;
+  await box("split", split, primaryWidth + 35, 33);
+  await box("primary", primary, primaryWidth, 33);
+  await expect(primary).toHaveCSS("padding-left", "14px");
+  await expect(primary).toHaveCSS("padding-right", "10px");
   await expectType(page, primary, "--text-md", "--font-weight-semibold");
   await box("More", more, 34, 33);
   await expect(primary).toHaveCSS("border-top-left-radius", "6px");
@@ -144,7 +148,7 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
   // Create More / Actions menus.
   for (const [trigger, width, radius, label] of [
     [more, 180, "6px", "More menu"],
-    [actions, 342, "8px", "Actions menu"],
+    [actions, 342, "6px", "Actions menu"],
   ] as const) {
     await trigger.focus();
     await page.keyboard.press("ArrowDown");
@@ -154,6 +158,15 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
     await expect(popover).toHaveCSS("width", `${width}px`);
     await expect(popover).toHaveCSS("border-radius", radius);
     await expect(popover).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(popover).toHaveCSS("box-shadow", "rgba(0, 0, 0, 0.15) 0px 2px 8px 0px");
+    if (trigger === actions) {
+      const item = menu.getByRole("menuitem", { name: "Example action" });
+      await expect(item).toHaveCSS("height", "32px");
+      await expect(item).toHaveCSS("border-radius", "6px");
+      const outer = await popover.boundingBox();
+      const label = await item.locator("span").last().boundingBox();
+      expect((label?.x ?? 0) - (outer?.x ?? 0)).toBe(27);
+    }
     measured[label] = await popover.boundingBox();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
@@ -179,15 +192,19 @@ test("Sort popover matches its measured size and supports Apply and Cancel", asy
   const demo = page.getByRole("region", { name: "list chrome" });
   const trigger = demo
     .locator('[data-list-demo="sort"]')
-    .getByRole("button", { name: "Sort", exact: true });
+    .getByRole("button", { name: "Sort", exact: true, includeHidden: true });
   await trigger.click();
   const popover = page.locator(".record-sort-popover");
   await expect(popover).toHaveCSS("width", "384px");
-  await expect(popover).toHaveCSS("border-radius", "8px");
+  await expect(popover).toHaveCSS("border-radius", "6px");
+  await expect(popover).toHaveCSS("box-shadow", "rgba(0, 0, 0, 0.3) 0px 2px 8px 0px");
+  await expect(trigger).toHaveCSS("height", "27px");
+  await expect(trigger).toHaveCSS("background-color", "rgb(237, 240, 249)");
   await expect(popover).toHaveCSS("height", "157px");
   await expect(popover).toHaveCSS("border-top-width", "1px");
   await expect(popover).toHaveCSS("border-top-color", "rgb(206, 208, 225)");
   const field = page.getByRole("button", { name: /Sort By/ });
+  await expect(field).toBeFocused();
   const order = page.getByRole("button", { name: /Order/ });
   for (const select of [field, order]) {
     await expect(select).toHaveCSS("width", "150px");
@@ -227,8 +244,14 @@ test("Sort popover matches its measured size and supports Apply and Cancel", asy
   const selectorBottom = (fieldBox?.y ?? 0) + (fieldBox?.height ?? 0);
   expect(Math.abs((cancelBox?.y ?? 0) - selectorBottom - 20)).toBeLessThanOrEqual(1);
   expect(Math.abs((applyBox?.y ?? 0) - selectorBottom - 20)).toBeLessThanOrEqual(1);
-  expect(Math.abs((cancelBox?.width ?? 0) - 66.5)).toBeLessThanOrEqual(1);
-  expect(Math.abs((applyBox?.width ?? 0) - 60)).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((cancelBox?.width ?? 0) - (await inlineContentWidth(cancel)) - 26),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((applyBox?.width ?? 0) - (await inlineContentWidth(apply)) - 24),
+  ).toBeLessThanOrEqual(1);
+  await expect(cancel).toHaveCSS("border-radius", "4px");
+  await expect(apply).toHaveCSS("border-radius", "4px");
   const buttonGap = (applyBox?.x ?? 0) - ((cancelBox?.x ?? 0) + (cancelBox?.width ?? 0));
   expect(Math.abs(buttonGap - 8)).toBeLessThanOrEqual(1);
   const orderRight = (orderBox?.x ?? 0) + (orderBox?.width ?? 0);

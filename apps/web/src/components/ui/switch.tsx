@@ -20,7 +20,8 @@ const styles = {
     "relative flex w-fit cursor-default items-center gap-2 rounded-full outline-none " +
     "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
-  track: "relative flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5",
+  track:
+    "relative flex h-(--size-switch-height) w-(--size-switch-width) shrink-0 items-center rounded-(--radius-switch-track) border px-0.5",
   trackBorder: {
     off: "border-choice-border",
     on: "border-primary",

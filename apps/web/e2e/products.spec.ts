@@ -66,6 +66,7 @@ test("Products shell navigation, list views, columns, sort, and filter", async (
   await expect(list.locator("[data-view-pill]")).toHaveText("All Products");
 
   // Sort by Product Name
+  await list.getByRole("columnheader", { name: "Product Name", exact: true }).hover();
   await list.getByRole("button", { name: "Product Name column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Product_Name/);

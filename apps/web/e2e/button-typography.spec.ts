@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath, moduleRecordPath } from "./support/crm-paths";
 import { openGallery } from "./support/gallery";
+import { inlineContentWidth } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
@@ -46,10 +47,11 @@ test("Attach matches the measured related-card action", async ({ page }) => {
   await attach.scrollIntoViewIfNeeded();
   // typography.md > Related-list card action maps cap/x 9.5/7 to --text-sm.
   await expectType(page, attach, "--text-sm", "--font-weight-semibold");
-  // record-detail.md > Related-list card > Card shell: x1359.5–1438, y193–220.
   const box = await attach.boundingBox();
   expect(box).not.toBeNull();
-  expect(Math.abs((box?.width ?? 0) - 78.5)).toBeLessThanOrEqual(1);
+  expect(Math.abs((box?.width ?? 0) - (await inlineContentWidth(attach)) - 26)).toBeLessThanOrEqual(
+    1,
+  );
   expect(Math.abs((box?.height ?? 0) - 27)).toBeLessThanOrEqual(1);
   await expect(attach).toHaveCSS("border-width", "1px");
   await expect(attach).toHaveCSS("border-color", "rgb(84, 100, 242)");
@@ -101,7 +103,9 @@ test("record controls retain measured geometry and never cover the page footer",
     if (await campaigns.count()) {
       await expectType(page, campaigns, "--text-sm", "--font-weight-semibold");
       const box = await campaigns.boundingBox();
-      expect(Math.abs((box?.width ?? 0) - 122)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs((box?.width ?? 0) - (await inlineContentWidth(campaigns)) - 26),
+      ).toBeLessThanOrEqual(1);
       expect(Math.abs((box?.height ?? 0) - 27)).toBeLessThanOrEqual(1);
       await expect(campaigns).toHaveCSS("background-color", "rgb(240, 241, 255)");
       await expect(campaigns).toHaveCSS("color", "rgb(84, 100, 242)");

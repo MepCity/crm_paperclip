@@ -549,7 +549,7 @@ test.describe("Lead record detail page", () => {
     }).toPass({ timeout: 30_000 });
     const popover = menu.locator("..");
     await expect(popover).toHaveCSS("width", "217px");
-    await expect(popover).toHaveCSS("border-radius", "4px");
+    await expect(popover).toHaveCSS("border-radius", "6px");
     await expect(popover).toHaveCSS("border-color", "rgb(206, 208, 225)");
     const item = menu.getByRole("menuitem", { name: "Delete" });
     const itemBox = requireBox(await item.boundingBox(), "Delete menu row");
@@ -557,8 +557,8 @@ test.describe("Lead record detail page", () => {
     expectEdge(itemBox.height, 30);
     expect(Math.abs(itemBox.width - 203.5)).toBeLessThanOrEqual(1);
     expect(Math.abs(itemBox.x - popBox.x - 6.5)).toBeLessThanOrEqual(1);
-    // Clone (y 6), Share (36), Delete (66) — 30 px row pitch.
-    expect(itemBox.y - popBox.y).toBe(66);
+    // Clone (y 7), Share (37), Delete (67) — 30 px row pitch.
+    expect(itemBox.y - popBox.y).toBe(67);
     await item.focus();
     await expect(item).toHaveCSS("background-color", "rgb(240, 244, 252)");
     await expect(item).toHaveCSS("padding-left", "10.25px");

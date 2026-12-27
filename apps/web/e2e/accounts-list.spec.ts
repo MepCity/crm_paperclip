@@ -69,6 +69,7 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
 
   // Sort by Account Name (AL-04)
+  await list.getByRole("columnheader", { name: "Account Name", exact: true }).hover();
   await list.getByRole("button", { name: "Account Name column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Account_Name/);
@@ -105,6 +106,7 @@ test("Accounts filters, alphabet, paging and record route", async ({ page }) => 
   await expect(list.getByRole("table", { name: "Records" })).toBeVisible();
 
   // Alphabet filter (AL-36)
+  await list.getByRole("columnheader", { name: "Account Name", exact: true }).hover();
   await list.getByRole("button", { name: "Filter by first letter" }).click();
   await page.getByRole("option", { name: "A", exact: true }).click();
   await expect(list.getByRole("button", { name: "Filter by first letter" })).toContainText("A");

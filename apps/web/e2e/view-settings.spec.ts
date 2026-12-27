@@ -198,7 +198,7 @@ test.describe("Leads list View Settings", () => {
 
     // View Settings popover: about 264 px wide below the right table icon; white,
     // 6 px corners and shadow; rows around 30 px high.
-    const trigger = page.getByRole("button", { name: "View Settings" });
+    const trigger = page.getByRole("button", { name: "View Settings", includeHidden: true });
     await trigger.focus();
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "View Settings" });
@@ -206,6 +206,9 @@ test.describe("Leads list View Settings", () => {
     const popover = parentPopover(page);
     await expect(popover).toHaveCSS("width", "334px");
     await expect(popover).toHaveCSS("border-radius", "6px");
+    await expect(popover.locator("[data-menu-notch]")).toBeVisible();
+    await expect(trigger).toHaveCSS("border-width", "1px");
+    await expect(trigger).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(popover).toHaveCSS("background-color", "rgb(255, 255, 255)");
     expect(await popover.evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe("none");
     const popoverBox = requireBox(await popover.boundingBox(), "settings popover");
@@ -239,7 +242,9 @@ test.describe("Leads list View Settings", () => {
       await expectType(page, spanOf(row, label), "--text-md", "--font-weight-normal");
       await expectType(page, spanOf(row, value), "--text-md", "--font-weight-bold");
       const labelBox = requireBox(await spanOf(row, label).boundingBox(), `${label} label`);
+      const rowBox = requireBox(await row.boundingBox(), "settings row");
       const valueBox = requireBox(await spanOf(row, value).boundingBox(), `${value} value`);
+      expectEdge(labelBox.x - rowBox.x, 35);
       expectEdge(valueBox.height, labelBox.height, 1);
     }
 
@@ -268,12 +273,13 @@ test.describe("Leads list View Settings", () => {
     expect(viewModeParts.text).toBe("View Mode Wrap Text");
 
     for (const parts of [perPageParts, viewModeParts]) {
-      // Two glyphs: the leading icon and the submenu chevron at the row's right edge,
-      // both 16px (--size-menu-icon) and vertically centred in the 30px row.
+      // The leading icon and the solid submenu triangle share the row's center line.
       expect(parts.count).toBe(2);
+      expectEdge(parts.leading.width, 16);
+      expectEdge(parts.leading.height, 16);
+      expectEdge(parts.chevron.width, 4.5);
+      expectEdge(parts.chevron.height, 8);
       for (const glyph of [parts.leading, parts.chevron]) {
-        expectEdge(glyph.width, 16);
-        expectEdge(glyph.height, 16);
         expect(glyph.y + glyph.height / 2).toBeCloseTo(parts.rowBox.y + parts.rowBox.height / 2, 1);
       }
       expect(parts.chevron.x).toBeGreaterThan(parts.leading.x + parts.leading.width);
@@ -286,14 +292,14 @@ test.describe("Leads list View Settings", () => {
       1,
     );
 
-    // The trigger glyph is the framed settings sliders, not a bare gear.
+    // The button border frames the sliders while the settings menu is open.
     const triggerGlyph = requireBox(
       await trigger.locator("svg").boundingBox(),
       "View Settings trigger glyph",
     );
     expectEdge(triggerGlyph.width, 16);
     expectEdge(triggerGlyph.height, 16);
-    expect(await trigger.locator("svg rect").count()).toBe(1);
+    await expect(trigger.locator("svg circle")).toHaveCount(2);
 
     // Selected / disabled: highlighted settings-menu row fill #F0F4FC. Opening a menu
     // with the keyboard focuses its first row, so the highlighted row is whatever

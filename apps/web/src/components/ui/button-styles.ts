@@ -32,15 +32,18 @@ export const buttonStyles = {
     "font-semibold rounded-(--radius-create-menu) bg-linear-to-b from-(--color-unsaved-dialog-leave-start) to-(--color-unsaved-dialog-leave-end) text-(--color-unsaved-dialog-leave-text) data-hovered:bg-none data-hovered:from-(--color-unsaved-dialog-leave-start) data-hovered:to-(--color-unsaved-dialog-leave-end) data-pressed:bg-none data-pressed:from-(--color-unsaved-dialog-leave-start) data-pressed:to-(--color-unsaved-dialog-leave-end)",
 };
 
+const smallPopupButton =
+  "h-(--size-popover-sort-button-height) rounded-(--radius-popup-button)! px-(--size-popup-button-padding-inline) py-0 text-sm";
+
 export const buttonSizes = {
-  relatedAction: "h-(--size-list-filter-button-height) text-sm px-2.5 py-0",
+  relatedAction: smallPopupButton,
   cardSelector:
     "h-(--size-list-filter-button-height) min-w-(--size-record-column-selector-width) text-sm pl-2.5 pr-1 py-0 gap-1.5",
   pageSelector:
     "h-(--size-record-page-selector-height) w-(--size-record-page-selector-width) text-md px-3 py-0 gap-3",
   pageAction:
     "h-(--size-button-ellipsis-height) min-w-(--size-record-page-action-width) text-md px-[13px] py-0",
-  record: "h-(--size-button-ellipsis-height) text-md px-3 py-0",
+  record: "h-(--size-button-ellipsis-height) text-md px-(--size-form-action-padding-inline) py-0",
   compact: "p-0 text-md",
   selector: "p-0 text-base",
   avatar: "p-0 text-xs",
@@ -51,12 +54,41 @@ export const buttonSizes = {
   listSelection: "h-(--size-button-ellipsis-height) text-md px-3 py-0",
   toolbar: "h-(--size-button-split-height) text-sm px-3 py-0",
   splitPrimary:
-    "h-(--size-button-split-height) min-w-(--size-button-split-primary) text-md px-2 py-0",
+    "h-(--size-button-split-height) text-md ps-(--size-button-split-padding-start) pe-(--size-button-split-padding-end) py-0",
   splitArrow: "h-(--size-button-split-height) w-(--size-button-split-arrow) text-sm p-0",
   actions: "h-(--size-button-ellipsis-height) w-(--size-button-ellipsis-width) text-sm p-0",
   formAction: "h-(--size-form-action-height) text-md px-(--size-form-action-padding-inline) py-0",
+  popup: smallPopupButton,
   selectUserFooter:
     "box-border h-(--size-form-action-height) min-h-(--size-form-action-height) p-0 text-md font-semibold",
   sm: "text-sm px-3 py-1.5",
   md: "text-md px-4 py-2",
 };
+
+const BORDERED_VARIANTS = new Set<keyof typeof buttonStyles>([
+  "secondary",
+  "recordSecondary",
+  "recordSelector",
+  "relatedAction",
+  "selection",
+  "unsavedDialogStay",
+]);
+
+/**
+ * Resolves the size class for a variant. Form and record command buttons measure 14 px
+ * from outer edge to text: bordered variants carry a 1 px border so their CSS padding
+ * is 13 px (14 px incl. border), while borderless variants keep 14 px padding.
+ */
+export function buttonSizeClass(
+  variant: keyof typeof buttonStyles,
+  size: keyof typeof buttonSizes,
+): string {
+  const base = buttonSizes[size];
+  if ((size === "formAction" || size === "record") && BORDERED_VARIANTS.has(variant)) {
+    return base.replace(
+      "px-(--size-form-action-padding-inline)",
+      "px-[calc(var(--size-form-action-padding-inline)-1px)]",
+    );
+  }
+  return base;
+}

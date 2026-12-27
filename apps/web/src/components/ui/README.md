@@ -163,6 +163,11 @@ what the "no colour constants" rule forbids.
 | `--color-surface-pressed` | `#e5e7eb` | No pressed surface was captured. The list spec does not measure a pressed surface either | not yet measured |
 | `--color-focus-ring` | `#5464f2` | app-shell.md › Global search input › Footprint › "Blue `#5464F2` outline is visible" | from spec |
 | `--color-overlay` | `#313949` | app-shell.md › Global search dimmer › Area and colour › "`#313949` at approx. 50% opacity" | from spec |
+| `--color-board-header` | `#d9f4f7` | Record board column heading background | Interim |
+| `--color-board-header-rule` | `#96d0d0` | Record board column heading rule | Interim |
+| `--color-board-count` | `#bde4e7` | Record board column count badge background | Interim |
+| `--color-intro-illustration-backdrop` | `#edf0f4` | Introduction illustration backdrop | Interim |
+| `--color-date-picker-outside` | `#6b7487` | Date picker dates outside the active month | Interim |
 | `--color-rail-surface` | `#223458` | app-shell.md › Colour summary › "`#223458` › Rail surface and empty local Search interior" | from spec |
 | `--color-rail-surface-raised` | `#374d7f` | app-shell.md › Colour summary › "`#374D7F` › Open teamspace overflow trigger" | from spec |
 | `--color-rail-border` | `#505d81` | app-shell.md › Colour summary › "`#505D81` › Rail divider and local Search border" | from spec |
@@ -188,6 +193,10 @@ what the "no colour constants" rule forbids.
 | `--color-accent-amber` | `#f18e0a` | app-shell.md › Colour summary › "`#F18E0A` › Functional accent colours in pinned-link icons" | from spec |
 | `--color-accent-yellow` | `#e7b910` | app-shell.md › Colour summary › "`#E7B910` › Functional accent colours in pinned-link icons" | from spec |
 | `--color-panel-border` | `#dcdbee` | list-views.md › Surface and line colors › "panel and table outline 1 px `#DCDBEE`"; Table header and rows › "2 px `#DCDBEE` bottom border" and "1 px `#DCDBEE` divider on its right edge"; Table footer › "two 1 px `#DCDBEE` lines" | from spec |
+| `--color-settings-nav-border` | `#dce3ef` | Settings navigation border | Interim |
+| `--color-settings-nav-text` | `#313949` | Settings navigation text | Interim |
+| `--color-settings-nav-active` | `#f0f4fc` | Settings navigation active item background | Interim |
+| `--color-settings-nav-pill` | `#eef2f8` | Settings navigation item background on hover | Interim |
 | `--color-row-separator` | `#edf0f4` | list-views.md › Surface and line colors › "horizontal row separators 1 px `#EDF0F4`"; Table header and rows › "1 px `#EDF0F4` separator" | from spec |
 | `--color-control-border` | `#c5c4d3` | list-views.md › Surface and line colors › "filter search outline and unchecked checkbox border `#C5C4D3`"; Selected / disabled › "2 px `#C5C4D3` border" | from spec |
 | `--color-button-border` | `#d5d8e9` | list-views.md › Create and action buttons › "1 px `#D5D8E9` border" | from spec |
@@ -227,6 +236,23 @@ what the "no colour constants" rule forbids.
 | `--text-xl` | `1.15625rem` (18.5px) | typography.md › Recommendation › Page title › 18.5px / 510 | from spec |
 | `--text-2xl` | `1.28125rem` (20.5px) | typography.md › List and detail text roles › Size classes › 20.5–21.0px | from spec |
 | `--text-3xl` | `1.875rem` (30px) | No measured 30 px style. The list spec does not measure a 30 px style either | not yet measured |
+| `--text-control` | `0.875rem` | Native select and record board body text | Interim |
+| `--text-board-total` | `0.9375rem` | Record board column total text | Interim |
+| `--text-intro-title` | `1.25rem` | Introduction page title text | Interim |
+| `--size-board-header-rule` | `4px` | Record board column heading rule thickness | Interim |
+| `--size-board-card-line` | `22px` | Record board card text line height | Interim |
+| `--size-board-plus` | `18px` | Record board add icon size | Interim |
+| `--size-board-footer` | `40px` | Record board column footer height | Interim |
+| `--size-native-select-row` | `32px` | Native select trigger and option row height | Interim |
+| `--size-native-select-caret` | `8px` | Native select caret width | Interim |
+| `--size-native-select-picker-inset` | `4px` | Native select picker inner inset | Interim |
+| `--size-native-select-picker-max-height` | `300px` | Native select picker maximum height | Interim |
+| `--size-date-picker-cell` | `32px` | Date picker day cell size | Interim |
+| `--size-date-picker-inset` | `12px` | Date picker panel inset | Interim |
+| `--size-intro-margin` | `12px` | Introduction page inset | Interim |
+| `--size-intro-illustration` | `150px` | Introduction illustration width | Interim |
+| `--size-intro-caption-width` | `38ch` | Introduction caption maximum width | Interim |
+| `--radius-native-select` | `4px` | Native select trigger and picker corners | Interim |
 | `--radius-sm` | `0.125rem` (2px) | list-views.md › Selected / disabled › "Unselected checkboxes about 15 × 15 px with 2 px `#C5C4D3` border and 2–3 px radius". The token keeps the 2 px end of that range | from spec |
 | `--radius-md` | `0.375rem` (6px) | app-shell.md › Rail/active row › "approx. 6 px radius"; the same radius is measured on Rail/local Search, Top bar/right controls (quick create), Teamspace More Actions menu and its highlighted row, Top bar/global search, and Global search panel; list-views.md › Header and tab strip › "6 px corners"; Filter panel, Records table, Create and action buttons, View options popover, Create More / Actions menus, View Settings popover and Sort popover use the same 6 px corners | from spec |
 | `--radius-lg` | `0.5rem` (8px) | list-views.md › View edit form › "8 px corners" | from spec |
@@ -250,6 +276,33 @@ what the "no colour constants" rule forbids.
 | `--size-topbar-height` | `50px` | app-shell.md › Top bar › Bounds and surface › "x 320-1470, y 0-50; 50 high"; list-views.md › Header and tab strip › "Header about 50 px high" | from spec |
 | `--size-utility-strip-height` | `28px` | app-shell.md › Bottom utility strip › Bounds, surface, and elevation › "x 0-1470, y 807-835; 28 high" | from spec |
 | `--size-topbar-title-inset` | `16px` | app-shell.md › Top bar/page title › Position and type › "left x 336 (16 px from content edge)" | from spec |
+| `--size-settings-nav-width` | `240px` | Settings navigation desktop width | Interim |
+| `--size-settings-nav-mobile-max` | `40dvh` | Settings navigation maximum height on narrow screens | Interim |
+| `--size-settings-nav-head` | `48px` | Settings navigation home row height | Interim |
+| `--size-settings-nav-search-width` | `224px` | Settings navigation search width | Interim |
+| `--size-settings-nav-search-height` | `32px` | Settings navigation search height | Interim |
+| `--size-settings-nav-group` | `32px` | Settings navigation group heading height | Interim |
+| `--size-settings-nav-group-icon` | `18px` | Settings navigation group icon size | Interim |
+| `--size-settings-nav-link` | `30px` | Settings navigation link height | Interim |
+| `--size-settings-nav-link-width` | `220px` | Settings navigation link width | Interim |
+| `--size-settings-nav-link-inset` | `10px` | Settings navigation link inset from the rail | Interim |
+| `--size-settings-nav-link-padding` | `32px` | Settings navigation link text inset | Interim |
+| `--size-settings-nav-pill-padding` | `15px` | Settings navigation search result text inset | Interim |
+| `--size-settings-frame-gap` | `16px` | Gap between settings navigation and the main pane | Interim |
+| `--size-settings-frame-top` | `18px` | Inset above settings content | Interim |
+| `--size-settings-page-inset` | `30px` | Settings main pane inset | Interim |
+| `--size-settings-tab-row` | `42px` | Settings tab row height | Interim |
+| `--size-settings-tab-marker` | `3px` | Settings active tab underline thickness | Interim |
+| `--size-settings-table-row` | `40px` | Settings table row height | Interim |
+| `--size-settings-table-divider` | `2px` | Settings table heading divider thickness | Interim |
+| `--size-settings-pipeline-illustration` | `64px` | Settings pipeline illustration size | Interim |
+| `--size-settings-role-connector` | `20px` | Settings role tree connector length and indent | Interim |
+| `--radius-settings-card` | `8px` | Settings card corners | Interim |
+| `--text-settings-title` | `1.25rem` | Settings page title text | Interim |
+| `--text-settings-body` | `0.875rem` | Settings main pane and navigation group text | Interim |
+| `--text-settings-home-link` | `0.9375rem` | Settings home link text | Interim |
+| `--text-settings-audit` | `0.8125rem` | Settings audit log text | Interim |
+| `--duration-settings-nav` | `0.2s` | Settings navigation group expansion | Interim |
 | `--size-rail-row-width` | `calc(var(--size-rail-width) - 2 * var(--size-rail-inset))` | Default shell navigation width minus both row insets | from spec |
 | `--size-rail-row-height` | `30px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "300 wide x 30 high"; also Rail/active row and Rail/nested link | from spec |
 | `--size-rail-row-gap` | `6px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "6 px between rows" | from spec |
@@ -407,12 +460,14 @@ what the "no colour constants" rule forbids.
 | `--size-list-view-type-arrow-width` | `11px` | list-views.md › View type switcher › trailing dropdown arrow "11 × 6.5 px" ink box | from spec |
 | `--size-list-view-type-arrow-height` | `6.5px` | list-views.md › View type switcher › trailing dropdown arrow "11 × 6.5 px" ink box | from spec |
 | `--color-detail-divider` | `#d6d6e3` | record-detail.md › Details card › "`Hide Details` divider is 1 px `#D6D6E3`" | from spec |
-| `--size-detail-attach-width` | `78.5px` | record-detail.md › Related-list card › Card shell: Attach x 1359.5–1438 | measured |
 | `--size-detail-card-width` | `906px` | record-detail.md › Canvas and tab row › "first card left x 552, right x 1458" (906 px wide) | from spec |
 | `--size-detail-card-padding` | `20px` | record-detail.md › Related-list card › "Heading starts x 572" with card x 552 (20 px inset) | from spec |
 | `--size-detail-business-label-width` | `153.5px` | record-detail.md › Business card › labels end x 725.5 with card x 552 and 20 px inset | from spec |
 | `--size-detail-business-label-value-gap` | `45.5px` | record-detail.md › Business card › values start x 771, labels end x 725.5 | from spec |
-| `--size-detail-business-row-pitch` | `44.5px` | record-detail.md › Business card › "44.5 px average row pitch" | from spec |
+| `--size-detail-business-row-pitch` | `44px` | record-detail.md › Business card › minimum row height for the observed 44.5 px average pitch | derived from spec |
+| `--size-detail-business-handset` | `22px` | Record business card phone action size | Interim |
+| `--color-detail-business-handset` | `#047857` | Record business card phone action foreground | Interim |
+| `--color-detail-business-handset-bg` | `#def7e8` | Record business card phone action background | Interim |
 | `--size-detail-details-label-width` | `129px` | record-detail.md › Details card › left-column labels end x 701 with card x 552 and 20 px inset | from spec |
 | `--size-detail-details-label-value-gap` | `36.5px` | record-detail.md › Details card › left values start x 737.5, labels end x 701 | from spec |
 | `--size-detail-details-row-pitch` | `44px` | record-detail.md › Details card › "44 px average pitch for single-line rows" | from spec |
@@ -431,16 +486,13 @@ what the "no colour constants" rule forbids.
 | `--size-detail-cap-height` | `10.5px` | typography.md › List and detail text roles › cap height for text-md | from spec |
 | `--size-detail-card-width-rail-hidden` | `1126px` | record-detail.md › Hidden-rail layout › cards span x 332–1458 | from spec |
 | `--size-detail-column-width-rail-hidden` | `543px` | record-detail.md › Hidden-rail layout › two-column content inside 1126 px card | derived from spec |
-| `--size-detail-field-pencil-ink-left-rail-hidden` | `1000.5px` | record-detail.md › Details field pencil › rail-hidden solid ink left vs card x 332 | from spec |
 | `--size-detail-description-label-width` | `73px` | record-detail.md › Details full-width rows › Description label width | from spec |
 | `--size-detail-description-label-extend` | `39px` | record-detail.md › Details full-width rows › Description label extends 39.5px past the standard boundary; 39px fits local font raster within ±1px | derived from spec |
 | `--size-detail-field-pencil-size` | `11.5px` | record-detail.md › Details field pencil › solid ink box | from spec |
 | `--size-detail-field-pencil-above-label-cap` | `3px` | record-detail.md › Details field pencil › antialiased ink top 1.5 px above label cap and ink bottom on the baseline; the margin lands on the icon box, whose ink starts ~0.9 px inside it, so the box offset carries 1.5 px more than the spec's ink figure | derived from spec |
 | `--size-list-view-name-width` | `600px` | list-views.md › View edit form › "name input spans roughly 600 px" | from spec |
 | `--size-list-column-lane-width` | `280px` | list-views.md › View edit form › "selected-column lane about 280 px wide" | from spec |
-| `--size-button-split-width` | `137.5px` | list-views.md › Create and action buttons › "Split Create Lead 137.5 × 33 px" | from spec |
-| `--size-button-split-height` | `33px` | list-views.md › Create and action buttons › "Split Create Lead 137.5 × 33 px" | from spec |
-| `--size-button-split-primary` | `102.5px` | list-views.md › Create and action buttons › "primary segment 102.5 px" | from spec |
+| `--size-button-split-height` | `33px` | Create split button height | measured |
 | `--size-button-split-arrow` | `34px` | list-views.md › Create and action buttons › "a 34 px arrow segment" | from spec |
 | `--size-button-gap` | `8.5px` | list-views.md › Create and action buttons › "An 8.5 px gap separates it from the ellipsis button" | from spec |
 | `--size-button-ellipsis-width` | `44px` | list-views.md › Create and action buttons › "ellipsis button, which is 44 × 32 px" | from spec |
@@ -561,8 +613,6 @@ what the "no colour constants" rule forbids.
 | `--size-popover-sort-label-gap` | `18px` | list-views.md › Sort popover › "glyphs at x 444.5–489.5, y 162–174.5" | from spec |
 | `--size-popover-sort-actions-offset` | `20px` | list-views.md › Sort popover › "20 px below the selectors" | from spec |
 | `--size-popover-sort-button-height` | `27px` | list-views.md › Sort popover › "27 px high" | from spec |
-| `--size-popover-sort-cancel-width` | `66.5px` | list-views.md › Sort popover › "Cancel is 66.5 px wide" | from spec |
-| `--size-popover-sort-apply-width` | `60px` | list-views.md › Sort popover › "disabled Apply is 60 px wide" | from spec |
 | `--size-popover-sort-button-gap` | `8px` | list-views.md › Sort popover › "after an 8 px gap" | from spec |
 | `--size-popover-sort-field-dropdown-width` | `380px` | list-views.md › Sort By field dropdown › "380 × 268 px popover" | from spec |
 | `--size-popover-sort-field-dropdown-height` | `268px` | list-views.md › Sort By field dropdown › "380 × 268 px popover" | from spec |
@@ -670,10 +720,14 @@ what the "no colour constants" rule forbids.
 | `--size-form-portrait` | `48px` | record-detail.md › Layout › Visual layout › Create/edit form › Form surface and Lead Image › "48 px diameter" | from spec |
 | `--size-form-label-column-left` | `172px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "Labels end at x 516" with section at x 344 | from spec |
 | `--size-form-label-column-right` | `221.5px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "Labels end at x 1094.5" in the right column | from spec |
+| `--size-form-page-label-column-right` | `207px` | Right label column width on the record form page | Interim |
 | `--size-form-label-gap` | `37px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "37 px before their input" | from spec |
 | `--size-form-input-left-width` | `320px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "Left inputs x 553–873 (320 px wide)" | from spec |
 | `--size-form-input-right-width` | `314.5px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "right inputs x 1131.5–1446 (314.5 px wide)" | from spec |
 | `--size-form-column-gap` | `258.5px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › horizontal span from left input end to right input start (right label column + label gap; not a CSS flex gap) | from spec |
+| `--color-form-client-script` | `#ffffff` | Record form Client Script tab text | Interim |
+| `--color-form-client-script-bg` | `#282c33` | Record form Client Script tab background | Interim |
+| `--color-form-client-script-hover` | `#3c424c` | Record form Client Script tab hover background | Interim |
 | `--size-form-label-line-height` | `17.5px` | MEP-172 interim › wrapped field label line height | from spec |
 | `--size-form-label-padding-top` | `8px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › label block below the row top (MEP-172 interim, kept by MEP-234) | from spec |
 | `--size-form-label-baseline-offset` | `1px` | record-detail.md › Layout › Visual layout › Form text baselines › row 1 label cap top y 324 (12 px below the input top y 312); painted so a wrapped label keeps the measured row height | from spec |
@@ -687,7 +741,7 @@ what the "no colour constants" rule forbids.
 | `--size-form-control-padding-block` | `8px` | record-detail.md › Layout › Visual layout › Create/edit form › Description textarea vertical inset | from spec |
 | `--size-form-action-height` | `32px` | record-detail.md › Layout › Visual layout › Create/edit form › Create form button row; Select User dialog footer | from spec |
 | `--size-form-action-gap` | `8px` | MEP-172 / MEP-174 › gap between strip action buttons | from spec |
-| `--size-form-action-padding-inline` | `14.5px` | MEP-172 interim › strip action button horizontal padding | from spec |
+| `--size-form-action-padding-inline` | `14px` | Form page and record command side padding | measured |
 | `--size-form-field-group-padding-end` | `15px` | MEP-172 / MEP-174 › Address group input inset from right border (outer edge to input right +1 px border) | from spec |
 | `--size-form-field-group-body-top` | `30px` | MEP-172 / MEP-174 › first input below Address group top border (+1 px border to 31 px) | from spec |
 | `--size-form-field-group-margin-bottom` | `17px` | MEP-172 / MEP-174 › space below Address frame before next section title | from spec |
@@ -703,9 +757,6 @@ what the "no colour constants" rule forbids.
 | `--color-form-clear-address` | `#a0a8b8` | record-detail.md › Address frame › Clear All ink | from spec |
 | `--size-form-description-width` | `639px` | record-detail.md › Description Information and textarea › x 553–1192 | from spec |
 | `--size-form-description-extra-gap` | `17px` | record-detail.md › Description Information and textarea › 17 px larger than standard section gap | from spec |
-| `--size-form-page-cancel-width` | `74px` | record-detail.md › Fixed title/action strip › Cancel x 1181–1255 | from spec |
-| `--size-form-page-save-new-width` | `119.5px` | record-detail.md › Fixed title/action strip › Save and New x 1263–1382.5 | from spec |
-| `--size-form-page-save-width` | `59.5px` | record-detail.md › Fixed title/action strip › Save x 1390.5–1450 | from spec |
 | `--size-form-description-rule-gap` | `40px` | record-detail.md › Description Information and textarea › bottom y 750.5 to rule y 790.5 | from spec |
 | `--size-create-menu-width` | `670px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Popover panel › "x 534–1204, y 50–479 (670 × 429 px; border x 1203–1204, y 478–479)" | from spec |
 | `--size-create-menu-height` | `429px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Popover panel › "x 534–1204, y 50–479 (670 × 429 px; border x 1203–1204, y 478–479)" | from spec |
@@ -718,29 +769,10 @@ what the "no colour constants" rule forbids.
 | `--size-create-menu-search-height` | `30px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Search box › "x 565–852.5 (287.5 × 30 px), y 90–120" | from spec |
 | `--size-create-menu-list-top` | `75px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "10 visible before scroll, y 125–475" minus the panel top y 50 | from spec |
 | `--size-create-menu-list-height` | `350px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "10 visible before scroll, y 125–475" | from spec |
-| `--size-create-menu-row-height` | `34px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "row pitch 34 px" | from spec |
+| `--size-create-menu-row-height` | `32px` | Global create menu row pitch | measured |
 | `--size-create-menu-row-icon` | `7px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "ink x 579.5–586.5, y 138.5–145.5 in the first row (7 × 7 px, strokes about 1 px, `#313949`)" | from spec |
 | `--size-create-menu-row-icon-inset` | `45.5px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › glyph ink "x 579.5" minus the panel left edge x 534 | from spec |
 | `--size-create-menu-row-label-gap` | `13px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "Text label starts x 599.5–600.5" minus the glyph ink end x 586.5 | from spec |
-
-### Typeface
-
-The board selected **Figtree** on 2026-10-04 (MEP-66). We serve our chosen open-license
-font from its official source; we never copy the reference CRM's font files.
-
-- Official file: https://github.com/erikdkennedy/figtree/raw/master/fonts/variable/Figtree%5Bwght%5D.ttf
-- Embedded version: `Version 2.001`; variable `wght` axis 300–900, normal style.
-- File: `apps/web/src/app/fonts/figtree/figtree-variable.ttf`, unchanged bytes.
-- SHA-256: `c8d9e77bb970c18f7b55fd2d8c91f86c9e9cc42696da9c3e7bc4fffba1d3ef5a`.
-- License: SIL OFL 1.1, unchanged `OFL.txt` beside the font.
-- Official license: https://github.com/erikdkennedy/figtree/raw/master/OFL.txt
-- License SHA-256: `140d37233e7f3ce7313798befa9600893bcceaf41a55fa0fa5ad52f7f657a268`.
-
-To replace the typeface, update `--font-sans`, the single `@font-face` in `tokens.css`,
-and the font folder with the official file and license. Then refit the size and weight
-measurements in `typography.md`, update the tokens and this table, and verify the checksums,
-rendered widths and weight axis. Components inherit `--font-sans` and need no family edits.
-
 | `--color-record-primary-end` | `#134dc4` | record-detail.md › Header buttons › Primary bottom fill | from spec |
 | `--color-record-secondary-start` | `#fdfdfe` | record-detail.md › Header buttons › Secondary top fill | from spec |
 | `--color-record-secondary-end` | `#f1f0f7` | record-detail.md › Header buttons › Secondary bottom fill | from spec |
@@ -769,7 +801,6 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-record-tab-slice-width` | `108px` | record-detail.md › Canvas and tab row › 712 − 604 selected slice | from spec |
 | `--size-record-tab-slice-height` | `29px` | record-detail.md › Hidden-rail layout › Tab slices › 29 high | from spec |
 | `--size-record-menu-width` | `217px` | record-detail.md › More Options menu › Popover › 1380 − 1163 | from spec |
-| `--radius-record-menu` | `4px` | record-detail.md › More Options menu › Popover › 4 px corners | from spec |
 | `--size-record-menu-inset` | `5px` | record-detail.md › More Options menu › Rows and groups › 6 px inner highlight inset minus 1px edge; group padding | from spec |
 | `--size-record-menu-inset-inline` | `5.75px` | record-detail.md › More Options menu › Rows and groups › Highlight width 1373 − 1169.5 = 203.5; (217 − 203.5) / 2 minus 1px border | from spec |
 | `--size-record-menu-text-inset` | `10.25px` | record-detail.md › More Options menu › Rows and groups › 1180 − 1163 − 1 − 5.75 | from spec |
@@ -783,6 +814,12 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-record-scroll-right` | `44px` | record-detail.md › Existing-capture button measurements; strip height and bottom offset derived from y748–809 and y731 | from spec |
 | `--size-record-scroll-bottom` | `78px` | record-detail.md › Existing-capture button measurements; strip height and bottom offset derived from y748–809 and y731 | from spec |
 | `--size-record-scroll-footer-gap` | `17px` | record-detail.md › Existing-capture button measurements › Scroll To Top disc bottom to strip separator | from spec |
+| `--duration-record-scroll` | `700ms` | Record detail scroll to top | Interim |
+| `--duration-record-scroll-button` | `200ms` | Record detail scroll button transition | Interim |
+| `--duration-record-related-highlight` | `1500ms` | Record detail destination highlight hold | Interim |
+| `--duration-record-related-highlight-fade` | `250ms` | Record detail destination highlight fade | Interim |
+| `--duration-record-related-empty` | `800ms` | Record detail empty card reveal | Interim |
+| `--color-record-related-highlight` | `#fff3bf` | Record detail destination highlight background | Interim |
 | `--size-record-demo-height` | `560px` | Task-authorized Interim; unmeasured Scroll To Top / synthetic demo height | not yet measured |
 | `--color-status-current` | `#eeeffc` | record-detail.md › Visual layout › Status strip / current stage |
 | `--color-status-terminal-border` | `#ffadac` | record-detail.md › Visual layout › Hidden-rail layout / Terminal control |
@@ -849,8 +886,6 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-activity-form-strip-height` | `63px` | Activity forms and inventory line items | Form layout |
 | `--size-activity-form-strip-content-offset` | `4.5px` | Activity forms and inventory line items | Form layout |
 | `--size-activity-form-strip-inset` | `30px` | Activity forms and inventory line items | Form layout |
-| `--size-activity-form-switch-width` | `28px` | Activity forms and inventory line items | Form layout |
-| `--size-activity-form-switch-height` | `15px` | Activity forms and inventory line items | Form layout |
 | `--color-activity-form-lookup` | `#69758a` | Activity forms and inventory line items | Form layout |
 | `--color-activity-form-switch` | `#c8cdd6` | Activity forms and inventory line items | Form layout |
 | `--color-activity-form-switch-subdued` | `#dee1e6` | Activity forms and inventory line items | Form layout |
@@ -984,6 +1019,31 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-card-loader-bar-width` | `4px` | Card loading indicator bar width | measured |
 | `--size-card-loader-bar-height` | `18px` | Card loading indicator bar height | measured |
 | `--duration-card-loader` | `900ms` | Card loading indicator bar motion cycle duration | measured |
+| `--shadow-popup` | `0 2px 8px rgb(0 0 0 / 15%)` | Shared popup and menu drop shadow | measured |
+| `--shadow-popup-strong` | `0 2px 8px rgb(0 0 0 / 30%)` | Sort popup stronger drop shadow | measured |
+| `--radius-popup-button` | `4px` | Small popup button corner radius | measured |
+| `--radius-create-menu-panel` | `10px` | Global create window corner radius | measured |
+| `--radius-switch-track` | `10px` | Form switch track corner radius | measured |
+| `--size-popover-view-types-width` | `210px` | List view types menu width | measured |
+| `--size-view-types-menu-icon` | `18px` | List view types menu icon size | measured |
+| `--size-list-phone-icon` | `14px` | Phone icon size in list cells | measured |
+| `--size-list-phone-icon-gap` | `8px` | Gap between phone number and handset icon in list cells | measured |
+| `--size-button-split-padding-start` | `14px` | Create split button text segment start padding | measured |
+| `--size-button-split-padding-end` | `10px` | Create split button text segment end padding | measured |
+| `--size-popup-button-padding-inline` | `12px` | Small popup button horizontal padding | measured |
+| `--tracking-form-cancel-tr` | `0.25px` | Turkish form cancel label spacing at 14 px side padding | derived |
+| `--size-list-actions-item-padding-inline` | `20px` | List ellipsis actions menu row horizontal padding | measured |
+| `--size-settings-menu-item-padding-inline` | `10px` | Table settings menu row horizontal padding | measured |
+| `--size-settings-menu-icon-gap` | `9px` | Table settings menu gap between icon and text | measured |
+| `--size-settings-menu-notch` | `8px` | Table settings menu upward notch size | measured |
+| `--size-views-menu-entry-inset` | `26px` | Views menu entry text start inset inside row | measured |
+| `--text-views-group-heading` | `13px` | Views menu group heading font size | measured |
+| `--size-views-menu-max-height` | `480px` | Views menu panel maximum height so list scrolls between header and footer | interim |
+| `--size-create-menu-right-icon` | `16px` | Global create window right column icon size | measured |
+| `--size-create-menu-divider-inset` | `15px` | Global create window column divider end inset | measured |
+| `--size-switch-width` | `30px` | Form switch track width | measured |
+| `--size-switch-height` | `18px` | Form switch track height | measured |
+| `--size-form-switch-inset-top` | `9px` | Top inset aligning form switches on one line with their labels | measured |
 
 ### Measured values that carry no token
 

@@ -5,7 +5,7 @@ import { operationPath, operations } from "../src/lib/api/wire/operations";
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath } from "./support/crm-paths";
-import { expectWithin1, textSolidInkBand } from "./support/geometry";
+import { expectWithin1, inlineContentWidth, textSolidInkBand } from "./support/geometry";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -172,21 +172,15 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
     .boundingBox();
   if (!label) throw new Error("Missing label");
   expectWithin1(label.x + label.width, 1092);
-  const actions = await page.locator("[data-record-form-actions] > button").evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const box = button.getBoundingClientRect();
-      return { x: box.x, y: box.y, width: box.width, height: box.height };
-    }),
-  );
-  for (const [index, expected] of [
-    [1196, 74],
-    [1278, 119.5],
-    [1405.5, 59.5],
-  ].entries()) {
-    const box = actions[index];
+  const actions = page.locator("[data-record-form-actions] > button");
+  await expect(actions).toHaveCount(3);
+  let actionRight = 1465;
+  for (const button of (await actions.all()).reverse()) {
+    const box = await button.boundingBox();
     if (!box) throw new Error("Missing action");
-    expectWithin1(box.x, expected[0] ?? 0);
-    expectWithin1(box.width, expected[1] ?? 0);
+    expectWithin1(box.x + box.width, actionRight);
+    expectWithin1(box.width, (await inlineContentWidth(button)) + 28);
+    actionRight = box.x - 8;
     expectWithin1(box.y, 62);
     expectWithin1(box.height, 32);
   }

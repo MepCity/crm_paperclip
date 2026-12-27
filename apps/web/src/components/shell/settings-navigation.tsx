@@ -243,7 +243,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
               return JSON.stringify(open ? [...otherGroups, key] : otherGroups);
             });
           }}
-          className="flex h-(--size-settings-nav-group) w-full items-center gap-2 px-4 text-left text-(length:--text-settings-body) font-medium hover:bg-surface-hover"
+          className="flex h-(--size-settings-nav-group) w-full items-center gap-2 px-4 text-left text-(length:--text-settings-body) font-semibold hover:bg-surface-hover"
         >
           <Icon className="size-(--size-settings-nav-group-icon) shrink-0" aria-hidden="true" />
           <span className="flex-1">{title}</span>

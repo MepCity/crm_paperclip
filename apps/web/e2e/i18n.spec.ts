@@ -1,4 +1,6 @@
 import { signIn, signUpNewUser } from "./support/auth";
+import { moduleRecordPath } from "./support/crm-paths";
+import { expectWithin1 } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
@@ -31,12 +33,23 @@ test("saved Language switches shell EN/TR, survives reload and another session, 
     "Unsaved language draft",
   );
   await expect(draft.getByRole("button", { name: "Kaydet", exact: true })).toBeVisible();
+  await draft.evaluate(() => document.fonts.ready);
+  for (const [name, width] of [
+    ["İptal", 58],
+    ["Kaydet", 73],
+  ] as const) {
+    const action = draft.getByRole("button", { name, exact: true });
+    expectWithin1((await action.boundingBox())?.width ?? 0, width);
+    await expect(action).toHaveCSS("height", "32px");
+  }
   await expect(draft.getByRole("link", { name: "Müşteri Adayları", exact: true })).toBeVisible();
   const other = await browser.newContext();
   try {
     const second = await other.newPage();
     await signIn(second, user, { next: settings });
     await expect(second.locator("html")).toHaveAttribute("lang", "tr");
+    await second.goto(moduleRecordPath(org.slug, "Tasks", "110000000000000249"));
+    await expect(second.getByRole("button", { name: "Görev Kapat", exact: true })).toBeVisible();
   } finally {
     await other.close();
   }
