@@ -120,7 +120,7 @@ test("assignment rule and unverified organization address survive reload", async
   await page.reload();
   await expect(page.getByText("Unverified", { exact: true })).toBeVisible();
   await expect(
-    page.getByText(/can be verified only once a mail provider is connected/),
+    page.getByText(/Verify an address using your connected Google mailbox/),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("organization-address-pending.png"),
@@ -196,7 +196,7 @@ test("Turkish definition write screens preserve translated labels and pending st
   });
   await page.getByRole("button", { name: "Kaydet", exact: true }).click();
   await expect(page.getByText("Doğrulanmamış", { exact: true })).toBeVisible();
-  await expect(page.getByText(/e-posta sağlayıcısı bağlandığında doğrulanabilir/)).toBeVisible();
+  await expect(page.getByText(/Adresi bağlı Google posta kutunuzla doğrulayın/)).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("organization-address-pending-tr.png"),
     fullPage: true,

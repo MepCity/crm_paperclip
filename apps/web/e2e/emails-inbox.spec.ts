@@ -65,7 +65,7 @@ test("email folders and messages persist in URL and browser history", async ({ p
   );
   await page.reload();
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
-  await page.getByRole("button", { name: "Scheduled 0" }).click();
+  await page.getByRole("button", { name: "Scheduled", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No messages in Scheduled" })).toBeVisible();
 });
 
@@ -205,9 +205,9 @@ test("emails inbox control inventory (E-01..E-38) matches what Module 10 renders
   await expect(folderButtons).toHaveCount(4);
   await expect(folderButtons.nth(0)).toHaveAttribute("aria-label", /^Inbox \d+$/);
   await expect(folderButtons.nth(0)).toHaveAttribute("aria-current", "page");
-  await expect(folderButtons.nth(1)).toHaveAttribute("aria-label", /^Sent \d+$/);
+  await expect(folderButtons.nth(1)).toHaveAttribute("aria-label", "Sent");
   await expect(folderButtons.nth(2)).toHaveAttribute("aria-label", /^Drafts \d+$/);
-  await expect(folderButtons.nth(3)).toHaveAttribute("aria-label", /^Scheduled \d+$/);
+  await expect(folderButtons.nth(3)).toHaveAttribute("aria-label", "Scheduled");
 
   // 3. Message list section
   const messageList = page.getByRole("region", { name: "Message list" });
@@ -277,9 +277,11 @@ test("emails inbox control inventory (E-01..E-38) matches what Module 10 renders
   await expect(page).toHaveURL(/folder=inbox&message=conversation-1$/);
 
   // Keep the write guard active through the complete calendar round trip.
-  // Opening the unread message marked it as read, each time the inbox was shown; nothing else.
+  // Opening the unread message marked it as read and the shown inbox asked for new mail; nothing else.
   expect(
-    nonGetRequests.filter((request) => !/^PATCH \S+\/crm\/v2\.2\/mail\/messages$/.test(request)),
+    nonGetRequests.filter(
+      (request) => !/^PATCH \S+\/crm\/v2\.2\/mail\/(messages|mailboxes\/receiving)$/.test(request),
+    ),
   ).toEqual([]);
 
   // Clean page errors

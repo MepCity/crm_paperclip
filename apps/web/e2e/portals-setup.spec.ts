@@ -28,7 +28,7 @@ test.describe("Portals Setup Member Screens (ADR 0019a §6)", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // A6-13: the page says plainly that the address cannot send until a provider verifies it.
     await expect(
-      page.getByText(/An address can be verified only once a mail provider is connected/),
+      page.getByText(/Verify an address using your connected Google mailbox/),
     ).toBeVisible();
     await markOrganizationAddressVerified(org.slug, "support@mepcity.test");
 

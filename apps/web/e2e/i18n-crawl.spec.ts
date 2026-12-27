@@ -183,7 +183,7 @@ const ALLOWED_IN_TURKISH = [
   /\b(Junk|Not Qualified|Open) Leads\b/g,
   /\b(Sample \d+ )?(Account|Contact|Deal|Lead|Product|Quote|Invoice|Case|Solution|Campaign|Task|Meeting|Call) \d+\b/g,
 ];
-const ALLOWED_IN_ENGLISH = [/\bMepCity\b/g];
+const ALLOWED_IN_ENGLISH = [/\bMepCity\b/g, /Arslanlı CRM/g];
 
 /** English interface words that never occur in Turkish interface text. */
 const ENGLISH_WORDS = new Set(

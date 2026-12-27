@@ -5,6 +5,7 @@ import { outgoingFields } from "@crm/core/compliance";
 import { isAppError } from "@crm/core/errors";
 import { htmlToPlainText } from "@crm/core/mail/html-text";
 import { createMailOutbox } from "@crm/core/mail/outbox";
+import { automaticSender } from "@crm/core/mail/sender-policy";
 import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
 import { mailProvider } from "./provider";
@@ -31,6 +32,14 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     const to = members.flatMap(({ userId, email }) =>
       recipients.has(userId) ? [{ address: email }] : [],
     );
+    // Without a sender nothing can be sent, whoever the recipients are.
+    const { reason } = await automaticSender(
+      source.repository,
+      actor.orgId,
+      owner.userId,
+      async () => owner.email,
+    );
+    if (reason === "no_mail_account" || reason === "default_sender_unavailable") return reason;
     mailProvider.recipientGuard(to);
     const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
     const records = getRecordService(ctx);
