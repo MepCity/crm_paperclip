@@ -122,7 +122,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       { wrapper: wrapper(service) },
     );
     await user.click(await screen.findByRole("button", { name: "Sırala" }));
-    await user.click(await screen.findByRole("button", { name: /Hiçbiri/ }));
+    await user.click(await screen.findByRole("button", { name: "Sıralama Ölçütü Bulunamadı" }));
     expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Müşteri Adayı Adı" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Company" })).toBeNull();

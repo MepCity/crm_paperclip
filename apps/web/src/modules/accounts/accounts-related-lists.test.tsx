@@ -335,7 +335,7 @@ describe("RecordPageFrame with Accounts rail metadata", () => {
     const notesRow = within(rail)
       .getByRole("link", { name: "Notes" })
       .closest("div[class*='flex items-center']");
-    expect(notesRow?.querySelector("button")).not.toBeNull();
+    expect(notesRow?.querySelector("button")).toBeNull();
 
     await user.click(within(rail).getByRole("link", { name: "Notes" }));
     expect(notesRow?.querySelector("button")).not.toBeNull();

@@ -196,11 +196,13 @@ test("empty rail has heading only; scroll control appears and returns to top", a
   expect(screen.getByRole("heading", { name: "Related List" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Scroll To Top" })).toBeNull();
   const scroller = container.querySelector("[data-record-scroller]") as HTMLDivElement;
-  scroller.scrollTo = vi.fn();
+  Object.defineProperty(scroller, "clientHeight", { value: 200 });
   scroller.scrollTop = 200;
   fireEvent.scroll(scroller);
   await user.click(screen.getByRole("button", { name: "Scroll To Top" }));
-  expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 0 });
+  expect(scroller.scrollTop).toBe(0);
+  expect(document.activeElement).toBe(scroller);
+  fireEvent.scroll(scroller);
   expect(screen.queryByRole("button", { name: "Scroll To Top" })).toBeNull();
 });
 

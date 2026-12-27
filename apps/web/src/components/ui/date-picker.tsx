@@ -27,7 +27,6 @@ import {
   Text,
 } from "react-aria-components";
 import { Icons } from "./icon";
-import "./date-picker.css";
 
 export const dateCalendarPopoverClass = "date-calendar-popover";
 export const dateCalendarDialogClass = "date-calendar-dialog";

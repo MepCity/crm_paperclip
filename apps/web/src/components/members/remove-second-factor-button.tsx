@@ -32,7 +32,10 @@ export function RemoveSecondFactorButton({
       (): ActionState => ({ status: "error", message: t("common.error") }),
     );
     setBusy(false);
-    if (result.status === "error") return setProblem(result.message);
+    if (result.status === "error") {
+      setProblem(result.message);
+      throw new Error(result.message);
+    }
     setOpen(false);
     router.refresh();
   }

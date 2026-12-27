@@ -164,7 +164,7 @@ export function RecordPageFrame({
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTopRef = useRef<HTMLButtonElement>(null);
   const pendingTargetRef = useRef<RelatedListEntry | null>(null);
-  const programmaticScroll = useRef(false);
+  const programmaticScroll = useRef<"moving" | number | undefined>(undefined);
   const cancelScroll = useRef<(() => void) | undefined>(undefined);
   const clearHighlight = useRef<(() => void) | undefined>(undefined);
   const [scrolled, setScrolled] = useState(false);
@@ -184,12 +184,13 @@ export function RecordPageFrame({
 
       cancelScroll.current?.();
       clearHighlight.current?.();
-      programmaticScroll.current = true;
+      programmaticScroll.current = "moving";
       const view = scroller.getBoundingClientRect();
       const top = view.height
         ? scroller.scrollTop + target.getBoundingClientRect().top - view.top
         : target.offsetTop;
       cancelScroll.current = scrollRecord(scroller, top, () => {
+        programmaticScroll.current = scroller.scrollTop;
         clearHighlight.current = highlightRelatedHeading(target);
       });
       setUncontrolledSelectedId(entry.id);
@@ -215,7 +216,7 @@ export function RecordPageFrame({
     if (!scroller) return;
     const interruptScroll = () => {
       cancelScroll.current?.();
-      programmaticScroll.current = false;
+      programmaticScroll.current = undefined;
     };
     const inputEvents = ["wheel", "touchmove", "pointerdown", "keydown"];
     for (const event of inputEvents)
@@ -262,7 +263,14 @@ export function RecordPageFrame({
   function handleScroll(event: React.UIEvent<HTMLDivElement>) {
     const scroller = event.currentTarget;
     setScrolled(scroller.scrollTop > 0 && scroller.scrollTop >= scroller.clientHeight);
-    if (scroller.scrollTop > 0 && !programmaticScroll.current && relatedEntries.length > 0) {
+    // The final scroll event can arrive after the animation callback.
+    if (
+      programmaticScroll.current === "moving" ||
+      programmaticScroll.current === scroller.scrollTop
+    )
+      return;
+    programmaticScroll.current = undefined;
+    if (scroller.scrollTop > 0 && relatedEntries.length > 0) {
       const activeId = getActiveRelatedEntryId(scroller, relatedEntries, activeSelectedId);
       if (activeId && activeId !== activeSelectedId) {
         setUncontrolledSelectedId(activeId);
@@ -383,7 +391,7 @@ export function RecordPageFrame({
             pendingTargetRef.current = null;
             cancelScroll.current?.();
             clearHighlight.current?.();
-            programmaticScroll.current = false;
+            programmaticScroll.current = undefined;
             onTabChange(String(id));
             if (scrollRef.current) scrollRef.current.scrollTop = 0;
             setScrolled(false);
@@ -454,9 +462,11 @@ export function RecordPageFrame({
             if (!scroller) return;
             cancelScroll.current?.();
             clearHighlight.current?.();
-            programmaticScroll.current = true;
+            programmaticScroll.current = "moving";
             scroller.focus({ preventScroll: true });
-            cancelScroll.current = scrollRecord(scroller, 0);
+            cancelScroll.current = scrollRecord(scroller, 0, () => {
+              programmaticScroll.current = scroller.scrollTop;
+            });
             const first = relatedEntries[0];
             if (first) {
               setUncontrolledSelectedId(first.id);

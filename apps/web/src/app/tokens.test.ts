@@ -182,10 +182,7 @@ test("retired typography tokens and utilities never fall back to framework defau
 });
 
 test("shell dimensions and motion use the measured token values", () => {
-  const shellCss = readFileSync(resolve(directory, "shell-tokens.css"), "utf8");
-  const byName = new Map(
-    [...declared, ...cssTokens(shellCss)].map(({ name, value }) => [name, value]),
-  );
+  const byName = new Map(declared.map(({ name, value }) => [name, value]));
   for (const [name, value] of Object.entries({
     "--size-rail-width": "302px",
     "--size-rail-width-max": "320px",

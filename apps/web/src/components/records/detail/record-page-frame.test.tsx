@@ -228,6 +228,44 @@ test("a rail click selects immediately and highlights the heading after the scro
   expect(heading.hasAttribute("data-record-related-highlight")).toBe(true);
 });
 
+test("visible-card tracking resumes after a rail scroll without another input event", async () => {
+  vi.useFakeTimers({ toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+  const { user, scroller, onRelatedSelectionChange } = setup({
+    relatedEntries: entries.map((entry) => ({ ...entry, tabId: "overview" })),
+    tabs: [
+      {
+        id: "overview",
+        label: "Overview",
+        content: (
+          <>
+            <section id="summary-section">Summary content</section>
+            <section id="history-section">History content</section>
+          </>
+        ),
+      },
+    ],
+  });
+  scroller.style.setProperty("--duration-record-scroll", "700ms");
+  Object.defineProperties(scroller, {
+    clientHeight: { value: 300 },
+    scrollHeight: { value: 1400 },
+  });
+  Object.defineProperty(screen.getByText("Summary content"), "offsetHeight", { value: 600 });
+  Object.defineProperty(screen.getByText("History content"), "offsetTop", { value: 600 });
+
+  await user.click(screen.getByRole("link", { name: "History" }));
+  act(() => vi.advanceTimersByTime(350));
+  fireEvent.scroll(scroller);
+  act(() => vi.advanceTimersByTime(400));
+  fireEvent.scroll(scroller);
+  expect(onRelatedSelectionChange).toHaveBeenCalledExactlyOnceWith("history");
+
+  scroller.scrollTop = 200;
+  fireEvent.scroll(scroller);
+  expect(onRelatedSelectionChange).toHaveBeenLastCalledWith("summary");
+  expect(screen.getByRole("link", { name: "Summary" }).getAttribute("aria-current")).toBe("page");
+});
+
 test.each(["app", "system"])("rail navigation obeys %s reduced motion", async (preference) => {
   if (preference === "app") document.documentElement.dataset.motion = "minimum";
   else vi.stubGlobal("matchMedia", () => ({ matches: true }));

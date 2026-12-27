@@ -8,7 +8,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { createComponentPresenter, shortNumber } from "./labels";
 import type { ComponentResult, MeasureInfo, RecordsRequest } from "./port";
-import "./card-loader.css";
+import "@/components/parts.css";
 
 const COLORS = [
   "var(--color-chart-1)",

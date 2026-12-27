@@ -69,6 +69,9 @@ const COLOUR_GROUPS = [
   {
     label: "Single screens",
     tokens: [
+      "--color-board-header",
+      "--color-board-header-rule",
+      "--color-board-count",
       "--color-ribbon-future",
       "--color-ribbon-future-text",
       "--color-ribbon-overdue",
@@ -97,6 +100,12 @@ const COLOUR_GROUPS = [
       "--color-calendar-month-entry-bg",
       "--color-card-table-stripe",
       "--color-card-table-separator",
+      "--color-intro-illustration-backdrop",
+      "--color-date-picker-outside",
+      "--color-settings-nav-border",
+      "--color-settings-nav-text",
+      "--color-settings-nav-active",
+      "--color-settings-nav-pill",
       "--color-sticky-yellow",
       "--color-sticky-orange",
       "--color-sticky-pink",
@@ -126,6 +135,9 @@ const COLOUR_GROUPS = [
       "--color-form-caret",
       "--color-form-input-end",
       "--color-form-portrait-ring",
+      "--color-form-client-script",
+      "--color-form-client-script-bg",
+      "--color-form-client-script-hover",
     ],
   },
   {
@@ -139,6 +151,9 @@ const COLOUR_GROUPS = [
       "--color-record-tab-border",
       "--color-record-rail-toggle-shown",
       "--color-record-rail-toggle-hidden-border",
+      "--color-detail-business-handset",
+      "--color-detail-business-handset-bg",
+      "--color-record-related-highlight",
     ],
   },
   {
@@ -224,6 +239,19 @@ const COLOUR_GROUPS = [
       "--color-menu-icon",
       "--color-utility-border",
       "--color-utility-help",
+      "--color-utility-icon",
+      "--color-utility-help-start",
+      "--color-utility-help-end",
+      "--color-utility-help-shade",
+      "--color-utility-help-active-shade",
+      "--color-utility-help-ink",
+      "--color-reminders-header",
+      "--color-reminders-header-ink",
+      "--color-shell-rail-folder",
+      "--color-shell-edge-blue",
+      "--color-shell-rail-reports",
+      "--color-shell-progress-segment",
+      "--color-shell-create-active",
     ],
   },
   {
@@ -273,6 +301,13 @@ const COLOUR_GROUPS = [
 ] as const;
 
 const TEXT_TOKENS = [
+  "--text-control",
+  "--text-board-total",
+  "--text-intro-title",
+  "--text-settings-title",
+  "--text-settings-body",
+  "--text-settings-home-link",
+  "--text-settings-audit",
   "--text-2xs",
   "--text-xs",
   "--text-sm",
@@ -285,6 +320,7 @@ const TEXT_TOKENS = [
 ] as const;
 
 const WEIGHT_TOKENS = [
+  "--font-weight-board-heading",
   "--font-weight-normal",
   "--font-weight-semibold",
   "--font-weight-bold",
@@ -359,6 +395,10 @@ const TYPE_ROLES = [
 const FONT_TOKENS = ["--font-sans", "--font-mono"] as const;
 
 const RADIUS_TOKENS = [
+  "--radius-native-select",
+  "--radius-settings-card",
+  "--radius-activity-form-control",
+  "--radius-line-items-frame",
   "--radius-detail-inline-control",
   "--radius-record-menu",
   "--radius-status-control",
@@ -374,6 +414,7 @@ const RADIUS_TOKENS = [
 ] as const;
 
 const SHADOW_TOKENS = [
+  "--shadow-reminders",
   "--shadow-sm",
   "--shadow-md",
   "--shadow-lg",
@@ -386,6 +427,27 @@ const SIZE_GROUPS = [
     label: "Settings, calendar and dashboard cards",
     tokens: [
       "--size-setup-content-max-width",
+      "--size-settings-nav-width",
+      "--size-settings-nav-mobile-max",
+      "--size-settings-nav-head",
+      "--size-settings-nav-search-width",
+      "--size-settings-nav-search-height",
+      "--size-settings-nav-group",
+      "--size-settings-nav-group-icon",
+      "--size-settings-nav-link",
+      "--size-settings-nav-link-width",
+      "--size-settings-nav-link-inset",
+      "--size-settings-nav-link-padding",
+      "--size-settings-nav-pill-padding",
+      "--size-settings-frame-gap",
+      "--size-settings-frame-top",
+      "--size-settings-page-inset",
+      "--size-settings-tab-row",
+      "--size-settings-tab-marker",
+      "--size-settings-table-row",
+      "--size-settings-table-divider",
+      "--size-settings-pipeline-illustration",
+      "--size-settings-role-connector",
       "--size-setup-card-icon",
       "--size-setup-card-icon-gap",
       "--size-setup-link-font",
@@ -395,7 +457,6 @@ const SIZE_GROUPS = [
       "--size-calendar-sidebar-width",
       "--size-calendar-sidebar-max-width",
       "--size-card-title-font",
-      "--duration-card-controls",
       "--size-calendar-month-entry-height",
       "--size-calendar-month-day-font",
       "--size-calendar-month-time-font",
@@ -408,6 +469,13 @@ const SIZE_GROUPS = [
       "--size-card-comparison-row-height",
       "--size-card-loader-bar-width",
       "--size-card-loader-bar-height",
+      "--size-board-header-rule",
+      "--size-board-card-line",
+      "--size-board-plus",
+      "--size-board-footer",
+      "--size-intro-margin",
+      "--size-intro-illustration",
+      "--size-intro-caption-width",
     ],
   },
   {
@@ -566,6 +634,23 @@ const SIZE_GROUPS = [
       "--size-topbar-height",
       "--size-utility-strip-height",
       "--size-topbar-title-inset",
+      "--size-rail-width-max",
+      "--size-rail-resize-hit",
+      "--size-rail-folded-label",
+      "--stroke-rail-icon",
+      "--size-utility-chat-cell",
+      "--size-utility-tool-cell",
+      "--size-utility-tool-icon",
+      "--size-utility-label",
+      "--size-utility-panel-height",
+      "--size-reminders-width",
+      "--size-reminders-header",
+      "--size-recent-items-width",
+      "--size-accessibility-panel-width",
+      "--size-profile-panel-width",
+      "--size-profile-close",
+      "--size-shell-progress-height",
+      "--size-shell-progress-segment",
     ],
   },
   {
@@ -742,6 +827,7 @@ const SIZE_GROUPS = [
       "--size-detail-business-label-width",
       "--size-detail-business-label-value-gap",
       "--size-detail-business-row-pitch",
+      "--size-detail-business-handset",
       "--size-detail-details-label-width",
       "--size-detail-details-label-value-gap",
       "--size-detail-details-row-pitch",
@@ -760,7 +846,6 @@ const SIZE_GROUPS = [
       "--size-detail-cap-height",
       "--size-detail-card-width-rail-hidden",
       "--size-detail-column-width-rail-hidden",
-      "--size-detail-field-pencil-ink-left-rail-hidden",
       "--size-detail-description-label-width",
       "--size-detail-description-label-extend",
       "--size-detail-field-pencil-size",
@@ -1020,6 +1105,13 @@ const SIZE_GROUPS = [
       "--size-form-portrait",
       "--size-form-label-column-left",
       "--size-form-label-column-right",
+      "--size-native-select-row",
+      "--size-native-select-caret",
+      "--size-native-select-picker-inset",
+      "--size-native-select-picker-max-height",
+      "--size-date-picker-cell",
+      "--size-date-picker-inset",
+      "--size-form-page-label-column-right",
       "--size-form-label-gap",
       "--size-form-label-line-height",
       "--size-form-label-padding-top",
@@ -1093,6 +1185,26 @@ const SIZE_GROUPS = [
 ] as const;
 
 const MOTION_TOKENS = [
+  "--duration-settings-nav",
+  "--duration-list-filter-slide",
+  "--duration-record-scroll",
+  "--duration-record-scroll-button",
+  "--duration-record-related-highlight",
+  "--duration-record-related-highlight-fade",
+  "--duration-record-related-empty",
+  "--duration-card-controls",
+  "--duration-rail-toggle",
+  "--duration-rail-group",
+  "--duration-shell-app-menu",
+  "--duration-shell-control",
+  "--duration-shell-create-enter",
+  "--duration-shell-fade",
+  "--duration-utility-slide",
+  "--duration-recent-items-slide",
+  "--duration-profile-slide",
+  "--duration-profile-overlay",
+  "--duration-shell-progress",
+  "--delay-shell-progress",
   "--duration-dialog-slide",
   "--duration-side-panel-slide",
   "--duration-dialog-backdrop",
@@ -1106,7 +1218,6 @@ const MOTION_TOKENS = [
   "--duration-skeleton-shimmer",
   "--duration-card-loader",
 ] as const;
-const DURATION_TOKENS = ["--duration-list-filter-slide"] as const;
 
 const ALL_TOKENS = [
   ...COLOUR_GROUPS.flatMap((group) => group.tokens),
@@ -1115,7 +1226,6 @@ const ALL_TOKENS = [
   ...FONT_TOKENS,
   ...RADIUS_TOKENS,
   ...SHADOW_TOKENS,
-  ...DURATION_TOKENS,
   ...SIZE_GROUPS.flatMap((group) => group.tokens),
   ...MOTION_TOKENS,
 ];
@@ -1288,7 +1398,12 @@ export default function TokensDemo() {
                   <span
                     aria-hidden="true"
                     data-token={token}
-                    style={{ width: `var(${token})` }}
+                    style={{
+                      width:
+                        token === "--stroke-rail-icon"
+                          ? `calc(var(${token}) * 1px)`
+                          : `var(${token})`,
+                    }}
                     className="block h-3 rounded-sm bg-primary"
                   />
                   <code className="block text-xs text-text-muted">
