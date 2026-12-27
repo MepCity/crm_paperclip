@@ -8,6 +8,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { Icons } from "@/components/ui/icon";
+import { IntroPage } from "@/components/ui/intro-page";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import {
   Table,
   TableBody,
@@ -56,61 +59,75 @@ export function TrustedDomainScreen({
     >
       <div className="flex flex-wrap items-center gap-4">
         <h2 className="grow text-xl font-semibold text-text">{t("security.domains.title")}</h2>
-        <Button
-          isDisabled={domains.length >= TRUSTED_DOMAIN_LIMITS.domains}
-          onPress={() => setEditing("new")}
-        >
-          {t("security.domains.new")}
-        </Button>
+        {domains.length > 0 && (
+          <Button
+            isDisabled={domains.length >= TRUSTED_DOMAIN_LIMITS.domains}
+            onPress={() => setEditing("new")}
+          >
+            {t("security.domains.new")}
+          </Button>
+        )}
       </div>
-      <p className="text-md text-text-muted">{t("security.domains.intro")}</p>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("security.domains.name")}</TableHead>
-            <TableHead>{t("security.domains.domain")}</TableHead>
-            <TableHead>{t("security.domains.description")}</TableHead>
-            <TableHead>{t("security.domains.modified")}</TableHead>
-            <TableHead>{t("security.domains.actions")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody columnCount={5} emptyMessage={t("security.domains.empty")}>
-          {domains.map((domain) => (
-            <TableRow key={domain.id}>
-              <TableCell>{domain.name}</TableCell>
-              <TableCell>
-                <span className="break-all">{domain.domain}</span>
-              </TableCell>
-              <TableCell>{domain.description}</TableCell>
-              <TableCell>
-                {formatDateTime(domain.updatedAt, format)}
-                <span className="block text-text-muted">{domain.updatedByName}</span>
-              </TableCell>
-              <TableCell>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("security.domains.editNamed", { name: domain.name })}
-                  onPress={() => setEditing(domain)}
-                >
-                  {t("common.actions.edit")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("security.domains.deleteNamed", { name: domain.name })}
-                  onPress={() => {
-                    setProblem(null);
-                    setDeleting(domain);
-                  }}
-                >
-                  {t("common.actions.delete")}
-                </Button>
-              </TableCell>
+      <p className="text-(length:--text-settings-body) text-text-muted">
+        {t("security.domains.intro")}
+      </p>
+      {domains.length === 0 ? (
+        <IntroPage layout="settings" illustration={<SettingsIllustration kind="domain" />}>
+          <span className="sr-only">{t("security.domains.empty")}</span>
+          <Button className="gap-1" onPress={() => setEditing("new")}>
+            <Icons.plus className="size-4" aria-hidden="true" />
+            {t("security.domains.new")}
+          </Button>
+        </IntroPage>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("security.domains.name")}</TableHead>
+              <TableHead>{t("security.domains.domain")}</TableHead>
+              <TableHead>{t("security.domains.description")}</TableHead>
+              <TableHead>{t("security.domains.modified")}</TableHead>
+              <TableHead>{t("security.domains.actions")}</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {domains.map((domain) => (
+              <TableRow key={domain.id}>
+                <TableCell>{domain.name}</TableCell>
+                <TableCell>
+                  <span className="break-all">{domain.domain}</span>
+                </TableCell>
+                <TableCell>{domain.description}</TableCell>
+                <TableCell>
+                  {formatDateTime(domain.updatedAt, format)}
+                  <span className="block text-text-muted">{domain.updatedByName}</span>
+                </TableCell>
+                <TableCell>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("security.domains.editNamed", { name: domain.name })}
+                    onPress={() => setEditing(domain)}
+                  >
+                    {t("common.actions.edit")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("security.domains.deleteNamed", { name: domain.name })}
+                    onPress={() => {
+                      setProblem(null);
+                      setDeleting(domain);
+                    }}
+                  >
+                    {t("common.actions.delete")}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
       <DialogTrigger isOpen={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <span hidden />
         <Dialog title={t(editing === "new" ? "security.domains.new" : "security.domains.edit")}>

@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { saveBlob } from "@/lib/save-blob";
 import { Choice, controlClass } from "@/modules/automation-rules/controls";
@@ -90,13 +92,15 @@ export function DataModelScreen({
 
   if (!view)
     return (
-      <section
-        aria-label={t("dataModel.title")}
-        className="flex flex-col items-center gap-4 rounded-lg border border-border bg-surface p-16 text-center shadow-xs"
-      >
-        <h2 className="text-xl font-semibold text-text">{t("dataModel.title")}</h2>
-        <p className="max-w-2xl text-md text-text-muted">{t("dataModel.intro")}</p>
-        <Button onPress={() => setView("map")}>{t("dataModel.create")}</Button>
+      <section aria-label={t("dataModel.title")}>
+        <IntroPage
+          layout="settings"
+          heading={t("dataModel.title")}
+          text={t("dataModel.intro")}
+          illustration={<SettingsIllustration kind="model" />}
+        >
+          <Button onPress={() => setView("map")}>{t("dataModel.create")}</Button>
+        </IntroPage>
       </section>
     );
 

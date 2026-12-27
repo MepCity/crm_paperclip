@@ -106,8 +106,10 @@ describe("list", () => {
     show([]);
     const section = screen.getByRole("region", { name: "Kiosk Studio" });
     expect(section.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    const intro = within(section).getByRole("heading", { name: "Kiosk Studio" });
     const begin = screen.getByRole("button", { name: "Get Started" });
     expect(begin.className).toContain("bg-success!");
+    expect(intro.parentElement).toBe(begin.parentElement);
 
     await user.click(begin);
     expect(screen.getByRole("dialog", { name: "Create Kiosk" })).toBeTruthy();

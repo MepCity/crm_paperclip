@@ -71,11 +71,11 @@ export function HomePageList({
       aria-label={t("homePages.title")}
       className="space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-semibold text-text">{t("homePages.heading")}</h2>
-          <p className="mt-1 text-md text-text-muted">{t("homePages.intro")}</p>
-        </div>
+      <div>
+        <h2 className="text-xl font-semibold text-text">{t("homePages.heading")}</h2>
+        <p className="mt-1 text-md text-text-muted">{t("homePages.intro")}</p>
+      </div>
+      <div className="flex justify-end">
         <Button onPress={() => router.push(`${base}/create`)}>{t("homePages.new")}</Button>
       </div>
       {problem && !deleting && (
@@ -83,16 +83,18 @@ export function HomePageList({
           {problem}
         </p>
       )}
-      <Table>
+      <Table className="[&_[data-switch-track][data-selected]]:border-success [&_[data-switch-track][data-selected]]:bg-success">
         <TableHeader>
           <TableRow>
-            <TableHead>{t("homePages.name")}</TableHead>
+            <TableHead>{t("homePages.listName")}</TableHead>
             <TableHead>{t("homePages.description")}</TableHead>
             <TableHead>{t("homePages.sharedWith")}</TableHead>
             <TableHead>{t("homePages.createdAt")}</TableHead>
             <TableHead>{t("homePages.modifiedAt")}</TableHead>
             <TableHead>{t("homePages.status")}</TableHead>
-            <TableHead>{t("homePages.actions")}</TableHead>
+            <TableHead>
+              <span className="sr-only">{t("homePages.actions")}</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

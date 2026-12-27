@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Link } from "@/components/ui/link";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import {
   Table,
   TableBody,
@@ -56,6 +58,7 @@ export function QueryList({
     <PageLinks
       label={t("developer.queries.title")}
       current={page}
+      atCardEdge
       pages={[
         { id: "queries", label: t("developer.queries.title"), href: base },
         { id: "sources", label: t("developer.queries.sources"), href: `${base}?tab=sources` },
@@ -76,73 +79,83 @@ export function QueryList({
   return (
     <section aria-label={t("developer.queries.title")} className={panelClass}>
       {tabs}
-      <PageHead title={t("developer.queries.title")} intro={t("developer.queries.intro")} />
+      {queries.length > 0 && (
+        <PageHead title={t("developer.queries.title")} intro={t("developer.queries.intro")} />
+      )}
       <Refusal result={result} />
-      <div className="flex flex-wrap items-center gap-3">
-        {queries.length > 0 && (
-          <input
-            type="search"
-            aria-label={t("developer.common.search")}
-            placeholder={t("developer.common.search")}
-            className={controlClass}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        )}
-        <div className="grow" />
-        <Button onPress={() => setCreating(true)}>{t("developer.queries.create")}</Button>
-      </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("developer.common.name")}</TableHead>
-            <TableHead>{t("developer.common.apiName")}</TableHead>
-            <TableHead>{t("developer.common.modified")}</TableHead>
-            <TableHead>
-              <span className="sr-only">{t("developer.common.actions")}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody
-          columnCount={4}
-          emptyMessage={t(queries.length ? "developer.queries.noMatch" : "developer.queries.empty")}
+      {queries.length === 0 ? (
+        <IntroPage
+          layout="settings"
+          text={t("developer.queries.intro")}
+          illustration={<SettingsIllustration kind="queries" />}
         >
-          {shown.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell>
-                <Link href={`${base}/${item.id}`}>{item.name}</Link>
-                {item.description && (
-                  <span className="block max-w-md truncate text-sm text-text-muted">
-                    {item.description}
-                  </span>
-                )}
-              </TableCell>
-              <TableCell>
-                <span className="font-mono">{item.apiName}</span>
-              </TableCell>
-              <TableCell>
-                {users.find(({ id }) => id === item.updatedBy)?.name ??
-                  t("developer.common.unknown")}
-                <span className="block text-sm text-text-muted">
-                  {formatDateTime(item.updatedAt, format)}
-                </span>
-              </TableCell>
-              <TableCell>
-                <RowMenu
-                  name={item.name}
-                  actions={[
-                    {
-                      id: "delete",
-                      label: t("developer.common.delete"),
-                      onAction: () => setAsked(item),
-                    },
-                  ]}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          <span className="sr-only">{t("developer.queries.empty")}</span>
+          <Button onPress={() => setCreating(true)}>{t("developer.queries.create")}</Button>
+        </IntroPage>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              aria-label={t("developer.common.search")}
+              placeholder={t("developer.common.search")}
+              className={controlClass}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <div className="grow" />
+            <Button onPress={() => setCreating(true)}>{t("developer.queries.create")}</Button>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("developer.common.name")}</TableHead>
+                <TableHead>{t("developer.common.apiName")}</TableHead>
+                <TableHead>{t("developer.common.modified")}</TableHead>
+                <TableHead>
+                  <span className="sr-only">{t("developer.common.actions")}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody columnCount={4} emptyMessage={t("developer.queries.noMatch")}>
+              {shown.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Link href={`${base}/${item.id}`}>{item.name}</Link>
+                    {item.description && (
+                      <span className="block max-w-md truncate text-sm text-text-muted">
+                        {item.description}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono">{item.apiName}</span>
+                  </TableCell>
+                  <TableCell>
+                    {users.find(({ id }) => id === item.updatedBy)?.name ??
+                      t("developer.common.unknown")}
+                    <span className="block text-sm text-text-muted">
+                      {formatDateTime(item.updatedAt, format)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu
+                      name={item.name}
+                      actions={[
+                        {
+                          id: "delete",
+                          label: t("developer.common.delete"),
+                          onAction: () => setAsked(item),
+                        },
+                      ]}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
       {creating && (
         <CreateQuery
           onClose={() => setCreating(false)}

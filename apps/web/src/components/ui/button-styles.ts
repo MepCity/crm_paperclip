@@ -16,6 +16,8 @@ export const buttonStyles = {
   avatar: "rounded-full bg-avatar text-text font-semibold data-hovered:bg-surface-hover",
   primary:
     "font-semibold rounded-md bg-primary bg-linear-to-b from-(--color-primary-gradient-start) to-(--color-primary-gradient-end) text-primary-text data-hovered:bg-none data-hovered:bg-primary-hover data-pressed:bg-none data-pressed:bg-primary-pressed data-disabled:bg-none! data-disabled:bg-(--color-primary-disabled)! data-disabled:opacity-100!",
+  success:
+    "font-semibold rounded-md bg-success! text-success-text data-hovered:bg-success-hover! data-pressed:bg-success-pressed!",
   secondary:
     "font-semibold rounded-md bg-surface bg-linear-to-b from-(--color-button-gradient-start) to-(--color-button-gradient-end) text-text border border-(--color-button-border) shadow-sm data-hovered:bg-none data-hovered:bg-surface-hover data-pressed:bg-none data-pressed:bg-surface-pressed",
   /* list-views.md › Selection toolbar: the four record-action buttons are regular weight, carry

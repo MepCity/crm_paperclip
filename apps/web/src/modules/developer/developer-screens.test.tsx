@@ -14,6 +14,7 @@ import { render } from "@/test/render";
 import { ApiScreen } from "./api-screen";
 import { ConnectionsScreen } from "./connections-screen";
 import { QueryEditor } from "./query-editor";
+import { QueryList } from "./query-list";
 
 const { router, connections, notices, queries, renameApiField } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
@@ -136,6 +137,19 @@ it("asks for the values of a query and shows its rows", async () => {
   expect(queries.testQuery).toHaveBeenCalledWith("acme", stored.text, { city: "İzmir" });
   expect(await screen.findByText("Yılmaz")).toBeTruthy();
   expect(screen.getByText('crm.query("By_City", { city: … })')).toBeTruthy();
+});
+
+it("uses the query tabs as the title and opens the existing create dialog from the start page", async () => {
+  show(<QueryList orgSlug="acme" queries={[]} users={[]} />);
+  const current = screen.getByRole("link", { name: "Sorgular" });
+  expect(current.getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("link", { name: "Kaynaklar" }).getAttribute("href")).toContain(
+    "?tab=sources",
+  );
+  expect(screen.queryByRole("heading")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Sorgu Oluştur" }));
+  expect(screen.getByRole("dialog", { name: "Sorgu Oluştur" })).toBeTruthy();
 });
 
 it("adds up the calls of the REST API", async () => {

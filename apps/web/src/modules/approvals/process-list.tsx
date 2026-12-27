@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Link } from "@/components/ui/link";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import { Switch } from "@/components/ui/switch";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -158,15 +160,21 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
     </th>
   );
   const nothing = !loading && processes.length === 0;
+  const emptyReview = kind === "review" && nothing && !error;
+  const loadingReview = kind === "review" && loading;
 
   return (
     <div className="flex flex-col gap-6" data-testid={`${kind}-process-list-screen`}>
-      <div className="flex flex-col gap-1 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className={`flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between ${
+          emptyReview || loadingReview ? "" : "border-b border-border pb-4"
+        }`}
+      >
         <div>
           <h1 className="text-xl font-bold text-text">{word("title")}</h1>
           <p className="mt-1 text-sm text-text-muted">{word("subtitle")}</p>
         </div>
-        <div className="mt-4 flex items-center gap-3 sm:mt-0">
+        <div className="mt-4 flex items-center gap-3 empty:hidden sm:mt-0">
           {kind === "approval" && (
             <input
               type="search"
@@ -183,7 +191,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
               {t("approvals.setup.reorder")}
             </Button>
           )}
-          {(!nothing || kind === "approval") && (
+          {(!nothing || kind === "approval") && !loadingReview && (
             <Link href={`${base}/new`} className={primaryLink}>
               {word("add")}
             </Link>
@@ -194,20 +202,30 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
       {kind === "review" && !nothing && !loading && <ReviewTabs orgSlug={orgSlug} current="list" />}
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      {nothing && !error && kind === "review" ? (
-        <div className="mx-auto my-8 max-w-2xl space-y-8 rounded-lg border border-border bg-surface p-12 text-center shadow-xs">
-          {(["Manual", "Improve"] as const).map((part) => (
-            <div key={part} className="space-y-2">
-              <h2 className="text-lg font-bold text-text">
-                {t(`approvals.setup.review${part}Title`)}
-              </h2>
-              <p className="text-sm text-text-muted">{t(`approvals.setup.review${part}Text`)}</p>
-            </div>
-          ))}
-          <Link href={`${base}/new`} className={primaryLink}>
+      {emptyReview ? (
+        <IntroPage
+          layout="settings"
+          features={[
+            {
+              heading: t("approvals.setup.reviewManualTitle"),
+              text: t("approvals.setup.reviewManualText"),
+              illustration: <SettingsIllustration kind="review" />,
+            },
+            {
+              heading: t("approvals.setup.reviewImproveTitle"),
+              text: t("approvals.setup.reviewImproveText"),
+              illustration: <SettingsIllustration kind="reports" />,
+            },
+          ]}
+        >
+          <Link href={`${base}/new`} variant="primary">
             {word("add")}
           </Link>
-        </div>
+        </IntroPage>
+      ) : loadingReview ? (
+        <p role="status" className="text-(length:--text-settings-body) text-text-muted">
+          {t("approvals.loading")}
+        </p>
       ) : (
         <div className="overflow-visible rounded-lg border border-border bg-surface shadow-xs">
           <table className="w-full text-left text-sm">

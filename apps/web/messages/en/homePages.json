@@ -5,6 +5,7 @@
   "new": "Create Home Page",
   "edit": "Edit Home Page",
   "name": "Name",
+  "listName": "Name",
   "description": "Description",
   "sharedWith": "Shared With",
   "createdAt": "Created",

@@ -207,7 +207,7 @@ test.each([
 });
 
 test("loading state displays skeleton", () => {
-  const { unmount } = render(
+  const { container, unmount } = render(
     <ImportHistory
       jobs={[]}
       loading
@@ -218,6 +218,7 @@ test("loading state displays skeleton", () => {
   );
   expect(screen.getByRole("status")).toBeTruthy();
   expect(screen.getByText("Loading")).toBeTruthy();
+  expect(container.querySelector(".crm-skeleton")).toBeNull();
   unmount();
 
   render(
@@ -310,7 +311,10 @@ test("the import tab lists the modules the viewer may import into", async () => 
   );
   expect(screen.getByRole("tab", { name: "Import" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByRole("link")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Other CRM" }));
+  const source = screen.getByRole("button", { name: "Other CRM" });
+  expect(source.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  await user.click(source);
+  expect(source.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
     "/import/Contacts",
   ]);

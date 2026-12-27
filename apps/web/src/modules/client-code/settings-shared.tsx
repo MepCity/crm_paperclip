@@ -24,6 +24,7 @@ export function CodeTabs({
     <PageLinks
       label={t("clientCode.tabs")}
       current={current}
+      atCardEdge
       pages={(["scripts", "resources"] as const).map((id) => ({
         id,
         label: t(`clientCode.${id}.title`),

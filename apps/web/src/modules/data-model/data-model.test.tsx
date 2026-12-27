@@ -125,6 +125,8 @@ const box = (name: RegExp) => screen.getByRole("button", { name });
 describe("the page", () => {
   it("starts with an introduction and draws the model on request", async () => {
     open("");
+    const intro = screen.getByRole("region", { name: "Data Model" });
+    expect(intro.querySelector('svg[aria-hidden="true"]')?.getAttribute("width")).toBe("330");
     expect(screen.queryByRole("region", { name: "Map of the data model" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Create Model" }));
     expect(screen.getByRole("region", { name: "Map of the data model" })).toBeTruthy();

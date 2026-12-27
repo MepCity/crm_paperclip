@@ -204,7 +204,7 @@
     "reviewManualTitle": "Review Information Manually",
     "reviewManualText": "Your organization needs the submitted information to be checked field by field.",
     "reviewImproveTitle": "Improve Data Collection",
-    "reviewImproveText": "Find problems through detailed logs and collect better information.",
+    "reviewImproveText": "Collect issues in reports and improve the information you gather.",
     "deleteText": "Do you want to delete \"{name}\"? This cannot be undone. Finished requests stay in the history."
   },
   "rules": {

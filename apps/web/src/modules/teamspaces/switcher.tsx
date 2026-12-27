@@ -13,11 +13,15 @@ import type { ActionState } from "@/lib/action";
 import { chooseTeamspace } from "./actions";
 import { useTeamspaces } from "./context";
 
-export function TeamspaceIcon({ icon, name }: { icon: string; name: string }) {
+export function TeamspaceIcon({ icon, name, size }: { icon: string; name: string; size?: "card" }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-success text-xs font-semibold text-success-text"
+      className={`inline-flex shrink-0 items-center justify-center bg-success font-semibold text-success-text ${
+        size === "card"
+          ? "size-(--size-settings-teamspace-icon) rounded-(--radius-settings-card) text-lg"
+          : "size-6 rounded-md text-xs"
+      }`}
     >
       {icon || initials(name)}
     </span>

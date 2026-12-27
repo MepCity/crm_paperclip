@@ -73,6 +73,9 @@ it("offers only modules that are not primary yet, and says when there is nothing
   const user = userEvent.setup();
   show(<ConnectedList orgSlug="acme" workflows={[]} users={[]} relations={relations} />, "tr");
   expect(screen.getByText("Herhangi bir Bağlı İş Akışı yapılandırılmadı.")).toBeTruthy();
+  const table = within(screen.getByRole("table"));
+  expect(table.getAllByRole("row")).toHaveLength(2);
+  expect(table.getByRole("cell")).toHaveProperty("colSpan", 6);
   cleanup();
   show(
     <ConnectedList

@@ -204,7 +204,7 @@
     "reviewManualTitle": "Bilgilerin El ile Gözden Geçirilmesi",
     "reviewManualText": "Kuruluş, gönderilen bilgilerin el ile alana göre doğrulanmasını gerektirir.",
     "reviewImproveTitle": "Bilgi Toplamayı İyileştir",
-    "reviewImproveText": "Sorunları ayrıntılı günlükler aracılığıyla tanımlayın ve bilgilerin toplanmasını iyileştirin.",
+    "reviewImproveText": "Sorunları raporlarda bir araya getirerek veri toplama sürecini iyileştirin.",
     "deleteText": "\"{name}\" sürecini silmek istiyor musunuz? Bu işlem geri alınamaz. Biten talepler geçmişte kalır."
   },
   "rules": {

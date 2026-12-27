@@ -15,6 +15,24 @@
   padding: var(--size-settings-page-inset);
 }
 
+.settings-page:has(> .settings-support-access) {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+}
+
+.settings-support-access {
+  flex: 1;
+}
+
+.settings-support-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin: auto calc(-1 * var(--size-settings-page-inset)) calc(-1 * var(--size-settings-page-inset));
+  padding: var(--space-3) var(--size-settings-page-inset);
+  box-shadow: var(--shadow-settings-footer);
+}
+
 .settings-page :is(h1, h2.text-xl):not(.sr-only) {
   color: var(--color-text-strong);
   font-size: var(--text-settings-title);
