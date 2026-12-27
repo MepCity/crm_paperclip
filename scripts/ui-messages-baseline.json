@@ -144,12 +144,6 @@
     "hash": "f52d11daf237a0d2"
   },
   {
-    "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
-    "line": 573,
-    "column": 26,
-    "hash": "8db71ed28b0f2f14"
-  },
-  {
     "file": "apps/web/src/modules/journeys/journey-canvas-editor-screen.tsx",
     "line": 1023,
     "column": 47,

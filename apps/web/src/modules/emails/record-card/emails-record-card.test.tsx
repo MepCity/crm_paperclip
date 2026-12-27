@@ -72,9 +72,8 @@ describe("EmailsRecordCard component", () => {
       <EmailsRecordCard parentModule="Contacts" recipient={{ address: "record@example.com" }} />,
     );
     await userEvent.setup().click(screen.getByRole("button", { name: "Compose Email" }));
-    expect((screen.getByRole("textbox", { name: "To" }) as HTMLInputElement).value).toBe(
-      "record@example.com",
-    );
+    const to = screen.getByRole("list", { name: "To recipients" });
+    expect(within(to).getByRole("listitem").textContent).toBe("record@example.com");
   });
 
   it("offers no compose button to a person who may not send email", () => {

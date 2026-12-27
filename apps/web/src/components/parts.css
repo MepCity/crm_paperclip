@@ -52,3 +52,4 @@
 @import "./ui/date-picker.css";
 @import "./shell/shell.css";
 @import "../modules/analytics/card-loader.css";
+@import "../modules/emails/compose/mail-compose.css";

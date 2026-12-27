@@ -18,7 +18,7 @@ import {
   ConversationView,
   type MailActions,
 } from "../conversation-view";
-import { type MessageDraftSeed, seedMessageCompose } from "../message-compose";
+import { seedMessageCompose, useMessageCompose } from "../message-compose";
 import {
   type EmailFolder,
   emailFolders,
@@ -57,7 +57,7 @@ export function InboxScreen({
   const orgFormat = useFormat();
   const [deniedDismissed, setDeniedDismissed] = useState(false);
   /** The open compose window: a new message or a stored draft. */
-  const [compose, setCompose] = useState<MessageDraftSeed | null>(null);
+  const { compose, openCompose, closeCompose } = useMessageCompose();
   const [sent, setSent] = useState("");
   const drafts = useDrafts();
 
@@ -118,7 +118,7 @@ export function InboxScreen({
           variant="primary"
           onPress={() => {
             setSent("");
-            setCompose({});
+            openCompose({});
           }}
         >
           {t("modules.emails.compose")}
@@ -144,8 +144,9 @@ export function InboxScreen({
       )}
       {compose && (
         <RecordCompose
-          {...compose}
-          onClose={() => setCompose(null)}
+          key={compose.key}
+          {...compose.seed}
+          onClose={closeCompose}
           onSent={({ scheduledAt }) => {
             setSent(
               scheduledAt
@@ -204,7 +205,7 @@ export function InboxScreen({
               emptyText={t("modules.emails.emptyFolder", { folder: folderLabel })}
               onOpen={(draftId) => {
                 setSent("");
-                setCompose({ draftId });
+                openCompose({ draftId });
               }}
             />
           ) : loadState ? (
@@ -297,7 +298,7 @@ export function InboxScreen({
               onCompose={async (mode, message, body) => {
                 setSent("");
                 try {
-                  setCompose(
+                  openCompose(
                     await seedMessageCompose(
                       mode,
                       message,

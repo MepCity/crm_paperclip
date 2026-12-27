@@ -99,5 +99,5 @@ export function useDraft(port: MailDraftsPort, id: string, storedAt?: string) {
     };
   }, [port, id]);
 
-  return { status, change, flush, store, discard };
+  return { status, exists: stored.current, change, flush, store, discard };
 }

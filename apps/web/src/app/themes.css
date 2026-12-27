@@ -59,6 +59,10 @@ html[data-mode]
     [style*="background"],
     [color]
   ) {
+  --color-mail-compose-notice: light-dark(#fffbe6, #3a3420);
+  --color-mail-compose-tab: light-dark(#5464f2, #9ba8ff);
+  --color-mail-compose-tab-text: light-dark(#ffffff, #10131f);
+  --color-mail-compose-chip: light-dark(#f0f4fc, #252b3a);
   --color-bg: light-dark(#eef1f9, #12161f);
   --color-surface: light-dark(#ffffff, #1b202c);
   --color-text: light-dark(#313949, #e3e7ef);

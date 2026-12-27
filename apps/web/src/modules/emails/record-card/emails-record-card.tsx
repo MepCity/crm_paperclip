@@ -14,7 +14,7 @@ import type { RelatedListControlDefinition } from "@/modules/types";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
 import { ConversationMarks, ConversationView } from "../conversation-view";
-import { type MessageDraftSeed, seedMessageCompose } from "../message-compose";
+import { seedMessageCompose, useMessageCompose } from "../message-compose";
 import { EMAIL_CARD_TABS } from "./fixtures";
 import type { EmailsRecordCardProps, EmailTabKey } from "./types";
 import { loadRecordEmails, useRecordEmails } from "./use-record-emails";
@@ -79,7 +79,7 @@ export function EmailsRecordCard({
   const orgFormat = useFormat();
   const canSend = useModulePermission(parentModule, "sendEmail");
   /** The open compose window: a new message or a stored draft. */
-  const [compose, setCompose] = useState<MessageDraftSeed | null>(null);
+  const { compose, openCompose, closeCompose } = useMessageCompose();
   const [sent, setSent] = useState("");
   const [activeTab, setActiveTab] = useState<EmailTabKey>(initialTab);
 
@@ -120,7 +120,7 @@ export function EmailsRecordCard({
               aria-label={t("modules.emails.composeEmail")}
               onPress={() => {
                 setSent("");
-                setCompose({});
+                openCompose({});
               }}
             >
               <span data-related-action-label>{t("modules.emails.composeEmail")}</span>
@@ -131,10 +131,11 @@ export function EmailsRecordCard({
 
       {compose && (
         <RecordCompose
-          {...compose}
-          recipient={compose.recipient === undefined ? recipient : compose.recipient}
+          key={compose.key}
+          {...compose.seed}
+          recipient={compose.seed.recipient === undefined ? recipient : compose.seed.recipient}
           record={parentModule && recordId ? { module: parentModule, id: recordId } : undefined}
-          onClose={() => setCompose(null)}
+          onClose={closeCompose}
           onSent={({ scheduledAt }) => {
             setSent(
               scheduledAt
@@ -175,7 +176,7 @@ export function EmailsRecordCard({
                           opened.replySenderId,
                         );
                         setOpenId(null);
-                        setCompose(seed);
+                        openCompose(seed);
                       } catch {
                         setSent(t("modules.emails.actionFailed"));
                       }
@@ -233,7 +234,7 @@ export function EmailsRecordCard({
             emptyText={t("modules.emails.noRecords")}
             onOpen={(draftId) => {
               setSent("");
-              setCompose({ draftId });
+              openCompose({ draftId });
             }}
           />
         ) : status === "loading" ? (

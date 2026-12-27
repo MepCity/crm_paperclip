@@ -114,6 +114,79 @@ test("compose validates recipients and posts through the HTTP port", async ({ pa
   ).toBeVisible();
 });
 
+test("compose docks above the utility bar and can be restored at either size", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 812 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/tab/Emails`);
+  const open = page.getByRole("button", { name: "Compose", exact: true });
+  const bar = page.locator("[data-shell-utilities]");
+  const dialog = page.getByRole("dialog", { name: "Compose Email" });
+  const panel = page.locator(".mail-compose-panel");
+  const restore = bar.getByRole("button", { name: "Mail", exact: true });
+  await open.click();
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(panel).toHaveCSS("animation-duration", "0.5s");
+  const utilityTop = (await bar.boundingBox())?.y;
+  expect(utilityTop).toBeDefined();
+  await expect
+    .poll(async () => {
+      const box = await dialog.boundingBox();
+      return box ? [Math.round(box.width), Math.round(box.x + box.width), box.y, box.height] : null;
+    })
+    .toEqual([1058, 1512, 0, utilityTop]);
+  for (const [row, height] of [
+    ["head", 44],
+    ["sender", 52],
+    ["recipient-row", 50],
+    ["subject", 44],
+    ["toolbar", 44],
+    ["footer", 72],
+  ] as const) {
+    await expect(dialog.locator(`.mail-compose-${row}`)).toHaveCSS("height", `${height}px`);
+  }
+
+  await dialog.getByRole("textbox", { name: "Subject" }).fill("A saved subject");
+  await dialog.getByRole("textbox", { name: "Message" }).fill("Draft body");
+  await dialog.getByRole("button", { name: "Minimise" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(restore).toBeFocused();
+  await restore.click();
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+
+  await page.setViewportSize({ width: 1485, height: 812 });
+  await dialog.getByRole("button", { name: "Shrink" }).click();
+  await expect(dialog).not.toHaveAttribute("aria-modal", "true");
+  expect(await dialog.boundingBox()).toEqual({
+    x: 529,
+    y: Number(utilityTop) - 598,
+    width: 936,
+    height: 598,
+  });
+  await page.getByRole("button", { name: "Sent", exact: true }).click();
+  await expect(page).toHaveURL(/folder=sent$/);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Minimise" }).click();
+  await restore.click();
+  await expect(dialog).not.toHaveAttribute("aria-modal", "true");
+  await expect(dialog.getByRole("textbox", { name: "Subject" })).toHaveValue("A saved subject");
+  await expect(dialog.getByRole("textbox", { name: "Message" })).toHaveText("Draft body");
+  await dialog.getByRole("textbox", { name: "Message" }).press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    document.documentElement.dataset.mode = "night";
+  });
+  await open.click();
+  await expect(panel).toHaveCSS("animation-name", "none");
+  await expect(panel).toHaveCSS("background-color", "rgb(27, 32, 44)");
+  await page.setViewportSize({ width: 390, height: 720 });
+  await expect(dialog.getByRole("button", { name: "Shrink" })).toBeHidden();
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 720 });
+});
+
 test("without a mail account a message is kept as a draft and never reported as sent", async ({
   page,
   pageErrors,

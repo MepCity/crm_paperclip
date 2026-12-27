@@ -993,6 +993,31 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-meeting-window-content-end` | `12px` | Activity forms and inventory line items | Form layout |
 | `--size-meeting-window-footer-height` | `77px` | Activity forms and inventory line items | Form layout |
 | `--size-meeting-window-footer-inset` | `25px` | Activity forms and inventory line items | Form layout |
+| `--size-mail-compose-width` | `70%` | Mail compose width | measured |
+| `--size-mail-compose-small-width` | `936px` | Mail compose small width | measured |
+| `--size-mail-compose-small-height` | `598px` | Mail compose small height | measured |
+| `--size-mail-compose-small-inset` | `20px` | Mail compose small inset | measured |
+| `--size-mail-compose-header-height` | `44px` | Mail compose header height | measured |
+| `--size-mail-compose-tab-width` | `160px` | Mail compose tab width | measured |
+| `--size-mail-compose-control` | `24px` | Mail compose control | measured |
+| `--size-mail-compose-control-gap` | `6px` | Mail compose control gap | measured |
+| `--size-mail-compose-sender-height` | `52px` | Mail compose sender height | measured |
+| `--size-mail-compose-sender-avatar` | `28px` | Mail compose sender avatar | measured |
+| `--size-mail-compose-recipient-height` | `50px` | Mail compose recipient height | measured |
+| `--size-mail-compose-recipient-avatar` | `20px` | Mail compose recipient avatar | measured |
+| `--size-mail-compose-recipient-input` | `10ch` | Mail compose recipient input | measured |
+| `--size-mail-compose-subject-height` | `44px` | Mail compose subject height | measured |
+| `--size-mail-compose-toolbar-height` | `44px` | Mail compose toolbar height | measured |
+| `--size-mail-compose-action-height` | `32px` | Mail compose action height | measured |
+| `--size-mail-compose-footer-height` | `72px` | Mail compose footer height | measured |
+| `--size-mail-compose-dot` | `6px` | Mail compose dot | measured |
+| `--size-mail-compose-text` | `14px` | Mail compose text | measured |
+| `--size-mail-compose-notice-text` | `12px` | Mail compose notice text | measured |
+| `--duration-mail-compose-enter` | `500ms` | Mail compose enter | measured |
+| `--color-mail-compose-tab` | `#5464f2` | Mail compose tab | measured |
+| `--color-mail-compose-tab-text` | `#ffffff` | Mail compose tab text | measured |
+| `--color-mail-compose-chip` | `#f0f4fc` | Mail compose chip | measured |
+| `--color-mail-compose-notice` | `#fffbe6` | Mail compose notice | measured |
 | `--size-call-form-box-left` | `var(--size-activity-form-field-start)` | Activity forms and inventory line items | Form layout |
 | `--size-call-form-box-width` | `530px` | Activity forms and inventory line items | Form layout |
 | `--size-call-form-time-width` | `76px` | Activity forms and inventory line items | Form layout |

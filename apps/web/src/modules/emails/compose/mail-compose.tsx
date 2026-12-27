@@ -5,17 +5,17 @@ import { formatDateTime } from "@crm/core/format";
 import { hasEmailContent } from "@crm/core/mail/email-html";
 import { inMailFont, type MailFont, mailFontStyle } from "@crm/core/mail/mail-font";
 import { organizationAddressId } from "@crm/core/mail/sender-name";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Paperclip } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NoteColorPicker } from "@/components/records/notes/note-color-picker";
 import { NoteFormatToolbar } from "@/components/records/notes/note-format-toolbar";
 import { NoteLinkPopover } from "@/components/records/notes/note-link-popover";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Form } from "@/components/ui/form";
+import { Icons } from "@/components/ui/icon";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { TextField } from "@/components/ui/text-field";
-import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { saveBlob } from "@/lib/save-blob";
@@ -32,14 +32,13 @@ import {
   severalRecipients,
   withoutUnsubscribe,
 } from "../../../../../../packages/core/src/mail/merge";
-import {
-  formatRecipientList,
-  parseRecipientList,
-} from "../../../../../../packages/core/src/mail/recipient-list";
+import { parseRecipientList } from "../../../../../../packages/core/src/mail/recipient-list";
 import { createEmailImages } from "../email-images";
 import type { MessageDraftSeed } from "../message-compose";
 import { RichTextEditor, type RichTextEditorHandle } from "../rich-text-editor";
 import { ScheduleDialog } from "../schedule-dialog";
+import { ComposeFrame } from "./compose-frame";
+import { ComposeRecipients } from "./compose-recipients";
 import {
   createHttpDraftsPort,
   createMemoryDraftsPort,
@@ -127,14 +126,11 @@ export function MailCompose(props: MailComposeProps) {
 
   if (draftId && !draft) {
     return (
-      <TopAlignedModal isOpen onOpenChange={(open) => !open && onClose()}>
+      <ComposeFrame onClose={onClose} loading>
         <div className="space-y-4 p-6">
           {failed ? <p role="alert">{t("modules.emails.draftGone")}</p> : <Spinner />}
-          <Button variant="secondary" onPress={onClose}>
-            {t("common.actions.close")}
-          </Button>
         </div>
-      </TopAlignedModal>
+      </ComposeFrame>
     );
   }
   return <ComposeWindow {...props} {...ports} draft={draft} />;
@@ -166,10 +162,10 @@ function ComposeWindow({
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const orgSlug = browserComposeOrg();
-  const titleId = useId();
+  const attachmentLimitId = useId();
   const [id] = useState(() => draft?.id ?? crypto.randomUUID());
   const about = draft ? draft.record : (record ?? null);
-  const { status, change, flush, store, discard } = useDraft(drafts, id, draft?.updatedAt);
+  const { status, exists, change, flush, store, discard } = useDraft(drafts, id, draft?.updatedAt);
 
   const canChoose = senderSelection?.canChoose !== false;
   const [mailboxId, setMailboxId] = useState<string | null>(null);
@@ -201,6 +197,15 @@ function ComposeWindow({
     Cc: Boolean(draft?.cc),
     Bcc: Boolean(draft?.bcc),
   });
+  const ccInput = useRef<HTMLInputElement>(null);
+  const bccInput = useRef<HTMLInputElement>(null);
+  const revealed = useRef<"Cc" | "Bcc" | null>(null);
+  useLayoutEffect(() => {
+    const field = revealed.current;
+    if (!field || !visible[field]) return;
+    (field === "Cc" ? ccInput : bccInput).current?.focus();
+    revealed.current = null;
+  }, [visible]);
   const [files, setFiles] = useState<readonly DraftAttachment[]>(draft?.attachments ?? []);
   const [uploading, setUploading] = useState<{ name: string; share: number } | null>(null);
   const [connectionNeeded, setConnectionNeeded] = useState(false);
@@ -462,302 +467,287 @@ function ComposeWindow({
 
   return (
     <>
-      <TopAlignedModal
-        isOpen
-        onOpenChange={(open) => {
-          if (!open) void close();
-        }}
-        aria-labelledby={titleId}
-        panelClassName="max-w-full"
-      >
-        <div className="max-h-screen overflow-y-auto p-6 text-text">
-          <h2 id={titleId} className="mb-4 text-xl font-semibold">
-            {t("modules.emails.composeTitle")}
-          </h2>
-          <Form
-            validationBehavior="aria"
-            onKeyDown={(event) => {
-              // Enter in To, Cc, Bcc or Subject must not send: only the Send button does.
-              if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
-                event.preventDefault();
-              }
-            }}
-            onSubmit={(event) => {
+      <ComposeFrame locked={locked} animateEntry={!draft} onClose={() => void close()}>
+        <Form
+          className="mail-compose-form"
+          validationBehavior="aria"
+          onKeyDown={(event) => {
+            // Enter in To, Cc, Bcc or Subject must not send: only the Send button does.
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
               event.preventDefault();
-              plan.current = null;
-              separately.current = false;
-              void send();
-            }}
-          >
+            }
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            plan.current = null;
+            separately.current = false;
+            void send();
+          }}
+        >
+          <div className="mail-compose-addressing">
+            <div className="mail-compose-sender">
+              <span className="mail-compose-sender-avatar" aria-hidden>
+                <Icons.userRound className="size-4" />
+              </span>
+              <div className="mail-compose-sender-value">
+                {!canChoose && mailbox ? (
+                  <dl>
+                    <dt className="sr-only">{t("modules.emails.fromField")}</dt>
+                    <dd className="truncate" title={senderLabel(mailbox)}>
+                      {senderLabel(mailbox)}
+                    </dd>
+                  </dl>
+                ) : canChoose && mailboxes?.length ? (
+                  <Select
+                    label={t("modules.emails.fromField")}
+                    hideLabel
+                    items={mailboxes}
+                    value={mailbox?.id ?? null}
+                    placeholder={t("modules.emails.chooseSender")}
+                    onChange={(key) => setMailboxId(String(key))}
+                    isDisabled={locked}
+                  >
+                    {(item) => {
+                      const label = senderLabel(item);
+                      return (
+                        <SelectItem id={item.id} textValue={label}>
+                          {label}
+                        </SelectItem>
+                      );
+                    }}
+                  </Select>
+                ) : (
+                  <span className="text-text-muted">{t("modules.emails.fromField")}</span>
+                )}
+              </div>
+              <Button
+                variant="relatedAction"
+                size="compact"
+                className="mail-compose-template"
+                isDisabled={locked}
+                aria-haspopup="dialog"
+                onPress={() => setDialog("template")}
+              >
+                <span>{t("modules.emails.insertTemplate")}</span>
+                <span aria-hidden className="mail-compose-template-arrow">
+                  <Icons.chevronDown className="size-4" />
+                </span>
+              </Button>
+            </div>
             {unavailable && (
-              <p role="alert" className="rounded-md bg-accent-yellow/10 p-3 text-sm">
+              <p role="alert" className="mail-compose-notice">
                 {t("modules.emails.defaultSenderUnavailable")}
               </p>
             )}
-            {!canChoose && mailbox ? (
-              <dl>
-                <dt>{t("modules.emails.fromField")}</dt>
-                <dd>{senderLabel(mailbox)}</dd>
-              </dl>
-            ) : canChoose && mailboxes?.length ? (
-              <Select
-                label={t("modules.emails.fromField")}
-                items={mailboxes}
-                value={mailbox?.id ?? null}
-                placeholder={t("modules.emails.chooseSender")}
-                onChange={(key) => setMailboxId(String(key))}
-                isDisabled={locked}
-              >
-                {(item) => {
-                  const label = senderLabel(item);
-                  return (
-                    <SelectItem id={item.id} textValue={label}>
-                      {label}
-                    </SelectItem>
-                  );
-                }}
-              </Select>
-            ) : mailboxes && !unavailable ? (
-              <p data-no-mailbox className="rounded-md bg-accent-yellow/10 p-3 text-sm">
+            {mailboxes?.length === 0 && !unavailable && (
+              <p data-no-mailbox className="mail-compose-notice">
                 {t("modules.emails.notConnectedNotice")} <MailboxSettingsLink orgSlug={orgSlug} />
               </p>
-            ) : null}
+            )}
+            {orgSlug && mailbox && (
+              <p className="mail-compose-notice">{t("modules.emailSettings.googleTrial")}</p>
+            )}
             {recipientFields.map((field) => {
               if (field !== "To" && !visible[field]) return null;
               const part = partOf[field];
-              const parsed = parseRecipientList(content[part]);
               return (
-                <div key={field}>
-                  <TextField
+                <div key={field} className="mail-compose-recipient-row">
+                  <ComposeRecipients
                     label={fieldLabel(field)}
-                    value={content[part]}
-                    isDisabled={pending}
+                    initial={content[part]}
+                    disabled={pending}
+                    inputRef={field === "Cc" ? ccInput : field === "Bcc" ? bccInput : undefined}
                     onChange={(value) => update({ [part]: value })}
-                    isInvalid={parsed.invalid.length > 0}
-                    errorMessage={t("modules.emails.enterValidEmail")}
                   />
-                  <ul
-                    aria-label={t("modules.emails.recipientsOf", { field: fieldLabel(field) })}
-                    className="mt-1 flex flex-wrap gap-1"
-                  >
-                    {parsed.recipients.map((recipient) => (
-                      <li
-                        key={recipient.address}
-                        className="rounded-md bg-primary-subtle px-2 py-1 text-sm"
-                      >
-                        {recipient.name
-                          ? `${recipient.name} <${recipient.address}>`
-                          : recipient.address}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("modules.emails.removeRecipient", {
-                            field: fieldLabel(field),
-                            address: recipient.address,
-                          })}
-                          isDisabled={pending}
-                          onPress={() =>
-                            update({
-                              [part]: [
-                                formatRecipientList(
-                                  parsed.recipients.filter(
-                                    (item) => item.address !== recipient.address,
-                                  ),
-                                ),
-                                ...parsed.invalid,
-                              ]
-                                .filter(Boolean)
-                                .join("; "),
-                            })
-                          }
-                        >
-                          ×
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
+                  {field === "To" && (
+                    <div className="mail-compose-recipient-actions">
+                      {(["Bcc", "Cc"] as const)
+                        .filter((field) => !visible[field])
+                        .map((field) => (
+                          <Button
+                            key={field}
+                            variant="ghost"
+                            size="compact"
+                            isDisabled={pending}
+                            onPress={() => {
+                              revealed.current = field;
+                              setVisible((previous) => ({ ...previous, [field]: true }));
+                            }}
+                          >
+                            {fieldLabel(field)}
+                          </Button>
+                        ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
-            <div className="flex gap-2">
-              {(["Cc", "Bcc"] as const)
-                .filter((field) => !visible[field])
-                .map((field) => (
-                  <Button
-                    key={field}
-                    variant="ghost"
-                    size="sm"
-                    isDisabled={pending}
-                    onPress={() => setVisible((previous) => ({ ...previous, [field]: true }))}
-                  >
-                    {fieldLabel(field)}
-                  </Button>
-                ))}
-            </div>
-            <TextField
-              label={t("modules.emails.subject")}
-              value={content.subject}
-              maxLength={998}
-              onChange={(subject) => update({ subject })}
-              isDisabled={pending}
-            />
-            <div className="rounded-md border border-border">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-1">
-                <NoteFormatToolbar
-                  colorPicker={NoteColorPicker}
-                  linkPopover={NoteLinkPopover}
-                  onCommand={(command, value, text) =>
-                    editor.current?.command(command, value, text)
-                  }
-                />
-                {signatures.length ? (
-                  <select
-                    aria-label={t("modules.emails.signature")}
-                    className="ml-auto rounded-md border border-border bg-surface px-2 py-1 text-sm"
-                    value={signatureId}
-                    disabled={locked}
-                    onChange={(event) => chooseSignature(event.target.value)}
-                  >
-                    <option value="">{t("modules.emails.noSignature")}</option>
-                    {signatures.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-                <UnsubscribeLinkButton
-                  port={templates}
-                  isDisabled={locked}
-                  onInsert={(html) => editor.current?.insertHtml(html)}
-                />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  isDisabled={locked}
-                  onPress={() => setDialog("template")}
-                >
-                  {t("modules.emails.insertTemplate")}
-                </Button>
-              </div>
-              <RichTextEditor
-                ref={editor}
-                label={t("modules.emails.message")}
-                initial={content.bodyHtml}
-                images={images}
-                isDisabled={pending}
-                onChange={(bodyHtml) => update({ bodyHtml })}
-                {...(font ? { style: mailFontStyle(font) } : {})}
-                className="min-h-48 overflow-auto p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            <div className="mail-compose-subject">
+              <input
+                className="mail-compose-input"
+                aria-label={t("modules.emails.subject")}
+                placeholder={t("modules.emails.subject")}
+                value={content.subject}
+                maxLength={998}
+                onChange={(event) => update({ subject: event.target.value })}
+                disabled={pending}
               />
             </div>
-            <div>
+          </div>
+          <div className="mail-compose-toolbar">
+            <NoteFormatToolbar
+              colorPicker={NoteColorPicker}
+              linkPopover={NoteLinkPopover}
+              onCommand={(command, value, text) => editor.current?.command(command, value, text)}
+            />
+            {signatures.length ? (
+              <select
+                aria-label={t("modules.emails.signature")}
+                className="mail-compose-signature rounded-md border border-border bg-surface px-2 py-1 text-sm"
+                value={signatureId}
+                disabled={locked}
+                onChange={(event) => chooseSignature(event.target.value)}
+              >
+                <option value="">{t("modules.emails.noSignature")}</option>
+                {signatures.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <UnsubscribeLinkButton
+              port={templates}
+              isDisabled={locked}
+              onInsert={(html) => editor.current?.insertHtml(html)}
+            />
+          </div>
+          <RichTextEditor
+            ref={editor}
+            label={t("modules.emails.message")}
+            initial={content.bodyHtml}
+            images={images}
+            isDisabled={pending}
+            onChange={(bodyHtml) => update({ bodyHtml })}
+            {...(font ? { style: mailFontStyle(font) } : {})}
+            className="mail-compose-body"
+          />
+          {(files.length > 0 || uploading) && (
+            <ul aria-label={t("modules.emails.attachments")} className="mail-compose-attachments">
+              {files.map((file, index) => (
+                <li key={file.id} className="flex items-center justify-between gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-w-0 shrink! justify-start"
+                    onPress={() =>
+                      drafts.readAttachment(id, file.id).then(
+                        (blob) => saveBlob(blob, file.name),
+                        () => setError(t("modules.emails.attachmentFailed")),
+                      )
+                    }
+                  >
+                    <span className="truncate">{file.name}</span>
+                  </Button>
+                  <span className="ml-auto shrink-0 text-sm text-text-muted">
+                    {formatSize(file.size, orgFormat.language ?? orgFormat.locale)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("modules.emails.removeAttachment", { index: index + 1 })}
+                    isDisabled={locked}
+                    onPress={() => void detach(file)}
+                  >
+                    {t("modules.emails.remove")}
+                  </Button>
+                </li>
+              ))}
+              {uploading && (
+                <li className="text-sm text-text-muted">
+                  {uploading.name}{" "}
+                  <progress max={1} value={uploading.share} aria-label={uploading.name} />
+                </li>
+              )}
+            </ul>
+          )}
+          {error && (
+            <p role="alert" className="mail-compose-error">
+              {error}
+              {connectionNeeded && mailbox && orgSlug && (
+                <>
+                  {" "}
+                  <MailboxSettingsLink orgSlug={orgSlug} />
+                </>
+              )}
+            </p>
+          )}
+          <footer className="mail-compose-footer">
+            <span className="contents" title={t("modules.emails.attachmentsLimit")}>
               <Button
-                variant="secondary"
+                variant="primary"
+                size="compact"
+                className="mail-compose-attach"
+                aria-label={t("modules.emails.attachFiles")}
+                aria-describedby={attachmentLimitId}
                 isDisabled={locked}
                 onPress={() => fileInput.current?.click()}
               >
-                {t("modules.emails.attachFiles")}
+                <Paperclip className="size-4" aria-hidden />
               </Button>
-              <input
-                ref={fileInput}
-                type="file"
-                multiple
-                hidden
-                aria-label={t("modules.emails.attachFiles")}
-                disabled={locked}
-                onChange={(event) => {
-                  const picked = Array.from(event.target.files ?? []);
-                  event.target.value = "";
-                  void attach(picked);
-                }}
-              />
-              <p className="text-sm text-text-muted">{t("modules.emails.attachmentsLimit")}</p>
-              <ul aria-label={t("modules.emails.attachments")}>
-                {files.map((file, index) => (
-                  <li key={file.id} className="flex items-center justify-between gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onPress={() =>
-                        drafts.readAttachment(id, file.id).then(
-                          (blob) => saveBlob(blob, file.name),
-                          () => setError(t("modules.emails.attachmentFailed")),
-                        )
-                      }
-                    >
-                      {file.name}
-                    </Button>
-                    <span className="ml-auto text-sm text-text-muted">
-                      {formatSize(file.size, orgFormat.language ?? orgFormat.locale)}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("modules.emails.removeAttachment", { index: index + 1 })}
-                      isDisabled={locked}
-                      onPress={() => void detach(file)}
-                    >
-                      {t("modules.emails.remove")}
-                    </Button>
-                  </li>
-                ))}
-                {uploading ? (
-                  <li className="text-sm text-text-muted">
-                    {uploading.name}{" "}
-                    <progress max={1} value={uploading.share} aria-label={uploading.name} />
-                  </li>
-                ) : null}
-              </ul>
-            </div>
-            {error && (
-              <p role="alert" className="text-danger">
-                {error}
-                {connectionNeeded && mailbox && orgSlug && (
-                  <>
-                    {" "}
-                    <MailboxSettingsLink orgSlug={orgSlug} />
-                  </>
-                )}
-              </p>
-            )}
-            <div className="flex items-center justify-end gap-2">
-              <p role="status" className="mr-auto text-sm text-text-muted">
-                {status.state === "saving"
-                  ? t("modules.emails.draftSaving")
-                  : status.state === "saved"
-                    ? t("modules.emails.draftSaved", { time: formatDateTime(status.at, orgFormat) })
-                    : status.state === "failed"
-                      ? t("modules.emails.draftFailed")
-                      : ""}
-              </p>
+            </span>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              hidden
+              aria-label={t("modules.emails.attachFiles")}
+              disabled={locked}
+              onChange={(event) => {
+                const picked = Array.from(event.target.files ?? []);
+                event.target.value = "";
+                void attach(picked);
+              }}
+            />
+            <span id={attachmentLimitId} className="sr-only">
+              {t("modules.emails.attachmentsLimit")}
+            </span>
+            <p role="status" className="mail-compose-status">
+              {status.state === "saving"
+                ? t("modules.emails.draftSaving")
+                : status.state === "saved"
+                  ? t("modules.emails.draftSaved", { time: formatDateTime(status.at, orgFormat) })
+                  : status.state === "failed"
+                    ? t("modules.emails.draftFailed")
+                    : ""}
+            </p>
+            {exists && (
               <Button variant="ghost" isDisabled={locked} onPress={() => setDialog("discard")}>
                 {t("modules.emails.discardConfirm")}
               </Button>
-              <Button variant="secondary" isDisabled={locked} onPress={() => void close()}>
-                {t("common.actions.close")}
-              </Button>
-              <Button
-                variant="secondary"
-                isDisabled={locked || !mailboxes || needsSenderChoice}
-                onPress={() => {
-                  if (recipients()) setDialog("schedule");
-                }}
-              >
-                {t("modules.emails.schedule")}
-              </Button>
-              <Button
-                variant="primary"
-                type="submit"
-                isPending={pending}
-                isDisabled={locked || !mailboxes || needsSenderChoice}
-              >
-                {t("modules.emails.send")}
-              </Button>
-            </div>
-          </Form>
-        </div>
-      </TopAlignedModal>
+            )}
+            <Button
+              variant="ghost"
+              className="mail-compose-schedule"
+              isDisabled={locked || !mailboxes || needsSenderChoice}
+              onPress={() => {
+                if (recipients()) setDialog("schedule");
+              }}
+            >
+              <Icons.clock className="size-4" aria-hidden />
+              {t("modules.emails.schedule")}
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              isPending={pending}
+              isDisabled={locked || !mailboxes || needsSenderChoice}
+            >
+              {t("modules.emails.send")}
+            </Button>
+          </footer>
+        </Form>
+      </ComposeFrame>
       {dialog === "template" ? (
         <TemplatePicker
           port={templates}

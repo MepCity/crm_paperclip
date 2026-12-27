@@ -1,0 +1,414 @@
+.mail-compose-panel {
+  position: fixed;
+  inset: 0 0 var(--size-utility-strip-height) auto;
+  width: var(--size-mail-compose-width);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--size-mail-compose-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.mail-compose-small {
+  z-index: 40;
+  top: auto;
+  right: var(--size-mail-compose-small-inset);
+  width: min(
+    var(--size-mail-compose-small-width),
+    calc(100% - 2 * var(--size-mail-compose-small-inset))
+  );
+  height: min(
+    var(--size-mail-compose-small-height),
+    calc(100dvh - var(--size-utility-strip-height))
+  );
+}
+
+.mail-compose-dialog {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  outline: none;
+}
+
+.mail-compose-dialog[hidden] {
+  display: none;
+}
+
+.mail-compose-panel > .mail-compose-dialog {
+  height: 100%;
+}
+
+.mail-compose-head {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  justify-content: space-between;
+  height: var(--size-mail-compose-header-height);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mail-compose-title-tab {
+  display: flex;
+  width: var(--size-mail-compose-tab-width);
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-inline: var(--space-4) var(--space-2);
+  background: var(--color-mail-compose-tab);
+  color: var(--color-mail-compose-tab-text);
+}
+
+.mail-compose-tab-close {
+  color: inherit;
+}
+
+.mail-compose-tab-close[data-hovered] {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.mail-compose-window-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-mail-compose-control-gap);
+  padding-inline: var(--space-3);
+}
+
+.mail-compose-window-actions > button,
+.mail-compose-tab-close {
+  width: var(--size-mail-compose-control);
+  height: var(--size-mail-compose-control);
+}
+
+.mail-compose-window-actions > button {
+  border: 1px solid var(--color-border);
+}
+
+.mail-compose-form {
+  min-height: 0;
+  flex: 1;
+  gap: 0;
+}
+
+.mail-compose-addressing {
+  flex-shrink: 0;
+  max-height: calc(
+    100% -
+    var(--size-mail-compose-toolbar-height) -
+    var(--size-mail-compose-footer-height) -
+    2 *
+    var(--size-mail-compose-action-height)
+  );
+  overflow: auto;
+}
+
+.mail-compose-sender,
+.mail-compose-recipient-row,
+.mail-compose-subject,
+.mail-compose-toolbar,
+.mail-compose-footer {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-4);
+}
+
+.mail-compose-sender,
+.mail-compose-recipient-row,
+.mail-compose-subject,
+.mail-compose-toolbar {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mail-compose-sender {
+  height: var(--size-mail-compose-sender-height);
+  gap: var(--space-2);
+}
+
+.mail-compose-sender-avatar,
+.mail-compose-chip-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--color-avatar);
+  color: var(--color-text);
+}
+
+.mail-compose-sender-avatar {
+  width: var(--size-mail-compose-sender-avatar);
+  height: var(--size-mail-compose-sender-avatar);
+}
+
+.mail-compose-sender-value {
+  min-width: 0;
+  margin-inline-end: auto;
+}
+
+.mail-compose-sender-value button.record-control {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  gap: var(--space-2);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
+}
+
+.mail-compose-template {
+  height: var(--size-mail-compose-action-height);
+  font-size: inherit;
+}
+
+.mail-compose-template > span {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding-inline: var(--space-2);
+}
+
+.mail-compose-template-arrow {
+  border-inline-start: 1px solid currentColor;
+}
+
+.mail-compose-notice {
+  padding: var(--space-1) var(--space-4);
+  background: var(--color-mail-compose-notice);
+  font-size: var(--size-mail-compose-notice-text);
+}
+
+.mail-compose-sender + .mail-compose-notice {
+  margin-top: var(--space-3);
+}
+
+.mail-compose-recipient-row {
+  min-height: var(--size-mail-compose-recipient-height);
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.mail-compose-recipient-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.mail-compose-addresses,
+.mail-compose-chips,
+.mail-compose-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mail-compose-addresses {
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.mail-compose-chips {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.mail-compose-chip {
+  max-width: 100%;
+  border-radius: var(--radius-full);
+  padding-inline: var(--space-1);
+  background: var(--color-mail-compose-chip);
+}
+
+.mail-compose-chip-avatar,
+.mail-compose-remove-recipient {
+  width: var(--size-mail-compose-recipient-avatar);
+  height: var(--size-mail-compose-recipient-avatar);
+}
+
+.mail-compose-recipient-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.mail-compose-recipient-actions > button {
+  min-height: var(--size-mail-compose-control);
+  padding-inline: var(--space-1);
+  color: var(--color-primary);
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.mail-compose-input {
+  flex: 1;
+  min-width: min(var(--size-mail-compose-recipient-input), 100%);
+  height: var(--size-mail-compose-control);
+  border: 0;
+  background: transparent;
+}
+
+.mail-compose-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.mail-compose-input:focus-visible,
+.mail-compose-sender-value button.record-control[data-focus-visible],
+.mail-compose-body:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.mail-compose-address-error {
+  flex-basis: 100%;
+  color: var(--color-danger);
+  font-size: var(--size-mail-compose-notice-text);
+}
+
+.mail-compose-subject {
+  height: var(--size-mail-compose-subject-height);
+}
+
+.mail-compose-toolbar {
+  flex: none;
+  height: var(--size-mail-compose-toolbar-height);
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+
+.mail-compose-toolbar > [role="toolbar"] {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.mail-compose-signature {
+  margin-inline-start: auto;
+  max-width: var(--size-mail-compose-tab-width);
+}
+
+.mail-compose-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-3) var(--space-4);
+  outline: none;
+}
+
+.mail-compose-attachments {
+  flex: none;
+  max-height: calc(3 * var(--size-mail-compose-action-height));
+  overflow: auto;
+  padding-inline: var(--space-3);
+}
+
+.mail-compose-error {
+  margin-inline: var(--space-4);
+  padding-block: var(--space-1);
+  color: var(--color-danger);
+}
+
+.mail-compose-footer {
+  position: relative;
+  flex: none;
+  height: var(--size-mail-compose-footer-height);
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.mail-compose-footer > button {
+  height: var(--size-mail-compose-action-height);
+}
+
+.mail-compose-attach {
+  width: var(--size-mail-compose-action-height);
+  height: var(--size-mail-compose-action-height);
+  background-image: none;
+}
+
+.mail-compose-status {
+  flex: 1;
+  color: var(--color-text-muted);
+  font-size: var(--size-mail-compose-notice-text);
+}
+
+.mail-compose-schedule {
+  gap: var(--space-1);
+}
+
+.mail-compose-restore {
+  height: 100%;
+  min-width: 0;
+  flex-shrink: 1;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+}
+
+.mail-compose-restore-floating {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  bottom: 0;
+  height: var(--size-utility-strip-height);
+  background: var(--color-surface);
+}
+
+.mail-compose-dot {
+  width: var(--size-mail-compose-dot);
+  height: var(--size-mail-compose-dot);
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-orange);
+}
+
+@media (width < 40rem) {
+  .mail-compose-panel {
+    inset: 0;
+    width: 100%;
+    height: min(100dvh, var(--visual-viewport-height, 100dvh));
+  }
+
+  .mail-compose-toolbar,
+  .mail-compose-footer {
+    padding-inline: var(--space-2);
+  }
+
+  .mail-compose-footer {
+    align-items: flex-end;
+    padding-bottom: var(--space-2);
+    gap: var(--space-1);
+  }
+
+  .mail-compose-status {
+    position: absolute;
+    inset: var(--space-1) var(--space-2) auto;
+  }
+
+  .mail-compose-attach {
+    margin-inline-end: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="minimum"]) .mail-compose-panel[data-slide-in] {
+    animation: mail-compose-enter var(--duration-mail-compose-enter) ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mail-compose-panel *,
+  .mail-compose-restore {
+    transition: none;
+  }
+}
+
+@keyframes mail-compose-enter {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
