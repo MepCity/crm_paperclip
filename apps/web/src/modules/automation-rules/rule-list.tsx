@@ -14,6 +14,7 @@ import { useState } from "react";
 import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -444,8 +445,12 @@ export function RuleList({
           </Button>
         </>
       )}
-      <Button size="settings" onPress={() => setCreating(true)}>
-        {!workflow && <span aria-hidden>+</span>}
+      <Button
+        size="settings"
+        className={workflow ? undefined : "gap-(--size-settings-assignment-icon-gap)"}
+        onPress={() => setCreating(true)}
+      >
+        {!workflow && <Icons.plus className="size-4" aria-hidden />}
         {t(workflow ? "automation.createRule" : "automation.createAssignment")}
       </Button>
     </>
@@ -476,10 +481,10 @@ export function RuleList({
   return (
     <section
       aria-label={t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
-      className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
+      className={`min-h-screen rounded-lg border border-border bg-surface p-6 shadow-xs ${workflow ? "space-y-4" : ""}`}
     >
       {!workflow && <AssignmentTabs orgSlug={orgSlug} current="rules" />}
-      <Problem result={result} />
+      {workflow && <Problem result={result} />}
       {workflow ? (
         <Tabs>
           <TabList aria-label={t("automation.workflowTitle")}>
@@ -523,7 +528,10 @@ export function RuleList({
           </TabPanel>
         </Tabs>
       ) : (
-        rulesPanel
+        <div className="space-y-4 pt-(--size-settings-assignment-heading-gap)">
+          <Problem result={result} />
+          {rulesPanel}
+        </div>
       )}
       {creating && (
         <CreateDialog kind={kind} base={base} chosen={module} onClose={() => setCreating(false)} />

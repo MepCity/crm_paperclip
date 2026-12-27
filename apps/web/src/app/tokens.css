@@ -132,6 +132,9 @@
   --color-settings-nav-text: #313949;
   --color-settings-nav-active: #f0f4fc;
   --color-settings-nav-pill: #eef2f8;
+  --color-settings-api-band: #edf4ff;
+  --color-settings-api-meter: #e6e9ef;
+  --color-settings-api-used: #8f86da;
   --color-row-separator: #edf0f4;
   --color-control-border: #c5c4d3;
   --color-button-border: #d5d8e9;
@@ -261,6 +264,17 @@
   --size-settings-filter-caret-width: 8px;
   --size-settings-filter-caret-height: 5px;
   --size-settings-search-width: 218px;
+  --size-settings-cpq-search-width: 300px;
+  --size-settings-api-view-width: 34px;
+  --size-settings-api-meter-height: 33px;
+  --size-settings-api-avatar: 75px;
+  --size-settings-connections-sidebar: 260px;
+  --size-settings-connections-row: 33px;
+  --size-settings-connection-card-width: 245px;
+  --size-settings-connection-card-height: 197px;
+  --size-settings-variable-action-gap: 15px;
+  --size-settings-assignment-heading-gap: 20px;
+  --size-settings-assignment-icon-gap: 6px;
   --size-settings-action-height: 32px;
   --size-settings-scoring-description: 830px;
   --size-settings-mail-family: 356px;
@@ -284,6 +298,10 @@
   --size-settings-builder-copy: 900px;
   --text-settings-start-title: 20px;
   --text-settings-start-feature: 16px;
+  --text-settings-api-card-heading: 16px;
+  --text-settings-api-total: 18px;
+  --text-settings-webforms-start: 18px;
+  --text-settings-connections-group: 11px;
   --size-settings-start-copy: 560px;
   --size-settings-teamspace-card: 340px;
   --size-settings-teamspace-icon: 54px;

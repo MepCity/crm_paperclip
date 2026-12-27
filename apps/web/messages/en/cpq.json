@@ -208,6 +208,7 @@
     "continue": "Save"
   },
   "guided": {
+    "search": "Search by name",
     "title": "Guided Selling",
     "intro": "Design guided flows that help agents decide what to sell to whom.",
     "create": "Create Guided Selling",

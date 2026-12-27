@@ -429,13 +429,10 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
               >
                 <span aria-hidden>?</span>
               </Link>
-              <header className="pe-4">
-                <h2 className="text-xl font-semibold text-text-strong">
+              <header className="text-center">
+                <h2 className="text-(length:--text-settings-webforms-start) font-semibold text-text-strong">
                   {t("modules.webforms.list.emptyHeading")}
                 </h2>
-                <p className="mt-1 text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
-                  {t("modules.webforms.description")}
-                </p>
               </header>
               <SettingsStartFeatures
                 features={[
@@ -480,6 +477,9 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                   },
                 ]}
               />
+              <p className="text-center text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+                {t("modules.webforms.description")}
+              </p>
               <div className="flex justify-center">
                 <Button
                   size="settings"

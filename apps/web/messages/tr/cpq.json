@@ -133,7 +133,7 @@
     "typed": "Fiyat kuralı: {name} (elle değiştirildi)",
     "locked": "{name} fiyat kuralı belirledi. Kaydettikten sonra değiştirilebilir."
   },
-  "search": "Kural adına göre ara",
+  "search": "Kural Adına göre ara",
   "incomplete": "Kaydetmek için * ile işaretli her değeri doldurun.",
   "readOnly": "Profiliniz bu kuralı görmenize izin veriyor, değiştirmenize izin vermiyor.",
   "product": {
@@ -208,6 +208,7 @@
     "continue": "Kaydet"
   },
   "guided": {
+    "search": "Ada göre ara",
     "title": "Yönlendirmeli Satış",
     "intro": "Aracıların neyi kime satacağını belirlemesine yardımcı olan rehberli akışlar tasarlayın.",
     "create": "Yönlendirmeli Satış Oluştur",

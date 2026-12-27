@@ -14,7 +14,7 @@ export {
   USAGE_DAYS,
 } from "./counter";
 export type { ApiUsageNoticeSettings } from "./notice-model";
-export { readApiUsageNotices, saveApiUsageNotices } from "./notices";
+export { apiDailyCreditLimit, readApiUsageNotices, saveApiUsageNotices } from "./notices";
 
 export interface UsageRow {
   method: string;

@@ -101,6 +101,17 @@ test("web forms have a measured help flag and reports scroll choices above folde
 
   await page.goto(`${base}/settings/webforms`);
   const flag = page.getByTestId("contextual-help-marker");
+  const startHeading = page.getByRole("heading", {
+    name: "Convert your website visitors into customers",
+  });
+  await expect(startHeading).toHaveCSS("font-size", "18px");
+  await expect(startHeading).toHaveCSS("font-weight", "600");
+  await expect(startHeading).toHaveCSS("text-align", "center");
+  const illustrations = page.getByTestId("webforms-empty-state").getByRole("list");
+  await expect(illustrations.getByRole("listitem")).toHaveCount(3);
+  await expect(
+    startHeading.locator("..").locator("xpath=following-sibling::*[1]"),
+  ).toHaveJSProperty("tagName", "UL");
   await expect(flag).toHaveCSS("width", "26px");
   await expect(flag).toHaveCSS("height", "44px");
   expect(await flag.evaluate((element) => getComputedStyle(element, "::before").clipPath)).toBe(
@@ -140,6 +151,14 @@ test("assignment, scoring, widgets and exports keep their settings actions in pl
   const assignment = card.getByRole("button", { name: "Create Assignment Rule" });
   await expect(tabs).toHaveCSS("height", "42px");
   await expect(assignment).toHaveCSS("height", "32px");
+  await expect(assignment).toHaveCSS("gap", "6px");
+  const assignmentHeading = card.getByRole("heading", { name: "Assignment Rules", exact: true });
+  const [tabsBox, assignmentHeadingBox] = await Promise.all([
+    tabs.boundingBox(),
+    assignmentHeading.boundingBox(),
+  ]);
+  if (!tabsBox || !assignmentHeadingBox) throw new Error("Expected visible assignment heading");
+  expect(assignmentHeadingBox.y - tabsBox.y - tabsBox.height).toBe(20);
 
   await page.goto(`${base}/scoring-rules`);
   const scoring = card.getByRole("heading", { name: "Scoring Rules", exact: true });
@@ -157,6 +176,7 @@ test("assignment, scoring, widgets and exports keep their settings actions in pl
   }
   await expect(card.getByRole("button", { name: "Create New Widget" })).toHaveCSS("height", "32px");
   await expect(card.locator("[data-settings-run-switch]").getByRole("switch")).toBeVisible();
+  await expect(card.locator("[data-settings-run-switch]")).toHaveCSS("border-top-width", "0px");
 
   await page.goto(`${base}/export-history`);
   await expect(card.getByRole("button", { name: "Start an Export" })).toHaveCSS("height", "32px");
@@ -166,6 +186,97 @@ test("assignment, scoring, widgets and exports keep their settings actions in pl
   );
   await card.getByRole("button", { name: "Apply Filter" }).click();
   await expect(card.getByRole("button", { name: "Clear", exact: true })).toBeVisible();
+});
+
+test("CPQ and variable empty states use their measured toolbar geometry", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 771 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const base = `/crm/${org.slug}/settings`;
+  const card = page.locator(".settings-card");
+  for (const [path, search, action] of [
+    ["product-configurator", "Search by rule name", "Create Product Configurator"],
+    ["price-rules", "Search by rule name", "Create Price Rule"],
+    ["guided-selling", "Search by name", "Create Guided Selling"],
+  ] as const) {
+    await page.goto(`${base}/${path}`);
+    const field = card.getByRole("searchbox", { name: search });
+    const create = card.getByRole("button", { name: action });
+    await expect(field).toHaveCSS("width", "300px");
+    await expect(field).toHaveCSS("height", "34px");
+    await expect(create).toBeVisible();
+    await expect(card.getByRole("columnheader", { name: "Order" })).toHaveCount(0);
+    const [fieldBox, createBox] = await Promise.all([field.boundingBox(), create.boundingBox()]);
+    if (!fieldBox || !createBox) throw new Error("Expected visible CPQ toolbar");
+    expect(createBox.x).toBeGreaterThan(fieldBox.x + fieldBox.width);
+    expect(createBox.y + createBox.height / 2).toBe(fieldBox.y + fieldBox.height / 2);
+  }
+
+  await page.goto(`${base}/crmvariables`);
+  const first = card.getByRole("button", { name: "Create your first CRM variable" });
+  const intro = card
+    .getByRole("heading", { name: "CRM Variables" })
+    .locator("xpath=following-sibling::p[1]");
+  const [introBox, firstBox] = await Promise.all([intro.boundingBox(), first.boundingBox()]);
+  if (!introBox || !firstBox) throw new Error("Expected visible variable start controls");
+  expect(firstBox.x).toBe(introBox.x);
+  expect(firstBox.y - introBox.y - introBox.height).toBe(15);
+});
+
+test("API usage keeps the full-width band in view and connections fill their own column", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 771 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const base = `/crm/${org.slug}/settings`;
+  const card = page.locator(".settings-card");
+
+  await page.goto(`${base}/api`);
+  const band = card
+    .locator(".sticky")
+    .filter({ has: page.getByRole("combobox", { name: "Time span" }) });
+  const chart = band.getByRole("button", { name: "Chart" });
+  await expect(chart).toHaveCSS("width", "34px");
+  await expect(chart).toHaveCSS("height", "32px");
+  const meter = card.getByRole("progressbar", { name: "Total API Credits Consumed" });
+  await expect(meter).toHaveCSS("height", "33px");
+  const innerWidth = await card.evaluate((element) => element.clientWidth);
+  await expect(band).toHaveCSS("width", `${innerWidth}px`);
+  await card.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const [cardBox, bandBox] = await Promise.all([card.boundingBox(), band.boundingBox()]);
+  if (!cardBox || !bandBox) throw new Error("Expected visible usage band");
+  expect(bandBox.y - cardBox.y).toBe(1);
+  await page.locator("html").evaluate((html) => html.setAttribute("data-mode", "night"));
+  await expect(band).toHaveCSS("background-color", "rgb(36, 52, 77)");
+
+  await page.goto(`${base}/connections`);
+  const sidebar = card.getByRole("complementary");
+  await expect(sidebar).toHaveCSS("width", "260px");
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveCSS("height", "33px");
+  await expect(sidebar).toHaveCSS(
+    "height",
+    `${await card.evaluate((element) => element.clientHeight)}px`,
+  );
+  await card.getByRole("button", { name: "Create Connection" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Connection" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Sample Service");
+  await dialog.getByLabel("Sign-in").selectOption("none");
+  await dialog.getByLabel("Allowed hosts").fill("api.example.com");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const connection = card.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "More actions for Sample Service" }),
+  });
+  await expect(connection).toHaveCSS("width", "245px");
+  await expect(connection).toHaveCSS("height", "197px");
+  await page.setViewportSize({ width: 390, height: 771 });
+  await expect(card.getByRole("button", { name: "Create Connection" })).toBeVisible();
+  await expect(connection).toBeVisible();
+  expect(await card.evaluate((element) => element.scrollWidth)).toBe(
+    await card.evaluate((element) => element.clientWidth),
+  );
 });
 
 test("empty settings show three illustrated features and Social opens on a surface", async ({

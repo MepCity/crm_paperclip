@@ -109,6 +109,37 @@ it("warns when the server cannot keep secrets", () => {
   expect(screen.getByText("There are no connections yet.")).toBeTruthy();
 });
 
+it("searches and filters connection cards while keeping their details and actions available", async () => {
+  const user = userEvent.setup();
+  const inactive = { ...cargo, id: "archived", name: "Archive", active: false };
+  show(
+    <ConnectionsScreen orgSlug="acme" connections={[cargo, inactive]} users={users} ready />,
+    "en",
+  );
+  const search = screen.getByRole("button", { name: "Search" });
+  await user.click(search);
+  const field = screen.getByRole("searchbox", { name: "Search" });
+  expect(document.activeElement).toBe(field);
+  await user.type(field, "archive");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(search));
+  expect(screen.queryByRole("button", { name: "More actions for Kargo" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Filter by status" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Connected" }));
+  expect(screen.getByText("No connection matches.")).toBeTruthy();
+  await user.click(search);
+  await user.clear(screen.getByRole("searchbox", { name: "Search" }));
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "More actions for Kargo" }));
+  await user.click(screen.getByRole("menuitem", { name: "Details" }));
+  const details = within(screen.getByRole("dialog", { name: "Kargo" }));
+  expect(details.getByText("api.example.com")).toBeTruthy();
+  expect(details.getByText("API key")).toBeTruthy();
+  expect(details.getByText("Never used")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 it("asks for the values of a query and shows its rows", async () => {
   const user = userEvent.setup();
   const stored: StoredQuery = {
@@ -221,6 +252,8 @@ it("adds up the calls of the REST API", async () => {
     />,
   );
   const table = (name: string) => within(screen.getByRole("region", { name }));
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(table("Kullanıcılara Göre Krediler").getByText("1.021")).toBeTruthy();
   expect(table("API Kullanım Deseni").getAllByRole("listitem")).toHaveLength(1);
   expect(table("Sürümler").getByText("1.219")).toBeTruthy();
   const apps = table("Uygulamalara Göre Krediler");
@@ -234,6 +267,7 @@ it("adds up the calls of the REST API", async () => {
   expect(functions.getByText("Sync leads")).toBeTruthy();
   expect(table("Modüle Göre Krediler").getByText("Müşteri Adayları")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Tablo" }));
+  expect(screen.getByRole("button", { name: "Tablo" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getAllByRole("cell", { name: "Ada" })).toHaveLength(2);
   expect(screen.queryByRole("region", { name: "Sürümler" })).toBeNull();
   expect(apps.getByRole("cell", { name: "Connector" })).toBeTruthy();
@@ -246,6 +280,43 @@ it("adds up the calls of the REST API", async () => {
   expect(functions.getByRole("cell", { name: "5" })).toBeTruthy();
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Süre" }), "week");
   expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/api?tab=usage&span=week");
+});
+
+it("shows the actual credit limit and clamps the meter while retaining usage above the limit", () => {
+  const row = {
+    method: "GET",
+    route: "/crm/v2.2/Leads",
+    failed: 1,
+    done: 14,
+    applicationId: "crm",
+    applicationName: "",
+    module: "Leads",
+    userId: "unknown",
+  };
+  show(
+    <ApiScreen
+      orgSlug="acme"
+      tab="usage"
+      span="day"
+      usage={{ hours: [], rows: [row] }}
+      credits={null}
+      dailyCreditLimit={10}
+      notices={null}
+      days={7}
+      users={[]}
+      modules={[]}
+      module=""
+      fields={[]}
+      calls={[]}
+    />,
+    "en",
+  );
+  const meter = screen.getByRole("progressbar", { name: "Total API Credits Consumed" });
+  expect(meter.getAttribute("aria-valuemax")).toBe("10");
+  expect(meter.getAttribute("aria-valuenow")).toBe("10");
+  expect(meter.getAttribute("aria-valuetext")).toBe("150%");
+  expect(screen.getByText("150%")).toBeTruthy();
+  expect(screen.getByRole("definition").textContent).toBe("15");
 });
 
 it("lists the parts without records and marks modules made here among the API names", async () => {

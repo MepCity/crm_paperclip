@@ -1,5 +1,11 @@
 import { closedModules } from "@crm/core/access";
-import { readApiCredits, readApiUsage, readApiUsageNotices, USAGE_DAYS } from "@crm/core/api-usage";
+import {
+  apiDailyCreditLimit,
+  readApiCredits,
+  readApiUsage,
+  readApiUsageNotices,
+  USAGE_DAYS,
+} from "@crm/core/api-usage";
 import { REPORT_MODULES } from "@crm/core/definitions/report-relations";
 import { madeModuleNames } from "@crm/core/records/made";
 import { PageTitle } from "@/components/shell/page-title";
@@ -48,6 +54,7 @@ export default async function ApiPage({
         span={span}
         usage={usage}
         credits={credits}
+        dailyCreditLimit={tab === "usage" ? apiDailyCreditLimit() : null}
         notices={notices ? { settings: notices, userId: ctx.userId } : null}
         days={USAGE_DAYS}
         users={users}

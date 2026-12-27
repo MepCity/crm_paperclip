@@ -229,7 +229,7 @@ export function WidgetList({
           ))}
         </TableBody>
       </Table>
-      <MasterSwitch orgSlug={orgSlug} enabled={enabled} />
+      <MasterSwitch orgSlug={orgSlug} enabled={enabled} compact />
       {editing && (
         <WidgetDialog
           sdk={sdk}

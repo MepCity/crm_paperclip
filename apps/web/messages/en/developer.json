@@ -151,6 +151,9 @@
     "empty": "There are no connections yet.",
     "notReady": "The server has no key to encrypt secrets. Until SECRET_BOX_KEYS and SECRET_BOX_ACTIVE_KEY_ID are set, a connection with a key cannot be saved.",
     "linkName": "API Name",
+    "filterStatus": "Filter by status",
+    "connected": "Connected",
+    "details": "Details",
     "signIn": "Sign-in",
     "hosts": "Allowed hosts",
     "hostsHint": "One name per line, {max} at most. Requests go to these names only. IP addresses and names of a local network are not possible.",
@@ -195,7 +198,7 @@
     "noMatch": "No connection matches.",
     "services": "Services",
     "places": {
-      "mine": "My Connections ({count})",
+      "mine": "My Connections",
       "shared": "Shared Connections",
       "system": "System Connections",
       "default": "Default Services",
@@ -212,15 +215,17 @@
       "api": "CRM API"
     },
     "span": "Time span",
+    "usageHeading": "API Credit Usage -",
     "spans": {
-      "day": "API Credit Usage - Last 24 Hours",
-      "week": "API Credit Usage - Last 7 Days"
+      "day": "Last 24 Hours",
+      "week": "Last 7 Days"
     },
-    "counted": "Finished calls of users signed in to the organization are counted, including those that the application's own screens make. Counts are kept for {days} days. Record requests of functions do not pass the REST API and are not counted.",
+    "counted": "Completed API calls from signed-in users, including app calls, are kept for {days} days. Function record calls are excluded.",
     "total": "Total API Credits Consumed",
     "byHour": "API Usage Pattern",
     "byVersion": "Versions",
     "byRoute": "Endpoints",
+    "byUser": "Credits by User",
     "byModule": "Credits by Module",
     "noCalls": "There are no calls in this time.",
     "version": "Version",

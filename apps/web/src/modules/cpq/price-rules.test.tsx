@@ -98,7 +98,8 @@ it("moves, switches, copies and deletes rules, and a filtered list trades places
     rule({ id: "orders", name: "Orders", module: "Sales_Orders", position: 2 }),
     rule({ id: "last", name: "Last", position: 3 }),
   ]);
-  await user.selectOptions(screen.getByRole("combobox", { name: /module/i }), "Quotes");
+  await user.click(screen.getByRole("button", { name: "Modules All" }));
+  await user.click(screen.getByRole("option", { name: "Quotes" }));
   expect(screen.queryByText("Orders")).toBeNull();
   await user.click(screen.getByRole("button", { name: /Last.*up|up.*Last/i }));
   expect(actions.reorderCpqRules).toHaveBeenCalledWith("acme", "price", [
@@ -110,10 +111,49 @@ it("moves, switches, copies and deletes rules, and a filtered list trades places
   expect(actions.setCpqRuleActive).toHaveBeenCalledWith("acme", "price", "pipes", false);
 });
 
+it("combines the name search and the price rule column filters", async () => {
+  const user = userEvent.setup();
+  list(
+    [
+      rule({ name: "Retail price" }),
+      rule({
+        id: "discount",
+        name: "Retail discount",
+        type: "direct",
+        field: "Discount",
+        active: false,
+        module: "Sales_Orders",
+        layoutId: "order-layout",
+      }),
+    ],
+    ALL,
+    "tr",
+  );
+  const choose = async (name: string, option: string) => {
+    await user.click(screen.getByRole("button", { name }));
+    await user.click(screen.getByRole("option", { name: option }));
+  };
+  await user.type(screen.getByRole("searchbox", { name: "Kural Adına göre ara" }), "Retail");
+  await choose("Tür Tümü", "Direkt");
+  expect(screen.getByRole("button", { name: "Tür Direkt" }).textContent).toBe("Tür - Direkt");
+  expect(screen.queryByRole("link", { name: "Retail price" })).toBeNull();
+  await choose("Alan Tümü", "İndirim");
+  await choose("Düzenler Tümü", "order-layout");
+  await choose("Durum Tümü", "Etkin değil");
+  expect(screen.getByRole("link", { name: "Retail discount" })).toBeTruthy();
+  const subform = screen.getByRole("button", { name: "Alt Form Tümü" });
+  await user.click(subform);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(subform));
+  await choose("Durum Etkin değil", "Etkin");
+  expect(screen.getByText("Eşleşen kural yok.")).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Sıra" })).toBeTruthy();
+});
+
 it("offers only what the profile may do", () => {
   list([rule()], { create: false, edit: false, delete: false }, "tr");
   expect(screen.getByText("Pipes")).toBeTruthy();
-  for (const name of [/Oluştur/, /Düzenle/, /Kopyala/, /Sil/])
+  for (const name of [/Oluştur/, /: düzenle$/, /: kopyala$/, /: sil$/])
     expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
@@ -121,6 +161,8 @@ it("asks for everything before the next step, one choice after the other", async
   const user = userEvent.setup();
   list([], ALL, "tr");
   expect(screen.getByText("Fiyat kuralı bulunamadı.")).toBeTruthy();
+  expect(screen.queryByRole("columnheader", { name: "Sıra" })).toBeNull();
+  expect(screen.getByRole("searchbox", { name: "Kural Adına göre ara" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Fiyat Kuralı Oluştur" }));
   const dialog = within(screen.getByRole("dialog"));
   const next = dialog.getByRole("button", { name: "Sonraki" }) as HTMLButtonElement;

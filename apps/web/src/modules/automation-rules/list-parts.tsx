@@ -16,6 +16,7 @@ export function HeaderFilter<T extends string>({
   label,
   all,
   allOptionLabel = all,
+  valuePrefix,
   value,
   options,
   onChange,
@@ -23,6 +24,7 @@ export function HeaderFilter<T extends string>({
   label: string;
   all: string;
   allOptionLabel?: string;
+  valuePrefix?: string | undefined;
   value: T | "";
   options: readonly { id: T; label: string }[];
   onChange: (value: T | "") => void;
@@ -33,6 +35,7 @@ export function HeaderFilter<T extends string>({
       label={label}
       hideLabel
       valueText={options.find(({ id }) => id === value)?.label ?? all}
+      valuePrefix={valuePrefix}
       options={[{ id: ALL, label: allOptionLabel }, ...options]}
       filledCaret
       optionKey={({ id }) => id}
@@ -125,13 +128,14 @@ export function PageLinks({
 }: {
   label: string;
   current: string;
-  look?: "tabs" | "pills" | "segmented";
+  look?: "tabs" | "pills" | "segmented" | "bordered-pills";
   atCardEdge?: boolean;
   pages: readonly { id: string; label: string; href?: string }[];
 }) {
   const t = useUiTranslations();
   const tabs = look === "tabs";
   const segmented = look === "segmented";
+  const borderedPills = look === "bordered-pills";
   return (
     <nav
       aria-label={label}
@@ -139,7 +143,7 @@ export function PageLinks({
       className={
         tabs
           ? "flex flex-wrap gap-6 border-b border-border text-md"
-          : segmented
+          : segmented || borderedPills
             ? "inline-flex max-w-full flex-wrap gap-1 rounded-full border border-border bg-surface p-1"
             : "flex flex-wrap gap-2"
       }
@@ -152,7 +156,7 @@ export function PageLinks({
             : "pb-2 text-text-muted"
           : segmented
             ? `rounded-full px-4 py-1 text-sm ${on ? "bg-primary-subtle font-semibold text-primary-hover" : "text-text-muted"}`
-            : pill(on);
+            : `${pill(on)} ${borderedPills ? (on ? "bg-primary-subtle" : "border-transparent!") : ""}`;
         return href ? (
           <Link key={id} href={href} aria-current={on ? "page" : undefined} className={className}>
             {text}
