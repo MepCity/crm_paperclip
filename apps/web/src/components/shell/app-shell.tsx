@@ -449,6 +449,7 @@ function Shell({
                 inviteAction={inviteAction}
                 canInvite={canInvite}
               />
+              <div id="mail-compose-utility-slot" className="flex h-full min-w-0 items-center" />
             </div>
             <div className="shell-utility-tools flex h-full items-center">
               <Hint text={t("commands.title")}>

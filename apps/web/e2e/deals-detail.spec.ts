@@ -354,7 +354,7 @@ test.describe("Deals record detail", () => {
     const url = page.url();
     await page.locator("[data-record-header]").getByRole("button", { name: "Send Email" }).click();
     const compose = page.getByRole("dialog", { name: "Compose Email" });
-    await expect(compose.getByRole("textbox", { name: "To", exact: true })).toHaveValue(/@/);
+    await expect(compose.getByRole("list", { name: "To recipients" })).toContainText(/@/);
     await expect(page).toHaveURL(url);
     ignoreFailedResponses(pageErrors, [400]);
   });

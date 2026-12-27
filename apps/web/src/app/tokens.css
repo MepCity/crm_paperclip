@@ -1000,6 +1000,35 @@
   --size-meeting-window-content-end: 12px;
   --size-meeting-window-footer-height: 77px;
   --size-meeting-window-footer-inset: 25px;
+  --size-mail-compose-width: 70%;
+  --size-mail-compose-small-width: 936px;
+  --size-mail-compose-small-height: 598px;
+  --size-mail-compose-small-inset: 20px;
+  --size-mail-compose-header-height: 44px;
+  --size-mail-compose-tab-width: 160px;
+  --size-mail-compose-control: 24px;
+  --size-mail-compose-control-gap: 6px;
+  --size-mail-compose-sender-height: 52px;
+  --size-mail-compose-sender-avatar: 28px;
+  --size-mail-compose-recipient-height: 50px;
+  --size-mail-compose-recipient-avatar: 20px;
+  --size-mail-compose-recipient-input: 10ch;
+  --size-mail-compose-subject-height: 44px;
+  --size-mail-compose-toolbar-height: 44px;
+  --size-mail-compose-action-height: 32px;
+  --size-mail-compose-footer-height: 72px;
+  --size-mail-compose-dot: 6px;
+  --size-mail-compose-text: 14px;
+  --size-mail-compose-notice-text: 12px;
+  --duration-mail-compose-enter: 500ms;
+  --color-mail-compose-tab: light-dark(#5464f2, #9ba8ff);
+  --color-mail-compose-tab-text: light-dark(#ffffff, #10131f);
+  --color-mail-compose-chip: light-dark(#f0f4fc, #252b3a);
+  --color-mail-compose-notice: color-mix(
+    in srgb,
+    var(--color-accent-yellow) 14%,
+    var(--color-surface)
+  );
   --size-call-form-box-left: var(--size-activity-form-field-start);
   --size-call-form-box-width: 530px;
   --size-call-form-time-width: 76px;

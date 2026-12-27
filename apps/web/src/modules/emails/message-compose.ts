@@ -1,5 +1,6 @@
 import { formatRecipientList } from "@crm/core/mail/recipient-list";
 import { forwardSubject, replySubject } from "@crm/core/mail/reply";
+import { useState } from "react";
 import { mailAttachmentPath } from "@/lib/mail/http-port";
 import { browserComposeOrg } from "./compose/http-port";
 import type { MessageCompose } from "./conversation-view";
@@ -16,6 +17,16 @@ export type MessageDraftSeed = {
   };
   initialFiles?: File[];
 };
+
+/** A new launch gets its own window, even when the previous draft was minimised. */
+export function useMessageCompose() {
+  const [compose, setCompose] = useState<{ key: string; seed: MessageDraftSeed } | null>(null);
+  return {
+    compose,
+    openCompose: (seed: MessageDraftSeed) => setCompose({ key: crypto.randomUUID(), seed }),
+    closeCompose: () => setCompose((current) => (current === compose ? null : current)),
+  };
+}
 
 const escapeHtml = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

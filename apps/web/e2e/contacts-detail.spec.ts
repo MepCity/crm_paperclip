@@ -249,7 +249,7 @@ test.describe("Contacts record detail", () => {
     await expect(sendEmail).toHaveClass(/bg-primary/);
     await sendEmail.click();
     const compose = page.getByRole("dialog", { name: "Compose Email" });
-    await expect(compose.getByRole("textbox", { name: "To", exact: true })).toHaveValue(/@/);
+    await expect(compose.getByRole("list", { name: "To recipients" })).toContainText(/@/);
     expect(page.url()).toBe(before);
     ignoreFailedResponses(pageErrors, [400]);
   });

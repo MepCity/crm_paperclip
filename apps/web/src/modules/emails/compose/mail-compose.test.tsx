@@ -1,5 +1,6 @@
 import { AppError } from "@crm/core/errors";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { render } from "@/test/render";
@@ -18,6 +19,7 @@ function setup(
   options: {
     drafts?: MailDraftsPort;
     mailboxes?: readonly ComposeMailbox[];
+    initialTo?: string;
     draftId?: string;
     initialMessage?: MailComposeProps["initialMessage"];
     senderSelection?: MailComposeProps["senderSelection"];
@@ -90,6 +92,94 @@ test("blocks empty and malformed recipients", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect(await screen.findByText("Enter valid email addresses in To, Cc and Bcc.")).toBeTruthy();
   expect(port.send).not.toHaveBeenCalled();
+});
+
+test("starts with a prefilled chip and accepts keyboard and pasted recipients in the free input", async () => {
+  const user = userEvent.setup();
+  const { port } = setup(undefined, { initialTo: "record@example.test" });
+  const to = screen.getByRole("textbox", { name: "To" });
+  expect(to).toHaveProperty("value", "");
+  expect(screen.getByRole("button", { name: "Remove To record@example.test" })).toBeTruthy();
+  await user.type(to, "next@example.test{Enter}");
+  expect(to).toHaveProperty("value", "");
+  expect(screen.getByRole("button", { name: "Remove To next@example.test" })).toBeTruthy();
+  await user.paste("copy@example.test\nthird@example.test");
+  expect(screen.getByRole("button", { name: "Remove To third@example.test" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Remove To copy@example.test" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Bcc" }));
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Bcc" }));
+  expect(port.send).not.toHaveBeenCalled();
+});
+
+test("changes modality, restores both sizes from the bottom bar, and keeps the draft", async () => {
+  const user = userEvent.setup();
+  const slot = document.createElement("div");
+  slot.id = "mail-compose-utility-slot";
+  const background = document.createElement("button");
+  background.textContent = "Background action";
+  document.body.append(slot, background);
+  const { drafts, onClose, view } = setup();
+  const composer = () => screen.getByRole("dialog", { name: "Compose Email" });
+  try {
+    expect(composer()).toHaveProperty("ariaModal", "true");
+    expect(screen.queryByRole("button", { name: "Background action" })).toBeNull();
+    expect(within(composer()).queryByRole("button", { name: "Discard" })).toBeNull();
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+
+    await user.click(within(composer()).getByRole("button", { name: "Minimise" }));
+    const resume = () => within(slot).getByRole("button", { name: "Mail" });
+    expect(screen.queryByRole("dialog", { name: "Compose Email" })).toBeNull();
+    expect(document.activeElement).toBe(resume());
+    await user.click(resume());
+    expect(composer()).toHaveProperty("ariaModal", "true");
+
+    await user.click(within(composer()).getByRole("button", { name: "Shrink" }));
+    expect(composer().getAttribute("aria-modal")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Background action" }));
+    expect(document.activeElement).toBe(background);
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(within(composer()).getByRole("button", { name: "Minimise" }));
+    await user.click(resume());
+    expect(composer().getAttribute("aria-modal")).toBeNull();
+    expect(document.activeElement).toBe(composer());
+    expect(message().textContent).toBe("A body");
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveProperty("value", "A subject");
+    expect(screen.getByRole("button", { name: "Remove To person@example.test" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Attach files" }).getAttribute("aria-describedby"),
+    ).toBeTruthy();
+    await user.click(within(composer()).getByRole("button", { name: "Enlarge" }));
+    expect(composer()).toHaveProperty("ariaModal", "true");
+    await user.click(within(composer()).getByRole("button", { name: "Shrink" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect((await drafts.list())[0]).toMatchObject({
+      to: "person@example.test",
+      bodyHtml: "A body",
+    });
+  } finally {
+    view.unmount();
+    slot.remove();
+    background.remove();
+  }
+});
+
+test("leaving with a minimised composer saves through the existing draft exit path", async () => {
+  const memory = createMemoryDraftsPort();
+  const saveOnExit = vi.spyOn(memory, "saveOnExit");
+  const { view } = setup(undefined, { drafts: memory });
+  fill("Subject", "Keep this subject");
+  fireEvent.click(screen.getByRole("button", { name: "Minimise" }));
+  expect(screen.getByRole("button", { name: "Mail" })).toBeTruthy();
+  view.unmount();
+  expect(saveOnExit).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ subject: "Keep this subject" }),
+  );
+  expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
 });
 
 test("rejects too many and oversized attachments and supports removing accepted files", async () => {

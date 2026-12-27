@@ -98,6 +98,40 @@ test("empty folder and disconnected mailbox have distinct states", () => {
   expect(screen.getByRole("button", { name: "Compose" })).toBeTruthy();
 });
 
+test("a new compose action starts a separate message while a draft is minimised", () => {
+  render(<InteractiveInbox />);
+  const open = () => screen.getByRole("button", { name: /^Compose$/ });
+  fireEvent.click(open());
+  fireEvent.change(screen.getByRole("textbox", { name: "Subject" }), {
+    target: { value: "Previous draft" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Minimise" }));
+  expect(screen.getByRole("button", { name: "Mail" })).toBeTruthy();
+  fireEvent.click(open());
+  expect(screen.getByRole("textbox", { name: "Subject" })).toHaveProperty("value", "");
+  expect(screen.getByRole("dialog", { name: "Compose Email" }).getAttribute("aria-modal")).toBe(
+    "true",
+  );
+  expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
+});
+
+test("the shared compose controls and restored item use the Turkish labels", () => {
+  render(
+    <LanguageProvider language="tr">
+      <InteractiveInbox />
+    </LanguageProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "E-posta Yaz" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Yeni İleti" }));
+  expect(dialog.getByRole("textbox", { name: "Kime" })).toBeTruthy();
+  expect(dialog.getByRole("textbox", { name: "Konu" })).toBeTruthy();
+  for (const name of ["Ekle Şablon", "Gizli", "Bilgi", "Zamanla", "Gönder"]) {
+    expect(dialog.getByRole("button", { name })).toBeTruthy();
+  }
+  fireEvent.click(dialog.getByRole("button", { name: "Simge durumuna küçült" }));
+  expect(screen.getByRole("button", { name: "Posta" })).toBeTruthy();
+});
+
 test("query selection is restricted to the selected folder and handles invalid values", () => {
   const view = render(
     <InboxScreen
@@ -187,8 +221,12 @@ test("loads the open message on demand and blocks remote images until the reader
     expect(iframe.getAttribute("srcdoc")).toContain('src="https://example.test/pixel"');
     expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/content"))).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
-    const to = (await screen.findByRole("textbox", { name: "To" })) as HTMLInputElement;
-    expect(to.value).toBe("replies@example.test; team@example.test");
+    const to = await screen.findByRole("list", { name: "To recipients" });
+    expect(
+      within(to)
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["replies@example.test", "team@example.test"]);
   } finally {
     window.history.replaceState(null, "", previous);
     vi.unstubAllGlobals();
