@@ -4,6 +4,7 @@
 
 .record-sort-popover {
   border-color: var(--color-popover-sort-border);
+  border-radius: var(--radius-lg);
 }
 
 .record-sort-popover .record-sort-dialog {

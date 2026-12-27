@@ -9,8 +9,11 @@ import {
   type WorkQueueView,
 } from "@crm/core/work-queues/types";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState, useTransition } from "react";
 import { CellValue } from "@/components/records/list/cell-value";
+import { ColumnResizeHandle } from "@/components/records/list/column-resize-handle";
+import { clampColumnWidth, parseColumnWidths } from "@/components/records/list/column-widths";
+import { listPersonName } from "@/components/records/list/person-name";
 import { RecordTableFooter } from "@/components/records/list/record-table-footer";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -21,6 +24,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { usePreference } from "@/lib/preferences";
 import { recordFormat } from "@/lib/records/record-format";
 import { moduleEntry } from "@/modules/directory";
 import "./workqueue.css";
@@ -176,6 +180,31 @@ export function Workqueue({
   const [specificDate, setSpecificDate] = useState(
     typeof period === "string" ? today : period.date,
   );
+  const [storedWidthsRaw, setStoredWidthsRaw] = usePreference(
+    `workqueue-column-widths:${view.id}:${selected}`,
+    "{}",
+  );
+  const columnWidths = parseColumnWidths(storedWidthsRaw);
+  const [widthDraft, setWidthDraft] = useState<{ field: string; width: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset draft width when switching queue or view
+  useEffect(() => {
+    setWidthDraft(null);
+  }, [view.id, selected]);
+  const widthOf = (field: string) =>
+    widthDraft?.field === field ? widthDraft.width : columnWidths[field];
+  const hasCustomWidths = widthDraft !== null || Object.keys(columnWidths).length > 0;
+  const columnStyle = (field: string): CSSProperties | undefined => {
+    const width = widthOf(field);
+    return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
+  };
+  function resizeColumn(field: string, width: number | null) {
+    setStoredWidthsRaw((raw) => {
+      const current = parseColumnWidths(raw);
+      const { [field]: _, ...others } = current;
+      const next = width === null ? others : { ...others, [field]: clampColumnWidth(width) };
+      return Object.keys(next).length ? JSON.stringify(next) : "{}";
+    });
+  }
   function choosePeriod(next: WorkqueuePeriod) {
     setPickingDate(false);
     const param = workqueuePeriodParam(next);
@@ -446,9 +475,14 @@ export function Workqueue({
               )}
               <div className="min-h-0 flex-1 overflow-auto">
                 <table
-                  className="w-full border-collapse text-left text-md"
+                  data-resized={hasCustomWidths ? "true" : undefined}
+                  className={`${hasCustomWidths ? "w-max min-w-full" : "w-full"} border-collapse text-left text-md`}
                   // Every column of a wide list view stays readable; the table scrolls sideways.
-                  style={columns.length > 6 ? { minWidth: `${columns.length * 10}rem` } : undefined}
+                  style={
+                    !hasCustomWidths && columns.length > 6
+                      ? { minWidth: `${columns.length * 10}rem` }
+                      : undefined
+                  }
                 >
                   <thead>
                     <tr>
@@ -456,6 +490,8 @@ export function Workqueue({
                         <th
                           key={field.apiName}
                           scope="col"
+                          aria-label={field.label}
+                          style={columnStyle(field.apiName)}
                           aria-sort={
                             data?.result.sort.field !== field.apiName
                               ? undefined
@@ -463,7 +499,7 @@ export function Workqueue({
                                 ? "ascending"
                                 : "descending"
                           }
-                          className="whitespace-nowrap border-b-2 border-panel-border px-5 py-3 font-normal"
+                          className="relative whitespace-nowrap border-b-2 border-panel-border px-5 py-3 font-normal"
                         >
                           {isQueueSortable(field) ? (
                             <button
@@ -476,6 +512,14 @@ export function Workqueue({
                           ) : (
                             field.label
                           )}
+                          <ColumnResizeHandle
+                            label={field.label}
+                            width={columnWidths[field.apiName]}
+                            onDraft={(width) =>
+                              setWidthDraft(width === null ? null : { field: field.apiName, width })
+                            }
+                            onResize={(width) => resizeColumn(field.apiName, width)}
+                          />
                         </th>
                       ))}
                       <th scope="col" className="border-b-2 border-panel-border">
@@ -503,6 +547,7 @@ export function Workqueue({
                           return (
                             <td
                               key={field.apiName}
+                              style={columnStyle(field.apiName)}
                               className="min-w-40 border-b border-row-separator px-5 py-2 align-top"
                             >
                               {due ? (
@@ -512,7 +557,12 @@ export function Workqueue({
                               ) : (
                                 <CellValue
                                   field={field}
-                                  value={record.fields[field.apiName] ?? null}
+                                  value={listPersonName(
+                                    definition.module,
+                                    field.apiName,
+                                    record.fields[field.apiName] ?? null,
+                                    record.fields.Salutation,
+                                  )}
                                   href={
                                     field.apiName === linkField
                                       ? moduleRecordPath(orgSlug, definition.module, record.id)

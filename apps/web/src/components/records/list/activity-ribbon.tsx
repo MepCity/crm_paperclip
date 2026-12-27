@@ -16,7 +16,7 @@ export interface ActivityRibbonProps {
 }
 
 const KIND_ICONS: Record<ActivityKind, ComponentType<SVGProps<SVGSVGElement>>> = {
-  task: Icons.check,
+  task: Icons.task,
   meeting: Icons.calendar,
   call: Icons.phone,
   appointment: Icons.clock,

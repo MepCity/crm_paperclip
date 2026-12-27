@@ -138,3 +138,16 @@ test("SplitButton with link primary part supports laterModule", async () => {
   await user.keyboard("{Enter}");
   await user.keyboard(" ");
 });
+
+test("SplitButton arrow renders a filled small downward triangle", () => {
+  render(
+    <SplitButton
+      label="Create Lead"
+      items={[{ id: "import", label: "Import", onAction: vi.fn() }]}
+    />,
+  );
+  const more = screen.getByRole("button", { name: "More" });
+  const svg = more.querySelector("svg");
+  expect(svg?.getAttribute("fill")).toBe("currentColor");
+  expect(svg?.getAttribute("viewBox")).toBe("0 0 8 5");
+});

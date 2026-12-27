@@ -299,7 +299,15 @@ what the "no colour constants" rule forbids.
 | `--size-list-pill-width` | `75.5px` | list-views.md › Header and tab strip › "selected view pill 75.5 × 26 px" | from spec |
 | `--size-list-pill-height` | `26px` | list-views.md › Header and tab strip › "selected view pill 75.5 × 26 px" | from spec |
 | `--size-list-toolbar-height` | `47px` | list-views.md › Toolbar › "About 47 px high below tab strip" | from spec |
+| `--size-list-toolbar-inset-end` | `20px` | Reference measurement at 1485×812: toolbar actions end 20 px from the right edge | measured |
+| `--size-list-toolbar-divider-height` | `18px` | Reference measurement at 1485×812: vertical divider between Sort and view icons | measured |
 | `--size-list-filter-width` | `202px` | list-views.md › Filter panel › "202 px wide including its 1 px borders" | from spec |
+| `--size-list-filter-max-width` | `302px` | Reference measurement at 1485×812: maximum resized filter panel width | measured |
+| `--size-list-filter-resize-hit` | `8px` | Filter panel resize handle pointer hit band | implementation fit |
+| `--size-list-filter-resize-line` | `2px` | Filter panel resize handle active vertical edge line | implementation fit |
+| `--size-list-filter-resize-grip-width` | `5px` | Filter panel resize handle centre grip width | implementation fit |
+| `--size-list-filter-resize-grip-height` | `28px` | Filter panel resize handle centre grip height | implementation fit |
+| `--duration-list-filter-slide` | `100ms` | Reference measurement at 1485×812: 0.1 s linear margin slide on filter open/close | measured |
 | `--size-list-filter-gap` | `10px` | list-views.md › Filter panel › "10 px gap to the table" | from spec |
 | `--size-filter-editor-inset` | `23px` | list-views.md › Visual layout › Checked filter checkbox / Filter operator dropdown: x 354 → 377 | from spec |
 | `--size-filter-editor-top-gap` | `8px` | list-views.md › Visual layout › Same rows: checkbox bottom y 527 → operator top y 535 | from spec |
@@ -371,12 +379,13 @@ what the "no colour constants" rule forbids.
 | `--size-list-leading-width` | `240px` | list-views.md › Leading table strips › "From the table edge at x=548 to the first data column edge at x=788 (240 px)" | from spec |
 | `--size-list-leading-pair-width` | `100px` | list-views.md › Leading table strips › "The unlabeled leading cell and the selection cell together span 100 px" | from spec |
 | `--size-list-badge-width` | `140px` | list-views.md › Leading table strips › "The badge strip is 140 px" | from spec |
+| `--size-list-activity-ribbon-width` | `125px` | Reference measurement at 1485×812: row activity flag ribbon width | measured |
 | `--size-list-checkbox-inset` | `10px` | list-views.md › Leading table strips › "10 px inside the pair's right edge" | from spec |
 | `--size-list-checkbox-offset` | `12px` | list-views.md › Leading table strips › "starts 12 px below the top edge of a body row" | from spec |
 | `--size-list-column-width` | `200px` | list-views.md › Data and trailing column widths › "200 px per column" | from spec |
 | `--size-list-cell-inset` | `12px` | list-views.md › Data and trailing column widths › "Header and cell text starts 12 px inside the column edge" | from spec |
 | `--size-list-settings-width` | `40px` | list-views.md › Data and trailing column widths › "40 px at the right edge" | from spec |
-| `--size-list-settings-row-width` | `250px` | list-views.md › Selected / disabled › "highlighted settings-menu row 250 × 30 px" | from spec |
+| `--size-list-settings-row-width` | `320px` | Reference measurement at 1485×812: settings menu row inside 334 px popover | measured |
 | `--size-list-empty-offset` | `30px` | list-views.md › Empty view › "starts 30 px below the band's top edge" | from spec |
 | `--size-list-footer-height` | `31px` | list-views.md › Table footer › "31 px high between two 1 px `#DCDBEE` lines". The 31 px band is between the lines; the lines are not included | from spec |
 | `--size-list-footer-gap-before` | `21px` | list-views.md › Table footer › "Previous at x 1335.5–1341.5, range text at x 1362.5–1402.5" | from spec |
@@ -535,11 +544,13 @@ what the "no colour constants" rule forbids.
 | `--color-mass-update-value-disabled-fill` | `#f5f6f8` | leads-write-behaviour.md › Visual Layout of Mass Update Modal › disabled value fill | from spec |
 | `--color-mass-update-value-border` | `#d9dce2` | leads-write-behaviour.md › Visual Layout of Mass Update Modal › value border | from spec |
 | `--size-popover-view-width` | `128px` | list-views.md › View options popover › "About 128 px wide" | from spec |
+| `--size-popover-views-width` | `320px` | Reference measurement at 1485×812: custom views list popover width | measured |
 | `--size-popover-import-width` | `180px` | list-views.md › Create More / Actions menus › "Import menu about 180 px wide" | from spec |
-| `--size-popover-actions-width` | `200px` | list-views.md › Create More / Actions menus › "Actions menu about 200 px wide" | from spec |
-| `--size-popover-settings-width` | `264px` | list-views.md › View Settings popover › "About 264 px wide" | from spec |
+| `--size-popover-actions-width` | `342px` | Reference measurement at 1485×812: list actions popover width | measured |
+| `--size-popover-settings-width` | `334px` | Reference measurement at 1485×812: table settings popover width | measured |
 | `--size-popover-column-options-width` | `151px` | list-views.md › Column options menu › "151 px wide (x 963–1114)" | from spec |
-| `--size-popover-sort-width` | `385px` | list-views.md › Sort popover › "About 385 × 157 px" | from spec |
+| `--size-list-menu-row-height` | `32px` | Reference measurement at 1485×812: views list and list actions menu row height | measured |
+| `--size-popover-sort-width` | `384px` | Reference measurement at 1485×812: sort popover width | measured |
 | `--size-popover-sort-height` | `157px` | list-views.md › Sort popover › "About 385 × 157 px" | from spec |
 | `--size-popover-sort-field-width` | `150px` | list-views.md › Sort popover › "two side-by-side selectors around 150 px wide" | from spec |
 | `--size-popover-sort-field-height` | `28px` | list-views.md › Sort popover › "28 px high" | from spec |

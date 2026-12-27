@@ -5,6 +5,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1, 4px);
+  width: var(--size-list-activity-ribbon-width, 125px);
   height: 24px;
   padding-left: 6px;
   padding-right: 14px;
@@ -13,8 +14,8 @@
   line-height: 1;
   border-top-left-radius: var(--radius-sm, 2px);
   border-bottom-left-radius: var(--radius-sm, 2px);
-  background-color: var(--color-ribbon-future);
-  color: var(--color-ribbon-future-text);
+  background-color: var(--color-ribbon-overdue);
+  color: var(--color-ribbon-overdue-text);
   text-decoration: none;
   white-space: nowrap;
   box-sizing: border-box;
@@ -30,6 +31,17 @@
 .activity-ribbon[data-due="today"] {
   background-color: var(--color-ribbon-today);
   color: var(--color-ribbon-today-text);
+}
+
+.activity-ribbon[data-due="upcoming"] {
+  background-color: var(--color-ribbon-future);
+  color: var(--color-ribbon-future-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-ribbon {
+    transition: none;
+  }
 }
 
 a.activity-ribbon:hover,

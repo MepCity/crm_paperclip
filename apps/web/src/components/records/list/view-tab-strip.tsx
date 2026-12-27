@@ -35,6 +35,8 @@ export interface ViewTabStripProps {
   onAsDropdown?: (asDropdown: boolean) => void;
   /** Commands of the tab of a view; an entry without a handler is drawn muted. */
   tabMenu?: (viewId: string) => TabMenuActions;
+  /** Called when the views list menu opens. */
+  onMenuOpen?: () => void;
 }
 
 export function ViewTabStrip({
@@ -51,10 +53,12 @@ export function ViewTabStrip({
   asDropdown = false,
   onAsDropdown,
   tabMenu,
+  onMenuOpen,
 }: ViewTabStripProps) {
   const t = useUiTranslations();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const later = { laterModule: "M11" as const };
   const isCurrent = (view: StripView) => (viewId ? view.id === viewId : view.name === viewName);
   const kept = [...new Set([...(pinnedViews ?? []), ...(openViews ?? [])])].flatMap(
@@ -92,7 +96,13 @@ export function ViewTabStrip({
     setClosed(next);
   };
   const menu = views ? (
-    <MenuTrigger>
+    <MenuTrigger
+      isOpen={menuOpen}
+      onOpenChange={(open) => {
+        setMenuOpen(open);
+        if (open) onMenuOpen?.();
+      }}
+    >
       {asDropdown ? (
         <Button
           variant="ghost"
@@ -112,13 +122,16 @@ export function ViewTabStrip({
         aria-label={t("records.chrome.customViews")}
         placement="bottom start"
         appearance="measured"
+        width="views"
         tall
-        widthPx={320}
+        autoFocus={false}
         header={
           <TextField
             label={t("records.chrome.searchViews")}
             placeholder={t("records.chrome.search")}
             variant="filter-search"
+            size="fill"
+            autoFocus
             value={query}
             onChange={setQuery}
           />
@@ -128,12 +141,24 @@ export function ViewTabStrip({
           <MenuItem
             key={section.id}
             id={section.id}
+            appearance="measured"
             shouldCloseOnSelect={false}
             onAction={() => toggle(section.id)}
+            className="min-h-(--size-list-menu-row-height) font-semibold"
           >
-            <span className="flex items-center gap-2">
-              <Icons.chevronDown aria-hidden className="h-4 w-4 shrink-0" />
-              {t(section.heading)}
+            <span className="flex min-w-0 w-full items-center gap-2">
+              {closed.has(section.id) ? (
+                <Icons.filterChevronRight
+                  aria-hidden
+                  className="h-(--size-list-filter-chevron-width) w-(--size-list-filter-chevron-height) shrink-0 text-text-muted"
+                />
+              ) : (
+                <Icons.filterChevronDown
+                  aria-hidden
+                  className="h-(--size-list-filter-chevron-height) w-(--size-list-filter-chevron-width) shrink-0 text-text-muted"
+                />
+              )}
+              <span className="min-w-0 flex-1 truncate">{t(section.heading)}</span>
             </span>
           </MenuItem>,
           ...(closed.has(section.id)
@@ -142,13 +167,18 @@ export function ViewTabStrip({
                 <MenuItem
                   key={`${section.id}:${view.id}`}
                   id={`${section.id}:${view.id}`}
+                  appearance="measured"
+                  textValue={view.name}
                   onAction={() => onViewChange?.(view.id)}
+                  className="min-h-(--size-list-menu-row-height)"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 w-full items-center gap-2">
                     {isCurrent(view) ? (
                       <Icons.check aria-hidden className="h-4 w-4 shrink-0" />
                     ) : null}
-                    {view.name}
+                    <span className="min-w-0 flex-1 truncate" title={view.name}>
+                      {view.name}
+                    </span>
                   </span>
                 </MenuItem>
               ))),
@@ -156,21 +186,35 @@ export function ViewTabStrip({
         <MenuDivider />
         <MenuItem
           id="dropdown"
+          appearance="measured"
+          className="min-h-(--size-list-menu-row-height)"
           {...(onAsDropdown ? { onAction: () => onAsDropdown(!asDropdown) } : later)}
         >
-          <span className="flex items-center gap-2">
-            <Icons.eye aria-hidden className="h-4 w-4 shrink-0" />
-            {t(asDropdown ? "records.chrome.showAsTabs" : "records.chrome.showAsDropdown")}
+          <span className="flex min-w-0 w-full items-center gap-2">
+            <Icons.eye aria-hidden className="h-4 w-4 shrink-0 text-text-muted" />
+            <span className="min-w-0 flex-1 truncate">
+              {t(asDropdown ? "records.chrome.showAsTabs" : "records.chrome.showAsDropdown")}
+            </span>
           </span>
         </MenuItem>
         {hideViewManagement ? null : <MenuDivider />}
         {hideViewManagement ? null : (
-          <MenuItem id="new" {...(onNew ? { onAction: onNew } : later)}>
+          <MenuItem
+            id="new"
+            appearance="measured"
+            className="min-h-(--size-list-menu-row-height) text-primary!"
+            {...(onNew ? { onAction: onNew } : later)}
+          >
             {t("records.chrome.newView")}
           </MenuItem>
         )}
         {hideViewManagement ? null : (
-          <MenuItem id="manage" {...(onManage ? { onAction: onManage } : later)}>
+          <MenuItem
+            id="manage"
+            appearance="measured"
+            className="min-h-(--size-list-menu-row-height) text-primary!"
+            {...(onManage ? { onAction: onManage } : later)}
+          >
             {t("records.chrome.manageViews")}
           </MenuItem>
         )}
@@ -186,7 +230,7 @@ export function ViewTabStrip({
     );
   return (
     <div
-      className="flex h-(--size-list-tab-height) items-center gap-3 border-b border-(--color-panel-border)"
+      className="flex h-(--size-list-tab-height) items-center gap-3 border-b border-(--color-panel-border) bg-surface"
       data-view-tab-strip
     >
       {tabs.map((tab) => (

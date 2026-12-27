@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { activityDue } from "./activity-due";
+import { activityDue, formatActivityRibbonDate } from "./activity-due";
 
 const format = { locale: "en-US", timeZone: "Europe/Istanbul" } as Parameters<
   typeof activityDue
@@ -21,4 +21,13 @@ it.each([
 
 it("says nothing about an activity without a date", () => {
   expect(activityDue({ kind: "task", date: null }, format, now)).toBeNull();
+});
+
+it("formats activity ribbon dates as short month and day in the reader's language", () => {
+  expect(formatActivityRibbonDate("2026-07-02", { ...format, language: "tr" })).toBe("Tem 2");
+  expect(formatActivityRibbonDate("2026-07-02", { ...format, language: "en" })).toBe("Jul 2");
+  expect(formatActivityRibbonDate("2026-10-13T22:30:00Z", { ...format, language: "tr" })).toBe(
+    "Eki 14",
+  );
+  expect(formatActivityRibbonDate(null, format)).toBeNull();
 });

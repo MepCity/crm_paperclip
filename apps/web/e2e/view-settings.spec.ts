@@ -204,7 +204,7 @@ test.describe("Leads list View Settings", () => {
     const menu = page.getByRole("menu", { name: "View Settings" });
     await expect(menu).toBeVisible();
     const popover = parentPopover(page);
-    await expect(popover).toHaveCSS("width", "264px");
+    await expect(popover).toHaveCSS("width", "334px");
     await expect(popover).toHaveCSS("border-radius", "6px");
     await expect(popover).toHaveCSS("background-color", "rgb(255, 255, 255)");
     expect(await popover.evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe("none");
@@ -221,7 +221,7 @@ test.describe("Leads list View Settings", () => {
       row.locator("span", { hasText: exactText(text) });
     for (const row of [perPage, viewMode]) {
       const rowBox = requireBox(await row.boundingBox(), "settings row");
-      expectEdge(rowBox.width, 250);
+      expectEdge(rowBox.width, 320);
       expectEdge(rowBox.height, 30);
       await expectType(page, row, "--text-md", "--font-weight-normal");
       await expect(row).toHaveCSS("color", "rgb(49, 57, 73)");

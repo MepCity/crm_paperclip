@@ -33,7 +33,15 @@ import { isNoteParent } from "@crm/core/records/note-parents";
 import { territoryFieldIn } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { readSelectionTagsAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
 import { ModuleBoard } from "@/components/records/board/module-board";
@@ -109,8 +117,12 @@ import { columnWidthsOf } from "./column-widths";
 import { CreateTasksDialog } from "./create-tasks-dialog";
 import { DeleteRecordsDialog } from "./delete-records-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
-import type { FilterGroup } from "./filter-panel";
-import { FilterPanel } from "./filter-panel";
+import {
+  clampFilterPanelWidth,
+  DEFAULT_FILTER_PANEL_WIDTH,
+  type FilterGroup,
+  FilterPanel,
+} from "./filter-panel";
 import { type CreateMenuId, createMenuOf, listMenu } from "./list-menu";
 import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
@@ -156,7 +168,7 @@ import {
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { forgetStoredPreferences, useCurrentUserId } from "@/lib/preferences";
+import { forgetStoredPreferences, useCurrentUserId, usePreference } from "@/lib/preferences";
 import {
   type AppliedListFilter,
   hasPanelFilter,
@@ -179,6 +191,7 @@ import { writeRecordListContext } from "@/lib/records/record-list-context";
 import { appliedFromSaved, sameSavedValue, savedValueOf } from "@/lib/records/saved-filters";
 import { resolveSortFieldLabels } from "@/lib/records/sort-fields";
 import { rememberSettingsReturn } from "@/lib/settings-return";
+import { salutationLabelsFrom } from "./person-name";
 import { RecordTable } from "./record-table";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { ViewTabStrip } from "./view-tab-strip";
@@ -298,6 +311,8 @@ const MAX_EXPORT_SELECTION = 500;
 
 /** Reading the same view again within this time is not written down again. */
 const USED_AGAIN_MS = 60 * 60 * 1000;
+/** After this time on screen without a fresh load, the refresh icon appears. */
+const LIST_FRESH_MS = 60 * 1000;
 
 /** Panel rows that are ticked for an applied filter. */
 function activeFilterItemIds(applied: AppliedListFilter, groups: readonly FilterGroup[]): string[] {
@@ -431,8 +446,21 @@ function ModuleListScreenLoaded({
   const hasSplitViews = useHasSplitViews(config.module);
   const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
   const filterOpen = settings.filterOpen ?? true;
+  const [filterAnimated, setFilterAnimated] = useState(false);
+  const [refreshVisible, setRefreshVisible] = useState(false);
+  const revealRefresh = () => setRefreshVisible(true);
+  const [storedFilterWidth, setStoredFilterWidth] = usePreference(
+    `list-filter-width:${config.module}`,
+    DEFAULT_FILTER_PANEL_WIDTH,
+  );
+  const [filterWidthDraft, setFilterWidthDraft] = useState<number | null>(null);
+  const filterWidth = clampFilterPanelWidth(filterWidthDraft ?? storedFilterWidth);
   const setFilterOpen = (open: boolean) => {
-    if (open !== filterOpen) changeSettings.ofModule({ filterOpen: open });
+    if (open !== filterOpen) {
+      setFilterAnimated(true);
+      revealRefresh();
+      changeSettings.ofModule({ filterOpen: open });
+    }
   };
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // The address owns the applied filter, so reload, back and "back to list" restore it.
@@ -678,6 +706,20 @@ function ModuleListScreenLoaded({
   );
   const count = useRecordCount(config.module, countQuery);
 
+  // Reveal refresh once the data on screen has aged or the reader returns to the tab.
+  useEffect(() => {
+    if (refreshVisible || !list.dataUpdatedAt) return;
+    const timer = window.setTimeout(() => setRefreshVisible(true), LIST_FRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setRefreshVisible(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [list.dataUpdatedAt, refreshVisible]);
+
   const listValidationError =
     list.isError && list.error instanceof ValidationError ? list.error : null;
   const countValidationError =
@@ -731,6 +773,15 @@ function ModuleListScreenLoaded({
       adapter.adaptField(config.module, field),
     );
   }, [adapter, config.module, moduleQuery.data?.fields]);
+  const salutations = useMemo(
+    () => [
+      ...new Set([
+        ...salutationLabelsFrom(moduleQuery.data?.fields),
+        ...salutationLabelsFrom(adaptedFields),
+      ]),
+    ],
+    [moduleQuery.data?.fields, adaptedFields],
+  );
 
   const columns = useMemo((): FieldDefinition[] => {
     return effectiveColumns(columnApiNames, adaptedFields);
@@ -1683,6 +1734,7 @@ function ModuleListScreenLoaded({
         openViews={tabs.open}
         closedViews={tabs.closed}
         onViewChange={openView}
+        onMenuOpen={revealRefresh}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
         asDropdown={viewSummary?.asDropdown}
@@ -1757,7 +1809,8 @@ function ModuleListScreenLoaded({
               />
             ) : null
           }
-          onRefresh={refreshView}
+          onRefresh={refreshVisible ? refreshView : undefined}
+          onToolbarUse={revealRefresh}
           fields={sortFields}
           sortDisabled={presentation === "chart"}
           sort={appliedSort}
@@ -2025,7 +2078,12 @@ function ModuleListScreenLoaded({
         <WaitingSubmissionsNotice module={config.module} />
       ) : null}
       <RowMenuProvider value={rowMenu}>
-      <div className="module-list-body">
+      <div
+        className="module-list-body"
+        data-filter-open={filterOpen ? "true" : "false"}
+        data-filter-animated={filterAnimated && filterWidthDraft === null ? "true" : undefined}
+        style={{ "--filter-panel-width": `${filterWidth}px` } as CSSProperties}
+      >
         {filterOpen ? (
           <FilterPanel
             key={`${viewId}:${panelSeed}`}
@@ -2043,6 +2101,13 @@ function ModuleListScreenLoaded({
             selectedIds={filterSelection}
             onSelectionChange={handleFilterSelectionChange}
             applyErrorMessage={filterApplyError}
+            width={filterWidth}
+            onWidthDraft={setFilterWidthDraft}
+            onWidthResize={(next) =>
+              setStoredFilterWidth(
+                next === null ? DEFAULT_FILTER_PANEL_WIDTH : clampFilterPanelWidth(next),
+              )
+            }
             savedFilters={
               <SavedFilterList
                 module={config.module}
@@ -2177,10 +2242,11 @@ function ModuleListScreenLoaded({
               }
               columnWidths={columnWidths.widths}
               onColumnResize={columnWidths.resize}
-              phoneCallModule={config.phoneCall ? config.module : undefined}
+              phoneCallModule={config.phoneCall === false ? undefined : config.module}
               linkWebsite={config.linkWebsite}
               numericDates={config.listVariant === "activities"}
               module={config.module}
+              salutations={salutations}
               rowTools={config.rowTools}
               relatedToPictogram={config.relatedToPictogram}
               allDayField={config.allDayField}

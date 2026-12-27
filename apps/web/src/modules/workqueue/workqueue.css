@@ -153,6 +153,45 @@
   content: " ↑" / "";
 }
 
+.workqueue-table table[data-resized="true"] th:not(:last-child),
+.workqueue-table table[data-resized="true"] td:not(:last-child) {
+  width: var(--size-list-column-width);
+}
+
 .workqueue-table th[aria-sort="descending"] .workqueue-sort::after {
   content: " ↓" / "";
+}
+
+.workqueue-grip {
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: move;
+  transform: translateY(-50%);
+  outline: none;
+}
+
+.workqueue-grip:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.workqueue-section-header[data-draggable="true"],
+.workqueue-row-item[data-draggable="true"] {
+  cursor: move;
+}
+
+.workqueue-section[data-dragging="true"],
+.workqueue-row-item[data-dragging="true"] {
+  opacity: 0.5;
 }

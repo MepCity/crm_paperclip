@@ -71,7 +71,7 @@ test("does not draw Manage Columns unless the page supplies it", async () => {
   expect(screen.queryByRole("menuitem", { name: "Reset Column Size" })).toBeNull();
 });
 
-test("keeps column controls before page settings and disables reset", async () => {
+test("keeps column controls before page settings with gear and columns icons and disables reset", async () => {
   const user = userEvent.setup();
   const onManageColumns = vi.fn();
   setup({ onManageColumns });
@@ -83,6 +83,8 @@ test("keeps column controls before page settings and disables reset", async () =
     "Records Per Page30",
     "View ModeWrap Text",
   ]);
+  expect(rows[0]?.querySelector("svg")).toBeTruthy();
+  expect(rows[1]?.querySelector("svg")).toBeTruthy();
   expect(document.activeElement).toBe(rows[0]);
   expect(rows[1]?.getAttribute("aria-disabled")).toBe("true");
   await user.keyboard("{ArrowDown}");
@@ -143,13 +145,14 @@ test("the View Mode row says Clip Text while the text is cut", async () => {
   expect(screen.queryByRole("menuitem", { name: "View Mode Wrap Text" })).toBeNull();
 });
 
-test("the trigger draws the framed sliders glyph", async () => {
+test("the trigger draws two horizontal sliders without a box", async () => {
   setup();
   const trigger = screen.getByRole("button", { name: "View Settings" });
   const glyph = trigger.querySelector("svg");
   expect(glyph).toBeTruthy();
-  // Framed: the sliders sit inside a rounded rectangle drawn by the glyph itself.
-  expect(glyph?.querySelector("rect")).toBeTruthy();
+  expect(glyph?.querySelector("rect")).toBeNull();
+  expect(glyph?.querySelectorAll("circle").length).toBe(2);
+  expect(glyph?.querySelector("path")).toBeTruthy();
 });
 
 test("offers six page sizes and marks the current one", async () => {

@@ -33,7 +33,8 @@ test("Deals opens in board presentation by default with toolbar and view switche
   const board = list.locator("[data-record-board]");
   await expect(board).toBeVisible();
 
-  await expect(list.getByRole("button", { name: "Refresh Custom View" })).toBeVisible();
+  // Refresh stays hidden until the reader uses the list toolbar.
+  await expect(list.getByRole("button", { name: "Refresh Custom View" })).toHaveCount(0);
   // The menu of a board has no tools of the table.
   await list.getByRole("button", { name: "Actions", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
@@ -47,6 +48,7 @@ test("Deals opens in board presentation by default with toolbar and view switche
     "Export Deals",
   ]);
   await page.keyboard.press("Escape");
+  await expect(list.getByRole("button", { name: "Refresh Custom View" })).toBeVisible();
 
   // DP-70, DP-71: Board toolbar controls
   const stageviewSelect = list.getByRole("combobox", { name: "Board grouping" });

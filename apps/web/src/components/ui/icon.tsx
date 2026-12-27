@@ -727,14 +727,13 @@ function ListIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** View Settings: sliders inside a rounded frame, drawn in the inherited text colour. */
+/** View Settings: two horizontal sliders without a frame, drawn in the inherited text colour. */
 function SettingsSlidersIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <ListGlyph {...props}>
-      <rect x="3.25" y="3.25" width="17.5" height="17.5" rx="3.75" />
-      <path d="M6.75 9.5h10.5M6.75 14.5h10.5" />
-      <circle cx="10.25" cy="9.5" r="2" fill="currentColor" stroke="none" />
-      <circle cx="13.75" cy="14.5" r="2" fill="currentColor" stroke="none" />
+      <path d="M3 8.5h5M12 8.5h9M3 15.5h9M16 15.5h5" />
+      <circle cx="10" cy="8.5" r="2" />
+      <circle cx="14" cy="15.5" r="2" />
     </ListGlyph>
   );
 }
@@ -768,7 +767,7 @@ function RefreshIcon(props: SVGProps<SVGSVGElement>) {
 function EllipsisIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <ListGlyph {...props}>
-      <path d="M5 12h.1M12 12h.1M19 12h.1" strokeWidth="3" />
+      <path d="M5 12h.1M12 12h.1M19 12h.1" strokeWidth={props.strokeWidth ?? "3"} />
     </ListGlyph>
   );
 }

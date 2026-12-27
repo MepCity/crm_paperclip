@@ -108,7 +108,10 @@ export function SplitButton({
                 className="rounded-l-none"
                 laterModule={moreLaterModule}
               >
-                <Icons.chevronDown aria-hidden="true" className="h-4 w-4" />
+                <Icons.recordFormCaret
+                  aria-hidden="true"
+                  className="h-(--size-form-caret-height) w-(--size-form-caret-width)"
+                />
               </Button>
               <Menu
                 width="create"
@@ -136,7 +139,10 @@ export function SplitButton({
               className="rounded-l-none"
               laterModule={moreLaterModule}
             >
-              <Icons.chevronDown aria-hidden="true" className="h-4 w-4" />
+              <Icons.recordFormCaret
+                aria-hidden="true"
+                className="h-(--size-form-caret-height) w-(--size-form-caret-width)"
+              />
             </Button>
           )}
         </>

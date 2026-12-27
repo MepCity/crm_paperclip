@@ -87,7 +87,8 @@ export function ViewSettingsMenu({
             shouldCloseOnSelect
             onAction={onManageColumns}
           >
-            {t("records.actions.manageColumns")}
+            <Icons.settings aria-hidden="true" className={iconWidth} />
+            <span>{t("records.actions.manageColumns")}</span>
           </MenuItem>
         ) : null}
         {onManageColumns ? (
@@ -100,7 +101,8 @@ export function ViewSettingsMenu({
               isDisabled={!onResetColumnSize}
               onAction={onResetColumnSize}
             >
-              {t("records.chrome.resetColumnSize")}
+              <Icons.columns aria-hidden="true" className={iconWidth} />
+              <span>{t("records.chrome.resetColumnSize")}</span>
             </MenuItem>
             <MenuDivider />
           </>

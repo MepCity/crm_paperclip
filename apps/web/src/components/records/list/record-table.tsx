@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormatOptions, formatDate } from "@crm/core/format";
+import type { FormatOptions } from "@crm/core/format";
 import type {
   FieldDefinition,
   ListResult,
@@ -31,11 +31,12 @@ import { usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { useLiftedMasks } from "../masked-values";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
-import { activityDue } from "./activity-due";
+import { activityDue, formatActivityRibbonDate } from "./activity-due";
 import { ActivityRibbon } from "./activity-ribbon";
 import { CellValue } from "./cell-value";
 import { ColumnResizeHandle } from "./column-resize-handle";
 import type { ColumnWidths } from "./column-widths";
+import { listPersonName } from "./person-name";
 import { RecordTableFooter, type RecordTableFooterProps } from "./record-table-footer";
 
 type ActivitySummary = NonNullable<ListResult["activitySummaries"]>[string];
@@ -63,6 +64,8 @@ export interface RecordTableProps {
   phoneCallModule?: ModuleApiName;
   /** The records' module: row tools the reader has no right to are left out. */
   module?: ModuleApiName;
+  /** Salutation picklist labels of the module, stripped from Leads/Contacts name cells. */
+  salutations?: readonly string[];
   linkWebsite?: boolean;
   /** Columns in screen order. Labels come from the field, not from a module. */
   columns: readonly FieldDefinition[];
@@ -160,6 +163,7 @@ export function RecordTable({
   onColumnResize,
   phoneCallModule,
   module,
+  salutations,
   linkWebsite = false,
   columns: givenColumns,
   records,
@@ -379,10 +383,10 @@ export function RecordTable({
                 >
                   <td
                     data-part="leading"
-                    className={`${halfLeading} ${bodyBox} sticky left-0 z-10`}
+                    className={`${halfLeading} ${bodyBox} sticky left-0 z-10 group-hover/row:bg-surface-selected`}
                   >
                     {laterInventory ? (
-                      <div className="flex pt-(--size-list-checkbox-offset) opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+                      <div className="flex pt-(--size-list-checkbox-offset) opacity-0 transition-none group-hover/row:opacity-100 group-focus-within/row:opacity-100">
                         {toolsFor(record).map((tool) =>
                           tool === "note" ? (
                             <Button
@@ -391,6 +395,7 @@ export function RecordTable({
                               size="compact"
                               aria-label={t("metadata.relatedLists.notes")}
                               laterModule="M6"
+                              className="transition-none"
                             >
                               <Icons.messageSquare aria-hidden className="h-4 w-4" />
                             </Button>
@@ -402,6 +407,7 @@ export function RecordTable({
                               aria-label={t("recordUi.list.editRecord")}
                               href={rowEditHref(record)}
                               prefetch={false}
+                              className="transition-none"
                             >
                               <Icons.boardEdit aria-hidden className="h-4 w-4" />
                             </Link>
@@ -424,6 +430,7 @@ export function RecordTable({
                                   : t("recordUi.list.recordActions")
                               }
                               laterModule="M6"
+                              className="transition-none"
                             >
                               {tool === "edit" ? (
                                 <Icons.boardEdit aria-hidden className="h-4 w-4" />
@@ -436,7 +443,7 @@ export function RecordTable({
                       </div>
                     ) : null}
                     {hasRowButtons && !(laterInventory && rowTools.includes("ellipsis")) ? (
-                      <div className="flex pt-(--size-list-checkbox-offset) opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+                      <div className="flex pt-(--size-list-checkbox-offset) opacity-0 transition-none group-hover/row:opacity-100 group-focus-within/row:opacity-100">
                         <RowActionsMenu
                           buttonsOnly
                           module={module}
@@ -449,7 +456,7 @@ export function RecordTable({
                   </td>
                   <td
                     data-part="leading"
-                    className={`${halfLeading} ${bodyBox} sticky left-[calc(var(--size-list-leading-pair-width)/2)] z-10`}
+                    className={`${halfLeading} ${bodyBox} sticky left-[calc(var(--size-list-leading-pair-width)/2)] z-10 group-hover/row:bg-surface-selected`}
                   >
                     <div className="flex justify-end pe-(--size-list-checkbox-inset) pt-(--size-list-checkbox-offset)">
                       <SelectionBox
@@ -462,24 +469,30 @@ export function RecordTable({
                   {badgeColumn ? (
                     <td
                       data-part="badge"
-                      className={`${badgeColumnClass} ${bodyBox} sticky left-(--size-list-leading-pair-width) z-10`}
+                      className={`${badgeColumnClass} ${bodyBox} sticky left-(--size-list-leading-pair-width) z-10 group-hover/row:bg-surface-selected`}
                     >
-                      <SummaryRibbon
-                        summary={activitySummaries?.[record.id]}
-                        format={format}
-                        href={activityHref}
-                      />
-                      {laterInventory ? (
-                        <Button
-                          variant="ghost"
-                          size="compact"
-                          aria-label={t("recordUi.list.recordActivity")}
-                          laterModule="P3"
-                          className="mt-2 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-                        >
-                          <Icons.activity aria-hidden className="h-4 w-4" />
-                        </Button>
-                      ) : null}
+                      <div className="relative flex items-start">
+                        <SummaryRibbon
+                          summary={activitySummaries?.[record.id]}
+                          format={format}
+                          href={activityHref}
+                        />
+                        {laterInventory ? (
+                          <Button
+                            variant="ghost"
+                            size="compact"
+                            aria-label={t("recordUi.list.recordActivity")}
+                            laterModule="P3"
+                            className={
+                              activitySummaries?.[record.id]
+                                ? "absolute top-(--size-list-checkbox-offset) right-0 opacity-0 transition-none group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+                                : "mt-(--size-list-checkbox-offset) opacity-0 transition-none group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+                            }
+                          >
+                            <Icons.activity aria-hidden className="h-4 w-4" />
+                          </Button>
+                        ) : null}
+                      </div>
                     </td>
                   ) : null}
                   {columns.map((field) => (
@@ -487,14 +500,16 @@ export function RecordTable({
                       key={field.apiName}
                       data-part="column"
                       style={columnStyle(field.apiName)}
-                      className={`${dataColumn} ${bodyBox} ${pinnedClass(field.apiName, "z-10")}`}
+                      className={`${dataColumn} ${bodyBox} ${pinnedClass(field.apiName, "z-10")} group-hover/row:bg-surface-selected`}
                     >
                       <div className={`${cellLine} ${inset} ${wrapText ? "" : "overflow-hidden"}`}>
                         <div
                           data-part="value"
                           className={
                             wrapText
-                              ? "min-h-(--size-list-line-height) min-w-0 whitespace-normal break-words"
+                              ? `min-h-(--size-list-line-height) min-w-0 whitespace-normal ${
+                                  field.dataType === "email" ? "break-all" : "break-words"
+                                }`
                               : "min-h-(--size-list-line-height) min-w-0 truncate"
                           }
                         >
@@ -503,11 +518,15 @@ export function RecordTable({
                               laterInventory && field.dataType === "email" ? "M10" : undefined
                             }
                             field={field}
-                            value={
+                            value={listPersonName(
+                              module,
+                              field.apiName,
                               masks.value(record, field.apiName) ??
-                              record.fields[field.apiName] ??
-                              null
-                            }
+                                record.fields[field.apiName] ??
+                                null,
+                              record.fields.Salutation,
+                              salutations,
+                            )}
                             href={field.apiName === openField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}
                             ownerNames={ownerNames}
@@ -536,9 +555,9 @@ export function RecordTable({
                           <PhoneCallButton
                             module={phoneCallModule}
                             record={record}
-                            variant="ghost"
+                            variant="icon"
                             iconClassName="h-3.5 w-3.5"
-                            className="ms-1 inline-flex shrink-0 h-4 w-4 p-0 text-text-muted hover:text-text"
+                            className="ms-1 mt-0.5 inline-flex h-4 w-4 shrink-0 p-0 hover:text-text"
                           />
                         ) : null}
                       </div>
@@ -766,14 +785,13 @@ function SummaryRibbon({
 }) {
   const renderedAt = usePageRenderTime();
   if (!summary) return null;
-  const date = summary.date;
   return (
     <div className="py-(--size-list-row-pad) pe-2">
       <ActivityRibbon
         kind={summary.kind}
         due={activityDue(summary, format, new Date(renderedAt ?? Date.now()))}
         href={href?.(summary)}
-        dateText={formatDate(date && date.length !== 10 ? new Date(date) : date, format) || null}
+        dateText={formatActivityRibbonDate(summary.date, format)}
       />
     </div>
   );

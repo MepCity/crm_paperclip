@@ -281,9 +281,17 @@
   --size-list-pill-width: 75.5px;
   --size-list-pill-height: 26px;
   --size-list-toolbar-height: 47px;
+  --size-list-toolbar-inset-end: 20px;
+  --size-list-toolbar-divider-height: 18px;
 
   /* Filter panel. Width includes the 1 px borders. */
   --size-list-filter-width: 202px;
+  --size-list-filter-max-width: 302px;
+  --size-list-filter-resize-hit: 8px;
+  --size-list-filter-resize-line: 2px;
+  --size-list-filter-resize-grip-width: 5px;
+  --size-list-filter-resize-grip-height: 28px;
+  --duration-list-filter-slide: 100ms;
   --size-list-filter-gap: 10px;
   /* list-views.md: Checked filter checkbox, Filter operator dropdown,
      Filter value input, Open operator list and their coordinate differences. */
@@ -367,12 +375,13 @@
   --size-list-leading-width: 240px;
   --size-list-leading-pair-width: 100px;
   --size-list-badge-width: 140px;
+  --size-list-activity-ribbon-width: 125px;
   --size-list-checkbox-inset: 10px;
   --size-list-checkbox-offset: 12px;
   --size-list-column-width: 200px;
   --size-list-cell-inset: 12px;
   --size-list-settings-width: 40px;
-  --size-list-settings-row-width: 250px;
+  --size-list-settings-row-width: 320px;
   --size-list-empty-offset: 30px;
   --size-list-footer-height: 31px;
   --size-list-footer-gap-before: 21px;
@@ -563,11 +572,13 @@
 
   /* List popovers */
   --size-popover-view-width: 128px;
+  --size-popover-views-width: 320px;
   --size-popover-import-width: 180px;
-  --size-popover-actions-width: 200px;
-  --size-popover-settings-width: 264px;
+  --size-popover-actions-width: 342px;
+  --size-popover-settings-width: 334px;
   --size-popover-column-options-width: 151px;
-  --size-popover-sort-width: 385px;
+  --size-list-menu-row-height: 32px;
+  --size-popover-sort-width: 384px;
   --size-popover-sort-height: 157px;
   --size-popover-sort-field-width: 150px;
   --size-popover-sort-field-height: 28px;

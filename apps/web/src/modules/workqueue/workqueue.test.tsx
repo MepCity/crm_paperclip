@@ -1,7 +1,8 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { taskField } from "@/modules/tasks/test-metadata";
 import { describedBy } from "@/test/dom";
 import { render } from "@/test/render";
@@ -392,4 +393,40 @@ it("counts the records waiting for a transition and opens them in My Jobs", asyn
   );
   await userEvent.click(screen.getByRole("button", { name: "Blueprint 3" }));
   expect(push).toHaveBeenCalledWith("/crm/test/tab/Approvals?tab=blueprint");
+});
+
+it("resizes workqueue table columns via drag and keyboard and persists widths per user", () => {
+  localStorage.clear();
+  resetPreferenceStoreForTests();
+  const renderWithPrefs = () =>
+    render(
+      <PreferenceProvider orgSlug="test" userId="u1">
+        <Workqueue
+          orgSlug="test"
+          user={{ id: "u1", name: "Test User", role: "Member" }}
+          queues={queues}
+          page={1}
+        />
+      </PreferenceProvider>,
+    );
+  const first = renderWithPrefs();
+  const handle = screen.getByRole("separator", { name: "Width of the column Subject" });
+  fireEvent.pointerDown(handle, { button: 0, clientX: 200 });
+  fireEvent.pointerMove(handle, { clientX: 360 });
+  fireEvent.pointerUp(handle);
+
+  const header = screen.getByRole("columnheader", { name: "Subject" });
+  expect(header.style.width).toBe("160px");
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(header.style.width).toBe("180px");
+
+  // Reloading keeps the resized column width for this user.
+  first.unmount();
+  resetPreferenceStoreForTests();
+  renderWithPrefs();
+  expect(screen.getByRole("columnheader", { name: "Subject" }).style.width).toBe("180px");
+
+  // Double-clicking resets back to the default width.
+  fireEvent.doubleClick(screen.getByRole("separator", { name: "Width of the column Subject" }));
+  expect(screen.getByRole("columnheader", { name: "Subject" }).style.width).toBe("");
 });

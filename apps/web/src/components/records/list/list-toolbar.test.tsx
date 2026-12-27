@@ -166,3 +166,46 @@ test("Actions menu honours actionsMenuWidth and draws a separator before flagged
   expect(screen.getByRole("menuitem", { name: "First" }).className).not.toContain("border-t");
   expect(screen.getByRole("menuitem", { name: "Print View" }).className).toContain("border-t");
 });
+
+test("draws a white toolbar with a divider between Sort and view icons and darker ellipsis dots", () => {
+  const { container } = render(
+    <ListToolbar {...base} actions={[{ id: "a", label: "First", onAction: vi.fn() }]} />,
+  );
+  const toolbar = container.querySelector("[data-list-toolbar]");
+  expect(toolbar?.className).toContain("bg-surface");
+  const divider = container.querySelector("[data-part=toolbar-divider]");
+  expect(divider).toBeTruthy();
+  const sort = screen.getByRole("button", { name: "Sort" });
+  const switcher = container.querySelector("[data-view-type-switcher]");
+  expect(
+    Boolean(
+      divider &&
+        switcher &&
+        sort.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING &&
+        divider.compareDocumentPosition(switcher) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ),
+  ).toBe(true);
+  const ellipsisIcon = screen.getByRole("button", { name: "Actions" }).querySelector("svg");
+  expect(ellipsisIcon?.getAttribute("class")).toContain("text-text-strong");
+});
+
+test("Actions menu uses 32px measured rows inside an 8px-radius popover and reports toolbar usage", async () => {
+  const user = userEvent.setup();
+  const onToolbarUse = vi.fn();
+  render(
+    <ListToolbar
+      {...base}
+      onToolbarUse={onToolbarUse}
+      actions={[{ id: "a", label: "First", onAction: vi.fn() }]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  expect(onToolbarUse).toHaveBeenCalledTimes(1);
+  const popover = screen.getByRole("menu").closest('[data-trigger="MenuTrigger"]');
+  expect(popover?.className).toContain("w-(--size-popover-actions-width)");
+  expect(popover?.className).toContain("rounded-lg");
+  const item = screen.getByRole("menuitem", { name: "First" });
+  expect(item.className).toContain("min-h-(--size-list-menu-row-height)");
+  expect(item.className).toContain("rounded-md");
+  expect(item.className).toContain("data-hovered:bg-surface-hover");
+});

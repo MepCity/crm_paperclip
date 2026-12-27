@@ -608,6 +608,7 @@
       "show": "Göster: {name}",
       "moveUp": "Yukarı taşı: {name}",
       "moveDown": "Aşağı taşı: {name}",
+      "reorder": "Taşı: {name} (yukarı ve aşağı ok tuşları)",
       "edit": "Düzenle: {name}",
       "delete": "Sil: {name}",
       "noQueues": "Bu görünümde henüz kuyruk yok.",
