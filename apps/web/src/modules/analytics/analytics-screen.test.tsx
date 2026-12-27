@@ -1004,7 +1004,7 @@ describe("dashboards", () => {
 
     // KPI card: 20px semibold value, 14px change, 13px bottom-left previous line.
     const kpiLink = within(card).getByRole("link", { name: /^MÜŞTERİ ADAYLARI BU AY:/ });
-    expect(kpiLink.className).toContain("text-[length:var(--size-kpi-value-font)]");
+    expect(kpiLink.className).toContain("text-[length:var(--size-card-kpi-font)]");
     expect(kpiLink.className).toContain("font-semibold");
     const relativeLink = within(card)
       .getByText(/^Geçen Ay İlgili:/)

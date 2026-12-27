@@ -812,7 +812,7 @@ function Drawing({
           <Element
             href={link?.({}) ?? null}
             label={t("dashboards.element", { name: title, value: amount(result.amount) })}
-            className="text-[length:var(--size-kpi-value-font)] font-semibold tracking-tight text-text"
+            className="text-[length:var(--size-card-kpi-font)] font-semibold tracking-tight text-text"
           >
             <span title={amount(result.amount)}>{brief(result.amount)}</span>
           </Element>

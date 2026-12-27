@@ -324,7 +324,7 @@ export function AnalyticsScreen({
   return (
     <section
       aria-label={t("modules.analytics.analytics")}
-      className={`min-h-full bg-bg p-4 text-md text-text ${screen.on ? FULL_SCREEN_CLASS : ""}`}
+      className={`min-h-full [--size-card-kpi-font:var(--size-kpi-value-font)] bg-bg p-4 text-md text-text ${screen.on ? FULL_SCREEN_CLASS : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 print:hidden">
         <div className="group flex flex-wrap items-center gap-2.5">
