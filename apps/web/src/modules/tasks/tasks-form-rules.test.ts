@@ -68,3 +68,44 @@ test("form fields hold only the painted controls and keep Subject required", () 
     expect(apiNames).toContain(painted);
   expect(fields.find((field) => field.apiName === "Subject")?.required).toBe(true);
 });
+
+test("stock ordering keeps custom slots and a reordered administrator layout", () => {
+  const column = [
+    "Owner",
+    "Subject",
+    "Custom_Field",
+    "Due_Date",
+    "Who_Id",
+    "What_Id",
+    "Status",
+    "Priority",
+    "Send_Notification_Email",
+    "Remind_At",
+    "Recurring_Activity",
+  ];
+  const fields = [...metadata.fields, taskField("Custom_Field", { custom: true })];
+  const project = (names: string[]) =>
+    buildFormModel(
+      {
+        ...metadata,
+        fields,
+        layout: [{ label: "Task Information", columnCount: 1, columns: [names], fields: names }],
+      },
+      "create",
+      tasksFormRules,
+    )[0]?.columns[0]?.map((field) => field.apiName);
+  expect(project(column)).toEqual([
+    "Owner",
+    "Send_Notification_Email",
+    "Custom_Field",
+    "Subject",
+    "Due_Date",
+    "Who_Id",
+    "What_Id",
+    "Status",
+    "Priority",
+    "Recurring_Activity",
+    "Remind_At",
+  ]);
+  expect(project([...column].reverse())).toEqual([...column].reverse());
+});

@@ -36,7 +36,9 @@ test("the Meeting Information window shows its fields in order with the defaults
   const fromTime = await dialog.getByLabel("From time", { exact: true }).boundingBox();
   expect(Math.abs((fromDate?.y ?? 0) - (fromTime?.y ?? 99))).toBeLessThan(2);
   expect(fromTime?.x ?? 0).toBeGreaterThan(fromDate?.x ?? 0);
-  await expect(dialog.getByRole("button", { name: "Add", exact: true })).toHaveText("+ Add");
+  await expect(dialog.getByRole("button", { name: "Add Participants", exact: true })).toHaveText(
+    "Add Participants",
+  );
   const order = await dialog
     .locator("[data-form-field]")
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-form-field")));
@@ -117,7 +119,7 @@ test("Add more details expands the same window and saves the extra field", async
   expect(after?.height).toBe(547);
   expect(footerAfter?.y).toBe(footerBefore?.y);
   await expect
-    .poll(() => dialog.locator(".meeting-window__body").evaluate((el) => el.scrollTop))
+    .poll(() => dialog.locator(".activity-form-window__body").evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("switch", { name: "Repeat" })).toBeVisible();
@@ -133,7 +135,7 @@ test("Add more details expands the same window and saves the extra field", async
 test("adds a participant in the window and edits the meeting from the record", async ({ page }) => {
   const { org, dialog } = await openDialog(page);
   await dialog.getByRole("textbox", { name: "Title", exact: true }).fill("Customer call");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add Participants", exact: true }).click();
   const picker = page.getByRole("dialog").last();
   await expect(picker.getByRole("button", { name: /Module/ })).toBeVisible();
   await picker.locator("label.table-radio").first().click();

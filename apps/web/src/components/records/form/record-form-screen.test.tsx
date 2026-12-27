@@ -866,14 +866,14 @@ test("populates initial values using function defaultValues reading metadata", a
   expect(input.value).toBe("Dynamic Title for Lead");
 });
 
-test("activity variant removes inventory chrome and the enclosing card", async () => {
+test("activity variant uses the shared card without inventory chrome", async () => {
   harness(undefined, { variant: "activity", inventoryChrome: true });
   await ready();
   expect(screen.queryByRole("button", { name: "Client Script" })).toBeNull();
   expect(screen.queryByText("Create Form Views :")).toBeNull();
   expect(screen.getByRole("button", { name: "Edit Page Layout" })).toBeTruthy();
   const form = screen.getByRole("form", { name: "Create Lead" });
-  expect(form.parentElement?.className).toBe("record-form-activity-body");
+  expect(form.parentElement?.className).toBe("record-form-card");
   const subject = screen.getByRole("textbox", { name: "Last Name" });
   expect(subject.closest("[data-record-form-row]")?.hasAttribute("data-required")).toBe(true);
 });

@@ -4,6 +4,7 @@ import type { ModuleMetadata, ModuleRecordReference, RecordData } from "@crm/cor
 import type { ProductForLine } from "@crm/core/records/line-items";
 import { sameText } from "@crm/core/text";
 import { useEffect, useId, useRef, useState } from "react";
+import { Popover } from "react-aria-components";
 import { QuickCreateDialog } from "@/components/records/form/quick-create-dialog";
 import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import type { SelectRecordDialogProps } from "@/components/records/form/select-record-dialog";
@@ -25,6 +26,7 @@ export interface ProductPickerProps {
   disabled?: boolean;
   invalid?: boolean;
   onPick: (product: ProductForLine) => void;
+  onSearchText?: (text: string) => void;
 }
 
 /** Only a picker with a record service opens it, so the member names can be asked for. */
@@ -47,7 +49,14 @@ function ProductWindow(
 }
 
 /** Lookup of active products (ADR 0016 §6): type to search, or pick in the product window. */
-export function ProductPicker({ value, label, disabled, invalid, onPick }: ProductPickerProps) {
+export function ProductPicker({
+  value,
+  label,
+  disabled,
+  invalid,
+  onPick,
+  onSearchText,
+}: ProductPickerProps) {
   const t = useUiTranslations();
   const service = useOptionalClientRecordService();
   const listId = useId();
@@ -67,6 +76,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
   /** Leaving the entry for a window is not leaving the line. */
   const leaving = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open || !service) return;
@@ -110,7 +120,6 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
     input.current?.blur();
     leaving.current = false;
     setOpen(false);
-    setUnmatched("");
     setDialog(next);
   };
   const newProduct = async () => {
@@ -126,7 +135,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
   const pickRecord = (record: RecordData) =>
     pick({ id: record.id, ...record.fields } as unknown as ProductHit);
   const leave = () => {
-    if (leaving.current) return;
+    if (leaving.current || !open) return;
     const typed = text.trim();
     const exact = hits.filter((hit) => hit.Product_Name && sameText(hit.Product_Name, typed));
     if (typed && !loading && exact.length === 1 && exact[0]) pick(exact[0]);
@@ -137,7 +146,7 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
 
   return (
     <div className="line-items__product">
-      <div className="line-items__product-box">
+      <div className="line-items__product-box" ref={box}>
         <input
           ref={input}
           type="text"
@@ -156,12 +165,17 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
           }}
           onChange={(event) => {
             setText(event.target.value);
+            if (!value) onSearchText?.(event.target.value);
             setOpen(true);
           }}
           onBlur={leave}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setOpen(false);
-            else if (!open || !hits.length) return;
+            if (event.key === "Escape" && open) {
+              event.preventDefault();
+              event.stopPropagation();
+              setUnmatched(value ? "" : text.trim());
+              setOpen(false);
+            } else if (!open || !hits.length) return;
             else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               const down = event.key === "ArrowDown";
@@ -188,44 +202,54 @@ export function ProductPicker({ value, label, disabled, invalid, onPick }: Produ
         </button>
       </div>
       {open && (
-        <div id={listId} className="line-items__menu">
-          {loading && hits.length === 0 ? (
-            <p className="line-items__menu-note">{t("records.chrome.loadingMore")}</p>
-          ) : hits.length === 0 ? (
-            <p className="line-items__menu-note">{t("recordUi.lineItems.noProducts")}</p>
-          ) : (
-            hits.map((hit, index) => (
-              <div key={hit.id}>
-                <button
-                  id={`${listId}-${index}`}
-                  type="button"
-                  tabIndex={-1}
-                  data-active={index === active || undefined}
-                  className="line-items__menu-item"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => pick(hit)}
-                >
-                  <span>{hit.Product_Name}</span>
-                  {hit.Product_Code ? (
-                    <span className="line-items__menu-meta">{hit.Product_Code}</span>
-                  ) : null}
-                </button>
-              </div>
-            ))
-          )}
-          {mayCreate && service ? (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="line-items__menu-item line-items__menu-new"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => void newProduct()}
-            >
-              {t("recordUi.picker.newRecord", { module: singular })}
-            </button>
-          ) : null}
-        </div>
+        <Popover
+          className="line-items__menu"
+          triggerRef={box}
+          placement="bottom start"
+          style={{ width: box.current?.offsetWidth }}
+          isOpen
+          isNonModal
+          onOpenChange={setOpen}
+        >
+          <div id={listId}>
+            {loading && hits.length === 0 ? (
+              <p className="line-items__menu-note">{t("records.chrome.loadingMore")}</p>
+            ) : hits.length === 0 ? (
+              <p className="line-items__menu-note">{t("recordUi.lineItems.noProducts")}</p>
+            ) : (
+              hits.map((hit, index) => (
+                <div key={hit.id}>
+                  <button
+                    id={`${listId}-${index}`}
+                    type="button"
+                    tabIndex={-1}
+                    data-active={index === active || undefined}
+                    className="line-items__menu-item"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => pick(hit)}
+                  >
+                    <span>{hit.Product_Name}</span>
+                    {hit.Product_Code ? (
+                      <span className="line-items__menu-meta">{hit.Product_Code}</span>
+                    ) : null}
+                  </button>
+                </div>
+              ))
+            )}
+            {mayCreate && service ? (
+              <button
+                type="button"
+                tabIndex={-1}
+                className="line-items__menu-item line-items__menu-new"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => void newProduct()}
+              >
+                {t("recordUi.picker.newRecord", { module: singular })}
+              </button>
+            ) : null}
+          </div>
+        </Popover>
       )}
       {dialog === "choose" ? (
         <ProductWindow

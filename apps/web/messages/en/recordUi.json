@@ -319,6 +319,13 @@
     "updateFailed": "Update failed."
   },
   "form": {
+    "taskName": "Contact Name",
+    "taskRelatedTo": "Related To",
+    "taskDescription": "Description Information",
+    "orderInformation": "Order Information",
+    "newMeeting": "New Meeting",
+    "addParticipants": "Add Participants",
+
     "coordinates": "Coordinates",
     "longitude": "Longitude",
     "latitude": "Latitude",

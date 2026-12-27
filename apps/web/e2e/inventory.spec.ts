@@ -359,3 +359,34 @@ test("orders and price books come in from a CSV file, and a rule acts on an orde
     await expect(page.getByText("Set by the rule")).toHaveCount(described ? 1 : 0);
   }
 });
+
+test("the quote form frames its line table and saves a completed row beside an empty one", async ({
+  page,
+}) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await open(page, org.slug, "Quotes", "Quote");
+  await text(page, "Subject").fill("Line item layout");
+  await pickFirst(page, "Account Name");
+  await expect(page.getByRole("button", { name: "Copy Address" })).toBeVisible();
+  const order = page.getByRole("heading", { name: "Order Information", exact: true });
+  await expect(order).toBeVisible();
+  const editor = page.getByTestId("line-item-editor");
+  const table = editor.getByRole("table", { name: "Quoted Items" });
+  await expect(editor).toHaveCSS("border-top-left-radius", "8px");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByPlaceholder("Description")).toBeVisible();
+  await expect(editor.locator(".line-items__totals > div").first()).toHaveCSS("height", "56px");
+  await expect(table.getByRole("columnheader", { name: "Product Name" })).toHaveCSS(
+    "border-left-width",
+    "1px",
+  );
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.getByText("Add at least one line item.")).toBeVisible();
+  await expect(table.getByRole("alert")).toHaveCount(0);
+  await addLine(page, 2, "2", "100");
+  await save(page, org.slug, "Quotes");
+  await expect(page.getByTestId("line-item-table").getByRole("row")).toHaveCount(2);
+  await expect(grand(page)).toHaveText(money(200));
+});

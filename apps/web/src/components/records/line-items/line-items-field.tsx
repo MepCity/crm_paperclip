@@ -6,9 +6,11 @@ import { LineItemEditor } from "./line-item-editor";
 import {
   DISCOUNT_FIRST_FIELDS,
   DOCUMENT_OF,
+  emptyRow,
   type HeaderState,
   headerFromValues,
   headerToValues,
+  isEmptyLine,
   type LineRow,
   rowsFromValue,
   rowsToValue,
@@ -41,11 +43,18 @@ export function LineItemsField({
 }: LineItemsFieldProps) {
   const format = useFormat();
   const { taxes, state: taxesState, reload: reloadTaxes } = useOrganisationTaxes();
-  const [rows, setRows] = useState<LineRow[]>(() => rowsFromValue(values[field], format));
+  const [rows, setRows] = useState<LineRow[]>(() => {
+    const existing = rowsFromValue(values[field], format);
+    return existing.length ? existing : [emptyRow()];
+  });
   const [header, setHeader] = useState<HeaderState>(() => headerFromValues(values, format));
   const writeRows = (next: LineRow[]) => {
     setRows(next);
-    onChange({ [field]: rowsToValue(next, format, taxes) });
+    const active = next.filter((row) => !isEmptyLine(row));
+    const previous = rows.filter((row) => !isEmptyLine(row));
+    if (active.length === previous.length && active.every((row, index) => row === previous[index]))
+      return;
+    onChange({ [field]: rowsToValue(active, format, taxes) });
   };
   useRulePrices({
     module: DOCUMENT_OF[field],
@@ -57,10 +66,15 @@ export function LineItemsField({
     onRows: writeRows,
   });
   const mapped: Record<string, string> = {};
+  const activeIndices = rows.flatMap((row, index) => (isEmptyLine(row) ? [] : [index]));
   for (const [key, message] of Object.entries(errors)) {
     if (key === field) mapped[""] = message;
-    else if (key.startsWith(`${field}[`)) mapped[key.slice(field.length)] = message;
-    else if (["Discount", "Discount_Percentage", "Header_Tax", "Adjustment"].includes(key))
+    else if (key.startsWith(`${field}[`)) {
+      const parts = /^\[(\d+)\](.*)$/.exec(key.slice(field.length));
+      if (!parts) continue;
+      const index = activeIndices[Number(parts[1])];
+      if (index !== undefined) mapped[`[${index}]${parts[2]}`] = message;
+    } else if (["Discount", "Discount_Percentage", "Header_Tax", "Adjustment"].includes(key))
       mapped[key] = message;
   }
   return (

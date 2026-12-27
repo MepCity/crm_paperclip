@@ -319,6 +319,13 @@
     "updateFailed": "Güncelleme başarısız oldu."
   },
   "form": {
+    "taskName": "Adı",
+    "taskRelatedTo": "İlgilisi",
+    "taskDescription": "Açıklama Bilgi",
+    "orderInformation": "Sipariş Bilgileri",
+    "newMeeting": "Yeni Toplantı",
+    "addParticipants": "Katılımcı Ekle",
+
     "coordinates": "Koordinatlar",
     "longitude": "Boylam",
     "latitude": "Enlem",

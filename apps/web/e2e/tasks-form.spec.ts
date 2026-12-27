@@ -21,27 +21,25 @@ async function openCreate(page: Page) {
 async function expectActivityLayout(page: Page) {
   await expect(page.getByRole("button", { name: "Client Script" })).toHaveCount(0);
   await expect(page.getByText("Create Form Views :")).toHaveCount(0);
-  await expect(page.locator(".record-form-card")).toHaveCount(0);
+  await expect(page.locator(".record-form-card")).toHaveCount(1);
   for (const [field, label, value] of [
     ["Who_Id", "Contact Name", "Contact"],
     ["What_Id", "Related To", "Account"],
   ] as const) {
     const row = page.locator(`[data-form-field="${field}"]`);
     await expect(
-      row.locator(".record-form-row__label").getByRole("button", { name: `${label} module` }),
+      row.locator(".record-prefix-select").getByRole("button", { name: `${label} module` }),
     ).toContainText(value);
     await expect(row.locator("[data-record-form-control-slot] .record-prefix-select")).toHaveCount(
-      0,
+      1,
     );
     await expect(row.getByRole("button", { name: `Open ${label} lookup` })).toBeVisible();
   }
   const marker = await page
-    .locator('[data-form-field="Subject"] [data-record-form-row]')
-    .evaluate((row) => {
-      const style = getComputedStyle(row, "::after");
-      return { width: style.width, height: style.height, color: style.backgroundColor };
-    });
-  expect(marker).toEqual({ width: "25px", height: "2px", color: "rgb(242, 123, 119)" });
+    .locator('[data-form-field="Subject"] input')
+    .evaluate((input) => getComputedStyle(input).boxShadow);
+  expect(marker).toContain("rgb(255, 93, 90)");
+  expect(marker).toContain("inset");
 }
 
 function taskIdFromPath(pathname: string): string {
@@ -52,7 +50,7 @@ function taskIdFromPath(pathname: string): string {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.setViewportSize({ width: 1470, height: 835 });
+  await page.setViewportSize({ width: 1512, height: 812 });
 });
 
 test("Task Information is one column in the spec order with the create defaults", async ({
@@ -64,26 +62,23 @@ test("Task Information is one column in the spec order with the create defaults"
   await expect(page.getByText("Create Form Views :")).toHaveCount(0);
   const row = page.locator('[data-form-field="Subject"] [data-record-form-row]');
   const geometry = await row.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const control = element.querySelector("input");
-    const style = getComputedStyle(control as Element);
-    const marker = getComputedStyle(element, "::after");
+    const control = element.querySelector("input") as HTMLElement;
+    const rect = control.getBoundingClientRect();
+    const style = getComputedStyle(control);
     return {
       width: rect.width,
       border: style.borderTopWidth,
-      shadow: style.boxShadow,
-      markerWidth: marker.width,
-      markerHeight: marker.height,
+      height: rect.height,
+      radius: style.borderTopLeftRadius,
       labelAlign: getComputedStyle(element.querySelector("label") as Element).textAlign,
     };
   });
   expect(geometry).toEqual({
-    width: 548,
-    border: "0px",
-    shadow: "none",
-    markerWidth: "25px",
-    markerHeight: "2px",
-    labelAlign: "left",
+    width: 674,
+    border: "1px",
+    height: 34,
+    radius: "4px",
+    labelAlign: "right",
   });
   if (process.env.PAPERCLIP_RUN_SCRATCH_DIR) {
     await page.screenshot({
@@ -112,15 +107,18 @@ test("Task Information is one column in the spec order with the create defaults"
         })),
       })),
     );
-  expect(controls[0]?.elements[0]?.x).toBe(551);
+  const card = await page.locator("[data-record-form-card]").boundingBox();
+  if (!card) throw new Error("Missing form card");
+  const fieldStart = card.x + 243;
+  expect(controls[0]?.elements[0]?.x).toBe(fieldStart);
   expect(
     controls[0]?.elements.find((element) => element.className.includes("record-choice-trigger"))?.x,
-  ).toBe(551);
+  ).toBe(fieldStart + 1);
   const ownerValueX = await page
     .locator('[data-form-field="Owner"] .record-choice-trigger > span')
     .first()
     .evaluate((value) => value.getBoundingClientRect().x);
-  expect(ownerValueX).toBe(551);
+  expect(ownerValueX).toBe(fieldStart + 13);
   expect(controls[1]?.elements.at(-1)?.width).toBe(28);
   expect(controls[1]?.elements.at(-1)?.height).toBe(15);
   const order = await page

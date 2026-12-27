@@ -32,7 +32,7 @@ export interface FormSectionModel {
 export function buildFormModel(
   metadata: ModuleMetadata,
   mode: FormMode,
-  rules?: Pick<FormRules, "viewOverrides">,
+  rules?: Pick<FormRules, "viewOverrides" | "layoutColumns">,
   readOnlyFields?: readonly string[],
 ): FormSectionModel[] {
   const fields = new Map(metadata.fields.map((field) => [field.apiName, field]));
@@ -41,7 +41,7 @@ export function buildFormModel(
   return metadata.layout.map((section) => ({
     ...(section.id ? { id: section.id } : {}),
     label: section.label,
-    columns: section.columns.map((column) =>
+    columns: (rules?.layoutColumns?.(section) ?? section.columns).map((column) =>
       column.flatMap(placedFields).flatMap((name) => {
         const field = fields.get(name);
         if (!field) return [];
@@ -115,6 +115,7 @@ export interface FormDefaultsContext {
   /** The zone the user works in; "today" and whole hours are read there. */
   timeZone: string;
   now?: Date;
+  t?: (key: MessageKey) => string;
 }
 
 export function numberValue(value: FieldValue | undefined): number | null {
@@ -394,6 +395,10 @@ export interface FormRules {
   /** Fields drawn in place but inert until the named module ships. */
   laterModuleFields?: Readonly<Record<string, import("@/components/ui/later-module").ModuleKey>>;
 
+  layoutColumns?: (section: ModuleMetadata["layout"][number]) => readonly (readonly string[])[];
+  fieldLabelKeys?: Readonly<Record<string, MessageKey>>;
+  sectionLabelKeys?: Readonly<Record<string, MessageKey>>;
+
   lookupPickers?: Readonly<Record<string, LookupPickerRule>>;
   /** Activity lookups whose module selector replaces the static row label. */
   lookupLabelFields?: readonly string[];
@@ -407,6 +412,7 @@ export interface FormRules {
   fallbackColumns?: Readonly<Record<string, readonly (readonly string[])[]>>;
   /** Initial field to focus when opening create form (defaults to owner). */
   initialFocus?: string | false;
+  initialTimes?: Readonly<Record<string, (timeZone: string) => string>>;
   defaultValues?:
     | Readonly<Record<string, FieldValue>>
     | ((

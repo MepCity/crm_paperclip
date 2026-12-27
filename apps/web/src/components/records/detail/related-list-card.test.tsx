@@ -1,9 +1,16 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { createClientRecordService } from "@/lib/api/client/client-record-service";
+import { ApiProvider } from "@/lib/api/client/provider";
+import { PreferenceProvider } from "@/lib/preferences";
 import { consumeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import type { RelatedListDefinition } from "@/modules/types";
 import { render } from "@/test/render";
 import { RelatedListCard } from "./related-list-card";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -190,4 +197,54 @@ it("starts a new record of the list with this one filled in", () => {
   expect(consumeRecordCreatePrefill("example", "Sales_Orders")?.fields).toEqual({
     Quote_Name: { module: "Quotes", id: "q1", name: "Offer" },
   });
+});
+
+it("opens the same meeting form with the parent prefilled and saves it from the card", async () => {
+  const context = {
+    orgId: "activity-card-test",
+    orgSlug: "activity-card-test",
+    orgName: "Activity Card Test",
+    userId: "member",
+    role: "admin" as const,
+  };
+  const fixture = createFixtureRecordService(context);
+  const parent = await fixture.create("Leads", { Last_Name: "Meeting Parent", Company: "Example" });
+  const service = createClientRecordService(fixture, { listUsers: async () => [] });
+  const create = vi.spyOn(service, "create");
+  render(
+    <PreferenceProvider orgSlug={context.orgSlug} userId={context.userId}>
+      <ApiProvider orgSlug={context.orgSlug} service={service}>
+        <RelatedListCard
+          definition={{
+            ...base,
+            id: "open-activities",
+            title: "Open Activities",
+            upperControls: [{ id: "add-new", label: "Add New", type: "split-button" }],
+          }}
+          context={{
+            orgSlug: context.orgSlug,
+            module: "Leads",
+            record: parent,
+            recordPath: () => "/parent",
+          }}
+        />
+      </ApiProvider>
+    </PreferenceProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "More" }));
+  await user.click(screen.getByRole("menuitem", { name: "Meeting" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Meeting Information" }));
+  expect(await dialog.findByRole("textbox", { name: "Contact Name" })).toHaveProperty(
+    "value",
+    "Meeting Parent",
+  );
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(create.mock.calls[0]).toEqual([
+    "Events",
+    expect.objectContaining({
+      Who_Id: expect.objectContaining({ module: "Leads", id: parent.id }),
+    }),
+  ]);
 });

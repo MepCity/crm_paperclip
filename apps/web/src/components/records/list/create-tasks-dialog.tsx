@@ -4,9 +4,9 @@ import type { FieldValue, ModuleApiName, RecordInput } from "@crm/core/records";
 import { useMemo, useState } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
 import { formPayload } from "@/components/records/form/form-model";
+import { FormRow } from "@/components/records/form/form-row";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
-import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -46,7 +46,7 @@ export function CreateTasksDialog({
     const own = tasks ? adapter.adaptModule(tasks).fields : [];
     return [...FIELDS, ...(more ? ["Description"] : [])].flatMap((name) => {
       const field = name === link ? undefined : own.find(({ apiName }) => apiName === name);
-      return field && !field.readOnly ? [field] : [];
+      return field?.views.create && !field.readOnly ? [field] : [];
     });
   }, [tasks, adapter, more, link]);
   const values: Record<string, FieldValue> = {
@@ -73,6 +73,7 @@ export function CreateTasksDialog({
   return (
     <BulkDialog
       title={t("records.bulk.createTask")}
+      activity={{ more: more || !tasks ? undefined : () => setMore(true) }}
       confirmLabel={t("common.actions.save")}
       total={recordIds.length}
       bulk={bulk}
@@ -81,23 +82,27 @@ export function CreateTasksDialog({
       onClose={() => (bulk.doneCount() > 0 ? onDone() : onClose())}
     >
       {tasks ? null : <Spinner label={t("common.loading")} />}
-      {fields.map((field) => (
-        <FieldInput
-          key={field.apiName}
-          id={`bulk-task-${field.apiName}`}
-          field={field}
-          value={values[field.apiName] ?? null}
-          onChange={(value) => setEntered((before) => ({ ...before, [field.apiName]: value }))}
-          disabled={bulk.busy}
-          dueDate={typeof values.Due_Date === "string" ? values.Due_Date : null}
-          users={users.data?.map(({ userId, name, email }) => ({ id: userId, name, email }))}
-        />
-      ))}
-      {more || !tasks ? null : (
-        <Button variant="ghost" size="sm" className="self-start" onPress={() => setMore(true)}>
-          {t("records.bulk.moreDetails")}
-        </Button>
-      )}
+      {fields.map((field) => {
+        const id = `bulk-task-${field.apiName}`;
+        return (
+          <div key={field.apiName} data-form-field={field.apiName} data-form-type={field.dataType}>
+            <FormRow label={field.label} controlId={id} column="full" required={field.required}>
+              <FieldInput
+                id={id}
+                hideLabel
+                field={field}
+                value={values[field.apiName] ?? null}
+                onChange={(value) =>
+                  setEntered((before) => ({ ...before, [field.apiName]: value }))
+                }
+                disabled={bulk.busy}
+                dueDate={typeof values.Due_Date === "string" ? values.Due_Date : null}
+                users={users.data?.map(({ userId, name, email }) => ({ id: userId, name, email }))}
+              />
+            </FormRow>
+          </div>
+        );
+      })}
     </BulkDialog>
   );
 }

@@ -1,14 +1,17 @@
 import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { RecordFormScreen } from "@/components/records/form/record-form-screen";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { tasksScreenDefinition } from "./definition";
 import { TASKS_FORM_INFORMATION_COLUMNS, tasksFormRules } from "./tasks-form-rules";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // The series question goes to the server directly, and there is none here: no task repeats.
 vi.mock("@/components/records/series/use-series", async (importOriginal) => ({
@@ -17,7 +20,7 @@ vi.mock("@/components/records/series/use-series", async (importOriginal) => ({
 }));
 
 let counter = 0;
-function harness(record?: RecordData) {
+function harness(record?: RecordData, language: "en" | "tr" = "en") {
   const ctx = {
     orgId: `task-form-${++counter}`,
     orgSlug: "task-form",
@@ -34,21 +37,22 @@ function harness(record?: RecordData) {
   if (record) vi.spyOn(service, "get").mockResolvedValue(record);
   const navigate = vi.fn();
   render(
-    <ApiProvider orgSlug={ctx.orgSlug} service={service}>
-      <RecordFormScreen
-        currentUserId={ctx.userId}
-        recordId={record?.id}
-        config={{
-          module: "Tasks",
-          variant: tasksScreenDefinition.form.variant,
-          inventoryChrome: true,
-          rules: tasksFormRules,
-          sectionColumnOverrides: { "Task Information": TASKS_FORM_INFORMATION_COLUMNS },
-          paths: { detail: (id) => `detail:${id}`, create: "create", cancel: "origin" },
-          navigate,
-        }}
-      />
-    </ApiProvider>,
+    <LanguageProvider language={language}>
+      <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+        <RecordFormScreen
+          currentUserId={ctx.userId}
+          recordId={record?.id}
+          config={{
+            module: "Tasks",
+            variant: tasksScreenDefinition.form.variant,
+            inventoryChrome: true,
+            rules: tasksFormRules,
+            paths: { detail: (id) => `detail:${id}`, create: "create", cancel: "origin" },
+            navigate,
+          }}
+        />
+      </ApiProvider>
+    </LanguageProvider>,
   );
   return { service, navigate };
 }
@@ -57,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("Task label selectors sit outside inputs and open the existing lookup dialogs", async () => {
+test("Task selectors sit in the same box as their lookups and open the existing lookup dialogs", async () => {
   harness();
   await screen.findByRole("heading", { name: "Create Task" });
   const user = userEvent.setup();
@@ -67,7 +71,11 @@ test("Task label selectors sit outside inputs and open the existing lookup dialo
   ]) {
     const selector = screen.getByRole("button", { name: `${label} module` });
     expect(selector.textContent).toContain(selected);
-    expect(selector.closest(".record-form-row__label")).toBeTruthy();
+    expect(
+      selector
+        .closest(".record-input-frame")
+        ?.contains(screen.getByRole("textbox", { name: label })),
+    ).toBe(true);
     expect(screen.getByRole("textbox", { name: label }).querySelector("button")).toBeNull();
     await user.click(screen.getByRole("button", { name: `Open ${label} lookup` }));
     const dialog = await screen.findByRole("dialog", { name: `Choose ${selected}` });
@@ -130,4 +138,25 @@ test("Repeat stays editable despite its subdued off appearance", async () => {
       .querySelector('[data-form-field="Recurring_Activity"] [data-switch-track]')
       ?.hasAttribute("data-selected"),
   ).toBe(true);
+});
+
+test("the Turkish form shows the requested order and writes the email checkbox", async () => {
+  const { service, navigate } = harness(undefined, "tr");
+  await screen.findByRole("heading", { name: "Görev Bilgileri" });
+  const fieldNames = [
+    ...document.querySelectorAll(".record-form-section:first-child [data-form-field]"),
+  ].map((field) => field.getAttribute("data-form-field"));
+  expect(fieldNames).toEqual(TASKS_FORM_INFORMATION_COLUMNS[0]);
+  expect(screen.getByRole("heading", { name: "Açıklama Bilgi" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Adı" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "İlgilisi" })).toBeTruthy();
+  const update = vi.spyOn(service, "create");
+  const user = userEvent.setup();
+  const form = within(screen.getByRole("form"));
+  await user.type(form.getByRole("combobox", { name: "Konu" }), "Örnek görev");
+  await user.keyboard("{Escape}");
+  await user.click(form.getByRole("checkbox", { name: "E-posta ile Hatırlat" }));
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalled());
+  expect(update.mock.calls[0]?.[1]).toMatchObject({ Send_Notification_Email: true });
 });

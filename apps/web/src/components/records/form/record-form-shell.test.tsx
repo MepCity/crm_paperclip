@@ -164,7 +164,7 @@ describe("RecordFormShell", () => {
     const shell = container.querySelector("[data-record-form-shell]");
     expect(shell?.getAttribute("data-form-variant")).toBe("activity");
 
-    const body = container.querySelector(".record-form-activity-body");
+    const body = container.querySelector(".record-form-card");
     expect(body).toBeTruthy();
   });
 

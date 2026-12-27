@@ -1,6 +1,7 @@
 import type { FieldValue, ModuleMetadata } from "@crm/core/records";
 import type { FormDynamicState, FormRules } from "@/components/records/form/form-model";
 import { english } from "@/i18n/catalogs";
+import { isoToDateTimeParts } from "@/lib/records/datetime-parts";
 
 export const CALLS_FORM_CREATE_TITLE = "Create Call";
 export const CALLS_FORM_EDIT_TITLE = "Edit Call";
@@ -38,6 +39,7 @@ export function buildCallsFormDefaults(metadata?: ModuleMetadata): Record<string
   return {
     Call_Type: pick("Call_Type", CALLS_FORM_TYPE_DEFAULT),
     Outgoing_Call_Status: pick("Outgoing_Call_Status", CALLS_FORM_STATUS_DEFAULT),
+    Reminder: pick("Reminder", "none"),
   };
 }
 
@@ -80,8 +82,15 @@ function lookupParams(
   return { [apiName]: String(value.id), [`${apiName}_module`]: String(value.module) };
 }
 
+export function roundedCallTime(timeZone: string, now = new Date()): string {
+  const interval = 5 * 60_000;
+  const rounded = new Date(Math.ceil(now.getTime() / interval) * interval);
+  return isoToDateTimeParts(rounded.toISOString(), timeZone).time;
+}
+
 export const callsFormRules: FormRules = {
   initialFocus: "Who_Id",
+  initialTimes: { Call_Start_Time: roundedCallTime },
   owner: "Owner",
   // Provisional: the reference action was never invoked (`activities-form.md` CF-02).
   followUp: {

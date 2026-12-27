@@ -16,6 +16,8 @@ export interface DateTimeInputProps {
   onChange: (value: string | null) => void;
   /** All day: the time entry is hidden and only the day is stored. */
   dateOnly?: boolean;
+  /** A time-only draft until the user supplies a date. */
+  initialTime?: string;
   required?: boolean;
   disabled?: boolean;
   errorMessage?: string;
@@ -31,6 +33,7 @@ export function DateTimeInput({
   value,
   onChange,
   dateOnly = false,
+  initialTime,
   required,
   disabled,
   errorMessage,
@@ -43,7 +46,11 @@ export function DateTimeInput({
   const typed = language === "tr" || clock === 24;
   const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const [written, setWritten] = useState(value);
-  const [parts, setParts] = useState(() => isoToDateTimeParts(value, timeZone, dateOnly));
+  const [parts, setParts] = useState(() =>
+    !value && !dateOnly && initialTime
+      ? { date: "", time: initialTime }
+      : isoToDateTimeParts(value, timeZone, dateOnly),
+  );
   const reading = `${timeZone}|${dateOnly}`;
   const [writtenReading, setWrittenReading] = useState(reading);
   if (written !== value || writtenReading !== reading) {

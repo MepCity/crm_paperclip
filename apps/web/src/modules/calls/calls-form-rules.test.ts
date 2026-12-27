@@ -4,6 +4,7 @@ import {
   CALLS_EDIT_INTENTS,
   callsFormDynamicState,
   isCallRecordMode,
+  roundedCallTime,
 } from "./calls-form-rules";
 import { callField, callMetadata } from "./test-metadata";
 
@@ -11,6 +12,7 @@ test("create defaults are Outbound and Scheduled", () => {
   expect(buildCallsFormDefaults()).toEqual({
     Call_Type: "Outbound",
     Outgoing_Call_Status: "Scheduled",
+    Reminder: "none",
   });
   const metadata = callMetadata([
     callField("Call_Type", { picklist: [{ displayValue: "Outbound", storedValue: "Outbound" }] }),
@@ -63,4 +65,10 @@ test("duration state matches the service matrix for every type × status", () =>
       expect(Boolean(state.required?.Call_Duration)).toBe(required);
     }
   }
+});
+
+test("the call time rounds up in the working zone including across midnight", () => {
+  expect(roundedCallTime("Europe/Istanbul", new Date("2026-12-22T09:10:00Z"))).toBe("12:10");
+  expect(roundedCallTime("Europe/Istanbul", new Date("2026-12-22T09:10:01Z"))).toBe("12:15");
+  expect(roundedCallTime("Europe/Istanbul", new Date("2026-12-22T20:59:25Z"))).toBe("00:00");
 });

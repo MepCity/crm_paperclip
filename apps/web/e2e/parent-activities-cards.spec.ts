@@ -132,3 +132,23 @@ for (const module of ["Leads", "Deals"] as const) {
     await expect(page).toHaveURL(new RegExp(`${parentId}$`), { timeout: 15_000 });
   });
 }
+
+test("a record's Add New meeting opens the quick window and stays on the parent", async ({
+  page,
+}) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const leadId = await createParent(page, org.slug, "Leads", "Meeting Parent");
+  const path = moduleRecordPath(org.slug, "Leads", leadId);
+  await page.goto(path);
+  const card = page.locator("#related-list-open-activities");
+  await card.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Meeting", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Meeting Information" });
+  await expect(dialog.getByRole("textbox", { name: "Contact Name" })).toHaveValue("Meeting Parent");
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Parent meeting");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(card.getByRole("link", { name: "Parent meeting", exact: true })).toBeVisible();
+});

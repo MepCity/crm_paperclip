@@ -178,3 +178,20 @@ test("picking another product drops the taxes that are not its own", async () =>
     Line_Tax: [{ name: "Sales Tax", percentage: 0 }],
   });
 });
+
+test("keyboard selection in the starter row applies the chosen product without submitting", async () => {
+  const user = userEvent.setup();
+  show([]);
+  expect(writes).toEqual({});
+  const entry = screen.getByRole("textbox", { name: "Product Name 1" });
+  await user.type(entry, "Zz Vat");
+  await screen.findByRole("button", { name: "Zz Vat" });
+  await user.keyboard("{Escape}");
+  expect(entry).toHaveProperty("value", "Zz Vat");
+  expect(screen.queryByRole("button", { name: "Zz Vat" })).toBeNull();
+  await user.type(entry, "{Backspace}t");
+  await screen.findByRole("button", { name: "Zz Vat" });
+  await user.keyboard("{Enter}");
+  expect(rows()).toMatchObject([{ Product_Name: { id: ids.vat }, Quantity: 1 }]);
+  expect(submitted).toBe(0);
+});
