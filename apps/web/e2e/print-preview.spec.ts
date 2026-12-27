@@ -3,9 +3,9 @@ import { LEADS_MODULE, moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
-test.describe("Module 6 print page (interim layout)", () => {
+test.describe("Record and list printing", () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1470, height: 835 });
+    await page.setViewportSize({ width: 1512, height: 771 });
     await page.addInitScript(() => {
       (window as unknown as { __printCalls: number }).__printCalls = 0;
       window.print = () => {
@@ -14,7 +14,7 @@ test.describe("Module 6 print page (interim layout)", () => {
     });
   });
 
-  test("Leads record More Options opens Print Preview; Print prints and Close goes back", async ({
+  test("Leads record More Options opens Print Preview; Print prints the sheet and Cancel closes the tab", async ({
     page,
   }) => {
     await signUpNewUser(page);
@@ -27,24 +27,35 @@ test.describe("Module 6 print page (interim layout)", () => {
     const detailUrl = page.url();
 
     await page.getByRole("button", { name: "More Options", exact: true }).click();
+    const opened = page.context().waitForEvent("page");
     await page.getByRole("menuitem", { name: "Print Preview" }).click();
-    await expect(page).toHaveURL(/\/print$/);
-    const printPage = page.locator('[data-print-kind="record"]');
+    const preview = await opened;
+    await expect(preview).toHaveURL(/\/print$/);
+    const printPage = preview.locator('[data-print-kind="record"]');
     await expect(printPage).toBeVisible();
     await expect(printPage.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(preview.getByRole("navigation")).toHaveCount(0);
+    const toolbar = printPage.locator(".print-page__toolbar");
+    await expect(toolbar).toHaveCSS("width", "250px");
+    const chooser = toolbar.getByRole("combobox", { name: "Select a Template Category" });
+    await expect(chooser).toHaveValue("");
+    await expect(chooser).toHaveCSS("width", "150px");
+    await expect(chooser).toHaveCSS("height", "34px");
 
-    // On paper the document starts at the left edge and nothing of the shell is left.
-    await page.emulateMedia({ media: "print" });
-    await expect(page.getByRole("navigation").first()).toBeHidden();
+    // Only the sheet is present on paper.
+    await preview.emulateMedia({ media: "print" });
+    await expect(toolbar).toBeHidden();
     expect((await printPage.boundingBox())?.x).toBe(0);
-    await page.emulateMedia({ media: null });
+    await preview.emulateMedia({ media: null });
 
     await printPage.getByRole("button", { name: "Print" }).click();
     expect(
-      await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls),
+      await preview.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls),
     ).toBe(1);
 
-    await printPage.getByRole("button", { name: "Close" }).click();
+    const closed = preview.waitForEvent("close");
+    await printPage.getByRole("button", { name: "Cancel" }).click();
+    await closed;
     await expect(page).toHaveURL(detailUrl);
   });
 

@@ -1512,6 +1512,14 @@ function LoadedRecordForm({
             key={linesVersion}
             field={field.apiName}
             title={field.label}
+            labels={Object.fromEntries(
+              rawMetadata.fields
+                .filter(({ apiName, label }) => {
+                  const standard = (english.metadata.fields as Record<string, string>)[apiName];
+                  return standard && label !== standard;
+                })
+                .map((item) => [item.apiName, adapter.getFieldLabel(metadata.apiName, item)]),
+            )}
             values={values}
             disabled={saving || locked}
             errors={errors}

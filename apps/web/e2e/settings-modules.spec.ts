@@ -13,6 +13,15 @@ test("Modules and Fields settings screen opens from navigation and searches", as
   await page.getByRole("link", { name: "Modules and Fields" }).click();
   await expect(page.getByRole("columnheader", { name: "Module Name" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Leads", exact: true }).first()).toBeVisible();
+  const moduleName = page.getByRole("link", { name: "Leads", exact: true });
+  const moduleRow = page.getByRole("row").filter({ has: moduleName });
+  await expect(moduleRow).toHaveCSS("height", "52px");
+  await expect(moduleName).toHaveCSS("font-size", "14px");
+  await expect(moduleName).toHaveCSS("font-weight", "600");
+  await expect(moduleRow.getByTestId("module-icon")).toHaveCSS("width", "32px");
+  const track = moduleRow.getByRole("switch").locator("[data-switch-track]");
+  await expect(track).toHaveCSS("width", "28px");
+  await expect(track).toHaveCSS("height", "16px");
   await page.getByRole("searchbox", { name: "Search modules" }).fill("zzz");
   await expect(page.getByText("No modules found")).toBeVisible();
   expect(failed).toEqual([]);

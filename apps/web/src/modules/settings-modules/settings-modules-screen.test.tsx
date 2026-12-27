@@ -41,6 +41,15 @@ describe("SettingsModulesScreen", () => {
     expect(rows[1]?.textContent).toContain("Workqueue");
     expect(rows[2]?.textContent).toContain("Leads");
     expect(screen.getAllByTestId("status-info-icon")).toHaveLength(2);
+    const leads = within(rows[2] as HTMLElement);
+    expect(leads.getByTestId("module-icon").className).toContain(
+      "size-(--size-settings-module-icon)",
+    );
+    expect(leads.getByRole("link", { name: "Leads" }).className).toContain("font-semibold");
+    const track = leads
+      .getByRole("switch", { name: "Leads status" })
+      .querySelector("[data-switch-track]");
+    expect(track?.hasAttribute("data-selected")).toBe(true);
     expect(screen.getByRole("link", { name: "Modules" }).getAttribute("aria-current")).toBe("page");
     const webTabs = screen.getByRole("link", { name: "Web Tabs" });
     expect(webTabs.getAttribute("href")).toBe("/crm/acme/settings/web-tabs");

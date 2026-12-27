@@ -70,6 +70,8 @@ export function ProductPicker({
   const viewId = useRef<string | null>(null);
   const mayCreate = useModulePermission("Products", "create");
   const adapter = useMetadataDisplayAdapter();
+  const canAddProduct = Boolean(mayCreate && service);
+  const optionCount = hits.length + Number(canAddProduct);
   const singular = adapter.getModuleSingular("Products", "Product");
   /** The product window, or the few fields of a new product. */
   const [dialog, setDialog] = useState<"choose" | ModuleMetadata | null>(null);
@@ -97,7 +99,7 @@ export function ProductPicker({
         });
         if (!live) return;
         // Untouched, Enter picks nothing; a search highlights its first hit.
-        setActive(text.trim() ? 0 : -1);
+        setActive(text.trim() && result.records.length ? 0 : -1);
         setHits(result.records.map((record) => ({ id: record.id, ...record.fields })) as never);
       } catch {
         if (live) setHits([]);
@@ -154,11 +156,12 @@ export function ProductPicker({
           aria-label={label}
           aria-invalid={invalid || Boolean(unmatched) || undefined}
           aria-controls={open ? listId : undefined}
-          aria-activedescendant={open && hits[active] ? `${listId}-${active}` : undefined}
+          aria-activedescendant={
+            open && active >= 0 && active < optionCount ? `${listId}-${active}` : undefined
+          }
           autoComplete="off"
           disabled={disabled}
           value={open ? text : (value?.name ?? unmatched)}
-          placeholder={t("recordUi.lineItems.searchProduct")}
           onFocus={() => {
             setText(unmatched);
             setOpen(true);
@@ -175,18 +178,24 @@ export function ProductPicker({
               event.stopPropagation();
               setUnmatched(value ? "" : text.trim());
               setOpen(false);
-            } else if (!open || !hits.length) return;
+            } else if (!open || optionCount === 0) return;
             else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               const down = event.key === "ArrowDown";
               setActive((index) =>
                 index < 0 && !down
-                  ? hits.length - 1
-                  : (index + (down ? 1 : hits.length - 1)) % hits.length,
+                  ? optionCount - 1
+                  : (index + (down ? 1 : optionCount - 1)) % optionCount,
               );
-            } else if (event.key === "Enter" && !loading && hits[active]) {
-              event.preventDefault();
-              pick(hits[active]);
+            } else if (event.key === "Enter" && !loading && active >= 0) {
+              const hit = hits[active];
+              if (hit) {
+                event.preventDefault();
+                pick(hit);
+              } else if (canAddProduct && active === hits.length) {
+                event.preventDefault();
+                void newProduct();
+              }
             }
           }}
         />
@@ -225,22 +234,27 @@ export function ProductPicker({
                     tabIndex={-1}
                     data-active={index === active || undefined}
                     className="line-items__menu-item"
+                    aria-label={
+                      hit.Product_Code ? `${hit.Product_Name} (${hit.Product_Code})` : undefined
+                    }
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => pick(hit)}
                   >
                     <span>{hit.Product_Name}</span>
                     {hit.Product_Code ? (
-                      <span className="line-items__menu-meta">{hit.Product_Code}</span>
+                      <span className="line-items__menu-meta">({hit.Product_Code})</span>
                     ) : null}
                   </button>
                 </div>
               ))
             )}
-            {mayCreate && service ? (
+            {canAddProduct ? (
               <button
                 type="button"
                 tabIndex={-1}
+                id={`${listId}-${hits.length}`}
+                data-active={active === hits.length || undefined}
                 className="line-items__menu-item line-items__menu-new"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => void newProduct()}

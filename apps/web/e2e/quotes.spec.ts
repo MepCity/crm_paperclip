@@ -51,13 +51,17 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
 
   // Print preview for Quote
   await page.getByRole("button", { name: "More Options" }).click();
+  const quotePopup = page.context().waitForEvent("page");
   await page.getByRole("menuitem", { name: "Print Preview" }).click();
-  await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Quotes/\\d+/print$`));
-  await expect(page.locator(".print-page")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
+  const quotePreview = await quotePopup;
+  await expect(quotePreview).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Quotes/\\d+/print$`));
+  await expect(quotePreview.locator(".print-page")).toBeVisible();
+  await expect(quotePreview.getByRole("button", { name: "Print" })).toBeVisible();
+  await expect(quotePreview.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await expect(quotePreview.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
+  const quotePrintClosed = quotePreview.waitForEvent("close");
+  await quotePreview.getByRole("button", { name: "Cancel" }).click();
+  await quotePrintClosed;
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Quotes/\\d+$`));
 
   // Convert Quote to Invoice
@@ -78,10 +82,13 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
 
   // Print preview for Invoice
   await page.getByRole("button", { name: "More Options" }).click();
+  const invoicePopup = page.context().waitForEvent("page");
   await page.getByRole("menuitem", { name: "Print Preview" }).click();
-  await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Invoices/\\d+/print$`));
-  await expect(page.locator(".print-page")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
+  const invoicePreview = await invoicePopup;
+  await expect(invoicePreview).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Invoices/\\d+/print$`));
+  await expect(invoicePreview.locator(".print-page")).toBeVisible();
+  await expect(invoicePreview.getByRole("heading", { name: "ZZ e2e Quote" })).toBeVisible();
+  await invoicePreview.close();
 
   // Converting the same quote again warns and links the invoice made before, but is allowed.
   await page.goto(quoteUrl);

@@ -74,8 +74,20 @@ interface AppShellProps {
 }
 
 export function AppShell(props: AppShellProps) {
+  const pathname = usePathname();
   const reminders = useRef<RemindersControls>(null);
   const panelOpening = useCallback(() => reminders.current?.close(), []);
+  const tabRoot = `/crm/${encodeURIComponent(props.orgSlug)}/tab/`;
+  if (
+    pathname?.startsWith(tabRoot) &&
+    /^[^/]+\/[^/]+\/print\/?$/.test(pathname.slice(tabRoot.length))
+  ) {
+    return (
+      <FeedsAccessProvider value={props.feedsAccess ?? { view: true, post: true }}>
+        {props.children}
+      </FeedsAccessProvider>
+    );
+  }
   return (
     <PreferenceProvider orgSlug={props.orgSlug} userId={props.user.id}>
       <PanelOpeningContext.Provider value={panelOpening}>

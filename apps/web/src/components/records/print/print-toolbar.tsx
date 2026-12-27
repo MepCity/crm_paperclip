@@ -14,6 +14,7 @@ export function PrintToolbar({
   moduleLabel,
   file,
   onClose,
+  preview = false,
   children,
   disabled = false,
 }: {
@@ -23,6 +24,7 @@ export function PrintToolbar({
   file?: { download: () => void; print: () => void };
   /** For a page with a tab of its own, which has nothing to go back to. */
   onClose?: () => void;
+  preview?: boolean;
   /** More actions, before Print. */
   children?: ReactNode;
   disabled?: boolean;
@@ -46,8 +48,14 @@ export function PrintToolbar({
   return (
     <header className="print-page__toolbar">
       <div>
-        <div className="print-page__module">{moduleLabel}</div>
-        <h1 className="print-page__title">{title}</h1>
+        {preview ? (
+          <h1 className="print-page__title">{t("records.actions.printPreview")}</h1>
+        ) : (
+          <>
+            <div className="print-page__module">{moduleLabel}</div>
+            <h1 className="print-page__title">{title}</h1>
+          </>
+        )}
         {pdf ? <p className="print-page__pdf-hint">{t("records.print.pdfHint")}</p> : null}
       </div>
       <div className="print-page__actions">
@@ -60,7 +68,7 @@ export function PrintToolbar({
           {t("recordUi.print.print")}
         </Button>
         <Button variant="secondary" onPress={() => (onClose ? onClose() : router.back())}>
-          {t("common.actions.close")}
+          {t(preview ? "common.actions.cancel" : "common.actions.close")}
         </Button>
       </div>
     </header>

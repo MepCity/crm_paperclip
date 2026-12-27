@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { FormatProvider } from "@/lib/format-context";
 import { LineItemEditor } from "./line-item-editor";
 import { EMPTY_HEADER, emptyRow } from "./line-item-model";
 import { LineItemTable } from "./line-item-table";
 
 const DOTTED = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -87,7 +92,7 @@ describe("line item views", () => {
         />
       </FormatProvider>,
     );
-    expect(order()).toEqual(expected);
+    expect(order()).toEqual(["Sub Total", "Tax", "Discount", "Adjustment", "Product Total"]);
   });
 
   it("lists the discount before the tax on orders", () => {
@@ -111,7 +116,7 @@ describe("line item views", () => {
     expect(order).toEqual(["discount", "tax", "discount", "tax"]);
   });
 
-  it("editor adds and removes rows and shows live grand total", () => {
+  it("editor adds and removes rows and shows live grand total", async () => {
     const calls: unknown[] = [];
     const row = {
       ...emptyRow(),
@@ -133,8 +138,77 @@ describe("line item views", () => {
     );
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("30,00");
     screen.getByText("Add row").click();
-    screen.getByLabelText("Delete row 1").click();
+    const actions = screen.getByRole("button", { name: "Actions for row 1" });
+    actions.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete row 1" }));
     expect((calls[0] as unknown[]).length).toBe(2);
     expect((calls[1] as unknown[]).length).toBe(0);
+    expect(document.querySelector('[data-total="order"]')?.textContent).toBe("TL 30,00");
+  });
+
+  it("reorders from the keyboard and from the drag handle without changing row values", async () => {
+    function Editor() {
+      const [rows, setRows] = useState(() => [
+        { ...emptyRow(), description: "First" },
+        { ...emptyRow(), description: "Second" },
+      ]);
+      return (
+        <LineItemEditor
+          title="Quoted Items"
+          rows={rows}
+          header={EMPTY_HEADER}
+          taxes={[]}
+          onRowsChange={setRows}
+          onHeaderChange={() => {}}
+        />
+      );
+    }
+    const { container } = render(<Editor />);
+    const user = userEvent.setup();
+    const actions = screen.getByRole("button", { name: "Actions for row 2" });
+    actions.focus();
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("menuitem", { name: "Move row 2 up" }));
+    expect(screen.getByRole("textbox", { name: "Description 1" })).toHaveProperty(
+      "value",
+      "Second",
+    );
+
+    const handle = container.querySelector('[data-line-row="0"] [draggable="true"]');
+    const destination = container.querySelector('[data-line-row="1"]');
+    if (!handle || !destination) throw new Error("Missing line rows");
+    const dataTransfer = { setData() {}, effectAllowed: "", dropEffect: "" };
+    fireEvent.dragStart(handle, { dataTransfer });
+    fireEvent.dragOver(destination, { dataTransfer });
+    fireEvent.drop(destination, { dataTransfer });
+    expect(screen.getByRole("textbox", { name: "Description 1" })).toHaveProperty("value", "First");
+  });
+
+  it("shows the Turkish labels and keeps renamed fields", () => {
+    render(
+      <LanguageProvider language="tr">
+        <FormatProvider format={DOTTED}>
+          <LineItemEditor
+            title="Sipariş Kalemleri"
+            labels={{ List_Price: "Birim Bedeli" }}
+            rows={[emptyRow()]}
+            header={EMPTY_HEADER}
+            taxes={[]}
+            onRowsChange={() => {}}
+            onHeaderChange={() => {}}
+          />
+        </FormatProvider>
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole("columnheader", { name: "Seri Numarası" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Birim Bedeli 1" })).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Ürün Adı 1" }).getAttribute("placeholder"),
+    ).toBeNull();
+    expect(screen.getByPlaceholderText("Açıklama")).toBeTruthy();
+    expect(screen.getByText("Ürün Toplamı").textContent).toBe("Ürün Toplamı (TL)");
+    expect(screen.getByText("Sipariş Toplamı :")).toBeTruthy();
+    expect(screen.getByText("TL 0")).toBeTruthy();
   });
 });

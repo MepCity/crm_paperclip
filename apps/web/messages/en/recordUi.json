@@ -112,12 +112,17 @@
     "deletePermanently": "Delete permanently"
   },
   "print": {
+    "templateCategory": "Select a Template Category",
+    "defaultTemplate": "Default Print Template",
     "print": "Print"
   },
   "lineItems": {
     "description": "Description",
     "taxesFailed": "Taxes could not be loaded, so the totals are not shown.",
     "serialNumber": "Serial Number",
+    "rowActions": "Actions for row {n}",
+    "productTotal": "Product Total",
+    "orderTotal": "Order Total :",
     "totals": "Totals",
     "moveUp": "Move row {n} up",
     "moveDown": "Move row {n} down",

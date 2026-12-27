@@ -112,12 +112,17 @@
     "deletePermanently": "Kalıcı olarak sil"
   },
   "print": {
+    "templateCategory": "Bir Şablon Kategorisi Seç",
+    "defaultTemplate": "Varsayılan Yazdırma Şablonu",
     "print": "Yazdır"
   },
   "lineItems": {
     "description": "Açıklama",
     "taxesFailed": "Vergiler yüklenemedi; bu yüzden toplamlar gösterilmiyor.",
-    "serialNumber": "Sıra Numarası",
+    "serialNumber": "Seri Numarası",
+    "rowActions": "{n}. satır işlemleri",
+    "productTotal": "Ürün Toplamı",
+    "orderTotal": "Sipariş Toplamı :",
     "totals": "Toplamlar",
     "moveUp": "{n}. satırı yukarı taşı",
     "moveDown": "{n}. satırı aşağı taşı",

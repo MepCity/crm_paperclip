@@ -26,6 +26,8 @@ export function usePrintChoice(orgSlug: string, module: string, withDesign = fal
     choice === undefined && withDesign ? data?.[0] : data?.find(({ id }) => id === choice);
   return {
     design,
+    designs: data,
+    setChoice,
     chooser: data?.length ? (
       <label className="flex flex-col gap-1 text-sm">
         {t("canvas.tabs.print")}

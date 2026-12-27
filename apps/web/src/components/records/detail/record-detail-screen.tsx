@@ -127,7 +127,6 @@ import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
-import { linkedFieldList } from "@/modules/linked-records-list";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { useMacroMenu } from "@/modules/macros/use-macro-menu";
 import { RegistrationReview } from "@/modules/partner-programs/registration-review";
@@ -143,8 +142,8 @@ import { RecordPortrait } from "../files/file-list";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { RecordMasksProvider } from "../masked-values";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
-import { PicklistHistoryCardBody } from "./deal-stage-history-card-body";
 import { InlineEditProvider } from "./inline-edit-context";
+import { metadataRelatedLists } from "./metadata-related-lists";
 import { createsActivities, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
 import {
@@ -366,53 +365,12 @@ export function RecordDetailScreen({
       recordQuery.data && buildRelatedLists
         ? buildRelatedLists(recordQuery.data)
         : (rules.relatedLists ?? []);
-    const history = moduleQuery.data?.picklistHistoryLists ?? [];
-    const stage = history.find(({ module }) => module === "DealHistory");
-    const showStage =
-      !moduleQuery.data ||
-      moduleQuery.data.fields.some(
-        (field) => field.apiName === "Stage" && field.masked?.open !== false,
-      );
-    const own = [...arrangeLists(moduleApiName, lists), ...customLists]
-      .filter((list) => list.id !== "stage-history" || showStage)
-      .map((list) =>
-        stage && list.id === "stage-history"
-          ? { ...list, title: stage.label, typedTitle: true }
-          : list,
-      );
-    const linked = moduleQuery.data?.linkedLists ?? [];
     return [
-      ...own,
-      ...linked.map((list, index) =>
-        linkedFieldList(
-          moduleApiName,
-          list,
-          own.length + index,
-          moduleEntry(list.module)?.list.linkField ?? "id",
-        ),
+      ...metadataRelatedLists(
+        moduleApiName,
+        [...arrangeLists(moduleApiName, lists), ...customLists],
+        moduleQuery.data,
       ),
-      ...history
-        .filter(({ module }) => module !== "DealHistory")
-        .map(
-          ({ module, label, parentField }, index): RelatedListDefinition => ({
-            id: module,
-            title: label,
-            typedTitle: true,
-            moduleKey: "P3",
-            order: own.length + linked.length + index,
-            targetId: `related-list-${module}`,
-            emptyStateText: "",
-            renderBody: ({ record }) =>
-              record ? (
-                <PicklistHistoryCardBody
-                  module={module}
-                  parentModule={moduleApiName}
-                  parentId={record.id}
-                  parentField={parentField}
-                />
-              ) : null,
-          }),
-        ),
       ...widgetLists,
     ];
   }, [
@@ -740,7 +698,11 @@ export function RecordDetailScreen({
     ...(supportsPrint(moduleApiName)
       ? {
           onPrintPreview: () =>
-            router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId)),
+            window.open(
+              moduleRecordPrintPath(orgSlug, definition.tab, recordId),
+              "_blank",
+              "noopener",
+            ),
           onExportPdf: () =>
             router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId, { pdf: true })),
         }

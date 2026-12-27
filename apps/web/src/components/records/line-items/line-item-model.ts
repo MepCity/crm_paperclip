@@ -363,7 +363,7 @@ export function liveTotals(
         Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
       "",
-      decimals,
+      { ...decimals, allowEmpty: true },
     );
     return { ok: true, totals, lines };
   } catch {

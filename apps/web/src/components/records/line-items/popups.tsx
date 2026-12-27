@@ -2,6 +2,7 @@
 
 import { productTaxNames } from "@crm/core/records/line-items";
 import { type TaxDefinition, taxLabel } from "@crm/core/records/tax";
+import { Pencil } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ function DraftPopup<T>({ label, amount, disabled, value, onChange, children }: D
   return (
     <PopoverTrigger isOpen={draft !== null} onOpenChange={(open) => setDraft(open ? value : null)}>
       <AriaButton className="line-items__popup-trigger" isDisabled={disabled} aria-label={label}>
+        <Pencil className="line-items__popup-pencil" aria-hidden />
         {formatMoney(amount ?? 0, format)}
       </AriaButton>
       <Popover title={label} placement="bottom end" contentClassName="line-items__popup">

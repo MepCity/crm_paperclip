@@ -31,6 +31,7 @@ export function PrintPage({
       recordId={recordId}
       definition={definition}
       withDesign={asked?.get("canvas") === "1"}
+      pdf={asked?.get("pdf") === "1"}
     />
   );
 }
@@ -41,6 +42,7 @@ function PrintWithDesign({
   recordId,
   definition,
   withDesign,
+  pdf,
 }: {
   orgSlug: string;
   viewId?: string;
@@ -48,6 +50,7 @@ function PrintWithDesign({
   definition: ModuleScreenDefinition;
   /** Opened with the first design instead of the standard page. */
   withDesign: boolean;
+  pdf: boolean;
 }) {
   const choice = usePrintChoice(orgSlug, definition.apiName, withDesign);
   return recordId ? (
@@ -56,6 +59,7 @@ function PrintWithDesign({
       recordId={recordId}
       definition={definition}
       choice={choice}
+      pdf={pdf}
     />
   ) : (
     <ListPrintScreen orgSlug={orgSlug} viewId={viewId} definition={definition} choice={choice} />

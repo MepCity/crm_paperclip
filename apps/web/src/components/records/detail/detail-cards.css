@@ -111,8 +111,8 @@
   box-sizing: border-box;
   padding-block: var(--size-detail-details-toggle-padding-block);
   line-height: var(--size-list-line-height);
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-bold);
+  font-size: var(--text-detail-details-toggle);
+  font-weight: var(--font-weight-normal);
   color: var(--color-text-strong);
   text-align: left;
   background: transparent;

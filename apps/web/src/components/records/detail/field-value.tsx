@@ -28,6 +28,7 @@ export interface FieldValueViewProps {
   /** ISO timestamp paired with `Created_By` / `Modified_By`. */
   auditTimestamp?: string | null;
   orgSlug?: string;
+  emptyDisplay?: string;
 }
 
 export function FieldValueView({
@@ -37,6 +38,7 @@ export function FieldValueView({
   format,
   auditTimestamp,
   orgSlug,
+  emptyDisplay = EMPTY_FIELD_DISPLAY,
 }: FieldValueViewProps) {
   const t = useUiTranslations();
   const contextOrgSlug = useOptionalOrgSlug();
@@ -55,7 +57,9 @@ export function FieldValueView({
 
   const automation = automationFieldText(field, value, t, format);
   if (automation !== undefined)
-    return <span className="detail-field-value">{automation ?? EMPTY_FIELD_DISPLAY}</span>;
+    return <span className="detail-field-value">{automation ?? emptyDisplay}</span>;
+
+  if (!emptyDisplay && isFieldValueEmpty(field, value)) return null;
 
   if (field.radio?.show === "all" && field.picklist)
     return (
@@ -83,7 +87,7 @@ export function FieldValueView({
     );
 
   if (field.dataType === "boolean" || isFieldValueEmpty(field, value)) {
-    return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;
+    return <span className="detail-field-value">{emptyDisplay}</span>;
   }
 
   if (isFileField(field))
@@ -108,7 +112,7 @@ export function FieldValueView({
   });
 
   if (rendered.kind === "empty") {
-    return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;
+    return <span className="detail-field-value">{emptyDisplay}</span>;
   }
 
   if (rendered.kind === "audit") {
