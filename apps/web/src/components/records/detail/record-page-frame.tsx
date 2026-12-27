@@ -308,11 +308,15 @@ export function RecordPageFrame({
             id="record-related-rail"
             aria-label={relatedListLabel}
             data-record-rail
-            className={`shrink-0 w-(--size-record-rail-width) overflow-y-auto bg-surface px-3 ${narrowHidden}`}
+            className={`shrink-0 w-(--size-record-rail-width) overflow-y-auto bg-surface px-3 group/rail ${narrowHidden}`}
           >
             <div className="flex items-center justify-between h-(--size-record-rail-heading-height) pl-(--size-record-rail-text-inset) pr-1">
               <h2 className="text-lg font-bold text-text-strong">{relatedListLabel}</h2>
-              {relatedRailHeaderAction}
+              {relatedRailHeaderAction ? (
+                <div className="opacity-0 pointer-events-none group-hover/rail:opacity-100 group-hover/rail:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto pointer-coarse:opacity-100 pointer-coarse:pointer-events-auto">
+                  {relatedRailHeaderAction}
+                </div>
+              ) : null}
             </div>
             <div className="flex flex-col gap-(--size-rail-nested-row-gap)">
               {relatedEntries.map((entry) => {
@@ -342,7 +346,7 @@ export function RecordPageFrame({
                 return (
                   <div
                     key={entry.id}
-                    className={`flex items-center justify-between h-(--size-menu-item-height) px-(--size-record-rail-text-inset) rounded-(--radius-md) ${
+                    className={`group/row flex items-center justify-between h-(--size-menu-item-height) px-(--size-record-rail-text-inset) rounded-(--radius-md) ${
                       isSelected ? "bg-(--color-surface-active)" : ""
                     }`}
                   >
@@ -365,14 +369,18 @@ export function RecordPageFrame({
                           {entry.countBadge}
                         </span>
                       )}
-                      {entry.railAction && isSelected && (
+                      {entry.railAction && (
                         <Button
                           variant="icon"
                           size="compact"
                           aria-label={recordLabel(entry.railAction.label)}
                           laterModule={entry.railAction.laterModule}
                           onPress={entry.railAction.onAction}
-                          className="shrink-0 size-5 text-text-muted hover:text-text"
+                          className={`shrink-0 size-5 text-text-muted hover:text-text ${
+                            isSelected
+                              ? ""
+                              : "opacity-0 pointer-events-none group-hover/row:opacity-100 group-hover/row:pointer-events-auto group-focus-within/row:opacity-100 group-focus-within/row:pointer-events-auto"
+                          }`}
                         >
                           <Icons.plus aria-hidden className="size-3.5" />
                         </Button>

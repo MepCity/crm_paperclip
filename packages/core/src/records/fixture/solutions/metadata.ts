@@ -4,7 +4,7 @@ export const solutionsMetadataSource = {
   apiName: "Solutions",
   singularLabel: "Solution",
   pluralLabel: "Solutions",
-  businessCardFields: [],
+  businessCardFields: ["Product_Name", "Status", "Owner", "No_of_comments", "Solution_Number"],
   fields: [
     {
       apiName: "Solution_Number",

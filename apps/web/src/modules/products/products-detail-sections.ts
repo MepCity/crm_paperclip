@@ -1,13 +1,7 @@
 import type { ModuleMetadata, RecordData } from "@crm/core/records";
-import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
 
-export function buildProductsBusinessCardFields(
-  _module: ModuleMetadata,
-  _record: RecordData,
-): BusinessCardField[] {
-  return [];
-}
+export { buildMetadataBusinessCardFields as buildProductsBusinessCardFields } from "@/components/records/detail/setup/custom-card";
 
 /**
  * Sections come from the service layout.

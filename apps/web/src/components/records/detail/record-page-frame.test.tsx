@@ -166,7 +166,7 @@ test("controlled selection remains with the parent while rail clicks report chan
   expect(screen.getByRole("link", { name: "History" }).hasAttribute("aria-current")).toBe(false);
 });
 
-test("rail actions appear only for the selected entry and invoke their callback", async () => {
+test("rail actions keep their targets and show without hover for the selected entry", async () => {
   const onAction = vi.fn();
   const { user } = setup({
     relatedEntries: entries.map((entry) => ({
@@ -174,14 +174,16 @@ test("rail actions appear only for the selected entry and invoke their callback"
       railAction: { id: "add", label: `Add ${entry.label}`, onAction },
     })),
   });
-  expect(screen.queryByRole("button", { name: "Add History" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Add Summary" })).toBeNull();
+  const history = screen.getByRole("button", { name: "Add History" });
+  const summary = screen.getByRole("button", { name: "Add Summary" });
+  expect(history.classList.contains("opacity-0")).toBe(true);
+  expect(summary.classList.contains("opacity-0")).toBe(true);
   await user.click(screen.getByRole("link", { name: "Summary" }));
   await user.click(screen.getByRole("button", { name: "Add Summary" }));
   expect(onAction).toHaveBeenCalledOnce();
   await user.click(screen.getByRole("link", { name: "History" }));
-  expect(screen.queryByRole("button", { name: "Add Summary" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Add History" })).toBeTruthy();
+  expect(summary.classList.contains("opacity-0")).toBe(true);
+  expect(history.classList.contains("opacity-0")).toBe(false);
 });
 
 test("scroll-to-top resets the scroller and related selection", async () => {

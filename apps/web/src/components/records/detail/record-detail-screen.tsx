@@ -12,6 +12,7 @@ import type {
   RecordId,
   RecordInput,
 } from "@crm/core/records";
+import { deletedWith } from "@crm/core/records/delete-cascade";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { LOCK_ACTIONS } from "@crm/core/records/locking";
 import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
@@ -22,7 +23,6 @@ import {
   type EditorSave,
   useRecordConflict,
 } from "@/components/records/conflict/use-record-conflict";
-import { DeleteNote } from "@/components/records/delete-note";
 import { AbmCard } from "@/components/records/detail/abm-card";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
@@ -59,7 +59,9 @@ import { useRecordSharing } from "@/components/records/sharing/api";
 import { RecordTags } from "@/components/records/tags/record-tags";
 import { TerritoryCard } from "@/components/records/territories/territory-card";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { toast } from "@/components/ui/toast";
@@ -503,15 +505,6 @@ export function RecordDetailScreen({
   }, [moduleApiName, shownRelatedLists]);
 
   const singularLabel = adaptedModule?.singularLabel ?? definition.singularLabel;
-  const isStandardDeleteTitle =
-    !rules.deleteTitle || rules.deleteTitle === `Delete ${definition.singularLabel}`;
-  const deleteTitle = isStandardDeleteTitle
-    ? t("records.detail.deleteTitle", { module: singularLabel })
-    : rules.deleteTitle;
-  const isStandardDeleteMessage =
-    !rules.deleteMessage ||
-    rules.deleteMessage === `Are you sure you want to delete this ${definition.singularLabel}?`;
-
   const loading =
     moduleQuery.isLoading || recordQuery.isLoading || usersQuery.isLoading || canvas.loading;
 
@@ -790,11 +783,9 @@ export function RecordDetailScreen({
         readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
       />
     ) : null;
-  // Without the customization the empty card keeps its place, as on the reference page.
-  const businessCard =
-    module.businessCard && !businessFields.length ? null : (
-      <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-    );
+  const businessCard = (
+    <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+  );
   const ruleScores = (
     <>
       <TerritoryCard module={moduleApiName} record={record} />
@@ -1133,13 +1124,16 @@ export function RecordDetailScreen({
           onOpenChange={(open) => {
             if (!open && !deleteRecords.isPending) setDeleteOpen(false);
           }}
-          title={deleteTitle}
-          message={
-            isStandardDeleteMessage
-              ? t("records.detail.deleteMessage", { name: title })
-              : rules.deleteMessage
+          appearance="record-delete"
+          cancelVariant="recordSelector"
+          title={t("records.detail.deleteMessage", { name: title })}
+          details={
+            deletedWith(moduleApiName).includes("Activities") ? (
+              <p className="mb-(--size-confirm-dialog-title-gap) rounded-md bg-amber-100 px-3 py-2 text-md text-text">
+                {t("records.detail.deleteActivityNote")}
+              </p>
+            ) : null
           }
-          details={<DeleteNote module={moduleApiName} ids={[recordId]} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
@@ -1223,7 +1217,7 @@ export function RecordDetailScreen({
               <RecordPortrait
                 module={moduleApiName}
                 recordId={recordId}
-                value={displayRecord.fields.Record_Image}
+                value={shownRecord.fields.Record_Image}
                 fallback={icon}
               />
             )}
@@ -1358,6 +1352,18 @@ export function RecordDetailScreen({
         }
         relatedListLabel={t("records.detail.relatedList")}
         relatedEntries={relatedEntries}
+        relatedRailHeaderAction={
+          hasRelatedLists ? (
+            <Button
+              variant="icon"
+              size="compact"
+              aria-label={t("records.detail.organizeTitle")}
+              onPress={() => setOrganizeOpen(true)}
+            >
+              <Icons.sort aria-hidden className="size-4" />
+            </Button>
+          ) : undefined
+        }
         relatedRailFooter={relatedRailFooter}
         tabRowEnd={
           lastUpdateInTabRow && lastUpdate ? (

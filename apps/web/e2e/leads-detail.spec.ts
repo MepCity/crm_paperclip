@@ -478,6 +478,33 @@ test.describe("Lead record detail page", () => {
     await expect(addRelated).toBeFocused();
   });
 
+  test("shows rail actions on hover and keeps the selected action visible", async ({ page }) => {
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
+    await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
+    await page.locator("table tbody tr").first().getByRole("link").first().click();
+
+    const rail = page.getByRole("navigation", { name: "Related List" });
+    const organize = rail.getByRole("button", { name: "Organize Related Lists" });
+    const campaigns = rail.getByRole("link", { name: "Campaigns", exact: true });
+    const add = rail.getByRole("button", { name: "Add Campaigns" });
+    const header = page.locator("[data-record-header]");
+    await header.hover();
+    await expect(organize.locator("xpath=..")).toHaveCSS("opacity", "0");
+    await expect(add).toHaveCSS("opacity", "0");
+    await campaigns.hover();
+    await expect(organize.locator("xpath=..")).toHaveCSS("opacity", "1");
+    await expect(add).toHaveCSS("opacity", "1");
+    await organize.click();
+    await expect(page.getByRole("dialog", { name: "Organize Related Lists" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await campaigns.click();
+    await header.hover();
+    await header.getByRole("link", { name: "Back" }).focus();
+    await expect(campaigns).toHaveAttribute("aria-current", "page");
+    await expect(add).toHaveCSS("opacity", "1");
+  });
+
   test("deletes a lead from More Options and returns to the list", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
@@ -495,14 +522,19 @@ test.describe("Lead record detail page", () => {
     await firstRow.getByRole("link").first().click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
     const header = page.locator("[data-record-header]");
+    const title = await header.getByRole("heading", { level: 1 }).locator(".text-2xl").innerText();
     const more = header.getByRole("button", { name: "More Options" });
     await more.click();
     const menu = page.getByRole("menu", { name: "More Options" });
     await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
     await menu.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = page.getByRole("alertdialog");
-    await expect(dialog.getByRole("heading", { name: "Delete Lead" })).toBeVisible();
-    await expect(dialog.getByText(/^Note: related records will also be deleted/)).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", { name: `Are you sure you want to delete “${title}”?` }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText("Note: Related activities and drafts will also be deleted"),
+    ).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("[data-record-frame]")).toBeVisible();

@@ -122,6 +122,7 @@
     "lastUpdate": "Last update {time}",
     "deleteTitle": "Delete {module}",
     "deleteMessage": "Are you sure you want to delete “{name}”?",
+    "deleteActivityNote": "Note: Related activities and drafts will also be deleted",
     "deleteNote": "Note: related records will also be deleted: {modules}.",
     "deleteCounts": "To be deleted now: {records}.",
     "deleteCountsNone": "There are no related records now.",
@@ -371,6 +372,8 @@
     "showAsTabs": "Show custom views as Tabs"
   },
   "calls": {
+    "createSchedule": "Schedule a Call",
+    "createLog": "Log a Call",
     "schedule": "Schedule a call",
     "log": "Log a call",
     "scheduleAction": "Schedule",

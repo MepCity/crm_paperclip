@@ -298,6 +298,17 @@ describe("contrast", () => {
       }
     }
   });
+  test("standard form errors and product initials meet text contrast in both themes", () => {
+    for (const side of [0, 1] as const) {
+      expect(
+        contrast(colour("--color-form-error", side), colour("--color-surface", side)),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrast(colour("--color-text-strong", side), colour("--color-record-initial", side)),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   test.each(choicesOf("errorColor").slice(1))(
     "%s errors are readable by day and by night",
     (color) => {

@@ -22,6 +22,7 @@ export interface BusinessCardProps {
 
 export function BusinessCard({ fields, ownerNames, format }: BusinessCardProps) {
   const t = useUiTranslations();
+  if (!fields.length) return null;
   return (
     <section
       className="detail-card detail-business-card"

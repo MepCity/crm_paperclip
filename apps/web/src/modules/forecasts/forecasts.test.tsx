@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { type ComponentProps, StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { ForecastForm } from "./forecast-form";
 import { ForecastScreen } from "./forecast-screen";
 import { ForecastsScreen } from "./forecasts-screen";
@@ -112,6 +113,18 @@ const list = (props: Partial<ComponentProps<typeof ForecastsScreen>> = {}) => (
     {...props}
   />
 );
+
+it("shows both Turkish descriptions on the forecast start page", () => {
+  render(<LanguageProvider language="tr">{list({ settings: null })}</LanguageProvider>);
+  expect(
+    screen.getByText("Satışları motive etmek için kuruluşunuzdaki kullanıcıları hedefleyin."),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Tahmin dönemi için ayrılan hedef üzerinden herhangi bir zamanda kullanıcının tüm başarılarını görüntüleyin.",
+    ),
+  ).toBeTruthy();
+});
 
 it("offers the configuration only to an administrator", async () => {
   const view = render(list({ settings: null, administrator: false, manages: false }));

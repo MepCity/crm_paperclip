@@ -11,7 +11,7 @@ test("products screen definition matches registered contract", () => {
     pageTitle: "Products",
     navigation: { id: "products", group: "flat" },
   });
-  expect(productsScreenDefinition.detail.hasPortrait).toBe(false);
+  expect(productsScreenDefinition.detail.portraitAppearance).toBe("initial");
   expect(productsScreenDefinition.detail.recordNavigation).toBe(true);
   expect(productsScreenDefinition.detail.relatedLists?.length).toBeGreaterThan(0);
   expect(productsScreenDefinition.detail.relatedListRail).toBeDefined();

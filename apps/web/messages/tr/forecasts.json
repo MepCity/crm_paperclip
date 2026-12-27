@@ -2,9 +2,9 @@
   "title": "Satışlarınızı tahmin edin",
   "cards": {
     "target": "Satış Hedefini Ayarla",
-    "targetText": "Kuruluşunuzdaki kullanıcılara hedef vererek onları daha çok satışa yönlendirin.",
+    "targetText": "Satışları motive etmek için kuruluşunuzdaki kullanıcıları hedefleyin.",
     "track": "Başarıyı İzleyin",
-    "trackText": "Bir kullanıcının dönem hedefine göre ne kadar kazandığını istediğiniz an görün.",
+    "trackText": "Tahmin dönemi için ayrılan hedef üzerinden herhangi bir zamanda kullanıcının tüm başarılarını görüntüleyin.",
     "analyze": "Tahmin Et ve Analiz Et",
     "analyzeText": "Sonuçları inceleyin ve gelecek dönemlere daha isabetli hedefler koyun."
   },

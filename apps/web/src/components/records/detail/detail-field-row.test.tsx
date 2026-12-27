@@ -223,6 +223,11 @@ test("phone Call keeps the M5 marker without a call provider and is active with 
   expect(view.container.querySelector('[data-later-module="M5"]')).toBeNull();
 });
 
+test("an empty summary card leaves no panel on the record", () => {
+  const { container } = render(<BusinessCard fields={[]} format={DEFAULT_FORMAT} />);
+  expect(container.querySelector(".detail-business-card")).toBeNull();
+});
+
 test.each([true, false])(
   "both populated phone fields show handsets with Calls create %s",
   async (create) => {

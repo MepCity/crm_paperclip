@@ -83,7 +83,7 @@ test("captures Turkish core modules and their corrected entry controls", async (
     if (tab === "Calls") {
       await page.getByRole("button", { name: "Arama Oluştur", exact: true }).click();
       await shot("Calls-create-menu");
-      await page.getByRole("menuitem", { name: "Çağrı zamanla", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Bir Arama Zamanla", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Çağrı zamanla" })).toBeVisible();
       await expect(
         page

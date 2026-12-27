@@ -42,7 +42,7 @@ export const productsScreenDefinition: ModuleScreenDefinition = {
   },
   detail: {
     header: productsRecordHeaderIdentity,
-    hasPortrait: false,
+    portraitAppearance: "initial",
     recordNavigation: true,
     businessCard: buildProductsBusinessCardFields,
     sections: buildProductsDetailSections,

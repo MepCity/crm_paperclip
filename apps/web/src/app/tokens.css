@@ -593,6 +593,7 @@
 
   /* Unsaved changes modal (record-detail.md › Visual layout) */
   --color-confirm-dialog-body: #434d5e;
+  --size-record-delete-dialog-width: 690px;
   --size-confirm-dialog-padding-block-start: 29.5px;
   --size-confirm-dialog-padding-inline: 26.5px;
   --size-confirm-dialog-padding-block-end: 26px;
@@ -869,6 +870,7 @@
   --color-record-rail-toggle-hidden-border: #e2e7ee;
   --size-record-header-height: 73px;
   --size-record-portrait: 48px;
+  --color-record-initial: #edf0f4;
   --size-record-back-region: 52px;
   --size-record-title-gap: 15px;
   --size-record-title-separator-gap: 6px;
@@ -1046,7 +1048,7 @@
   --color-ribbon-today: #fdeccf;
   --color-ribbon-today-text: #92400e;
   --color-approval-quiet: #66758a;
-  --color-form-error: #ff5d5a;
+  --color-form-error: #c93634;
   --color-chat-border: #e6e6e6;
   --color-chat-border-hover: #d9d9d9;
   --color-chat-search-border-hover: #d0d0d0;

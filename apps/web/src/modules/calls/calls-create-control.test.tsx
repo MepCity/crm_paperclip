@@ -37,8 +37,8 @@ test("opens the Turkish entry menu before a schedule dialog and cancels without 
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Arama Oluştur" }));
   expect(screen.queryByRole("dialog", { name: "Çağrı zamanla" })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Günlüğe bir arama kaydet" })).toBeTruthy();
-  await user.click(screen.getByRole("menuitem", { name: "Çağrı zamanla" }));
+  expect(screen.getByRole("menuitem", { name: "Günlüğe Arama Kaydet" })).toBeTruthy();
+  await user.click(screen.getByRole("menuitem", { name: "Bir Arama Zamanla" }));
   expect(await screen.findByRole("dialog", { name: "Çağrı zamanla" })).toBeTruthy();
   await waitFor(() =>
     expect(screen.getByLabelText("Konu")).toHaveProperty(

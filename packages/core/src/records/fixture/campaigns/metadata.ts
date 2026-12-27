@@ -5,7 +5,7 @@ export const campaignsMetadataSource = {
   apiName: "Campaigns",
   singularLabel: "Campaign",
   pluralLabel: "Campaigns",
-  businessCardFields: [],
+  businessCardFields: ["Owner", "Type", "Status", "Actual_Cost"],
   fields: [
     {
       apiName: "Owner",

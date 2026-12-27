@@ -501,6 +501,7 @@ function TypedFieldInput({
           options={opts}
           value={selected}
           disabled={common.isDisabled}
+          required={field.required}
           errorMessage={errorMessage}
           onChange={(next) => onChange(next.length === 0 ? null : next)}
         />

@@ -32,6 +32,7 @@ export interface MultiSelectProps {
   /** Draws the label above the control; otherwise it only names it. */
   showLabel?: boolean;
   disabled?: boolean;
+  required?: boolean;
   errorMessage?: string;
 }
 /** A locally searchable multiple choice list; it never loads options. */
@@ -46,6 +47,7 @@ export function MultiSelect({
   id,
   showLabel,
   disabled,
+  required,
   errorMessage,
 }: MultiSelectProps) {
   const errorId = useId();
@@ -127,6 +129,16 @@ export function MultiSelect({
         aria-label={selectedLabel && id ? `${label}: ${selectedLabel}` : label}
         aria-describedby={errorMessage ? errorId : undefined}
         isDisabled={disabled}
+        onKeyDown={(event) => {
+          if (required && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+        render={(domProps) => (
+          <button {...domProps} aria-invalid={errorMessage ? true : undefined} />
+        )}
+        data-required={required || undefined}
         data-empty={value.length === 0 || undefined}
         className="filter-multi-trigger"
       >

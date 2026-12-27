@@ -175,7 +175,9 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   const header = page.locator("[data-record-header]");
 
   // Header verification
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(
+    header.getByRole("heading", { level: 1 }).getByText(name, { exact: true }),
+  ).toBeVisible();
   await expect(header.getByRole("link", { name: "Edit" })).toBeVisible();
   await expect(header.getByRole("button", { name: "Previous Record" })).toBeVisible();
   await expect(header.getByRole("link", { name: "Next Record" })).toBeVisible();
@@ -239,6 +241,7 @@ test("Products detail: header, sections, inline edit, timeline, and related card
 });
 
 test("Products click-through: edit and delete flow", async ({ page, pageErrors }) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
 
@@ -259,8 +262,32 @@ test("Products click-through: edit and delete flow", async ({ page, pageErrors }
   await nameInput.fill("Product Updated Before Delete");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/${PRODUCTS_TAB}/[^/?]+$`));
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText(
-    "Product Updated Before Delete",
+  await expect(header.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Product Updated Before Delete - DEL-001",
+  );
+  const portrait = header.locator("[data-record-portrait]");
+  await expect(portrait).toHaveText("P");
+  await expect(portrait).toHaveCSS("width", "48px");
+  await expect(portrait).toHaveCSS("height", "48px");
+  await expect(header.getByText("DEL-001", { exact: true })).toHaveCSS("font-size", "14px");
+
+  const card = page.locator(".detail-business-card");
+  await expect(card.locator("[data-detail-field]")).toHaveCount(5);
+  for (const [index, field] of [
+    "Product_Category",
+    "Unit_Price",
+    "Vendor_Name",
+    "Qty_Ordered",
+    "Qty_in_Stock",
+  ].entries()) {
+    await expect(card.locator("[data-detail-field]").nth(index)).toHaveAttribute(
+      "data-detail-field",
+      field,
+    );
+  }
+
+  await expect(card.locator('[data-detail-field="Vendor_Name"] .detail-field-value')).toHaveText(
+    "—",
   );
 
   // 3. Delete flow
@@ -268,7 +295,16 @@ test("Products click-through: edit and delete flow", async ({ page, pageErrors }
   await page.getByRole("menuitem", { name: "Delete" }).click();
 
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("heading", { name: "Delete Product" })).toBeVisible();
+  const title = dialog.getByRole("heading", {
+    name: "Are you sure you want to delete “Product Updated Before Delete”?",
+  });
+  await expect(title).toBeVisible();
+  await expect(title).toHaveCSS("font-size", "16px");
+  await expect(title).toHaveCSS("font-weight", "510");
+  await expect(dialog.locator("xpath=..")).toHaveCSS("width", "690px");
+  await expect(dialog.locator("p")).toHaveText(
+    "Note: Related activities and drafts will also be deleted",
+  );
   await dialog.getByRole("button", { name: "Delete" }).click();
 
   // Navigates back to list

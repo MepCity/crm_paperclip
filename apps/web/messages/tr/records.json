@@ -122,6 +122,7 @@
     "lastUpdate": "Son Güncelleme : {time}",
     "deleteTitle": "{module} Sil",
     "deleteMessage": "“{name}” öğesini silmek istediğinizden emin misiniz?",
+    "deleteActivityNote": "Not: İlişkili Aktiviteler, Taslaklar da silinecek",
     "deleteNote": "Not: İlişkili kayıtlar da silinecek: {modules}.",
     "deleteCounts": "Şu anda silinecekler: {records}.",
     "deleteCountsNone": "Şu anda ilişkili kayıt yok.",
@@ -151,7 +152,7 @@
     "unsavedLeave": "Evet, Sayfadan Ayrıl",
     "requiredField": "Bu alan zorunludur.",
     "field": "Alan",
-    "fieldRequired": "{field} boş bırakılamaz.",
+    "fieldRequired": "{field} boş olamaz.",
     "fieldInvalid": "Lütfen geçerli bir {field} girin.",
     "invalidField": "{field} için geçersiz değer.",
     "multiselectNone": "-Yok-",
@@ -371,6 +372,8 @@
     "showAsTabs": "Özel görünümleri Sekme olarak göster"
   },
   "calls": {
+    "createSchedule": "Bir Arama Zamanla",
+    "createLog": "Günlüğe Arama Kaydet",
     "schedule": "Çağrı zamanla",
     "log": "Günlüğe bir arama kaydet",
     "scheduleAction": "Zamanla",
