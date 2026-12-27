@@ -753,6 +753,28 @@ describe("who can reach a mailbox", () => {
     expect(await counts(ctx.orgId)).toEqual({ ...empty, jobs: 0 });
   });
 
+  it("stores a record whose long text mentions an address", async () => {
+    const { ctx } = await createTestOrganization();
+    // Random, since a repetitive text would be compressed below the limit of an index entry.
+    const text = `ask info@example.test ${Array.from({ length: 300 }, randomUUID).join(" ")}`;
+    await admin.query(
+      "insert into record_store_heads (organization_id, revision, writer) values ($1, 1, $2)",
+      [ctx.orgId, randomUUID()],
+    );
+    await admin.query(
+      `insert into record_store_entries
+        (organization_id, kind, module, entry_key, data, created_revision, created_ordinal)
+       values ($1, 'record', 'Contacts', '1', $2, 1, 0)`,
+      [ctx.orgId, { id: "1", fields: { Email: " A@example.test ", Description: text } }],
+    );
+    const { rows } = await admin.query(
+      `select mail_record_address_candidates(data->'fields') as found
+       from record_store_entries where organization_id = $1 and kind = 'record'`,
+      [ctx.orgId],
+    );
+    expect(rows).toEqual([{ found: ["a@example.test"] }]);
+  });
+
   it("goes with the organization", async () => {
     const { ctx } = await fill();
     await admin.query("delete from organizations where id = $1", [ctx.orgId]);

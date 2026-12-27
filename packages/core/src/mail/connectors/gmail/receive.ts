@@ -257,6 +257,9 @@ function text(value: string) {
   return value.replaceAll("\0", "");
 }
 
+const MAX_HEADER_ID = 998;
+const MAX_ADDRESS = 320;
+
 export function mapReceivedContent(
   box: ConnectorMailbox,
   id: string,
@@ -285,6 +288,11 @@ export function mapReceivedContent(
   if (!mapped) throw new ConnectorError("permanent");
   mapped.message.subject = text(decodeEncodedWords(mapped.message.subject));
   mapped.message.summary = text(mapped.message.summary);
+  // The sender writes these headers. One too long for a header line identifies no message, and too
+  // long for its index it would stop every later message of the mailbox.
+  for (const name of ["messageIdHeader", "inReplyTo"] as const) {
+    if ((mapped.message[name]?.length ?? 0) > MAX_HEADER_ID) mapped.message[name] = null;
+  }
   const replyTo = parseAddressList(
     headers.find(({ name }) => name.toLowerCase() === "reply-to")?.value,
   )
@@ -301,7 +309,8 @@ export function mapReceivedContent(
   }
   for (const list of ["from", "to", "cc"] as const) {
     mapped.message[list] = mapped.message[list].filter(
-      (person) => mailParticipantSchema.safeParse(person).success,
+      (person) =>
+        person.address.length <= MAX_ADDRESS && mailParticipantSchema.safeParse(person).success,
     );
   }
   if (!mapped.message.from.length) throw new ConnectorError("permanent");

@@ -108,6 +108,27 @@ describe("Gmail receiving", () => {
     },
   );
 
+  it("drops identifiers and addresses no index could hold", () => {
+    const long = "x".repeat(4000);
+    const message: GmailMessage = {
+      id: "m",
+      threadId: "t",
+      labelIds: ["INBOX"],
+      payload: {
+        headers: [
+          { name: "From", value: "sender@example.test" },
+          { name: "To", value: `me@example.test, me@${"abc.".repeat(200)}test` },
+          { name: "Message-ID", value: `<${long}@example.test>` },
+          { name: "In-Reply-To", value: "<short@example.test>" },
+        ],
+      },
+    };
+    const mapped = mapReceivedContent(box, "m", message);
+    expect(mapped?.message.messageIdHeader).toBeNull();
+    expect(mapped?.message.inReplyTo).toBe("<short@example.test>");
+    expect(mapped?.message.to).toEqual([{ address: "me@example.test" }]);
+  });
+
   it.each(["TRASH", "SPAM", "DRAFT"])("ignores %s from the full response", async (label) => {
     const read = vi.fn().mockResolvedValue({ id: "m", labelIds: ["INBOX", label] });
     const signal = new AbortController().signal;
