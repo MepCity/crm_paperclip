@@ -7,6 +7,7 @@
   "usage": "Kullanım",
   "createRule": "Kural Oluştur",
   "createAssignment": "Atama Kuralı Oluştur",
+  "createOrEdit": "Oluştur veya Düzenle",
   "reorder": "Kuralları Yeniden Sırala",
   "reorderHint": "Bir modülün kuralları yukarıdan aşağıya çalışır. Önce bir modül seçin.",
   "saveOrder": "Sırayı kaydet",

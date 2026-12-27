@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -138,7 +137,7 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
           <>
             <HelpText>{t("access.profiles.help")}</HelpText>
             {/* Reference layout: a visible search box on the left, New Profile on the right. */}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="w-60">
                 <TextField
                   label={t("access.profiles.search")}
@@ -155,36 +154,32 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
                 label={t("access.profiles.newProfile")}
               />
             </div>
-            <Card>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("access.profiles.profileName")}</TableHead>
-                      <TableHead>{t("access.profiles.profileDescription")}</TableHead>
-                      <TableHead>{t("access.profiles.createdBy")}</TableHead>
-                      <TableHead>{t("access.profiles.modifiedBy")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody columnCount={4} emptyMessage={t("access.profiles.noMatch")}>
-                    {shown.map((profile) => (
-                      <TableRow key={profile.id}>
-                        <TableCell>
-                          <Link href={`/crm/${orgSlug}/settings/profiles/${profile.id}`}>
-                            {accessName(profile.name, t)}
-                          </Link>
-                        </TableCell>
-                        <TableCell>
-                          <ProfileDescription text={profileDescription(profile, t)} />
-                        </TableCell>
-                        <TableCell>{profile.createdByName ?? ""}</TableCell>
-                        <TableCell>{profile.modifiedByName ?? ""}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("access.profiles.profileName")}</TableHead>
+                  <TableHead>{t("access.profiles.profileDescription")}</TableHead>
+                  <TableHead>{t("access.profiles.createdBy")}</TableHead>
+                  <TableHead>{t("access.profiles.modifiedBy")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody columnCount={4} emptyMessage={t("access.profiles.noMatch")}>
+                {shown.map((profile) => (
+                  <TableRow key={profile.id}>
+                    <TableCell>
+                      <Link href={`/crm/${orgSlug}/settings/profiles/${profile.id}`}>
+                        {accessName(profile.name, t)}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <ProfileDescription text={profileDescription(profile, t)} />
+                    </TableCell>
+                    <TableCell>{profile.createdByName ?? ""}</TableCell>
+                    <TableCell>{profile.modifiedByName ?? ""}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </>
         );
       }}

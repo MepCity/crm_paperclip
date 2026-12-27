@@ -97,7 +97,7 @@ export function Screen<T>({
 }
 
 export function HelpText({ children }: { children: ReactNode }) {
-  return <p className="max-w-3xl text-sm text-text-muted">{children}</p>;
+  return <p className="text-(length:--text-settings-body) text-text-muted">{children}</p>;
 }
 
 export const LEVEL_KEYS = {

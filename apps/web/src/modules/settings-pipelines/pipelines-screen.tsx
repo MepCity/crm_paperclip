@@ -12,6 +12,13 @@ import { DeletePipelineDialog, PipelineDialog } from "./pipeline-dialogs";
 import type { PipelineActions, PipelineRow, PipelineSettings } from "./port";
 import { StagesDialog } from "./stages-dialog";
 
+const ILLUSTRATIONS = {
+  ease: "M8 14h48v36H8z M8 24h48 M24 24v26 M40 24v26 M13 31h6 M29 31h6 M45 31h6 M13 39h6 M29 39h6",
+  track: "M9 48V16 M9 48h46 M15 41l12-12 9 5 16-16 M45 18h7v7",
+  close: "M53 32a21 21 0 1 1-42 0 21 21 0 0 1 42 0z M23 32l6 6 12-12",
+};
+const EMPTY_CARDS = ["ease", "track", "close"] as const;
+
 type Open =
   | { dialog: "stages" }
   | { dialog: "pipeline"; pipeline?: PipelineRow }
@@ -61,24 +68,44 @@ export function PipelinesScreen({
 
   return (
     <div className="rounded-lg border border-border bg-surface p-6 shadow-xs">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-text">{text("title")}</h1>
-        <Button onPress={() => setOpen({ dialog: "pipeline" })}>{text("create")}</Button>
-      </div>
+      {pipelines.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold text-text">{text("title")}</h1>
+          <Button onPress={() => setOpen({ dialog: "pipeline" })}>{text("create")}</Button>
+        </div>
+      )}
       {error ? (
         <p role="alert" className="mb-4 text-sm text-danger">
           {error}
         </p>
       ) : null}
       {pipelines.length === 0 ? (
-        <ul className="grid gap-4 md:grid-cols-3">
-          {["ease", "track", "close"].map((card) => (
-            <li key={card} className="rounded-lg border border-border p-5">
-              <h2 className="mb-2 font-semibold text-text">{text(`cards.${card}Title`)}</h2>
-              <p className="text-sm text-text-muted">{text(`cards.${card}`)}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-6 text-center">
+          <h1 className="text-xl font-semibold text-text">{text("title")}</h1>
+          <ul className="grid gap-6 md:grid-cols-3">
+            {EMPTY_CARDS.map((card) => (
+              <li key={card} className="flex flex-col items-center gap-2">
+                <svg
+                  aria-hidden
+                  className="size-(--size-settings-pipeline-illustration) text-primary"
+                  viewBox="0 0 64 64"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d={ILLUSTRATIONS[card]} />
+                </svg>
+                <h2 className="font-bold text-text">{text(`cards.${card}Title`)}</h2>
+                <p className="text-(length:--text-settings-body) text-text-muted">
+                  {text(`cards.${card}`)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <Button onPress={() => setOpen({ dialog: "pipeline" })}>{text("create")}</Button>
+        </div>
       ) : (
         <div className="overflow-auto rounded-lg border border-border">
           <table className="w-full text-left text-sm">

@@ -24,6 +24,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
+import { TextField } from "@/components/ui/text-field";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -127,7 +129,12 @@ function useTriggerText() {
   return (trigger: RuleTrigger, labels: Readonly<Record<string, string>>): string => {
     const label = (field: string) =>
       display.getFieldLabel("", { apiName: field, label: labels[field] ?? field });
-    if (trigger.kind === "record") return t(`automation.when.${trigger.on}`);
+    if (trigger.kind === "record")
+      return t(
+        trigger.on === "create_or_edit"
+          ? "automation.createOrEdit"
+          : `automation.when.${trigger.on}`,
+      );
     if (trigger.kind === "note") return t("automation.when.note");
     if (trigger.kind === "field")
       return t("automation.when.changeOf", {
@@ -277,8 +284,15 @@ export function RuleList({
           return (
             <TableRow key={rule.id}>
               <TableCell>
-                <Link href={`${base}/${rule.id}`}>{name}</Link>
-                {rule.description && (
+                {workflow && rule.description ? (
+                  <TooltipTrigger>
+                    <Link href={`${base}/${rule.id}`}>{name}</Link>
+                    <Tooltip>{rule.description}</Tooltip>
+                  </TooltipTrigger>
+                ) : (
+                  <Link href={`${base}/${rule.id}`}>{name}</Link>
+                )}
+                {!workflow && rule.description && (
                   <span className="block text-text-muted">{rule.description}</span>
                 )}
               </TableCell>
@@ -374,14 +388,14 @@ export function RuleList({
   );
 
   const search = (
-    <input
+    <TextField
       type="search"
-      aria-label={t("automation.search")}
+      label={t("automation.search")}
       placeholder={t("automation.search")}
-      className={controlClass}
+      variant="filter-search"
       value={query}
-      onChange={(event) => {
-        setQuery(event.target.value);
+      onChange={(value) => {
+        setQuery(value);
         setOrder(null);
       }}
     />
@@ -435,13 +449,19 @@ export function RuleList({
   );
   const rulesPanel = (
     <div className="space-y-4">
-      <PageHead
-        title={t(workflow ? "automation.workflowTitle" : "automation.assignmentTitle")}
-        intro={t(workflow ? "automation.workflowIntro" : "automation.assignmentIntro")}
-      >
-        {workflow && search}
-        {buttons}
-      </PageHead>
+      {workflow ? (
+        <>
+          <PageHead title={t("automation.workflowTitle")} intro={t("automation.workflowIntro")} />
+          <div className="flex flex-wrap items-center gap-3">
+            {search}
+            <div className="ml-auto flex flex-wrap items-center gap-3">{buttons}</div>
+          </div>
+        </>
+      ) : (
+        <PageHead title={t("automation.assignmentTitle")} intro={t("automation.assignmentIntro")}>
+          {buttons}
+        </PageHead>
+      )}
       {table}
     </div>
   );

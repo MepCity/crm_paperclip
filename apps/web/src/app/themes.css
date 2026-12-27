@@ -125,6 +125,10 @@ html[data-mode]
   --color-accent-amber: light-dark(#f18e0a, #f5a93f);
   --color-accent-yellow: light-dark(#e7b910, #e7c640);
   --color-panel-border: light-dark(#dcdbee, #313849);
+  --color-settings-nav-border: light-dark(#dce3ef, #394153);
+  --color-settings-nav-text: light-dark(#313949, #e4e8f2);
+  --color-settings-nav-active: light-dark(#f0f4fc, #293449);
+  --color-settings-nav-pill: light-dark(#eef2f8, #242e40);
   --color-row-separator: light-dark(#edf0f4, #2a3140);
   --color-control-border: light-dark(#c5c4d3, #6f7a92);
   --color-button-border: light-dark(#d5d8e9, #566178);
@@ -542,6 +546,8 @@ html[data-contrast="high"] [data-paper] {
   --color-text-muted: light-dark(#2b3240, #dfe3ec);
   --color-text-empty: light-dark(#3d4557, #ccd3e0);
   --color-border: light-dark(#5a6275, #a3adc2);
+  --color-settings-nav-text: var(--color-text);
+  --color-settings-nav-border: var(--color-border);
 }
 
 /* Waiting signs keep turning: without them a page looks finished. */

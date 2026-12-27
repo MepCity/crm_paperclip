@@ -516,6 +516,8 @@
     "latest": "RECENT ACTIVITY",
     "filter": "Filter",
     "today": "Today",
+    "yesterday": "Yesterday",
+    "downloadSentence": "started a download for export of {target} ({entity})",
     "sentence": "{action} a {entity} named ",
     "exportInfo": "About the export"
   },

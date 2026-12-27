@@ -229,3 +229,77 @@ test("administrator manages profiles, roles, groups and sharing", async ({
   // The refused duplicate name and the missing replacement profile are expected 400s.
   ignoreFailedResponses(pageErrors, [400]);
 });
+
+test("settings frame matches the desktop geometry and keeps navigation available on phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
+  await signUpNewUser(page, { name: "Example account" });
+  const org = await createOrganization(page, "Settings workspace");
+  const base = `/crm/${org.slug}/settings`;
+  await page.goto(`${base}/profiles`);
+
+  const nav = page.getByRole("navigation", { name: "Settings navigation" });
+  const header = page.getByRole("banner");
+  const footer = page.getByRole("contentinfo");
+  const home = nav.getByRole("link", { name: "Setup Home" });
+  const search = nav.getByRole("searchbox", { name: "Search" });
+  const card = page.locator(".settings-card");
+  const title = card.getByRole("heading", { name: "Profiles" });
+  const active = nav.getByRole("link", { name: "Profiles", exact: true });
+  await expect(active).toBeInViewport();
+  await expect(active).toHaveCSS("background-color", "rgb(240, 244, 252)");
+  await expect(active).toHaveCSS("font-weight", "400");
+  await expect(nav).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(home).toHaveCSS("color", "rgb(84, 100, 242)");
+  await expect(header.getByRole("link", { name: "Back to Setup" })).toHaveCount(0);
+  const [panel, top, bottom, surface, heading, link, field, highlighted] = await Promise.all(
+    [nav, header, footer, card, title, home, search, active].map((part) => part.boundingBox()),
+  );
+  if (!panel || !top || !bottom || !surface || !heading || !link || !field || !highlighted) {
+    throw new Error("The settings frame must be visible.");
+  }
+  expect(panel).toEqual({ x: 0, y: 0, width: 240, height: bottom.y });
+  expect(top.x).toBe(240);
+  expect(surface).toEqual({
+    x: 256,
+    y: top.y + top.height + 18,
+    width: 1485 - 256 - 16,
+    height: bottom.y - 16 - (top.y + top.height + 18),
+  });
+  expect(heading.x - surface.x).toBe(31);
+  expect(link.height).toBe(48);
+  expect({ width: field.width, height: field.height }).toEqual({ width: 224, height: 32 });
+  expect({ x: highlighted.x, width: highlighted.width, height: highlighted.height }).toEqual({
+    x: 10,
+    width: 220,
+    height: 30,
+  });
+  await expect(card.getByRole("table").locator("thead")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+
+  await page.goto(`${base}/groups`);
+  const tabs = card.getByRole("navigation", { name: "Users and groups" });
+  await expect(tabs).toHaveCSS("height", "42px");
+  await expect(tabs.getByRole("link", { name: "Groups" })).toHaveCSS("border-bottom-width", "3px");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const general = nav.getByRole("button", { name: "General" });
+  await general.click();
+  await expect(general).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.locator("[data-settings-nav-group='general'] .settings-nav-rows")).toHaveCSS(
+    "transition-property",
+    "none",
+  );
+
+  await page.locator("html").evaluate((html) => html.setAttribute("data-mode", "night"));
+  await expect(card).toHaveCSS("background-color", "rgb(27, 32, 44)");
+  await expect(nav).toHaveCSS("color", "rgb(228, 232, 242)");
+
+  await page.setViewportSize({ width: 390, height: 812 });
+  await expect(home).toBeVisible();
+  await expect(search).toBeVisible();
+  await expect(header).toHaveCSS("margin-left", "0px");
+});

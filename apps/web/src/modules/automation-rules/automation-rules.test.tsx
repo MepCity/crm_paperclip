@@ -320,6 +320,36 @@ it("counts the actions and finds rules by name and state", async () => {
   expect(screen.getByText("No rules yet.")).toBeTruthy();
 });
 
+it("puts the workflow description in a keyboard tooltip and shows the list execution wording", async () => {
+  const user = userEvent.setup();
+  const description = "Checks the selected module";
+  render(
+    <LanguageProvider language="tr">
+      <RuleList
+        orgSlug="acme"
+        kind="workflow"
+        rules={[
+          rule("a", {
+            description,
+            trigger: { kind: "record", on: "create_or_edit", repeat: false },
+          }),
+        ]}
+        users={[]}
+      />
+    </LanguageProvider>,
+  );
+  const link = screen.getByRole("link", { name: "Rule a" });
+  expect(screen.queryByText(description)).toBeNull();
+  expect(screen.getByRole("cell", { name: "Oluştur veya Düzenle" })).toBeTruthy();
+  for (let index = 0; index < 10 && document.activeElement !== link; index++) {
+    await user.tab();
+  }
+  expect(document.activeElement).toBe(link);
+  expect((await screen.findByRole("tooltip")).textContent).toBe(description);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
 it("switches, clones, reorders and deletes from the list", async () => {
   const user = userEvent.setup();
   render(

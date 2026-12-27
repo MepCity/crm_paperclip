@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { hasSettingsFrame } from "@/app/crm/[orgSlug]/settings/frame-route";
 import { APP_NAME } from "@/app-info";
 import { KeyboardShortcuts } from "@/components/display/keyboard-shortcuts";
 import type { CreateInvitationAction } from "@/components/members/invite-member-dialog";
@@ -132,6 +133,7 @@ function Shell({
     pathname === `/crm/${orgSlug}/settings` || pathname.startsWith(`/crm/${orgSlug}/settings/`);
   const isSettingsHome =
     pathname === `/crm/${orgSlug}/settings` || pathname === `/crm/${orgSlug}/settings/`;
+  const framedSettings = hasSettingsFrame(orgSlug, pathname);
   // No title yet: the screen sets it; until then the interface-language "Loading" shows.
   const [title, setTitle] = useState<string | null>(null);
   const [titleSlot] = useState(createPageTitleSlot);
@@ -301,9 +303,11 @@ function Shell({
           </aside>
           <div className="flex min-w-0 flex-1 flex-col">
             {sandbox && <SandboxStrip {...sandbox} />}
-            <header className="relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset)">
+            <header
+              className={`relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset) ${framedSettings ? "md:ml-(--size-settings-nav-width)" : ""}`}
+            >
               <div className="flex min-w-0 items-center gap-2">
-                {isSettings ? (
+                {isSettings && !framedSettings ? (
                   <Link
                     variant="icon"
                     aria-label={isSettingsHome ? t("shell.backCrm") : t("shell.backSetup")}
@@ -313,6 +317,7 @@ function Shell({
                     <Icons.arrowLeft className="size-(--size-topbar-icon)" aria-hidden />
                   </Link>
                 ) : (
+                  !isSettings &&
                   railVisible !== true &&
                   !isFolded && (
                     <Button
@@ -329,7 +334,11 @@ function Shell({
                     </Button>
                   )
                 )}
-                <h1 className="truncate text-xl font-semibold text-text">
+                <h1
+                  className={
+                    framedSettings ? "sr-only" : "truncate text-xl font-semibold text-text"
+                  }
+                >
                   {title ?? t("shell.loading")}
                 </h1>
                 <div ref={titleSlot.set} className="flex min-w-0 items-center gap-1 empty:hidden" />

@@ -1,0 +1,337 @@
+.settings-frame {
+  background: var(--color-bg);
+}
+
+.settings-card {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--color-settings-nav-border);
+  border-radius: var(--radius-settings-card);
+  background: var(--color-surface);
+}
+
+.settings-page {
+  padding: var(--size-settings-page-inset);
+}
+
+.settings-page :is(h1, h2.text-xl):not(.sr-only) {
+  color: var(--color-text-strong);
+  font-size: var(--text-settings-title);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Older screens own their outer border and padding. The layout now owns both. */
+.settings-page
+> :is(div, section, article, form):is(.bg-surface, .bg-card, .bg-background, .bg-bg):not(
+  [role="alert"],
+  [role="dialog"]
+) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-page
+  > :is(div, section, article, form):is(.p-6, .p-8):not([role="alert"], [role="dialog"]) {
+  padding: 0;
+}
+
+.settings-page > :is(.min-h-screen, .min-h-full) {
+  min-height: 0;
+}
+
+/* Standalone page introductions can use the available width. */
+.settings-page .max-w-4xl:has(> h2.text-xl + p) {
+  max-width: none;
+}
+
+.settings-page :is(header, h1, h2):not(.sr-only) + :is(p, .text-sm, .text-md) {
+  max-width: none;
+  font-size: var(--text-settings-body);
+}
+
+.settings-page
+  :is([data-settings-tabs], [role="tablist"]:not(.rounded-full, [data-template-types])) {
+  min-height: var(--size-settings-tab-row);
+  align-items: stretch;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-settings-nav-border);
+}
+
+.settings-page
+  :is([data-settings-tabs], [role="tablist"]:not(.rounded-full, [data-template-types]))
+  > :is([role="tab"], a, button, span) {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: calc(var(--size-settings-tab-row) - 1px);
+  margin-block: 0;
+  padding-block: 0;
+  white-space: nowrap;
+  border-bottom: var(--size-settings-tab-marker) solid transparent;
+  font-size: var(--text-settings-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-page
+  :is([data-settings-tabs], [role="tablist"]:not(.rounded-full, [data-template-types]))
+  > :is([aria-current="page"], [aria-selected="true"]) {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-text-strong);
+}
+
+.settings-page > [data-settings-tabs]:first-child,
+.settings-page > :is(section, div) > :is([data-settings-tabs], [role="tablist"]):first-child,
+.settings-page > :is(section, div) > .flex-col:first-child > [role="tablist"]:first-child,
+.settings-page > :is(div, section) > .px-6:first-child > [data-settings-tabs]:first-child {
+  margin: calc(-1 * var(--size-settings-page-inset)) calc(-1 * var(--size-settings-page-inset)) 0;
+  padding-inline: var(--size-settings-page-inset);
+  overflow-x: auto;
+}
+
+/* A card around only a table would duplicate the table's frame. */
+.settings-page
+.bg-surface.border:has(> .p-6:only-child > div:only-child > table:only-child > thead) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-page
+  .bg-surface.border
+  > .p-6:only-child:has(> div:only-child > table:only-child > thead) {
+  padding: 0;
+}
+
+.settings-page :is(div, section):has(> table:only-child > thead) {
+  overflow-x: auto;
+  border: 1px solid var(--color-settings-nav-border);
+  border-radius: var(--radius-settings-card);
+}
+
+.settings-page table:has(> thead) {
+  font-size: var(--text-settings-body);
+}
+
+.settings-page table > thead {
+  border-bottom: var(--size-settings-table-divider) solid var(--color-settings-nav-border);
+  background: var(--color-surface);
+}
+
+.settings-page table > :is(thead, tbody) > tr {
+  border-bottom: 1px solid var(--color-settings-nav-border);
+}
+
+.settings-page table > tbody > tr:last-child {
+  border-bottom: 0;
+}
+
+.settings-page table > :is(thead, tbody) > tr > :is(th, td) {
+  height: var(--size-settings-table-row);
+  padding-block: 0;
+}
+
+.settings-page table > thead > tr > th {
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Tables without a scroll wrapper still need an outer frame. */
+.settings-page table:has(> thead):not(:is(div, section) > table:only-child) {
+  border: 1px solid var(--color-settings-nav-border);
+  border-radius: var(--radius-settings-card);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: clip;
+}
+
+.settings-page table:has(> thead):not(:is(div, section) > table:only-child) > thead th {
+  border-bottom: var(--size-settings-table-divider) solid var(--color-settings-nav-border);
+}
+
+.settings-page
+  table:has(> thead):not(:is(div, section) > table:only-child)
+  > tbody
+  > tr:not(:last-child)
+  > :is(td, th) {
+  border-bottom: 1px solid var(--color-settings-nav-border);
+}
+
+.settings-navigation {
+  display: flex;
+  flex-direction: column;
+  color: var(--color-settings-nav-text);
+  background: var(--color-surface);
+  border-color: var(--color-settings-nav-border);
+}
+
+.settings-nav-list {
+  min-height: 0;
+  overflow: hidden auto;
+  scroll-behavior: auto;
+  scrollbar-width: thin;
+}
+
+.settings-nav-rows {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.settings-nav-rows[aria-hidden="true"] {
+  grid-template-rows: 0fr;
+}
+
+.settings-nav-rows[data-animate] {
+  transition: grid-template-rows var(--duration-settings-nav) ease-out;
+}
+
+.settings-nav-rows > div {
+  min-height: 0;
+  overflow: clip;
+}
+
+.settings-nav-row {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-settings-nav-link);
+  width: var(--size-settings-nav-link-width);
+  max-width: 100%;
+  margin-inline-start: var(--size-settings-nav-link-inset);
+  padding-inline: var(--size-settings-nav-link-padding) var(--size-settings-nav-link-inset);
+  border-radius: var(--radius-md);
+  color: var(--color-settings-nav-text);
+  font-size: var(--text-settings-body);
+  font-weight: var(--font-weight-normal);
+  transition: none;
+}
+
+.settings-nav-row[aria-current="page"] {
+  background: var(--color-settings-nav-active);
+  color: var(--color-primary-hover);
+}
+
+.settings-nav-row[data-settings-pill] {
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--size-settings-nav-link-padding));
+  min-height: 0;
+  margin: 0 0 4px var(--size-settings-nav-link-padding);
+  padding: 2px var(--size-settings-nav-pill-padding);
+  background: var(--color-settings-nav-pill);
+}
+
+.settings-nav-row[data-focus-visible] {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+html[data-motion="minimum"] .settings-nav-rows[data-animate] {
+  transition-property: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-nav-rows[data-animate] {
+    transition: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .settings-frame {
+    display: flex;
+    height: 100%;
+    padding: var(--size-settings-frame-top) var(--size-settings-frame-gap)
+      var(--size-settings-frame-gap)
+      calc(var(--size-settings-nav-width) + var(--size-settings-frame-gap));
+  }
+
+  .settings-navigation {
+    position: fixed;
+    z-index: 20;
+    inset: 0 auto var(--size-utility-strip-height) 0;
+    width: var(--size-settings-nav-width);
+    border-right-width: 1px;
+  }
+
+  .settings-card {
+    flex: 1;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .settings-frame {
+    padding: 0 var(--size-settings-frame-gap) var(--size-settings-frame-gap);
+  }
+
+  .settings-navigation {
+    max-height: var(--size-settings-nav-mobile-max);
+    margin: 0 calc(-1 * var(--size-settings-frame-gap)) var(--size-settings-frame-gap);
+    border-bottom-width: 1px;
+  }
+
+  .settings-page {
+    --size-settings-page-inset: var(--size-settings-frame-gap);
+  }
+
+  .settings-page > .settings-module-frame {
+    flex-direction: column;
+  }
+
+  .settings-module-frame > aside {
+    width: 100%;
+    border-right-width: 0;
+    border-bottom: 1px solid var(--color-settings-nav-border);
+  }
+}
+
+.settings-role-tree {
+  font-size: var(--text-settings-body);
+}
+
+.settings-role-branch {
+  margin-inline-start: 10px;
+  padding-inline-start: var(--size-settings-role-connector);
+  border-inline-start: 1px dotted var(--color-settings-nav-border);
+}
+
+.settings-role-branch > li > .settings-role-row::before {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--size-settings-role-connector));
+  width: var(--size-settings-role-connector);
+  border-top: 1px dotted var(--color-settings-nav-border);
+  content: "";
+}
+
+@media (hover: hover) {
+  .settings-role-row:not(:hover, :focus-within) > .settings-role-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+[data-template-types] {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+[data-template-types] .settings-template-type {
+  flex: 1 0 auto;
+  width: auto;
+  padding-inline: 12px;
+  font-size: var(--text-settings-body);
+}
+
+.settings-nav-row.settings-nav-result {
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Page bodies that already sat under a tab strip share the card's horizontal inset. */
+.settings-page > :is(div, section) > :is(.p-6, .p-8, .px-6) {
+  padding-inline: 0;
+}

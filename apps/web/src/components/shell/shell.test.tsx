@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SettingsLayoutClient } from "@/app/crm/[orgSlug]/settings/layout-client";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { PermissionsProvider } from "@/lib/access/permissions";
@@ -305,30 +306,21 @@ test("Settings navigation links to Users and marks nothing else", () => {
   expect(groupedLink("Personal Settings").getAttribute("aria-current")).toBeNull();
 });
 
-test("Settings navigation marks only the current page with fill and bold", () => {
+test("Settings navigation moves the current marker to the group entry for the new page", () => {
   navigation.path = "/crm/example/settings/users";
   const view = render(<SettingsNavigation orgSlug="example" />);
 
-  const members = classes(groupedLink("Users"));
-  const company = classes(groupedLink("Company Settings"));
-  expect(members.has("bg-primary-subtle")).toBe(true);
-  expect(members.has("font-semibold")).toBe(true);
-  expect(members.has("text-text-muted")).toBe(false);
-  expect(company.has("bg-primary-subtle")).toBe(false);
-  expect(company.has("font-semibold")).toBe(false);
-  expect(company.has("text-text-muted")).toBe(true);
-  expect(company.has("data-hovered:bg-surface-hover")).toBe(true);
-  for (const link of [members, company]) {
-    expect(link.has("px-3")).toBe(true);
-    expect(link.has("py-2")).toBe(true);
-  }
+  const members = groupedLink("Users");
+  const company = groupedLink("Company Settings");
+  expect(members.getAttribute("aria-current")).toBe("page");
+  expect(company.getAttribute("aria-current")).toBeNull();
+  expect(classes(company).has("data-hovered:bg-surface-hover")).toBe(true);
+  for (const link of [members, company]) expect(classes(link).has("settings-nav-row")).toBe(true);
 
   navigation.path = "/crm/example/settings/holidays";
   view.rerender(<SettingsNavigation orgSlug="example" />);
-  const activeCompany = classes(groupedLink("Company Settings"));
-  expect(activeCompany.has("bg-primary-subtle")).toBe(true);
-  expect(activeCompany.has("font-semibold")).toBe(true);
-  expect(classes(groupedLink("Users")).has("bg-primary-subtle")).toBe(false);
+  expect(groupedLink("Company Settings").getAttribute("aria-current")).toBe("page");
+  expect(groupedLink("Users").getAttribute("aria-current")).toBeNull();
 });
 
 test("PageHeader supplies description and actions without repeating a title", () => {
@@ -364,13 +356,58 @@ test("Settings navigation shows the groups and entries of the settings home", ()
       entry.textContent?.replace("✨", ""),
       entry.getAttribute("href") ?? entry.getAttribute("title"),
     ]);
-  const menu = entries(side.container);
-  const groups = [...side.container.querySelectorAll("button")].map((one) => one.textContent);
+  const categories = [
+    ...side.container.querySelectorAll<HTMLElement>("[data-settings-nav-group]"),
+  ].filter((group) => group.dataset.settingsNavGroup !== "frequentlyUsed");
+  const menu = categories.flatMap(entries);
+  const groups = categories.map((group) => group.querySelector("button")?.textContent);
   side.unmount();
   const home = render(<SetupScreen orgSlug="example" />);
   expect(menu).toEqual(entries(home.container));
   expect(groups).toEqual([...home.container.querySelectorAll("h2")].map((one) => one.textContent));
   expect(menu.length).toBeGreaterThan(70);
+});
+
+test("the settings header keeps a screen-reader title and the home page keeps its back link", () => {
+  navigation.path = "/crm/example/settings/profiles";
+  const app = () => (
+    <AppShell orgSlug="example" organizations={organizations} user={user}>
+      <PageTitle title="Settings" />
+    </AppShell>
+  );
+  const view = render(app());
+  const header = within(screen.getByRole("banner"));
+  expect(classes(header.getByRole("heading", { name: "Settings", level: 1 })).has("sr-only")).toBe(
+    true,
+  );
+  expect(header.queryByRole("link", { name: "Back to Setup" })).toBeNull();
+
+  navigation.path = "/crm/example/settings";
+  view.rerender(app());
+  expect(classes(header.getByRole("heading", { name: "Settings", level: 1 })).has("sr-only")).toBe(
+    false,
+  );
+  expect(header.getByRole("link", { name: "Back to CRM" })).toBeTruthy();
+});
+
+test.each([
+  ["/profiles", true],
+  ["/modules/Leads/fields", true],
+  ["/macro", true],
+  ["", false],
+  ["/canvas/design", false],
+  ["/webforms/form/embed", false],
+  ["/webforms/help", true],
+])("settings route %s receives the expected frame", (suffix, framed) => {
+  navigation.path = `/crm/example/settings${suffix}`;
+  render(
+    <SettingsLayoutClient orgSlug="example">
+      <h2>Example settings content</h2>
+    </SettingsLayoutClient>,
+  );
+  const content = screen.getByRole("heading", { name: "Example settings content" });
+  expect(Boolean(content.closest(".settings-card"))).toBe(framed);
+  expect(Boolean(screen.queryByRole("navigation", { name: "Settings navigation" }))).toBe(framed);
 });
 
 test("Settings navigation searches, collapses groups and lists the pages opened most", async () => {
@@ -380,10 +417,19 @@ test("Settings navigation searches, collapses groups and lists the pages opened 
   render(<SettingsNavigation orgSlug="example" />);
 
   const frequent = (await screen.findByRole("button", { name: "Frequently Used" })).parentElement;
-  expect(frequent?.querySelector("a")?.textContent).toBe("Users");
-  expect(frequent?.querySelector("a")?.getAttribute("aria-current")).toBe("page");
+  expect([...(frequent?.querySelectorAll("a") ?? [])].map((link) => link.textContent)).toEqual([
+    "Modules",
+    "Users",
+    "Profiles",
+    "Email",
+    "Rules",
+  ]);
+  expect(frequent?.querySelector('[aria-current="page"]')?.textContent).toBe("Users");
 
-  await user.click(screen.getByRole("button", { name: "General" }));
+  const general = screen.getByRole("button", { name: "General" });
+  await user.click(general);
+  expect(general.getAttribute("aria-expanded")).toBe("false");
+  expect(general.parentElement?.querySelector("[inert]")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Company Settings" })).toBeNull();
 
   // A tab is found under its own name, with the entry it belongs to.

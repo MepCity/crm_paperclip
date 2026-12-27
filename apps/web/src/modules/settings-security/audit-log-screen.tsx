@@ -118,6 +118,39 @@ export function AuditLogScreen({
     entry.actorName
       ? actorName({ id: entry.actorId, name: entry.actorName }, t)
       : t("access.auditLog.formerUser");
+  const describe = (entry: AuditEntry) => {
+    const subject =
+      entry.open && entry.module && entry.targetId ? (
+        <Link
+          className="font-semibold"
+          href={moduleRecordPath(orgSlug, entry.module, entry.targetId)}
+        >
+          {entry.targetName ?? entry.targetId}
+        </Link>
+      ) : (
+        <strong className="font-semibold">{settingName(entry)}</strong>
+      );
+    if (entry.action !== "downloaded") {
+      return (
+        <>
+          {sentence(entry)}
+          {subject}
+        </>
+      );
+    }
+    const placeholder = "\uFFFC";
+    const [before, after] = t("access.auditLog.downloadSentence", {
+      target: placeholder,
+      entity: entityOf(entry),
+    }).split(placeholder);
+    return (
+      <>
+        {before}
+        {subject}
+        {after}
+      </>
+    );
+  };
   async function exportAll() {
     setExporting("busy");
     try {
@@ -153,6 +186,9 @@ export function AuditLogScreen({
     days.set(day, [...(days.get(day) ?? []), entry]);
   }
   const today = zonedDay(new Date(), format.timeZone);
+  const previousDay = new Date(`${today}T00:00:00.000Z`);
+  previousDay.setUTCDate(previousDay.getUTCDate() - 1);
+  const yesterday = previousDay.toISOString().slice(0, 10);
   const dayName = new Intl.DateTimeFormat(language, {
     timeZone: format.timeZone,
     weekday: "long",
@@ -160,12 +196,21 @@ export function AuditLogScreen({
     month: "short",
     year: "numeric",
   });
+  const heading = (day: string, occurredAt: string) => {
+    const parts = dayName.formatToParts(new Date(occurredAt));
+    const value = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((part) => part.type === type)?.value;
+    const date = `${value("weekday")}, ${value("month")} ${value("day")}, ${value("year")}`;
+    if (day === today) return `${t("access.auditLog.today")} - ${date}`;
+    if (day === yesterday) return `${t("access.auditLog.yesterday")} - ${date}`;
+    return date;
+  };
   return (
     <HistoryFrame
       title={t("access.auditLog.title")}
       help={
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0 flex-1">
             <p>{t("access.auditLog.help")}</p>
             {modules.length === 0 && <p>{t("access.auditLog.settingsOnly")}</p>}
           </div>
@@ -247,29 +292,23 @@ export function AuditLogScreen({
       {days.size ? (
         [...days].map(([day, entries]) => (
           <section key={day} aria-labelledby={`audit-${day}`} className="mb-6">
-            <h4 id={`audit-${day}`} className="mb-2 text-sm font-semibold">
-              {day === today && `${t("access.auditLog.today")} - `}
-              {dayName.format(new Date(entries[0]?.occurredAt ?? 0))}
+            <h4
+              id={`audit-${day}`}
+              className="mb-2 text-(length:--text-settings-audit) font-semibold"
+            >
+              {heading(day, entries[0]?.occurredAt ?? day)}
             </h4>
-            <ul>
+            <ul className="space-y-2">
               {entries.map((entry) => (
                 <li
                   key={entry.id}
-                  className="grid grid-cols-[6rem_12rem_1fr] gap-4 border-b border-border py-2 text-sm"
+                  className="flex items-baseline gap-4 text-(length:--text-settings-audit)"
                 >
-                  <time dateTime={entry.occurredAt} className="text-text-muted">
+                  <time dateTime={entry.occurredAt} className="shrink-0 text-xs text-text-muted">
                     {formatTime(entry.occurredAt, format)}
                   </time>
-                  <span className="font-semibold">{who(entry)}</span>
-                  <span className="min-w-0 break-words">
-                    {sentence(entry)}
-                    {entry.open && entry.module && entry.targetId ? (
-                      <Link href={moduleRecordPath(orgSlug, entry.module, entry.targetId)}>
-                        {entry.targetName ?? entry.targetId}
-                      </Link>
-                    ) : (
-                      settingName(entry)
-                    )}
+                  <span className="min-w-0 wrap-anywhere">
+                    {who(entry)} {describe(entry)}
                   </span>
                 </li>
               ))}

@@ -14,6 +14,7 @@ export function ModuleTabs({ orgSlug, current }: { orgSlug: string; current: str
   const t = useUiTranslations();
   return (
     <nav
+      data-settings-tabs
       aria-label={t("setup.items.modules-and-fields")}
       className="flex flex-wrap gap-8 border-b border-border text-md"
     >

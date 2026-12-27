@@ -12,6 +12,7 @@ export function PersonalTabs({ current }: { current: (typeof PAGES)[number] }) {
   const settings = /^\/crm\/[^/]+\/settings/.exec(usePathname() ?? "")?.[0] ?? "";
   return (
     <nav
+      data-settings-tabs
       aria-label={t("display.panel.personal")}
       className="flex gap-8 border-b border-border px-6"
     >

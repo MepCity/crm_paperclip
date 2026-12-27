@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -143,121 +144,103 @@ export function TemplatesScreen<Item extends TemplateRow>({
   );
 
   return (
-    <div
-      className="flex flex-col rounded-lg border border-border bg-surface shadow-xs"
+    <Tabs
+      selectedKey={kind.type}
+      keyboardActivation="manual"
+      className="rounded-lg border border-border bg-surface shadow-xs"
       data-templates={kind.type}
     >
-      {dialog ? (
-        <TemplateDialog
-          dialog={dialog}
-          port={port}
-          kind={kind}
-          folders={folders}
-          currentFolder={folders.some((f) => f.id === selectedFolder) ? selectedFolder : null}
-          onClose={close}
-          onChanged={load}
-          onFolderDeleted={(id) => selectedFolder === id && setSelectedFolder("all")}
-        />
-      ) : null}
-      {/* Templates Header */}
-      <div className="flex flex-col gap-4 border-b border-border p-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-6">
-          <h1 className="text-xl font-bold text-text">{t("modules.templates.templates")}</h1>
-          {/* Type Tabs Strip */}
-          <div
-            role="tablist"
-            aria-label={t("modules.templates.types")}
-            className="flex items-center gap-4 text-sm"
-          >
-            {TABS.map((type) => (
-              <a
-                key={type}
-                href={`?type=${type}`}
-                role="tab"
-                aria-selected={kind.type === type}
-                aria-current={kind.type === type ? "page" : undefined}
-                className={`pb-1 font-semibold transition-colors ${
-                  kind.type === type
-                    ? "border-b-2 border-primary text-text"
-                    : "text-text-muted hover:text-text"
-                }`}
-              >
-                {t(`modules.templates.${type}`)}
-              </a>
-            ))}
-          </div>
-        </div>
-
-        {/* Right Controls */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Module Selector */}
-          <div className="flex items-center">
-            <select
-              aria-label={t("modules.templates.allModules")}
-              value={selectedModule}
-              onChange={(e) => setSelectedModule(e.target.value)}
-              className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-text focus:border-primary focus:outline-hidden"
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="text-xl font-semibold text-text">{t("modules.templates.templates")}</h1>
+        <TabList appearance="record" aria-label={t("modules.templates.types")} data-template-types>
+          {TABS.map((type) => (
+            <Tab
+              key={type}
+              id={type}
+              appearance="record"
+              href={`?type=${type}`}
+              className="settings-template-type"
             >
-              {[ALL_MODULES, ...kind.modules].map((m) => (
-                <option key={m} value={m}>
-                  {m === ALL_MODULES
-                    ? t("modules.templates.allModules")
-                    : display.getModulePlural(m)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Search Template Input */}
-          <div className="relative flex items-center">
-            <Search
-              className="pointer-events-none absolute left-2.5 size-4 text-text-muted"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label={t("modules.templates.search")}
-              placeholder={t("modules.templates.search")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-48 rounded-md border border-border bg-surface py-1.5 pl-8 pr-3 text-sm text-text placeholder:text-text-placeholder focus:border-primary focus:outline-hidden md:w-56"
-            />
-          </div>
-
-          {/* Context Help Triangle / Icon */}
-          <button
-            type="button"
-            aria-label={t("modules.templates.help")}
-            aria-disabled="true"
-            data-later-module="M10"
-            title={laterReason}
-            aria-description={laterReason}
-            onClick={(e) => e.preventDefault()}
-            className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
-          >
-            <HelpCircle className="size-4" strokeWidth={1.5} />
-          </button>
+              {t(`modules.templates.${type}`)}
+            </Tab>
+          ))}
+        </TabList>
+      </div>
+      <div className="my-4 flex flex-wrap items-center gap-3">
+        {/* Search Template Input */}
+        <div className="relative flex items-center">
+          <Search
+            className="pointer-events-none absolute left-2.5 size-4 text-text-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label={t("modules.templates.search")}
+            placeholder={t("modules.templates.search")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-48 rounded-md border border-border bg-surface py-1.5 pl-8 pr-3 text-sm text-text placeholder:text-text-placeholder focus:border-primary focus:outline-hidden md:w-56"
+          />
         </div>
+
+        {/* Module Selector */}
+        <div className="flex items-center">
+          <select
+            aria-label={t("modules.templates.allModules")}
+            value={selectedModule}
+            onChange={(e) => setSelectedModule(e.target.value)}
+            className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-text focus:border-primary focus:outline-hidden"
+          >
+            {[ALL_MODULES, ...kind.modules].map((m) => (
+              <option key={m} value={m}>
+                {m === ALL_MODULES ? t("modules.templates.allModules") : display.getModulePlural(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Context Help Triangle / Icon */}
+        <button
+          type="button"
+          aria-label={t("modules.templates.help")}
+          aria-disabled="true"
+          data-later-module="M10"
+          title={laterReason}
+          aria-description={laterReason}
+          onClick={(e) => e.preventDefault()}
+          className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
+        >
+          <HelpCircle className="size-4" strokeWidth={1.5} />
+        </button>
+        <Button className="ml-auto" onPress={() => setDialog({ kind: "create" })}>
+          {t("modules.templates.new")}
+        </Button>
       </div>
 
       {/* Main Content: Folder Pane + Templates Table */}
-      <div className="flex min-h-[500px] flex-col md:flex-row">
+      <TabPanel
+        id={kind.type}
+        appearance="record"
+        className="flex min-h-[500px] flex-col md:flex-row"
+      >
+        {dialog ? (
+          <TemplateDialog
+            dialog={dialog}
+            port={port}
+            kind={kind}
+            folders={folders}
+            currentFolder={folders.some((f) => f.id === selectedFolder) ? selectedFolder : null}
+            onClose={close}
+            onChanged={load}
+            onFolderDeleted={(id) => selectedFolder === id && setSelectedFolder("all")}
+          />
+        ) : null}
         {/* Template Folders Left Pane */}
         <aside
           aria-label={t("modules.templates.folders")}
           className="flex w-full shrink-0 flex-col justify-between border-b border-border p-4 md:w-60 md:border-b-0 md:border-r lg:w-64"
         >
           <div className="flex flex-col gap-3">
-            {/* New Template Button */}
-            <button
-              type="button"
-              aria-label={t("modules.templates.new")}
-              onClick={() => setDialog({ kind: "create" })}
-              className="inline-flex w-full items-center justify-center rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-text transition-colors hover:bg-primary-hover"
-            >
-              {t("modules.templates.new")}
-            </button>
-
             {/* Folder Links */}
             <ul className="flex flex-col gap-1">
               {kind.folders.map(({ id, label }) => (
@@ -484,8 +467,8 @@ export function TemplatesScreen<Item extends TemplateRow>({
             </TableBody>
           </Table>
         </div>
-      </div>
-    </div>
+      </TabPanel>
+    </Tabs>
   );
 }
 

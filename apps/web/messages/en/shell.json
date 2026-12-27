@@ -50,6 +50,7 @@
   "setupHome": "Setup Home",
   "settingsSearch": "Search",
   "frequentlyUsed": "Frequently Used",
+  "settingsShortcut": "{name}, frequently used",
   "settingsNoMatch": "No settings match your search.",
   "users": "Users",
   "calendar-booking": "Calendar Booking",

@@ -65,7 +65,7 @@ export function ModuleFrame({
 
   return (
     <div
-      className="flex rounded-lg border border-border bg-surface shadow-xs"
+      className="settings-module-frame flex rounded-lg border border-border bg-surface shadow-xs"
       {...{ [`data-settings-${page}`]: true }}
     >
       <aside className="w-56 shrink-0 border-r border-border p-3">

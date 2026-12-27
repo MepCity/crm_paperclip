@@ -140,44 +140,140 @@ export function RoleFormDialog({
   );
 }
 
+function RoleDeleteDialog({
+  orgSlug,
+  roles,
+  role,
+  onDone,
+}: {
+  orgSlug: string;
+  roles: readonly RoleNode[];
+  role: RoleNode;
+  onDone: () => void;
+}) {
+  const t = useUiTranslations();
+  const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
+  const [transfer, setTransfer] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  if (role.parentRoleId === null) return null;
+  const descendants = descendantIds(roles, role.id);
+  const targets = roles.filter(
+    (candidate) => candidate.id !== role.id && !descendants.has(candidate.id),
+  );
+
+  return (
+    <DialogTrigger>
+      <Button variant="danger">{t("common.actions.delete")}</Button>
+      <Dialog title={t("access.roles.deleteRoleTitle")}>
+        {({ close }) => (
+          <div className="flex flex-col gap-4">
+            {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
+            <p className="text-sm text-text">{t("access.roles.deleteMessage")}</p>
+            <Select
+              label={t("access.roles.transferTo")}
+              items={targets}
+              selectedKey={transfer || null}
+              onSelectionChange={(key) => setTransfer(String(key))}
+              isRequired
+            >
+              {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onPress={close}>
+                {t("common.actions.cancel")}
+              </Button>
+              <Button
+                variant="danger"
+                onPress={async () => {
+                  try {
+                    await api.deleteRole(role.id, transfer);
+                    close();
+                    onDone();
+                  } catch (e) {
+                    setDeleteError(errorText(e, t));
+                  }
+                }}
+              >
+                {t("access.roles.deleteRole")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+    </DialogTrigger>
+  );
+}
+
+function RoleTreeToggle({
+  name,
+  open,
+  toggle,
+}: {
+  name: string;
+  open: boolean;
+  toggle: () => void;
+}) {
+  const t = useUiTranslations();
+  return (
+    <button
+      type="button"
+      className="flex size-5 shrink-0 cursor-pointer items-center justify-center border border-border bg-surface text-xs leading-none text-text"
+      aria-label={t(open ? "access.roles.collapse" : "access.roles.expand", { name })}
+      aria-expanded={open}
+      onClick={toggle}
+    >
+      {open ? "−" : "+"}
+    </button>
+  );
+}
+
 function TreeNode({
   orgSlug,
   roles,
   node,
   expanded,
   toggle,
+  reload,
 }: {
   orgSlug: string;
   roles: readonly RoleNode[];
   node: RoleNode;
   expanded: ReadonlySet<string>;
   toggle: (id: string) => void;
+  reload: () => void;
 }) {
   const t = useUiTranslations();
   const children = roles.filter((r) => r.parentRoleId === node.id);
   const open = expanded.has(node.id);
+  const name = accessName(node.name, t);
   return (
     <li>
-      <div className="relative flex items-center gap-2 py-1.5">
+      <div className="settings-role-row group relative flex flex-wrap items-center gap-2 py-1">
         {children.length > 0 ? (
-          <button
-            type="button"
-            className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-xs leading-none text-text-muted"
-            aria-label={
-              open
-                ? t("access.roles.collapse", { name: accessName(node.name, t) })
-                : t("access.roles.expand", { name: accessName(node.name, t) })
-            }
-            aria-expanded={open}
-            onClick={() => toggle(node.id)}
-          >
-            {open ? "–" : "+"}
-          </button>
-        ) : null}
-        <Link href={`/crm/${orgSlug}/settings/roles/${node.id}`}>{accessName(node.name, t)}</Link>
+          <RoleTreeToggle name={name} open={open} toggle={() => toggle(node.id)} />
+        ) : (
+          <span aria-hidden className="w-5 shrink-0" />
+        )}
+        <Link
+          variant="body"
+          className="data-hovered:underline"
+          href={`/crm/${orgSlug}/settings/roles/${node.id}`}
+        >
+          {name}
+        </Link>
+        <div className="settings-role-actions flex flex-wrap gap-2">
+          <RoleFormDialog
+            orgSlug={orgSlug}
+            roles={roles}
+            role={node}
+            label={t("common.actions.edit")}
+            onDone={reload}
+          />
+          <RoleDeleteDialog orgSlug={orgSlug} roles={roles} role={node} onDone={reload} />
+        </div>
       </div>
       {open && children.length > 0 ? (
-        <ul className="ml-2.5 border-l border-dashed border-border pl-6">
+        <ul className="settings-role-branch">
           {children.map((child) => (
             <TreeNode
               key={child.id}
@@ -186,6 +282,7 @@ function TreeNode({
               node={child}
               expanded={expanded}
               toggle={toggle}
+              reload={reload}
             />
           ))}
         </ul>
@@ -198,71 +295,79 @@ export function RolesScreen({ orgSlug, orgName }: { orgSlug: string; orgName: st
   const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const router = useRouter();
-  const [state] = useLoad(api.listRoles);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [initial, setInitial] = useState(false);
-  if (state.status === "ready" && !initial) {
-    setInitial(true);
-    setExpanded(new Set(state.data.map((r) => r.id)));
-  }
-  const toggle = (id: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const [state, reload] = useLoad(api.listRoles);
+  const [expansion, setExpansion] = useState<ReadonlySet<string> | null>(null);
+  const [orgOpen, setOrgOpen] = useState(true);
 
   return (
-    <Screen
-      state={state}
-      title={t("access.roles.title")}
-      actions={
-        state.status === "ready" ? (
-          <RoleFormDialog
-            orgSlug={orgSlug}
-            roles={state.data}
-            label={t("access.roles.newRole")}
-            onDone={(saved) => router.push(`/crm/${orgSlug}/settings/roles/${saved.id}`)}
-          />
-        ) : null
-      }
-    >
-      {(roles) => (
-        <>
-          <HelpText>{t("access.roles.help")}</HelpText>
-          <div className="flex gap-3 text-sm">
-            <Button
-              variant="ghost"
-              size="sm"
-              onPress={() => setExpanded(new Set(roles.map((r) => r.id)))}
-            >
-              {t("access.roles.expandAll")}
-            </Button>
-            <Button variant="ghost" size="sm" onPress={() => setExpanded(new Set())}>
-              {t("access.roles.collapseAll")}
-            </Button>
-          </div>
-          <Card>
-            <CardContent>
-              <p className="py-1 text-sm font-semibold text-text">{orgName}</p>
-              <ul className="ml-4" data-testid="role-tree">
-                {roles
-                  .filter((r) => r.parentRoleId === null)
-                  .map((root) => (
-                    <TreeNode
-                      key={root.id}
-                      orgSlug={orgSlug}
-                      roles={roles}
-                      node={root}
-                      expanded={expanded}
-                      toggle={toggle}
-                    />
-                  ))}
-              </ul>
-            </CardContent>
-          </Card>
-        </>
-      )}
+    <Screen state={state} title={t("access.roles.title")}>
+      {(roles) => {
+        const expanded = expansion ?? new Set(roles.map((role) => role.id));
+        const toggle = (id: string) => {
+          const next = new Set(expanded);
+          if (!next.delete(id)) next.add(id);
+          setExpansion(next);
+        };
+        return (
+          <>
+            <HelpText>{t("access.roles.help")}</HelpText>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <RoleFormDialog
+                orgSlug={orgSlug}
+                roles={roles}
+                label={t("access.roles.newRole")}
+                onDone={(saved) => router.push(`/crm/${orgSlug}/settings/roles/${saved.id}`)}
+              />
+              <button
+                type="button"
+                className="cursor-pointer text-primary hover:underline"
+                onClick={() => {
+                  setOrgOpen(true);
+                  setExpansion(null);
+                }}
+              >
+                {t("access.roles.expandAll")}
+              </button>
+              <span aria-hidden className="text-text-muted">
+                |
+              </span>
+              <button
+                type="button"
+                className="cursor-pointer text-primary hover:underline"
+                onClick={() => {
+                  setOrgOpen(false);
+                  setExpansion(new Set());
+                }}
+              >
+                {t("access.roles.collapseAll")}
+              </button>
+            </div>
+            <div className="settings-role-tree">
+              <div className="flex items-center gap-2 text-text">
+                <RoleTreeToggle name={orgName} open={orgOpen} toggle={() => setOrgOpen(!orgOpen)} />
+                <span>{orgName}</span>
+              </div>
+              {orgOpen && (
+                <ul className="settings-role-branch" data-testid="role-tree">
+                  {roles
+                    .filter((role) => role.parentRoleId === null)
+                    .map((root) => (
+                      <TreeNode
+                        key={root.id}
+                        orgSlug={orgSlug}
+                        roles={roles}
+                        node={root}
+                        expanded={expanded}
+                        toggle={toggle}
+                        reload={reload}
+                      />
+                    ))}
+                </ul>
+              )}
+            </div>
+          </>
+        );
+      }}
     </Screen>
   );
 }
@@ -279,8 +384,6 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
     [api],
   );
   const [state, reload] = useLoad(load);
-  const [transfer, setTransfer] = useState("");
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
     <Screen state={state} title={t("access.roles.detailTitle")}>
@@ -296,9 +399,6 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
         }
         const parent = roles.find((r) => r.id === role.parentRoleId);
         const users: MemberAccessRow[] = members.filter((m) => m.roleId === role.id);
-        const targets = roles.filter(
-          (r) => r.id !== role.id && !descendantIds(roles, role.id).has(r.id),
-        );
         return (
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
@@ -311,48 +411,12 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
                   label={t("common.actions.edit")}
                   onDone={reload}
                 />
-                {role.parentRoleId === null ? null : (
-                  <DialogTrigger>
-                    <Button variant="danger">{t("common.actions.delete")}</Button>
-                    <Dialog title={t("access.roles.deleteRoleTitle")}>
-                      {({ close }) => (
-                        <div className="flex flex-col gap-4">
-                          {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-                          <p className="text-sm text-text">{t("access.roles.deleteMessage")}</p>
-                          <Select
-                            label={t("access.roles.transferTo")}
-                            items={targets}
-                            selectedKey={transfer || null}
-                            onSelectionChange={(key) => setTransfer(String(key))}
-                            isRequired
-                          >
-                            {(item) => (
-                              <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>
-                            )}
-                          </Select>
-                          <div className="flex justify-end gap-2">
-                            <Button variant="secondary" onPress={close}>
-                              {t("common.actions.cancel")}
-                            </Button>
-                            <Button
-                              variant="danger"
-                              onPress={async () => {
-                                try {
-                                  await api.deleteRole(role.id, transfer);
-                                  router.push(`/crm/${orgSlug}/settings/roles`);
-                                } catch (e) {
-                                  setDeleteError(errorText(e, t));
-                                }
-                              }}
-                            >
-                              {t("access.roles.deleteRole")}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </Dialog>
-                  </DialogTrigger>
-                )}
+                <RoleDeleteDialog
+                  orgSlug={orgSlug}
+                  roles={roles}
+                  role={role}
+                  onDone={() => router.push(`/crm/${orgSlug}/settings/roles`)}
+                />
                 <Link variant="secondary" href={`/crm/${orgSlug}/settings/roles`}>
                   {t("access.roles.backToList")}
                 </Link>
