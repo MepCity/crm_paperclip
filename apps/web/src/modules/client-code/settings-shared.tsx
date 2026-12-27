@@ -41,14 +41,25 @@ export function CodeOff({ enabled }: { enabled: boolean }) {
 }
 
 /** Turns every script and widget of the organization off at once: the way out when one does harm. */
-export function MasterSwitch({ orgSlug, enabled }: { orgSlug: string; enabled: boolean }) {
+export function MasterSwitch({
+  orgSlug,
+  enabled,
+  compact,
+}: {
+  orgSlug: string;
+  enabled: boolean;
+  compact?: boolean;
+}) {
   const t = useUiTranslations();
   const router = useRouter();
   const [on, setOn] = useState(enabled);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<null> | null>(null);
   return (
-    <div data-settings-run-switch className="space-y-3 border-t border-border pt-4">
+    <div
+      data-settings-run-switch
+      className={compact ? "space-y-1" : "space-y-3 border-t border-border pt-4"}
+    >
       <Switch
         label={t("clientCode.master")}
         description={t("clientCode.masterHint")}

@@ -143,7 +143,10 @@ html[data-mode]
   --color-settings-nav-border: light-dark(#dce3ef, #394153);
   --color-settings-nav-text: light-dark(#313949, #e4e8f2);
   --color-settings-nav-active: light-dark(#f0f4fc, #293449);
+  --color-settings-api-used: light-dark(#8f86da, #a49ce6);
   --color-settings-nav-pill: light-dark(#eef2f8, #242e40);
+  --color-settings-api-band: light-dark(#edf4ff, #24344d);
+  --color-settings-api-meter: light-dark(#e6e9ef, #394457);
   --color-row-separator: light-dark(#edf0f4, #2a3140);
   --color-control-border: light-dark(#c5c4d3, #6f7a92);
   --color-button-border: light-dark(#d5d8e9, #566178);

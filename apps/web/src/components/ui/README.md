@@ -217,6 +217,9 @@ what the "no colour constants" rule forbids.
 | `--color-settings-nav-text` | `#313949` | Settings layout and navigation › settings nav text | existing value |
 | `--color-settings-nav-active` | `#f0f4fc` | Settings layout and navigation › settings nav active | existing value |
 | `--color-settings-nav-pill` | `#eef2f8` | Settings layout and navigation › settings nav pill | existing value |
+| `--color-settings-api-band` | `#edf4ff` | Settings api band | measured |
+| `--color-settings-api-meter` | `#e6e9ef` | Settings api meter | measured |
+| `--color-settings-api-used` | `#8f86da` | Settings api used | measured |
 | `--color-row-separator` | `#edf0f4` | list-views.md › Surface and line colors › "horizontal row separators 1 px `#EDF0F4`"; Table header and rows › "1 px `#EDF0F4` separator" | from spec |
 | `--color-control-border` | `#c5c4d3` | list-views.md › Surface and line colors › "filter search outline and unchecked checkbox border `#C5C4D3`"; Selected / disabled › "2 px `#C5C4D3` border" | from spec |
 | `--color-button-border` | `#d5d8e9` | list-views.md › Create and action buttons › "1 px `#D5D8E9` border" | from spec |
@@ -324,6 +327,17 @@ what the "no colour constants" rule forbids.
 | `--size-settings-filter-caret-width` | `8px` | Settings filter caret width | measured |
 | `--size-settings-filter-caret-height` | `5px` | Settings filter caret height | measured |
 | `--size-settings-search-width` | `218px` | Settings search width | measured |
+| `--size-settings-cpq-search-width` | `300px` | Settings cpq search width | measured |
+| `--size-settings-api-view-width` | `34px` | Settings api view width | measured |
+| `--size-settings-api-meter-height` | `33px` | Settings api meter height | measured |
+| `--size-settings-api-avatar` | `75px` | Settings api avatar | measured |
+| `--size-settings-connections-sidebar` | `260px` | Settings connections sidebar | measured |
+| `--size-settings-connections-row` | `33px` | Settings connections row | measured |
+| `--size-settings-connection-card-width` | `245px` | Settings connection card width | measured |
+| `--size-settings-connection-card-height` | `197px` | Settings connection card height | measured |
+| `--size-settings-variable-action-gap` | `15px` | Settings variable action gap | measured |
+| `--size-settings-assignment-heading-gap` | `20px` | Settings assignment heading gap | measured |
+| `--size-settings-assignment-icon-gap` | `6px` | Settings assignment icon gap | measured |
 | `--size-settings-action-height` | `32px` | Settings action height | measured |
 | `--size-settings-scoring-description` | `830px` | Settings scoring description | measured |
 | `--size-settings-mail-family` | `356px` | Settings mail family | measured |
@@ -347,6 +361,10 @@ what the "no colour constants" rule forbids.
 | `--size-settings-builder-copy` | `900px` | Settings builder copy | measured |
 | `--text-settings-start-title` | `20px` | Settings start title | measured |
 | `--text-settings-start-feature` | `16px` | Settings start feature | measured |
+| `--text-settings-api-card-heading` | `16px` | Settings api card heading | measured |
+| `--text-settings-api-total` | `18px` | Settings api total | measured |
+| `--text-settings-webforms-start` | `18px` | Settings webforms start | measured |
+| `--text-settings-connections-group` | `11px` | Settings connections group | measured |
 | `--size-settings-start-copy` | `560px` | Settings start copy | measured |
 | `--size-settings-teamspace-card` | `340px` | Settings teamspace card | measured |
 | `--size-settings-teamspace-icon` | `54px` | Settings teamspace icon | measured |

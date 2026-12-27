@@ -4,10 +4,11 @@ import { Icons } from "@/components/ui/icon";
 export function SettingsListSearch({
   label,
   placeholder = label,
+  className = "w-(--size-settings-search-width)",
   ...input
-}: Omit<ComponentProps<"input">, "type" | "className"> & { label: string }) {
+}: Omit<ComponentProps<"input">, "type"> & { label: string }) {
   return (
-    <div className="relative w-(--size-settings-search-width) max-w-full">
+    <div className={`relative max-w-full ${className}`}>
       <Icons.filterSearch
         aria-hidden
         className="pointer-events-none absolute inset-s-(--size-list-filter-search-icon-inset) top-1/2 size-(--size-list-filter-search-icon) -translate-y-1/2 text-text"

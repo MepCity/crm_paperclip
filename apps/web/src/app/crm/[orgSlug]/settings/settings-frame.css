@@ -23,6 +23,11 @@
   flex-direction: column;
 }
 
+.settings-page:has(> .settings-connections) {
+  display: flex;
+  padding: 0;
+}
+
 .settings-support-access {
   flex: 1;
 }

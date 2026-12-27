@@ -65,20 +65,25 @@ export function VariablesScreen({
   };
   return (
     <section aria-label={t("developer.variables.title")} className={panelClass}>
-      <PageHead title={t("developer.variables.title")} intro={t("developer.variables.intro")} />
-      <Refusal result={result} />
-      <div className="flex flex-wrap items-center gap-3">
-        {total > 0 && (
-          <SettingsListSearch
-            label={t("developer.common.search")}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        )}
-        <div className="grow" />
-        <Button size="settings" onPress={() => setOpen({ kind: "variable" })}>
-          {t(total ? "developer.variables.create" : "developer.variables.first")}
-        </Button>
+      <div className={total ? "space-y-4" : "space-y-(--size-settings-variable-action-gap)"}>
+        <PageHead title={t("developer.variables.title")} intro={t("developer.variables.intro")} />
+        <Refusal result={result} />
+        <div className="flex flex-wrap items-center gap-3">
+          {total > 0 && (
+            <SettingsListSearch
+              label={t("developer.common.search")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          )}
+          <Button
+            size="settings"
+            className={total ? "ms-auto" : undefined}
+            onPress={() => setOpen({ kind: "variable" })}
+          >
+            {t(total ? "developer.variables.create" : "developer.variables.first")}
+          </Button>
+        </div>
       </div>
       {/* The group everybody has says nothing until it holds a variable. */}
       {groups

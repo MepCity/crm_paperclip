@@ -60,6 +60,12 @@
   gap: var(--space-1);
 }
 
+[data-prepared-list="custom"] .canvas-field[data-label="left"] > .canvas-field-label {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+
 [data-prepared-list="custom"] .canvas-rows {
   --canvas-base: var(--color-surface);
   --canvas-hover: var(--color-surface-selected);

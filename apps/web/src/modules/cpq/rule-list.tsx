@@ -1,6 +1,12 @@
 "use client";
 
-import { CPQ_MODULES, type CpqKind, type CpqRule } from "@crm/core/records/cpq";
+import {
+  CPQ_MODULES,
+  type CpqKind,
+  type CpqRule,
+  PRICE_FIELDS,
+  PRICE_RULE_TYPES,
+} from "@crm/core/records/cpq";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,7 +26,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { CpqRights } from "@/lib/cpq";
-import { Choice } from "@/modules/automation-rules/controls";
+import { HeaderFilter } from "@/modules/automation-rules/list-parts";
 import { Problems } from "@/modules/scoring-rules/problems";
 import {
   type CpqResult,
@@ -30,8 +36,11 @@ import {
   setCpqRuleActive,
 } from "./actions";
 import { CreateDialog } from "./create-dialog";
-import { cpqPath } from "./kinds";
+import { cpqPath, layoutIdOf } from "./kinds";
 import { linesLabel } from "./names";
+
+type RuleFilter = "module" | "layout" | "subform" | "status" | "type" | "field";
+const STANDARD_LAYOUT = "standard";
 
 /** The rules of one kind in the order they are tried. */
 export function CpqRuleList({
@@ -48,8 +57,7 @@ export function CpqRuleList({
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
-  const [module, setModule] = useState("");
-  const [status, setStatus] = useState<"" | "on" | "off">("");
+  const [filters, setFilters] = useState<Partial<Record<RuleFilter, string>>>({});
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<CpqRule | null>(null);
@@ -67,11 +75,42 @@ export function CpqRuleList({
     // A refused change may mean that the list is out of date.
     router.refresh();
   };
+  const price = kind === "price";
+  const modules = CPQ_MODULES.map((id) => ({ id, label: display.getModulePlural(id) }));
+  const subforms = CPQ_MODULES.map((id) => ({ id, label: linesLabel(display, id) }));
+  const layoutKey = (rule: CpqRule) =>
+    rule.layoutId === layoutIdOf(rule.module) ? STANDARD_LAYOUT : `layout:${rule.layoutId}`;
+  const layoutLabel = (key: string) =>
+    key === STANDARD_LAYOUT ? t("cpq.standardLayout") : key.slice("layout:".length);
+  const layouts = [...new Set([STANDARD_LAYOUT, ...rules.map(layoutKey)])].map((id) => ({
+    id,
+    label: layoutLabel(id),
+  }));
+  const header = (
+    id: RuleFilter,
+    label: string,
+    options: readonly { id: string; label: string }[],
+  ) => (
+    <TableHead>
+      <HeaderFilter
+        label={label}
+        all={t("common.all")}
+        valuePrefix={`${label} - `}
+        value={filters[id] ?? ""}
+        options={options}
+        onChange={(value) => setFilters((current) => ({ ...current, [id]: value }))}
+      />
+    </TableHead>
+  );
   const wanted = searchKey(query.trim());
+  const matches = (id: RuleFilter, value: string) => !filters[id] || filters[id] === value;
   const shown = rules.filter(
     (rule) =>
-      (!module || rule.module === module) &&
-      (!status || rule.active === (status === "on")) &&
+      matches("module", rule.module) &&
+      matches("layout", layoutKey(rule)) &&
+      matches("subform", rule.module) &&
+      matches("status", rule.active ? "on" : "off") &&
+      (rule.kind !== "price" || (matches("type", rule.type) && matches("field", rule.field))) &&
       (!wanted || searchKey(rule.name).includes(wanted)),
   );
   /** Places trade with the neighbour that is shown, so a filtered list moves as it looks. */
@@ -81,7 +120,6 @@ export function CpqRuleList({
     const ids = rules.map(({ id }) => (id === one ? other : id === other ? one : id));
     void run(() => reorderCpqRules(orgSlug, kind, ids));
   };
-  const price = kind === "price";
   return (
     <section
       aria-label={t(`cpq.${kind}.title`)}
@@ -91,39 +129,12 @@ export function CpqRuleList({
       <p className="text-md text-text-muted">{t(`cpq.${kind}.intro`)}</p>
       <Problems state={result} />
       <div className="flex flex-wrap items-center gap-3">
-        {rules.length > 0 && (
-          <>
-            <SettingsListSearch
-              label={t("cpq.search")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <Choice
-              hideLabel
-              label={t("cpq.filterModule")}
-              value={module}
-              options={[
-                { id: "", label: t("cpq.allModules") },
-                ...CPQ_MODULES.map((id) => ({
-                  id: id as string,
-                  label: display.getModulePlural(id),
-                })),
-              ]}
-              onChange={setModule}
-            />
-            <Choice
-              hideLabel
-              label={t("cpq.filterStatus")}
-              value={status}
-              options={[
-                { id: "", label: t("cpq.allStatus") },
-                { id: "on", label: t("cpq.active") },
-                { id: "off", label: t("cpq.inactive") },
-              ]}
-              onChange={setStatus}
-            />
-          </>
-        )}
+        <SettingsListSearch
+          label={t(kind === "guided" ? "cpq.guided.search" : "cpq.search")}
+          className="w-(--size-settings-cpq-search-width)"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         <div className="grow" />
         {rights.create && (
           <Button size="settings" onPress={() => setCreating(true)}>
@@ -134,21 +145,40 @@ export function CpqRuleList({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t("cpq.order")}</TableHead>
+            {rules.length > 0 && <TableHead>{t("cpq.order")}</TableHead>}
             <TableHead>{t(`cpq.${kind}.column`)}</TableHead>
-            {price && <TableHead>{t("cpq.price.type")}</TableHead>}
-            <TableHead>{t("cpq.modules")}</TableHead>
-            <TableHead>{t("cpq.layouts")}</TableHead>
-            <TableHead>{t("cpq.subform")}</TableHead>
-            {price && <TableHead>{t("cpq.price.field")}</TableHead>}
-            <TableHead>{t("cpq.status")}</TableHead>
+            {price &&
+              header(
+                "type",
+                t("cpq.price.type"),
+                PRICE_RULE_TYPES.map((id) => ({
+                  id,
+                  label: t(`cpq.price.types.${id}`),
+                })),
+              )}
+            {header("module", t("cpq.modules"), modules)}
+            {header("layout", t("cpq.layouts"), layouts)}
+            {header("subform", t("cpq.subform"), subforms)}
+            {price &&
+              header(
+                "field",
+                t("cpq.price.field"),
+                PRICE_FIELDS.map((id) => ({
+                  id,
+                  label: t(`cpq.price.fields.${id}`),
+                })),
+              )}
+            {header("status", t("cpq.status"), [
+              { id: "on", label: t("cpq.active") },
+              { id: "off", label: t("cpq.inactive") },
+            ])}
             <TableHead>
               <span className="sr-only">{t("cpq.actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody
-          columnCount={price ? 9 : 7}
+          columnCount={(price ? 8 : 6) + Number(rules.length > 0)}
           emptyMessage={t(rules.length ? "cpq.noMatch" : `cpq.${kind}.empty`)}
         >
           {shown.map((rule, index) => {
@@ -187,7 +217,7 @@ export function CpqRuleList({
                   <TableCell>{t(`cpq.price.types.${rule.type}`)}</TableCell>
                 )}
                 <TableCell>{display.getModulePlural(rule.module)}</TableCell>
-                <TableCell>{t("cpq.standardLayout")}</TableCell>
+                <TableCell>{layoutLabel(layoutKey(rule))}</TableCell>
                 <TableCell>{linesLabel(display, rule.module)}</TableCell>
                 {rule.kind === "price" && (
                   <TableCell>{t(`cpq.price.fields.${rule.field}`)}</TableCell>

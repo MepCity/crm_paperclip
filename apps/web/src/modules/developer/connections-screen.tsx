@@ -11,25 +11,19 @@ import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SettingsListSearch } from "@/components/settings/list-search";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { Icons } from "@/components/ui/icon";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
-import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
+import { RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { apiNameOf } from "@/modules/functions/details-dialog";
 import type { Result } from "@/modules/functions/result";
-import { DialogFrame, Moment, NO_ANSWER, panelClass, Refusal } from "@/modules/functions/shared";
+import { DialogFrame, Moment, NO_ANSWER, Refusal } from "@/modules/functions/shared";
 import {
   loadConnectionUses,
   removeConnection,
@@ -44,9 +38,12 @@ const UNAVAILABLE = ["oauth", "ready"] as const;
 const EXAMPLE =
   'crm.invokeUrl({ connection: "Api_Name", url: "https://…", type: "GET", parameters: {} })';
 const HOST_EXAMPLE = "api.example.com";
+const CONNECTION_FILTERS = ["all", "connected", "inactive"] as const;
+const toolbarIconClass = "size-(--size-settings-action-height) aria-pressed:bg-primary-subtle";
 
 type Open =
   | { kind: "edit"; connection?: Connection }
+  | { kind: "details"; connection: Connection }
   | { kind: "test"; connection: Connection }
   | { kind: "delete"; connection: Connection }
   | null;
@@ -57,23 +54,26 @@ function SideGroup({
   items,
 }: {
   label: string;
-  items: readonly { id: string; label: string; current?: boolean }[];
+  items: readonly { id: string; label: string; count?: number }[];
 }) {
   const t = useUiTranslations();
   return (
     <section aria-label={label} className="space-y-1">
-      <h3 className="text-xs font-semibold text-text-muted uppercase">{label}</h3>
+      <h3 className="text-(length:--text-settings-connections-group) font-semibold text-text-muted uppercase">
+        {label}
+      </h3>
       <ul className="text-md">
         {items.map((item) => (
           <li
             key={item.id}
-            aria-current={item.current ? "page" : undefined}
-            title={item.current ? undefined : t("common.laterModuleReason")}
-            className={`rounded-md px-3 py-1.5 ${
-              item.current ? "bg-surface-hover font-semibold text-text" : "text-text-muted"
+            aria-current={item.count !== undefined ? "page" : undefined}
+            title={item.count !== undefined ? undefined : t("common.laterModuleReason")}
+            className={`flex min-h-(--size-settings-connections-row) items-center justify-between gap-2 rounded-md px-3 ${
+              item.count !== undefined ? "bg-surface font-semibold text-text" : "text-text-muted"
             }`}
           >
             {item.label}
+            {item.count !== undefined && <span>{item.count}</span>}
           </li>
         ))}
       </ul>
@@ -95,130 +95,167 @@ export function ConnectionsScreen({
 }) {
   const t = useUiTranslations();
   const router = useRouter();
-  const format = useFormat();
+  const language = useUiLanguage();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<(typeof CONNECTION_FILTERS)[number]>("all");
   const wanted = searchKey(query.trim());
   const shown = connections.filter(
     (item) =>
-      !wanted ||
-      [item.name, item.apiName, item.description].some((text) => searchKey(text).includes(wanted)),
+      (filter === "all" || item.active === (filter === "connected")) &&
+      (!wanted ||
+        [item.name, item.apiName, item.description].some((text) =>
+          searchKey(text).includes(wanted),
+        )),
   );
   const [open, setOpen] = useState<Open>(null);
   const [result, setResult] = useState<Result<null> | null>(null);
   return (
-    <section aria-label={t("developer.connections.title")} className={panelClass}>
-      <PageHead title={t("developer.connections.title")} intro={t("developer.connections.intro")} />
-      {!ready && (
-        <p role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
-          {t("developer.connections.notReady")}
-        </p>
-      )}
-      <Refusal result={result} />
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="w-52 space-y-4">
-          <SideGroup
-            label={t("developer.connections.title")}
-            items={[
-              {
-                id: "mine",
-                label: t("developer.connections.places.mine", { count: connections.length }),
-                current: true,
-              },
-              { id: "shared", label: t("developer.connections.places.shared") },
-              { id: "system", label: t("developer.connections.places.system") },
-            ]}
-          />
-          <SideGroup
-            label={t("developer.connections.services")}
-            items={[
-              { id: "default", label: t("developer.connections.places.default") },
-              { id: "custom", label: t("developer.connections.places.custom") },
-            ]}
-          />
-        </div>
-        <div className="min-w-0 flex-1 basis-96 space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <SettingsListSearch
-              label={t("developer.common.search")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <div className="grow" />
+    <section
+      aria-label={t("developer.connections.title")}
+      className="settings-connections flex min-w-0 flex-1 flex-col lg:flex-row"
+    >
+      <aside className="w-full shrink-0 space-y-4 bg-(--color-settings-nav-active) p-4 lg:w-(--size-settings-connections-sidebar)">
+        <h2 className="flex items-center gap-2 text-xl font-semibold text-text">
+          <Icons.link aria-hidden className="size-5" />
+          {t("developer.connections.title")}
+        </h2>
+        <SideGroup
+          label={t("developer.connections.title")}
+          items={[
+            {
+              id: "mine",
+              label: t("developer.connections.places.mine"),
+              count: connections.length,
+            },
+            { id: "shared", label: t("developer.connections.places.shared") },
+            { id: "system", label: t("developer.connections.places.system") },
+          ]}
+        />
+        <SideGroup
+          label={t("developer.connections.services")}
+          items={[
+            { id: "default", label: t("developer.connections.places.default") },
+            { id: "custom", label: t("developer.connections.places.custom") },
+          ]}
+        />
+      </aside>
+      <div className="min-w-0 flex-1 space-y-4 p-(--size-settings-page-inset)">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-(length:--text-settings-title) font-semibold text-text">
+            {t("developer.connections.places.mine")}
+          </h3>
+          <div className="ms-auto flex flex-wrap items-center gap-2">
+            <PopoverTrigger>
+              <Button
+                variant="icon"
+                size="compact"
+                aria-label={t("developer.common.search")}
+                className={`${toolbarIconClass} ${wanted ? "bg-primary-subtle text-primary!" : ""}`}
+              >
+                <Icons.filterSearch aria-hidden className="size-4" />
+              </Button>
+              <Popover title={t("developer.common.search")} hideTitle placement="bottom end">
+                <SettingsListSearch
+                  autoFocus
+                  label={t("developer.common.search")}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </Popover>
+            </PopoverTrigger>
+            <MenuTrigger>
+              <Button
+                variant="icon"
+                size="compact"
+                aria-label={t("developer.connections.filterStatus")}
+                className={`${toolbarIconClass} ${filter !== "all" ? "bg-primary-subtle text-primary!" : ""}`}
+              >
+                <Icons.filter aria-hidden className="size-4" />
+              </Button>
+              <Menu
+                aria-label={t("developer.connections.filterStatus")}
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={[filter]}
+                onAction={(key) => {
+                  const selected = CONNECTION_FILTERS.find((id) => id === key);
+                  if (selected) setFilter(selected);
+                }}
+              >
+                <MenuItem id="all">{t("common.all")}</MenuItem>
+                <MenuItem id="connected">{t("developer.connections.connected")}</MenuItem>
+                <MenuItem id="inactive">{t("developer.connections.inactive")}</MenuItem>
+              </Menu>
+            </MenuTrigger>
             <Button size="settings" onPress={() => setOpen({ kind: "edit" })}>
               {t("developer.connections.create")}
             </Button>
           </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("developer.common.name")}</TableHead>
-                <TableHead>{t("developer.connections.linkName")}</TableHead>
-                <TableHead>{t("developer.connections.signIn")}</TableHead>
-                <TableHead>{t("developer.connections.hosts")}</TableHead>
-                <TableHead>{t("developer.connections.lastUse")}</TableHead>
-                <TableHead>{t("developer.common.modified")}</TableHead>
-                <TableHead>
-                  <span className="sr-only">{t("developer.common.actions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody
-              columnCount={7}
-              emptyMessage={t(
-                connections.length
-                  ? "developer.connections.noMatch"
-                  : "developer.connections.empty",
-              )}
-            >
-              {shown.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    {item.name}{" "}
-                    {!item.active && <Badge>{t("developer.connections.inactive")}</Badge>}
-                    {item.description && (
-                      <span className="block max-w-md truncate text-sm text-text-muted">
-                        {item.description}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono">{item.apiName}</span>
-                  </TableCell>
-                  <TableCell>{t(`developer.connections.kinds.${item.kind}`)}</TableCell>
-                  <TableCell>
-                    {item.hosts.map((host) => (
-                      <span key={host} className="block font-mono text-sm">
-                        {host}
-                      </span>
-                    ))}
-                  </TableCell>
-                  <TableCell>
-                    {item.lastUsedAt ? (
-                      <>
-                        <Moment at={item.lastUsedAt} />
-                        <span className="block text-sm text-text-muted">
-                          {item.lastStatus === null
-                            ? t("developer.connections.noAnswer")
-                            : t("developer.connections.status", {
-                                status: String(item.lastStatus),
-                              })}
-                        </span>
-                      </>
-                    ) : (
-                      t("developer.connections.never")
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {users.find(({ id }) => id === item.updatedBy)?.name ??
-                      t("developer.common.unknown")}
-                    <span className="block text-sm text-text-muted">
-                      {formatDateTime(item.updatedAt, format)}
+        </div>
+        <p className="text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+          {t("developer.connections.intro")}
+        </p>
+        {!ready && (
+          <p role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
+            {t("developer.connections.notReady")}
+          </p>
+        )}
+        <Refusal result={result} />
+        {shown.length ? (
+          <ul className="flex flex-wrap gap-4">
+            {shown.map((item) => {
+              const status = t(
+                item.active ? "developer.connections.connected" : "developer.connections.inactive",
+              );
+              return (
+                <li
+                  key={item.id}
+                  className="flex h-(--size-settings-connection-card-height) w-(--size-settings-connection-card-width) max-w-full flex-col rounded-(--radius-settings-card) border border-border bg-surface"
+                >
+                  <div
+                    aria-hidden
+                    className="flex min-h-0 grow flex-col items-center justify-center gap-2 rounded-t-[inherit] bg-(--color-settings-nav-active) px-3"
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-avatar font-semibold text-text"
+                    >
+                      {Array.from(item.name.trim())[0]?.toLocaleUpperCase(language)}
                     </span>
-                  </TableCell>
-                  <TableCell>
+                    <span
+                      className="max-w-full truncate text-sm font-semibold text-text"
+                      title={item.name}
+                    >
+                      {item.name}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2 p-3">
+                    <div className="min-w-0 grow">
+                      <p className="truncate text-sm font-semibold text-text" title={item.name}>
+                        {item.name}
+                      </p>
+                      <p
+                        className="truncate font-mono text-sm text-text-muted"
+                        title={item.apiName}
+                      >
+                        {item.apiName}
+                      </p>
+                      <span className="mt-1 inline-flex items-center gap-1" title={status}>
+                        <span
+                          aria-hidden
+                          className={`size-2 rounded-full ${item.active ? "bg-success" : "bg-text-muted"}`}
+                        />
+                        <span className="sr-only">{status}</span>
+                      </span>
+                    </div>
                     <RowMenu
                       name={item.name}
                       actions={[
+                        {
+                          id: "details",
+                          label: t("developer.connections.details"),
+                          onAction: () => setOpen({ kind: "details", connection: item }),
+                        },
                         {
                           id: "test",
                           label: t("developer.connections.test"),
@@ -237,13 +274,26 @@ export function ConnectionsScreen({
                         },
                       ]}
                     />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="py-4 text-sm text-text-muted">
+            {t(
+              connections.length ? "developer.connections.noMatch" : "developer.connections.empty",
+            )}
+          </p>
+        )}
       </div>
+      {open?.kind === "details" && (
+        <ConnectionDetails
+          connection={open.connection}
+          users={users}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {open?.kind === "edit" && (
         <ConnectionDialog
           orgSlug={orgSlug}
@@ -290,6 +340,78 @@ export function ConnectionsScreen({
         />
       )}
     </section>
+  );
+}
+
+function ConnectionDetails({
+  connection,
+  users,
+  onClose,
+}: {
+  connection: Connection;
+  users: readonly Named[];
+  onClose: () => void;
+}) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  return (
+    <DialogFrame title={connection.name} onClose={onClose}>
+      {connection.description && (
+        <p className="text-sm text-text-muted">{connection.description}</p>
+      )}
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="font-semibold">{t("developer.connections.linkName")}</dt>
+          <dd className="wrap-anywhere font-mono">{connection.apiName}</dd>
+        </div>
+        <div>
+          <dt className="font-semibold">{t("developer.connections.signIn")}</dt>
+          <dd>{t(`developer.connections.kinds.${connection.kind}`)}</dd>
+        </div>
+        <div>
+          <dt className="font-semibold">{t("developer.connections.hosts")}</dt>
+          <dd>
+            {connection.hosts.map((host) => (
+              <span key={host} className="block wrap-anywhere font-mono">
+                {host}
+              </span>
+            ))}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold">{t("developer.connections.lastUse")}</dt>
+          <dd>
+            {connection.lastUsedAt ? (
+              <>
+                <Moment at={connection.lastUsedAt} />
+                <span className="block text-text-muted">
+                  {connection.lastStatus === null
+                    ? t("developer.connections.noAnswer")
+                    : t("developer.connections.status", { status: String(connection.lastStatus) })}
+                </span>
+              </>
+            ) : (
+              t("developer.connections.never")
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold">{t("developer.common.modified")}</dt>
+          <dd>
+            {users.find(({ id }) => id === connection.updatedBy)?.name ??
+              t("developer.common.unknown")}
+            <span className="block text-text-muted">
+              {formatDateTime(connection.updatedAt, format)}
+            </span>
+          </dd>
+        </div>
+      </dl>
+      <div className="flex justify-end">
+        <Button variant="secondary" onPress={onClose}>
+          {t("developer.common.close")}
+        </Button>
+      </div>
+    </DialogFrame>
   );
 }
 

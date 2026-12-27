@@ -151,6 +151,9 @@
     "empty": "Henüz bağlantı yok.",
     "notReady": "Sunucuda gizli değerleri şifreleyecek anahtar yok. SECRET_BOX_KEYS ve SECRET_BOX_ACTIVE_KEY_ID ayarlanana kadar anahtarlı bağlantı kaydedilemez.",
     "linkName": "API Adı",
+    "filterStatus": "Duruma göre filtrele",
+    "connected": "Bağlı",
+    "details": "Ayrıntılar",
     "signIn": "Oturum açma",
     "hosts": "İzin verilen sunucular",
     "hostsHint": "Her satıra bir ad, en fazla {max}. İstekler yalnızca bu adlara gider. IP adresi ve yerel ağ adı yazılamaz.",
@@ -195,7 +198,7 @@
     "noMatch": "Eşleşen bağlantı yok.",
     "services": "Hizmetler",
     "places": {
-      "mine": "Bağlantılarım ({count})",
+      "mine": "Bağlantılarım",
       "shared": "Paylaşılan Bağlantılar",
       "system": "Sistem Bağlantıları",
       "default": "Hazır Hizmetler",
@@ -212,15 +215,17 @@
       "api": "CRM API"
     },
     "span": "Süre",
+    "usageHeading": "API Kredi Kullanımı -",
     "spans": {
-      "day": "API Kredi Kullanımı - Son 24 Saat",
-      "week": "API Kredi Kullanımı - Son 7 Gün"
+      "day": "Son 24 Saat",
+      "week": "Son 7 Gün"
     },
-    "counted": "Kuruluşta oturum açmış kullanıcıların biten çağrıları sayılır; buna uygulamanın kendi ekranlarının çağrıları da dahildir. Sayılar {days} gün saklanır. İşlevlerin kayıt istekleri REST API'den geçmediği için sayılmaz.",
+    "counted": "Oturum açmış kullanıcıların tamamlanan API çağrıları, uygulama dahil, {days} gün saklanır. İşlevlerin kayıt çağrıları sayılmaz.",
     "total": "Tüketilen Toplam API Kredi Sayısı",
     "byHour": "API Kullanım Deseni",
     "byVersion": "Sürümler",
     "byRoute": "Erişim Noktaları",
+    "byUser": "Kullanıcılara Göre Krediler",
     "byModule": "Modüle Göre Krediler",
     "noCalls": "Bu sürede çağrı yok.",
     "version": "Sürüm",

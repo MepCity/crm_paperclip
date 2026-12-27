@@ -28,6 +28,8 @@ export interface SearchableSelectProps<T extends object> {
   hideLabel?: boolean;
   /** Text the trigger shows for the current selection. */
   valueText: string;
+  /** A visual prefix when the accessible label already names the field. */
+  valuePrefix?: string;
   /** Options in display order; the component never sorts them. */
   options: readonly T[];
   /** Stable identity of an option. */
@@ -68,6 +70,7 @@ export function SearchableSelect<T extends object>({
   variant = "default",
   hideLabel = false,
   valueText,
+  valuePrefix,
   options,
   optionKey,
   optionText,
@@ -133,8 +136,9 @@ export function SearchableSelect<T extends object>({
               : "record-control flex items-center justify-between text-left")
           }
         >
-          <span id={valueId} className="truncate">
-            {valueText}
+          <span className="truncate">
+            {valuePrefix && <span aria-hidden>{valuePrefix}</span>}
+            <span id={valueId}>{valueText}</span>
           </span>
           {filledCaret ? (
             <Icons.filterChevronDown

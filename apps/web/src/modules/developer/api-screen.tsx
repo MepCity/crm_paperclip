@@ -2,7 +2,7 @@
 
 import type { ApiUsage, ApiUsageNoticeSettings, UsageRow } from "@crm/core/api-usage";
 import { CONNECTION_LIMITS } from "@crm/core/connections/model";
-import { formatDate, formatDateTime, formatNumber } from "@crm/core/format";
+import { formatDate, formatDateTime, formatNumber, formatPercent } from "@crm/core/format";
 import { FUNCTION_LIMITS, SCHEDULE_FUNCTION_LIMITS } from "@crm/core/functions/limits";
 import { QUERY_LIMITS } from "@crm/core/queries/model";
 import {
@@ -14,9 +14,9 @@ import {
 } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { VARIABLE_LIMITS } from "@crm/core/variables/model";
-import { Check } from "lucide-react";
+import { ChartColumn, Check, Table2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -28,13 +28,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { MAX_RECORDS_PER_REQUEST, MAX_SEARCH_LENGTH } from "@/lib/api/wire/limits";
 import { useFormat } from "@/lib/format-context";
 import { controlClass } from "@/modules/automation-rules/controls";
-import { PageHead, PageLinks, Pills } from "@/modules/automation-rules/list-parts";
+import { PageHead, PageLinks } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { panelClass } from "@/modules/functions/shared";
 import { typeLabel } from "@/modules/settings-modules/fields-model";
@@ -47,6 +48,10 @@ import type { ApiTab } from "./api-tabs";
 const SPANS = ["day", "week"] as const;
 /** Lines a card shows at first. */
 const TOP = 5;
+const usageCardClass =
+  "min-w-0 space-y-3 rounded-(--radius-settings-card) border border-border p-(--size-settings-page-inset)";
+const usageSelectClass =
+  "max-w-full rounded-sm bg-transparent text-text outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
 export function ApiScreen({
   orgSlug,
@@ -54,6 +59,7 @@ export function ApiScreen({
   span,
   usage,
   credits,
+  dailyCreditLimit = null,
   notices,
   days,
   users,
@@ -68,6 +74,7 @@ export function ApiScreen({
   span: (typeof SPANS)[number];
   usage: ApiUsage | null;
   credits: { used: number; limit: number } | null;
+  dailyCreditLimit?: number | null;
   notices: { settings: ApiUsageNoticeSettings; userId: string } | null;
   /** Days the counts are kept. */
   days: number;
@@ -86,6 +93,7 @@ export function ApiScreen({
       <PageLinks
         label={t("developer.api.title")}
         current={tab === "sdks" ? "sdks" : "api"}
+        atCardEdge
         pages={[
           { id: "api", label: t("developer.api.tabs.api"), href: base },
           { id: "sdks", label: t("developer.api.tabs.sdks"), href: `${base}?tab=sdks` },
@@ -93,7 +101,7 @@ export function ApiScreen({
       />
       {tab !== "sdks" && (
         <PageLinks
-          look="pills"
+          look="bordered-pills"
           label={t("developer.api.tabs.api")}
           current={tab}
           pages={(["usage", "credits", "names"] as const).map((id) => ({
@@ -110,6 +118,7 @@ export function ApiScreen({
           span={span}
           days={days}
           usage={usage}
+          limit={dailyCreditLimit === null ? null : dailyCreditLimit * (span === "week" ? days : 1)}
           users={users}
           notices={notices}
         />
@@ -173,6 +182,7 @@ function Usage({
   notices,
   span,
   usage,
+  limit,
   days,
   users,
 }: {
@@ -181,6 +191,7 @@ function Usage({
   notices: { settings: ApiUsageNoticeSettings; userId: string } | null;
   span: (typeof SPANS)[number];
   usage: ApiUsage;
+  limit: number | null;
   /** Days the counts are kept. */
   days: number;
   users: readonly Named[];
@@ -219,53 +230,79 @@ function Usage({
   const userName = (id: string) => names.get(id) ?? t("developer.common.unknown");
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <select
-          aria-label={t("developer.api.span")}
-          className={controlClass}
-          value={span}
-          onChange={(event) => router.push(`${base}?tab=usage&span=${event.target.value}`)}
-        >
-          {SPANS.map((id) => (
-            <option key={id} value={id}>
-              {t(`developer.api.spans.${id}`)}
-            </option>
-          ))}
-        </select>
-        <div className="grow" />
-        <select
-          aria-label={t("developer.api.version")}
-          className={controlClass}
-          value={version}
-          onChange={(event) => setVersion(event.target.value)}
-        >
-          <option value="">{t("developer.api.allVersions")}</option>
-          {versions.map((id) => (
-            <option key={id} value={id}>
-              {versionName(id)}
-            </option>
-          ))}
-        </select>
-        <Pills
-          label={t("developer.api.look")}
-          current={look}
-          pills={[
-            { id: "cards", label: t("developer.api.looks.cards") },
-            { id: "table", label: t("developer.api.looks.table") },
-          ]}
-          onChange={setLook}
-        />
-        {notices && (
-          <Button variant="secondary" onPress={() => setConfiguring(true)}>
-            {t("developer.api.notices")}
-          </Button>
-        )}
+      <div className="sticky top-0 z-10 -mx-(--size-settings-content-inset) flex flex-wrap items-start justify-between gap-3 bg-(--color-settings-api-band) px-(--size-settings-content-inset) py-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <div className="flex flex-wrap items-center gap-1 font-semibold text-text">
+            <span>{t("developer.api.usageHeading")}</span>
+            <select
+              aria-label={t("developer.api.span")}
+              className={usageSelectClass}
+              value={span}
+              onChange={(event) => router.push(`${base}?tab=usage&span=${event.target.value}`)}
+            >
+              {SPANS.map((id) => (
+                <option key={id} value={id} className="bg-surface">
+                  {t(`developer.api.spans.${id}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="mt-1 text-sm text-text-muted">{t("developer.api.counted", { days })}</p>
+        </div>
+        <div className="ms-auto flex flex-col items-end gap-1">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <select
+              aria-label={t("developer.api.version")}
+              className={usageSelectClass}
+              value={version}
+              onChange={(event) => setVersion(event.target.value)}
+            >
+              <option value="" className="bg-surface">
+                {t("developer.api.allVersions")}
+              </option>
+              {versions.map((id) => (
+                <option key={id} value={id} className="bg-surface">
+                  {versionName(id)}
+                </option>
+              ))}
+            </select>
+            <fieldset
+              aria-label={t("developer.api.look")}
+              className="flex divide-x divide-border rounded-md border border-border bg-surface"
+            >
+              {(
+                [
+                  ["cards", ChartColumn],
+                  ["table", Table2],
+                ] as const
+              ).map(([id, Icon]) => (
+                <Button
+                  key={id}
+                  variant="icon"
+                  size="compact"
+                  aria-label={t(`developer.api.looks.${id}`)}
+                  aria-pressed={look === id}
+                  className="relative h-(--size-settings-action-height) w-(--size-settings-api-view-width) rounded-none! aria-pressed:text-danger data-focus-visible:z-10"
+                  onPress={() => setLook(id)}
+                >
+                  <Icon className="size-4" aria-hidden />
+                </Button>
+              ))}
+            </fieldset>
+          </div>
+          {notices && (
+            <Button
+              variant="ghost"
+              size="compact"
+              className="text-sm font-normal text-primary! hover:underline"
+              onPress={() => setConfiguring(true)}
+            >
+              {t("developer.api.notices")}
+            </Button>
+          )}
+        </div>
       </div>
-      <p className="max-w-3xl text-sm text-text-muted">{t("developer.api.counted", { days })}</p>
-      <dl>
-        <dt className="text-sm text-text-muted">{t("developer.api.total")}</dt>
-        <dd className="text-xl font-semibold text-text">{formatNumber(total(rows), format)}</dd>
-      </dl>
+      <UsageTotal used={total(rows)} limit={limit} />
       {look === "table" && (
         <Table>
           <TableHeader>
@@ -311,6 +348,11 @@ function Usage({
             <UsageCard
               title={t("developer.api.byModule")}
               lines={by(({ module }) => ({ id: module, label: moduleName(module) }))}
+            />
+            <UsageCard
+              title={t("developer.api.byUser")}
+              lines={by(({ userId }) => ({ id: userId, label: userName(userId) }))}
+              avatars
             />
             {/* The hours are kept without the version. */}
             {!version && (
@@ -358,24 +400,81 @@ function Usage({
   );
 }
 
-/** The largest amounts as bars; the rest on request. */
+function UsageTotal({ used, limit }: { used: number; limit: number | null }) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  const ratio = limit && limit > 0 ? used / limit : null;
+  const percent = formatPercent(ratio, format);
+  const position = `${Math.min(1, ratio ?? 0) * 100}%`;
+  return (
+    <div className={usageCardClass}>
+      {ratio !== null && limit !== null && (
+        <div style={{ "--usage-position": position } as CSSProperties}>
+          <div aria-hidden className="flex justify-between pb-1 text-sm text-text-muted">
+            <span>{formatNumber(0, format)}</span>
+            <span>{formatNumber(limit, format)}</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={t("developer.api.total")}
+            aria-valuemin={0}
+            aria-valuenow={Math.min(used, limit)}
+            aria-valuemax={limit}
+            aria-valuetext={percent}
+            className="h-(--size-settings-api-meter-height) overflow-hidden rounded-sm bg-(--color-settings-api-meter)"
+          >
+            <div className="h-full w-(--usage-position) bg-(--color-settings-api-used)" />
+          </div>
+          <div aria-hidden className="relative pt-2 text-sm text-text-muted">
+            <span className="absolute top-0 left-(--usage-position) h-1 border-s border-text-muted" />
+            <span className="relative left-[clamp(3ch,var(--usage-position),calc(100%_-_3ch))] inline-block -translate-x-1/2">
+              {percent}
+            </span>
+          </div>
+        </div>
+      )}
+      <dl>
+        <dt className="text-sm text-text-muted">{t("developer.api.total")}</dt>
+        <dd className="text-(length:--text-settings-api-total) font-semibold text-text">
+          {formatNumber(used, format)}
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
 function UsageCard({
   title,
   lines,
   column,
+  avatars,
 }: {
   title: string;
   lines: readonly Line[];
   column?: string | undefined;
+  avatars?: boolean;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
   const [all, setAll] = useState(false);
   const visible = all ? lines : lines.slice(0, TOP);
-  const most = lines.reduce((max, { used }) => Math.max(max, used), 1);
   return (
-    <section aria-label={title} className="space-y-3 rounded-md border border-border p-4">
-      <h3 className="text-md font-semibold text-text">{title}</h3>
+    <section aria-label={title} className={usageCardClass}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-(length:--text-settings-api-card-heading) font-semibold text-text">
+          {title}
+        </h3>
+        {lines.length > TOP && !all && (
+          <Button
+            variant="ghost"
+            size="compact"
+            className="text-sm font-normal text-primary! hover:underline"
+            onPress={() => setAll(true)}
+          >
+            {t("developer.api.showAll")}
+          </Button>
+        )}
+      </div>
       {column ? (
         <Table>
           <TableHeader>
@@ -398,28 +497,30 @@ function UsageCard({
           {lines.length === 0 && (
             <p className="text-sm text-text-muted">{t("developer.api.noCalls")}</p>
           )}
-          <ul className="space-y-2">
-            {visible.map(({ id, label, used }) => (
-              <li key={id} className="space-y-1 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span className="min-w-0 break-words text-text">{label}</span>
-                  <span className="text-text-muted">{formatNumber(used, format)}</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-surface-hover">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${(used / most) * 100}%` }}
+          <ul className={avatars ? "flex flex-wrap gap-4" : "space-y-2"}>
+            {visible.map(({ id, label, used }) =>
+              avatars ? (
+                <li
+                  key={id}
+                  className="flex min-w-0 flex-col items-center gap-1 text-center text-sm"
+                >
+                  <UserAvatarPlaceholder size="var(--size-settings-api-avatar)" />
+                  <span className="wrap-anywhere text-text-muted">{label}</span>
+                  <span className="font-semibold text-text">{formatNumber(used, format)}</span>
+                </li>
+              ) : (
+                <li key={id} className="flex items-baseline gap-2 text-sm">
+                  <span className="min-w-0 wrap-anywhere text-text">{label}</span>
+                  <span
+                    aria-hidden
+                    className="min-w-4 flex-1 border-b border-dotted border-border"
                   />
-                </div>
-              </li>
-            ))}
+                  <span className="font-semibold text-text">{formatNumber(used, format)}</span>
+                </li>
+              ),
+            )}
           </ul>
         </>
-      )}
-      {lines.length > TOP && !all && (
-        <Button variant="ghost" size="sm" onPress={() => setAll(true)}>
-          {t("developer.api.showAll")}
-        </Button>
       )}
     </section>
   );
