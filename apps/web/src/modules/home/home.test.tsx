@@ -192,6 +192,23 @@ describe("the home page of a person", () => {
     const revenue = screen.getByRole("region", { name: "revenue" });
     expect(within(revenue).queryByText("—")).toBeNull();
     expect(within(revenue).queryByText(/Geçen Ay/)).toBeNull();
+
+    // Big number is left aligned with change percent beside it, and empty card has tray + sr-only label.
+    const kpiValue = within(deals).getByRole("img", { name: /deals: 139/ });
+    const kpiRow = kpiValue.parentElement as HTMLElement;
+    expect(kpiRow.className).toContain("items-baseline");
+    expect(kpiRow.textContent).toContain("%");
+    expect(kpiRow.parentElement?.className).toContain("items-start");
+
+    const empty = within(revenue).getByTestId("empty-illustration");
+    expect(empty.querySelector("svg")).toBeTruthy();
+    const srText = within(empty).getByText("Kullanılabilir veri yok");
+    expect(srText.className).toContain("sr-only");
+
+    const refresh = within(deals).getByRole("button", { name: "Yenile: deals" });
+    expect(refresh.className).toContain("opacity-0");
+    expect(refresh.className).toContain("group-hover/card:opacity-100");
+    expect(refresh.className).toContain("group-focus-within/card:opacity-100");
   });
 
   it("says why a component is empty", async () => {

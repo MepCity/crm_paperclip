@@ -55,7 +55,7 @@ const SORTS = [
 type SortKey = (typeof SORTS)[number];
 const VIEWS = ["list", "compact", "thumbnails"] as const;
 type ViewKey = (typeof VIEWS)[number];
-const COLUMNS = ["size", "createdAt"] as const;
+const COLUMNS = ["createdAt"] as const;
 type Column = (typeof COLUMNS)[number];
 
 type Dialog =
@@ -174,7 +174,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   const [sort, setSort] = useState<SortKey>("modifiedAt-desc");
   const [filters, setFilters] = useState<readonly FileFilter[]>([]);
   const [view, setView] = useState<ViewKey>("list");
-  const [columns, setColumns] = useState<readonly Column[]>(["size"]);
+  const [columns, setColumns] = useState<readonly Column[]>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
@@ -752,18 +752,12 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
               {extraColumns.includes("createdAt") ? (
                 <span className="w-40 font-semibold">{t("modules.documents.created")}</span>
               ) : null}
-              {extraColumns.includes("size") ? (
-                <span className="w-24 font-semibold">{t("modules.documents.size")}</span>
-              ) : null}
               {header("modifiedAt", "modules.documents.lastModified", "w-48")}
               <ChoiceMenu
                 label={t("modules.documents.columns")}
                 icon={<CirclePlus />}
                 multiple
-                options={[
-                  { id: "size", label: t("modules.documents.size") },
-                  { id: "createdAt", label: t("modules.documents.created") },
-                ]}
+                options={[{ id: "createdAt", label: t("modules.documents.created") }]}
                 selected={columns}
                 onChange={setColumns}
               />
@@ -840,23 +834,13 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                     )}
                     {view === "list" ? (
                       <div className="text-sm text-text-muted">
-                        {t(
-                          row.kind === "folder"
-                            ? "modules.documents.createdBy"
-                            : "modules.documents.uploadedBy",
-                          { user: row.uploadedBy },
-                        )}
+                        {t("modules.documents.uploadedBy", { user: row.uploadedBy })}
                       </div>
                     ) : null}
                   </div>
                 </div>
                 {!thumbnails && extraColumns.includes("createdAt") ? (
                   <div className="w-40 text-sm text-text-muted">{formatTime(row.createdAt)}</div>
-                ) : null}
-                {!thumbnails && extraColumns.includes("size") ? (
-                  <div className="w-24 text-sm text-text-muted">
-                    {row.size === null ? "" : formatBytes(row.size)}
-                  </div>
                 ) : null}
                 {!thumbnails ? (
                   <div className="w-48 text-sm text-text-muted">

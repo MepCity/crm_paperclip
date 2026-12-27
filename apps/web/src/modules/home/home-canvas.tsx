@@ -17,7 +17,7 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { apiFetch } from "@/lib/api/client/fetch";
-import { type GridEditing, GridFrame } from "@/modules/analytics/grid-frame";
+import { CARD_HOVER_CONTROL, type GridEditing, GridFrame } from "@/modules/analytics/grid-frame";
 import { ReorderDialog } from "@/modules/analytics/reorder-dialog";
 import { rememberHomeActivities, rememberHomeList } from "./actions";
 import { HomeComponentBody } from "./home-component";
@@ -184,7 +184,9 @@ export function HomeCanvas({
       {layout ? (
         layout(shown, (component) => (
           <article className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3">
-            <h2 className="font-semibold">{titleOf(component)}</h2>
+            <h2 className="text-[length:var(--size-card-title-font)] font-semibold text-text">
+              {titleOf(component)}
+            </h2>
             {body(component)}
           </article>
         ))
@@ -201,7 +203,9 @@ export function HomeCanvas({
                   className="gap-1 px-1"
                   aria-label={t("homePages.chooseView", { name: title })}
                 >
-                  <span className="text-xs font-bold tracking-wider text-text-muted">{title}</span>
+                  <span className="text-[length:var(--size-card-title-font)] font-semibold text-text">
+                    {title}
+                  </span>
                   <Icons.chevronDown aria-hidden className="size-3" />
                 </Button>
                 <Menu
@@ -231,6 +235,7 @@ export function HomeCanvas({
                 variant="icon"
                 size="compact"
                 aria-label={t("homePages.refresh", { name: title })}
+                className={CARD_HOVER_CONTROL}
                 onPress={refresh}
               >
                 <Icons.refresh className="size-3.5" aria-hidden />

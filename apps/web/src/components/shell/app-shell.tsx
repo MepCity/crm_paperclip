@@ -3,6 +3,7 @@
 import { MENU_APPS, type MenuAppId } from "@crm/core/apps/model";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { APP_NAME } from "@/app-info";
 import { KeyboardShortcuts } from "@/components/display/keyboard-shortcuts";
 import type { CreateInvitationAction } from "@/components/members/invite-member-dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { PreferenceProvider } from "@/lib/preferences";
 import { CommandWindowTool } from "@/modules/command-window/command-window";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { StickyNotesTool } from "@/modules/sticky-notes/sticky-notes";
-import { AppMenu } from "./app-menu";
+import { AppMark, AppMenu } from "./app-menu";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
 import { AccessibilityButton, HelpButton } from "./footer-tools";
@@ -200,6 +201,17 @@ export function AppShell({
                 <Icons.hideMenu className="size-(--size-topbar-icon)" aria-hidden />
               </Button>
             </div>
+            {isCalendar && (
+              <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center">
+                <Link
+                  href={`/crm/${orgSlug}`}
+                  aria-label={APP_NAME}
+                  className="inline-flex size-(--size-rail-product-selector-height) items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  <AppMark app={workspace} large />
+                </Link>
+              </div>
+            )}
             {isCalendar ? (
               <nav aria-label={t("shell.navigation")} className="flex flex-col gap-3 py-4">
                 {navConfig.links

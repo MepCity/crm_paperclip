@@ -382,6 +382,22 @@ const SHADOW_TOKENS = [
 
 const SIZE_GROUPS = [
   {
+    label: "Settings, calendar and dashboard cards",
+    tokens: [
+      "--size-setup-content-max-width",
+      "--size-setup-card-icon",
+      "--size-setup-card-icon-gap",
+      "--size-setup-link-font",
+      "--size-setup-link-pitch",
+      "--size-calendar-heading-row-height",
+      "--size-calendar-day-header-height",
+      "--size-calendar-sidebar-width",
+      "--size-calendar-sidebar-max-width",
+      "--size-card-title-font",
+      "--duration-card-controls",
+    ],
+  },
+  {
     label: "Activity forms",
     tokens: [
       "--size-meeting-window-width",

@@ -23,7 +23,7 @@ export function SettingsLayoutClient({
   const back = <SettingsReturnLink orgSlug={orgSlug} />;
 
   if (isSetupHome) {
-    return <div className="min-h-full bg-bg px-6 py-6 md:px-10 lg:px-14">{children}</div>;
+    return <div className="min-h-full bg-bg px-6 py-6">{children}</div>;
   }
 
   if (isModuleDetail) {

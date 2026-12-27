@@ -8,7 +8,7 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { ComponentFilterButton, type ComponentFiltering } from "./component-filter";
 import { ComponentView } from "./component-view";
-import { type GridEditing, GridFrame } from "./grid-frame";
+import { CARD_HOVER_CONTROL, type GridEditing, GridFrame } from "./grid-frame";
 import { componentTitle } from "./labels";
 import type { ComponentResult, RecordsRequest } from "./port";
 
@@ -78,6 +78,7 @@ export function ComponentGrid({
             variant="icon"
             size="compact"
             aria-label={t("modules.analytics.refreshComponent")}
+            className={CARD_HOVER_CONTROL}
             onPress={() => onRefresh(component.id)}
           >
             <Icons.refresh className="size-3.5" aria-hidden />

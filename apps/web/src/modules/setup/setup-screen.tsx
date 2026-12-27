@@ -2,7 +2,7 @@
 
 import { foldCase } from "@crm/core/text";
 import { ArrowDown, Search, X } from "lucide-react";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
@@ -39,7 +39,12 @@ export function SetupScreen({
   const t = useUiTranslations();
   const [query, setQuery] = useState("");
   const searchId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
   const permissions = usePermissions();
+
+  useEffect(() => {
+    searchRef.current?.focus();
+  }, []);
   const categories = useMemo(() => openCategories(all, permissions), [all, permissions]);
 
   const categoryTitle = useCallback((cat: SetupCategory) => t(categoryKey(cat)), [t]);
@@ -84,7 +89,7 @@ export function SetupScreen({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-(--size-setup-content-max-width) space-y-6">
       {/* Subheader: Setup Title, Search Input, and Customize Setup */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-4">
@@ -95,6 +100,7 @@ export function SetupScreen({
               aria-hidden="true"
             />
             <input
+              ref={searchRef}
               id={searchId}
               type="search"
               placeholder={t("setup.screen.searchSetup")}
@@ -132,7 +138,7 @@ export function SetupScreen({
       {/* Category Cards Navigation Grid */}
       <nav aria-label={t("setup.screen.navigation")}>
         {filteredCategories.length === 0 ? (
-          <div className="rounded-xl border border-border/80 bg-surface p-12 text-center text-text-muted shadow-xs">
+          <div className="rounded-lg bg-surface p-12 text-center text-text-muted shadow-xs">
             <p className="text-base">{t("setup.screen.noSettings", { query })}</p>
             <Button variant="ghost" size="sm" onClick={() => setQuery("")} className="mt-3">
               {t("setup.screen.clearSearchBtn")}
@@ -185,13 +191,13 @@ function SetupCard({
   return (
     <section
       aria-label={title}
-      className="flex flex-col rounded-xl border border-border/80 bg-surface p-5 shadow-xs transition-shadow hover:shadow-sm"
+      className="flex flex-col rounded-lg bg-surface p-5 shadow-xs transition-shadow hover:shadow-sm"
     >
-      <h2 className="mb-3.5 flex items-center gap-2.5 text-[15px] font-bold leading-tight text-text">
-        <Icon className="size-5 shrink-0 text-text-muted" aria-hidden="true" />
+      <h2 className="mb-3 flex items-center gap-(--size-setup-card-icon-gap) text-[15px] font-bold leading-tight text-text">
+        <Icon className="size-(--size-setup-card-icon) shrink-0 text-text" aria-hidden="true" />
         <span>{title}</span>
       </h2>
-      <ul className="flex flex-1 flex-col space-y-2 text-[13.5px]">
+      <ul className="flex flex-1 flex-col pl-[calc(var(--size-setup-card-icon)+var(--size-setup-card-icon-gap))] text-[length:var(--size-setup-link-font)]">
         {category.items.map((item) => (
           <SetupItemRow
             key={item.id}
@@ -222,7 +228,7 @@ function SetupItemRow({
 
   if (item.href && !reason) {
     return (
-      <li>
+      <li className="flex min-h-(--size-setup-link-pitch) items-center py-1">
         <Link
           href={item.href(orgSlug)}
           className="block leading-snug text-text transition-colors hover:text-accent-blue hover:underline"
@@ -243,7 +249,7 @@ function SetupItemRow({
   }
 
   return (
-    <li className="flex items-center leading-snug text-text/75">
+    <li className="flex min-h-(--size-setup-link-pitch) items-center py-1 leading-snug text-text/75">
       <span className="cursor-default select-none" title={reason ?? undefined}>
         {label}
         <span className="sr-only"> ({reason})</span>

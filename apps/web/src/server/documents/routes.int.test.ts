@@ -266,18 +266,23 @@ describe("documents routes", () => {
     expect(await bytes.text()).toBe(PDF);
 
     const list = async (as: As, id: string) =>
-      data<{ id: string; name: string; attachment?: unknown }>(
+      data<{ id: string; name: string; kind: string; attachment?: unknown }>(
         await call(as, "GET", "documents/folders/[folderId]/items", { folderId: id }),
       );
-    expect((await list(admin(), "my")).map((i) => i.name)).toEqual(["Leads"]);
+    const alwaysShown = ["Accounts", "Activities", "Calls", "Contacts", "Deals"];
+    expect((await list(admin(), "my")).map((i) => i.name).sort()).toEqual(
+      [...alwaysShown, "Leads"].sort(),
+    );
     const [folder] = await list(admin(), "my-Leads");
     expect(folder?.name).toBe("Yılmaz");
-    const [file] = await list(admin(), folder?.id as string);
+    const [attachmentsFolder] = await list(admin(), folder?.id as string);
+    expect(attachmentsFolder).toMatchObject({ name: "Attachments", kind: "folder" });
+    const [file] = await list(admin(), attachmentsFolder?.id as string);
     expect(file).toMatchObject({
       name: "Library.pdf",
       attachment: { ...params, attachmentId: attachment?.id },
     });
-    expect(await list(member, "my")).toEqual([]);
+    expect((await list(member, "my")).map((i) => i.name).sort()).toEqual(alwaysShown);
     expect(
       (
         await call(member, "GET", "documents/items/[itemId]/details", {
@@ -288,8 +293,10 @@ describe("documents routes", () => {
 
     // The folder follows the record to its new owner.
     await records.changeOwner("Leads", [lead.id], member.ctx.userId);
-    expect(await list(admin(), "my")).toEqual([]);
-    expect((await list(member, "my")).map((i) => i.name)).toEqual(["Leads"]);
+    expect((await list(admin(), "my")).map((i) => i.name).sort()).toEqual(alwaysShown);
+    expect((await list(member, "my")).map((i) => i.name).sort()).toEqual(
+      [...alwaysShown, "Leads"].sort(),
+    );
   });
 });
 

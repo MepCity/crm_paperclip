@@ -30,7 +30,7 @@ const LOOKS: Readonly<Record<Workspace | "voc" | "projects", { icon: Icon; color
   projects: { icon: Icons.projects, color: "bg-success text-primary-text" },
 };
 
-function AppMark({ app, large = false }: { app: keyof typeof LOOKS; large?: boolean }) {
+export function AppMark({ app, large = false }: { app: keyof typeof LOOKS; large?: boolean }) {
   const { icon: Glyph, color } = LOOKS[app];
   return (
     <span

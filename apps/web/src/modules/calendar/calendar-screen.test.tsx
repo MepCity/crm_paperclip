@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { render } from "@/test/render";
 import { type CalendarLocation, DEFAULT_CALENDAR_PREFERENCES } from "./calendar-model";
 import { CalendarScreen } from "./calendar-screen";
@@ -53,6 +54,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  resetPreferenceStoreForTests();
   vi.resetAllMocks();
   vi.restoreAllMocks();
 });
@@ -541,4 +544,86 @@ test("a holiday shows as a day off, and the organization's hours can be taken ov
     defaultView: "month",
     kinds: ["meeting", "call", "task", "appointment"],
   });
+});
+
+test("resizes the calendar left panel with keyboard and pointer, remembers width, and hides/shows the panel", async () => {
+  data({});
+  const user = userEvent.setup();
+  const view = render(
+    <PreferenceProvider orgSlug="acme" userId="user-a">
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+      >
+        <CalendarScreen
+          orgSlug="acme"
+          userId="user-a"
+          initialLocation={{
+            view: "week",
+            date: "2026-01-31",
+            mine: true,
+            kinds: ["meeting", "call", "task", "appointment"],
+          }}
+          initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
+        />
+      </QueryClientProvider>
+    </PreferenceProvider>,
+  );
+
+  await screen.findByRole("grid", { name: "week calendar 2026-01-31" });
+  const sidebar = screen.getByRole("complementary", { name: "Calendars" });
+  const separator = within(sidebar).getByRole("separator", { name: "Resize calendar panel" });
+  expect(separator.getAttribute("aria-valuemin")).toBe("256");
+  expect(separator.getAttribute("aria-valuemax")).toBe("356");
+  expect(separator.getAttribute("aria-valuenow")).toBe("256");
+  expect(separator.className).toContain("calendar-sidebar-resize");
+
+  // Keyboard resize + clamp at +100px (356px)
+  separator.focus();
+  await user.keyboard("{ArrowRight}{ArrowRight}");
+  expect(separator.getAttribute("aria-valuenow")).toBe("296");
+  expect(sidebar.style.getPropertyValue("--calendar-sidebar-width")).toBe("296px");
+
+  // Pointer drag beyond max clamps to 356px
+  fireEvent.pointerDown(separator, { button: 0, clientX: 296, pointerId: 1 });
+  fireEvent.pointerMove(separator, { clientX: 500, pointerId: 1 });
+  fireEvent.pointerUp(separator, { clientX: 500, pointerId: 1 });
+  expect(separator.getAttribute("aria-valuenow")).toBe("356");
+
+  // Remembered in browser storage across remounts
+  view.unmount();
+  resetPreferenceStoreForTests();
+  render(
+    <PreferenceProvider orgSlug="acme" userId="user-a">
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+      >
+        <CalendarScreen
+          orgSlug="acme"
+          userId="user-a"
+          initialLocation={{
+            view: "week",
+            date: "2026-01-31",
+            mine: true,
+            kinds: ["meeting", "call", "task", "appointment"],
+          }}
+          initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
+        />
+      </QueryClientProvider>
+    </PreferenceProvider>,
+  );
+  const restored = await screen.findByRole("separator", { name: "Resize calendar panel" });
+  expect(restored.getAttribute("aria-valuenow")).toBe("356");
+
+  // Double-click resets to default
+  fireEvent.doubleClick(restored);
+  expect(restored.getAttribute("aria-valuenow")).toBe("256");
+
+  // Panel icon hides and shows the left panel
+  await user.click(screen.getByRole("button", { name: "Hide calendar panel" }));
+  expect(screen.queryByRole("complementary", { name: "Calendars" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Show calendar panel" }));
+  expect(screen.getByRole("complementary", { name: "Calendars" })).toBeTruthy();
+
+  // Day header row carries the 45px header class
+  expect(document.querySelector(".calendar-day-header")).toBeTruthy();
 });

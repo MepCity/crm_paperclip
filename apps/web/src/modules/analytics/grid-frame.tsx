@@ -13,6 +13,10 @@ const GAP = 14;
 const DRAG_TYPE = "application/x-dashboard-component";
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+/** Card chrome controls shown on hover or focus without hiding them from keyboard or touch. */
+export const CARD_HOVER_CONTROL =
+  "opacity-0 transition-opacity duration-(--duration-card-controls) group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100";
+
 export interface GridItem {
   id: string;
   /** Twelfths of the width, and rows of the grid. */
@@ -125,7 +129,7 @@ export function GridFrame<T extends GridItem>({
                 height: shown.height * ROW_HEIGHT + (shown.height - 1) * GAP,
               } as CSSProperties
             }
-            className={`relative col-span-12 flex min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-border"} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
+            className={`group/card relative col-span-12 flex min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-border"} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
             onDragOver={(event) => dragged && event.preventDefault()}
             onDrop={(event) => {
               const from = items.findIndex(
@@ -148,7 +152,7 @@ export function GridFrame<T extends GridItem>({
               onDragEnd={() => setDragged(null)}
             >
               <h2
-                className="truncate text-xs font-bold tracking-wider text-text-muted"
+                className="truncate text-[length:var(--size-card-title-font)] font-semibold text-text"
                 title={title}
               >
                 {heading?.(item, title) ?? title}
@@ -161,6 +165,7 @@ export function GridFrame<T extends GridItem>({
                       variant="icon"
                       size="compact"
                       aria-label={t("dashboards.card.actions", { name: title })}
+                      className={CARD_HOVER_CONTROL}
                     >
                       <Icons.ellipsis className="size-4" aria-hidden />
                     </Button>
@@ -212,7 +217,7 @@ export function GridFrame<T extends GridItem>({
               <button
                 type="button"
                 aria-label={t("dashboards.card.resize", { name: title })}
-                className="absolute right-0 bottom-0 hidden size-5 cursor-nwse-resize touch-none lg:block print:hidden"
+                className={`absolute right-0 bottom-0 hidden size-5 cursor-nwse-resize touch-none lg:block print:hidden ${CARD_HOVER_CONTROL}`}
                 onPointerDown={(event) => startResize(item, event)}
                 onKeyDown={(event) => {
                   const step = {

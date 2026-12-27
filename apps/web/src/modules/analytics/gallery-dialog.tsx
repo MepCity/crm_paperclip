@@ -89,7 +89,7 @@ export function GalleryDialog({
                     }
                   >
                     <h3
-                      className="truncate pb-2 text-xs font-bold tracking-wider text-text-muted"
+                      className="truncate pb-2 text-[length:var(--size-card-title-font)] font-semibold text-text"
                       title={title}
                     >
                       {title}
