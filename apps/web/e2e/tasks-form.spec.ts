@@ -121,8 +121,8 @@ test("Task Information is one column in the spec order with the create defaults"
     .first()
     .evaluate((value) => value.getBoundingClientRect().x);
   expect(ownerValueX).toBe(fieldStart + 13);
-  expect(controls[1]?.elements.at(-1)?.width).toBe(28);
-  expect(controls[1]?.elements.at(-1)?.height).toBe(15);
+  expect(controls[1]?.elements.at(-1)?.width).toBe(30);
+  expect(controls[1]?.elements.at(-1)?.height).toBe(18);
   const order = await page
     .getByRole("heading", { name: "Task Information", exact: true })
     .locator("xpath=ancestor::*[@data-record-form-section][1]")

@@ -49,25 +49,12 @@
   gap: var(--size-form-action-gap);
 }
 
-.record-form-strip__action--cancel {
-  width: var(--size-form-page-cancel-width);
-}
-
-.record-form-strip__action--save-new {
-  width: var(--size-form-page-save-new-width);
-}
-
-.record-form-shell[data-form-layout="call"] .record-form-strip__action--save-new {
-  width: auto;
-  padding-inline: var(--space-4);
-}
-
-.record-form-strip__action--save {
-  width: var(--size-form-page-save-width);
-}
-
 .record-form-strip__action {
   white-space: nowrap;
+}
+
+.record-form-strip__action--cancel:lang(tr) {
+  letter-spacing: var(--tracking-form-cancel-tr);
 }
 
 .record-form-error-banner {
@@ -223,6 +210,10 @@
 [data-form-type="boolean"] .record-form-row__control {
   padding-top: var(--size-form-checkbox-inset-top);
   padding-left: var(--size-form-checkbox-inset-start);
+}
+
+:is([data-form-type="ALARM"], [data-form-type="RRULE"]) .record-form-row__control {
+  padding-top: var(--size-form-switch-inset-top);
 }
 
 /* record-detail.md › Form text baselines: interior text keeps 12 px above the cap and 12 px
@@ -561,8 +552,6 @@
 }
 
 [data-form-variant="activity"] [data-switch-variant="activity"] [data-switch-track] {
-  width: var(--size-activity-form-switch-width);
-  height: var(--size-activity-form-switch-height);
   border: 0;
   background: var(--color-activity-form-switch);
 }

@@ -125,25 +125,6 @@
   background-color: var(--color-list-row-hover-activities);
 }
 
-/* Rows 09-11: measured Create main-button widths (arrow width left as is). */
-.module-list-page[data-list-module="Tasks"] [data-split-button] > :first-child {
-  width: 99px;
-}
-
-.module-list-page[data-list-module="Meetings"] [data-split-button] > :first-child {
-  width: 125px;
-}
-
-.module-list-page[data-list-module="Calls"] [data-split-button] > :first-child {
-  width: 96px;
-}
-
-/* Row 05: Sort is 62 x 27 in the reference toolbar. */
-.module-list-page[data-list-variant="activities"] [data-list-toolbar] [data-part="sort"] {
-  width: 62px;
-  height: 27px;
-}
-
 /* Row 17: the reference filter rows read as enabled; do not fade them. */
 .module-list-page[data-list-variant="activities"] .filter-panel [data-disabled] {
   opacity: 1;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buttonSizes, buttonStyles } from "./button-styles";
+import { buttonSizeClass, buttonSizes, buttonStyles } from "./button-styles";
 
 describe("button styles", () => {
   it("exposes the full set of style variants", () => {
@@ -40,6 +40,7 @@ describe("button styles", () => {
         "listSelection",
         "listToolbar",
         "md",
+        "popup",
         "record",
         "relatedAction",
         "selectUserFooter",
@@ -50,5 +51,17 @@ describe("button styles", () => {
         "toolbar",
       ].sort(),
     );
+  });
+
+  it("uses intrinsic widths and counts the border in the form and record action padding", () => {
+    for (const size of ["formAction", "record"] as const) {
+      expect(buttonSizeClass("primary", size)).toContain("px-(--size-form-action-padding-inline)");
+      expect(buttonSizeClass("recordSecondary", size)).toContain(
+        "px-[calc(var(--size-form-action-padding-inline)-1px)]",
+      );
+      expect(buttonSizeClass("secondary", size)).not.toMatch(/(^| )(min-)?w-/);
+    }
+    expect(buttonSizes.popup).toBe(buttonSizes.relatedAction);
+    expect(buttonSizes.popup).not.toMatch(/(^| )(min-)?w-/);
   });
 });

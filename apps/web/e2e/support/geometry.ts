@@ -2,6 +2,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export type InkBox = { left: number; top: number; width: number; height: number };
 
+export async function inlineContentWidth(locator: Locator) {
+  return locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().width;
+  });
+}
+
 /** Legacy range coordinates for existing layout specs; use raster helpers for ink. */
 export async function textCapTop(locator: Locator) {
   return locator.evaluate((element) => {

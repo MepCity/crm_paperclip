@@ -179,7 +179,7 @@ export function ListToolbar({
                     laterModule={item.submenu ? undefined : item.laterModule}
                     isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
                     className={[
-                      "min-h-(--size-list-menu-row-height)",
+                      "min-h-(--size-list-menu-row-height)! px-(--size-list-actions-item-padding-inline)!",
                       item.separatorBefore ? "mt-1 border-t border-border pt-1" : "",
                       reason ? "opacity-50" : "",
                     ]

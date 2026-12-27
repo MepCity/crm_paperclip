@@ -60,6 +60,10 @@ test("Calls shell entry, single tab, view menu with search, columns and sorting"
   await expect(list.locator("[data-view-pill]")).toHaveText("Attended Calls");
 
   // Sort by Subject (CL-04)
+  const sort = list.getByRole("button", { name: "Sort", exact: true });
+  await expect(sort).toHaveCSS("height", "27px");
+  await expect(sort.locator("svg")).toBeVisible();
+  await list.getByRole("columnheader", { name: "Subject", exact: true }).hover();
   await list.getByRole("button", { name: "Subject column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Subject/);

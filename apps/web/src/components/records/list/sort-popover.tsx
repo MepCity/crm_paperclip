@@ -14,10 +14,10 @@ import "@/components/parts.css";
 const NONE_KEY = "sort-none";
 
 /**
- * Gap between the toolbar control and the Sort dialog. list-views.md › Sort popover measures
- * the outer box at y 138; the toolbar row the control sits in ends at y 132 (Create record y 99–132).
+ * Gap between the 27 px toolbar Sort button and the Sort dialog (outer box top y 138
+ * beneath the 27 px button centred in the 47 px toolbar).
  */
-const SORT_ANCHOR_OFFSET = 6;
+const SORT_ANCHOR_OFFSET = 9;
 
 /**
  * list-views.md › Sort By field dropdown measures the panel top at y 222, one pixel above the
@@ -71,7 +71,7 @@ export function SortPopover({ fields, sort, onApply, isDisabled, onOpenChange }:
       <Button
         variant="ghost"
         size="listToolbar"
-        className="gap-1"
+        className="gap-1 rounded-(--radius-list-toolbar-tile)!"
         data-part="sort"
         isDisabled={isDisabled}
         aria-label={t("records.list.sort")}
@@ -121,15 +121,15 @@ export function SortPopover({ fields, sort, onApply, isDisabled, onOpenChange }:
           </Select>
         </div>
         <div className="record-sort-actions">
-          <Button variant="secondary" size="toolbar" onPress={() => setOpen(false)}>
+          <Button variant="secondary" size="popup" onPress={() => changeOpen(false)}>
             {t("common.actions.cancel")}
           </Button>
           <Button
-            size="toolbar"
+            size="popup"
             isDisabled={!canApply}
             onPress={() => {
               onApply(noneSelected ? null : { field, order });
-              setOpen(false);
+              changeOpen(false);
             }}
           >
             {t("recordUi.sort.apply")}
@@ -161,6 +161,7 @@ function SortByFieldSelect({
   return (
     <SearchableSelect
       variant="sort"
+      autoFocus
       label={t("recordUi.sort.sortBy")}
       panelTitle={t("recordUi.sort.sortByFields")}
       searchLabel={t("records.list.searchFields")}

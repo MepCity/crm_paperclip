@@ -348,7 +348,6 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
         key={ctrl.id}
         variant="relatedAction"
         size="relatedAction"
-        className={ctrl.id === "add-campaigns" ? "min-w-[122px]" : undefined}
         laterModule={laterMod}
         onPress={ctrl.onAction}
       >

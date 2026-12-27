@@ -513,7 +513,6 @@ what the "no colour constants" rule forbids.
 | `--size-list-view-type-arrow-width` | `11px` | list-views.md › View type switcher › trailing dropdown arrow "11 × 6.5 px" ink box | from spec |
 | `--size-list-view-type-arrow-height` | `6.5px` | list-views.md › View type switcher › trailing dropdown arrow "11 × 6.5 px" ink box | from spec |
 | `--color-detail-divider` | `#d6d6e3` | record-detail.md › Details card › "`Hide Details` divider is 1 px `#D6D6E3`" | from spec |
-| `--size-detail-attach-width` | `78.5px` | record-detail.md › Related-list card › Card shell: Attach x 1359.5–1438 | measured |
 | `--size-detail-card-width` | `906px` | record-detail.md › Canvas and tab row › "first card left x 552, right x 1458" (906 px wide) | from spec |
 | `--size-detail-card-padding` | `20px` | record-detail.md › Related-list card › "Heading starts x 572" with card x 552 (20 px inset) | from spec |
 | `--size-detail-business-label-width` | `153.5px` | record-detail.md › Business card › labels end x 725.5 with card x 552 and 20 px inset | from spec |
@@ -549,9 +548,7 @@ what the "no colour constants" rule forbids.
 | `--size-detail-field-pencil-above-label-cap` | `3px` | record-detail.md › Details field pencil › antialiased ink top 1.5 px above label cap and ink bottom on the baseline; the margin lands on the icon box, whose ink starts ~0.9 px inside it, so the box offset carries 1.5 px more than the spec's ink figure | derived from spec |
 | `--size-list-view-name-width` | `600px` | list-views.md › View edit form › "name input spans roughly 600 px" | from spec |
 | `--size-list-column-lane-width` | `280px` | list-views.md › View edit form › "selected-column lane about 280 px wide" | from spec |
-| `--size-button-split-width` | `137.5px` | list-views.md › Create and action buttons › "Split Create Lead 137.5 × 33 px" | from spec |
 | `--size-button-split-height` | `33px` | list-views.md › Create and action buttons › "Split Create Lead 137.5 × 33 px" | from spec |
-| `--size-button-split-primary` | `102.5px` | list-views.md › Create and action buttons › "primary segment 102.5 px" | from spec |
 | `--size-button-split-arrow` | `34px` | list-views.md › Create and action buttons › "a 34 px arrow segment" | from spec |
 | `--size-button-gap` | `8.5px` | list-views.md › Create and action buttons › "An 8.5 px gap separates it from the ellipsis button" | from spec |
 | `--size-button-ellipsis-width` | `44px` | list-views.md › Create and action buttons › "ellipsis button, which is 44 × 32 px" | from spec |
@@ -672,8 +669,6 @@ what the "no colour constants" rule forbids.
 | `--size-popover-sort-label-gap` | `18px` | list-views.md › Sort popover › "glyphs at x 444.5–489.5, y 162–174.5" | from spec |
 | `--size-popover-sort-actions-offset` | `20px` | list-views.md › Sort popover › "20 px below the selectors" | from spec |
 | `--size-popover-sort-button-height` | `27px` | list-views.md › Sort popover › "27 px high" | from spec |
-| `--size-popover-sort-cancel-width` | `66.5px` | list-views.md › Sort popover › "Cancel is 66.5 px wide" | from spec |
-| `--size-popover-sort-apply-width` | `60px` | list-views.md › Sort popover › "disabled Apply is 60 px wide" | from spec |
 | `--size-popover-sort-button-gap` | `8px` | list-views.md › Sort popover › "after an 8 px gap" | from spec |
 | `--size-popover-sort-field-dropdown-width` | `380px` | list-views.md › Sort By field dropdown › "380 × 268 px popover" | from spec |
 | `--size-popover-sort-field-dropdown-height` | `268px` | list-views.md › Sort By field dropdown › "380 × 268 px popover" | from spec |
@@ -802,7 +797,7 @@ what the "no colour constants" rule forbids.
 | `--size-form-control-padding-block` | `8px` | record-detail.md › Layout › Visual layout › Create/edit form › Description textarea vertical inset | from spec |
 | `--size-form-action-height` | `32px` | record-detail.md › Layout › Visual layout › Create/edit form › Create form button row; Select User dialog footer | from spec |
 | `--size-form-action-gap` | `8px` | MEP-172 / MEP-174 › gap between strip action buttons | from spec |
-| `--size-form-action-padding-inline` | `14.5px` | MEP-172 interim › strip action button horizontal padding | from spec |
+| `--size-form-action-padding-inline` | `14px` | MEP-172 interim › strip action button horizontal padding | from spec |
 | `--size-form-field-group-padding-end` | `15px` | MEP-172 / MEP-174 › Address group input inset from right border (outer edge to input right +1 px border) | from spec |
 | `--size-form-field-group-body-top` | `30px` | MEP-172 / MEP-174 › first input below Address group top border (+1 px border to 31 px) | from spec |
 | `--size-form-field-group-margin-bottom` | `17px` | MEP-172 / MEP-174 › space below Address frame before next section title | from spec |
@@ -818,9 +813,6 @@ what the "no colour constants" rule forbids.
 | `--color-form-clear-address` | `#a0a8b8` | record-detail.md › Address frame › Clear All ink | from spec |
 | `--size-form-description-width` | `639px` | record-detail.md › Description Information and textarea › x 553–1192 | from spec |
 | `--size-form-description-extra-gap` | `17px` | record-detail.md › Description Information and textarea › 17 px larger than standard section gap | from spec |
-| `--size-form-page-cancel-width` | `74px` | record-detail.md › Fixed title/action strip › Cancel x 1181–1255 | from spec |
-| `--size-form-page-save-new-width` | `119.5px` | record-detail.md › Fixed title/action strip › Save and New x 1263–1382.5 | from spec |
-| `--size-form-page-save-width` | `59.5px` | record-detail.md › Fixed title/action strip › Save x 1390.5–1450 | from spec |
 | `--size-form-description-rule-gap` | `40px` | record-detail.md › Description Information and textarea › bottom y 750.5 to rule y 790.5 | from spec |
 | `--size-create-menu-width` | `670px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Popover panel › "x 534–1204, y 50–479 (670 × 429 px; border x 1203–1204, y 478–479)" | from spec |
 | `--size-create-menu-height` | `429px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Popover panel › "x 534–1204, y 50–479 (670 × 429 px; border x 1203–1204, y 478–479)" | from spec |
@@ -833,7 +825,7 @@ what the "no colour constants" rule forbids.
 | `--size-create-menu-search-height` | `30px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Search box › "x 565–852.5 (287.5 × 30 px), y 90–120" | from spec |
 | `--size-create-menu-list-top` | `75px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "10 visible before scroll, y 125–475" minus the panel top y 50 | from spec |
 | `--size-create-menu-list-height` | `350px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "10 visible before scroll, y 125–475" | from spec |
-| `--size-create-menu-row-height` | `34px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "row pitch 34 px" | from spec |
+| `--size-create-menu-row-height` | `32px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "row pitch 34 px" | from spec |
 | `--size-create-menu-row-icon` | `7px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "ink x 579.5–586.5, y 138.5–145.5 in the first row (7 × 7 px, strokes about 1 px, `#313949`)" | from spec |
 | `--size-create-menu-row-icon-inset` | `45.5px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › glyph ink "x 579.5" minus the panel left edge x 534 | from spec |
 | `--size-create-menu-row-label-gap` | `13px` | record-detail.md › Layout › Visual layout › Global create menu (`Create Records`) › Module list › "Text label starts x 599.5–600.5" minus the glyph ink end x 586.5 | from spec |
@@ -884,7 +876,6 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-record-tab-slice-width` | `108px` | record-detail.md › Canvas and tab row › 712 − 604 selected slice | from spec |
 | `--size-record-tab-slice-height` | `29px` | record-detail.md › Hidden-rail layout › Tab slices › 29 high | from spec |
 | `--size-record-menu-width` | `217px` | record-detail.md › More Options menu › Popover › 1380 − 1163 | from spec |
-| `--radius-record-menu` | `4px` | record-detail.md › More Options menu › Popover › 4 px corners | from spec |
 | `--size-record-menu-inset` | `5px` | record-detail.md › More Options menu › Rows and groups › 6 px inner highlight inset minus 1px edge; group padding | from spec |
 | `--size-record-menu-inset-inline` | `5.75px` | record-detail.md › More Options menu › Rows and groups › Highlight width 1373 − 1169.5 = 203.5; (217 − 203.5) / 2 minus 1px border | from spec |
 | `--size-record-menu-text-inset` | `10.25px` | record-detail.md › More Options menu › Rows and groups › 1180 − 1163 − 1 − 5.75 | from spec |
@@ -977,8 +968,6 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-activity-form-strip-height` | `63px` | Activity forms and inventory line items | Form layout |
 | `--size-activity-form-strip-content-offset` | `4.5px` | Activity forms and inventory line items | Form layout |
 | `--size-activity-form-strip-inset` | `30px` | Activity forms and inventory line items | Form layout |
-| `--size-activity-form-switch-width` | `28px` | Activity forms and inventory line items | Form layout |
-| `--size-activity-form-switch-height` | `15px` | Activity forms and inventory line items | Form layout |
 | `--color-activity-form-lookup` | `#69758a` | Activity forms and inventory line items | Form layout |
 | `--color-activity-form-switch` | `#c8cdd6` | Activity forms and inventory line items | Form layout |
 | `--color-activity-form-switch-subdued` | `#dee1e6` | Activity forms and inventory line items | Form layout |
@@ -1198,6 +1187,31 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--duration-shell-progress` | `1.5s` | Shell controls and motion › shell progress | existing value |
 | `--delay-shell-progress` | `0.2s` | Shell controls and motion › shell progress | existing value |
 | `--shadow-reminders` | `0 1px 16px rgb(0 0 0 / 30%)` | Shell controls and motion › reminders | existing value |
+| `--shadow-popup` | `0 2px 8px rgb(0 0 0 / 15%)` | Popup | measured |
+| `--shadow-popup-strong` | `0 2px 8px rgb(0 0 0 / 30%)` | Popup strong | measured |
+| `--radius-popup-button` | `4px` | Popup button | measured |
+| `--radius-create-menu-panel` | `10px` | Create menu panel | measured |
+| `--radius-switch-track` | `10px` | Switch track | measured |
+| `--size-popover-view-types-width` | `210px` | Popover view types width | measured |
+| `--size-view-types-menu-icon` | `18px` | View types menu icon | measured |
+| `--size-list-phone-icon` | `14px` | List phone icon | measured |
+| `--size-list-phone-icon-gap` | `8px` | List phone icon gap | measured |
+| `--size-button-split-padding-start` | `14px` | Button split padding start | measured |
+| `--size-button-split-padding-end` | `10px` | Button split padding end | measured |
+| `--size-popup-button-padding-inline` | `12px` | Popup button padding inline | measured |
+| `--tracking-form-cancel-tr` | `0.25px` | Form cancel tr | measured |
+| `--size-list-actions-item-padding-inline` | `20px` | List actions item padding inline | measured |
+| `--size-settings-menu-item-padding-inline` | `10px` | Settings menu item padding inline | measured |
+| `--size-settings-menu-icon-gap` | `9px` | Settings menu icon gap | measured |
+| `--size-settings-menu-notch` | `8px` | Settings menu notch | measured |
+| `--size-views-menu-entry-inset` | `26px` | Views menu entry inset | measured |
+| `--text-views-group-heading` | `13px` | Views group heading | measured |
+| `--size-views-menu-max-height` | `480px` | Views menu max height | measured |
+| `--size-create-menu-right-icon` | `16px` | Create menu right icon | measured |
+| `--size-create-menu-divider-inset` | `15px` | Create menu divider inset | measured |
+| `--size-switch-width` | `30px` | Switch width | measured |
+| `--size-switch-height` | `18px` | Switch height | measured |
+| `--size-form-switch-inset-top` | `9px` | Form switch inset top | measured |
 
 ### Measured values that carry no token
 

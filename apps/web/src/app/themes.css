@@ -273,6 +273,8 @@ html[data-mode]
   --shadow-sm: 0 1px 2px 0 light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.4));
   --shadow-md: 0 4px 6px -1px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.5));
   --shadow-lg: 0 10px 15px -3px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.6));
+  --shadow-popup: 0 2px 8px light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 45%));
+  --shadow-popup-strong: 0 2px 8px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%));
   --color-auth-title: light-dark(#223458, #f0f2f7);
   --color-auth-street: light-dark(
     color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%),

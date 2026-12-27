@@ -508,6 +508,20 @@ function CreateRecordPlus(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Original coloured geometric mark for the Projects collaboration entry. */
+function ProjectsMark(props: SVGProps<SVGSVGElement>) {
+  const { "aria-label": _label, ...rest } = props;
+  return (
+    // biome-ignore lint/a11y/noSvgWithoutTitle: decorative unless aria-label is provided
+    <svg viewBox="0 0 16 16" fill="none" {...filterIconRoleProps(props)} {...rest}>
+      <rect x="1.5" y="2" width="5.5" height="5.5" rx="1.25" fill="var(--color-accent-blue)" />
+      <rect x="9" y="2" width="5.5" height="5.5" rx="1.25" fill="var(--color-monogram)" />
+      <rect x="1.5" y="9" width="5.5" height="5" rx="1.25" fill="var(--color-accent-amber)" />
+      <rect x="9" y="9" width="5.5" height="5" rx="1.25" fill="var(--color-accent-orange)" />
+    </svg>
+  );
+}
+
 export type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 const ThinBuilding = thin(Building2);
@@ -557,6 +571,7 @@ export const Icons = {
   filterChevronRight: FilterChevronRight,
   filterSearch: FilterSearch,
   createRecordPlus: CreateRecordPlus,
+  projectsMark: ProjectsMark,
   columnSortAsc: ColumnSortArrowUp,
   columnSortDesc: ColumnSortArrowDown,
   fieldEdit: FieldEdit,

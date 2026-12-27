@@ -331,6 +331,9 @@ test("views menu focuses the search box, folds with filled triangles, truncates 
   expect(longView.querySelector("span.truncate")?.getAttribute("title")).toBe(
     "All Leads with a very long name that truncates",
   );
+  const list = longView.closest('[role="group"]');
+  expect(list?.className).toContain("overflow-y-auto");
+  expect(list?.contains(screen.getByRole("menuitem", { name: "New Custom View" }))).toBe(false);
 
   await user.click(groupItem);
   expect(groupItem.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 4.5 8");

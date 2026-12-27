@@ -2,7 +2,7 @@
 
 import { foldCase } from "@crm/core/text";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentType, type SVGProps, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -69,26 +69,32 @@ export function CreateRecordsMenu({
   const [open, setOpen] = useState(false);
   const trigger = usePanelReturnFocus(open);
   const [query, setQuery] = useState("");
-  const search = useRef<HTMLDivElement | null>(null);
   const isAllowed = useCanCreateModules();
   const configurations = [
     ...(isAllowed.organization
-      ? [{ id: "organization", label: t("teamModules.newOrganization"), type: "custom" }]
+      ? [
+          {
+            id: "organization",
+            label: t("teamModules.newOrganization"),
+            type: "custom",
+            icon: Icons.grid,
+          },
+        ]
       : []),
-    ...(isAllowed.team ? [{ id: "team", label: t("teamModules.new"), type: "team" }] : []),
+    ...(isAllowed.team
+      ? [{ id: "team", label: t("teamModules.new"), type: "team", icon: Icons.network }]
+      : []),
   ];
   const visible = translated.filter(
     (entry) => !COLLABORATION.includes(entry.id) && matchesEntry(entry, query),
   );
   const collaboration = translated.filter(({ id }) => COLLABORATION.includes(id));
-  useEffect(() => {
-    if (!open) return;
-    // The reference opens with the search box focused. React Aria focuses the dialog itself
-    // in the same commit, so the box is focused after that settles.
-    const frame = requestAnimationFrame(() => search.current?.querySelector("input")?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-  const row = (id: string, name: string, href: string) => (
+  const row = (
+    id: string,
+    name: string,
+    href: string,
+    Icon?: ComponentType<SVGProps<SVGSVGElement>>,
+  ) => (
     <Link
       key={id}
       variant="body"
@@ -97,7 +103,11 @@ export function CreateRecordsMenu({
       prefetch={false}
       onPress={() => setOpen(false)}
     >
-      <Icons.createRecordPlus className="create-records-row-icon" aria-hidden />
+      {Icon ? (
+        <Icon className="create-records-row-icon create-records-row-icon--custom" aria-hidden />
+      ) : (
+        <Icons.createRecordPlus className="create-records-row-icon" aria-hidden />
+      )}
       <span>{name}</span>
     </Link>
   );
@@ -131,8 +141,9 @@ export function CreateRecordsMenu({
         className="create-records-panel w-(--size-create-menu-width) h-(--size-create-menu-height)"
         contentClassName="create-records-content"
       >
-        <div className="create-records-search" ref={search}>
+        <div className="create-records-search">
           <TextField
+            autoFocus
             label={t("common.actions.search")}
             placeholder={t("common.actions.search")}
             variant="filter-search"
@@ -148,8 +159,8 @@ export function CreateRecordsMenu({
             {configurations.length > 0 && (
               <section aria-labelledby="create-records-configurations">
                 <h3 id="create-records-configurations">{t("teamModules.newConfigurations")}</h3>
-                {configurations.map(({ id, label: name, type }) =>
-                  row(id, name, `/crm/${orgSlug}/settings/modules/create?moduleType=${type}`),
+                {configurations.map(({ id, label: name, type, icon }) =>
+                  row(id, name, `/crm/${orgSlug}/settings/modules/create?moduleType=${type}`, icon),
                 )}
               </section>
             )}
@@ -162,6 +173,7 @@ export function CreateRecordsMenu({
                     t("metadata.modules.Projects.plural"),
                     // The page that introduces them, while they are not installed.
                     isShutModule(permissions, id) ? moduleTabPath(orgSlug, id) : path(orgSlug),
+                    Icons.projectsMark,
                   ),
                 )}
               </section>

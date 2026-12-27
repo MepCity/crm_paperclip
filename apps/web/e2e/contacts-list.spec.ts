@@ -42,9 +42,11 @@ test("Contacts shell, views, sorting, filters, alphabet, paging and record route
   await page.getByRole("menuitem", { name: "All Contacts", exact: true }).click();
   await expect(page).toHaveURL(/\/custom-view\/all-contacts\/list$/);
   await expect(list.locator("[data-view-pill]")).toHaveText("All Contacts");
+  await list.getByRole("columnheader", { name: "Contact Name", exact: true }).hover();
   await list.getByRole("button", { name: "Contact Name column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Full_Name/);
+  await list.getByRole("columnheader", { name: "Contact Name", exact: true }).hover();
   await list.getByRole("button", { name: "Filter by first letter" }).click();
   await page.getByRole("option", { name: "A", exact: true }).click();
   await expect(list.getByRole("button", { name: "Filter by first letter" })).toContainText("A");

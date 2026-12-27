@@ -52,6 +52,7 @@ test("Campaigns shell entry, views, columns and sorting", async ({ page }) => {
   await expect(list.locator("[data-view-pill]")).toHaveText("All Campaigns");
 
   // CL-04 sort
+  await list.getByRole("columnheader", { name: "Campaign Name", exact: true }).hover();
   await list.getByRole("button", { name: "Campaign Name column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Campaign_Name/);
@@ -65,6 +66,7 @@ test("Campaigns filter, alphabet, empty state and record route", async ({ page }
   await expect(list.getByRole("table", { name: "Records" })).toBeVisible();
 
   // CL-34 alphabet
+  await list.getByRole("columnheader", { name: "Campaign Name", exact: true }).hover();
   await list.getByRole("button", { name: "Filter by first letter" }).click();
   await page.getByRole("option", { name: "A", exact: true }).click();
   await expect(list.getByRole("button", { name: "Filter by first letter" })).toContainText("A");

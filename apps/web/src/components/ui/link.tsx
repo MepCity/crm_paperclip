@@ -7,7 +7,7 @@ import {
   type LinkProps as AriaLinkProps,
   composeRenderProps,
 } from "react-aria-components";
-import { buttonSizes, buttonStyles } from "./button";
+import { buttonSizeClass, type buttonSizes, buttonStyles } from "./button-styles";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "./later-module";
 
 export type LinkVariant =
@@ -41,7 +41,7 @@ function LinkPending() {
 }
 
 const linkBase =
-  "outline-none transition-colors data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
+  "outline-none motion-safe:transition-colors data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
   "data-focus-visible:ring-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed";
 
 export function Link({
@@ -67,7 +67,7 @@ export function Link({
           ? "text-primary rounded-sm data-hovered:underline"
           : variant === "body"
             ? "rounded-sm text-text"
-            : `inline-flex shrink-0 whitespace-nowrap items-center justify-center ${variant.startsWith("record") ? "" : "font-semibold"} rounded-md ${buttonStyles[variant]} ${buttonSizes[size]}`;
+            : `inline-flex shrink-0 whitespace-nowrap items-center justify-center ${variant.startsWith("record") ? "" : "font-semibold"} rounded-md ${buttonStyles[variant]} ${buttonSizeClass(variant, size)}`;
 
   return (
     <AriaLink

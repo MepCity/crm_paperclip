@@ -1,7 +1,7 @@
 import { build, field } from "@crm/core/canvas/build";
 import type { CanvasView } from "@crm/core/canvas/model";
 import type { FieldDefinition, RecordData } from "@crm/core/records";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ViewTypeSwitcher } from "@/components/records/list/view-type-switcher";
@@ -103,6 +103,15 @@ function switcher(over: Partial<ListCanvas>) {
 it("offers the designs behind the arrow", async () => {
   const user = userEvent.setup();
   const { canvas, arrow } = switcher({});
+  arrow.focus();
+  await user.keyboard("{Enter}");
+  const menu = screen.getByRole("menu");
+  expect(menu.parentElement?.className).toContain("w-(--size-popover-view-types-width)");
+  expect(menu.querySelector("[data-focused]")).toBeNull();
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(within(menu).getByRole("menuitem", { name: "Mine" }));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(arrow));
   await user.click(arrow);
   await user.click(screen.getByRole("menuitem", { name: "Mine" }));
   expect(canvas.choose).toHaveBeenCalledWith("d1");

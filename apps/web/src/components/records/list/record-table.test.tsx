@@ -255,12 +255,13 @@ test("draws the column options trigger only for fields in the sortable set", () 
   expect(screen.queryByRole("button", { name: "Email column options" })).toBeNull();
 });
 
-test("keeps the link column trigger visible and reveals the others on hover or focus", () => {
+test("gives the name header its own reveal state and keeps ordinary column triggers on hover or focus", () => {
   render(<Harness records={[record("rec-001", "Lead 001")]} />);
 
   const link = screen.getByRole("button", { name: "Name column options" });
   const company = screen.getByRole("button", { name: "Company column options" });
-  expect(link.className).not.toContain("opacity-0");
+  expect(link.closest("th")?.hasAttribute("data-name-column")).toBe(true);
+  expect(link.closest("th")?.hasAttribute("data-alphabet-active")).toBe(false);
   expect(company.className).toContain("opacity-0");
   expect(company.className).toContain("group-hover/column:opacity-100");
   expect(company.className).toContain("group-focus-within/column:opacity-100");
@@ -364,6 +365,7 @@ test("the alphabetical control shows the chosen letter", () => {
     />,
   );
   expect(control().textContent).toBe("R");
+  expect(control().closest("th")?.hasAttribute("data-alphabet-active")).toBe(true);
 });
 
 test("picking a letter in the list reports it, All reports null, and the list closes", async () => {
@@ -461,6 +463,11 @@ test("renders a Call control for populated phone cells that opens the Log a Call
   );
   const callBtn = screen.getByRole("button", { name: "Call" });
   expect(callBtn.getAttribute("data-later-module")).toBeNull();
+  expect(callBtn.className).toContain("ms-(--size-list-phone-icon-gap)");
+  expect(callBtn.className).toContain("data-hovered:text-text");
+  expect(callBtn.querySelector("svg")?.getAttribute("class")).toContain(
+    "size-(--size-list-phone-icon)",
+  );
   fireEvent.click(callBtn);
   expect(push).toHaveBeenCalledWith("/crm/acme/tab/Calls/create");
 });

@@ -37,8 +37,6 @@ const LIST_PASS = {
   "--size-popover-sort-label-gap": "18px",
   "--size-popover-sort-actions-offset": "20px",
   "--size-popover-sort-button-height": "27px",
-  "--size-popover-sort-cancel-width": "66.5px",
-  "--size-popover-sort-apply-width": "60px",
   "--size-popover-sort-button-gap": "8px",
 } as const;
 
@@ -119,6 +117,26 @@ test("list-pass names and values match tokens.css and the source table", () => {
     expect(documentedByName.get(name)?.value.toLowerCase()).toBe(value);
     expect(documentedByName.get(name)?.source).toContain("list-views.md");
     expect(documentedByName.get(name)?.source).not.toContain("not yet measured");
+  }
+});
+
+test("list menus, commands and form switches use the current measurements", () => {
+  const byName = new Map(declared.map(({ name, value }) => [name, value]));
+  for (const [name, value] of Object.entries({
+    "--size-popover-view-types-width": "210px",
+    "--size-view-types-menu-icon": "18px",
+    "--size-list-phone-icon": "14px",
+    "--size-list-phone-icon-gap": "8px",
+    "--size-form-action-padding-inline": "14px",
+    "--size-popup-button-padding-inline": "12px",
+    "--radius-popup-button": "4px",
+    "--size-create-menu-row-height": "32px",
+    "--radius-create-menu-panel": "10px",
+    "--size-switch-width": "30px",
+    "--size-switch-height": "18px",
+    "--radius-switch-track": "10px",
+  })) {
+    expect(byName.get(name), name).toBe(value);
   }
 });
 

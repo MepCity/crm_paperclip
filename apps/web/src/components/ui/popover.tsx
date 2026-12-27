@@ -15,7 +15,7 @@ import {
 export { DialogTrigger as PopoverTrigger };
 
 const popoverClass =
-  "bounded-popover rounded-md border border-border bg-surface shadow-lg outline-none";
+  "bounded-popover rounded-md border border-border bg-surface shadow-(--shadow-popup) outline-none";
 
 export function Popover({
   title,

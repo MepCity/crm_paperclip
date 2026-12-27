@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { CreateRecordsMenu } from "./create-records";
 import { type CreateRecordEntry, createRecordsNav } from "./nav";
@@ -91,6 +92,18 @@ test("The keyboard opens the menu with the search box focused and Escape closes 
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+
+test("the Turkish create menu gives Projects its localized name and colored mark", async () => {
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="tr">
+      <CreateRecordsMenu orgSlug="example" />
+    </LanguageProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Kayıtlar Oluştur" }));
+  const project = await screen.findByRole("link", { name: "Projeler" });
+  expect(project.querySelectorAll("svg rect")).toHaveLength(4);
 });
 
 test("A click outside the panel closes the menu", async () => {

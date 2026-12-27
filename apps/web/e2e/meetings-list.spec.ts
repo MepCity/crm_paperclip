@@ -64,6 +64,10 @@ test("Meetings shell entry, single tab, view menu with search, columns and sorti
   await expect(list.locator("[data-view-pill]")).toHaveText("Completed Meetings");
 
   // Sort by Title (ML-04)
+  const sort = list.getByRole("button", { name: "Sort", exact: true });
+  await expect(sort).toHaveCSS("height", "27px");
+  await expect(sort.locator("svg")).toBeVisible();
+  await list.getByRole("columnheader", { name: "Title", exact: true }).hover();
   await list.getByRole("button", { name: "Title column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Event_Title/);

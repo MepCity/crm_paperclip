@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectWithin1 } from "./geometry";
 import { expect } from "./test";
 
 /**
@@ -16,6 +17,19 @@ export async function expectViewMenu(page: Page, views: readonly string[]) {
     "Manage Custom View",
   ]);
   await expect(menu.getByRole("separator")).toHaveCount(2);
+  const heading = menu.getByRole("menuitem", { name: "Public Views" });
+  await expect(heading).toHaveCSS("font-size", "13px");
+  await expect(heading).toHaveCSS("height", "32px");
+  const firstView = menu.getByRole("menuitem").nth(1);
+  const label = firstView.getByText(views[0] ?? "", { exact: true });
+  const popoverBox = await menu.locator("..").boundingBox();
+  const labelBox = await label.boundingBox();
+  expectWithin1((labelBox?.x ?? 0) - (popoverBox?.x ?? 0), 33);
+  const viewList = firstView.locator("xpath=ancestor::*[@role='group'][1]");
+  await expect(viewList).toHaveCSS("overflow-y", "auto");
+  for (const name of ["Show custom views as Dropdown", "New Custom View", "Manage Custom View"]) {
+    await expect(menu.getByRole("menuitem", { name })).toBeInViewport({ ratio: 1 });
+  }
 }
 
 /** The commands on the tab of the open view; of a ready-made view the last three are muted. */

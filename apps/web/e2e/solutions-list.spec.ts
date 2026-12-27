@@ -42,6 +42,7 @@ test("Solutions shell entry, views, columns and sorting", async ({ page }) => {
   await expect(list.locator("[data-view-pill]")).toHaveText("All Solutions");
 
   // SL-04 sort
+  await list.getByRole("columnheader", { name: "Solution Title", exact: true }).hover();
   await list.getByRole("button", { name: "Solution Title column options" }).click();
   await page.getByRole("menuitem", { name: "Asc", exact: true }).click();
   await expect(page).toHaveURL(/sort_by=Solution_Title/);
@@ -55,6 +56,7 @@ test("Solutions filter, alphabet, empty state and record route", async ({ page }
   await expect(list.getByRole("table", { name: "Records" })).toBeVisible();
 
   // SL-34 alphabet
+  await list.getByRole("columnheader", { name: "Solution Title", exact: true }).hover();
   await list.getByRole("button", { name: "Filter by first letter" }).click();
   await page.getByRole("option", { name: "A", exact: true }).click();
   await expect(list.getByRole("button", { name: "Filter by first letter" })).toContainText("A");

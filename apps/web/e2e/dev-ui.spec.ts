@@ -256,8 +256,8 @@ test("token demo renders the values measured in the shell and list specs", async
   await expect(sample("--color-text-empty")).toHaveCSS("background-color", "rgb(139, 154, 185)");
   // Data and trailing column widths: "200 px per column".
   await expect(sample("--size-list-column-width")).toHaveCSS("width", "200px");
-  // Create and action buttons: "Split Create Lead 137.5 × 33 px".
-  await expect(sample("--size-button-split-width")).toHaveCSS("width", "137.5px");
+  await expect(sample("--size-button-split-padding-start")).toHaveCSS("width", "14px");
+  await expect(sample("--size-button-split-padding-end")).toHaveCSS("width", "10px");
   // Manage Columns dialog: "about 16 px corners".
   await expect(sample("--radius-xl")).toHaveCSS("border-radius", "16px");
   // Selected / disabled: checkbox radius "2–3 px"; the token keeps 2 px.

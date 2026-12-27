@@ -84,14 +84,21 @@ export function Select<T extends object>({
             }
           >
             <SelectValue className="truncate" />
-            <Icons.chevronDown
-              className={
-                variant === "filter"
-                  ? "h-3 w-3 shrink-0 text-text"
-                  : "h-4 w-4 shrink-0 text-text-muted"
-              }
-              aria-hidden="true"
-            />
+            {variant === "sort" ? (
+              <Icons.recordFormCaret
+                className="h-(--size-form-caret-height) w-(--size-form-caret-width) shrink-0 text-(--color-form-caret)"
+                aria-hidden="true"
+              />
+            ) : (
+              <Icons.chevronDown
+                className={
+                  variant === "filter"
+                    ? "h-3 w-3 shrink-0 text-text"
+                    : "h-4 w-4 shrink-0 text-text-muted"
+                }
+                aria-hidden="true"
+              />
+            )}
           </Button>
           {description && (
             <Text slot="description" className="text-sm text-text-muted">
@@ -104,13 +111,17 @@ export function Select<T extends object>({
             maxHeight={filterMaxHeight}
             className={
               variant === "filter"
-                ? "filter-operator-popover shadow-lg"
-                : "selection-panel max-h-60 overflow-auto rounded-md border border-border bg-surface shadow-lg outline-none"
+                ? "filter-operator-popover shadow-(--shadow-popup)"
+                : "selection-panel max-h-60 overflow-auto rounded-md border border-border bg-surface shadow-(--shadow-popup) outline-none"
             }
           >
             <ListBox
               items={items}
-              className={variant === "filter" ? "filter-operator-list" : "p-1 outline-none"}
+              className={
+                variant === "filter"
+                  ? "filter-operator-list"
+                  : "px-1 py-(--size-menu-inset) outline-none"
+              }
             >
               {children}
             </ListBox>

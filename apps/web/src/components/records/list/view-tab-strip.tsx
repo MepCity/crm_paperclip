@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BesidePageTitle } from "@/components/shell/page-title";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuDivider, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuDivider, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { VIEW_GROUPS, viewCategoryOf } from "./view-groups";
@@ -123,7 +123,6 @@ export function ViewTabStrip({
         placement="bottom start"
         appearance="measured"
         width="views"
-        tall
         autoFocus={false}
         header={
           <TextField
@@ -137,87 +136,95 @@ export function ViewTabStrip({
           />
         }
       >
-        {sections.flatMap((section) => [
+        <MenuSection className="min-h-0 flex-1 overflow-y-auto p-(--size-menu-inset)">
+          {sections.flatMap((section) => [
+            <MenuItem
+              key={section.id}
+              id={section.id}
+              appearance="measured"
+              aria-expanded={!closed.has(section.id)}
+              shouldCloseOnSelect={false}
+              onAction={() => toggle(section.id)}
+              className="min-h-(--size-list-menu-row-height)! text-[length:var(--text-views-group-heading)]! font-semibold! text-text-strong!"
+            >
+              <span className="flex min-w-0 w-full items-center gap-2">
+                {closed.has(section.id) ? (
+                  <Icons.filterChevronRight
+                    aria-hidden
+                    className="h-(--size-list-filter-chevron-width) w-(--size-list-filter-chevron-height) shrink-0 text-text-strong"
+                  />
+                ) : (
+                  <Icons.filterChevronDown
+                    aria-hidden
+                    className="h-(--size-list-filter-chevron-height) w-(--size-list-filter-chevron-width) shrink-0 text-text-strong"
+                  />
+                )}
+                <span className="min-w-0 flex-1 truncate">{t(section.heading)}</span>
+              </span>
+            </MenuItem>,
+            ...(closed.has(section.id)
+              ? []
+              : section.rows.map((view) => (
+                  <MenuItem
+                    key={`${section.id}:${view.id}`}
+                    id={`${section.id}:${view.id}`}
+                    appearance="measured"
+                    textValue={view.name}
+                    onAction={() => onViewChange?.(view.id)}
+                    className="relative min-h-(--size-list-menu-row-height)! ps-(--size-views-menu-entry-inset)!"
+                  >
+                    <span className="flex min-w-0 w-full items-center">
+                      {isCurrent(view) ? (
+                        <Icons.check
+                          aria-hidden
+                          className="absolute left-1.5 h-3.5 w-3.5 shrink-0 text-text"
+                        />
+                      ) : null}
+                      <span className="min-w-0 flex-1 truncate" title={view.name}>
+                        {view.name}
+                      </span>
+                    </span>
+                  </MenuItem>
+                ))),
+          ])}
+        </MenuSection>
+        <MenuDivider className="my-0 shrink-0" />
+        <MenuSection className="shrink-0 p-(--size-menu-inset)">
           <MenuItem
-            key={section.id}
-            id={section.id}
+            id="dropdown"
             appearance="measured"
-            shouldCloseOnSelect={false}
-            onAction={() => toggle(section.id)}
-            className="min-h-(--size-list-menu-row-height) font-semibold"
+            className="min-h-(--size-list-menu-row-height)! py-1"
+            {...(onAsDropdown ? { onAction: () => onAsDropdown(!asDropdown) } : later)}
           >
             <span className="flex min-w-0 w-full items-center gap-2">
-              {closed.has(section.id) ? (
-                <Icons.filterChevronRight
-                  aria-hidden
-                  className="h-(--size-list-filter-chevron-width) w-(--size-list-filter-chevron-height) shrink-0 text-text-muted"
-                />
-              ) : (
-                <Icons.filterChevronDown
-                  aria-hidden
-                  className="h-(--size-list-filter-chevron-height) w-(--size-list-filter-chevron-width) shrink-0 text-text-muted"
-                />
-              )}
-              <span className="min-w-0 flex-1 truncate">{t(section.heading)}</span>
+              <Icons.eye aria-hidden className="h-4 w-4 shrink-0 text-text-muted" />
+              <span className="min-w-0 flex-1 whitespace-normal leading-snug">
+                {t(asDropdown ? "records.chrome.showAsTabs" : "records.chrome.showAsDropdown")}
+              </span>
             </span>
-          </MenuItem>,
-          ...(closed.has(section.id)
-            ? []
-            : section.rows.map((view) => (
-                <MenuItem
-                  key={`${section.id}:${view.id}`}
-                  id={`${section.id}:${view.id}`}
-                  appearance="measured"
-                  textValue={view.name}
-                  onAction={() => onViewChange?.(view.id)}
-                  className="min-h-(--size-list-menu-row-height)"
-                >
-                  <span className="flex min-w-0 w-full items-center gap-2">
-                    {isCurrent(view) ? (
-                      <Icons.check aria-hidden className="h-4 w-4 shrink-0" />
-                    ) : null}
-                    <span className="min-w-0 flex-1 truncate" title={view.name}>
-                      {view.name}
-                    </span>
-                  </span>
-                </MenuItem>
-              ))),
-        ])}
-        <MenuDivider />
-        <MenuItem
-          id="dropdown"
-          appearance="measured"
-          className="min-h-(--size-list-menu-row-height)"
-          {...(onAsDropdown ? { onAction: () => onAsDropdown(!asDropdown) } : later)}
-        >
-          <span className="flex min-w-0 w-full items-center gap-2">
-            <Icons.eye aria-hidden className="h-4 w-4 shrink-0 text-text-muted" />
-            <span className="min-w-0 flex-1 truncate">
-              {t(asDropdown ? "records.chrome.showAsTabs" : "records.chrome.showAsDropdown")}
-            </span>
-          </span>
-        </MenuItem>
-        {hideViewManagement ? null : <MenuDivider />}
-        {hideViewManagement ? null : (
-          <MenuItem
-            id="new"
-            appearance="measured"
-            className="min-h-(--size-list-menu-row-height) text-primary!"
-            {...(onNew ? { onAction: onNew } : later)}
-          >
-            {t("records.chrome.newView")}
           </MenuItem>
-        )}
-        {hideViewManagement ? null : (
-          <MenuItem
-            id="manage"
-            appearance="measured"
-            className="min-h-(--size-list-menu-row-height) text-primary!"
-            {...(onManage ? { onAction: onManage } : later)}
-          >
-            {t("records.chrome.manageViews")}
-          </MenuItem>
-        )}
+          {hideViewManagement ? null : <MenuDivider />}
+          {hideViewManagement ? null : (
+            <MenuItem
+              id="new"
+              appearance="measured"
+              className="min-h-(--size-list-menu-row-height)! text-primary!"
+              {...(onNew ? { onAction: onNew } : later)}
+            >
+              {t("records.chrome.newView")}
+            </MenuItem>
+          )}
+          {hideViewManagement ? null : (
+            <MenuItem
+              id="manage"
+              appearance="measured"
+              className="min-h-(--size-list-menu-row-height)! text-primary!"
+              {...(onManage ? { onAction: onManage } : later)}
+            >
+              {t("records.chrome.manageViews")}
+            </MenuItem>
+          )}
+        </MenuSection>
       </Menu>
     </MenuTrigger>
   ) : null;

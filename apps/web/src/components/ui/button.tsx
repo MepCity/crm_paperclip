@@ -7,7 +7,7 @@ import {
   type ButtonProps as AriaButtonProps,
   composeRenderProps,
 } from "react-aria-components";
-import { buttonSizes, buttonStyles } from "./button-styles";
+import { buttonSizeClass, buttonSizes, buttonStyles } from "./button-styles";
 import { laterModuleProps, type ModuleKey, useLaterModule } from "./later-module";
 import { Spinner } from "./spinner";
 
@@ -45,7 +45,7 @@ function scheduleClearPendingAnnouncements(): void {
 }
 
 const buttonBase =
-  "inline-flex shrink-0 whitespace-nowrap items-center justify-center outline-none transition-colors " +
+  "inline-flex shrink-0 whitespace-nowrap items-center justify-center outline-none motion-safe:transition-colors " +
   "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring data-focus-visible:ring-offset-2 " +
   "data-disabled:opacity-50 data-disabled:cursor-not-allowed " +
   "data-pending:opacity-50 data-pending:cursor-wait";
@@ -99,7 +99,8 @@ export function Button({
       isPending={isPending}
       className={composeRenderProps(
         className,
-        (extra) => `${buttonBase} ${buttonStyles[variant]} ${buttonSizes[size]} ${extra ?? ""}`,
+        (extra) =>
+          `${buttonBase} ${buttonStyles[variant]} ${buttonSizeClass(variant, size)} ${extra ?? ""}`,
       )}
     >
       {(renderProps) => (

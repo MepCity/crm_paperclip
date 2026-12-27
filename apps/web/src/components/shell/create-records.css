@@ -9,20 +9,28 @@ button.create-records-trigger {
   transition: background-color var(--duration-shell-control) ease;
 }
 
-button.create-records-trigger:is([data-hovered], [aria-expanded="true"]) {
+button.create-records-trigger[data-hovered] {
   background-color: var(--color-shell-create-active);
+}
+
+button.create-records-trigger[aria-expanded="true"] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  transition: none;
 }
 
 /* The panel top sits at the top bar's lower edge. React Aria's own trigger offset is set to 0,
    so this margin is the whole measured gap between the quick-create box bottom and the panel top. */
 div.create-records-panel {
   margin-top: var(--size-create-menu-offset);
-  border-radius: 0 0 var(--radius-create-menu) var(--radius-create-menu);
+  border-radius: var(--radius-create-menu-panel);
 }
 
 /* React Aria renders the popover dialog as a section. The primitive's padding is replaced by the
    measured insets, so every block below sits at its measured offset from the panel's padding edge. */
 section.create-records-content {
+  --create-records-column-width: min(var(--size-create-menu-column-width), calc(50% + 1px));
+  --create-records-inset: min(var(--size-create-menu-inset-inline), 5vw);
   position: relative;
   height: 100%;
   padding: 0;
@@ -32,7 +40,7 @@ section.create-records-content {
 .create-records-content h2 {
   position: absolute;
   top: calc(var(--size-create-menu-heading-top) - 1px);
-  left: calc(var(--size-create-menu-inset-inline) - 1px);
+  left: calc(var(--create-records-inset) - 1px);
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--font-weight-bold);
@@ -44,8 +52,11 @@ section.create-records-content {
 .create-records-search {
   position: absolute;
   top: calc(var(--size-create-menu-search-top) - 1px);
-  left: calc(var(--size-create-menu-inset-inline) - 1px);
-  width: var(--size-create-menu-search-width);
+  left: calc(var(--create-records-inset) - 1px);
+  width: min(
+    var(--size-create-menu-search-width),
+    calc(var(--create-records-column-width) - var(--create-records-inset) - var(--space-4))
+  );
 }
 
 .create-records-search div {
@@ -73,7 +84,7 @@ section.create-records-content {
   position: absolute;
   top: calc(var(--size-create-menu-list-top) - 1px);
   left: 0;
-  width: var(--size-create-menu-column-width);
+  width: var(--create-records-column-width);
   height: var(--size-create-menu-list-height);
   overflow-y: auto;
 }
@@ -82,10 +93,18 @@ section.create-records-content {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--size-create-menu-column-width);
+  left: var(--create-records-column-width);
   right: 0;
-  border-left: 1px solid var(--color-border);
   padding-top: calc(var(--size-create-menu-heading-top) - 1px);
+}
+
+.create-records-configurations::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--size-create-menu-divider-inset) - 1px);
+  left: 0;
+  width: 1px;
+  background-color: var(--color-border);
 }
 
 .create-records-configurations section + section {
@@ -94,18 +113,23 @@ section.create-records-content {
 
 .create-records-configurations h3 {
   margin: 0 0 var(--size-create-menu-heading-top);
-  padding-left: calc(var(--size-create-menu-inset-inline) - 1px);
+  padding-left: calc(var(--create-records-inset) - 1px);
   font-size: var(--text-lg);
   font-weight: var(--font-weight-bold);
   line-height: 1;
   color: var(--color-text);
 }
 
+.create-records-configurations .create-records-row {
+  padding-left: calc(var(--create-records-inset) - 1px);
+  gap: var(--space-2);
+}
+
 .create-records-row {
   display: flex;
   align-items: center;
   height: var(--size-create-menu-row-height);
-  padding-left: calc(var(--size-create-menu-row-icon-inset) - 1px);
+  padding-left: calc(min(var(--size-create-menu-row-icon-inset), 5vw) - 1px);
   gap: var(--size-create-menu-row-label-gap);
   font-size: var(--text-md);
   font-weight: var(--font-weight-normal);
@@ -116,4 +140,10 @@ section.create-records-content {
   width: var(--size-create-menu-row-icon);
   height: var(--size-create-menu-row-icon);
   flex-shrink: 0;
+}
+
+.create-records-row-icon--custom {
+  width: var(--size-create-menu-right-icon);
+  height: var(--size-create-menu-right-icon);
+  color: var(--color-text-muted);
 }
