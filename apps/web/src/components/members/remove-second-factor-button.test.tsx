@@ -22,8 +22,10 @@ test("asks first, shows a refusal, and closes once it is done", async () => {
   const confirm = within(dialog).getAllByRole("button").at(-1) as HTMLElement;
   await user.click(confirm);
   expect(await within(dialog).findByText("Not allowed.")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe("Not allowed.");
   await user.click(confirm);
   expect(action).toHaveBeenCalledWith("bea");
+  expect(action).toHaveBeenCalledTimes(2);
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 

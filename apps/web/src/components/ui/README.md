@@ -107,7 +107,8 @@ specs are not incorporated yet.
 measurement with a fixed box part taken off (a 1 px border or a line-box inset), `lead decision`
 when no spec row states the box and the domain lead set it in issue review, `Interim` when the
 reference state was never captured, and `not yet measured` when the specs do not measure it yet —
-those tokens keep the value they had in the skeleton and must not be invented. A `lead decision`
+those tokens keep the value they had in the skeleton and must not be invented.
+`existing value` records a token already in use where the table does not yet cite a measured row. A `lead decision`
 cell names the issue and the review item so the box can be re-checked when the spec measures it.
 Hex digits are lower-case in `tokens.css` and upper-case in the spec; compare them
 case-insensitively. Sizes are quoted in CSS px, and type sizes keep the `rem` of `tokens.css` with
@@ -122,6 +123,21 @@ what the "no colour constants" rule forbids.
 
 | Token | Value | Spec file and Visual layout row | Status |
 | --- | --- | --- | --- |
+| `--size-task-title` | `20px` | Task title | measured |
+| `--size-import-upload-width` | `800px` | Import upload width | measured |
+| `--size-import-drop-height` | `255px` | Import drop height | measured |
+| `--size-import-step-height` | `32px` | Import step height | measured |
+| `--size-import-step-arrow` | `12px` | Import step arrow | measured |
+| `--size-report-create-dialog` | `620px` | Report create dialog | measured |
+| `--size-report-primary-select` | `280px` | Report primary select | measured |
+| `--size-report-settings-width` | `290px` | Report settings width | measured |
+| `--size-report-preview-heading` | `12px` | Report preview heading | measured |
+| `--color-import-step-active` | `#fffaeb` | Import step active | measured |
+| `--color-import-step-idle` | `#edf2f8` | Import step idle | measured |
+| `--color-import-step-dot` | `#838b9a` | Import step dot | measured |
+| `--color-import-browse-background` | `#eff6ff` | Import browse background | measured |
+| `--color-import-browse-border` | `#9bbbe5` | Import browse border | measured |
+| `--color-task-record-blue` | `#235ca8` | Task record blue | measured |
 | `--duration-dialog-slide` | `400ms` | Shared overlays and controls §1, dialog slide | from spec |
 | `--duration-side-panel-slide` | `300ms` | Shared overlays and controls §1, right-side panel slide | from spec |
 | `--duration-dialog-backdrop` | `150ms` | Shared overlays and controls §1, backdrop fade | from spec |
@@ -163,6 +179,11 @@ what the "no colour constants" rule forbids.
 | `--color-surface-pressed` | `#e5e7eb` | No pressed surface was captured. The list spec does not measure a pressed surface either | not yet measured |
 | `--color-focus-ring` | `#5464f2` | app-shell.md › Global search input › Footprint › "Blue `#5464F2` outline is visible" | from spec |
 | `--color-overlay` | `#313949` | app-shell.md › Global search dimmer › Area and colour › "`#313949` at approx. 50% opacity" | from spec |
+| `--color-board-header` | `#d9f4f7` | Record board › board header | existing value |
+| `--color-board-header-rule` | `#96d0d0` | Record board › board header rule | existing value |
+| `--color-board-count` | `#bde4e7` | Record board › board count | existing value |
+| `--color-intro-illustration-backdrop` | `#edf0f4` | Module introduction › intro illustration backdrop | existing value |
+| `--color-date-picker-outside` | `#6b7487` | Form controls › date picker outside | existing value |
 | `--color-rail-surface` | `#223458` | app-shell.md › Colour summary › "`#223458` › Rail surface and empty local Search interior" | from spec |
 | `--color-rail-surface-raised` | `#374d7f` | app-shell.md › Colour summary › "`#374D7F` › Open teamspace overflow trigger" | from spec |
 | `--color-rail-border` | `#505d81` | app-shell.md › Colour summary › "`#505D81` › Rail divider and local Search border" | from spec |
@@ -188,6 +209,14 @@ what the "no colour constants" rule forbids.
 | `--color-accent-amber` | `#f18e0a` | app-shell.md › Colour summary › "`#F18E0A` › Functional accent colours in pinned-link icons" | from spec |
 | `--color-accent-yellow` | `#e7b910` | app-shell.md › Colour summary › "`#E7B910` › Functional accent colours in pinned-link icons" | from spec |
 | `--color-panel-border` | `#dcdbee` | list-views.md › Surface and line colors › "panel and table outline 1 px `#DCDBEE`"; Table header and rows › "2 px `#DCDBEE` bottom border" and "1 px `#DCDBEE` divider on its right edge"; Table footer › "two 1 px `#DCDBEE` lines" | from spec |
+| `--color-settings-description` | `#434d5f` | Settings description | measured |
+| `--color-settings-storage-notice` | `#fff8df` | Settings storage notice | measured |
+| `--color-settings-help-flag-text` | `#211303` | Settings help flag text | measured |
+| `--color-settings-illustration-blob` | `#eff1f5` | Settings illustration blob | measured |
+| `--color-settings-nav-border` | `#dce3ef` | Settings layout and navigation › settings nav border | existing value |
+| `--color-settings-nav-text` | `#313949` | Settings layout and navigation › settings nav text | existing value |
+| `--color-settings-nav-active` | `#f0f4fc` | Settings layout and navigation › settings nav active | existing value |
+| `--color-settings-nav-pill` | `#eef2f8` | Settings layout and navigation › settings nav pill | existing value |
 | `--color-row-separator` | `#edf0f4` | list-views.md › Surface and line colors › "horizontal row separators 1 px `#EDF0F4`"; Table header and rows › "1 px `#EDF0F4` separator" | from spec |
 | `--color-control-border` | `#c5c4d3` | list-views.md › Surface and line colors › "filter search outline and unchecked checkbox border `#C5C4D3`"; Selected / disabled › "2 px `#C5C4D3` border" | from spec |
 | `--color-button-border` | `#d5d8e9` | list-views.md › Create and action buttons › "1 px `#D5D8E9` border" | from spec |
@@ -227,6 +256,24 @@ what the "no colour constants" rule forbids.
 | `--text-xl` | `1.15625rem` (18.5px) | typography.md › Recommendation › Page title › 18.5px / 510 | from spec |
 | `--text-2xl` | `1.28125rem` (20.5px) | typography.md › List and detail text roles › Size classes › 20.5–21.0px | from spec |
 | `--text-3xl` | `1.875rem` (30px) | No measured 30 px style. The list spec does not measure a 30 px style either | not yet measured |
+| `--text-control` | `0.875rem` | Form controls › control | existing value |
+| `--text-board-total` | `0.9375rem` | Record board › board total | existing value |
+| `--text-intro-title` | `1.25rem` | Module introduction › intro title | existing value |
+| `--font-weight-board-heading` | `500` | Record board › weight board heading | existing value |
+| `--size-board-header-rule` | `4px` | Record board › board header rule | existing value |
+| `--size-board-card-line` | `22px` | Record board › board card line | existing value |
+| `--size-board-plus` | `18px` | Record board › board plus | existing value |
+| `--size-board-footer` | `40px` | Record board › board footer | existing value |
+| `--size-native-select-row` | `32px` | Form controls › native select row | existing value |
+| `--size-native-select-caret` | `8px` | Form controls › native select caret | existing value |
+| `--size-native-select-picker-inset` | `4px` | Form controls › native select picker inset | existing value |
+| `--size-native-select-picker-max-height` | `300px` | Form controls › native select picker max height | existing value |
+| `--size-date-picker-cell` | `32px` | Form controls › date picker cell | existing value |
+| `--size-date-picker-inset` | `12px` | Form controls › date picker inset | existing value |
+| `--size-intro-margin` | `12px` | Module introduction › intro margin | existing value |
+| `--size-intro-illustration` | `150px` | Module introduction › intro illustration | existing value |
+| `--size-intro-caption-width` | `38ch` | Module introduction › intro caption width | existing value |
+| `--radius-native-select` | `4px` | Form controls › native select | existing value |
 | `--radius-sm` | `0.125rem` (2px) | list-views.md › Selected / disabled › "Unselected checkboxes about 15 × 15 px with 2 px `#C5C4D3` border and 2–3 px radius". The token keeps the 2 px end of that range | from spec |
 | `--radius-md` | `0.375rem` (6px) | app-shell.md › Rail/active row › "approx. 6 px radius"; the same radius is measured on Rail/local Search, Top bar/right controls (quick create), Teamspace More Actions menu and its highlighted row, Top bar/global search, and Global search panel; list-views.md › Header and tab strip › "6 px corners"; Filter panel, Records table, Create and action buttons, View options popover, Create More / Actions menus, View Settings popover and Sort popover use the same 6 px corners | from spec |
 | `--radius-lg` | `0.5rem` (8px) | list-views.md › View edit form › "8 px corners" | from spec |
@@ -250,6 +297,58 @@ what the "no colour constants" rule forbids.
 | `--size-topbar-height` | `50px` | app-shell.md › Top bar › Bounds and surface › "x 320-1470, y 0-50; 50 high"; list-views.md › Header and tab strip › "Header about 50 px high" | from spec |
 | `--size-utility-strip-height` | `28px` | app-shell.md › Bottom utility strip › Bounds, surface, and elevation › "x 0-1470, y 807-835; 28 high" | from spec |
 | `--size-topbar-title-inset` | `16px` | app-shell.md › Top bar/page title › Position and type › "left x 336 (16 px from content edge)" | from spec |
+| `--size-settings-nav-width` | `240px` | Settings layout and navigation › settings nav width | existing value |
+| `--size-settings-nav-mobile-max` | `40dvh` | Settings layout and navigation › settings nav mobile max | existing value |
+| `--size-settings-nav-head` | `48px` | Settings layout and navigation › settings nav head | existing value |
+| `--size-settings-nav-search-width` | `224px` | Settings layout and navigation › settings nav search width | existing value |
+| `--size-settings-nav-search-height` | `32px` | Settings layout and navigation › settings nav search height | existing value |
+| `--size-settings-nav-group` | `32px` | Settings layout and navigation › settings nav group | existing value |
+| `--size-settings-nav-group-icon` | `18px` | Settings layout and navigation › settings nav group icon | existing value |
+| `--size-settings-nav-link` | `30px` | Settings layout and navigation › settings nav link | existing value |
+| `--size-settings-nav-link-width` | `220px` | Settings layout and navigation › settings nav link width | existing value |
+| `--size-settings-nav-link-inset` | `10px` | Settings layout and navigation › settings nav link inset | existing value |
+| `--size-settings-nav-link-padding` | `32px` | Settings layout and navigation › settings nav link padding | existing value |
+| `--size-settings-nav-pill-padding` | `15px` | Settings layout and navigation › settings nav pill padding | existing value |
+| `--size-settings-frame-gap` | `16px` | Settings layout and navigation › settings frame gap | existing value |
+| `--size-settings-frame-top` | `18px` | Settings layout and navigation › settings frame top | existing value |
+| `--size-settings-page-inset` | `30px` | Settings layout and navigation › settings page inset | existing value |
+| `--size-settings-tab-row` | `42px` | Settings layout and navigation › settings tab row | existing value |
+| `--size-settings-tab-marker` | `3px` | Settings layout and navigation › settings tab marker | existing value |
+| `--size-settings-table-row` | `40px` | Settings layout and navigation › settings table row | existing value |
+| `--size-settings-table-divider` | `1px` | Settings layout and navigation › settings table divider | existing value |
+| `--size-settings-filter-caret-width` | `8px` | Settings filter caret width | measured |
+| `--size-settings-filter-caret-height` | `5px` | Settings filter caret height | measured |
+| `--size-settings-search-width` | `218px` | Settings search width | measured |
+| `--size-settings-action-height` | `32px` | Settings action height | measured |
+| `--size-settings-scoring-description` | `830px` | Settings scoring description | measured |
+| `--size-settings-mail-family` | `356px` | Settings mail family | measured |
+| `--size-settings-mail-size` | `150px` | Settings mail size | measured |
+| `--size-settings-mail-preview-width` | `570px` | Settings mail preview width | measured |
+| `--size-settings-mail-preview-height` | `120px` | Settings mail preview height | measured |
+| `--size-settings-illustration-width` | `190px` | Settings illustration width | measured |
+| `--size-settings-help-flag-width` | `26px` | Settings help flag width | measured |
+| `--size-settings-help-flag-height` | `44px` | Settings help flag height | measured |
+| `--leading-settings-body` | `20px` | Settings body | measured |
+| `--size-settings-pipeline-illustration` | `64px` | Settings layout and navigation › settings pipeline illustration | existing value |
+| `--size-settings-domain-illustration` | `460px` | Settings domain illustration | measured |
+| `--size-settings-model-illustration` | `330px` | Settings model illustration | measured |
+| `--size-settings-feature-illustration` | `220px` | Settings feature illustration | measured |
+| `--size-settings-sandbox-illustration` | `144px` | Settings sandbox illustration | measured |
+| `--size-settings-code-illustration` | `260px` | Settings code illustration | measured |
+| `--size-settings-start-copy` | `560px` | Settings start copy | measured |
+| `--size-settings-teamspace-card` | `340px` | Settings teamspace card | measured |
+| `--size-settings-teamspace-icon` | `54px` | Settings teamspace icon | measured |
+| `--size-settings-migration-tile` | `100px` | Settings migration tile | measured |
+| `--size-settings-migration-gap` | `35px` | Settings migration gap | measured |
+| `--size-settings-support-date` | `380px` | Settings support date | measured |
+| `--size-settings-role-connector` | `20px` | Settings layout and navigation › settings role connector | existing value |
+| `--radius-settings-card` | `8px` | Settings layout and navigation › settings card | existing value |
+| `--text-settings-title` | `1.25rem` | Settings layout and navigation › settings title | existing value |
+| `--text-settings-body` | `0.875rem` | Settings layout and navigation › settings body | existing value |
+| `--text-settings-home-link` | `0.9375rem` | Settings layout and navigation › settings home link | existing value |
+| `--text-settings-audit` | `0.8125rem` | Settings layout and navigation › settings audit | existing value |
+| `--duration-settings-nav` | `0.2s` | Settings layout and navigation › settings nav | existing value |
+| `--shadow-settings-footer` | `0 -1px 4px color-mix(in srgb, var(--color-text) 12%, transparent)` | Settings footer | measured |
 | `--size-rail-row-width` | `calc(var(--size-rail-width) - 2 * var(--size-rail-inset))` | Default shell navigation width minus both row insets | from spec |
 | `--size-rail-row-height` | `30px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "300 wide x 30 high"; also Rail/active row and Rail/nested link | from spec |
 | `--size-rail-row-gap` | `6px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "6 px between rows" | from spec |
@@ -412,7 +511,10 @@ what the "no colour constants" rule forbids.
 | `--size-detail-card-padding` | `20px` | record-detail.md › Related-list card › "Heading starts x 572" with card x 552 (20 px inset) | from spec |
 | `--size-detail-business-label-width` | `153.5px` | record-detail.md › Business card › labels end x 725.5 with card x 552 and 20 px inset | from spec |
 | `--size-detail-business-label-value-gap` | `45.5px` | record-detail.md › Business card › values start x 771, labels end x 725.5 | from spec |
-| `--size-detail-business-row-pitch` | `44.5px` | record-detail.md › Business card › "44.5 px average row pitch" | from spec |
+| `--size-detail-business-row-pitch` | `44px` | Record business card row pitch | existing value |
+| `--size-detail-business-handset` | `22px` | Record detail › detail business handset | existing value |
+| `--color-detail-business-handset` | `#047857` | Record detail › detail business handset | existing value |
+| `--color-detail-business-handset-bg` | `#def7e8` | Record detail › detail business handset bg | existing value |
 | `--size-detail-details-label-width` | `129px` | record-detail.md › Details card › left-column labels end x 701 with card x 552 and 20 px inset | from spec |
 | `--size-detail-details-label-value-gap` | `36.5px` | record-detail.md › Details card › left values start x 737.5, labels end x 701 | from spec |
 | `--size-detail-details-row-pitch` | `44px` | record-detail.md › Details card › "44 px average pitch for single-line rows" | from spec |
@@ -431,7 +533,6 @@ what the "no colour constants" rule forbids.
 | `--size-detail-cap-height` | `10.5px` | typography.md › List and detail text roles › cap height for text-md | from spec |
 | `--size-detail-card-width-rail-hidden` | `1126px` | record-detail.md › Hidden-rail layout › cards span x 332–1458 | from spec |
 | `--size-detail-column-width-rail-hidden` | `543px` | record-detail.md › Hidden-rail layout › two-column content inside 1126 px card | derived from spec |
-| `--size-detail-field-pencil-ink-left-rail-hidden` | `1000.5px` | record-detail.md › Details field pencil › rail-hidden solid ink left vs card x 332 | from spec |
 | `--size-detail-description-label-width` | `73px` | record-detail.md › Details full-width rows › Description label width | from spec |
 | `--size-detail-description-label-extend` | `39px` | record-detail.md › Details full-width rows › Description label extends 39.5px past the standard boundary; 39px fits local font raster within ±1px | derived from spec |
 | `--size-detail-field-pencil-size` | `11.5px` | record-detail.md › Details field pencil › solid ink box | from spec |
@@ -670,10 +771,14 @@ what the "no colour constants" rule forbids.
 | `--size-form-portrait` | `48px` | record-detail.md › Layout › Visual layout › Create/edit form › Form surface and Lead Image › "48 px diameter" | from spec |
 | `--size-form-label-column-left` | `172px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "Labels end at x 516" with section at x 344 | from spec |
 | `--size-form-label-column-right` | `221.5px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "Labels end at x 1094.5" in the right column | from spec |
+| `--size-form-page-label-column-right` | `207px` | Record form › form page label column right | existing value |
 | `--size-form-label-gap` | `37px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "37 px before their input" | from spec |
 | `--size-form-input-left-width` | `320px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "Left inputs x 553–873 (320 px wide)" | from spec |
 | `--size-form-input-right-width` | `314.5px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › "right inputs x 1131.5–1446 (314.5 px wide)" | from spec |
 | `--size-form-column-gap` | `258.5px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › horizontal span from left input end to right input start (right label column + label gap; not a CSS flex gap) | from spec |
+| `--color-form-client-script` | `#ffffff` | Record form › form client script | existing value |
+| `--color-form-client-script-bg` | `#282c33` | Record form › form client script bg | existing value |
+| `--color-form-client-script-hover` | `#3c424c` | Record form › form client script hover | existing value |
 | `--size-form-label-line-height` | `17.5px` | MEP-172 interim › wrapped field label line height | from spec |
 | `--size-form-label-padding-top` | `8px` | record-detail.md › Layout › Visual layout › Create/edit form › Lead Information rows › label block below the row top (MEP-172 interim, kept by MEP-234) | from spec |
 | `--size-form-label-baseline-offset` | `1px` | record-detail.md › Layout › Visual layout › Form text baselines › row 1 label cap top y 324 (12 px below the input top y 312); painted so a wrapped label keeps the measured row height | from spec |
@@ -783,6 +888,12 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-record-scroll-right` | `44px` | record-detail.md › Existing-capture button measurements; strip height and bottom offset derived from y748–809 and y731 | from spec |
 | `--size-record-scroll-bottom` | `78px` | record-detail.md › Existing-capture button measurements; strip height and bottom offset derived from y748–809 and y731 | from spec |
 | `--size-record-scroll-footer-gap` | `17px` | record-detail.md › Existing-capture button measurements › Scroll To Top disc bottom to strip separator | from spec |
+| `--duration-record-scroll` | `700ms` | Record detail › record scroll | existing value |
+| `--duration-record-scroll-button` | `200ms` | Record detail › record scroll button | existing value |
+| `--duration-record-related-highlight` | `1500ms` | Record detail › record related highlight | existing value |
+| `--duration-record-related-highlight-fade` | `250ms` | Record detail › record related highlight fade | existing value |
+| `--duration-record-related-empty` | `800ms` | Record detail › record related empty | existing value |
+| `--color-record-related-highlight` | `#fff3bf` | Record detail › record related highlight | existing value |
 | `--size-record-demo-height` | `560px` | Task-authorized Interim; unmeasured Scroll To Top / synthetic demo height | not yet measured |
 | `--color-status-current` | `#eeeffc` | record-detail.md › Visual layout › Status strip / current stage |
 | `--color-status-terminal-border` | `#ffadac` | record-detail.md › Visual layout › Hidden-rail layout / Terminal control |
@@ -924,7 +1035,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-chat-ink-strong` | `#222222` | Chat, card title | moved here from a single screen, same value |
 | `--color-chat-ink` | `#333333` | Chat, menu text | moved here from a single screen, same value |
 | `--color-chat-ink-soft` | `#555555` | Chat, search button | moved here from a single screen, same value |
-| `--color-chat-ink-faint` | `#aaaaaa` | Chat, empty text | moved here from a single screen, same value |
+| `--color-chat-ink-faint` | `#69758a` | Chat empty-state text on the panel surface | contrast correction |
 | `--color-chat-ink-muted` | `#999999` | Chat, unavailable action | moved here from a single screen, same value |
 | `--color-chat-icon` | `#6b7a8c` | Chat, action icon | moved here from a single screen, same value |
 | `--color-chat-icon-muted` | `#bbbbbb` | Chat, unavailable icon | moved here from a single screen, same value |
@@ -1002,6 +1113,49 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-booking-tile-value-font` | `18px` | Booking insights tile number font size | measured |
 | `--size-list-skeleton-bar` | `12px` | List loading skeleton bar height | measured |
 | `--size-list-skeleton-row-pitch` | `55px` | List loading skeleton row vertical pitch | measured |
+| `--color-utility-icon` | `#414b63` | Shell controls and motion › utility icon | existing value |
+| `--color-utility-help-start` | `#8a6be0` | Shell controls and motion › utility help start | existing value |
+| `--color-utility-help-end` | `#6a5be8` | Shell controls and motion › utility help end | existing value |
+| `--color-utility-help-shade` | `rgb(0 0 0 / 9%)` | Shell controls and motion › utility help shade | existing value |
+| `--color-utility-help-active-shade` | `rgb(0 0 0 / 18%)` | Shell controls and motion › utility help active shade | existing value |
+| `--color-utility-help-ink` | `#fff` | Shell controls and motion › utility help ink | existing value |
+| `--color-reminders-header` | `#d54040` | Shell controls and motion › reminders header | existing value |
+| `--color-reminders-header-ink` | `#fff` | Shell controls and motion › reminders header ink | existing value |
+| `--color-shell-rail-folder` | `#8aabff` | Shell controls and motion › shell rail folder | existing value |
+| `--color-shell-edge-blue` | `#6374f7` | Shell controls and motion › shell edge blue | existing value |
+| `--color-shell-rail-reports` | `#ff849c` | Shell controls and motion › shell rail reports | existing value |
+| `--color-shell-progress-segment` | `#c5d2ff` | Shell controls and motion › shell progress segment | existing value |
+| `--color-shell-create-active` | `color-mix(in srgb, var(--color-primary) 18%, var(--color-surface))` | Shell controls and motion › shell create active | existing value |
+| `--size-rail-width-max` | `320px` | Shell controls and motion › rail width max | existing value |
+| `--size-rail-resize-hit` | `8px` | Shell controls and motion › rail resize hit | existing value |
+| `--size-rail-folded-label` | `10px` | Shell controls and motion › rail folded label | existing value |
+| `--stroke-rail-icon` | `1.75` | Shell controls and motion › rail icon | existing value |
+| `--size-utility-chat-cell` | `95px` | Shell controls and motion › utility chat cell | existing value |
+| `--size-utility-tool-cell` | `48px` | Shell controls and motion › utility tool cell | existing value |
+| `--size-utility-tool-icon` | `18px` | Shell controls and motion › utility tool icon | existing value |
+| `--size-utility-label` | `8px` | Shell controls and motion › utility label | existing value |
+| `--size-utility-panel-height` | `408px` | Shell controls and motion › utility panel height | existing value |
+| `--size-reminders-width` | `345px` | Shell controls and motion › reminders width | existing value |
+| `--size-reminders-header` | `46px` | Shell controls and motion › reminders header | existing value |
+| `--size-recent-items-width` | `300px` | Shell controls and motion › recent items width | existing value |
+| `--size-accessibility-panel-width` | `400px` | Shell controls and motion › accessibility panel width | existing value |
+| `--size-profile-panel-width` | `401px` | Shell controls and motion › profile panel width | existing value |
+| `--size-profile-close` | `30px` | Shell controls and motion › profile close | existing value |
+| `--size-shell-progress-height` | `3px` | Shell controls and motion › shell progress height | existing value |
+| `--size-shell-progress-segment` | `25%` | Shell controls and motion › shell progress segment | existing value |
+| `--duration-rail-toggle` | `0.2s` | Shell controls and motion › rail toggle | existing value |
+| `--duration-rail-group` | `0.2s` | Shell controls and motion › rail group | existing value |
+| `--duration-shell-app-menu` | `0.1s` | Shell controls and motion › shell app menu | existing value |
+| `--duration-shell-control` | `0.3s` | Shell controls and motion › shell control | existing value |
+| `--duration-shell-create-enter` | `0.4s` | Shell controls and motion › shell create enter | existing value |
+| `--duration-shell-fade` | `0.2s` | Shell controls and motion › shell fade | existing value |
+| `--duration-utility-slide` | `0.3s` | Shell controls and motion › utility slide | existing value |
+| `--duration-recent-items-slide` | `0.6s` | Shell controls and motion › recent items slide | existing value |
+| `--duration-profile-slide` | `0.5s` | Shell controls and motion › profile slide | existing value |
+| `--duration-profile-overlay` | `0.15s` | Shell controls and motion › profile overlay | existing value |
+| `--duration-shell-progress` | `1.5s` | Shell controls and motion › shell progress | existing value |
+| `--delay-shell-progress` | `0.2s` | Shell controls and motion › shell progress | existing value |
+| `--shadow-reminders` | `0 1px 16px rgb(0 0 0 / 30%)` | Shell controls and motion › reminders | existing value |
 
 ### Measured values that carry no token
 
@@ -1301,18 +1455,6 @@ range filter inputs) and Value list structures.
 
 | Token | Value | Measured role |
 | --- | --- | --- |
-| `--size-filter-range-width` | 100px | Currency range input width |
-| `--size-filter-currency-range-height` | 25px | Currency range input height |
-| `--size-filter-state-width` | 81px | Boolean value trigger width |
-| `--size-filter-choice-width` | 170px | Picklist popover width |
-| `--size-filter-choice-height` | 220px | Picklist popover height |
-| `--size-filter-choice-row-height` | 28px | Picklist option row height |
-| `--size-filter-user-width` | 327px | Owner list width |
-| `--size-filter-user-type-width` | 77px | Owner type selector width |
-| `--size-filter-user-search-width` | 229px | Owner search width |
-| `--size-filter-user-header-height` | 28px | Owner header controls height |
-| `--size-filter-user-body-height` | 174px | Owner list height |
-| `--size-filter-user-row-height` | 41px | Owner entry height |
 
 ## Global search primitives
 

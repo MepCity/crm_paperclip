@@ -43,7 +43,7 @@ import { type RemindersControls, RemindersWindow } from "./reminders-window";
 import { SandboxStrip, type SandboxStripProps } from "./sandbox-strip";
 import { TaskRailContext } from "./task-rail";
 import { type ShellOrganization, type ShellUser, UserMenu } from "./user-menu";
-import "./shell.css";
+import "@/components/parts.css";
 
 /** Names an icon under the pointer; its own label names it for everything else. */
 const Hint = ({ text, children }: { text: string; children: ReactNode }) => (

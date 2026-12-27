@@ -163,6 +163,7 @@ const TEXTS: readonly (readonly [string, readonly string[]])[] = [
   ["--color-danger-text", ["--color-danger"]],
   ["--color-success", ["--color-surface"]],
   ["--color-form-error", ["--color-surface"]],
+  ["--color-chat-ink-faint", ["--color-surface"]],
   ["--color-rail-text", ["--color-rail-surface", "--color-rail-surface-raised"]],
   [
     "--color-rail-danger",

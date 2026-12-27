@@ -186,7 +186,7 @@
   --text-control: 0.875rem;
   --text-board-total: 0.9375rem;
   --text-intro-title: 1.25rem;
-  --font-weight-medium: 500;
+  --font-weight-board-heading: 500;
 
   --size-board-header-rule: 4px;
   --size-board-card-line: 22px;
@@ -1062,7 +1062,7 @@
   --color-chat-ink-strong: #222222;
   --color-chat-ink: #333333;
   --color-chat-ink-soft: #555555;
-  --color-chat-ink-faint: #aaaaaa;
+  --color-chat-ink-faint: #69758a;
   --color-chat-ink-muted: #999999;
   --color-chat-icon: #6b7a8c;
   --color-chat-icon-muted: #bbbbbb;
@@ -1144,4 +1144,51 @@
   --size-booking-tile-value-font: 18px;
   --size-list-skeleton-bar: 12px;
   --size-list-skeleton-row-pitch: 55px;
+}
+
+/* Shell controls and motion */
+:root {
+  --color-utility-icon: #414b63;
+  --color-utility-help-start: #8a6be0;
+  --color-utility-help-end: #6a5be8;
+  --color-utility-help-shade: rgb(0 0 0 / 9%);
+  --color-utility-help-active-shade: rgb(0 0 0 / 18%);
+  --color-utility-help-ink: #fff;
+  --color-reminders-header: #d54040;
+  --color-reminders-header-ink: #fff;
+  --color-shell-rail-folder: #8aabff;
+  --color-shell-edge-blue: #6374f7;
+  --color-shell-rail-reports: #ff849c;
+  --color-shell-progress-segment: #c5d2ff;
+  --color-shell-create-active: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
+  --size-rail-width-max: 320px;
+  --size-rail-resize-hit: 8px;
+  --size-rail-folded-label: 10px;
+  --stroke-rail-icon: 1.75;
+  --size-utility-chat-cell: 95px;
+  --size-utility-tool-cell: 48px;
+  --size-utility-tool-icon: 18px;
+  --size-utility-label: 8px;
+  --size-utility-panel-height: 408px;
+  --size-reminders-width: 345px;
+  --size-reminders-header: 46px;
+  --size-recent-items-width: 300px;
+  --size-accessibility-panel-width: 400px;
+  --size-profile-panel-width: 401px;
+  --size-profile-close: 30px;
+  --size-shell-progress-height: 3px;
+  --size-shell-progress-segment: 25%;
+  --duration-rail-toggle: 0.2s;
+  --duration-rail-group: 0.2s;
+  --duration-shell-app-menu: 0.1s;
+  --duration-shell-control: 0.3s;
+  --duration-shell-create-enter: 0.4s;
+  --duration-shell-fade: 0.2s;
+  --duration-utility-slide: 0.3s;
+  --duration-recent-items-slide: 0.6s;
+  --duration-profile-slide: 0.5s;
+  --duration-profile-overlay: 0.15s;
+  --duration-shell-progress: 1.5s;
+  --delay-shell-progress: 0.2s;
+  --shadow-reminders: 0 1px 16px rgb(0 0 0 / 30%);
 }

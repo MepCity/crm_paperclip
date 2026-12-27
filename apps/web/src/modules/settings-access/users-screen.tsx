@@ -214,7 +214,7 @@ export function UsersScreen({
                   trigger={
                     <Button
                       size="splitPrimary"
-                      className="h-(--size-settings-action-height)! rounded-r-none text-sm! font-medium!"
+                      className="h-(--size-settings-action-height)! rounded-r-none text-sm! font-semibold!"
                     >
                       <Icons.plus aria-hidden="true" className="h-4 w-4" />
                       {t("access.users.newUser")}

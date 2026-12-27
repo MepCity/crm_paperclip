@@ -340,9 +340,11 @@ describe("RecordPageFrame with Contacts rail", () => {
       }
     }
 
-    // Notes is initially selected, so Notes has plus button (D-53, M6)
+    // Opening the record leaves the rail unselected. Selecting Notes reveals its action.
     const notesLink = within(rail).getByRole("link", { name: "Notes" });
     const notesRow = notesLink.closest("div[class*='flex items-center']");
+    expect(notesRow?.querySelector("button")).toBeNull();
+    await user.click(notesLink);
     const notesAddBtn = notesRow?.querySelector("button");
     expect(notesAddBtn).not.toBeNull();
     expect(notesAddBtn?.getAttribute("data-later-module")).toBeNull();
@@ -431,6 +433,10 @@ describe("RecordPageFrame with Contacts rail", () => {
     expect(scroller).not.toBeNull();
     if (!scroller) throw new Error("Expected scroller");
     const activeScroller: HTMLElement = scroller;
+    Object.defineProperties(activeScroller, {
+      clientHeight: { value: 800 },
+      scrollHeight: { value: 12000 },
+    });
 
     function scrollToCard(targetId: string) {
       vi.spyOn(activeScroller, "getBoundingClientRect").mockReturnValue({
@@ -464,6 +470,7 @@ describe("RecordPageFrame with Contacts rail", () => {
         });
       });
 
+      activeScroller.scrollTop = (targetIndex + 1) * 500;
       fireEvent.scroll(activeScroller);
     }
 

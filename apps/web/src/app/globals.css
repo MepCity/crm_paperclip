@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./tokens.css";
-@import "./shell-tokens.css";
 @import "./themes.css";
 @import "./native-select.css";
 
