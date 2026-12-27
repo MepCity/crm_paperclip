@@ -35,6 +35,9 @@ test("saves a new domain, and keeps the dialog open while something is wrong", a
     .mockResolvedValueOnce({ status: "success" });
   render(<TrustedDomainScreen orgSlug="acme" domains={[]} />);
   expect(screen.getByText("No trusted domains yet.")).toBeTruthy();
+  const start = screen.getByRole("region", { name: "Trusted Domain" });
+  expect(start.querySelector('svg[aria-hidden="true"]')?.getAttribute("width")).toBe("460");
+  expect(within(start).queryByRole("table")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "New Trusted Domain" }));
   const dialog = screen.getByRole("dialog", { name: "New Trusted Domain" });
   const save = within(dialog).getByRole("button", { name: "Save" });
@@ -74,4 +77,5 @@ test("support access offers nothing to press", () => {
   render(<SupportAccessScreen />);
   expect(screen.getByLabelText("Select duration").closest("fieldset")?.disabled).toBe(true);
   expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Save" }).closest("footer")).toBeTruthy();
 });

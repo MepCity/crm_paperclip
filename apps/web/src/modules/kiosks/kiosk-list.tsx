@@ -197,20 +197,15 @@ export function KioskList({
   );
   if (!kiosks.length)
     return (
-      <section
-        aria-label={t("kiosks.title")}
-        className="flex min-h-[24rem] items-center justify-center rounded-lg border border-border bg-surface p-8 shadow-xs md:p-16"
-      >
-        <div className="flex w-full max-w-4xl flex-col items-center gap-8 md:flex-row md:items-center md:gap-12">
-          <KioskStudioIllustration />
-          <div className="flex max-w-xl flex-col items-start gap-4 text-left">
-            <h2 className="text-2xl font-semibold text-text-strong">{t("kiosks.title")}</h2>
+      <section aria-label={t("kiosks.title")} className="flex items-center justify-center py-8">
+        <div className="grid w-full max-w-4xl items-center gap-8 lg:grid-cols-2 lg:gap-12">
+          <div className="flex justify-center">
+            <KioskStudioIllustration />
+          </div>
+          <div className="flex min-w-0 flex-col items-start gap-4 text-left">
+            <h2 className="text-xl font-semibold text-text-strong">{t("kiosks.title")}</h2>
             <p className="text-md leading-relaxed text-text-muted">{t("kiosks.intro")}</p>
-            <Button
-              ref={createTriggerRef}
-              className="bg-none! bg-success! text-success-text! data-hovered:bg-success-hover! data-pressed:bg-success-pressed!"
-              onPress={() => setCreating(true)}
-            >
+            <Button ref={createTriggerRef} variant="success" onPress={() => setCreating(true)}>
               {t("kiosks.begin")}
             </Button>
           </div>

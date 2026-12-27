@@ -4,6 +4,7 @@ import { formatDateTime } from "@crm/core/format";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -60,7 +61,7 @@ export function ImportHistory({
   const details = jobs.find((j) => j.id === detailsId);
   const undoing = jobs.find((j) => j.id === undoId);
 
-  if (loading) return <Skeleton variant="block" />;
+  if (loading) return <Skeleton variant="block" animate={false} />;
 
   const showUndo = (j: ImportJob) => j.undoable && canUndo(j) && j.counts.created > 0;
 
@@ -84,21 +85,28 @@ export function ImportHistory({
         ))}
       </div>
       {tab === "import" ? (
-        <div role="tabpanel" className="p-6">
+        <div role="tabpanel" className="px-6 py-4">
           <h2 className="sr-only">{t("records.utilities.moveTitle")}</h2>
-          <p className="max-w-3xl text-text-muted">{t("records.utilities.moveText")}</p>
-          <h3 className="mt-6 mb-3 font-semibold">{t("records.utilities.moveFrom")}</h3>
+          <p className="max-w-3xl text-(length:--text-settings-body) text-text-muted">
+            {t("records.utilities.moveText")}
+          </p>
+          <h3 className="sr-only">{t("records.utilities.moveFrom")}</h3>
           {/* Moving straight out of another CRM needs an account there; a file from any does not. */}
-          <button
-            type="button"
-            aria-expanded={choosing}
-            onClick={() => setChoosing(!choosing)}
-            className={`w-56 rounded-md border p-6 text-md ${
-              choosing ? "border-primary font-semibold text-primary" : "border-border text-text"
-            }`}
-          >
-            {t("records.utilities.otherCrm")}
-          </button>
+          <ul className="mt-6 flex flex-wrap gap-(--size-settings-migration-gap)">
+            <li>
+              <button
+                type="button"
+                aria-expanded={choosing}
+                onClick={() => setChoosing(!choosing)}
+                className="group flex w-(--size-settings-migration-tile) max-w-full cursor-pointer flex-col items-center gap-2 rounded-(--radius-settings-card) text-center text-(length:--text-settings-body) text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
+              >
+                <span className="flex aspect-square w-full items-center justify-center rounded-(--radius-settings-card) border border-border bg-surface text-primary-hover group-hover:bg-surface-hover group-aria-expanded:border-primary">
+                  <Icons.grid className="size-8" aria-hidden="true" />
+                </span>
+                {t("records.utilities.otherCrm")}
+              </button>
+            </li>
+          </ul>
           {choosing && (
             <section className="mt-6">
               <h3 className="mb-4 font-semibold">{t("records.utilities.chooseImportModule")}</h3>

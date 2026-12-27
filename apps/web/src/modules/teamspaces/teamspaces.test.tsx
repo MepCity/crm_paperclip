@@ -3,10 +3,12 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Navigation } from "@/components/shell/navigation";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { chooseTeamspace, updateTeamspace } from "./actions";
 import { TeamspacesProvider } from "./context";
 import { TeamspaceEditor } from "./teamspace-editor";
+import { TeamspaceList } from "./teamspace-list";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({
@@ -86,4 +88,38 @@ describe("teamspaces in the menu", () => {
       expect.objectContaining({ items: [{ kind: "link", id: "Secret" }], everyone: true }),
     );
   });
+});
+
+it("shows the default card, its access and manager while keeping the list actions", async () => {
+  const choices = { user: [{ id: "u1", name: "Team Manager" }], group: [], role: [], profile: [] };
+  const space: Teamspace = {
+    id: "default",
+    name: "",
+    description: "",
+    icon: "",
+    items: null,
+    known: [],
+    adminUserId: "u1",
+    everyone: true,
+    subjects: [],
+    revision: 0,
+  };
+  try {
+    render(
+      <LanguageProvider language="tr">
+        <TeamspaceList orgSlug="test-org" spaces={[space]} choices={choices} isManager />
+      </LanguageProvider>,
+    );
+    const card = within(screen.getByRole("listitem"));
+    expect(card.getByText("Varsayılan")).toBeTruthy();
+    expect(card.getByText("Tüm Kullanıcılar")).toBeTruthy();
+    expect(card.getByText("Yönetici")).toBeTruthy();
+    expect(card.getByText("Team Manager")).toBeTruthy();
+    expect(card.getByRole("link", { name: /^CRM Teamspace$/ })).toBeTruthy();
+    const modules = card.getByRole("button", { name: "CRM Teamspace modülleri" });
+    await userEvent.click(modules);
+    expect(modules.getAttribute("aria-expanded")).toBe("true");
+  } finally {
+    cleanup();
+  }
 });

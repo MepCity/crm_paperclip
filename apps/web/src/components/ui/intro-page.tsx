@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 export interface IntroFeature {
   heading: string;
   text: string;
+  illustration?: ReactNode;
 }
 
 const ILLUSTRATIONS = [
@@ -24,22 +25,57 @@ export function IntroPage({
   heading,
   text,
   features,
+  layout,
+  illustration,
   children,
   "data-testid": testId,
 }: {
-  heading: string;
-  text?: string;
-  features: readonly IntroFeature[];
+  heading?: string;
+  text?: ReactNode;
+  features?: readonly IntroFeature[];
+  layout?: "settings";
+  illustration?: ReactNode;
   children?: ReactNode;
   "data-testid"?: string;
 }) {
+  if (layout === "settings") {
+    const FeatureHeading = heading ? "h3" : "h2";
+    return (
+      <div className="flex flex-col items-center gap-4 py-8 text-center" data-testid={testId}>
+        {illustration}
+        {(heading || text) && (
+          <div className="w-full max-w-(--size-settings-start-copy) space-y-1">
+            {heading && <h2 className="text-xl font-semibold text-text-strong">{heading}</h2>}
+            {text && <p className="text-(length:--text-settings-body) text-text-muted">{text}</p>}
+          </div>
+        )}
+        {features && (
+          <ul className="grid w-full max-w-4xl gap-8 sm:grid-cols-2">
+            {features.map((feature) => (
+              <li key={feature.heading} className="flex flex-col items-center gap-2">
+                {feature.illustration}
+                <FeatureHeading className="text-(length:--text-settings-body) font-semibold text-text">
+                  {feature.heading}
+                </FeatureHeading>
+                <p className="max-w-(--size-intro-caption-width) text-(length:--text-settings-body) text-text-muted">
+                  {feature.text}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-full flex-col bg-bg p-(--size-intro-margin)" data-testid={testId}>
       <section className="flex flex-1 flex-col items-center justify-center gap-4 bg-surface px-4 py-8 text-center motion-reduce:[&_button]:transition-none">
         <h2 className="text-(length:--text-intro-title) font-semibold text-text">{heading}</h2>
         {text ? <p className="max-w-xl text-md text-text-muted">{text}</p> : null}
         <ul className="my-4 grid w-full max-w-4xl gap-6 sm:grid-cols-3">
-          {features.map((feature, index) => {
+          {features?.map((feature, index) => {
             const drawing = ILLUSTRATIONS[index % ILLUSTRATIONS.length] ?? ILLUSTRATIONS[0];
             return (
               <li key={feature.heading} className="flex flex-col items-center">

@@ -139,14 +139,19 @@ export function ConnectedList({
   const full = workflows.length >= CONNECTED_LIMITS.workflows;
   return (
     <section aria-label={t("connected.title")} className={panelClass}>
-      <PageHead title={t("connected.title")} intro={t("connected.intro")}>
-        <Button variant="secondary" onPress={() => setShowing(true)}>
+      <PageHead title={t("connected.title")} intro={t("connected.intro")} />
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Button
+          variant="ghost"
+          className="text-primary-hover! font-normal! data-hovered:bg-transparent! data-hovered:underline"
+          onPress={() => setShowing(true)}
+        >
           {t("connected.showSetup")}
         </Button>
         <Button isDisabled={full} onPress={() => setCreating(true)}>
           {t("connected.create")}
         </Button>
-      </PageHead>
+      </div>
       <ConnectedProblem result={result} />
       {full && (
         <p className="text-sm text-text-muted">

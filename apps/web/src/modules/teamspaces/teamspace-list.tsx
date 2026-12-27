@@ -10,11 +10,11 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { shellNav } from "@/components/shell/nav";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import type { ActionState } from "@/lib/action";
@@ -104,29 +104,39 @@ export function TeamspaceList({
           {problem}
         </p>
       )}
-      <ul className="space-y-3">
+      <ul className="flex flex-wrap gap-4">
         {spaces.map((space) => {
           const name = teamspaceName(space, t);
           const isDefault = space.id === DEFAULT_TEAMSPACE;
           const at = own.indexOf(space.id);
           const open = shown === space.id;
           return (
-            <li key={space.id} className="rounded-lg border border-border p-4">
-              <div className="flex flex-wrap items-center gap-4">
-                <TeamspaceIcon icon={space.icon} name={name} />
-                <div className="min-w-48 flex-1">
-                  <h3 className="flex items-center gap-2 font-semibold">
+            <li
+              key={space.id}
+              className="flex w-(--size-settings-teamspace-card) max-w-full min-w-0 flex-col rounded-(--radius-settings-card) border border-border"
+            >
+              <div className="flex flex-1 flex-col gap-3 p-4">
+                <div className="min-h-6">
+                  {isDefault && (
+                    <span className="inline-flex rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-text">
+                      {t("teamspaces.default")}
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-2 text-center">
+                  <TeamspaceIcon icon={space.icon} name={name} size="card" />
+                  <h3 className="break-words font-semibold">
                     <Link href={`${base}/${space.id}`}>{name}</Link>
-                    {isDefault && <Badge>{t("teamspaces.default")}</Badge>}
                   </h3>
-                  <p className="text-sm text-text-muted">
+                  <p className="line-clamp-2 break-words text-sm text-text-muted">
                     {space.description || (isDefault ? t("teamspaces.defaultDescription") : "")}
                   </p>
                 </div>
-                <dl className="flex gap-8 text-sm">
+                <dl className="text-sm">
                   <div>
                     <dt className="sr-only">{t("teamspaces.access")}</dt>
-                    <dd>
+                    <dd className="flex items-center gap-2">
+                      <Icons.users className="size-4 shrink-0 text-text-muted" aria-hidden />
                       {space.everyone ? (
                         t("teamspaces.everyone")
                       ) : (
@@ -134,15 +144,8 @@ export function TeamspaceList({
                       )}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-text-muted">{t("teamspaces.admin")}</dt>
-                    <dd>
-                      {choices.user.find(({ id }) => id === space.adminUserId)?.name ??
-                        t("teamspaces.noAdmin")}
-                    </dd>
-                  </div>
                 </dl>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <Button
                     variant="icon"
                     aria-label={t("teamspaces.showModules", { name })}
@@ -191,12 +194,22 @@ export function TeamspaceList({
                     </Button>
                   )}
                 </div>
+                {open && (
+                  <p className="break-words text-sm text-text-muted">
+                    {namesOf(space).join(", ") || t("teamspaces.noModules")}
+                  </p>
+                )}
               </div>
-              {open && (
-                <p className="pt-3 text-sm text-text-muted">
-                  {namesOf(space).join(", ") || t("teamspaces.noModules")}
-                </p>
-              )}
+              <div className="flex items-center gap-2 rounded-b-(--radius-settings-card) bg-settings-nav-pill px-4 py-2">
+                <UserAvatarPlaceholder />
+                <dl className="min-w-0 break-words text-sm">
+                  <dt className="text-text-muted">{t("teamspaces.admin")}</dt>
+                  <dd>
+                    {choices.user.find(({ id }) => id === space.adminUserId)?.name ??
+                      t("teamspaces.noAdmin")}
+                  </dd>
+                </dl>
+              </div>
             </li>
           );
         })}

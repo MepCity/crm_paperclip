@@ -13,8 +13,8 @@ export function PortalLanding({ onGetStarted }: PortalLandingProps) {
   const t = useUiTranslations();
 
   return (
-    <div id="result" className="p-8 max-w-4xl" data-testid="portal-landing">
-      <div className="flex items-center justify-between pb-3 border-b border-border/40">
+    <div id="result" className="space-y-2" data-testid="portal-landing">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <h2
           data-zcqa="CustomerPortalTitle"
           className="text-xl font-semibold text-foreground tracking-tight"
@@ -26,27 +26,24 @@ export function PortalLanding({ onGetStarted }: PortalLandingProps) {
           className="text-sm text-primary-hover! hover:underline inline-flex items-center gap-1"
           data-testid="portal-help-link"
         >
-          <Icons.help className="size-4" aria-hidden="true" />
+          <Icons.file className="size-4" aria-hidden="true" />
           <span>{t("modules.portals.help")}</span>
         </Link>
-      </div>
+      </header>
 
-      <p className="mt-4 text-sm text-muted-foreground leading-relaxed">
+      <p className="text-(length:--text-settings-body) text-text-muted">
         {t("modules.portals.description")}
       </p>
 
-      <div className="mt-6">
-        <Button
-          id="client_portal_getStarted"
-          data-zcqa="CustomerPortalGettingStartedButton"
-          data-testid="get-started-button"
-          variant="primary"
-          onPress={onGetStarted}
-          className="px-5 py-2 text-sm font-semibold rounded-md shadow-xs"
-        >
-          {t("modules.portals.getStarted")}
-        </Button>
-      </div>
+      <Button
+        id="client_portal_getStarted"
+        data-zcqa="CustomerPortalGettingStartedButton"
+        data-testid="get-started-button"
+        variant="success"
+        onPress={onGetStarted}
+      >
+        {t("modules.portals.getStarted")}
+      </Button>
     </div>
   );
 }

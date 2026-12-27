@@ -133,6 +133,7 @@ describe("Portal Member Setup UI", () => {
       expect(button).toBeDefined();
       expect(button?.getAttribute("data-zcqa")).toBe("CustomerPortalGettingStartedButton");
       expect(button?.textContent).toContain("Get Started");
+      expect(button?.className).toContain("bg-success");
 
       // P1 help link
       const helpLink = screen.getByTestId("portal-help-link");

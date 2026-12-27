@@ -34,6 +34,10 @@ describe("SandboxScreen wording", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Kum Havuzu" })).toBeTruthy();
+    const history = screen.getByRole("heading", { name: "Dağıtım Geçmişi" });
+    expect(screen.getByRole("link", { name: "Dağıtım Geçmişi" }).getAttribute("href")).toBe(
+      `#${history.closest("section")?.id}`,
+    );
     const createButton = screen.getByRole("button", { name: "Yeni Kum Havuzu Oluştur" });
     expect(createButton).toBeTruthy();
     expect(document.body.textContent).not.toContain("Korumalı Alan");

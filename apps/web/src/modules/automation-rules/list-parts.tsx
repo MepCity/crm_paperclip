@@ -117,11 +117,13 @@ export function PageLinks({
   label,
   current,
   look = "tabs",
+  atCardEdge,
   pages,
 }: {
   label: string;
   current: string;
   look?: "tabs" | "pills";
+  atCardEdge?: boolean;
   pages: readonly { id: string; label: string; href?: string }[];
 }) {
   const t = useUiTranslations();
@@ -129,6 +131,7 @@ export function PageLinks({
   return (
     <nav
       aria-label={label}
+      data-settings-tabs={atCardEdge || undefined}
       className={
         tabs ? "flex flex-wrap gap-6 border-b border-border text-md" : "flex flex-wrap gap-2"
       }

@@ -237,7 +237,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
   if (loading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[300px]">
-        <Spinner className="size-6 text-primary" />
+        <Spinner className="size-6 text-primary [&_svg]:animate-none" />
       </div>
     );
   }

@@ -27,9 +27,11 @@ export function useKindText(): (kind: string) => string {
 }
 
 export function DeploymentHistory({
+  id,
   history,
   nameOf,
 }: {
+  id?: string;
   history: readonly Deployment[];
   nameOf: (userId: string) => string;
 }) {
@@ -42,7 +44,7 @@ export function DeploymentHistory({
     return `${kindText(item.kind)}: ${item.name}${module} (${t(ACTION_TEXT[item.action])})`;
   };
   return (
-    <section className="rounded-lg border border-border bg-surface p-6 shadow-xs">
+    <section id={id} className="rounded-lg border border-border bg-surface p-6 shadow-xs">
       <h2 className="mb-4 text-xl font-semibold text-text">{t("dataAdmin.sandbox.history")}</h2>
       <Table>
         <TableHeader>

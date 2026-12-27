@@ -27,6 +27,27 @@ afterEach(() => {
 });
 
 describe("process list", () => {
+  it("shows both review illustrations and a single first-process link when empty", async () => {
+    stubServer({
+      "GET /crm/v2.1/settings/review_processes": () => ({ review_processes: [] }),
+    });
+    render(
+      <LanguageProvider language="tr">
+        <ReviewProcessListScreen orgSlug="test-org" />
+      </LanguageProvider>,
+    );
+    await screen.findByRole("heading", { name: "Bilgilerin El ile Gözden Geçirilmesi", level: 2 });
+    const cards = within(screen.getByTestId("review-process-list-screen")).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
+    expect(screen.getByRole("link", { name: "Yeni Süreç Oluştur" }).getAttribute("href")).toBe(
+      "/crm/test-org/settings/review-processes/new",
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   it("offers a first process when there is none", async () => {
     serve([]);
     render(<ApprovalProcessListScreen orgSlug="test-org" />);

@@ -239,6 +239,17 @@
   --size-settings-table-row: 40px;
   --size-settings-table-divider: 2px;
   --size-settings-pipeline-illustration: 64px;
+  --size-settings-domain-illustration: 460px;
+  --size-settings-model-illustration: 330px;
+  --size-settings-feature-illustration: 220px;
+  --size-settings-sandbox-illustration: 144px;
+  --size-settings-code-illustration: 260px;
+  --size-settings-start-copy: 560px;
+  --size-settings-teamspace-card: 340px;
+  --size-settings-teamspace-icon: 54px;
+  --size-settings-migration-tile: 100px;
+  --size-settings-migration-gap: 35px;
+  --size-settings-support-date: 380px;
   --size-settings-role-connector: 20px;
   --radius-settings-card: 8px;
   --text-settings-title: 1.25rem;
@@ -246,6 +257,7 @@
   --text-settings-home-link: 0.9375rem;
   --text-settings-audit: 0.8125rem;
   --duration-settings-nav: 0.2s;
+  --shadow-settings-footer: 0 -1px 4px color-mix(in srgb, var(--color-text) 12%, transparent);
 
   /* Rail rows */
   --size-rail-row-width: calc(var(--size-rail-width) - 2 * var(--size-rail-inset));

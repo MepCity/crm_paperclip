@@ -9,7 +9,13 @@ const skeletonStyles = {
   block: "h-24 w-full",
 } as const;
 
-export function Skeleton({ variant = "block" }: { variant?: keyof typeof skeletonStyles }) {
+export function Skeleton({
+  variant = "block",
+  animate = true,
+}: {
+  variant?: keyof typeof skeletonStyles;
+  animate?: boolean;
+}) {
   const t = useUiTranslations();
   return (
     <div>
@@ -18,7 +24,7 @@ export function Skeleton({ variant = "block" }: { variant?: keyof typeof skeleto
       </span>
       <div
         aria-hidden="true"
-        className={`crm-skeleton relative overflow-hidden rounded-md bg-surface-hover ${skeletonStyles[variant]}`}
+        className={`${animate ? "crm-skeleton " : ""}relative overflow-hidden rounded-md bg-surface-hover ${skeletonStyles[variant]}`}
       />
     </div>
   );

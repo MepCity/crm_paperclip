@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import {
   Table,
   TableBody,
@@ -114,32 +115,45 @@ export function SandboxScreen({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className={card}>
-        <div className="mb-4 flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="text-xl font-semibold text-text">{t("dataAdmin.sandbox.title")}</h2>
-            <p className="max-w-4xl text-sm text-text">{t("dataAdmin.sandbox.intro")}</p>
-            <p className="max-w-4xl text-sm text-text-muted">{t("dataAdmin.sandbox.quiet")}</p>
-            {full && (
-              <p className="text-sm text-text-muted">
-                {t("dataAdmin.sandbox.limit", { count: SANDBOX_LIMITS.sandboxes })}
-              </p>
-            )}
+      <section className={sandboxes.length > 0 ? card : undefined}>
+        {sandboxes.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-start gap-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="text-xl font-semibold text-text">{t("dataAdmin.sandbox.title")}</h2>
+              <p className="max-w-4xl text-sm text-text">{t("dataAdmin.sandbox.intro")}</p>
+              <p className="max-w-4xl text-sm text-text-muted">{t("dataAdmin.sandbox.quiet")}</p>
+              {full && (
+                <p className="text-sm text-text-muted">
+                  {t("dataAdmin.sandbox.limit", { count: SANDBOX_LIMITS.sandboxes })}
+                </p>
+              )}
+            </div>
+            <Button isDisabled={full} onPress={() => setDialog("create")}>
+              {t("dataAdmin.sandbox.create")}
+            </Button>
           </div>
-          <Button isDisabled={full} onPress={() => setDialog("create")}>
-            {t("dataAdmin.sandbox.create")}
-          </Button>
-        </div>
+        )}
         {error && (
           <p role="alert" className="mb-4 text-sm text-danger">
             {error}
           </p>
         )}
         {sandboxes.length === 0 ? (
-          <EmptyState
-            title={t("dataAdmin.sandbox.empty")}
-            description={t("dataAdmin.sandbox.emptyText")}
-          />
+          <IntroPage
+            layout="settings"
+            heading={t("dataAdmin.sandbox.title")}
+            illustration={<SettingsIllustration kind="sandbox" />}
+            text={
+              <>
+                {t("dataAdmin.sandbox.intro")}{" "}
+                <Link href="#sandbox-deployment-history" className="text-primary-hover!">
+                  {t("dataAdmin.sandbox.history")}
+                </Link>
+              </>
+            }
+          >
+            <Button onPress={() => setDialog("create")}>{t("dataAdmin.sandbox.create")}</Button>
+          </IntroPage>
         ) : (
           <Table>
             <TableHeader>
@@ -234,7 +248,7 @@ export function SandboxScreen({
           </Table>
         )}
       </section>
-      <DeploymentHistory history={history} nameOf={nameOf} />
+      <DeploymentHistory id="sandbox-deployment-history" history={history} nameOf={nameOf} />
       {dialog && (
         <SandboxDialog
           orgSlug={orgSlug}
