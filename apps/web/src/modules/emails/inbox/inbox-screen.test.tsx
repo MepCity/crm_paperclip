@@ -81,7 +81,7 @@ test("only the last thread message starts open; earlier messages expand and coll
 
 test("empty folder and disconnected mailbox have distinct states", () => {
   const view = render(<InteractiveInbox />);
-  fireEvent.click(screen.getByRole("button", { name: "Scheduled 0" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scheduled" }));
   expect(screen.getByRole("heading", { name: "No messages in Scheduled" })).toBeTruthy();
   view.unmount();
   render(

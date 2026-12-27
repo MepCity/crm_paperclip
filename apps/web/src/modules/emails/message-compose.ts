@@ -28,7 +28,7 @@ export async function seedMessageCompose(
   attribution: string,
   replySenderId?: string,
 ): Promise<MessageDraftSeed> {
-  const bodyHtml = `<p></p><blockquote>${escapeHtml(attribution)}<br>${escapeHtml(
+  const bodyHtml = `<p><br></p><blockquote>${escapeHtml(attribution)}<br>${escapeHtml(
     body.slice(0, 250_000),
   ).replace(/\r?\n/g, "<br>")}</blockquote>`;
   if (mode === "reply") {

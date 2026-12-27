@@ -49,7 +49,7 @@ test("email folders and messages persist in URL and browser history", async ({ p
   await expect(firstMessage).toHaveAttribute("aria-expanded", "false");
   await firstMessage.click();
   await expect(reader.getByText("Could you share an overview of the proposed work?")).toBeVisible();
-  await page.getByRole("button", { name: "Sent 0" }).click();
+  await page.getByRole("button", { name: "Sent", exact: true }).click();
   await expect(page).toHaveURL(/\?folder=sent$/);
   await page.getByRole("button", { name: /Planning summary/ }).click();
   await expect(reader.getByRole("heading", { name: "Planning summary" })).toBeVisible();

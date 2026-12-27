@@ -164,24 +164,28 @@ export function InboxScreen({
           <ul className="space-y-1">
             {emailFolders.map((item) => {
               const label = folderName(item.id);
+              const loaded = model.conversations.filter(
+                (conversation) => conversation.folder === item.id,
+              ).length;
+              // The model usually holds the open folder only: no number is better than a false 0.
               const count =
                 item.id === "drafts"
                   ? drafts.rows.length
-                  : ((item.id === folder ? model.total : undefined) ??
-                    model.conversations.filter((conversation) => conversation.folder === item.id)
-                      .length);
+                  : item.id === folder
+                    ? (model.total ?? loaded)
+                    : loaded || undefined;
               return (
                 <li key={item.id}>
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`${label} ${count}`}
+                    aria-label={count === undefined ? label : `${label} ${count}`}
                     aria-current={folder === item.id ? "page" : undefined}
                     onPress={() => onNavigate(item.id)}
                     className={`w-full justify-between gap-3 ${folder === item.id ? "bg-primary-subtle! text-text!" : ""}`}
                   >
                     <span>{label}</span>
-                    <span>{count}</span>
+                    {count !== undefined && <span>{count}</span>}
                   </Button>
                 </li>
               );

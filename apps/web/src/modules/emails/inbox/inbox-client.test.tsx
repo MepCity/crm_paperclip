@@ -150,7 +150,7 @@ test("renders HTTP conversations and reloads the selected folder through the por
   const view = render(<InboxClient load={load} />);
   await screen.findByRole("button", { name: /Project overview/ });
   expect(screen.getByRole("button", { name: "Inbox 6" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Sent 0" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sent" })).toBeTruthy();
   query.value = "folder=sent&message=conversation-7";
   view.rerender(<InboxClient load={load} />);
   await screen.findByRole("heading", { name: "Planning summary" });

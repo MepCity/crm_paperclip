@@ -100,6 +100,14 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
   );
 }
 
+const dataUrl = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
 type LoadedContent = Awaited<ReturnType<typeof readMessageContent>>;
 export type MessageCompose = (
   mode: "reply" | "forward",
@@ -144,7 +152,6 @@ function MessageContent({
   useEffect(() => {
     if (!html || !orgSlug) return;
     let live = true;
-    const urls: string[] = [];
     const ids = [
       ...new Set([...html.matchAll(/src="cid:(inbound-\d+)"/g)].map((match) => match[1])),
     ];
@@ -155,16 +162,14 @@ function MessageContent({
           mailAttachmentPath(message.id, `${message.id}:${id}`),
         ).catch(() => null);
         if (!live || !file || !/^image\/(?:png|jpeg|gif)$/.test(file.type)) return [];
-        const url = URL.createObjectURL(file);
-        urls.push(url);
-        return [[id, url]];
+        // The reading frame has an origin of its own, which may not open a blob address of this page.
+        return [[id, await dataUrl(file)]];
       }),
     ).then((entries) => {
       if (live) setInline(Object.fromEntries(entries.flat()));
     });
     return () => {
       live = false;
-      for (const url of urls) URL.revokeObjectURL(url);
     };
   }, [html, message.id, orgSlug]);
 
