@@ -1,0 +1,61 @@
+.import-wizard-step {
+  --step-fill: var(--color-import-step-idle);
+  --step-edge: var(--step-fill);
+  --step-dot: var(--color-import-step-dot);
+  --arrow: var(--size-import-step-arrow);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  flex: 0 0 auto;
+  min-height: var(--size-import-step-height);
+  padding-inline: calc(var(--arrow) + var(--spacing) * 2);
+}
+
+.import-wizard-step + .import-wizard-step {
+  margin-inline-start: calc(1px - var(--arrow));
+}
+
+.import-wizard-step[aria-current="step"] {
+  --step-fill: var(--color-import-step-active);
+  --step-edge: var(--color-accent-amber);
+  --step-dot: var(--color-accent-amber);
+  z-index: 1;
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.import-wizard-step::before,
+.import-wizard-step::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--arrow)) 0,
+    100% 50%,
+    calc(100% - var(--arrow)) 100%,
+    0 100%,
+    var(--arrow) 50%
+  );
+  background-color: var(--step-edge);
+}
+
+.import-wizard-step::after {
+  inset: 1px;
+  background-color: var(--step-fill);
+}
+
+.import-wizard-step:first-child::before,
+.import-wizard-step:first-child::after {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--arrow)) 0,
+    100% 50%,
+    calc(100% - var(--arrow)) 100%,
+    0 100%
+  );
+}

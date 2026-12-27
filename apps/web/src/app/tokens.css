@@ -11,6 +11,22 @@
 }
 
 :root {
+  --size-task-title: 20px;
+  --size-import-upload-width: 800px;
+  --size-import-drop-height: 255px;
+  --size-import-step-height: 32px;
+  --size-import-step-arrow: 12px;
+  --size-report-create-dialog: 620px;
+  --size-report-primary-select: 280px;
+  --size-report-settings-width: 290px;
+  --size-report-preview-heading: 12px;
+  --color-import-step-active: light-dark(rgb(255, 250, 235), #392c1c);
+  --color-import-step-idle: light-dark(#edf2f8, #262e3d);
+  --color-import-step-dot: light-dark(#838b9a, #a3adc2);
+  --color-import-browse-background: light-dark(#eff6ff, #1c2d48);
+  --color-import-browse-border: light-dark(#9bbbe5, #607eaa);
+  --color-task-record-blue: light-dark(#235ca8, #a6caff);
+
   --duration-dialog-slide: 400ms;
   --duration-side-panel-slide: 300ms;
   --duration-dialog-backdrop: 150ms;

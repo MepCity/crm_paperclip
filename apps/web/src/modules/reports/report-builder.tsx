@@ -1,8 +1,10 @@
 "use client";
 
+import "./report-builder.css";
+
 import type { ReportDefinition, ReportInput, ReportLevel } from "@crm/core/definitions";
 import { isReportGroupable } from "@crm/core/definitions/report-fields";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { leaveOpenForms, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -42,6 +44,12 @@ export function ReportBuilder({
   const display = useMetadataDisplayAdapter();
   const state = useReportDraft(module, actions, initial);
   const [step, setStep] = useState<Step>(initial ? "edit" : "modules");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef<Step | null>(initial ? "edit" : null);
+  useLayoutEffect(() => {
+    if (previousStep.current !== step) heading.current?.focus({ preventScroll: true });
+    previousStep.current = step;
+  }, [step]);
   const [panel, setPanel] = useState<OpenPanel | null>(null);
   const [dialog, setDialog] = useState<"save" | "filter" | "joined" | null>(null);
   const [parts, setParts] = useState(initial?.joined);
@@ -129,7 +137,13 @@ export function ReportBuilder({
     >
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-surface px-5 py-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold">{title}</h1>
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="truncate text-(length:--size-task-title) font-semibold"
+          >
+            {title}
+          </h1>
           {step !== "modules" && (
             <div className="flex flex-wrap items-center gap-x-3 text-text-muted">
               <p>
@@ -226,10 +240,14 @@ export function ReportBuilder({
           )}
         </div>
       )}
-      {state.status === "ready" && step === "modules" && <ReportModulesStep state={state} />}
+      {state.status === "ready" && step === "modules" && (
+        <div className="p-4 md:p-5">
+          <ReportModulesStep state={state} />
+        </div>
+      )}
       {state.status === "ready" && step === "edit" && (
-        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <aside className="border-r border-border bg-surface">
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start items-start gap-4 p-4 md:p-5 lg:grid-cols-[var(--size-report-settings-width)_minmax(0,1fr)]">
+          <aside className="min-w-0 rounded-lg border border-border bg-surface">
             {parts && group ? (
               <JoinedReportSettings
                 state={state}
@@ -251,7 +269,7 @@ export function ReportBuilder({
               <ReportSettings state={state} panel={panel} onPanel={setPanel} />
             )}
           </aside>
-          <div className="min-w-0 p-5">
+          <div className="report-builder-preview min-w-0 rounded-lg border border-border bg-surface p-4">
             <ReportRun
               key="preview"
               state={{ ...state, input, complete }}

@@ -1,16 +1,17 @@
 "use client";
+import { DEPENDENT_IMPORT_ROW_MULTIPLIER, IMPORT_FILE_LIMITS } from "@crm/core/transfer/types";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Select, SelectItem } from "@/components/ui/select";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import {
   type Charset,
   type CsvDelimiter,
   codeMessage,
   fileTypes,
-  MAX_FILE_BYTES,
   type TransferModule,
 } from "./types";
 
@@ -52,8 +53,12 @@ export function UploadStep(props: UploadStepProps) {
   const { file, charset, error, sampleCsvUrl, disabled, onFileChange, onCharsetChange, onError } =
     props;
   const t = useUiTranslations();
+  const language = useUiLanguage();
   const types = fileTypes(props.module).filter((type) => !props.dependentField || type !== ".vcf");
   const vcf = types.includes(".vcf");
+  const number = new Intl.NumberFormat(language);
+  const rowLimit =
+    IMPORT_FILE_LIMITS.importRows * (props.dependentField ? DEPENDENT_IMPORT_ROW_MULTIPLIER : 1);
   const ending = file?.name.toLowerCase().split(".").pop();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -70,7 +75,7 @@ export function UploadStep(props: UploadStepProps) {
       );
       return;
     }
-    if (candidate.size > MAX_FILE_BYTES) {
+    if (candidate.size > IMPORT_FILE_LIMITS.fileBytes) {
       onFileChange(null);
       onError(codeMessage("file_too_large", t) ?? null);
       return;
@@ -80,7 +85,7 @@ export function UploadStep(props: UploadStepProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-(--size-import-upload-width) flex-col gap-4">
       <section className="flex flex-col gap-2">
         {/* biome-ignore lint/a11y/useSemanticElements: drop zone wraps a real Browse button */}
         <div
@@ -97,13 +102,14 @@ export function UploadStep(props: UploadStepProps) {
             setDragging(false);
             if (!disabled) accept(e.dataTransfer.files[0]);
           }}
-          className={`flex flex-col items-center gap-3 rounded-md border border-dashed p-8 ${
+          className={`flex min-h-(--size-import-drop-height) flex-col items-center justify-center gap-2 rounded-md border border-dashed p-4 text-center ${
             dragging ? "border-primary bg-surface-hover" : "border-control-border"
           }`}
         >
+          <Icons.file className="size-9 text-(--color-task-record-blue)" aria-hidden />
           {file ? (
-            <div className="flex items-center gap-3 text-sm">
-              <span>{file.name}</span>
+            <div className="flex min-w-0 flex-wrap items-center justify-center gap-3 text-sm">
+              <span className="min-w-0 wrap-anywhere">{file.name}</span>
               <Button
                 variant="secondary"
                 size="sm"
@@ -119,17 +125,37 @@ export function UploadStep(props: UploadStepProps) {
             </div>
           ) : (
             <>
-              <p className="text-sm text-text-muted">
-                {t(vcf ? "records.transfer.dragDropVcf" : "records.transfer.dragDrop")}
-              </p>
+              <p className="font-semibold">{t("records.transfer.dropPrompt")}</p>
+              <p className="text-sm text-text-muted">{t("records.transfer.dropOr")}</p>
               <Button
                 variant="secondary"
+                className="border-(--color-import-browse-border)! bg-(--color-import-browse-background)! text-(--color-task-record-blue)! data-hovered:underline"
                 isDisabled={disabled}
                 onPress={() => input.current?.click()}
               >
                 {t("records.transfer.browse")}
               </Button>
             </>
+          )}
+          <p className="text-sm text-text-muted">
+            {t(vcf ? "records.transfer.supportedVcf" : "records.transfer.supportedTypes")}
+          </p>
+          {sampleCsvUrl && (
+            <p className="text-sm text-text-muted">
+              {t("records.transfer.sampleLabel")}{" "}
+              <Link href={sampleCsvUrl} variant="text" download prefetch={false}>
+                {t("records.transfer.csvFormat")}
+              </Link>
+              {props.sampleXlsxUrl && (
+                <>
+                  {" "}
+                  {t("records.transfer.sampleOr")}{" "}
+                  <Link href={props.sampleXlsxUrl} variant="text" download prefetch={false}>
+                    {t("records.transfer.xlsxFormat")}
+                  </Link>
+                </>
+              )}
+            </p>
           )}
           <input
             ref={input}
@@ -148,64 +174,69 @@ export function UploadStep(props: UploadStepProps) {
             {error}
           </p>
         ) : null}
-        {sampleCsvUrl ? (
-          <div className="flex gap-6">
-            <Link href={sampleCsvUrl} variant="text" download prefetch={false}>
-              {t("records.transfer.sampleCsv")}
-            </Link>
-            {props.sampleXlsxUrl ? (
-              <Link href={props.sampleXlsxUrl} variant="text" download prefetch={false}>
-                {t("records.transfer.sampleXlsx")}
-              </Link>
-            ) : null}
+      </section>
+      <ul className="list-disc rounded-md bg-(--color-import-step-active) py-3 pr-4 pl-8 text-sm text-text">
+        <li>
+          {t("records.transfer.sizeLimit", { count: IMPORT_FILE_LIMITS.fileBytes / 1_000_000 })}
+        </li>
+        <li>{t("records.transfer.rowLimit", { count: number.format(rowLimit) })}</li>
+        <li>
+          {t("records.transfer.columnLimit", { count: number.format(IMPORT_FILE_LIMITS.columns) })}
+        </li>
+      </ul>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {props.sheets && props.sheets.length > 1 ? (
+          <Select
+            label={t("records.transfer.sheet")}
+            description={t("records.transfer.sheetHint", { count: props.sheets.length })}
+            items={props.sheets.map((name, id) => ({ id, name }))}
+            selectedKey={props.sheets.indexOf(props.sheet ?? "")}
+            isDisabled={disabled}
+            onSelectionChange={(key) => {
+              const name = props.sheets?.[Number(key)];
+              if (name !== undefined) props.onSheetChange?.(name);
+            }}
+          >
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+        ) : null}
+        {ending === "xlsx" || (props.dependentField && !file) ? null : (
+          <Select
+            label={t("records.transfer.charset")}
+            items={CHARSETS}
+            selectedKey={charset}
+            isDisabled={disabled}
+            onSelectionChange={(key) => onCharsetChange(String(key) as Charset)}
+          >
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+        )}
+        {ending === "xlsx" || ending === "vcf" || (props.dependentField && !file) ? null : (
+          <Select
+            label={t("records.transfer.delimiter")}
+            items={(Object.keys(DELIMITER_KEYS) as (keyof typeof DELIMITER_KEYS)[]).map((id) => ({
+              id,
+              name: t(DELIMITER_KEYS[id]),
+            }))}
+            selectedKey={props.delimiter ?? "auto"}
+            isDisabled={disabled}
+            onSelectionChange={(key) =>
+              props.onDelimiterChange?.(String(key) as CsvDelimiter | "auto")
+            }
+          >
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+        )}
+        {!props.dependentField ? (
+          <div className="sm:col-span-2">
+            <Checkbox
+              label={t("records.transfer.notifyEmail")}
+              laterModule="M10"
+              isSelected={false}
+            />
           </div>
         ) : null}
-      </section>
-      {props.sheets && props.sheets.length > 1 ? (
-        <Select
-          label={t("records.transfer.sheet")}
-          description={t("records.transfer.sheetHint", { count: props.sheets.length })}
-          items={props.sheets.map((name, id) => ({ id, name }))}
-          selectedKey={props.sheets.indexOf(props.sheet ?? "")}
-          isDisabled={disabled}
-          onSelectionChange={(key) => {
-            const name = props.sheets?.[Number(key)];
-            if (name !== undefined) props.onSheetChange?.(name);
-          }}
-        >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      ) : null}
-      {ending === "xlsx" || (props.dependentField && !file) ? null : (
-        <Select
-          label={t("records.transfer.charset")}
-          items={CHARSETS}
-          selectedKey={charset}
-          isDisabled={disabled}
-          onSelectionChange={(key) => onCharsetChange(String(key) as Charset)}
-        >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      )}
-      {ending === "xlsx" || ending === "vcf" || (props.dependentField && !file) ? null : (
-        <Select
-          label={t("records.transfer.delimiter")}
-          items={(Object.keys(DELIMITER_KEYS) as (keyof typeof DELIMITER_KEYS)[]).map((id) => ({
-            id,
-            name: t(DELIMITER_KEYS[id]),
-          }))}
-          selectedKey={props.delimiter ?? "auto"}
-          isDisabled={disabled}
-          onSelectionChange={(key) =>
-            props.onDelimiterChange?.(String(key) as CsvDelimiter | "auto")
-          }
-        >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      )}
-      {!props.dependentField ? (
-        <Checkbox label={t("records.transfer.notifyEmail")} laterModule="M10" isSelected={false} />
-      ) : null}
+      </div>
     </div>
   );
 }

@@ -70,7 +70,12 @@ import type {
   TransferModule,
   TransferService,
 } from "./types";
-import { canImport, englishLocale } from "./types";
+import {
+  canImport,
+  DEPENDENT_IMPORT_ROW_MULTIPLIER,
+  englishLocale,
+  IMPORT_FILE_LIMITS,
+} from "./types";
 import { serializeXlsx } from "./xlsx";
 
 async function checkedMapping(
@@ -88,9 +93,7 @@ async function checkedMapping(
 }
 
 export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
-  fileBytes: 25_000_000,
-  columns: 500,
-  importRows: 5_000,
+  ...IMPORT_FILE_LIMITS,
   /** A file of 5,000 rows and 500 columns fits; an archive that only unpacks to nothing does not. */
   unpackedBytes: 250_000_000,
   characters: 50_000_000,
@@ -522,7 +525,9 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const source = await readSourceFile(
         module,
         file,
-        dependent ? { ...limits, importRows: limits.importRows * 4 } : limits,
+        dependent
+          ? { ...limits, importRows: limits.importRows * DEPENDENT_IMPORT_ROW_MULTIPLIER }
+          : limits,
         fields,
         !dependent,
       );

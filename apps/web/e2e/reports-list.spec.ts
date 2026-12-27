@@ -90,8 +90,22 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   page,
 }) => {
   const org = await openReports(page);
-  await page.getByRole("button", { name: "Create Report", exact: true }).click();
+  await page.setViewportSize({ width: 1485, height: 812 });
+  const create = page.getByRole("button", { name: "Create Report", exact: true });
+  const rail = page.locator("#navigation-rail");
   const form = page.getByRole("dialog", { name: /^Create.* Report$/ });
+  await create.click();
+  await expect(rail).toHaveCSS("width", "64px");
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(create).toBeFocused();
+  await expect(rail).toHaveClass(/shell-rail-expanded/);
+  await create.click();
+  await expect(form.locator("..")).toHaveCSS("width", "620px");
+  await expect(form.getByRole("button", { name: /Select Primary Module/ })).toHaveCSS(
+    "width",
+    "280px",
+  );
   await expect(form.getByRole("button", { name: "Continue" })).toBeDisabled();
   await form.getByRole("button", { name: /Select Primary Module/ }).click();
   await expect(page.getByRole("option")).toHaveCount(20);
@@ -99,8 +113,20 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   await form.getByRole("button", { name: "Continue" }).click();
 
   // The modules of the report, then its settings beside a preview.
+  await expect(rail).toHaveCSS("width", "64px");
+  await expect(page.getByRole("heading", { name: "Select Related Modules" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Untitled Report" })).toBeVisible();
+  await expect(
+    page.getByRole("complementary").filter({ has: page.getByRole("tab", { name: "Columns" }) }),
+  ).toHaveCSS("width", "290px");
+  const previewHeading = page
+    .getByRole("region", { name: "Preview" })
+    .getByRole("columnheader")
+    .first();
+  await expect(previewHeading).toHaveCSS("font-size", "12px");
+  await expect(previewHeading).toHaveCSS("text-transform", "uppercase");
+  await expect(previewHeading).toHaveCSS("border-right-width", "1px");
   const tick = (name: string) =>
     page
       .locator("label")

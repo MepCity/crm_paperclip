@@ -263,6 +263,13 @@ export interface TransferService {
 }
 
 export type TransferAction = "read" | "export" | "create" | "update" | "delete";
+export const IMPORT_FILE_LIMITS = {
+  fileBytes: 25_000_000,
+  columns: 500,
+  importRows: 5_000,
+} as const;
+export const DEPENDENT_IMPORT_ROW_MULTIPLIER = 4;
+
 export interface TransferLimits {
   fileBytes: number;
   columns: number;

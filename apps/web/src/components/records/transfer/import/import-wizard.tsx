@@ -1,10 +1,13 @@
 "use client";
+
+import "./import-wizard.css";
 import { documentItemsField } from "@crm/core/transfer/dependents";
 import { normalizeKey } from "@crm/core/transfer/mapping";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { translator } from "@/i18n/catalogs";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import type { UnmappedColumn } from "./create-fields-dialog";
 import { type DependentFile, DependentMappingStep, emptyDependent } from "./dependent-mapping-step";
 import { ImportSummary } from "./import-summary";
@@ -40,6 +43,11 @@ export function ImportWizard({
   historyHref,
 }: ImportWizardProps) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
+  const title =
+    module === "Leads" && moduleLabel === translator(language)("metadata.modules.Leads.plural")
+      ? t("records.transfer.leadsWizardTitle")
+      : t("records.transfer.wizardTitle", { module: moduleLabel });
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [charset, setCharset] = useState<Charset>("UTF-8");
@@ -245,9 +253,7 @@ export function ImportWizard({
   if (job) {
     return (
       <div className="flex flex-col gap-6 p-6">
-        <h1 className="text-xl font-semibold text-text">
-          {t("records.transfer.title", { module: moduleLabel })}
-        </h1>
+        <h1 className="text-(length:--size-task-title) font-semibold text-text">{title}</h1>
         <ImportSummary
           job={job}
           historyHref={historyHref}
@@ -272,174 +278,184 @@ export function ImportWizard({
   const last = step === 2;
   const nextDisabled = busy || (step === 0 && !file);
   return (
-    <div className="flex min-h-full flex-col" data-module={module}>
-      <div className="flex flex-1 flex-col gap-6 p-6">
-        <h1 className="text-xl font-semibold text-text">
-          {t("records.transfer.title", { module: moduleLabel })}
-        </h1>
-        <ol className="flex gap-6 text-sm" aria-label={t("records.transfer.stepsAria")}>
+    <div className="flex min-h-full flex-col gap-4 bg-bg p-4 md:p-5" data-module={module}>
+      <header className="grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <h1 className="text-(length:--size-task-title) font-semibold text-text">{title}</h1>
+        <ol
+          className="flex overflow-x-auto text-sm text-text-muted"
+          aria-label={t("records.transfer.stepsAria")}
+        >
           {STEP_KEYS.map((key, i) => (
             <li
               key={key}
               aria-current={i === step ? "step" : undefined}
-              className={i === step ? "font-semibold text-text" : "text-text-muted"}
+              className="import-wizard-step"
             >
-              {i + 1}. {t(key)}
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--step-dot)" />
+              <span className="sr-only">{i + 1}. </span>
+              {t(key)}
             </li>
           ))}
         </ol>
-        {step === 0 ? (
-          <UploadStep
-            module={module}
-            sampleXlsxUrl={client.sampleXlsxUrl}
-            sheets={preview?.sheets}
-            sheet={sheet}
-            onSheetChange={setSheet}
-            file={file}
-            charset={charset}
-            delimiter={delimiter}
-            onDelimiterChange={setDelimiter}
-            error={fileError}
-            sampleCsvUrl={client.sampleCsvUrl}
-            disabled={busy}
-            onFileChange={(next) => {
-              setFile(next);
-              setPreview(null);
-              setSheetAsked(false);
-              setSheet(undefined);
-              setDelimiter("auto");
-            }}
-            onCharsetChange={setCharset}
-            onError={setFileError}
-          />
-        ) : null}
-        {step === 0 &&
-          dependentLists.map(({ apiName, label }) => {
-            const entry = dependentFiles[apiName] ?? emptyDependent;
-            const title = t("records.transfer.addDependentFile", { list: label });
-            return (
-              <section key={apiName} className="space-y-2">
-                <h2 className="font-semibold text-text">{title}</h2>
-                <UploadStep
-                  module={module}
-                  dependentField={apiName}
-                  groupLabel={title}
-                  file={entry.file}
-                  charset={entry.charset}
-                  delimiter={entry.delimiter}
-                  sheets={entry.preview?.sheets}
-                  sheet={entry.sheet}
-                  error={entry.error ?? null}
-                  disabled={busy}
-                  onFileChange={(file) =>
-                    patchDependent(apiName, {
-                      ...emptyDependent,
-                      file,
-                      charset: entry.charset,
-                      dirty: true,
-                    })
-                  }
-                  onCharsetChange={(charset) => patchDependent(apiName, { charset, dirty: true })}
-                  onDelimiterChange={(delimiter) =>
-                    patchDependent(apiName, { delimiter, dirty: true })
-                  }
-                  onSheetChange={(sheet) => patchDependent(apiName, { sheet, dirty: true })}
-                  onError={(error) => patchDependent(apiName, { error: error ?? undefined })}
-                />
-              </section>
-            );
-          })}
-        {step === 1 && preview ? (
-          <RecordHandlingStep
-            moduleLabel={moduleLabel}
-            preview={preview}
-            mode={mode}
-            matchField={matchField}
-            skipField={skipField}
-            onSkipFieldChange={setSkipField}
-            automation={automation}
-            onAutomationChange={setAutomation}
-            ignoreEmptyOnUpdate={ignoreEmpty}
-            onModeChange={setMode}
-            onMatchFieldChange={setMatchField}
-            onIgnoreEmptyChange={setIgnoreEmpty}
-            assignmentRuleId={assignmentRuleId}
-            onAssignmentRuleChange={setAssignmentRuleId}
-          />
-        ) : null}
-        {step === 2 && preview ? (
-          <ImportMappingStep
-            headers={preview.headers}
-            sampleRows={preview.sampleRows}
-            columns={preview.columns}
-            matchField={mode === "add" ? undefined : matchField}
-            fields={mappingFields}
-            recordIdLabels={recordIdLabels}
-            mapping={mapping}
-            onMappingChange={setMapping}
-            defaults={defaults}
-            onDefaultsChange={setDefaults}
-            requireAllRequired={mode !== "update"}
-            onValidityChange={onValidity}
-            onCreateFields={onCreateFields}
-          />
-        ) : null}
-        {last && preview
-          ? selected.map(({ apiName, entry, label }) =>
-              entry.preview ? (
-                <DependentMappingStep
+      </header>
+      <div className="flex min-w-0 flex-1 flex-col rounded-lg border border-border bg-surface">
+        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+          {step === 0 ? (
+            <UploadStep
+              module={module}
+              sampleXlsxUrl={client.sampleXlsxUrl}
+              sheets={preview?.sheets}
+              sheet={sheet}
+              onSheetChange={setSheet}
+              file={file}
+              charset={charset}
+              delimiter={delimiter}
+              onDelimiterChange={setDelimiter}
+              error={fileError}
+              sampleCsvUrl={client.sampleCsvUrl}
+              disabled={busy}
+              onFileChange={(next) => {
+                setFile(next);
+                setPreview(null);
+                setSheetAsked(false);
+                setSheet(undefined);
+                setDelimiter("auto");
+              }}
+              onCharsetChange={setCharset}
+              onError={setFileError}
+            />
+          ) : null}
+          {step === 0 &&
+            dependentLists.map(({ apiName, label }) => {
+              const entry = dependentFiles[apiName] ?? emptyDependent;
+              const title = t("records.transfer.addDependentFile", { list: label });
+              return (
+                <section
                   key={apiName}
-                  label={label}
-                  main={preview}
-                  preview={entry.preview}
-                  entry={entry}
-                  updateOnly={mode === "update"}
-                  onChange={(change) => patchDependent(apiName, change)}
-                  onValidityChange={(valid) => patchDependent(apiName, { valid })}
-                />
-              ) : null,
-            )
-          : null}
-        {runError ? (
-          <p role="alert" className="text-sm text-danger">
-            {runError}
-          </p>
-        ) : null}
-      </div>
-      <footer className="sticky bottom-0 border-t border-border bg-surface px-6 py-3">
-        {last && withoutLines ? (
-          <p role="status" className="mb-3 text-sm text-text">
-            {t("records.transfer.withoutLinesWarning")}
-          </p>
-        ) : null}
-        <div className="flex items-center justify-between">
-          <Button variant="secondary" isDisabled={busy} onPress={cancel}>
-            {t("records.transfer.cancel")}
-          </Button>
-          <div className="flex items-center gap-3">
-            {busy && last ? (
-              <span className="text-sm text-text-muted">{t("records.transfer.importing")}</span>
-            ) : null}
-            {step > 0 ? (
-              <Button variant="secondary" isDisabled={busy} onPress={() => setStep(step - 1)}>
-                {t("records.transfer.back")}
-              </Button>
-            ) : null}
-            {last ? (
-              <Button
-                isDisabled={busy || !mappingValid || selected.length !== dependents.length}
-                onPress={run}
-              >
-                {t("records.transfer.import")}
-              </Button>
-            ) : (
-              <Button isDisabled={nextDisabled} isPending={busy} onPress={next}>
-                {t("records.transfer.next")}
-              </Button>
-            )}
-          </div>
+                  className="mx-auto w-full max-w-(--size-import-upload-width) space-y-2"
+                >
+                  <h2 className="font-semibold text-text">{title}</h2>
+                  <UploadStep
+                    module={module}
+                    dependentField={apiName}
+                    groupLabel={title}
+                    file={entry.file}
+                    charset={entry.charset}
+                    delimiter={entry.delimiter}
+                    sheets={entry.preview?.sheets}
+                    sheet={entry.sheet}
+                    error={entry.error ?? null}
+                    disabled={busy}
+                    onFileChange={(file) =>
+                      patchDependent(apiName, {
+                        ...emptyDependent,
+                        file,
+                        charset: entry.charset,
+                        dirty: true,
+                      })
+                    }
+                    onCharsetChange={(charset) => patchDependent(apiName, { charset, dirty: true })}
+                    onDelimiterChange={(delimiter) =>
+                      patchDependent(apiName, { delimiter, dirty: true })
+                    }
+                    onSheetChange={(sheet) => patchDependent(apiName, { sheet, dirty: true })}
+                    onError={(error) => patchDependent(apiName, { error: error ?? undefined })}
+                  />
+                </section>
+              );
+            })}
+          {step === 1 && preview ? (
+            <RecordHandlingStep
+              moduleLabel={moduleLabel}
+              preview={preview}
+              mode={mode}
+              matchField={matchField}
+              skipField={skipField}
+              onSkipFieldChange={setSkipField}
+              automation={automation}
+              onAutomationChange={setAutomation}
+              ignoreEmptyOnUpdate={ignoreEmpty}
+              onModeChange={setMode}
+              onMatchFieldChange={setMatchField}
+              onIgnoreEmptyChange={setIgnoreEmpty}
+              assignmentRuleId={assignmentRuleId}
+              onAssignmentRuleChange={setAssignmentRuleId}
+            />
+          ) : null}
+          {step === 2 && preview ? (
+            <ImportMappingStep
+              headers={preview.headers}
+              sampleRows={preview.sampleRows}
+              columns={preview.columns}
+              matchField={mode === "add" ? undefined : matchField}
+              fields={mappingFields}
+              recordIdLabels={recordIdLabels}
+              mapping={mapping}
+              onMappingChange={setMapping}
+              defaults={defaults}
+              onDefaultsChange={setDefaults}
+              requireAllRequired={mode !== "update"}
+              onValidityChange={onValidity}
+              onCreateFields={onCreateFields}
+            />
+          ) : null}
+          {last && preview
+            ? selected.map(({ apiName, entry, label }) =>
+                entry.preview ? (
+                  <DependentMappingStep
+                    key={apiName}
+                    label={label}
+                    main={preview}
+                    preview={entry.preview}
+                    entry={entry}
+                    updateOnly={mode === "update"}
+                    onChange={(change) => patchDependent(apiName, change)}
+                    onValidityChange={(valid) => patchDependent(apiName, { valid })}
+                  />
+                ) : null,
+              )
+            : null}
+          {runError ? (
+            <p role="alert" className="text-sm text-danger">
+              {runError}
+            </p>
+          ) : null}
         </div>
-      </footer>
+        <footer className="sticky bottom-0 rounded-b-lg border-t border-border bg-surface px-4 py-3 md:px-6">
+          {last && withoutLines ? (
+            <p role="status" className="mb-3 text-sm text-text">
+              {t("records.transfer.withoutLinesWarning")}
+            </p>
+          ) : null}
+          <div className="flex items-center justify-between">
+            <Button variant="secondary" isDisabled={busy} onPress={cancel}>
+              {t("records.transfer.cancel")}
+            </Button>
+            <div className="flex items-center gap-3">
+              {busy && last ? (
+                <span className="text-sm text-text-muted">{t("records.transfer.importing")}</span>
+              ) : null}
+              {step > 0 ? (
+                <Button variant="secondary" isDisabled={busy} onPress={() => setStep(step - 1)}>
+                  {t("records.transfer.back")}
+                </Button>
+              ) : null}
+              {last ? (
+                <Button
+                  isDisabled={busy || !mappingValid || selected.length !== dependents.length}
+                  onPress={run}
+                >
+                  {t("records.transfer.import")}
+                </Button>
+              ) : (
+                <Button isDisabled={nextDisabled} isPending={busy} onPress={next}>
+                  {t("records.transfer.next")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </footer>
+      </div>
       <ConfirmDialog
         isOpen={confirmOpen}
         onOpenChange={setConfirmOpen}

@@ -252,7 +252,7 @@ export function ReportModulesStep({ state }: { state: ReportDraftState }) {
     );
   };
   return (
-    <div className="space-y-6 p-5">
+    <div className="space-y-6 rounded-lg border border-border bg-surface p-5">
       <div className="flex flex-wrap items-center gap-6">
         <h2 className="text-lg font-semibold">{t("reports.builder.chooseRelated")}</h2>
         <ul className="flex gap-4 text-text-muted">

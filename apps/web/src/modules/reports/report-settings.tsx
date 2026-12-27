@@ -265,14 +265,17 @@ export function ReportSettings({
   return (
     <>
       <Tabs className="p-4">
-        <TabList aria-label={t("modules.definitionWrites.builder")}>
+        <TabList
+          className="report-settings-tabs w-fit max-w-full rounded-full border border-panel-border! p-(--size-record-tab-inset)"
+          aria-label={t("modules.definitionWrites.builder")}
+        >
           <Tab id="columns">{columnsTitle}</Tab>
           <Tab id="filters">{filtersTitle}</Tab>
         </TabList>
         <TabPanel id="columns" className="space-y-4">
           <Section
             title={columnsTitle}
-            empty={draft.columns.length ? null : t("reports.builder.noColumn")}
+            empty={draft.columns.length ? null : t("reports.builder.noGroup")}
             edit={edit("columns", columnsTitle)}
           >
             <OrderedRows
@@ -286,7 +289,7 @@ export function ReportSettings({
           {!joinedPart && groups("column", columns)}
           <Section
             title={summariesTitle}
-            empty={draft.aggregates.length ? null : t("reports.builder.noColumn")}
+            empty={draft.aggregates.length ? null : t("reports.builder.noGroup")}
             edit={edit("summaries", summariesTitle)}
           >
             <OrderedRows

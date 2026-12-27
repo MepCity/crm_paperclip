@@ -54,6 +54,33 @@ test.describe("CSV import and export", () => {
     await page.setViewportSize({ width: 1470, height: 835 });
   });
 
+  test("the import task uses the folded rail and measured desktop upload layout", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1485, height: 812 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
+    await openImport(page, org.slug, "Leads");
+    const rail = page.locator("#navigation-rail");
+    await expect(rail).toHaveCSS("width", "64px");
+    await expect(page.getByRole("main").getByRole("heading", { name: "Import Leads" })).toHaveCSS(
+      "font-size",
+      "20px",
+    );
+    const drop = page.getByRole("group", { name: "Upload file" });
+    await expect(drop).toHaveCSS("width", "800px");
+    await expect(drop).toHaveCSS("height", "255px");
+    const step = page.getByRole("list", { name: "Import steps" }).locator('[aria-current="step"]');
+    await expect(step).toHaveCSS("height", "32px");
+    await expect
+      .poll(() => step.evaluate((node) => getComputedStyle(node, "::after").backgroundColor))
+      .toBe("rgb(255, 250, 235)");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page).toHaveURL(/\/tab\/Leads\/list/);
+    await expect(rail).toHaveClass(/shell-rail-expanded/);
+  });
+
   test("Leads: import with a failed row, history, undo", async ({ page }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);

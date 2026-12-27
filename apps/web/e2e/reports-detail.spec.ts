@@ -66,6 +66,7 @@ test("a long field option leaves the filter's remove control on the same line", 
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Reports/sample-report-56/edit`);
+  await expect(page.locator("#navigation-rail")).toHaveCSS("width", "64px");
   await page.getByRole("tab", { name: "Filters" }).click();
   await page.getByRole("button", { name: "Edit Filters" }).click();
   const dialog = page.getByRole("dialog", { name: "Add Filter" });
