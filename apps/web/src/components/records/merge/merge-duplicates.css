@@ -1,7 +1,102 @@
-.merge-duplicates {
+.merge-duplicates[data-merge-step="compare"] {
   background: var(--color-surface);
 }
 
-.merge-criteria .record-label {
+.merge-criteria {
+  container-type: inline-size;
+}
+
+.merge-criteria-match {
+  width: var(--size-merge-criteria-match);
+  max-width: 100%;
+}
+
+.merge-criteria-match .record-control {
+  font-size: var(--text-sm);
+  line-height: 1.15;
+}
+
+.merge-criteria-match .record-control > span {
+  white-space: normal;
+}
+
+.merge-criterion {
+  position: relative;
+}
+
+.merge-criterion:not(:only-child)::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--size-merge-criterion-number) / 2);
+  border-inline-start: 1px solid var(--color-control-border);
+  pointer-events: none;
+  content: "";
+}
+
+.merge-criterion:first-child::before {
+  inset-block-start: calc(var(--size-form-input-height) / 2);
+}
+
+.merge-criterion:last-child::before {
+  inset-block-end: auto;
+  height: calc(var(--size-form-input-height) / 2 + var(--size-merge-criterion-number));
+}
+
+.merge-criterion-controls {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    var(--size-merge-criterion-number)
+    minmax(0, var(--size-merge-criterion-field))
+    minmax(0, var(--size-merge-criterion-operator))
+    minmax(0, var(--size-merge-criterion-value))
+    var(--size-merge-criterion-number);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.merge-criterion-number,
+.merge-criterion-join {
+  display: grid;
+  place-items: center;
+  width: var(--size-merge-criterion-number);
+  height: var(--size-merge-criterion-number);
   color: var(--color-text-muted);
+}
+
+.merge-criterion-number {
+  border-radius: var(--radius-full);
+  background: var(--color-surface-pressed);
+  font-size: var(--text-settings-body);
+}
+
+.merge-criterion-join {
+  position: relative;
+  background: var(--color-surface);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.merge-criterion-remove {
+  width: var(--size-merge-criterion-number);
+  height: var(--size-merge-criterion-number);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-full);
+  color: var(--color-danger);
+}
+
+@container (max-width: 38rem) {
+  .merge-criterion-controls {
+    grid-template-columns:
+      var(--size-merge-criterion-number) minmax(0, 1fr)
+      var(--size-merge-criterion-number);
+  }
+
+  .merge-criterion-controls > :nth-child(n + 2) {
+    grid-column: 2;
+  }
+
+  .merge-criterion-controls > .merge-criterion-remove {
+    grid-area: 1 / 3;
+  }
 }

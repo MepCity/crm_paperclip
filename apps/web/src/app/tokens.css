@@ -277,6 +277,13 @@
   --size-settings-feature-illustration: 220px;
   --size-settings-sandbox-illustration: 144px;
   --size-settings-code-illustration: 260px;
+  --size-settings-admin-tools-illustration: 340px;
+  --size-settings-copy-illustration: 330px;
+  --size-settings-circuit-illustration: 325px;
+  --size-settings-builder-illustration: 460px;
+  --size-settings-builder-copy: 900px;
+  --text-settings-start-title: 20px;
+  --text-settings-start-feature: 16px;
   --size-settings-start-copy: 560px;
   --size-settings-teamspace-card: 340px;
   --size-settings-teamspace-icon: 54px;
@@ -487,9 +494,10 @@
   --size-detail-business-label-width: 153.5px;
   --size-detail-business-label-value-gap: 45.5px;
   --size-detail-business-row-pitch: 44px;
-  --size-detail-business-handset: 22px;
+  --size-detail-business-handset: 26px;
+  --size-detail-handset-icon: 12px;
   --color-detail-business-handset: #047857;
-  --color-detail-business-handset-bg: #def7e8;
+  --color-detail-business-handset-bg: #def6e9;
   --size-detail-details-label-width: 129px;
   --size-detail-details-label-value-gap: 36.5px;
   --size-detail-details-row-pitch: 44px;
@@ -510,7 +518,9 @@
   --size-detail-column-width-rail-hidden: 543px;
   --size-detail-description-label-width: 73px;
   --size-detail-description-label-extend: 39px;
-  --size-detail-field-pencil-size: 11.5px;
+  --size-detail-field-pencil-size: 14px;
+  --size-detail-field-pencil-inset: 12px;
+  --size-detail-field-hover-height: 36px;
   /* Ink-level target: the pencil's antialiased ink top sits 1.5 px above the label cap
      (record-detail.md › Details field pencil). The margin is applied to the icon box, whose
      ink starts ~0.9 px inside it, so the box offset carries the extra 1.5 px. */
@@ -962,6 +972,8 @@
   --size-detail-inline-width: 273px;
   --size-detail-inline-value-inset: 12.5px;
   --size-detail-inline-halo: 7.5px;
+  --shadow-detail-inline-edit-focus: 0 0 2px
+    color-mix(in srgb, var(--color-focus-ring) 40%, transparent);
   --size-detail-inline-action-size: 21px;
   --size-detail-inline-action-icon: 12px;
   --size-detail-inline-action-inset: 10px;
@@ -974,6 +986,13 @@
   --size-detail-inline-save-check-width: 10px;
   --size-detail-inline-save-check-height: 7.5px;
   --size-detail-inline-check-gap: 6px;
+
+  --text-merge-page-title: 20px;
+  --size-merge-criteria-match: 260px;
+  --size-merge-criterion-field: 200px;
+  --size-merge-criterion-operator: 150px;
+  --size-merge-criterion-value: 370px;
+  --size-merge-criterion-number: 30px;
 }
 
 /* Activity forms and quick windows. */

@@ -323,6 +323,9 @@ const TEXT_TOKENS = [
   "--text-xl",
   "--text-2xl",
   "--text-3xl",
+  "--text-settings-start-title",
+  "--text-settings-start-feature",
+  "--text-merge-page-title",
 ] as const;
 
 const WEIGHT_TOKENS = [
@@ -428,6 +431,7 @@ const SHADOW_TOKENS = [
   "--shadow-create-menu-focus",
   "--shadow-form-focus-glow",
   "--shadow-settings-footer",
+  "--shadow-detail-inline-edit-focus",
 ] as const;
 
 const SIZE_GROUPS = [
@@ -1241,6 +1245,19 @@ const SIZE_GROUPS = [
       "--size-settings-migration-tile",
       "--size-settings-migration-gap",
       "--size-settings-support-date",
+      "--size-settings-admin-tools-illustration",
+      "--size-settings-copy-illustration",
+      "--size-settings-circuit-illustration",
+      "--size-settings-builder-illustration",
+      "--size-settings-builder-copy",
+      "--size-detail-handset-icon",
+      "--size-detail-field-pencil-inset",
+      "--size-detail-field-hover-height",
+      "--size-merge-criteria-match",
+      "--size-merge-criterion-field",
+      "--size-merge-criterion-operator",
+      "--size-merge-criterion-value",
+      "--size-merge-criterion-number",
       "--leading-settings-body",
     ],
   },

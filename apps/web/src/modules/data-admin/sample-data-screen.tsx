@@ -39,7 +39,9 @@ export function SampleDataScreen({
 
   return (
     <div className="max-w-3xl rounded-lg border border-border bg-surface p-6 shadow-xs">
-      <h2 className="mb-2 text-xl font-semibold text-text">{t("dataAdmin.samples.title")}</h2>
+      <h2 className="mb-2 text-(length:--text-settings-start-title) font-semibold text-text">
+        {t("dataAdmin.samples.title")}
+      </h2>
       {error && (
         <p role="alert" className="mb-4 text-sm text-danger">
           {error}
@@ -54,7 +56,19 @@ export function SampleDataScreen({
         removed === null && <p className="text-sm text-text-muted">{t("dataAdmin.samples.none")}</p>
       ) : (
         <>
-          <p className="mb-1 text-sm text-text">{t("dataAdmin.samples.question")}</p>
+          <p className="mb-3 text-sm font-semibold text-text">{t("dataAdmin.samples.question")}</p>
+          <div className="mb-4 flex flex-wrap gap-3">
+            <Button variant="danger" onPress={() => setAsking(true)}>
+              {t("dataAdmin.samples.yes")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="bg-none"
+              onPress={() => router.push(`/crm/${orgSlug}/settings`)}
+            >
+              {t("dataAdmin.samples.cancel")}
+            </Button>
+          </div>
           <p className="mb-4 text-sm text-text-muted">{t("dataAdmin.samples.what", { kept })}</p>
           <Table className="mb-4">
             <TableHeader>
@@ -82,14 +96,6 @@ export function SampleDataScreen({
               ]}
             </TableBody>
           </Table>
-          <div className="flex gap-3">
-            <Button variant="danger" onPress={() => setAsking(true)}>
-              {t("dataAdmin.samples.yes")}
-            </Button>
-            <Button variant="secondary" onPress={() => router.push(`/crm/${orgSlug}/settings`)}>
-              {t("dataAdmin.samples.cancel")}
-            </Button>
-          </div>
         </>
       )}
       <ConfirmDialog

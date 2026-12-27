@@ -35,6 +35,10 @@ describe("SandboxScreen wording", () => {
 
     expect(screen.getByRole("heading", { name: "Kum Havuzu" })).toBeTruthy();
     const history = screen.getByRole("heading", { name: "Dağıtım Geçmişi" });
+    const historySection = history.closest("section");
+    const tableFrame = historySection?.querySelector("table")?.parentElement;
+    expect(historySection?.classList.contains("border")).toBe(false);
+    expect(tableFrame?.classList.contains("border")).toBe(true);
     expect(screen.getByRole("link", { name: "Dağıtım Geçmişi" }).getAttribute("href")).toBe(
       `#${history.closest("section")?.id}`,
     );

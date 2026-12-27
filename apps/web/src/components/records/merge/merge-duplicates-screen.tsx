@@ -3,7 +3,7 @@
 import { ForbiddenError } from "@crm/core/errors";
 import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -79,6 +79,8 @@ export function MergeDuplicatesScreen({
   const mergeMutation = useMergeRecords(module);
 
   const [step, setStep] = useState<Step>("search");
+  const criteriaId = useId();
+  const [criteriaOpen, setCriteriaOpen] = useState(true);
   const [groupOperator, setGroupOperator] = useState<MergeGroupOperator>("and");
   const [criteriaRows, setCriteriaRows] = useState<MergeCriterionRow[]>([]);
   const [searchPage, setSearchPage] = useState(1);
@@ -438,166 +440,211 @@ export function MergeDuplicatesScreen({
   }
 
   return (
-    <div className="merge-duplicates flex h-full min-h-0 flex-col" data-merge-step="search">
-      <header className="border-b border-panel-border px-6 py-4">
-        <h1 className="text-lg font-semibold text-text">
-          {t("records.actions.findMergeDuplicates")}
+    <div className="merge-duplicates flex h-full min-h-0 flex-col bg-bg" data-merge-step="search">
+      <header className="flex items-center gap-3 border-b border-panel-border bg-surface px-6 py-4">
+        <Link
+          href={detailHref}
+          variant="icon"
+          className="size-8 shrink-0"
+          aria-label={t("common.actions.back")}
+        >
+          <Icons.arrowLeft aria-hidden className="size-4" />
+        </Link>
+        <h1 className="text-(length:--text-merge-page-title) font-semibold text-text">
+          {t("recordTools.merge.searchTitle")}
         </h1>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto p-6">
+      <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-6">
         <section
-          className="merge-criteria mb-8"
+          className="merge-criteria mb-4 rounded-lg bg-surface p-4 sm:p-6"
           aria-label={t("recordTools.merge.searchCriteriaRegion")}
         >
-          <div className="mb-4 flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <h2 className="text-md font-semibold text-text">
               {t("recordTools.merge.searchCriteria")}
             </h2>
-            <Select
-              label={t("recordTools.merge.matchAny")}
-              hideLabel
-              selectedKey={groupOperator}
-              onSelectionChange={(key) => {
-                if (key === "and" || key === "or") setGroupOperator(key);
-              }}
-              items={[
-                { id: "and", label: t("recordTools.merge.matchAll") },
-                { id: "or", label: t("recordTools.merge.matchAny") },
-              ]}
+            <div hidden={!criteriaOpen} className="merge-criteria-match">
+              <Select
+                label={t("recordTools.merge.searchCriteria")}
+                hideLabel
+                selectedKey={groupOperator}
+                onSelectionChange={(key) => {
+                  if (key === "and" || key === "or") setGroupOperator(key);
+                }}
+                items={[
+                  { id: "and", label: t("recordTools.merge.matchAll") },
+                  { id: "or", label: t("recordTools.merge.matchAny") },
+                ]}
+              >
+                {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+              </Select>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ms-auto gap-2 text-primary!"
+              aria-expanded={criteriaOpen}
+              aria-controls={criteriaId}
+              onPress={() => setCriteriaOpen((open) => !open)}
             >
-              {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
-            </Select>
+              {t(
+                criteriaOpen ? "recordTools.merge.hideCriteria" : "recordTools.merge.showCriteria",
+              )}
+              {criteriaOpen ? (
+                <Icons.chevronUp aria-hidden className="size-4" />
+              ) : (
+                <Icons.chevronDown aria-hidden className="size-4" />
+              )}
+            </Button>
           </div>
-          <ul className="flex flex-col gap-3">
-            {criteriaRows.map((row, index) => {
-              const field =
-                criterionFields.find((item) => item.apiName === row.fieldApiName) ??
-                criterionFields[index];
-              if (!field) return null;
-              return (
-                <li key={row.id} className="flex flex-wrap items-end gap-2">
-                  <Select
-                    label={metadataDisplay.getFieldLabel(module, field)}
-                    selectedKey={row.fieldApiName}
-                    onSelectionChange={(key) => {
-                      if (typeof key !== "string") return;
-                      const nextField = criterionFields.find((item) => item.apiName === key);
-                      if (!nextField) return;
-                      setCriteriaRows((rows) =>
-                        rows.map((item) =>
-                          item.id === row.id
-                            ? {
-                                ...item,
-                                fieldApiName: key,
-                                comparator: comparatorForField(nextField),
-                                value: fieldValueToCriterionString(
-                                  sourceQuery.data.fields[key],
-                                  nextField,
-                                  orgFormat,
-                                ),
-                              }
-                            : item,
-                        ),
-                      );
-                    }}
-                    items={criterionFields.map((item) => ({
-                      id: item.apiName,
-                      label: metadataDisplay.getFieldLabel(module, item),
-                    }))}
-                    className="min-w-[10rem]"
-                  >
-                    {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
-                  </Select>
-                  <Select
-                    label={t("recordTools.merge.operator")}
-                    hideLabel
-                    selectedKey={row.comparator}
-                    onSelectionChange={(key) => {
-                      if (key !== "contains" && key !== "equal") return;
-                      setCriteriaRows((rows) =>
-                        rows.map((item) =>
-                          item.id === row.id ? { ...item, comparator: key } : item,
-                        ),
-                      );
-                    }}
-                    items={[
-                      { id: "contains", label: t("criteria.operators.contains") },
-                      { id: "equal", label: t("recordTools.merge.equals") },
-                    ]}
-                    className="min-w-[8rem]"
-                  >
-                    {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
-                  </Select>
-                  <TextField
-                    label={t("recordTools.merge.valueField")}
-                    hideLabel
-                    value={row.value}
-                    onChange={(value) =>
-                      setCriteriaRows((rows) =>
-                        rows.map((item) => (item.id === row.id ? { ...item, value } : item)),
-                      )
-                    }
-                    className="min-w-[12rem] flex-1"
-                  />
-                  <Button
-                    variant="icon"
-                    size="compact"
-                    aria-label={t("recordTools.merge.removeCriterion")}
-                    onPress={() =>
-                      setCriteriaRows((rows) => rows.filter((item) => item.id !== row.id))
-                    }
-                  >
-                    <Icons.close aria-hidden className="size-4" />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button
-              variant="icon"
-              size="compact"
-              aria-label={t("recordTools.merge.addCriterion")}
-              isDisabled={criteriaRows.length >= MAX_CRITERIA}
-              onPress={() => {
-                const unused = criterionFields.find(
-                  (field) => !criteriaRows.some((row) => row.fieldApiName === field.apiName),
+          <div id={criteriaId} hidden={!criteriaOpen}>
+            <ol className="mt-4">
+              {criteriaRows.map((row, index) => {
+                const field =
+                  criterionFields.find((item) => item.apiName === row.fieldApiName) ??
+                  criterionFields[index];
+                if (!field) return null;
+                return (
+                  <li key={row.id} className="merge-criterion">
+                    {index > 0 && (
+                      <span className="merge-criterion-join">
+                        {t(
+                          groupOperator === "and"
+                            ? "recordTools.merge.and"
+                            : "recordTools.merge.or",
+                        )}
+                      </span>
+                    )}
+                    <div className="merge-criterion-controls">
+                      <span className="merge-criterion-number" aria-hidden="true">
+                        {index + 1}
+                      </span>
+                      <Select
+                        label={metadataDisplay.getFieldLabel(module, field)}
+                        hideLabel
+                        selectedKey={row.fieldApiName}
+                        onSelectionChange={(key) => {
+                          if (typeof key !== "string") return;
+                          const nextField = criterionFields.find((item) => item.apiName === key);
+                          if (!nextField) return;
+                          setCriteriaRows((rows) =>
+                            rows.map((item) =>
+                              item.id === row.id
+                                ? {
+                                    ...item,
+                                    fieldApiName: key,
+                                    comparator: comparatorForField(nextField),
+                                    value: fieldValueToCriterionString(
+                                      sourceQuery.data.fields[key],
+                                      nextField,
+                                      orgFormat,
+                                    ),
+                                  }
+                                : item,
+                            ),
+                          );
+                        }}
+                        items={criterionFields.map((item) => ({
+                          id: item.apiName,
+                          label: metadataDisplay.getFieldLabel(module, item),
+                        }))}
+                      >
+                        {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+                      </Select>
+                      <Select
+                        label={t("recordTools.merge.operator")}
+                        hideLabel
+                        selectedKey={row.comparator}
+                        onSelectionChange={(key) => {
+                          if (key !== "contains" && key !== "equal") return;
+                          setCriteriaRows((rows) =>
+                            rows.map((item) =>
+                              item.id === row.id ? { ...item, comparator: key } : item,
+                            ),
+                          );
+                        }}
+                        items={[
+                          { id: "contains", label: t("criteria.operators.contains") },
+                          { id: "equal", label: t("recordTools.merge.equals") },
+                        ]}
+                      >
+                        {(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+                      </Select>
+                      <TextField
+                        label={t("recordTools.merge.valueField")}
+                        hideLabel
+                        value={row.value}
+                        onChange={(value) =>
+                          setCriteriaRows((rows) =>
+                            rows.map((item) => (item.id === row.id ? { ...item, value } : item)),
+                          )
+                        }
+                      />
+                      <Button
+                        variant="icon"
+                        size="compact"
+                        className="merge-criterion-remove"
+                        aria-label={t("recordTools.merge.removeCriterion")}
+                        onPress={() =>
+                          setCriteriaRows((rows) => rows.filter((item) => item.id !== row.id))
+                        }
+                      >
+                        <Icons.minus aria-hidden className="size-4" />
+                      </Button>
+                    </div>
+                  </li>
                 );
-                if (!unused) return;
-                setCriteriaRows((rows) => [
-                  ...rows,
-                  {
-                    id: `criterion-${unused.apiName}`,
-                    fieldApiName: unused.apiName,
-                    comparator: comparatorForField(unused),
-                    value: fieldValueToCriterionString(
-                      sourceQuery.data.fields[unused.apiName],
-                      unused,
-                      orgFormat,
-                    ),
-                  },
-                ]);
-              }}
-            >
-              <Icons.plus aria-hidden className="size-4" />
-            </Button>
-            <Button
-              variant="primary"
-              onPress={runSearch}
-              aria-label={t("common.actions.search")}
-              isDisabled={criterionFields.length === 0}
-            >
-              {t("common.actions.search")}
-            </Button>
+              })}
+            </ol>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                variant="icon"
+                size="compact"
+                aria-label={t("recordTools.merge.addCriterion")}
+                isDisabled={criteriaRows.length >= MAX_CRITERIA}
+                onPress={() => {
+                  const unused = criterionFields.find(
+                    (field) => !criteriaRows.some((row) => row.fieldApiName === field.apiName),
+                  );
+                  if (!unused) return;
+                  setCriteriaRows((rows) => [
+                    ...rows,
+                    {
+                      id: `criterion-${unused.apiName}`,
+                      fieldApiName: unused.apiName,
+                      comparator: comparatorForField(unused),
+                      value: fieldValueToCriterionString(
+                        sourceQuery.data.fields[unused.apiName],
+                        unused,
+                        orgFormat,
+                      ),
+                    },
+                  ]);
+                }}
+              >
+                <Icons.plus aria-hidden className="size-4" />
+              </Button>
+              <Button
+                variant="primary"
+                onPress={runSearch}
+                aria-label={t("common.actions.search")}
+                isDisabled={criterionFields.length === 0}
+              >
+                {t("common.actions.search")}
+              </Button>
+            </div>
           </div>
         </section>
 
-        <section className="merge-matching" aria-label={t("recordTools.merge.matchingRecords")}>
-          <div className="mb-3 flex items-center justify-between gap-4">
+        <section
+          className="rounded-lg bg-surface p-4 sm:p-6"
+          aria-label={t("recordTools.merge.matchingRecords")}
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-text">
               {t("recordTools.merge.selectedCount", { count: selectedCount })}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Link href="#clear" variant="body" onPress={clearSelection}>
                 {t("records.list.clear")}
               </Link>

@@ -335,6 +335,13 @@ what the "no colour constants" rule forbids.
 | `--size-settings-feature-illustration` | `220px` | Settings feature illustration | measured |
 | `--size-settings-sandbox-illustration` | `144px` | Settings sandbox illustration | measured |
 | `--size-settings-code-illustration` | `260px` | Settings code illustration | measured |
+| `--size-settings-admin-tools-illustration` | `340px` | Settings admin tools illustration | measured |
+| `--size-settings-copy-illustration` | `330px` | Settings copy illustration | measured |
+| `--size-settings-circuit-illustration` | `325px` | Settings circuit illustration | measured |
+| `--size-settings-builder-illustration` | `460px` | Settings builder illustration | measured |
+| `--size-settings-builder-copy` | `900px` | Settings builder copy | measured |
+| `--text-settings-start-title` | `20px` | Settings start title | measured |
+| `--text-settings-start-feature` | `16px` | Settings start feature | measured |
 | `--size-settings-start-copy` | `560px` | Settings start copy | measured |
 | `--size-settings-teamspace-card` | `340px` | Settings teamspace card | measured |
 | `--size-settings-teamspace-icon` | `54px` | Settings teamspace icon | measured |
@@ -512,9 +519,10 @@ what the "no colour constants" rule forbids.
 | `--size-detail-business-label-width` | `153.5px` | record-detail.md › Business card › labels end x 725.5 with card x 552 and 20 px inset | from spec |
 | `--size-detail-business-label-value-gap` | `45.5px` | record-detail.md › Business card › values start x 771, labels end x 725.5 | from spec |
 | `--size-detail-business-row-pitch` | `44px` | Record business card row pitch | existing value |
-| `--size-detail-business-handset` | `22px` | Record detail › detail business handset | existing value |
+| `--size-detail-business-handset` | `26px` | Record detail › detail business handset | existing value |
+| `--size-detail-handset-icon` | `12px` | Detail handset icon | measured |
 | `--color-detail-business-handset` | `#047857` | Record detail › detail business handset | existing value |
-| `--color-detail-business-handset-bg` | `#def7e8` | Record detail › detail business handset bg | existing value |
+| `--color-detail-business-handset-bg` | `#def6e9` | Record detail › detail business handset bg | existing value |
 | `--size-detail-details-label-width` | `129px` | record-detail.md › Details card › left-column labels end x 701 with card x 552 and 20 px inset | from spec |
 | `--size-detail-details-label-value-gap` | `36.5px` | record-detail.md › Details card › left values start x 737.5, labels end x 701 | from spec |
 | `--size-detail-details-row-pitch` | `44px` | record-detail.md › Details card › "44 px average pitch for single-line rows" | from spec |
@@ -535,7 +543,9 @@ what the "no colour constants" rule forbids.
 | `--size-detail-column-width-rail-hidden` | `543px` | record-detail.md › Hidden-rail layout › two-column content inside 1126 px card | derived from spec |
 | `--size-detail-description-label-width` | `73px` | record-detail.md › Details full-width rows › Description label width | from spec |
 | `--size-detail-description-label-extend` | `39px` | record-detail.md › Details full-width rows › Description label extends 39.5px past the standard boundary; 39px fits local font raster within ±1px | derived from spec |
-| `--size-detail-field-pencil-size` | `11.5px` | record-detail.md › Details field pencil › solid ink box | from spec |
+| `--size-detail-field-pencil-size` | `14px` | record-detail.md › Details field pencil › solid ink box | from spec |
+| `--size-detail-field-pencil-inset` | `12px` | Detail field pencil inset | measured |
+| `--size-detail-field-hover-height` | `36px` | Detail field hover height | measured |
 | `--size-detail-field-pencil-above-label-cap` | `3px` | record-detail.md › Details field pencil › antialiased ink top 1.5 px above label cap and ink bottom on the baseline; the margin lands on the icon box, whose ink starts ~0.9 px inside it, so the box offset carries 1.5 px more than the spec's ink figure | derived from spec |
 | `--size-list-view-name-width` | `600px` | list-views.md › View edit form › "name input spans roughly 600 px" | from spec |
 | `--size-list-column-lane-width` | `280px` | list-views.md › View edit form › "selected-column lane about 280 px wide" | from spec |
@@ -942,6 +952,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-detail-inline-width` | `273px` | record-detail.md › Inline editor › Value box / width |
 | `--size-detail-inline-value-inset` | `12.5px` | record-detail.md › Inline editor › Placeholder and arrow / text inset; adjusted for the shared input border |
 | `--size-detail-inline-halo` | `7.5px` | record-detail.md › Inline editor › Value box / focus halo extent |
+| `--shadow-detail-inline-edit-focus` | `0 0 2px color-mix(in srgb, var(--color-focus-ring) 40%, transparent)` | Detail inline edit focus | measured |
 | `--size-detail-inline-action-size` | `21px` | record-detail.md › Inline editor › Cancel button / diameter; Save uses the issue’s accepted 21px diameter |
 | `--size-detail-inline-action-icon` | `12px` | record-detail.md › Inline editor › Cancel button / original cross glyph, Interim implementation dimension |
 | `--size-detail-inline-action-inset` | `10px` | record-detail.md › Inline editor › Save button / gap from value box |
@@ -954,6 +965,12 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-detail-inline-save-check-width` | `10px` | record-detail.md › Inline editor › Save button / checkmark width |
 | `--size-detail-inline-save-check-height` | `7.5px` | record-detail.md › Inline editor › Save button / checkmark height |
 | `--size-detail-inline-check-gap` | `6px` | record-detail.md › Inline editor › Checkmark / gap to label |
+| `--text-merge-page-title` | `20px` | Merge page title | measured |
+| `--size-merge-criteria-match` | `260px` | Merge criteria match | measured |
+| `--size-merge-criterion-field` | `200px` | Merge criterion field | measured |
+| `--size-merge-criterion-operator` | `150px` | Merge criterion operator | measured |
+| `--size-merge-criterion-value` | `370px` | Merge criterion value | measured |
+| `--size-merge-criterion-number` | `30px` | Merge criterion number | measured |
 | `--radius-activity-form-control` | `4px` | Activity forms and inventory line items | Form layout |
 | `--size-activity-form-field-start` | `243px` | Activity forms and inventory line items | Form layout |
 | `--size-activity-form-field-width` | `674px` | Activity forms and inventory line items | Form layout |

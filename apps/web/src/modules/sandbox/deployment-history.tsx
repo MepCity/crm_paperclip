@@ -44,9 +44,9 @@ export function DeploymentHistory({
     return `${kindText(item.kind)}: ${item.name}${module} (${t(ACTION_TEXT[item.action])})`;
   };
   return (
-    <section id={id} className="rounded-lg border border-border bg-surface p-6 shadow-xs">
+    <section id={id}>
       <h2 className="mb-4 text-xl font-semibold text-text">{t("dataAdmin.sandbox.history")}</h2>
-      <Table>
+      <Table className="rounded-lg border border-border bg-surface">
         <TableHeader>
           <TableRow>
             <TableHead>{t("dataAdmin.sandbox.deployedAt")}</TableHead>

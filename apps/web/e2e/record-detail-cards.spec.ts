@@ -37,7 +37,7 @@ const DETAILS_AUDIT_LINE_PITCH = 18.5;
 const DETAILS_MULTILINE_LINE_PITCH = 15.5;
 const DETAILS_WRAPPED_LINK_LINE_PITCH = 19.5;
 const DETAILS_TWO_LINE_ROW_PITCH = 60;
-const DETAILS_PENCIL_INK_SIZE = 11.5;
+const DETAILS_PENCIL_INK_SIZE = 14;
 const DETAILS_PENCIL_ABOVE_LABEL_CAP = 1.5;
 const DETAILS_INTER_SECTION_LABEL_TO_TITLE = 70;
 const DETAILS_ADDRESS_LABEL_END = 149;
@@ -154,8 +154,10 @@ test.describe("record detail cards visual layout", () => {
     }
     for (const name of ["Phone", "Mobile"]) {
       const handset = business.locator(`[data-detail-field="${name}"] .detail-business-handset`);
-      await expect(handset).toHaveCSS("width", "22px");
-      await expect(handset).toHaveCSS("height", "22px");
+      await expect(handset).toHaveCSS("width", "26px");
+      await expect(handset).toHaveCSS("height", "26px");
+      await expect(handset).toHaveCSS("background-color", "rgb(222, 246, 233)");
+      await expect(handset.locator("svg")).toHaveCSS("width", "12px");
     }
 
     await expect(ownerLabel).toHaveCSS("color", await colorToken(page, "--color-text-muted"));
@@ -321,8 +323,8 @@ test.describe("record detail cards visual layout", () => {
       expectWithin1(pencilInk.solid.height, DETAILS_PENCIL_INK_SIZE);
     }
     if (pencilInk.solid && pencilInk.antialiased) {
-      expectWithin1(pencilInk.antialiased.width, 12.5);
-      expectWithin1(pencilInk.antialiased.height, 12);
+      expectWithin1(pencilInk.antialiased.width, 15);
+      expectWithin1(pencilInk.antialiased.height, 14.5);
       expect(pencilInk.antialiased.width).toBeGreaterThanOrEqual(pencilInk.solid.width);
       expect(pencilInk.antialiased.height).toBeGreaterThanOrEqual(pencilInk.solid.height);
       expectWithin1(
@@ -483,12 +485,12 @@ test.describe("record detail cards visual layout", () => {
       ],
       [
         "Pencil solid width / height",
-        "11.5 / 11.5",
+        "14 / 14",
         `${pencilInk.solid?.width} / ${pencilInk.solid?.height}`,
       ],
       [
         "Pencil total AA width / height",
-        "12.5 / 12",
+        "15 / 14.5",
         `${pencilInk.antialiased?.width} / ${pencilInk.antialiased?.height}`,
       ],
       [

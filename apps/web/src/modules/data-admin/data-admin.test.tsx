@@ -119,6 +119,9 @@ it("sample data is removed after a count and a question, in Turkish", async () =
     </LanguageProvider>,
   );
   expect(screen.getByText(/2 örnek kayıt değiştirildiği/)).toBeDefined();
+  const table = screen.getByRole("table");
+  const cancel = screen.getByRole("button", { name: "İptal" });
+  expect(cancel.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Evet, Devam edin." }));
   expect(actions.removeSamples).not.toHaveBeenCalled();
   const dialog = screen.getByRole("alertdialog", { name: "7 örnek kayıt silinsin mi?" });
@@ -163,7 +166,10 @@ it("admin tools delete what was chosen, never what is in use", async () => {
     .mockResolvedValueOnce({ status: "success", items, names: { u1: "Ayşe" } })
     .mockResolvedValue({ status: "success", items: items.slice(1), names: { u1: "Ayşe" } });
   actions.removeUnused.mockResolvedValue({ status: "success", deleted: 1, kept: ["Late"] });
-  render(tools(["templates", "roles"]));
+  const { container } = render(tools(["templates", "roles"]));
+  const illustration = container.querySelector('svg[width="340"][aria-hidden="true"]');
+  const intro = screen.getByText(/Admin tools help you filter/);
+  expect(illustration?.compareDocumentPosition(intro)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await user.click(screen.getByRole("button", { name: "Get Started" }));
   await user.click(screen.getByRole("button", { name: "Show Result" }));
   const criteria = [{ field: "lastUsedAt", operator: "never", value: "" }];

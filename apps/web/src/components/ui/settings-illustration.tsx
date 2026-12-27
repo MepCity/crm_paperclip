@@ -56,6 +56,66 @@ const drawings = {
     outline: "M33 32h178v93H33zM33 51h178m-165-9h4m7 0h4m7 0h4m35 83v12h30v-12m-46 12h62",
     accent: "m98 69-20 17 20 17m48-34 20 17-20 17m-15-40-18 46",
   },
+  adminTools: {
+    width: 340,
+    height: 210,
+    size: "w-(--size-settings-admin-tools-illustration)",
+    outline:
+      "M25 154h290M49 54h159v100H49zM49 72h159M62 63h4m8 0h4m8 0h4M65 93h72m-72 18h53m-53 18h37M224 112h46l-5 42h-36zM220 105h54m-37 0v-9h20v9m-15 17v22m10-22v22",
+    accent:
+      "M172 125a28 28 0 1 1 0-56 28 28 0 0 1 0 56zm20-8 22 23m-54-44 9 9 16-18M277 65v22m-11-11h22",
+  },
+  copySend: {
+    width: 330,
+    height: 260,
+    size: "w-(--size-settings-copy-illustration)",
+    outline:
+      "M25 202h280M48 138V64h135v30M48 82h135M60 73h4m8 0h4m8 0h4M63 101h52m-52 15h39M117 192v-88h157v88zm0-69h157m-143-10h4m8 0h4m8 0h4M133 142h34m-34 16h43m-43 15h27",
+    accent: "M190 153h53m-16-16 16 16-16 16M65 151v31h34m-9-9 9 9-9 9",
+  },
+  copyReceive: {
+    width: 330,
+    height: 260,
+    size: "w-(--size-settings-copy-illustration)",
+    outline:
+      "M24 202h282M55 89h220v102H55zM55 108h220M70 99h4m8 0h4m8 0h4M79 132h51m-51 16h42m-42 16h28M208 127h44v43h-44zM219 138h23m-23 9h16m-16 9h20",
+    accent: "M166 66v89m-15-15 15 15 15-15m-34 19v13h38v-13M145 62h42m-9-11 9 11-9 11",
+  },
+  circuitIntegrate: {
+    width: 325,
+    height: 225,
+    size: "w-(--size-settings-circuit-illustration) rounded-lg border border-border",
+    outline:
+      "M31 82h64v58H31zM31 98h64m135-16h64v58h-64zm0 16h64M46 112h34m-34 12h23m175-12h35m-35 12h23M63 140v26h199v-26",
+    accent:
+      "M95 112h39m57 0h39m-68 27a27 27 0 1 1 0-54 27 27 0 0 1 0 54zm-11-27 8 8 15-16m-12 35v27",
+  },
+  circuitBuild: {
+    width: 325,
+    height: 225,
+    size: "w-(--size-settings-circuit-illustration) rounded-lg border border-border",
+    outline:
+      "M39 54h247v117H39zM39 73h247M54 64h4m8 0h4m8 0h4M100 171v15h125v-15m-162-79v60m13-54h20m-20 17h14m-14 17h20",
+    accent:
+      "M125 94h40v24h-40zm86 0h43v24h-43zm-53 41h60v22h-60zm7-29h46m-66 12v28h13m75-28v28h-15",
+  },
+  circuitMonitor: {
+    width: 325,
+    height: 225,
+    size: "w-(--size-settings-circuit-illustration) rounded-lg border border-border",
+    outline:
+      "M46 53h233v122H46zM46 74h233M60 64h4m8 0h4m8 0h4M73 96v57h179m-155-53h134m-134 26h134m-128 49v15h119v-15",
+    accent: "m78 140 45-28 29 15 39-30 24 10 37-25m-10 0h10v10",
+  },
+  uiBuilder: {
+    width: 460,
+    height: 360,
+    size: "w-(--size-settings-builder-illustration)",
+    outline:
+      "M31 279h398M62 73h312v197H62zM62 98h312M77 85h5m8 0h5m8 0h5M118 98v172M76 120h30v22H76zm0 38h30v22H76zm0 38h30v22H76zm67-76h125v60H143zm0 79h55v47h-55zm70 0h55v47h-55zm76-101v172m16-145h49m-49 16h35m-35 25h49m-49 16h29m-29 25h49",
+    accent:
+      "M149 126h113v48H149zM164 142h49m-49 14h32m-36 71 10-12 12 12m47 4h26m-18-13h10m110 16 54 24-20 7-8 21zM392 265l15 17M382 61v32m-16-16h32",
+  },
 } as const;
 
 export function SettingsIllustration({ kind }: { kind: keyof typeof drawings }) {

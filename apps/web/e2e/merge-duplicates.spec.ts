@@ -8,7 +8,7 @@ const LEADS_TAB = "Leads";
 
 test.describe("Find and merge duplicates", () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1470, height: 835 });
+    await page.setViewportSize({ width: 1485, height: 812 });
   });
 
   test("Contacts: detail menu opens merge flow, searches, and merges records end-to-end", async ({
@@ -30,6 +30,17 @@ test.describe("Find and merge duplicates", () => {
     await page.getByRole("button", { name: "More Options" }).click();
     await page.getByRole("menuitem", { name: "Find and Merge Duplicates" }).click();
     await expect(page.getByRole("heading", { name: "Find and Merge Duplicates" })).toBeVisible();
+
+    const criteria = page.getByRole("region", { name: "Search criteria" });
+    await expect(criteria.getByRole("button", { name: /Search Criteria/i })).toHaveCSS(
+      "width",
+      "260px",
+    );
+    const firstCriterion = criteria.getByRole("listitem").first();
+    await expect(firstCriterion.locator(".merge-criterion-number")).toHaveCSS("width", "30px");
+    await expect(firstCriterion.getByRole("button").nth(0)).toHaveCSS("width", "200px");
+    await expect(firstCriterion.getByRole("button").nth(1)).toHaveCSS("width", "150px");
+    await expect(firstCriterion.getByRole("textbox")).toHaveCSS("width", "370px");
 
     // Filter by Last Name contains "Contact" so multiple records match
     const valueInputs = page.getByRole("textbox", { name: "Value field" });

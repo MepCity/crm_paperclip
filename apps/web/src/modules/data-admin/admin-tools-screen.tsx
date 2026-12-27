@@ -18,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Select, SelectItem } from "@/components/ui/select";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import {
   Table,
   TableBody,
@@ -90,14 +92,17 @@ export function AdminToolsScreen({
         )}
       </div>
       {view === "intro" && (
-        <div className="flex flex-col items-center gap-4 py-12 text-center">
-          <p className="max-w-xl text-md text-text">{t("dataAdmin.tools.intro")}</p>
+        <IntroPage
+          layout="settings"
+          illustration={<SettingsIllustration kind="adminTools" />}
+          text={t("dataAdmin.tools.intro")}
+        >
           {tools.length ? (
             <Button onPress={() => setView("tools")}>{t("dataAdmin.tools.start")}</Button>
           ) : (
             <p className="text-sm text-text-muted">{t("dataAdmin.tools.none")}</p>
           )}
-        </div>
+        </IntroPage>
       )}
       {view === "tools" && (
         <UnusedItems orgSlug={orgSlug} tools={tools} users={users} modules={modules} />

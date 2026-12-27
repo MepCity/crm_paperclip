@@ -6,7 +6,10 @@
 }
 .detail-inline-control {
   width: var(--size-detail-inline-width);
-  flex: none;
+  min-width: 0;
+}
+.detail-inline-editor:not([data-quiet]) {
+  max-width: calc(100% + var(--size-detail-inline-value-inset));
 }
 .detail-inline-editor[data-quiet] {
   margin: 0;
@@ -32,8 +35,31 @@
 .detail-inline-control .record-choice-trigger:has([id$="-value"]):has([data-open]) {
   box-shadow: 0 0 var(--size-detail-inline-halo) var(--color-primary-subtle);
 }
+.detail-inline-editor:not([data-quiet])
+  .record-control:not([data-invalid], [aria-invalid="true"], .record-prefix-select *) {
+  border-color: var(--color-focus-ring);
+}
+.detail-inline-editor:not([data-quiet])
+  :is(
+    .record-control:not([data-invalid], [aria-invalid="true"], .record-prefix-select *),
+    .detail-inline-control:not(:has(.record-control))
+  ) {
+  box-shadow: var(--shadow-detail-inline-edit-focus);
+}
+.detail-inline-editor:not([data-quiet]) .detail-inline-control:not(:has(.record-control)) {
+  min-height: var(--size-form-input-height);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-focus-ring);
+  border-radius: var(--radius-detail-inline-control);
+}
+.detail-inline-editor:not([data-quiet])
+  :is(.record-input-frame, .record-choice-shell)
+  > .record-control {
+  box-shadow: none;
+}
 .detail-inline-actions {
   display: flex;
+  flex: none;
   gap: var(--size-detail-inline-action-gap);
   margin-left: var(--size-detail-inline-action-inset);
   margin-top: calc((var(--size-form-input-height) - var(--size-detail-inline-action-size)) / 2);
@@ -128,14 +154,17 @@
 }
 
 /* Inline editor stays inside the card at the measured right-column anchor. */
-[data-detail-column="right"] .detail-inline-editor {
-  margin-left: calc(
-    100% -
-    var(--size-detail-inline-width) -
-    var(--size-detail-inline-action-inset) -
-    2 *
-    var(--size-detail-inline-action-size) -
-    var(--size-detail-inline-action-gap) -
-    var(--size-detail-inline-trailing-inset)
+[data-detail-column="right"] .detail-inline-editor:not([data-quiet]) {
+  margin-left: max(
+    calc(-1 * var(--size-detail-inline-value-inset)),
+    calc(
+      100% -
+      var(--size-detail-inline-width) -
+      var(--size-detail-inline-action-inset) -
+      2 *
+      var(--size-detail-inline-action-size) -
+      var(--size-detail-inline-action-gap) -
+      var(--size-detail-inline-trailing-inset)
+    )
   );
 }

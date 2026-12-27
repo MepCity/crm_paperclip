@@ -112,8 +112,12 @@ afterEach(cleanup);
 
 it("welcomes who has no circuit yet and makes the first one", async () => {
   const user = userEvent.setup();
-  show(<CircuitList orgSlug="acme" circuits={[]} users={users} />, "tr");
-  await user.click(screen.getByRole("button", { name: "Hemen Başlayın" }));
+  const { container } = show(<CircuitList orgSlug="acme" circuits={[]} users={users} />, "tr");
+  const drawings = container.querySelectorAll('svg[width="325"][height="225"][aria-hidden="true"]');
+  expect(drawings).toHaveLength(3);
+  const start = screen.getByRole("button", { name: "Hemen Başlayın" });
+  expect(start.classList.contains("text-success-text")).toBe(true);
+  await user.click(start);
   await user.type(screen.getByRole("textbox", { name: "Devre Adı" }), "Karşılama");
   await user.click(screen.getByRole("button", { name: "Sonraki" }));
   expect(actions.createCircuit).toHaveBeenCalledWith("acme", {
