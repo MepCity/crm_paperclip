@@ -1,6 +1,11 @@
 import { DEFAULT_MAIL_FONT, MAIL_FONTS, type MailFont } from "@crm/core/mail/mail-font";
 import { type ApiFetchFn, apiFetch } from "@/lib/api/client/fetch";
-import type { ComposeMailbox, ComposeSignature, MailComposePort } from "./port";
+import type {
+  ComposeMailbox,
+  ComposeSenderSelection,
+  ComposeSignature,
+  MailComposePort,
+} from "./port";
 
 export type ComposeResult = {
   id: string;
@@ -27,7 +32,7 @@ export function readComposeMailboxesResponse(response: unknown): ComposeMailbox[
     throw new Error("Malformed compose mailboxes response");
   }
   const keys = Object.keys(response);
-  if (keys.length !== 1 || keys[0] !== "data") {
+  if (keys.some((key) => key !== "data" && key !== "selection")) {
     throw new Error("Malformed compose mailboxes response");
   }
   const { data } = response as { data?: unknown };
@@ -60,11 +65,33 @@ export function readComposeMailboxesResponse(response: unknown): ComposeMailbox[
   });
 }
 
+export async function fetchComposeSenders(fetchFn: ApiFetchFn = browserFetch) {
+  const response = await fetchFn("/crm/v2.2/mail/mailboxes");
+  const data = readComposeMailboxesResponse(response);
+  const value = (response as { selection?: Partial<ComposeSenderSelection> | null }).selection;
+  if (value === undefined) return { data };
+  if (
+    !value ||
+    typeof value.canChoose !== "boolean" ||
+    typeof value.defaultUnavailable !== "boolean" ||
+    (value.defaultId !== null &&
+      (typeof value.defaultId !== "string" || !data.some(({ id }) => id === value.defaultId)))
+  )
+    throw new Error("Malformed compose sender selection");
+  return {
+    data,
+    selection: {
+      defaultId: value.defaultId,
+      canChoose: value.canChoose,
+      defaultUnavailable: value.defaultUnavailable,
+    } satisfies ComposeSenderSelection,
+  };
+}
+
 export async function fetchComposeMailboxes(
   fetchFn: ApiFetchFn = browserFetch,
 ): Promise<ComposeMailbox[]> {
-  const response = await fetchFn("/crm/v2.2/mail/mailboxes");
-  return readComposeMailboxesResponse(response);
+  return (await fetchComposeSenders(fetchFn)).data;
 }
 
 export async function fetchSignatures(

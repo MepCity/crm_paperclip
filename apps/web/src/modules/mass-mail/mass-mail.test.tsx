@@ -17,12 +17,13 @@ vi.mock("@/lib/api/client/hooks", () => ({
 }));
 afterEach(cleanup);
 
+const personalSender = { mailboxId: "m1", address: "ada@example.test", name: "Personal mailbox" };
 const counts: AudiencePreview = {
   total: 1204,
   ready: 1200,
   skipped: { opted_out: 3, no_address: 1 },
   left: 990,
-  sender: { mailboxId: "m1", address: "ada@example.test", name: "Ada" },
+  sender: personalSender,
 };
 
 async function dialog(preview: Partial<AudiencePreview> = {}, language: "en" | "tr" = "en") {
@@ -68,7 +69,7 @@ it("tells beforehand who gets the message, and sends to the chosen records", asy
   expect(status.textContent).toContain("1,200 of 1,204 records get the message.");
   expect(status.textContent).toContain("Unsubscribed: 3");
   expect(status.textContent).toContain("That is more than today's limit.");
-  screen.getByText("From: Ada (ada@example.test)");
+  screen.getByText("Personal mailbox <ada@example.test>");
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(screen.getByRole("alert").textContent).toBe("Choose a template.");
   expect(port.create).not.toHaveBeenCalled();
@@ -78,6 +79,7 @@ it("tells beforehand who gets the message, and sends to the chosen records", asy
   expect(port.create).toHaveBeenCalledWith({
     audience: { ids: ["1", "2"] },
     templateId,
+    mailboxId: "m1",
     scheduledAt: null,
   });
 });
@@ -182,4 +184,29 @@ it("keeps planned, sent and stopped apart and shows the result of each record", 
   results.getByText("Gizli ya da silinmiş kayıt");
   results.getByText("Dışarıda bırakıldı: Abonelikten çıkmış");
   results.getByText("Gönderilemedi: Gönderilmedi");
+});
+
+it("chooses an organization sender for mass email", async () => {
+  const shared = {
+    mailboxId: "organization:support",
+    name: "Çözüm Ekibi",
+    address: "support@example.test",
+  };
+  const { port, user } = await dialog({ senders: [personalSender, shared] });
+  await screen.findByText("Personal mailbox <ada@example.test>");
+  await user.click(screen.getByRole("button", { name: /From/ }));
+  await user.click(
+    await screen.findByRole("option", { name: "Çözüm Ekibi <support@example.test>" }),
+  );
+  await choose(user);
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(port.create).toHaveBeenCalledWith(
+    expect.objectContaining({ mailboxId: shared.mailboxId }),
+  );
+});
+
+it("displays the locked mass email sender without a picker", async () => {
+  await dialog({ canChoose: false });
+  expect(await screen.findByText("Personal mailbox <ada@example.test>")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /From/ })).toBeNull();
 });

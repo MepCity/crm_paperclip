@@ -26,6 +26,14 @@ CREATE INDEX mail_messages_gmail_address_idx ON mail_messages
   (organization_id, mailbox_id, lower(btrim(gmail_mailbox_address))) WHERE gmail_account IS NOT NULL;
 CREATE INDEX mail_messages_header_idx ON mail_messages
   (organization_id, mailbox_id, message_id_header) WHERE message_id_header IS NOT NULL;
+-- Organization deliveries are looked up across writer mailboxes within the tenant.
+ALTER TABLE mail_outbox
+  ADD COLUMN delivery_mailbox_id text,
+  ADD COLUMN delivery_mailbox_address text;
+CREATE INDEX mail_messages_organization_provider_idx ON mail_messages
+  (organization_id, provider_message_key) WHERE organization_address_id IS NOT NULL;
+CREATE INDEX mail_messages_organization_header_idx ON mail_messages
+  (organization_id, message_id_header) WHERE organization_address_id IS NOT NULL;
 ALTER TABLE mail_threads ADD COLUMN receive_thread_id text;
 CREATE INDEX mail_threads_receive_target_idx ON mail_threads (organization_id, mailbox_id, receive_thread_id)
   WHERE receive_thread_id IS NOT NULL;

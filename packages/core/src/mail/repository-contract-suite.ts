@@ -250,6 +250,35 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
         ).rejects.toBeInstanceOf(ValidationError);
     });
 
+    it("keeps the reply sender across folders for the conversation owner only", async () => {
+      const { repository, orgId, peer, add, link, folder } = await setup();
+      const threadId = "organization-reply";
+      const organizationAddressId = randomUUID();
+      await repository.putThread({
+        organizationId: orgId,
+        id: threadId,
+        mailboxId: "box",
+        source: "headers",
+        providerThreadKey: null,
+      });
+      await add("sent", { threadId, folder: "sent", organizationAddressId, sentAt: day(1) });
+      await add("received", { threadId, receivedAt: day(2) });
+      await link("received", lead);
+      await repository.setShared(orgId, "received", true);
+      expect((await repository.conversations(orgId, folder())).conversations).toMatchObject([
+        {
+          replyOrganizationAddressId: organizationAddressId,
+          messages: [{ id: "received" }],
+        },
+      ]);
+      const [shared] = (await repository.conversations(orgId, folder(peer, [lead]))).conversations;
+      expect(shared?.messages[0]?.id).toBe("received");
+      expect(shared?.replyOrganizationAddressId).toBeUndefined();
+      await add("sent-personal", { threadId, folder: "sent", sentAt: day(3), receivedAt: null });
+      const [conversation] = (await repository.conversations(orgId, folder())).conversations;
+      expect(conversation?.replyOrganizationAddressId).toBeUndefined();
+    });
+
     it("lists what others shared for the records that were checked, and nothing else", async () => {
       const { repository, orgId, owner, peer, add, link, folder } = await setup();
       const other = { module: "deals" as const, recordId: "deal-1" };

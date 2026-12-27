@@ -226,6 +226,31 @@ export async function gmailMessagesAfter(box: ReceivingMailbox, after: string, l
 type ReceivedContent = NonNullable<ReturnType<typeof mapReceivedContent>>;
 const repository = createPostgresMailRepository();
 
+/** The delivery copy can arrive before the writer's outbox has settled. */
+async function organizationSentCopy(
+  tx: Transaction,
+  box: ReceivingMailbox,
+  providerId: string,
+  messageId: string | null,
+) {
+  const { rows } = await tx.execute(sql`
+    SELECT m.id, m.folder, m.mailbox_id FROM mail_messages m
+    LEFT JOIN mail_outbox o ON o.organization_id = m.organization_id AND o.mailbox_id = m.mailbox_id
+      AND o.organization_address_id = m.organization_address_id
+      AND ((m.folder = 'draft' AND o.message_id = m.id)
+        OR (m.folder = 'sent' AND o.id = left(m.id, -5) AND m.id = o.id || '-sent'))
+    LEFT JOIN organization_email_addresses a
+      ON a.organization_id = m.organization_id AND a.id = m.organization_address_id
+      AND o.delivery_mailbox_id IS NULL
+    WHERE m.organization_id = ${box.organizationId} AND m.organization_address_id IS NOT NULL
+      AND coalesce(o.delivery_mailbox_id, a.delivery_mailbox_id) = ${box.id}
+      AND coalesce(o.delivery_mailbox_address, a.verified_mailbox_address) = lower(btrim(${box.address}))
+      AND (m.message_id_header = ${messageId} OR m.provider_message_key = ${providerId})
+      AND (m.folder = 'sent' OR (m.folder = 'draft' AND o.status = 'sending'))
+    ORDER BY (m.folder = 'sent') DESC, (m.provider_message_key = ${providerId}) DESC NULLS LAST LIMIT 1`);
+  return rows[0];
+}
+
 async function reconcileThread(
   tx: Transaction,
   box: ReceivingMailbox,
@@ -274,8 +299,20 @@ async function storeMessage(
   mapped: ReceivedContent,
 ) {
   const { message } = mapped;
-  const own =
+  const copy =
     message.folder === "sent"
+      ? await organizationSentCopy(tx, box, providerId, message.messageIdHeader)
+      : undefined;
+  if (copy?.folder === "draft") throw new ConnectorError("retryable", 5);
+  if (copy && copy.mailbox_id !== box.id) {
+    await tx.execute(sql`INSERT INTO mail_receive_skips
+      (organization_id, mailbox_id, account, message_key)
+      VALUES (${box.organizationId}, ${box.id}, ${box.account}, ${providerId})
+      ON CONFLICT DO NOTHING`);
+    return;
+  }
+  const own =
+    message.folder === "sent" && !copy
       ? await tx.execute(sql`
     SELECT id, folder FROM mail_messages WHERE organization_id = ${box.organizationId}
       AND mailbox_id = ${box.id} AND (gmail_account = ${box.account} OR gmail_account IS NULL)
@@ -287,7 +324,8 @@ async function storeMessage(
       ORDER BY (provider_message_key = ${providerId}) DESC, (folder = 'sent') DESC LIMIT 1`)
       : null;
   if (own?.rows[0]?.folder === "draft") throw new ConnectorError("retryable", 5);
-  const ownId = own?.rows[0] ? String(own.rows[0].id) : null;
+  const existing = copy ?? own?.rows[0];
+  const ownId = existing ? String(existing.id) : null;
   const threadId = await reconcileThread(tx, box, mapped, ownId);
   const id = ownId ?? message.id;
   if (!ownId) {
@@ -328,7 +366,10 @@ async function linkReceivedMessage(tx: Transaction, box: ReceivingMailbox, id: s
       SELECT address FROM unnest(mail_participant_addresses(m.from_list, m.to_list, m.cc_list)) address
       WHERE address <> lower(btrim(${box.address}))
         AND NOT EXISTS (SELECT FROM memberships mem JOIN users u ON u.id = mem.user_id
-          WHERE mem.organization_id = m.organization_id AND lower(btrim(u.email)) = address))
+          WHERE mem.organization_id = m.organization_id AND lower(btrim(u.email)) = address)
+        AND NOT EXISTS (SELECT FROM organization_email_addresses a
+          WHERE a.organization_id = m.organization_id AND a.status = 'verified'
+            AND a.address_normalized = address))
     WHERE m.organization_id = ${box.organizationId} AND m.id = ${id}`);
   await tx.execute(sql`
     WITH addresses AS (

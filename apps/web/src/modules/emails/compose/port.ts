@@ -17,6 +17,11 @@ export interface MailComposePort {
     input: ComposeMailInput | UnconnectedMailInput,
   ): Promise<{ id: string; scheduledAt?: string | null }>;
 }
+export type ComposeSenderSelection = {
+  canChoose: boolean;
+  defaultId: string | null;
+  defaultUnavailable: boolean;
+};
 export type ComposeMailbox = { id: string; address: string; name?: string };
 
 // Fixture-only configuration. Never reads a real mailbox or invokes a transport.

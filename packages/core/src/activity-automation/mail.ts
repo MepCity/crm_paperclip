@@ -59,14 +59,16 @@ export function outboxReminderMail(
     // The mail leaves the application: a title that may not is left out, the reminder still arrives.
     const outgoing = await outgoingFields(ctx, module, record, "external");
     const title = outgoing?.[TITLE_FIELDS[module] ?? ""];
-    await createMailOutbox({ ...ctx, userId: owner }, options).compose({
-      idempotencyKey,
-      mailboxId: mailbox.id,
-      from: { address: from },
-      to: recipients,
-      subject: typeof title === "string" ? title : "",
-      summary: "Activity reminder",
-    });
+    await createMailOutbox({ ...ctx, userId: owner }, { ...options, internalSender: true }).compose(
+      {
+        idempotencyKey,
+        mailboxId: mailbox.id,
+        from: { address: from },
+        to: recipients,
+        subject: typeof title === "string" ? title : "",
+        summary: "Activity reminder",
+      },
+    );
     return "queued";
   };
 }

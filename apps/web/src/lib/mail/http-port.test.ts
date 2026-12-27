@@ -34,7 +34,6 @@ describe("mail HTTP port", () => {
     {},
     { connected: "true", data: [] },
     { connected: true, data: [{}] },
-    { connected: false, data: [row] },
     { connected: true, data: [{ ...row, folder: "sent" }] },
     ...[
       null,
@@ -49,6 +48,13 @@ describe("mail HTTP port", () => {
     await expect(fetchConversations("inbox", async () => body)).rejects.toThrow(
       "Malformed mail response",
     );
+  });
+  it("shows a disconnected writer's previous Sent mail and reply sender", async () => {
+    const result = {
+      connected: false,
+      data: [{ ...row, folder: "sent", replySenderId: "organization:address" }],
+    };
+    expect(await fetchConversations("sent", async () => result)).toEqual(result);
   });
   it("accepts the disconnected empty response", async () => {
     expect(await fetchConversations("inbox", async () => ({ connected: false, data: [] }))).toEqual(

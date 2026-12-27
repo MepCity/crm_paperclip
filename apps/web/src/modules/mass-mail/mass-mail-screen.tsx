@@ -315,7 +315,14 @@ function MailTable({
 const REASONS = new Set([
   ...["opted_out", "no_address", "restricted", "not_visible", "locked", "test_only", "limit"],
   ...["same_address", "refused", "not_connected", "mailbox_disconnected", "processing_stopped"],
-  ...["delivery_unknown", "member_removed"],
+  ...[
+    "delivery_unknown",
+    "member_removed",
+    "sender_address_changed",
+    "sender_choice_disabled",
+    "organization_sender_deleted",
+    "organization_sender_forbidden",
+  ],
 ]);
 
 function ResultsDialog({

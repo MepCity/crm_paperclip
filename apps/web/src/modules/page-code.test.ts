@@ -61,6 +61,16 @@ test("a record page brings no list page and no form page", () => {
   ).toEqual([]);
 });
 
+test("loading the automation library keeps mail delivery behind its workflow action", () => {
+  const graph = reachedCode("lib/automation.ts");
+  expect(
+    waysTo(graph.all, (path) =>
+      /^server\/mail\/(workflow|provider|organization-addresses|write)\.ts$/.test(path),
+    ),
+  ).toEqual([]);
+  expect(waysTo(graph.browser, (path) => path.includes("/mail/"))).toEqual([]);
+});
+
 test("module pages keep the authenticated prefetch transport on the server", () => {
   for (const page of [
     "list/page.tsx",

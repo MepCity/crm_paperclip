@@ -4,25 +4,26 @@ import { isMaskText } from "@crm/core/masking/model";
 import { useEffect, useState } from "react";
 import { useRecord } from "@/lib/api/client/hooks";
 import type { RecordRef } from "./drafts-port";
-import { fetchComposeMailboxes } from "./http-port";
+import { fetchComposeSenders } from "./http-port";
 import { MailCompose, type MailComposeProps } from "./mail-compose";
-import type { ComposeMailbox } from "./port";
 
 /** The connected accounts; null until they are known, and nothing can be sent before that. */
-export function useComposeMailboxes(): readonly ComposeMailbox[] | null {
-  const [mailboxes, setMailboxes] = useState<readonly ComposeMailbox[] | null>(null);
+function useComposeSenders() {
+  const [senders, setSenders] = useState<Awaited<ReturnType<typeof fetchComposeSenders>> | null>(
+    null,
+  );
   useEffect(() => {
     let live = true;
-    fetchComposeMailboxes().then(
-      (rows) => live && setMailboxes(rows),
+    fetchComposeSenders().then(
+      (rows) => live && setSenders(rows),
       // The server decides on Send.
-      () => live && setMailboxes([]),
+      () => live && setSenders({ data: [] }),
     );
     return () => {
       live = false;
     };
   }, []);
-  return mailboxes;
+  return senders;
 }
 
 /** Whom a message about a record goes to: its own address, or the person it is linked to. */
@@ -73,5 +74,12 @@ function PersonCompose({ person, ...props }: { person: RecordRef } & Omit<Props,
 }
 
 function ConnectedCompose(props: Omit<MailComposeProps, "mailboxes">) {
-  return <MailCompose mailboxes={useComposeMailboxes()} {...props} />;
+  const senders = useComposeSenders();
+  return (
+    <MailCompose
+      mailboxes={senders?.data ?? null}
+      senderSelection={senders?.selection}
+      {...props}
+    />
+  );
 }

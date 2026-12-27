@@ -1,7 +1,7 @@
 # Mail core boundary
 
 ADR 0009 Q1/Q4/Q5/Q8 uses the mail repository, job handlers and provider ports. The application
-wires Google for personal mailbox authorization and outbound delivery.
+wires Google for personal mailbox authorization, outbound delivery and receiving.
 
 `MailRepository` is a trusted connector/storage port, not a user API. The application
 keeps mailboxes in PostgreSQL (`createPostgresMailRepository` and
@@ -31,17 +31,12 @@ The configured address is not stored by this module.
 ## Decisions and open follow-ups
 
 - No deviation from the approved board decisions.
-- Thread source and headers are modeled; thread reconciliation/merging and
-  provider cursor semantics belong to connector/sync issues.
 - Automatic linking marks an association ambiguous only when at least one
   normalized participant address that found it matches multiple distinct records.
   Different addresses with unique matches remain unambiguous. Manual associations
   are preserved when auto-linking repeats. Unlink removes the current association;
   an explicit later `linkParticipants` call may rediscover it. Persistent manual
   exclusions across future sync runs need a connector policy decision.
-- Metadata for an inbound attachment over 20 MiB must be `not_stored` with no
-  blob reference. Content scanning, aggregate outbound 20 MiB validation,
-  download authorization and blob lifecycle belong to attachment/sender work.
 
 ## Gmail connector (`connectors/gmail/`)
 
@@ -84,7 +79,7 @@ ADR 0051. A body names a link as `${Unsubscribe.Default}` or `${Unsubscribe.L<id
 replaces it by the sealed address of the recipient and adds the `List-Unsubscribe` headers. The
 outbox refuses an address that opted out, at compose and before sending.
 
-## Inbound worker (`sync.ts`)
+## Ephemeral receiver (`sync.ts`)
 
 `createMailSyncHandler` runs one batch for each configured Inbox/Sent folder.
 `MailRepository.getSyncState` / `putSyncState` store a detached tenant/mailbox/folder
@@ -136,8 +131,22 @@ Provider Retry-After waits survive restarts and a manual refresh.
 
 The newest 30 days of Inbox and Sent are imported. History applies changes to labels and mailbox
 membership. Recovery from a stale history cursor also checks stored label state. Provider ids are
-scoped to the mailbox and Google address. The CRM keeps its own sent message and recognizes the
-provider copy by id or Message-ID. A reply uses the parent’s provider thread and reply headers.
+scoped to the mailbox and Google address. The receiver uses provider id or Message-ID to recognize
+CRM Sent copies, including those appearing in an organization sender's delivery mailbox. It
+defers reconciliation while their outbox intents are sending. Erasure records a mailbox-local
+skip so history replay cannot restore a removed message.
+
+An organization sender is a verified address backed by one connected Google mailbox.
+The outbox keeps the writer's private copy and records the delivery mailbox and its Google
+address at submission. Customer mail applies the current sender policy. A reply prefers the
+conversation's last sender when choice and profile access allow it. Scheduled mail keeps its
+selected sender and rechecks policy at delivery. Trusted staff notices use personal mailboxes.
+Both routes share the recipient guard.
+
+A reply uses the parent message in the writer's mailbox and keeps In-Reply-To and References.
+Gmail thread ids are used for delivery within that mailbox. Cross-mailbox replies keep the
+writer's CRM conversation without carrying the delivery mailbox's provider thread. Outbound
+Message-IDs are stable per outbox intent and use the chosen sender's domain when valid.
 
 The receiver stores sanitized HTML and text separately from message metadata. Files over 20 MiB,
 unsupported file types, and content beyond the 25 MiB message budget are listed as unavailable.

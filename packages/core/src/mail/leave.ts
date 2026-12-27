@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "../tenancy/types";
+import { failOrganizationMailboxSends } from "./organization-delivery";
 import { MEMBER_REMOVED, mailboxOwnerKey } from "./types";
 
 export interface MailLeft {
@@ -24,8 +25,9 @@ export async function leaveMail(tx: Transaction, orgId: string, userId: string):
       credential_ref = NULL, receive_progress = NULL, last_sync_at = NULL,
       receive_since = NULL, receive_retry_at = NULL, receive_failures = 0
     WHERE organization_id = ${orgId} AND owner_user_id = ${userId} RETURNING id`);
-  const id = box.rows[0]?.id;
+  const id = box.rows[0]?.id as string | undefined;
   if (id === undefined) return { cancelled: 0, files: [] };
+  await failOrganizationMailboxSends(tx, orgId, id);
   const inBox = sql`organization_id = ${orgId} AND mailbox_id = ${id}`;
   await tx.execute(sql`DELETE FROM mail_credentials WHERE ${inBox}`);
   await tx.execute(sql`DELETE FROM mail_sync_states WHERE ${inBox}`);

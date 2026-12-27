@@ -70,6 +70,7 @@ export function CreateMassMailDialog({
   const [previewError, setPreviewError] = useState("");
   const [rows, setRows] = useState<readonly EmailTemplateItem[] | null>(null);
   const [rowsFailed, setRowsFailed] = useState(false);
+  const [mailboxId, setMailboxId] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [shown, setShown] = useState<EmailTemplateContent | null>(null);
   const [mode, setMode] = useState("now");
@@ -108,6 +109,13 @@ export function CreateMassMailDialog({
     };
   }, [templatePort, module]);
 
+  const senders = preview?.senders ?? (preview?.sender ? [preview.sender] : []);
+  const senderLabel = (sender: NonNullable<AudiencePreview["sender"]>) =>
+    sender.name ? `${sender.name} <${sender.address}>` : sender.address;
+  const selected =
+    senders.find((sender) => preview?.canChoose !== false && sender.mailboxId === mailboxId) ??
+    preview?.sender;
+
   async function create() {
     const scheduledAt = mode === "later" ? when.chosen() : null;
     const found: Record<string, string> = {};
@@ -115,10 +123,10 @@ export function CreateMassMailDialog({
     if (!templateId) found.template = t("massMail.create.chooseTemplate");
     if (mode === "later" && !scheduledAt) found.time = t("modules.emails.scheduleFuture");
     setErrors(found);
-    if (!audience || !templateId || Object.keys(found).length || pending) return;
+    if (!audience || !templateId || !selected || Object.keys(found).length || pending) return;
     setPending(true);
     try {
-      await port.create({ audience, templateId, scheduledAt });
+      await port.create({ audience, templateId, scheduledAt, mailboxId: selected.mailboxId });
       onCreated(
         scheduledAt
           ? t("massMail.create.scheduled", { time: formatDateTime(scheduledAt, format) })
@@ -215,18 +223,29 @@ export function CreateMassMailDialog({
             <p className="text-sm text-text-muted">{t("massMail.create.noTemplates")}</p>
           ) : null}
           <p className="text-sm text-text-muted">{t("massMail.create.wayOut")}</p>
-          {preview ? (
-            preview.sender ? (
-              <p>
-                {t("massMail.create.from", {
-                  name: preview.sender.name || preview.sender.address,
-                  address: preview.sender.address,
-                })}
-              </p>
+          {preview?.defaultUnavailable && alert(t("modules.emails.defaultSenderUnavailable"))}
+          {preview &&
+            (preview.canChoose === false ? (
+              selected && (
+                <dl>
+                  <dt>{t("modules.emails.fromField")}</dt>
+                  <dd>{senderLabel(selected)}</dd>
+                </dl>
+              )
+            ) : senders.length ? (
+              <Choose
+                label={t("modules.emails.fromField")}
+                placeholder={t("modules.emails.chooseSender")}
+                options={senders.map((sender) => ({
+                  value: sender.mailboxId,
+                  label: senderLabel(sender),
+                }))}
+                value={selected?.mailboxId ?? null}
+                onChange={setMailboxId}
+              />
             ) : (
-              alert(t("massMail.create.noAccount"))
-            )
-          ) : null}
+              !preview.defaultUnavailable && alert(t("massMail.create.noAccount"))
+            ))}
           <RadioGroup
             label={t("massMail.create.when")}
             value={mode}
@@ -246,7 +265,7 @@ export function CreateMassMailDialog({
           </Button>
           <Button
             isPending={pending}
-            isDisabled={preview !== null && (!preview.sender || preview.ready === 0)}
+            isDisabled={preview !== null && (!selected || preview.ready === 0)}
             onPress={() => void create()}
           >
             {t(mode === "now" ? "massMail.create.send" : "modules.emails.scheduleConfirm")}

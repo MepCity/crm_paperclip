@@ -1,4 +1,4 @@
-import { assertNotSandbox, listMembers, type OrgContext, storedNames } from "@crm/core";
+import { assertNotSandbox, listMembers, type OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { addressesWithoutMail } from "@crm/core/compliance";
 import {
@@ -11,6 +11,8 @@ import {
   ValidationError,
 } from "@crm/core/errors";
 import { optedOutAddresses } from "@crm/core/mail/opt-out";
+import { organizationAddressId } from "@crm/core/mail/sender-name";
+import { senderPolicyError, senderPolicyFailure } from "@crm/core/mail/sender-policy";
 import { type MailParticipant, mailParticipantSchema } from "@crm/core/mail/types";
 import {
   createMassMailStore,
@@ -27,9 +29,8 @@ import { z } from "zod";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { getRecordService } from "@/lib/records";
 import { jobQueue } from "@/server/automation/queue";
+import { composeSenders } from "@/server/mail/mailboxes";
 import { mailProvider } from "@/server/mail/provider";
-import { isOwnConnected } from "@/server/mail/service";
-import { mailStates } from "@/server/mail/state";
 import { getTemplateStore } from "@/server/mail/templates";
 import { recordName } from "@/server/record-name";
 
@@ -56,20 +57,23 @@ async function addressField(records: Records, module: string): Promise<string> {
   return found.apiName;
 }
 
-/** The sender: the writer's own connected account. Null when there is none. */
+/** Customer mail uses the configured default or its recorded explicit selection. */
 export async function senderOf(
   ctx: OrgContext,
   mailboxId?: string,
+  queued = false,
 ): Promise<{ mailboxId: string; from: MailParticipant } | null> {
-  const { repository } = await mailStates.open(ctx);
-  const boxes = (await repository.mailboxesOf(ctx.orgId, ctx.userId)).filter((box) =>
-    isOwnConnected(ctx, box),
+  const { data, policy, defaultId } = await composeSenders(ctx);
+  const refusal = senderPolicyFailure(
+    policy,
+    mailboxId === undefined ? undefined : organizationAddressId(mailboxId),
+    queued,
   );
-  const box = mailboxId === undefined ? boxes[0] : boxes.find(({ id }) => id === mailboxId);
-  const me = (await listMembers(storedNames(ctx))).find((member) => member.userId === ctx.userId);
-  const address = box?.address ?? me?.email;
-  if (!box || !address?.includes("@")) return null;
-  return { mailboxId: box.id, from: { address, ...(me?.name ? { name: me.name } : {}) } };
+  if (refusal) throw senderPolicyError(refusal);
+  const selected = data.find(({ id }) => id === (mailboxId ?? defaultId));
+  if (!selected) return null;
+  const { address, name } = selected;
+  return { mailboxId: selected.id, from: { address, ...(name ? { name } : {}) } };
 }
 
 export type Verdict = { address: string } | { skip: MassMailSkip };
@@ -180,17 +184,22 @@ export async function previewAudience(ctx: OrgContext, module: ModuleApiName, in
     if (address === null || addresses.has(address)) skipped[skip] = (skipped[skip] ?? 0) + 1;
     else addresses.add(address);
   }
-  const sender = await senderOf(ctx);
+  const { data, policy, defaultId } = await composeSenders(ctx);
+  const senders = data.map(({ id, address, name }) => ({
+    mailboxId: id,
+    address,
+    name: name ?? "",
+  }));
+  const sender = senders.find(({ mailboxId }) => mailboxId === defaultId);
   return {
     total: ids.length,
     ready: addresses.size,
     skipped,
     left: await massMails.left(ctx),
-    sender: sender && {
-      mailboxId: sender.mailboxId,
-      address: sender.from.address,
-      name: sender.from.name ?? "",
-    },
+    sender: sender ?? null,
+    canChoose: policy.canChoose,
+    defaultUnavailable: policy.defaultUnavailable,
+    senders,
   };
 }
 

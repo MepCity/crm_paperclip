@@ -94,6 +94,7 @@ export type MacroReason =
   | "template_gone"
   | "owner_gone"
   | "no_mailbox"
+  | "default_sender_unavailable"
   /** A sandbox sends nothing. */
   | "sandbox"
   /** The value does not fit the record: a rule of the module or of its layout refuses it. */

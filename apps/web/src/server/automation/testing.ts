@@ -8,10 +8,9 @@ import { jobHandlers } from "./runtime";
 const SOON_MS = 10_000;
 
 /**
- * Does everything that is due as the application's worker would. Tests only. It knows every kind
- * of job, so work that a test did not think of cannot stop it, and it looks `ahead` far enough for
- * that work to be done on every run and not only when a test takes long. `replace` stands in for
- * the handlers of the same kinds.
+ * Runs the main application worker's due jobs on the test clock. The receiving worker has its
+ * own queue lane. `ahead` includes work scheduled a few seconds out, and `replace` overrides
+ * handlers of the same kinds.
  */
 export function runAppJobs(
   ctx: Pick<OrgContext, "orgId">,
@@ -23,6 +22,7 @@ export function runAppJobs(
       jobCatalog,
       () => Date.now() + ahead,
       () => 1,
+      false,
     ),
     catalog: jobCatalog,
     handlers: [...jobHandlers().filter(({ kind }) => !replaced.has(kind)), ...replace],

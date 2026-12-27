@@ -151,7 +151,11 @@ export async function planMacro(
         const template =
           mine ?? (lender ? await templateFor(lender, module, action.templateId) : null);
         if (!template) return "template_gone";
-        const sender = await senderOf(ctx);
+        const sender = await senderOf(ctx).catch((error: unknown) => {
+          if (isAppError(error) && error.code === "default_sender_unavailable") return error.code;
+          throw error;
+        });
+        if (sender === "default_sender_unavailable") return sender;
         email = { template, owner: mine || !lender ? ctx : lender, sender };
         if (ctx.sandboxOf) return "sandbox";
         return sender ? null : "no_mailbox";

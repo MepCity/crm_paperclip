@@ -134,16 +134,25 @@ export async function createStandardManagerUser(orgSlug: string, role = "Manager
   return { email: user.email, password, userId: user.id };
 }
 
-/**
- * E2E fixture: marks an organization address verified, the step a connected mail provider will
- * own (A6-13). The product has no such step yet, so only tests reach a sending address.
- */
+/** Supplies a synthetic verification and mailbox for tests that never contact a provider. */
 export async function markOrganizationAddressVerified(orgSlug: string, address: string) {
-  await getDb().execute(
-    sql`UPDATE organization_email_addresses SET status = 'verified'
-        WHERE address_normalized = ${address.toLowerCase()}
-          AND organization_id = (SELECT id FROM organizations WHERE slug = ${orgSlug})`,
-  );
+  const normalized = address.trim().toLowerCase();
+  await getDb().transaction(async (tx) => {
+    await tx.execute(sql`
+      INSERT INTO mail_mailboxes (organization_id, id, owner_user_id, provider, status, address,
+        credential_ref, sync_window_days, folders)
+      SELECT id, 'fixture-organization-mailbox', owner_user_id, 'google', 'connected',
+        ${normalized}, 'fixture-organization-grant', 30, ARRAY['sent']
+      FROM organizations WHERE slug = ${orgSlug}
+      ON CONFLICT (organization_id, owner_user_id) DO NOTHING`);
+    await tx.execute(sql`
+      UPDATE organization_email_addresses a SET status = 'verified',
+        delivery_mailbox_id = b.id, verified_mailbox_address = lower(btrim(b.address))
+      FROM organizations o JOIN mail_mailboxes b ON b.organization_id = o.id
+        AND b.owner_user_id = o.owner_user_id
+      WHERE o.slug = ${orgSlug} AND a.organization_id = o.id AND a.address_normalized = ${normalized}
+        AND b.status = 'connected' AND b.address IS NOT NULL`);
+  });
 }
 
 export { resetAuthThrottleForTests } from "./auth/throttle";

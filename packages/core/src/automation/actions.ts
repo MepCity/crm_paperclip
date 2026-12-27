@@ -47,7 +47,7 @@ export type WorkflowMail = (
     body: string;
     templateId?: string;
   },
-) => Promise<"queued" | "no_mail_account" | "refused">;
+) => Promise<"queued" | "no_mail_account" | "refused" | "default_sender_unavailable">;
 
 interface Step {
   ctx: OrgContext;

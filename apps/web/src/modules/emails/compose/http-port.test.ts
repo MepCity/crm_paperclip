@@ -4,6 +4,7 @@ import { encodeError } from "@/lib/api/wire/errors";
 import {
   createHttpComposePort,
   fetchComposeMailboxes,
+  fetchComposeSenders,
   readComposeMailboxesResponse,
 } from "./http-port";
 import type { ComposeMailInput } from "./port";
@@ -155,4 +156,21 @@ describe("fetchComposeMailboxes and readComposeMailboxesResponse", () => {
     expect(fetchFn).toHaveBeenCalledWith("/crm/v2.2/mail/mailboxes");
     expect(result).toEqual([{ id: "box-live", address: "live@example.com" }]);
   });
+});
+
+test("reads an effective sender selection without exposing delivery metadata", async () => {
+  const data = [{ id: "organization:support", address: "support@example.test" }];
+  const selection = { canChoose: false, defaultId: data[0]?.id, defaultUnavailable: false };
+  expect(
+    await fetchComposeSenders(async () => ({
+      data,
+      selection: { ...selection, credentialRef: "private" },
+    })),
+  ).toEqual({ data, selection });
+  await expect(
+    fetchComposeSenders(async () => ({
+      data,
+      selection: { ...selection, defaultId: "unknown" },
+    })),
+  ).rejects.toThrow("Malformed compose sender selection");
 });

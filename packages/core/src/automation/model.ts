@@ -349,6 +349,7 @@ export interface ActionPlace {
 export type RunStatus = "scheduled" | "pending" | "done" | "failed" | "not_sent" | "skipped";
 /** Why something was not done; the interface has a sentence for each. */
 export type RunReason =
+  | "default_sender_unavailable"
   | "no_mail_account"
   | "delivery_off"
   | "processing_stopped"

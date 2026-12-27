@@ -18,7 +18,7 @@ import {
   createReportScheduleStore,
   reportScheduleJobDefinitions,
 } from "../../core/src/report-schedules";
-import { createTestOrganization } from "../../core/src/testing";
+import { createTestOrganization, markOrganizationAddressVerified } from "../../core/src/testing";
 import { createPostgresDashboardRepository } from "./dashboards";
 import { createPostgresDefinitionRepository } from "./definitions";
 import { createTenantDatabase, definitionTableContracts } from "./tenancy";
@@ -41,7 +41,7 @@ afterAll(async () => {
 });
 const setup = async () => {
   await admin.query(
-    "truncate report_definitions,report_user_state,report_charts,assignment_shells,organization_email_addresses,dashboards,dashboard_user_state,deleted_dashboard_components",
+    "truncate report_definitions,report_user_state,report_charts,assignment_shells,mail_sender_settings,organization_email_addresses,dashboards,dashboard_user_state,deleted_dashboard_components",
   );
   return {
     repository: createPostgresDefinitionRepository(db),
@@ -190,8 +190,9 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
     ),
   ).rejects.toMatchObject({ code: "42501" });
 });
-it("reads the stored verification state of an organization address (A6-13)", async () => {
+it("reads effective verification through the restricted runtime role (A6-13)", async () => {
   const p = createDefinitionPorts(await setup());
+  const { ctx } = await createTestOrganization();
   const profile = async (orgId: string) => {
     await admin.query(
       "insert into organizations (id, name, slug) values ($1, 'Mail', $2) on conflict do nothing",
@@ -204,25 +205,43 @@ it("reads the stored verification state of an organization address (A6-13)", asy
     );
     return rows[0]?.id as string;
   };
-  const profileIds = [await profile(context.orgId)];
+  const profileIds = [await profile(ctx.orgId)];
   const input = { displayName: "Support", address: "Support@Example.test", profileIds };
   // A profile of another organization is not known here.
   expect(
     await p.organizationAddresses.add(
-      context,
+      ctx,
       { ...input, profileIds: [...profileIds, await profile(otherContext.orgId)] },
       { idempotencyKey: "foreign" },
     ),
   ).toEqual({ ok: false, error: { code: "validation" } });
-  const added = unwrap(await p.organizationAddresses.add(context, input, { idempotencyKey: "v" }));
+  const added = unwrap(await p.organizationAddresses.add(ctx, input, { idempotencyKey: "v" }));
   expect(added).toMatchObject({ status: "unverified", profileIds });
-  // Only the owner connection (a connected mail provider's step) may verify an address.
+  // A stored flag alone does not make an address usable.
   await admin.query("update organization_email_addresses set status='verified' where id=$1", [
     added.id,
   ]);
-  expect(unwrap(await p.organizationAddresses.list(context))).toEqual([
+  expect(unwrap(await p.organizationAddresses.list(ctx))).toEqual([added]);
+
+  await markOrganizationAddressVerified(ctx.orgSlug, added.address);
+  expect(unwrap(await p.organizationAddresses.list(ctx))).toEqual([
     { ...added, status: "verified" },
   ]);
+  const statusSql = "select public.organization_mail_sender_usable($1) as usable";
+  expect((await pool.query(statusSql, [added.id])).rows).toEqual([{ usable: false }]);
+  expect((await db.withOrg(otherContext, (tx) => tx.query(statusSql, [added.id]))).rows).toEqual([
+    { usable: false },
+  ]);
+  await expect(
+    db.withOrg(ctx, (tx) => tx.query("select user_id from memberships")),
+  ).rejects.toMatchObject({ code: "42501" });
+  await expect(
+    db.withOrg(ctx, (tx) =>
+      tx.query("update organization_email_addresses set status='unverified' where id=$1", [
+        added.id,
+      ]),
+    ),
+  ).rejects.toMatchObject({ code: "42501" });
 });
 
 it("stores report-local categories through create, tenant-scoped reopen, move and deletion", async () => {

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { resolveAllowedType } from "../attachments/file-policy";
 import { isDatabaseFailure } from "../database-failure";
-import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
+import { AppError, ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import {
   type EnqueueJob,
   type Job,
@@ -19,6 +19,14 @@ import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
 import { replyHeaders } from "./reply";
+import { mailSenderName, organizationAddressId } from "./sender-name";
+import {
+  mailSenderPolicy,
+  ownedReplyMessage,
+  replySenderId,
+  senderPolicyError,
+  senderPolicyFailure,
+} from "./sender-policy";
 import { createMailService, type MailServiceOptions } from "./service";
 import { mailSyncJobDefinition } from "./sync";
 import {
@@ -67,13 +75,14 @@ export interface OutboundAttachment {
 
 /**
  * What the sender port receives. Never contains credentials; the adapter resolves them.
- * Contract: the adapter always sends with the mailbox's authenticated address; `message.from`
- * only supplies a display name and its address part is ignored.
+ * The mailbox owns the message. An organization sender selects a separate delivery credential.
  */
 export interface MailSendRequest {
   organizationId: string;
   mailboxId: string;
   messageId: string;
+  organizationAddressId?: string;
+  internalSender?: true;
   /** Stable intent key (the outbox id): use it as the provider idempotency key if supported. */
   idempotencyKey: string;
   message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef"> & {
@@ -97,6 +106,7 @@ export type MailSendResult =
       providerMessageId: string;
       senderAddress?: string;
       providerThreadKey?: string;
+      sender?: MailParticipant;
     }
   | MailRejected
   | { status: "unknown" };
@@ -109,13 +119,33 @@ export interface MailSender {
   prepare?(
     request: MailSendRequest,
     signal?: AbortSignal,
-  ): Promise<MailRejected | { status: "ready"; send(): Promise<MailSendResult> }>;
+  ): Promise<
+    | MailRejected
+    | {
+        status: "ready";
+        deliveryMailbox?: { id: string; address: string };
+        send(): Promise<MailSendResult>;
+      }
+  >;
   send(request: MailSendRequest, signal?: AbortSignal): Promise<MailSendResult>;
 }
 
 export interface OutboxOptions extends MailServiceOptions {
   queue: JobQueue;
   sender: MailSender;
+  /** Set only by trusted callers that send notices to staff. */
+  internalSender?: true;
+  renderAutomationTemplate?: (
+    ctx: OrgContext,
+    record: { module: string; id: string },
+    templateId: string | null | undefined,
+  ) => Promise<{
+    subject: string;
+    body: string;
+    bodyHtml: string;
+    templateId: string;
+    attachments: OutboundAttachment[];
+  } | null>;
   now?: () => Date;
   onSent?: (
     message: MailMessage,
@@ -129,8 +159,8 @@ const opaque = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const composeMailSchema = z
   .object({
     idempotencyKey: opaque,
-    mailboxId: z.string().min(1).max(256),
-    from: mailParticipantSchema,
+    mailboxId: z.string().min(1).max(256).optional(),
+    from: mailParticipantSchema.default({ address: "notifications@crm.invalid" }),
     to: z.array(mailParticipantSchema).default([]),
     cc: z.array(mailParticipantSchema).default([]),
     bcc: z.array(mailParticipantSchema).default([]),
@@ -257,25 +287,30 @@ export function createMailOutbox(
   }
 
   async function store(
-    body: z.output<typeof composeMailSchema>,
+    body: z.output<typeof composeMailSchema> & { mailboxId: string },
     content: MailBody | undefined,
     record: MailRecordRef | undefined,
+    addressId?: string,
+    replyTo?: MailMessage,
   ): Promise<OutboxItem> {
     const outboxId = body.idempotencyKey;
-    const parent = body.replyToMessageId
-      ? await repo.findMessage(ctx.orgId, body.replyToMessageId)
-      : null;
-    if (
-      body.replyToMessageId &&
-      (!parent ||
-        parent.organizationId !== ctx.orgId ||
-        parent.mailboxId !== body.mailboxId ||
-        parent.folder === "draft")
-    )
+    if (body.replyToMessageId && (!replyTo || replyTo.mailboxId !== body.mailboxId))
       throw new NotFoundError();
-    const headers = parent ? replyHeaders(parent) : { inReplyTo: null, references: [] };
+    const headers = replyTo ? replyHeaders(replyTo) : { inReplyTo: null, references: [] };
+    if (replyTo && !headers.inReplyTo) {
+      throw new ValidationError({
+        replyToMessageId: [
+          errorText("mailReplyMissingMessageId", "This message has no Message-ID to reply to."),
+        ],
+      });
+    }
     const existing = await repo.findOutboxItem(ctx.orgId, outboxId);
-    if (existing && existing.mailboxId !== body.mailboxId) {
+    if (
+      existing &&
+      (existing.mailboxId !== body.mailboxId ||
+        existing.organizationAddressId !== addressId ||
+        existing.internalSender !== options.internalSender)
+    ) {
       throw new ConflictError("This idempotency key was used for another mailbox.");
     }
     const signature = (v: unknown) => JSON.stringify(v);
@@ -283,11 +318,10 @@ export function createMailOutbox(
       to: body.to,
       cc: body.cc,
       bcc: body.bcc,
-      from: [body.from],
+      ...headers,
       subject: body.subject,
       summary: body.summary,
       bodyRef: body.bodyRef,
-      inReplyTo: headers.inReplyTo,
       scheduledAt: body.scheduledAt ? Date.parse(body.scheduledAt) : null,
       attachments: body.attachments.map((a) => [a.id, a.name, a.size, a.contentType, a.blobRef]),
     });
@@ -305,11 +339,11 @@ export function createMailOutbox(
         to: stored?.to,
         cc: stored?.cc,
         bcc: stored?.bcc,
-        from: stored?.from,
+        inReplyTo: stored?.inReplyTo,
+        references: stored?.references,
         subject: stored?.subject,
         summary: stored?.summary,
         bodyRef: stored?.bodyRef,
-        inReplyTo: stored?.inReplyTo,
         scheduledAt: existing.scheduledAt ? Date.parse(existing.scheduledAt) : null,
         attachments: files,
       });
@@ -324,7 +358,8 @@ export function createMailOutbox(
         organizationId: ctx.orgId,
         id: `${outboxId}-draft`,
         mailboxId: body.mailboxId,
-        threadId: parent?.threadId ?? null,
+        threadId: replyTo?.threadId ?? null,
+        ...(addressId ? { organizationAddressId: addressId } : {}),
         providerMessageKey: `outbox:${outboxId}`,
         messageIdHeader: `<${createHash("sha256").update(`${ctx.orgId}:${outboxId}`).digest("hex")}@${messageIdDomain}>`,
         ...headers,
@@ -357,6 +392,8 @@ export function createMailOutbox(
       id: outboxId,
       mailboxId: body.mailboxId,
       messageId: draftId,
+      ...(addressId ? { organizationAddressId: addressId } : {}),
+      ...(options.internalSender ? { internalSender: true } : {}),
       status: "queued",
       attempts: 0,
       nextAttemptAt: null,
@@ -402,15 +439,18 @@ export function createMailOutbox(
       body: string,
     ): Promise<"queued" | "queued_without_sender"> {
       const key = randomUUID();
-      const message = composeMailSchema.parse({
-        idempotencyKey: key,
+      const message = {
+        ...composeMailSchema.parse({
+          idempotencyKey: key,
+          mailboxId: SYSTEM_NOTICE_MAILBOX,
+          from: { address: "notifications@crm.invalid", name: "CRM" },
+          to: [{ address }],
+          subject,
+          summary: subject,
+          bodyRef: key,
+        }),
         mailboxId: SYSTEM_NOTICE_MAILBOX,
-        from: { address: "notifications@crm.invalid" },
-        to: [{ address }],
-        subject,
-        summary: subject,
-        bodyRef: key,
-      });
+      };
       await assertMayReceive(ctx, message);
       await withOrg(ctx, async (tx) => {
         await tx.execute(sql`INSERT INTO mail_mailboxes
@@ -464,10 +504,96 @@ export function createMailOutbox(
       options.recipientGuard?.(recipients);
       await assertMayReceive(ctx, body);
       return repo.transaction(ctx.orgId, mailboxOwnerKey(ctx.userId), async () => {
-        const box = await ownConnectedMailbox(body.mailboxId);
-        if (box.address) body.from.address = box.address;
-        return repo.transaction(ctx.orgId, body.idempotencyKey, () => store(body, content, record));
+        const policy = options.internalSender
+          ? undefined
+          : await mailSenderPolicy(repo, ctx.orgId, ctx.userId);
+        const replyTo = body.replyToMessageId
+          ? await ownedReplyMessage(repo, ctx, body.replyToMessageId)
+          : undefined;
+        if (body.replyToMessageId && !replyTo) throw new NotFoundError();
+        let mailboxId = body.mailboxId;
+        if (!mailboxId && replyTo && policy?.canChoose) {
+          mailboxId = await replySenderId(repo, ctx, replyTo);
+        }
+        const selected = mailboxId === undefined ? undefined : organizationAddressId(mailboxId);
+        if (options.internalSender && selected) throw new NotFoundError();
+        const failure = policy && senderPolicyFailure(policy, selected);
+        if (failure) throw senderPolicyError(failure);
+        const addressId = selected === undefined ? (policy?.defaultAddressId ?? null) : selected;
+        if (addressId !== null) {
+          const [sender] =
+            (await repo.organizationMailSenders?.(ctx.orgId, ctx.userId, addressId, true)) ?? [];
+          if (!sender) {
+            if (policy?.defaultAddressId === addressId)
+              throw senderPolicyError("default_sender_unavailable");
+            throw new NotFoundError();
+          }
+          const [existing] = await repo.mailboxesOf(ctx.orgId, ctx.userId);
+          const writer =
+            existing ??
+            (await repo.createMailbox({
+              organizationId: ctx.orgId,
+              id: randomUUID(),
+              ownerUserId: ctx.userId,
+              provider: "google",
+              status: "disconnected",
+              credentialRef: null,
+              lastSyncAt: null,
+              lastError: null,
+            }));
+          mailboxId = writer.id;
+          body.from = {
+            address: sender.address,
+            name: mailSenderName(sender.displayName) ?? "CRM",
+          };
+        } else {
+          const box =
+            mailboxId === undefined
+              ? await connectedMailbox(repo, ctx.orgId, ctx.userId)
+              : await ownConnectedMailbox(mailboxId);
+          if (!box)
+            throw new AppError(
+              "mail_not_connected",
+              "The message was not sent: no mail account is connected.",
+            );
+          mailboxId = box.id;
+          const identity = await repo.personalMailIdentity?.(ctx.orgId, box.ownerUserId);
+          if (repo.personalMailIdentity && !identity) throw new NotFoundError();
+          const address = box.address ?? identity?.email ?? body.from.address;
+          const name = identity
+            ? (mailSenderName(identity.name) ?? "CRM")
+            : mailSenderName(body.from.name);
+          body.from = { address, ...(name ? { name } : {}) };
+        }
+        return repo.transaction(ctx.orgId, body.idempotencyKey, () =>
+          store({ ...body, mailboxId }, content, record, addressId ?? undefined, replyTo),
+        );
       });
+    },
+
+    async composeAutomation(
+      input: ComposeMail,
+      record: { module: string; id: string },
+      templateId: string | null | undefined,
+    ): Promise<boolean> {
+      if (!options.renderAutomationTemplate) {
+        await this.compose(input);
+        return true;
+      }
+      const rendered = await options.renderAutomationTemplate(ctx, record, templateId);
+      if (!rendered) return false;
+      const { subject, body, bodyHtml, attachments } = rendered;
+      await this.compose(
+        {
+          ...input,
+          subject: subject.slice(0, 998),
+          summary: body.slice(0, 2000),
+          bodyRef: input.idempotencyKey,
+          attachments,
+        },
+        { body, bodyHtml, templateId: rendered.templateId },
+      );
+      return true;
     },
 
     /** Another time for a message that waits. The job for the old time finds it is not due yet. */
@@ -527,7 +653,7 @@ export function createMailOutbox(
       const mail = buildImportNotifyEmail(input.job, input.recipient, {
         historyUrl: input.historyUrl,
       });
-      const item = await this.compose({
+      const item = await createMailOutbox(ctx, { ...options, internalSender: true }).compose({
         idempotencyKey: `import-notify-${input.job.id}`
           .replace(/[^A-Za-z0-9_-]/g, "_")
           .slice(0, 128),
@@ -572,7 +698,8 @@ export function createMailSendHandler(options: OutboxOptions) {
     return (
       box && {
         item,
-        sender: box.status === "connected" ? options.sender : undefined,
+        sender:
+          item.organizationAddressId || box.status === "connected" ? options.sender : undefined,
         ownerUserId: box.ownerUserId,
       }
     );
@@ -599,14 +726,19 @@ export function createMailSendHandler(options: OutboxOptions) {
       if (!(await move(c, item.id, ["sending", "unknown"], "sent", null))) return null;
       const { senderAddress, providerThreadKey } = delivery;
       const threadId =
-        draft.threadId ?? (providerThreadKey ? `${draft.mailboxId}:${providerThreadKey}` : null);
-      if (threadId && providerThreadKey && !draft.threadId) {
+        draft.threadId ??
+        (providerThreadKey
+          ? `${draft.mailboxId}:${providerThreadKey}`
+          : item.organizationAddressId
+            ? `${draft.mailboxId}:headers:${item.id}`
+            : null);
+      if (threadId && !draft.threadId) {
         await repo.putThread({
           organizationId: c.organizationId,
           mailboxId: draft.mailboxId,
           id: threadId,
-          providerThreadKey,
-          source: "provider",
+          providerThreadKey: providerThreadKey ?? null,
+          source: providerThreadKey ? "provider" : "headers",
         });
       }
       const copy = await repo.upsertMessage({
@@ -614,11 +746,13 @@ export function createMailSendHandler(options: OutboxOptions) {
         id: `${item.id}-sent`,
         threadId,
         providerMessageKey: delivery.providerMessageId,
-        from: senderAddress
-          ? draft.from.map((from, index) =>
-              index === 0 ? { ...from, address: senderAddress } : from,
-            )
-          : draft.from,
+        from: delivery.sender
+          ? [delivery.sender]
+          : senderAddress
+            ? draft.from.map((from, index) =>
+                index === 0 ? { ...from, address: senderAddress } : from,
+              )
+            : draft.from,
         sentAt: now().toISOString(),
         receivedAt: null,
         folder: "sent",
@@ -697,6 +831,14 @@ export function createMailSendHandler(options: OutboxOptions) {
         await move(c, item.id, ["queued"], "failed", reason);
         throw new JobExecutionError({ code: "permanent", retryable: false });
       }
+      if (ownerUserId && !item.internalSender) {
+        const policy = await mailSenderPolicy(repo, c.organizationId, ownerUserId);
+        const reason = senderPolicyFailure(policy, item.organizationAddressId ?? null, true);
+        if (reason) {
+          await move(c, item.id, ["queued"], "failed", reason);
+          throw new JobExecutionError({ code: "permanent", retryable: false });
+        }
+      }
       const attachments = (await repo.attachments(c.organizationId, [draft.id])).flatMap(
         ({ id, name, size, contentType, blobRef }) =>
           blobRef === null ? [] : [{ id, name, size, contentType, blobRef }],
@@ -705,6 +847,10 @@ export function createMailSendHandler(options: OutboxOptions) {
         organizationId: c.organizationId,
         mailboxId: item.mailboxId,
         idempotencyKey: item.id,
+        ...(item.organizationAddressId
+          ? { organizationAddressId: item.organizationAddressId }
+          : {}),
+        ...(item.internalSender ? { internalSender: true } : {}),
         messageId: draft.id,
         message: {
           subject: draft.subject,
@@ -740,7 +886,17 @@ export function createMailSendHandler(options: OutboxOptions) {
         c.organizationId,
         item.id,
         ["queued"],
-        { status: "sending", attempts: item.attempts + 1, lastError: null },
+        {
+          status: "sending",
+          attempts: item.attempts + 1,
+          lastError: null,
+          ...(prepared?.deliveryMailbox
+            ? {
+                deliveryMailboxId: prepared.deliveryMailbox.id,
+                deliveryMailboxAddress: prepared.deliveryMailbox.address,
+              }
+            : {}),
+        },
         item.scheduledAt,
       );
       if (!sending) return;

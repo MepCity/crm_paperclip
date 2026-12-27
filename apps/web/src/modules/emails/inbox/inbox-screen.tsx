@@ -302,6 +302,7 @@ export function InboxScreen({
                         sender: message.from.name || message.from.address,
                         time: formatDateTime(message.date, orgFormat),
                       }),
+                      selected.replySenderId,
                     ),
                   );
                 } catch {

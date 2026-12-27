@@ -5,7 +5,6 @@ export { createPostgresCredentialStore } from "./postgres-credentials";
 export {
   consumeGoogleAttempt,
   loadPostgresSendContent,
-  mailboxLoginAddress,
   markGoogleAccessExpired,
   saveGoogleAttempt,
   withCurrentMailMember,

@@ -158,25 +158,30 @@ export function EmailsRecordCard({
               conversation={opened}
               titleId={titleId}
               onChange={emails.change}
-              onCompose={async (mode, message, body) => {
-                setSent("");
-                try {
-                  const seed = await seedMessageCompose(
-                    mode,
-                    message,
-                    body,
-                    opened.subject,
-                    t("modules.emails.quotedFrom", {
-                      sender: message.from.name || message.from.address,
-                      time: formatDateTime(message.date, orgFormat),
-                    }),
-                  );
-                  setOpenId(null);
-                  setCompose(seed);
-                } catch {
-                  setSent(t("modules.emails.actionFailed"));
-                }
-              }}
+              onCompose={
+                canSend
+                  ? async (mode, message, body) => {
+                      setSent("");
+                      try {
+                        const seed = await seedMessageCompose(
+                          mode,
+                          message,
+                          body,
+                          opened.subject,
+                          t("modules.emails.quotedFrom", {
+                            sender: message.from.name || message.from.address,
+                            time: formatDateTime(message.date, orgFormat),
+                          }),
+                          opened.replySenderId,
+                        );
+                        setOpenId(null);
+                        setCompose(seed);
+                      } catch {
+                        setSent(t("modules.emails.actionFailed"));
+                      }
+                    }
+                  : undefined
+              }
             />
             <div className="flex justify-end">
               <Button variant="secondary" onPress={() => setOpenId(null)}>

@@ -1,4 +1,4 @@
-import { type OrgContext, removeMember, requireOrgContext, withOrg } from "@crm/core";
+import { listMembers, type OrgContext, removeMember, requireOrgContext, withOrg } from "@crm/core";
 import {
   cloneProfile,
   listProfiles,
@@ -221,6 +221,9 @@ describe("running a macro", () => {
     expect(left.map(({ message }) => [message.to[0]?.address, message.subject])).toEqual([
       ["bir@example.test", "Merhaba Bir"],
     ]);
+    const owner = (await listMembers(ctx)).find(({ userId }) => userId === ctx.userId);
+    if (!owner) throw new Error("Missing mailbox owner");
+    expect(left[0]?.message.from).toEqual([{ address: owner.email, name: owner.name }]);
     // The task has the values the update left, and hangs on the record.
     const tasks = await tasksOf(ctx);
     expect(tasks.map(({ Subject }) => Subject).sort()).toEqual([

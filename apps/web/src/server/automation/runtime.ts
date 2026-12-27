@@ -45,14 +45,13 @@ import { forecasts } from "@/server/forecasts/service";
 import { incentives } from "@/server/incentives";
 import { macros } from "@/server/macros/service";
 import { macroRunHandler } from "@/server/macros/worker";
-import { mailProvider } from "@/server/mail/provider";
+import { automationOutbox } from "@/server/mail/automation-outbox";
 import {
   googleReceiveHandler,
   receivingWorker,
   recoverGoogleReceiving,
   shouldRunReceivingWorker,
 } from "@/server/mail/receiving";
-import { mailState } from "@/server/mail/state";
 import { massMails } from "@/server/mass-mail/service";
 import { massMailHandler } from "@/server/mass-mail/worker";
 import { motivator } from "@/server/motivator";
@@ -66,7 +65,6 @@ import { redistributeRecords } from "./redistribution";
 const POLL_MS = 2_000;
 const RECONCILE_MS = 60_000;
 
-/** No `outboxOptions`: no mail account can send, so an email step is recorded as not sent. */
 const cadenceDeps: CadenceWorkerDeps = {
   jobQueue,
   recordServiceFor: (ctx, cadence) =>
@@ -80,7 +78,7 @@ const cadenceDeps: CadenceWorkerDeps = {
         module: cadence.module,
       },
     }),
-  mailRepository: mailState.repository,
+  outboxOptions: automationOutbox,
   signal: (orgId, source, { id, generation, recordModule, recordId }) =>
     getSignals().raise(orgId, [
       {
@@ -134,11 +132,7 @@ const handlers = (): JobHandler[] => [
   incentives().handler(),
   stickyNotes.handler(),
   createMailSendHandler({
-    ...mailState,
-    ...mailProvider,
-    // Records are linked by hand or where the message was written; nothing is looked up yet.
-    recordAddressLookup: { findByAddress: async () => [] },
-    canReadRecord: () => false,
+    ...automationOutbox,
     async onSent(message, links) {
       if (!links.length || !message.sentAt) return;
       await pathFinderTracking.captureReferences(

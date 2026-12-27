@@ -1,11 +1,11 @@
 import { apiRoute } from "@/lib/api/server";
-import { getDraftStore } from "@/server/mail/drafts";
+import { getDraftStore, readMailDraft } from "@/server/mail/drafts";
 import { readMailJson } from "@/server/mail/write";
 
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute<{ draftId: string }>(
-  async ({ ctx, params }) => ({ data: await getDraftStore(ctx).get(params.draftId) }),
+  async ({ ctx, params }) => ({ data: await readMailDraft(ctx, params.draftId) }),
   { permission: { memberOnly: "Drafts are personal; the draft store checks the author." } },
 );
 

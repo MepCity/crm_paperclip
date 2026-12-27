@@ -43,6 +43,8 @@ export type ErrorCode =
   | "field_not_allowed"
   | "not_undoable"
   | "mail_not_connected"
+  | "sender_choice_disabled"
+  | "default_sender_unavailable"
   | EntryRefusal;
 
 /** Why a signed-in member is not let into an organization by its security policies. */

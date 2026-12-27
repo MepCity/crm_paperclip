@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MailSenderPolicy } from "./sender-policy";
 
 const id = z.string().min(1).max(256);
 const instant = z.string().datetime({ offset: true });
@@ -68,6 +69,7 @@ export const mailMessageSchema = z
     mailboxId: id,
     threadId: id.nullable(),
     providerMessageKey: id,
+    organizationAddressId: z.uuid().optional(),
     messageIdHeader: z.string().nullable(),
     inReplyTo: z.string().nullable(),
     references: z.array(z.string()),
@@ -127,6 +129,10 @@ export const outboxItemSchema = z
     organizationId: id,
     id,
     mailboxId: id,
+    organizationAddressId: z.uuid().optional(),
+    internalSender: z.literal(true).optional(),
+    deliveryMailboxId: id.optional(),
+    deliveryMailboxAddress: mailboxAddressSchema.optional(),
     messageId: id,
     status: z.enum(["queued", "sending", "sent", "failed", "cancelled"]),
     attempts: z.number().int().nonnegative(),
@@ -215,6 +221,7 @@ export interface ConversationQuery {
 }
 export interface MailConversation {
   mailboxId: string;
+  replyOrganizationAddressId?: string;
   /** Oldest first; only those the scope and the viewer's rights include. */
   messages: MailMessage[];
   /** `after` of a page that starts behind this one. */
@@ -249,7 +256,35 @@ export type OutboxState = OutboxItem["status"] | "unknown";
  * Trusted connector/storage port of all mailboxes of an organization; never expose directly to an
  * HTTP caller. Only `conversations` and `waiting` know a viewer; the mail service checks the rest.
  */
+export interface OrganizationMailSender {
+  id: string;
+  address: string;
+  displayName: string;
+  deliveryMailboxId: string;
+  deliveryMailboxAddress?: string;
+  credentialRef: string;
+}
+
 export interface MailRepository {
+  senderPolicy?(organizationId: string, userId: string): Promise<MailSenderPolicy | undefined>;
+  replyOrganizationSender?(
+    organizationId: string,
+    mailboxId: string,
+    threadId: string,
+  ): Promise<string | null>;
+  /** Live identity of a member's personal mailbox. */
+  personalMailIdentity?(
+    organizationId: string,
+    userId: string,
+  ): Promise<{ email: string; name: string } | null>;
+  /** Trusted sender lookup. lock is used within the transaction that queues an intent. */
+  organizationMailSenders?(
+    organizationId: string,
+    userId: string,
+    addressId?: string,
+    lock?: boolean,
+  ): Promise<OrganizationMailSender[]>;
+
   /** Runs `work` alone for its key. Durable storage keeps all of its writes or none. */
   transaction<T>(organizationId: string, key: string, work: () => Promise<T>): Promise<T>;
 
@@ -337,7 +372,12 @@ export interface MailRepository {
     id: string,
     from: readonly OutboxState[],
     change: Pick<OutboxItem, "status"> &
-      Partial<Pick<OutboxItem, "attempts" | "lastError" | "scheduledAt">>,
+      Partial<
+        Pick<
+          OutboxItem,
+          "attempts" | "lastError" | "scheduledAt" | "deliveryMailboxId" | "deliveryMailboxAddress"
+        >
+      >,
     planned?: OutboxItem["scheduledAt"],
   ): Promise<OutboxItem | undefined>;
   waiting(

@@ -353,3 +353,21 @@ describe("gmail connector", () => {
     await expect(connector.listChanges(mb, null)).resolves.toBeDefined();
   });
 });
+
+it("reads only Gmail send-as metadata with the mailbox grant", async () => {
+  const sendAs = [
+    { sendAsEmail: "primary@example.test", isPrimary: true },
+    { sendAsEmail: "alias@example.test", verificationStatus: "accepted" },
+    { sendAsEmail: "pending@example.test", verificationStatus: "pending" },
+  ];
+  const { connector, calls } = setup((req) =>
+    req.url.endsWith("/settings/sendAs") ? json(200, { sendAs }) : standard(req),
+  );
+  await connector.storeRefreshToken(mb, SECRET);
+  expect(await connector.listSendAs(mb)).toEqual(sendAs);
+  expect(calls.map(({ method, url }) => [method, new URL(url).pathname])).toEqual([
+    ["POST", "/token"],
+    ["GET", "/gmail/v1/users/me/settings/sendAs"],
+  ]);
+  expect(calls[1]?.headers.authorization).toBe(`Bearer ${ACCESS}`);
+});

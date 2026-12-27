@@ -152,16 +152,16 @@ const chartShape = z
     limit: z.number().int().min(1).max(100).nullable(),
   })
   .strict();
-const address = z
-  .object({
-    displayName: text,
-    address: z
-      .email()
-      .max(320)
-      .transform((v) => v.toLowerCase()),
-    profileIds: z.array(z.uuid()).min(1).max(200).nullable().default(null),
-  })
-  .strict();
+export const organizationAddressEditSchema = z.strictObject({
+  displayName: text,
+  profileIds: z.array(z.uuid()).min(1).max(200).nullable().default(null),
+});
+const address = organizationAddressEditSchema.extend({
+  address: z
+    .email()
+    .max(320)
+    .transform((v) => v.toLowerCase()),
+});
 const key = z.string().min(1).max(200);
 const reportKey = z.string().min(1).max(100);
 const uuid = z.uuid();

@@ -1,5 +1,6 @@
 import type { OrgContext } from "@crm/core";
 import { NotFoundError } from "@crm/core/errors";
+import { organizationSenderId } from "@crm/core/mail/sender-name";
 import { createMailService, type MailServiceOptions } from "@crm/core/mail/service";
 import {
   type ConversationPage,
@@ -84,20 +85,25 @@ export async function moveLeadMailToContact(ctx: OrgContext, leadId: string, con
   );
 }
 
+const sendFailures = {
+  [DELIVERY_UNKNOWN]: "unknown",
+  [PROCESSING_STOPPED]: "stopped",
+  [OPTED_OUT]: "opted_out",
+  [MAILBOX_DISCONNECTED]: "mailbox_disconnected",
+  sender_address_changed: "sender_address_changed",
+  sender_choice_disabled: "sender_choice_disabled",
+  organization_sender_deleted: "organization_sender_deleted",
+  organization_sender_forbidden: "organization_sender_forbidden",
+} as const;
+
 const stateOf = ({ status, lastError }: OutboxItem): EmailConversation["state"] =>
   status === "queued"
     ? "scheduled"
     : status === "sending"
       ? "sending"
-      : lastError === DELIVERY_UNKNOWN
-        ? "unknown"
-        : lastError === PROCESSING_STOPPED
-          ? "stopped"
-          : lastError === OPTED_OUT
-            ? "opted_out"
-            : lastError === MAILBOX_DISCONNECTED
-              ? "mailbox_disconnected"
-              : "failed";
+      : lastError && Object.hasOwn(sendFailures, lastError)
+        ? sendFailures[lastError as keyof typeof sendFailures]
+        : "failed";
 
 export async function listMailConversations(
   ctx: OrgContext,
@@ -152,6 +158,9 @@ export async function listMailConversations(
   }
 
   const mine = new Set(boxes.map(({ id }) => id));
+  const personalSenders = new Set(
+    boxes.filter((box) => isOwnConnected(ctx, box)).map(({ id }) => id),
+  );
   const others = found.conversations
     .map(({ mailboxId }) => mailboxId)
     .filter((id) => !mine.has(id));
@@ -183,7 +192,7 @@ export async function listMailConversations(
     });
     filesByMessage.set(file.messageId, list);
   }
-  for (const { mailboxId, messages } of found.conversations) {
+  for (const { mailboxId, messages, replyOrganizationAddressId } of found.conversations) {
     const last =
       scope === "inbox" || scope === "sent"
         ? (messages.findLast(({ folder }) => folder === scope) ?? messages.at(-1))
@@ -192,6 +201,14 @@ export async function listMailConversations(
     const mail = waiting.get(last.id);
     const own = mine.has(mailboxId);
     const owner = owners?.get(mailboxId);
+    const replySenderId =
+      own && last.folder !== "draft"
+        ? replyOrganizationAddressId
+          ? organizationSenderId(replyOrganizationAddressId)
+          : personalSenders.has(mailboxId)
+            ? mailboxId
+            : undefined
+        : undefined;
     const marked = (mark: "unread" | "starred") =>
       own && messages.some(({ id }) => contents.get(id)?.[mark]);
     data.push({
@@ -205,6 +222,7 @@ export async function listMailConversations(
         ? { shared: messages.every(({ sharedByOwner }) => sharedByOwner) }
         : { owner: { name: owner?.name ?? "", former: owner?.former ?? true } }),
       ...(mail ? { state: stateOf(mail.item) } : {}),
+      ...(replySenderId ? { replySenderId } : {}),
       messages: messages.map((row) => {
         const sender = row.from[0];
         if (!sender) throw new Error("Mail message is missing its sender.");

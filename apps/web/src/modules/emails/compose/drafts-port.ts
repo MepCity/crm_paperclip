@@ -17,6 +17,7 @@ export type MailDraft = DraftContent & {
   id: string;
   updatedAt: string;
   attachments: readonly DraftAttachment[];
+  replySenderId?: string;
 };
 export type MailDraftSummary = {
   id: string;

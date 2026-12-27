@@ -86,6 +86,36 @@ describe("Gmail MailSender", () => {
     expect(mime).not.toMatch(/^Bcc:/im);
     expect(mime).not.toContain("spoof@example.com");
   });
+  it.each([true, false])("uses a provider thread only with the same mailbox (%s)", async (same) => {
+    const { sender, calls } = await setup(
+      () => response(200, { id: "sent", threadId: "provider-thread" }),
+      {
+        loadContent: async () => ({
+          text: "Reply",
+          attachments: [],
+          providerAccount: "account",
+          providerThreadId: "provider-thread",
+        }),
+      },
+    );
+    const parent = "<parent@example.com>";
+    const result = await sender.send({
+      ...request,
+      mailboxId: same ? mailbox.id : "writer",
+      organizationAddressId: "organization-address",
+      message: { ...request.message, inReplyTo: parent, references: [parent] },
+    });
+    expect(result).toEqual({
+      status: "accepted",
+      providerMessageId: "sent",
+      ...(same ? { providerThreadKey: "account:provider-thread" } : {}),
+    });
+    const body = JSON.parse(calls[1]?.body ?? "{}");
+    expect(body.threadId).toBe(same ? "provider-thread" : undefined);
+    const raw = Buffer.from(body.raw, "base64url").toString();
+    expect(raw).toContain(`In-Reply-To: ${parent}\r\n`);
+    expect(raw).toContain(`References: ${parent}\r\n`);
+  });
   it("refreshes once on 401 and retries identical MIME", async () => {
     const { sender, calls } = await setup((_, n) => response(n === 1 ? 401 : 200, { id: "sent" }));
     expect(await sender.send(request)).toEqual({ status: "accepted", providerMessageId: "sent" });

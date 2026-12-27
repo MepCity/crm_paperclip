@@ -125,6 +125,16 @@ describe("composeMime", () => {
     expect(p.headers.to?.split(", ")).toHaveLength(12);
   });
 
+  it("preserves a long outbox Message-ID in both folded reply headers", () => {
+    const parent = `<${"a".repeat(64)}@example.test>`;
+    const raw = composeMime({ ...base, inReplyTo: parent, references: [parent] });
+    expect(raw).toContain(`In-Reply-To:\r\n ${parent}\r\n`);
+    expect(raw).toContain(`References:\r\n ${parent}\r\n`);
+    const { headers } = parse(raw);
+    expect(headers["in-reply-to"]).toBe(parent);
+    expect(headers.references).toBe(parent);
+  });
+
   it("keeps BCC out of headers but in the envelope", () => {
     const input = {
       ...base,

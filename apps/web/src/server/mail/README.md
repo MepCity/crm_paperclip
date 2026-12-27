@@ -6,10 +6,10 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 
 | Method | Path | Request | Response `data` |
 | --- | --- | --- | --- |
-| GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]` |
+| GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]`, with sender policy in the response's `selection` |
 | POST | `/crm/v2.2/mail/mailboxes/google/connect` | Optional `{ receive: true }` after showing the notice | `{ url }` |
 | DELETE | `/crm/v2.2/mail/mailboxes/{id}` | None, owner only | 204 |
-| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, replacing `bodyRef` with required plain-text `body`; optional `bodyHtml` keeps the design | `{ id, status, scheduledAt }` |
+| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, including `replyToMessageId` for replies. Plain-text `body` replaces `bodyRef`, and optional `bodyHtml` keeps the design. | `{ id, status, scheduledAt }` |
 | PATCH | `/crm/v2.2/mail/messages` | `{ ids, unread?, starred? }`, at least one mark; all or none | `{ ids, unread?, starred? }` |
 | PUT | `/crm/v2.2/mail/messages/{id}/schedule` | `{ scheduledAt }`, in the future | `{ id, scheduledAt }` |
 | DELETE | `/crm/v2.2/mail/messages/{id}/schedule` | None; the message becomes a draft again | `{ draftId }` |
@@ -30,12 +30,11 @@ addresses pass through `parseRecipientList` and the outbox recipient guard.
 `MAIL_TEST_RECIPIENT` must hold exactly one allowed test address; an absent or
 invalid value rejects compose. Never commit a real test address. The body cap
 is 1,048,576 UTF-8 bytes. Core limits apply to the combined recipient count
-and total attachment size/type. Client-supplied `bodyRef` is rejected.
-Attachment references remain staging metadata, with no provider upload or
-attachment download endpoint introduced here.
+and total attachment size/type. The application assigns `bodyRef` and resolves
+attachment references from the writer's draft.
 
 Mailboxes, messages and the outbox are in PostgreSQL (`state.ts`, ADR 0009 Addendum B),
-so they survive a restart and are the same for every process. Without a connected mailbox, a compose
+so they survive a restart and are the same for every process. Without a usable sender, a compose
 request that names no mailbox answers 409 `mail_not_connected`. Tests without a database call
 `keepMailInMemory()`; `createMailSeed` builds `mailbox-demo`.
 
@@ -73,8 +72,8 @@ Missing folder scope retains the existing `INVALID_FOLDER` response. A missing
 or unreadable target record returns 404, including when no mailbox is connected.
 
 Both scopes return `{ connected, data }`, and with more than one page `next` (the
-`after` of the following request) and, on the first page, `total`. A page has up to 50
-conversations or about 4 MB of text. `scheduled` lists what waits, was refused or has an
+`after` of the following request) and, on the first page, `total`. A page has metadata for
+up to 50 conversations. `scheduled` lists what waits, was refused or has an
 unknown outcome, soonest first, with `state` = `scheduled|sending|failed|stopped|opted_out|unknown`. Record reads select only messages
 linked to that tenant/module/record and readable through the core mail service;
 private messages remain owner-only, including for admins. An unlinked message
@@ -92,20 +91,20 @@ accounts under ADR 0009.
 
 ## Mailbox selector
 
-`GET /crm/v2.2/mail/mailboxes` returns the authenticated actor's own connected
-mailboxes for compose selection:
+`GET /crm/v2.2/mail/mailboxes` returns the authenticated actor's personal and approved
+organization senders for compose selection:
 
 - Authentication and same-origin required; `X-CRM-ORG` required; responses are
   not cached (`Cache-Control: no-store`). Query parameters are ignored and not echoed.
-- Returns `200 { data: [{ id, address, name? }] }`, sorted by `id` ascending.
-- Selection matches the compose ownership rule: `organizationId === ctx.orgId && ownerUserId === ctx.userId && status === "connected"`.
+- Returns `200 { data: [{ id, address, name? }], selection }`, with personal mailboxes first.
+- Personal selection matches the compose ownership rule: `organizationId === ctx.orgId && ownerUserId === ctx.userId && status === "connected"`.
 - Disconnected, error, other users' (strictly no admin bypass), and other tenants'
   mailboxes are never listed.
 - `address` is the mailbox address, with the member's login email as the fallback for existing
   rows. `name` still comes from the member's profile.
 - Exact key set: never returns `ownerUserId`, `organizationId`, `provider`,
   `credentialRef`, `lastSyncAt`, `lastError`, sync settings or any provider identifier.
-- The route is read-only: it never creates, provisions or changes a mailbox.
+- The route is read-only. Compose provisions a disconnected mailbox for a writer who uses an organization address and has no mailbox.
 
 ## Templates and drafts
 
@@ -158,9 +157,9 @@ authorization attempt carries the member's receive choice. For an existing grant
 earlier run without changing consent or bypassing provider backoff. The Emails page also
 requests a run. Those paths only touch the database.
 
-The list route returns metadata for at most 50 conversations. It includes the mailbox's last
-successful sync time and an access-ended indicator where applicable. Body content is read on
-demand from GET `/crm/v2.2/mail/messages/{id}/content`. Files are downloaded from GET
+The list route includes the mailbox's last successful sync time and an access-ended indicator
+where applicable. Body content is read on demand from GET
+`/crm/v2.2/mail/messages/{id}/content`. Files are downloaded from GET
 `/crm/v2.2/mail/messages/{id}/attachments/{attachmentId}`. Both routes use the same
 owner-or-shared-and-readable-record checks. The attachment response is private and uses
 Content-Disposition attachment. Inbound HTML uses a sandboxed frame and remote images are
@@ -173,3 +172,27 @@ latest message. A cursor carries the last group's timestamp and tie-breakers. Th
 of the selected threads and their attachments is then read in batches, with thread and
 record-link indexes for joined results. Grouping still reads the matching folder's index
 entries, including beyond 50,000 messages.
+
+### Organization sender settings and replies
+
+The Organization Email Addresses settings require `emailSettings` to verify,
+edit, or delete an address. Verification reads the acting administrator's Gmail
+send-as list. A primary address or an accepted alias binds the address to that
+mailbox and its current Google address. Usability follows the live connection and
+membership. Reconnecting the same Google address restores usability for new mail.
+
+The sender selector lists personal mailboxes first, followed by organization
+addresses allowed for the member's current profile. Its organization sender ids
+identify organization address settings. Delivery mailbox information stays on
+the server. The compose endpoint accepts legacy `from` input and uses the approved
+server-side sender identity. The writer can read their Sent mail after disconnect.
+Deleting an address or disconnecting its delivery mailbox fails waiting mail with
+a reason. When policy allows a choice, replies prefer the last available sender
+used in the conversation. Reply-To supplies the recipients when present.
+The same composer and reply identifier apply when a draft is reopened.
+
+The Organization Email Addresses settings also control the default sender and
+whether a member may choose another one. The application resolves the effective
+default per profile and rechecks it at submission when choice is disabled.
+A configured default cannot be deleted. The settings and their address bindings
+stay in the environment where they were configured.

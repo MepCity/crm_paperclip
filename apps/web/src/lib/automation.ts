@@ -21,7 +21,6 @@ import { jobQueue } from "@/server/automation/queue";
 import { activityAutomation } from "@/server/automation/records";
 import { taskNoticeSubject } from "@/server/automation/task-notice-messages";
 import { incentives } from "@/server/incentives";
-import { sendWorkflowMail } from "@/server/mail/workflow";
 import { assertUnlockedForRules, getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
 import { getCircuits } from "./circuits";
@@ -87,7 +86,10 @@ function automation() {
     const engine = new AutomationEngine({
       records: ruleRecords,
       taskNoticeSubject,
-      sendMail: sendWorkflowMail,
+      sendMail: async (ctx, input) => {
+        const { sendWorkflowMail } = await import("@/server/mail/workflow");
+        return sendWorkflowMail(ctx, input);
+      },
       jobQueue,
       functions: {
         find: (orgId, id) => getFunctions().forRules(orgId, id),

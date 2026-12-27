@@ -745,5 +745,8 @@ describe("portal sender (A6-13)", () => {
       address: "second@example.test",
       name: "Support",
     });
+    await getDb().execute(sql`UPDATE mail_mailboxes SET status = 'disconnected'
+      WHERE organization_id = ${ctx.orgId} AND owner_user_id = ${ctx.userId}`);
+    expect(await organizationSender(ctx.orgId)).toBeNull();
   });
 });

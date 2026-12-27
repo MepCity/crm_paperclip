@@ -5,6 +5,9 @@ import type { AccessSnapshot } from "../access/types";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
+import { InMemoryJobQueue } from "../jobs";
+import { createMailJobCatalog } from "../mail/outbox";
+import { createPostgresMailRepository } from "../mail/storage";
 import type { RecordService } from "../records";
 import type { ActorRef } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -709,6 +712,58 @@ describe("journeys backend integration", () => {
       expect(dueRow?.outcome).toBe("skipped");
       expect(dueRow?.outcomeReason).toBe("actor_lost_access");
     });
+  });
+
+  it("writes a journey email with the connected mailbox owner's display name", async () => {
+    const { ctx, admin } = await createTestOrganization();
+    const records = createFixtureRecordService(ctx);
+    const repository = createPostgresMailRepository();
+    await repository.createMailbox({
+      organizationId: ctx.orgId,
+      id: "journey-mailbox",
+      ownerUserId: ctx.userId,
+      provider: "google",
+      status: "connected",
+      address: "journey@example.test",
+      credentialRef: null,
+      lastError: null,
+      lastSyncAt: null,
+    });
+    const service = createJourneysService(
+      makeJourneyDeps(records, {
+        outboxOptions: {
+          repository,
+          queue: new InMemoryJobQueue(createMailJobCatalog()),
+          sender: { send: async () => ({ status: "unknown" }) },
+          canReadRecord: () => false,
+          recordAddressLookup: { findByAddress: async () => [] },
+        },
+      }),
+    );
+    const journey = await service.createJourney(ctx, { name: "Email journey", module: "Leads" });
+    await service.updateJourneyDraft(ctx, journey.id, {
+      states: [
+        {
+          id: "start",
+          name: "Start",
+          isStart: true,
+          actions: [{ id: "welcome", kind: "email", timing: "immediate", templateId: "template" }],
+          deadline: null,
+        },
+      ],
+      transitions: [],
+    });
+    await service.publishJourney(ctx, journey.id);
+    const lead = await records.create("Leads", {
+      Last_Name: "Example",
+      Company: "Example",
+      Email: "recipient@example.test",
+    });
+    await service.enterActiveJourneys(ctx, { module: "Leads", recordId: lead.id, record: lead });
+    const { waiting } = await repository.waiting(ctx.orgId, { ownerUserId: ctx.userId, limit: 10 });
+    expect(waiting.map(({ message }) => message.from)).toEqual([
+      [{ address: "journey@example.test", name: admin.user.name }],
+    ]);
   });
 
   describe("races with two transactions and idempotency (ADR 0019 §8)", () => {

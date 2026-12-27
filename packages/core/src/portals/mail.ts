@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { errorText, ValidationError } from "../errors";
 import { JobCatalog, type JobDefinition, type JobQueue } from "../jobs";
+import { mailSenderName } from "../mail/sender-name";
 import { systemOrgContext, withOrg } from "../tenancy";
 
 export interface PortalMailSender {
@@ -48,7 +49,7 @@ export function senderMissingError(): ValidationError {
       mail: [
         errorText(
           "portalSenderNotVerified",
-          "No verified sender address is configured for this organization. An address added in email settings can be verified only once a mail provider is connected.",
+          "No usable sender address is configured for this organization. Verify an address in Email Settings with a connected Google mailbox.",
         ),
       ],
     },
@@ -63,9 +64,9 @@ export function senderMissingError(): ValidationError {
 export async function organizationSender(orgId: string): Promise<PortalMailSender | null> {
   return withOrg(systemOrgContext(orgId), async (tx) => {
     const result = await tx.execute(
-      sql`select display_name, address_normalized from organization_email_addresses
-          where organization_id = ${orgId} and status = 'verified'
-          order by created_at asc limit 1`,
+      sql`SELECT a.display_name, a.address_normalized FROM organization_email_addresses a
+          WHERE a.organization_id = ${orgId} AND public.organization_mail_sender_usable(a.id)
+          ORDER BY a.created_at, a.id LIMIT 1`,
     );
     const row = result.rows[0] as
       | { display_name?: string; address_normalized?: string }
@@ -73,7 +74,7 @@ export async function organizationSender(orgId: string): Promise<PortalMailSende
     if (!row?.address_normalized) return null;
     return {
       address: String(row.address_normalized),
-      ...(row.display_name ? { name: String(row.display_name) } : {}),
+      name: mailSenderName(row.display_name) ?? "CRM",
     };
   });
 }

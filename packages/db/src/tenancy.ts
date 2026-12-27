@@ -151,19 +151,22 @@ export const inventoryTemplateTableContracts: readonly TableContract[] = [
 
 /** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
 export const mailboxTableContracts: readonly TableContract[] = [
-  "mail_mailboxes",
-  "mail_oauth_attempts",
-  "mail_credentials",
-  "mail_sync_states",
-  "mail_threads",
-  "mail_bodies",
-  "mail_body_images",
-  "mail_messages",
-  "mail_attachments",
-  "mail_links",
-  "mail_outbox",
-  "mail_receive_skips",
-].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+  { name: "mail_sender_settings", privileges: ["SELECT"] },
+  ...[
+    "mail_mailboxes",
+    "mail_oauth_attempts",
+    "mail_credentials",
+    "mail_sync_states",
+    "mail_threads",
+    "mail_bodies",
+    "mail_body_images",
+    "mail_messages",
+    "mail_attachments",
+    "mail_links",
+    "mail_outbox",
+    "mail_receive_skips",
+  ].map((name): TableContract => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] })),
+];
 
 /** Unsubscribe links, addresses that want no mail, and mail to many records (ADR 0051). */
 export const massMailTableContracts: readonly TableContract[] = [

@@ -81,6 +81,14 @@ function project(family: DefinitionFamily, r: Record<string, unknown>): Definiti
 /** Deleted reports stay in the table so that they can be restored. */
 const present = (family: DefinitionFamily) =>
   family === "report_definitions" ? "and deleted_at is null" : "";
+const readTable = (family: DefinitionFamily) =>
+  family === "organization_email_addresses"
+    ? `(select a.id, a.organization_id, a.display_name, a.address_normalized, a.profile_ids,
+        a.created_by, a.created_at, a.idempotency_key,
+        case when public.organization_mail_sender_usable(a.id) then 'verified' else 'unverified' end as status
+       from organization_email_addresses a) as addresses`
+    : table(family);
+
 /** Each mutation locks a single family row. No cross-family locks or external I/O. */
 export function createPostgresDefinitionRepository(db: TenantDatabase): DefinitionRepository {
   const run = async <T>(ctx: OrgContext, work: (tx: OrgTransaction) => Promise<T>): Promise<T> => {
@@ -98,7 +106,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
       run(ctx, async (tx) =>
         (
           await tx.query(
-            `select * from ${table(family)} where organization_id=$1 ${present(family)} order by id`,
+            `select * from ${readTable(family)} where organization_id=$1 ${present(family)} order by id`,
             [ctx.orgId],
           )
         ).rows.map((r) => project(family, r)),
@@ -107,7 +115,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
       run(ctx, async (tx) => {
         const r = (
           await tx.query(
-            `select * from ${table(family)} where organization_id=$1 and id=$2 ${present(family)}`,
+            `select * from ${readTable(family)} where organization_id=$1 and id=$2 ${present(family)}`,
             [ctx.orgId, id],
           )
         ).rows[0];
@@ -117,7 +125,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
       run(ctx, async (tx) => {
         const row = (
           await tx.query(
-            `select * from ${table(family)} where organization_id=$1 and idempotency_key=$2`,
+            `select * from ${readTable(family)} where organization_id=$1 and idempotency_key=$2`,
             [ctx.orgId, key],
           )
         ).rows[0];
@@ -132,7 +140,7 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
           const existing = async () =>
             (
               await tx.query(
-                `select * from ${name} where organization_id=$1 and idempotency_key=$2`,
+                `select * from ${readTable(family)} where organization_id=$1 and idempotency_key=$2`,
                 [ctx.orgId, key],
               )
             ).rows[0];

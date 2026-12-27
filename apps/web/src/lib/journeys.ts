@@ -7,9 +7,10 @@ import {
 import { jobQueue } from "@/server/automation/queue";
 import { automationRecords } from "@/server/automation/records";
 
-/** Shared by requests and by the worker. No `outboxOptions`: no mail account can send. */
+/** Shared by requests and by the worker. Mail is loaded only by an email action. */
 export const journeyDeps: JourneysWorkerDeps = {
   jobQueue,
+  outboxOptionsFor: async () => (await import("@/server/mail/automation-outbox")).automationOutbox,
   recordServiceFor: (ctx, journey, cause) =>
     automationRecords(
       ctx,

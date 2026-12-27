@@ -398,6 +398,14 @@ Inbound synchronization and calendar remain outside this stage.
 
 ## Implementation, stage 2
 
+Migration 0377 adds organization senders and the default sender policy. Each verified
+organization address is bound to an administrator's connected Google address and grant.
+The writer's profile and the current policy are checked again at submission. The writer
+owns the Sent copy and all its content. Receiving recognizes that copy by provider id or
+Message-ID from the recorded delivery mailbox and waits if submission is still in progress.
+A reply keeps its headers and the writer's conversation. Gmail thread ids are sent only
+through the mailbox that holds the conversation.
+
 Migration 0378 adds receive consent, durable Gmail progress and a queue claim lane for receiving.
 Connecting from the personal tab requests consent as part of the OAuth attempt. An existing grant
 keeps receiving disabled until its owner enables it. A pending-job index allows one active job per
@@ -406,12 +414,25 @@ mailbox. Progress commits with each message under the current grant and job leas
 The first pass reads the newest Inbox and Sent messages in a 30-day window, then replays history
 from the cursor captured before that pass. An expired cursor repeats the window and checks the
 labels of stored messages. Gmail labels govern folder membership. Messages continue to follow
-Q8 in the CRM, including mail removed from the provider folders.
+Q8 in the CRM, including mail removed from the provider folders. Verified organization addresses
+are excluded from automatic record links. Erased messages stay away during history replay.
 
 Lists read metadata. Opening a message retrieves its body, and opening a file retains a checked
 copy in private storage. The reader keeps remote images blocked until asked for that message.
 Mail imported from before consent and automated replies do not stop cadences. Calendar remains
 outside this stage.
+
+### Default sender policy
+
+Administrators can choose the default sender and decide whether users may select
+another sender. The personal mailbox and enabled choice are the initial settings.
+An organization default applies only to allowed profiles. An unavailable default
+requires an explicit alternative when choice is enabled. Queued mail keeps its
+selected address and must still comply with the current profile and choice settings.
+Customer automation uses the effective default. Cadence and journey actions use
+their configured active template and skip delivery if it is unavailable. Staff notices keep their own
+mailbox. Sender settings stay in their environment, alongside the address
+definitions and delivery grants.
 
 ## Alternatives not chosen now
 

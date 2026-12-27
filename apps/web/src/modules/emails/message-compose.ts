@@ -8,7 +8,12 @@ import { readFile } from "./email-images";
 export type MessageDraftSeed = {
   draftId?: string;
   recipient?: { address: string } | null;
-  initialMessage?: { subject: string; bodyHtml: string; replyToMessageId?: string };
+  initialMessage?: {
+    subject: string;
+    bodyHtml: string;
+    replyToMessageId?: string;
+    replySenderId?: string;
+  };
   initialFiles?: File[];
 };
 
@@ -21,6 +26,7 @@ export async function seedMessageCompose(
   body: string,
   subject: string,
   attribution: string,
+  replySenderId?: string,
 ): Promise<MessageDraftSeed> {
   const bodyHtml = `<p></p><blockquote>${escapeHtml(attribution)}<br>${escapeHtml(
     body.slice(0, 250_000),
@@ -36,6 +42,7 @@ export async function seedMessageCompose(
         subject: replySubject(subject).slice(0, 998),
         bodyHtml,
         replyToMessageId: message.id,
+        replySenderId,
       },
     };
   }
