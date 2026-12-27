@@ -405,15 +405,107 @@ interface Tracking {
   prior: WeakRef<object>;
   touched: Set<unknown>;
 }
-/** An ordinary copy of a map for one write, which `changedKeys` can compare with the original. */
+const LAYERED = Symbol.for("mepcity.records.layered-map");
+/** From this size on a copy shares the rows, as in the history of an organization. */
+const LARGE = 50_000;
+/** So many differences are carried from copy to copy before all rows are written out again. */
+const MAX_LAYER = 1_000;
+
+/**
+ * A copy of a large map that costs what differs and not what the map holds. The rows of `base`
+ * are shared and never change; the order is that of an ordinary copy with the same changes.
+ * `structuredClone` does not see the rows: copy the values, not the map.
+ */
+class LayeredMap<K, V> extends Map<K, V> {
+  readonly [LAYERED] = true;
+  readonly base: ReadonlyMap<K, V>;
+  /** Rows of `base` that have another value here. */
+  readonly changed: Map<K, V>;
+  /** Rows of `base` that are not there, or that returned at the end. */
+  readonly gone: Set<K>;
+  readonly added: Map<K, V>;
+
+  constructor(map: ReadonlyMap<K, V>) {
+    super();
+    // Also of another copy of this module.
+    const layers = LAYERED in map ? (map as LayeredMap<K, V>) : undefined;
+    const small =
+      layers && layers.changed.size + layers.gone.size + layers.added.size <= MAX_LAYER
+        ? layers
+        : undefined;
+    this.base = small ? small.base : layers ? new Map(layers) : map;
+    this.changed = new Map(small?.changed);
+    this.gone = new Set(small?.gone);
+    this.added = new Map(small?.added);
+  }
+
+  override get size(): number {
+    // The constructor of `Map` may ask before there are layers.
+    return this.base ? this.base.size - this.gone.size + this.added.size : 0;
+  }
+  private inBase(key: K): boolean {
+    return this.base.has(key) && !this.gone.has(key);
+  }
+  override has(key: K): boolean {
+    return this.added.has(key) || this.inBase(key);
+  }
+  override get(key: K): V | undefined {
+    if (this.added.has(key)) return this.added.get(key);
+    if (this.changed.has(key)) return this.changed.get(key);
+    return this.gone.has(key) ? undefined : this.base.get(key);
+  }
+  override set(key: K, value: V): this {
+    (this.inBase(key) ? this.changed : this.added).set(key, value);
+    return this;
+  }
+  override delete(key: K): boolean {
+    if (this.added.delete(key)) return true;
+    if (!this.inBase(key)) return false;
+    this.changed.delete(key);
+    this.gone.add(key);
+    return true;
+  }
+  override clear(): void {
+    for (const key of [...this.keys()]) this.delete(key);
+  }
+  override *entries(): MapIterator<[K, V]> {
+    if (!this.changed.size && !this.gone.size) yield* this.base;
+    else
+      for (const entry of this.base) {
+        const [key] = entry;
+        if (this.changed.has(key)) yield [key, this.changed.get(key) as V];
+        else if (!this.gone.has(key)) yield entry;
+      }
+    yield* this.added;
+  }
+  override *keys(): MapIterator<K> {
+    if (!this.gone.size) yield* this.base.keys();
+    else for (const key of this.base.keys()) if (!this.gone.has(key)) yield key;
+    yield* this.added.keys();
+  }
+  override *values(): MapIterator<V> {
+    if (!this.changed.size && !this.gone.size) {
+      yield* this.base.values();
+      yield* this.added.values();
+    } else for (const [, value] of this.entries()) yield value;
+  }
+  override [Symbol.iterator](): MapIterator<[K, V]> {
+    return this.entries();
+  }
+  override forEach(work: (value: V, key: K, map: Map<K, V>) => void, self?: unknown): void {
+    for (const [key, value] of this.entries()) work.call(self, value, key, this);
+  }
+}
+
+/** A copy of a map for one write, which `changedKeys` can compare with the original. */
 export function trackedCopy<K, V>(map: ReadonlyMap<K, V>): Map<K, V> {
-  const copy = new Map(map);
+  const copy = map.size >= LARGE ? new LayeredMap(map) : new Map(map);
   const touched = new Set<K>();
   const indexes: PlainIndexes = {
     names: new Map(),
     prior: { indexes: indexesToInherit(map), touched },
   };
-  const { prototype } = Map;
+  const { prototype } = copy instanceof LayeredMap ? LayeredMap : Map;
   // On the copy itself: a subclass would fill its rows one by one through its own `set`.
   const own = (name: string, value: unknown) => Object.defineProperty(copy, name, { value });
   own("set", (key: K, value: V) => {

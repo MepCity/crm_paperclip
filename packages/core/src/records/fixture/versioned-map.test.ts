@@ -337,3 +337,69 @@ describe("a copy for one ordinary write", () => {
     expect(structuredClone(trackedCopy(first))).toEqual(first);
   });
 });
+
+describe("a copy of a large map", () => {
+  const large = () =>
+    new Map(Array.from({ length: 50_000 }, (_, i) => [`k${i}`, { group: `g${i % 7}`, i }]));
+
+  it("answers and orders like an ordinary copy, from copy to copy", () => {
+    let map: Map<string, { group: string; i: number }> = large();
+    let plain = new Map(map);
+    const versions: [typeof map, typeof map][] = [];
+    let seed = 7;
+    const next = (below: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % below;
+    };
+    for (let round = 0; round < 60; round++) {
+      versions.push([map, plain]);
+      map = trackedCopy(map);
+      plain = new Map(plain);
+      for (let step = 0; step < 40; step++) {
+        // A small range, so that keys are changed, deleted and put back again and again.
+        const key = `k${49_900 + next(400)}`;
+        if (next(3)) {
+          const row = { group: `g${next(9)}`, i: next(1_000) };
+          expect(map.set(key, row)).toBe(map);
+          plain.set(key, row);
+        } else expect(map.delete(key)).toBe(plain.delete(key));
+        expect([map.get(key), map.has(key), map.size]).toEqual([
+          plain.get(key),
+          plain.has(key),
+          plain.size,
+        ]);
+      }
+    }
+    versions.push([map, plain]);
+    for (const [one, other] of versions.filter((_, i) => i % 12 === 0)) {
+      expect(one.size).toBe(other.size);
+      expect([...one].flat()).toEqual([...other].flat());
+      expect([...one.keys()]).toEqual([...other.keys()]);
+      expect([...one.values()]).toEqual([...other.values()]);
+      const groupOf = ({ group }: { group: string }) => [group];
+      const found = (rows: typeof map) =>
+        indexedRows(rows, "group", groupOf, "g8")
+          .map(({ i }) => i)
+          .sort();
+      expect(found(one)).toEqual(found(other));
+    }
+    const [last, lastPlain] = versions.at(-1) ?? [];
+    last?.clear();
+    expect([last?.size, [...(last ?? [])], lastPlain?.size !== 0]).toEqual([0, [], true]);
+  });
+
+  it("knows what changed and costs little", () => {
+    const first = large();
+    let map: Map<string, { group: string; i: number }> = first;
+    const start = performance.now();
+    for (let i = 0; i < 3_000; i++) {
+      const copy = trackedCopy(map);
+      copy.set(`new${i}`, { group: "new", i });
+      expect(changedKeys(map, copy)).toEqual([`new${i}`]);
+      map = copy;
+    }
+    // Ordinary copies take over ten times as long.
+    expect(performance.now() - start).toBeLessThan(3_000);
+    expect([map.size, first.size]).toEqual([53_000, 50_000]);
+  });
+});
