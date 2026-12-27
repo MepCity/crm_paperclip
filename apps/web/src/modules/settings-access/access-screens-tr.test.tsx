@@ -1,6 +1,7 @@
 import type { ProfileSummary, RoleNode } from "@crm/core/access";
 import { standardPermissions } from "@crm/core/access/catalogue";
 import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
@@ -66,6 +67,22 @@ test("roles page renders in Turkish", async () => {
   expect(await screen.findByRole("heading", { name: "Roller" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Tümünü Aç" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Yeni Rol" })).toBeTruthy();
+});
+
+test("roles can collapse and reopen from the organization row or the toolbar", async () => {
+  const user = userEvent.setup();
+  tr(<RolesScreen orgSlug="acme" orgName="Acme" />);
+  const role = await screen.findByRole("link", { name: "CEO" });
+  const org = screen.getByRole("button", { name: /Acme/ });
+  expect(role.closest('[data-testid="role-tree"]')).toBeTruthy();
+  await user.click(org);
+  expect(org.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("link", { name: "CEO" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Tümünü Aç" }));
+  expect(org.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("link", { name: "CEO" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Tümünü Kapat" }));
+  expect(org.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("groups page renders its empty state in Turkish", async () => {

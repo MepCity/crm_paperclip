@@ -57,6 +57,16 @@ describe("EmailTemplatesScreen", () => {
       expect(screen.getByRole("columnheader", { name })).toBeTruthy();
   });
 
+  it("uses arrow keys to focus a template type before activating it", async () => {
+    const { user } = open(createFixtureTemplatesPort());
+    const email = screen.getByRole("tab", { name: "Email" });
+    email.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Inventory" }));
+    expect(email.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel", { name: "Email" })).toBeTruthy();
+  });
+
   it("filters by standard folder, own folder, module and name", async () => {
     const { user } = open();
     await screen.findByText("Lead Welcome");

@@ -516,6 +516,8 @@
     "latest": "EN SON ETKİNLİK",
     "filter": "Süz",
     "today": "Bugün",
+    "yesterday": "Dün",
+    "downloadSentence": "{target} ({entity}) dışa aktarma için indirme başlattı",
     "sentence": "{entity} {action}: ",
     "exportInfo": "Aktarma hakkında bilgi"
   },

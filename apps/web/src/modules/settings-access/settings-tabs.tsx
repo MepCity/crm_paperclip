@@ -55,11 +55,7 @@ export function SettingsTabs({
   const pathname = usePathname() ?? "";
   const { labelKey, tabs } = TABS[set];
   return (
-    <nav
-      aria-label={t(labelKey)}
-      className="flex gap-2 border-b border-border px-2"
-      data-settings-tabs
-    >
+    <nav aria-label={t(labelKey)} className="flex gap-2 border-b border-border" data-settings-tabs>
       {tabs
         .filter((tab) => canManage || !tab.adminOnly)
         .map((tab) => {

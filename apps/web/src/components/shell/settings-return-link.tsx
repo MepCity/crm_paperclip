@@ -11,7 +11,13 @@ import {
 } from "@/lib/settings-return";
 
 /** Leads back to the record or list whose menu opened the settings; gone once they are left. */
-export function SettingsReturnLink({ orgSlug }: { orgSlug: string }) {
+export function SettingsReturnLink({
+  orgSlug,
+  showIcon = true,
+}: {
+  orgSlug: string;
+  showIcon?: boolean;
+}) {
   const t = useUiTranslations();
   const [page, setPage] = useState<SettingsReturn | null>(null);
   useEffect(() => {
@@ -26,9 +32,9 @@ export function SettingsReturnLink({ orgSlug }: { orgSlug: string }) {
   }, [orgSlug]);
   if (!page) return null;
   return (
-    <p className="mb-3">
+    <p className={showIcon ? "mb-3" : "min-w-0 truncate text-sm"}>
       <Link href={page.href} className="inline-flex items-center gap-1.5">
-        <ArrowLeft aria-hidden className="size-4" />
+        {showIcon && <ArrowLeft aria-hidden className="size-4" />}
         {t("recordTools.page.backTo", { name: page.name })}
       </Link>
     </p>

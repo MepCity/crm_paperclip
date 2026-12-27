@@ -49,6 +49,7 @@
   "setupHome": "Ana Sayfa Kurulumu",
   "settingsSearch": "Ara",
   "frequentlyUsed": "Sık Kullanılan",
+  "settingsShortcut": "{name}, sık kullanılan",
   "settingsNoMatch": "Aramanızla eşleşen ayar yok.",
   "users": "Kullanıcılar",
   "calendar-booking": "Takvim Rezervasyonu",

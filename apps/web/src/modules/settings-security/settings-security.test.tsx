@@ -116,6 +116,45 @@ describe("AuditLogScreen", () => {
     );
   });
 
+  it("labels yesterday and keeps the actor first in the download sentence", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-28T12:00:00.000Z"));
+      render(
+        <LanguageProvider language="tr">
+          <AuditLogScreen
+            orgSlug="acme"
+            first={{
+              entries: [
+                entry({
+                  action: "downloaded",
+                  area: "data_backup",
+                  occurredAt: "2026-12-27T09:00:00.000Z",
+                  targetName: "CSV",
+                  open: false,
+                  module: null,
+                }),
+              ],
+              next: null,
+            }}
+            users={users}
+            modules={["Leads"]}
+            areas={AUDIT_AREAS}
+            load={vi.fn()}
+          />
+        </LanguageProvider>,
+      );
+      expect(screen.getByRole("heading", { name: "Dün - Pazar, Ara 27, 2026" })).toBeTruthy();
+      const row = screen.getByRole("listitem");
+      expect(row.querySelector("strong")?.textContent).toBe("CSV");
+      expect(row.textContent).toContain(
+        "Example User CSV (Veri Yedeklemesi) dışa aktarma için indirme başlattı",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads every page again for the file, with the names as they are stored", async () => {
     const load = show(
       vi.fn(async (_filters, cursor) => ({

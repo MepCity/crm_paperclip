@@ -115,7 +115,7 @@ export function HistoryFrame({
   return (
     <div className="rounded-lg border border-border bg-surface p-6 shadow-xs">
       <h2 className="mb-2 text-xl font-semibold text-text">{title}</h2>
-      <div className="mb-6 max-w-4xl text-sm text-text-muted">{help}</div>
+      <div className="mb-6 text-(length:--text-settings-body) text-text-muted">{help}</div>
       <div className="mb-4 flex flex-wrap items-end gap-4">{filters}</div>
       {state === "error" && (
         <div role="alert" className="mb-4 flex items-center gap-3 text-sm text-danger">

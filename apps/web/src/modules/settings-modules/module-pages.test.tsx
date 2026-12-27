@@ -66,6 +66,9 @@ describe("ModuleFieldsPage and ModuleLayoutsPage", () => {
       const { unmount } = render(pageEl);
       expect(screen.getByRole("heading", { name: mod })).toBeDefined();
       expect(screen.getByRole("tab", { name: "Fields" })).toBeDefined();
+      expect(screen.getByRole("complementary").closest(".settings-module-frame")).toBe(
+        screen.getByRole("heading", { name: mod }).closest(".settings-module-frame"),
+      );
       expect(screen.getByRole("cell", { name: expectedFieldByModule[mod] })).toBeDefined();
       unmount();
     }

@@ -162,7 +162,7 @@ export function UsersScreen({
 
   return (
     <section
-      className="flex min-h-[calc(100vh-10rem)] flex-col rounded-lg border border-border bg-surface"
+      className="flex flex-col rounded-lg border border-border bg-surface"
       data-settings-access
     >
       <SettingsTabs set="users" orgSlug={orgSlug} canManage={canManage} />
@@ -172,7 +172,7 @@ export function UsersScreen({
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="flex w-full shrink-0 flex-col gap-3 border-border p-6 md:w-[22rem] md:border-r lg:w-[26rem]">
+        <div className="flex w-full shrink-0 flex-col gap-3 border-border py-6 md:w-[22rem] md:border-r md:pr-6 lg:w-[26rem]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Select
               label={t("access.users.statusFilter")}

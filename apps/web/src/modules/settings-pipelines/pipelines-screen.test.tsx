@@ -64,6 +64,20 @@ function show(
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
+it("shows three illustrated empty-state explanations before the create action", async () => {
+  const { user } = show();
+  const cards = screen.getAllByRole("listitem");
+  expect(cards).toHaveLength(3);
+  for (const card of cards) {
+    expect(within(card).getByRole("heading")).toBeTruthy();
+    expect(card.querySelector('svg[aria-hidden="true"] path')).toBeTruthy();
+  }
+  const create = button(/create/i);
+  expect(cards[2]?.compareDocumentPosition(create)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  await user.click(create);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
 it("changes, adds and orders stages in one save", async () => {
   const { actions, user } = show([], {}, true);
   const save = button("Save") as HTMLButtonElement;

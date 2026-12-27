@@ -3,7 +3,14 @@
 import { foldCase } from "@crm/core/text";
 import { History } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type ComponentType, type SVGProps, useEffect, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type SVGProps,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { type MessageKey, translator } from "@/i18n/catalogs";
@@ -14,9 +21,16 @@ import { openCategories, type SetupLinkItem, setupCategories } from "@/modules/s
 import { useClosedReason } from "@/modules/setup/use-closed-reason";
 import { isNavLinkActive, settingsNav } from "./nav";
 
-const itemClasses = "inline-flex rounded-md px-3 py-2 text-md";
+const itemClasses = "settings-nav-row data-hovered:bg-surface-hover";
 const FREQUENT = "frequentlyUsed";
 const FREQUENT_LIMIT = 5;
+const DEFAULT_FREQUENT = [
+  "modules",
+  "users",
+  "profiles",
+  "email-configuration/email-settings",
+  "workflow-rules",
+];
 
 /** One page of the settings: an entry of the list or a tab of it. */
 interface Page {
@@ -83,36 +97,36 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
   const closedReason = useClosedReason();
   const categories = openCategories(setupCategories, usePermissions());
   const pathname = usePathname();
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   const activeLinkRef = useRef<HTMLAnchorElement>(null);
-
-  // Keep the active link visible by scrolling only the side menu itself;
-  // scrollIntoView would also scroll the page content (MEP-1499 review).
-  useEffect(() => {
-    const nav = navRef.current;
-    const link = activeLinkRef.current;
-    if (!pathname || !nav || !link || nav.scrollHeight <= nav.clientHeight) return;
-    nav.scrollTop = link.offsetTop - nav.clientHeight / 2 + link.offsetHeight / 2;
-  }, [pathname]);
 
   const [search, setSearch] = useState("");
   const [visitsRaw, setVisits] = usePreference("settings.navigation.visits", "{}");
   const [collapsedRaw, setCollapsed] = usePreference("settings.navigation.collapsed", "[]");
+  const [interaction, setInteraction] = useState({
+    path: pathname,
+    group: "",
+    collapsedActive: false,
+  });
+  if (interaction.path !== pathname) {
+    setInteraction({ path: pathname, group: "", collapsedActive: false });
+  }
+  const firstVisitPath = useRef<string | null>(null);
   const visits = stored<Record<string, number>>(visitsRaw, {});
   const collapsed = stored<string[]>(collapsedRaw, []);
   const activeId = settingsNav.find((link) => isNavLinkActive(link, orgSlug, pathname))?.id;
 
-  // Count each page opened from this device; the most opened ones head the menu. A hydrating
-  // render still carries the empty default, so the stored counts are read a tick later.
-  const latestVisits = useRef(visitsRaw);
-  latestVisits.current = visitsRaw;
   useEffect(() => {
     if (!pathname) return;
+    if (firstVisitPath.current !== pathname) firstVisitPath.current = null;
     const timer = setTimeout(() => {
       const path = pageAt(orgSlug, pathname, window.location.search)?.path;
       if (!path) return;
-      const counts = stored<Record<string, number>>(latestVisits.current, {});
-      setVisits(JSON.stringify({ ...counts, [path]: (counts[path] ?? 0) + 1 }));
+      setVisits((raw) => {
+        const counts = stored<Record<string, number>>(raw, {});
+        if (Object.keys(counts).length === 0) firstVisitPath.current = pathname;
+        return JSON.stringify({ ...counts, [path]: (counts[path] ?? 0) + 1 });
+      });
     });
     return () => clearTimeout(timer);
   }, [orgSlug, pathname, setVisits]);
@@ -124,11 +138,30 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
     [page.name, page.parent].some((key) =>
       [t(key), ...texts.map((text) => text(key))].some((name) => foldCase(name).includes(query)),
     );
-  const frequent = categories
+  const allowedPages = categories
     .flatMap(({ items }) => items.flatMap(pagesOf))
-    .filter((page) => (visits[page.path] ?? 0) > 0 && !closedReason(page.item))
+    .filter((page) => !closedReason(page.item));
+  const visited = allowedPages
+    .filter((page) => (visits[page.path] ?? 0) > 0)
     .sort((a, b) => (visits[b.path] ?? 0) - (visits[a.path] ?? 0))
     .slice(0, FREQUENT_LIMIT);
+  const frequent =
+    visited.length > 0 && firstVisitPath.current !== pathname
+      ? visited
+      : DEFAULT_FREQUENT.flatMap((path) => allowedPages.find((page) => page.path === path) ?? []);
+  const frequentPaths = frequent.map(({ path }) => path).join(",");
+
+  // Scroll only the links, keeping the home link, search and page content still.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Route, search and shortcuts can move the active link.
+  useLayoutEffect(() => {
+    const list = navRef.current;
+    const link = activeLinkRef.current;
+    if (!list || !link) return;
+    const row = link.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
+    if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
+  }, [pathname, query, frequentPaths]);
 
   const renderEntry = (item: SetupLinkItem) => {
     const reason = closedReason(item);
@@ -138,7 +171,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
         <span
           key={item.id}
           title={reason ?? undefined}
-          className={`${itemClasses} cursor-default text-text-muted`}
+          className={`${itemClasses} cursor-default opacity-70`}
         >
           {name}
           <span className="sr-only"> ({reason})</span>
@@ -152,24 +185,26 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
         ref={active ? activeLinkRef : undefined}
         href={item.href(orgSlug)}
         aria-current={active ? "page" : undefined}
-        className={
-          active
-            ? `${itemClasses} bg-primary-subtle font-semibold text-primary-hover`
-            : `${itemClasses} text-text-muted data-hovered:bg-surface-hover`
-        }
+        variant="body"
+        className={itemClasses}
       >
         {name}
       </Link>
     );
   };
-  const renderPage = (page: Page) => {
+  const renderPage = (page: Page, pill = false) => {
     if (closedReason(page.item)) return renderEntry(page.item);
+    const active = page.path === currentPath;
     return (
       <Link
         key={page.path}
+        ref={active && !pill ? activeLinkRef : undefined}
         href={page.href(orgSlug)}
-        aria-current={page.path === currentPath ? "page" : undefined}
-        className={`${itemClasses} flex-col items-start text-text-muted data-hovered:bg-surface-hover`}
+        aria-current={active ? "page" : undefined}
+        variant="body"
+        data-settings-pill={pill ? "" : undefined}
+        aria-label={pill ? t("shell.settingsShortcut", { name: t(page.name) }) : undefined}
+        className={`${itemClasses} ${query ? "settings-nav-result" : ""}`}
       >
         <span>{t(page.name)}</span>
         {query && page.name !== page.parent ? (
@@ -183,28 +218,45 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
     title: string,
     Icon: ComponentType<SVGProps<SVGSVGElement>>,
     rows: React.ReactNode[],
+    containsActive = false,
   ) => {
-    // A search shows its matches whatever is collapsed.
-    const open = Boolean(query) || !collapsed.includes(key);
+    const clicked = interaction.path === pathname && interaction.group === key;
+    const open =
+      Boolean(query) ||
+      !collapsed.includes(key) ||
+      (containsActive && !interaction.collapsedActive);
     return (
-      <div key={key} className="flex flex-col gap-1">
+      <div key={key} data-settings-nav-group={key}>
         <button
           type="button"
           aria-expanded={open}
-          onClick={() =>
-            setCollapsed(
-              JSON.stringify(
-                open ? [...collapsed, key] : collapsed.filter((other) => other !== key),
-              ),
-            )
-          }
-          className="mt-3 flex items-center gap-2 rounded-md px-3 pb-1 text-left text-sm font-semibold text-text-muted"
+          aria-disabled={query ? true : undefined}
+          onClick={() => {
+            if (query) return;
+            setInteraction({
+              path: pathname,
+              group: key,
+              collapsedActive: containsActive ? open : interaction.collapsedActive,
+            });
+            setCollapsed((raw) => {
+              const otherGroups = stored<string[]>(raw, []).filter((group) => group !== key);
+              return JSON.stringify(open ? [...otherGroups, key] : otherGroups);
+            });
+          }}
+          className="flex h-(--size-settings-nav-group) w-full items-center gap-2 px-4 text-left text-(length:--text-settings-body) font-medium hover:bg-surface-hover"
         >
-          <Icon className="size-5" aria-hidden="true" />
+          <Icon className="size-(--size-settings-nav-group-icon) shrink-0" aria-hidden="true" />
           <span className="flex-1">{title}</span>
-          <Icons.chevronDown aria-hidden className={`size-3 ${open ? "rotate-180" : ""}`} />
+          <Icons.chevronRight aria-hidden className={`size-3 ${open ? "rotate-90" : ""}`} />
         </button>
-        {open ? rows : null}
+        <div
+          aria-hidden={!open || undefined}
+          inert={!open}
+          data-animate={clicked && !query ? "" : undefined}
+          className="settings-nav-rows"
+        >
+          <div>{rows}</div>
+        </div>
       </div>
     );
   };
@@ -213,41 +265,58 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
       ? items
           .flatMap((item) => pagesOf(closedReason(item) ? { ...item, pages: undefined } : item))
           .filter(found)
-          .map(renderPage)
+          .map((page) => renderPage(page))
       : items.map(renderEntry);
     return rows.length > 0
-      ? [renderGroup(id, t(`setup.categories.${id}` as MessageKey), icon, rows)]
+      ? [
+          renderGroup(
+            id,
+            t(`setup.categories.${id}` as MessageKey),
+            icon,
+            rows,
+            items.some((item) => item.id === activeId),
+          ),
+        ]
       : [];
   });
 
   return (
-    <nav
-      ref={navRef}
-      aria-label={t("shell.settingsNavigation")}
-      className="relative flex shrink-0 flex-col gap-1 max-h-[calc(100vh-theme(spacing.utility-strip-height)-5rem)] overflow-y-auto pr-2"
-    >
+    <nav aria-label={t("shell.settingsNavigation")} className="settings-navigation">
       <Link
         href={`/crm/${orgSlug}/settings`}
-        className="mb-2 inline-flex items-center gap-2 rounded-md px-3 py-2 text-md font-semibold text-text-muted hover:bg-surface-hover hover:text-text"
+        className="flex h-(--size-settings-nav-head) shrink-0 items-center gap-2 px-4 text-(length:--text-settings-home-link)"
       >
         <Icons.arrowLeft className="size-4 shrink-0" aria-hidden />
         <span>{t("shell.setupHome")}</span>
       </Link>
-      <input
-        type="search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        aria-label={t("shell.settingsSearch")}
-        placeholder={t("shell.settingsSearch")}
-        className="w-52 rounded-md border border-border bg-surface px-3 py-1.5 text-md focus:border-primary focus:outline-hidden"
-      />
-      {!query && frequent.length > 0
-        ? renderGroup(FREQUENT, t("shell.frequentlyUsed"), History, frequent.map(renderPage))
-        : null}
-      {groups}
-      {query && groups.length === 0 ? (
-        <p className="px-3 py-2 text-sm text-text-muted">{t("shell.settingsNoMatch")}</p>
-      ) : null}
+      <div className="relative ml-2 mb-2 w-(--size-settings-nav-search-width) max-w-[calc(100%-0.5rem)] shrink-0">
+        <Icons.filterSearch
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 my-auto left-2 size-4 text-text-muted"
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          aria-label={t("shell.settingsSearch")}
+          placeholder={t("shell.settingsSearch")}
+          className="h-(--size-settings-nav-search-height) w-full rounded-md border border-control-border bg-surface pr-2 pl-7 text-(length:--text-settings-body) focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus-ring"
+        />
+      </div>
+      <div ref={navRef} className="settings-nav-list">
+        {!query && frequent.length > 0
+          ? renderGroup(
+              FREQUENT,
+              t("shell.frequentlyUsed"),
+              History,
+              frequent.map((page) => renderPage(page, true)),
+            )
+          : null}
+        {groups}
+        {query && groups.length === 0 ? (
+          <p className="px-3 py-2 text-sm text-text-muted">{t("shell.settingsNoMatch")}</p>
+        ) : null}
+      </div>
     </nav>
   );
 }

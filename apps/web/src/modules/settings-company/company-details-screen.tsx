@@ -99,6 +99,7 @@ export function CompanyDetailsScreen({
     <div className="rounded-lg border border-border bg-surface shadow-xs">
       <nav
         aria-label={copy("Company settings")}
+        data-settings-tabs
         className="flex flex-wrap gap-4 border-b border-border px-6"
       >
         {tabs.map((tab) =>

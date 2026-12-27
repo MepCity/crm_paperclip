@@ -88,6 +88,10 @@
 
   /* Leads list. Each value is measured in research/specs/list-views.md, Visual layout. */
   --color-panel-border: #dcdbee;
+  --color-settings-nav-border: #dce3ef;
+  --color-settings-nav-text: #313949;
+  --color-settings-nav-active: #f0f4fc;
+  --color-settings-nav-pill: #eef2f8;
   --color-row-separator: #edf0f4;
   --color-control-border: #c5c4d3;
   --color-button-border: #d5d8e9;
@@ -173,6 +177,35 @@
   --size-topbar-height: 50px;
   --size-utility-strip-height: 28px;
   --size-topbar-title-inset: 16px;
+
+  /* Settings */
+  --size-settings-nav-width: 240px;
+  --size-settings-nav-mobile-max: 40dvh;
+  --size-settings-nav-head: 48px;
+  --size-settings-nav-search-width: 224px;
+  --size-settings-nav-search-height: 32px;
+  --size-settings-nav-group: 32px;
+  --size-settings-nav-group-icon: 18px;
+  --size-settings-nav-link: 30px;
+  --size-settings-nav-link-width: 220px;
+  --size-settings-nav-link-inset: 10px;
+  --size-settings-nav-link-padding: 32px;
+  --size-settings-nav-pill-padding: 15px;
+  --size-settings-frame-gap: 16px;
+  --size-settings-frame-top: 18px;
+  --size-settings-page-inset: 30px;
+  --size-settings-tab-row: 42px;
+  --size-settings-tab-marker: 3px;
+  --size-settings-table-row: 40px;
+  --size-settings-table-divider: 2px;
+  --size-settings-pipeline-illustration: 64px;
+  --size-settings-role-connector: 20px;
+  --radius-settings-card: 8px;
+  --text-settings-title: 1.25rem;
+  --text-settings-body: 0.875rem;
+  --text-settings-home-link: 0.9375rem;
+  --text-settings-audit: 0.8125rem;
+  --duration-settings-nav: 0.2s;
 
   /* Rail rows */
   --size-rail-row-width: 300px;
