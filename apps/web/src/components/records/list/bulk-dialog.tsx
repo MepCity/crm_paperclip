@@ -1,8 +1,9 @@
 "use client";
 
 import { type ReactNode, useId, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 export interface BulkFailure {
@@ -65,13 +66,12 @@ export function BulkDialog({
   const t = useUiTranslations();
   const titleId = useId();
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       onOpenChange={(open) => {
         if (!open && !bulk.busy) onClose();
       }}
       isKeyboardDismissDisabled={bulk.busy}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="max-h-full w-(--size-dialog-width) max-w-full overflow-y-auto rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
         <AriaDialog aria-labelledby={titleId} className="outline-none">
@@ -118,6 +118,6 @@ export function BulkDialog({
           </form>
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

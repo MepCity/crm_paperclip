@@ -1,0 +1,279 @@
+.crm-dialog-overlay {
+  overflow: clip;
+}
+
+.crm-dialog-overlay[data-dialog-placement="top"] {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-inline: var(--space-4);
+}
+
+.crm-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.crm-dialog-content {
+  display: contents;
+}
+
+.crm-dialog-overlay[data-dialog-placement="top"] > .crm-dialog-content > div {
+  position: relative;
+  min-inline-size: 0;
+  overflow-y: auto;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  --dialog-slide-from: translateY(-100%);
+  --dialog-slide-duration: var(--duration-dialog-slide);
+}
+
+@layer components {
+  .crm-dialog-overlay[data-dialog-placement="top"] > .crm-dialog-content > div {
+    max-block-size: min(100dvh, var(--visual-viewport-height, 100dvh));
+  }
+}
+
+.crm-dialog-overlay[data-dialog-placement="right"] > .crm-dialog-content > div {
+  --dialog-slide-from: translateX(100%);
+  --dialog-slide-duration: var(--duration-side-panel-slide);
+}
+
+.crm-dialog-overlay[data-dialog-placement="fullscreen"] > .crm-dialog-content > div {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  border-radius: 0;
+}
+
+.crm-dialog-overlay[data-exiting] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(html:not([data-motion="minimum"]))
+    .crm-dialog-overlay:not([data-exiting]):where(
+      :not([data-static-entry], [data-dialog-placement="fullscreen"]):has(
+        .crm-dialog-content > [data-entering]
+      )
+    )
+    > .crm-dialog-backdrop {
+    animation: dialog-backdrop-fade var(--duration-dialog-backdrop) ease both;
+  }
+
+  :where(html:not([data-motion="minimum"]))
+    .crm-dialog-overlay[data-exiting]:where(:not([data-dialog-placement="fullscreen"]))
+    > .crm-dialog-backdrop {
+    animation: dialog-backdrop-out var(--duration-dialog-backdrop) ease both;
+  }
+
+  :where(html:not([data-motion="minimum"]))
+    .crm-dialog-overlay:where(:not([data-static-entry], [data-dialog-placement="fullscreen"]))
+    > .crm-dialog-content
+    > [data-entering] {
+    animation: dialog-slide var(--dialog-slide-duration) ease both;
+  }
+
+  :where(html:not([data-motion="minimum"]))
+    .crm-dialog-overlay:where(:not([data-dialog-placement="fullscreen"]))
+    > .crm-dialog-content
+    > [data-exiting] {
+    animation: dialog-slide-out var(--dialog-slide-duration) ease both;
+  }
+
+  /* Reveal the height without rescaling menu text or moving its hit targets. */
+  :where(html:not([data-motion="minimum"])) .crm-menu-popover[data-entering]:not([data-exiting]) {
+    mask-image: linear-gradient(black, black);
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+    animation: menu-open var(--duration-menu-open) ease both;
+  }
+
+  .crm-menu-popover[data-placement="top"] {
+    mask-position: bottom;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-tooltip[data-entering] {
+    animation: tooltip-in var(--duration-tooltip) var(--ease-tooltip) both;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-tooltip[data-exiting] {
+    animation: tooltip-out var(--duration-tooltip) var(--ease-tooltip) both;
+  }
+
+  :where(html:not([data-motion="minimum"]))
+    :is(
+      .record-control,
+      .crm-field-focus,
+      .entry-field-frame,
+      .filter-operator-control,
+      .filter-multi-trigger
+    ) {
+    transition:
+      border-color var(--duration-control-focus) ease-out,
+      box-shadow var(--duration-control-focus) ease-out;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-checkbox-tick {
+    transition:
+      opacity var(--duration-checkbox-tick) ease,
+      transform var(--duration-checkbox-tick) ease;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-switch-slider {
+    transition: transform var(--duration-switch-knob) ease;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-record-tab-list::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: var(--record-tab-pill-left);
+    width: var(--record-tab-pill-width);
+    height: var(--size-record-tab-slice-height);
+    transform: translateY(-50%);
+    border: 1px solid var(--color-record-tab-border);
+    border-radius: var(--radius-full);
+    background-color: var(--color-record-tab-selected);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-record-tab-list[data-pill-sliding]::before {
+    visibility: visible;
+    transition:
+      left var(--duration-record-tab-slide) ease,
+      width var(--duration-record-tab-slide) ease;
+  }
+
+  :where(html:not([data-motion="minimum"]))
+    .crm-record-tab-list[data-pill-sliding]
+    > [data-selected] {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  :where(html:not([data-motion="minimum"])) .crm-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--color-skeleton-shimmer), transparent);
+    animation: skeleton-shimmer var(--duration-skeleton-shimmer) linear infinite;
+  }
+}
+
+.crm-tooltip[data-exiting] {
+  pointer-events: none;
+}
+
+.crm-field-focus:has(:focus),
+.crm-field-focus:focus,
+:is(.filter-operator-control, .filter-multi-trigger):focus {
+  border-color: var(--color-focus-ring);
+  box-shadow: var(--shadow-form-focus-glow);
+}
+
+.crm-field-focus[data-invalid] {
+  border-color: var(--color-form-error);
+}
+
+.crm-checkbox-tick:not([data-checked]) {
+  opacity: 0;
+  transform: scale(0);
+}
+
+.crm-switch-slider {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--space-1) / 2) calc(var(--space-3) + var(--space-1) / 2);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+[data-switch-track][data-selected] > .crm-switch-slider {
+  transform: translateX(100%);
+}
+
+[dir="rtl"] [data-switch-track][data-selected] > .crm-switch-slider {
+  transform: translateX(-100%);
+}
+
+@keyframes dialog-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-slide {
+  from {
+    transform: var(--dialog-slide-from);
+  }
+  to {
+    transform: translate(0);
+  }
+}
+
+@keyframes dialog-slide-out {
+  from {
+    transform: translate(0);
+  }
+  to {
+    transform: var(--dialog-slide-from);
+  }
+}
+
+@keyframes menu-open {
+  from {
+    mask-size: 100% 0;
+  }
+  to {
+    mask-size: 100% 100%;
+  }
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--size-tooltip-slide));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tooltip-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--size-tooltip-slide));
+  }
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

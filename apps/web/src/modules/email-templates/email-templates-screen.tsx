@@ -107,6 +107,7 @@ function TemplateEdit({
   return (
     <TopAlignedModal
       isOpen
+      isFullscreen
       // The editor asks before unsaved text is lost, so Escape closes only while loading.
       onOpenChange={(open) => !open && !template && onClose()}
       aria-labelledby={titleId}

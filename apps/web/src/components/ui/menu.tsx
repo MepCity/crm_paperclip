@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import {
   type ComponentProps,
   Fragment,
@@ -224,7 +226,7 @@ function menuPopoverClass(
   tall = false,
 ) {
   return (
-    `${widthClass} ${appearance === "measured" ? "bg-menu-surface" : "bg-surface"} max-w-full ` +
+    `crm-menu-popover ${widthClass} ${appearance === "measured" ? "bg-menu-surface" : "bg-surface"} max-w-full ` +
     `${appearance === "record" ? "max-h-screen rounded-(--radius-record-menu)" : `${tall ? "max-h-[80vh]" : "max-h-80"} rounded-md`} ` +
     "overflow-auto border border-border shadow-lg outline-none"
   );

@@ -553,8 +553,9 @@ export function Workqueue({
       </div>
       <TopAlignedModal
         isOpen={welcome}
+        animateEntry={false}
         aria-labelledby={welcomeTitleId}
-        panelClassName="!top-1/2 !w-full max-w-3xl -translate-y-1/2 max-h-full overflow-auto !rounded-xl"
+        panelClassName="w-full! max-w-3xl max-h-full overflow-auto rounded-b-xl!"
       >
         <div className="flex h-80 items-center gap-8 overflow-hidden bg-linear-to-br from-primary-subtle to-bg p-8">
           <div

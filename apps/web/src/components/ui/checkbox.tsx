@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import {
   CheckboxField as AriaCheckboxField,
   type CheckboxFieldProps as AriaCheckboxFieldProps,
@@ -39,7 +41,7 @@ const styles = {
   },
   boxChecked: "bg-primary",
   boxUnchecked: "bg-surface",
-  check: "h-3 w-3 text-primary-text forced-colors:text-[CanvasText]",
+  check: "crm-checkbox-tick h-3 w-3 text-primary-text forced-colors:text-[CanvasText]",
   label: "text-sm text-text",
   labelFirstLine: "min-w-0 text-md font-normal leading-(--size-checkbox-label-line) text-text",
   description: "text-sm text-text-muted",
@@ -107,9 +109,9 @@ export function Checkbox({
               }`}
             >
               {isIndeterminate ? (
-                <Icons.minus className={styles.check} />
+                <Icons.minus className={styles.check} data-checked />
               ) : (
-                isSelected && <Icons.check className={styles.check} />
+                <Icons.check className={styles.check} data-checked={isSelected || undefined} />
               )}
             </span>
             <span

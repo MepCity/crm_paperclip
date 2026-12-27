@@ -50,6 +50,7 @@ export function InventoryTemplateCreate({
   return (
     <TopAlignedModal
       isOpen
+      isFullscreen={Boolean(initial) || step !== "module"}
       // The editor asks before unsaved work is lost, so Escape must not close it.
       onOpenChange={(open) => !open && !initial && onClose()}
       aria-labelledby={titleId}

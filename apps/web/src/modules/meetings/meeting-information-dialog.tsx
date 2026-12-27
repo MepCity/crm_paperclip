@@ -3,7 +3,7 @@
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { FieldInput } from "@/components/records/form/field-input";
 import {
   buildFormModel,
@@ -19,6 +19,7 @@ import {
 import { validateRanges, validateRecordForm } from "@/components/records/form/form-validation";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useModule, useUsers } from "@/lib/api/client/hooks";
@@ -225,12 +226,11 @@ export function MeetingInformationDialog({
   const dayOnly = values.All_day === true;
 
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 px-4 pt-0"
     >
       <Modal className="flex h-[547px] max-h-screen w-full max-w-[var(--size-meeting-window-width)] flex-col rounded-lg bg-surface shadow-lg outline-none">
         <AriaDialog
@@ -323,6 +323,6 @@ export function MeetingInformationDialog({
           </form>
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -110,15 +111,9 @@ export function WebformEmbedDialog({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <>
-      <ModalOverlay
-        isOpen={isOpen}
-        onOpenChange={onOpenChange}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-      >
+      <DialogOverlay isOpen={isOpen} onOpenChange={onOpenChange}>
         <Modal className="w-full max-w-2xl rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
           <AriaDialog className="outline-none flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
@@ -367,11 +362,11 @@ export function WebformEmbedDialog({
             </div>
           </AriaDialog>
         </Modal>
-      </ModalOverlay>
+      </DialogOverlay>
 
       {/* Confirm Regenerate Key Dialog */}
       <ConfirmDialog
-        isOpen={confirmRegenerateOpen}
+        isOpen={isOpen && confirmRegenerateOpen}
         onOpenChange={setConfirmRegenerateOpen}
         title={t("modules.webforms.builder.regenerateDialog.title")}
         message={t("modules.webforms.builder.regenerateDialog.message")}

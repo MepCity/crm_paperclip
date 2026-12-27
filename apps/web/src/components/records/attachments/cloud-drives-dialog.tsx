@@ -2,8 +2,9 @@
 
 import { ArrowRight, Box, Cloud, FileText, Folder, HardDrive, Share2, X } from "lucide-react";
 import { useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { renderSlots, slotValues } from "@/lib/records/message-slots";
@@ -124,12 +125,11 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
   const [selectedProvider, setSelectedProvider] = useState<CloudProvider>(DEFAULT_PROVIDER);
 
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen={open}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="flex w-full max-w-3xl flex-col overflow-hidden rounded-(--radius-create-menu) border border-border bg-surface shadow-2xl outline-none">
         <AriaDialog className="flex flex-col outline-none">
@@ -255,6 +255,6 @@ export function CloudDrivesDialog({ open, onClose }: CloudDrivesDialogProps) {
           </div>
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

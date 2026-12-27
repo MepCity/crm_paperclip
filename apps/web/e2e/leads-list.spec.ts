@@ -1693,13 +1693,16 @@ test.describe("Leads list page", () => {
     // The panel grows once the server has counted the related records, so measure it after that.
     const note = dialog.locator("p").last();
     await expect(note).toContainText("related records now");
+    await expect(panel).toHaveCSS("transform", "none");
     const panelBox = requireBox(await panel.boundingBox(), "confirm panel");
     const dialogWidth = px(await tokenLength(page, "--size-dialog-width"));
     expectEdge(panelBox.width, dialogWidth);
     const cornerRadius = px(await tokenLength(page, "--radius-create-menu"));
-    await expect(panel).toHaveCSS("border-radius", `${cornerRadius}px`);
+    await expect(panel).toHaveCSS("border-radius", `0px 0px ${cornerRadius}px ${cornerRadius}px`);
 
-    const backdrop = dialog.locator('xpath=ancestor::*[contains(@class,"inset-0")][1]');
+    const backdrop = dialog
+      .locator('xpath=ancestor::*[contains(@class,"inset-0")][1]')
+      .locator(".crm-dialog-backdrop");
     const backdropColor = await backdrop.evaluate(
       (element) => getComputedStyle(element).backgroundColor,
     );
@@ -1990,6 +1993,7 @@ test.describe("Leads list page", () => {
     await massUpdateButton.click();
     const massPanel = page.locator(".mass-update-modal-panel");
     await expect(massPanel).toBeVisible();
+    await expect(massPanel).toHaveCSS("transform", "none");
     const panelBox = requireBox(await massPanel.boundingBox(), "mass update panel");
     expectEdge(panelBox.y, 0);
     expectEdge(panelBox.width, px(await tokenLength(page, "--size-mass-update-dialog-width")));
@@ -2050,10 +2054,14 @@ test.describe("Leads list page", () => {
     await page.getByRole("menuitem", { name: "Change Owner" }).click();
     const ownerDialog = page.locator("[data-change-owner-dialog]");
     const ownerPanel = ownerDialog.locator("xpath=..");
+    await expect(ownerPanel).toHaveCSS("transform", "none");
     const ownerPanelBox = requireBox(await ownerPanel.boundingBox(), "change owner panel");
     expectEdge(ownerPanelBox.width, px(await tokenLength(page, "--size-dialog-width")));
     const cornerRadius = px(await tokenLength(page, "--radius-create-menu"));
-    await expect(ownerPanel).toHaveCSS("border-radius", `${cornerRadius}px`);
+    await expect(ownerPanel).toHaveCSS(
+      "border-radius",
+      `0px 0px ${cornerRadius}px ${cornerRadius}px`,
+    );
     const ownerTitle = ownerDialog.getByRole("heading", { name: "Change Owner" });
     const ownerTitleBox = requireBox(await ownerTitle.boundingBox(), "change owner title");
     const paddingTop = px(await tokenLength(page, "--size-confirm-dialog-padding-block-start"));

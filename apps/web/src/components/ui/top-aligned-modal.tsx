@@ -5,16 +5,17 @@ import {
   Dialog as AriaDialog,
   type DialogProps as AriaDialogProps,
   Modal,
-  ModalOverlay,
   type ModalOverlayProps,
 } from "react-aria-components";
-import "@/components/parts.css";
+import { DialogOverlay } from "./dialog-overlay";
 
 export interface TopAlignedModalProps {
   isOpen: boolean;
   onOpenChange?: ModalOverlayProps["onOpenChange"];
   isDismissable?: boolean;
   isKeyboardDismissDisabled?: boolean;
+  isFullscreen?: boolean;
+  animateEntry?: boolean;
   panelClassName?: string;
   panelStyle?: CSSProperties;
   "aria-labelledby"?: string;
@@ -26,18 +27,22 @@ export function TopAlignedModal({
   onOpenChange,
   isDismissable = false,
   isKeyboardDismissDisabled = false,
+  isFullscreen = false,
+  animateEntry,
   panelClassName,
   panelStyle,
   "aria-labelledby": ariaLabelledBy,
   children,
 }: TopAlignedModalProps) {
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen={isOpen}
       isDismissable={isDismissable}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       onOpenChange={onOpenChange}
-      className="top-aligned-modal-overlay fixed inset-0 z-50 outline-none"
+      placement={isFullscreen ? "fullscreen" : "top"}
+      animateEntry={animateEntry}
+      className="top-aligned-modal-overlay outline-none"
     >
       <Modal
         className={`top-aligned-modal-panel outline-none ${panelClassName ?? ""}`}
@@ -47,7 +52,7 @@ export function TopAlignedModal({
           {children}
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

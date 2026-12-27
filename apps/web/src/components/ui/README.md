@@ -122,6 +122,19 @@ what the "no colour constants" rule forbids.
 
 | Token | Value | Spec file and Visual layout row | Status |
 | --- | --- | --- | --- |
+| `--duration-dialog-slide` | `400ms` | Shared overlays and controls §1, dialog slide | from spec |
+| `--duration-side-panel-slide` | `300ms` | Shared overlays and controls §1, right-side panel slide | from spec |
+| `--duration-dialog-backdrop` | `150ms` | Shared overlays and controls §1, backdrop fade | from spec |
+| `--duration-menu-open` | `100ms` | Shared overlays and controls §2, menu opening | from spec |
+| `--duration-tooltip` | `400ms` | Shared overlays and controls §3, tooltip fade and slide | from spec |
+| `--ease-tooltip` | `cubic-bezier(0.19, 1, 0.22, 1)` | Shared overlays and controls §3, tooltip easing | from spec |
+| `--size-tooltip-slide` | `var(--space-1)` | Tooltip travel uses the existing 4 px spacing token | assumption |
+| `--duration-control-focus` | `300ms` | Shared overlays and controls §4, focus border and glow | from spec |
+| `--duration-checkbox-tick` | `100ms` | Shared overlays and controls §4, checkbox tick | from spec |
+| `--duration-switch-knob` | `200ms` | Shared overlays and controls §4, switch knob | from spec |
+| `--duration-record-tab-slide` | `300ms` | Shared overlays and controls §4, selected tab slide | from spec |
+| `--duration-skeleton-shimmer` | `1500ms` | Shared overlays and controls §5, skeleton shimmer | from spec |
+| `--color-skeleton-shimmer` | `light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.1))` | Translucent highlight over the existing placeholder background | assumption |
 | `--color-bg` | `#eef1f9` | app-shell.md › Main content › Bounds and page surface › "Leads `#EEF1F9`"; list-views.md › Leads content canvas › "pale blue-gray `#EEF1F9`"; Surface and line colors › "Main canvas `#EEF1F9`" | from spec |
 | `--color-surface` | `#ffffff` | app-shell.md › Colour summary › "`#FFFFFF` › Top bar, Home main surface, utility strip, menu, active text approx."; list-views.md › Surface and line colors › "cards `#FFFFFF`"; Records table › "white `#FFFFFF`"; Table footer › "white" | from spec |
 | `--color-text` | `#313949` | app-shell.md › Colour summary › "`#313949` › Page title/menu text approx.; search dimmer source colour"; list-views.md › Text roles › "toolbar labels about 14 px medium `#313949`"; "ordinary cells about 14 px regular `#313949`" | from spec |

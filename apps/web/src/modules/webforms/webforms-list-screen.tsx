@@ -4,10 +4,11 @@ import { formatDate } from "@crm/core/format";
 import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -954,11 +955,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
 
       {/* Auto-response Rule Modal */}
       {ruleDialogOpen && (
-        <ModalOverlay
-          isOpen
-          onOpenChange={(open) => !open && setRuleDialogOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-        >
+        <DialogOverlay isOpen onOpenChange={(open) => !open && setRuleDialogOpen(false)}>
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none">
             <AriaDialog
               aria-label={
@@ -1044,7 +1041,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Delete Rule Confirmation */}

@@ -4,7 +4,7 @@ import { foldCase } from "@crm/core/text";
 import { isWebformEmailField } from "@crm/core/webforms/types";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import {
   leaveOpenForms,
   useChanged,
@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DecimalInput, type DecimalValue } from "@/components/ui/decimal-field";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
@@ -970,11 +971,7 @@ export function WebformBuilderScreen({
 
       {/* Preview Dialog */}
       {previewOpen && (
-        <ModalOverlay
-          isOpen
-          onOpenChange={(open) => !open && setPreviewOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-        >
+        <DialogOverlay isOpen onOpenChange={(open) => !open && setPreviewOpen(false)}>
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none max-h-[90vh] overflow-y-auto">
             <AriaDialog
               aria-label={t("modules.webforms.builder.previewTitle", { name })}
@@ -1020,16 +1017,12 @@ export function WebformBuilderScreen({
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Form Settings Dialog */}
       {settingsOpen && settings && (
-        <ModalOverlay
-          isOpen
-          onOpenChange={(open) => !open && setSettingsOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-        >
+        <DialogOverlay isOpen onOpenChange={(open) => !open && setSettingsOpen(false)}>
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-lg w-full p-6 outline-none max-h-[90vh] overflow-y-auto">
             <AriaDialog
               aria-label={t("modules.webforms.builder.settingsTitle")}
@@ -1419,7 +1412,7 @@ export function WebformBuilderScreen({
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Webform Embed Dialog */}

@@ -1,8 +1,9 @@
 "use client";
 
 import { useId } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 export type SeriesScope = "this" | "later";
@@ -24,13 +25,12 @@ export function SeriesScopeDialog({
   const t = useUiTranslations();
   const descriptionId = useId();
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       onOpenChange={(open) => {
         if (!open && !busy) onCancel();
       }}
       isKeyboardDismissDisabled={busy}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
         <Dialog role="alertdialog" aria-describedby={descriptionId} className="outline-none">
@@ -63,6 +63,6 @@ export function SeriesScopeDialog({
           </div>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

@@ -20,6 +20,7 @@ async function openThreeUserDialog(page: import("@playwright/test").Page) {
   await demo.getByRole("button", { name: "Open (3 users, measure)" }).click();
   const modal = page.locator(".select-user-modal-panel");
   await expect(modal).toBeVisible();
+  await expect(modal).toHaveCSS("transform", "none");
   const dialog = page
     .getByRole("dialog")
     .filter({ has: page.getByRole("heading", { name: "Select User" }) });
@@ -224,6 +225,7 @@ test("Select User dialog shows five rows and keeps Done inside the shell", async
   await demo.getByRole("button", { name: "Open (5 users, owner u1)" }).click();
   const modal = page.locator(".select-user-modal-panel");
   await expect(modal).toBeVisible();
+  await expect(modal).toHaveCSS("transform", "none");
   const dialog = page
     .getByRole("dialog")
     .filter({ has: page.getByRole("heading", { name: "Select User" }) });
@@ -254,6 +256,7 @@ test("Select User dialog scrolls the table on a short viewport and keeps actions
     .getByRole("dialog")
     .filter({ has: page.getByRole("heading", { name: "Select User" }) });
   await expect(modal).toBeVisible();
+  await expect(modal).toHaveCSS("transform", "none");
 
   const wrapScroll = await dialog.locator(".select-user-table-wrap").evaluate((element) => ({
     scrollHeight: element.scrollHeight,

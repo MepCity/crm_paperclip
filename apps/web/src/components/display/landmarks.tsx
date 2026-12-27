@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { Landmark, LandmarkColor } from "@/lib/display/model";
 import { useDisplay } from "./display-provider";
@@ -144,12 +145,7 @@ export function LandmarkMenu({
     }, 50);
   };
   return (
-    <ModalOverlay
-      isDismissable
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
+    <DialogOverlay isDismissable isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal className="w-full max-w-sm rounded-lg border border-border bg-surface p-4 shadow-lg">
         <Dialog className="outline-none" data-landmark-menu>
           <Heading slot="title" className="mb-2 text-lg font-semibold text-text">
@@ -182,6 +178,6 @@ export function LandmarkMenu({
           </ul>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

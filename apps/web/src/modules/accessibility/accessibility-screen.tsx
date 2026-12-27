@@ -3,7 +3,7 @@
 import { foldCase } from "@crm/core/text";
 import { Keyboard, MousePointerClick } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import {
   DisplayChoice,
   DisplaySelect,
@@ -16,6 +16,7 @@ import { FLASHES } from "@/components/display/screen-aids";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
@@ -302,11 +303,11 @@ function LivePreview({
       >
         {title}
       </Button>
-      <ModalOverlay
+      <DialogOverlay
         isDismissable
         isOpen={isOpen}
         onOpenChange={setOpen}
-        className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/10 p-4"
+        backdropClassName="bg-overlay/10"
       >
         <Modal className="max-h-full w-full max-w-2xl overflow-auto rounded-lg border border-border bg-surface p-6 shadow-lg">
           <Dialog className="outline-none" data-testid="display-trial">
@@ -337,7 +338,7 @@ function LivePreview({
             </DisplayTrial>
           </Dialog>
         </Modal>
-      </ModalOverlay>
+      </DialogOverlay>
     </>
   );
 }

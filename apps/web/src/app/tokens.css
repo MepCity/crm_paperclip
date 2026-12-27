@@ -11,6 +11,20 @@
 }
 
 :root {
+  --duration-dialog-slide: 400ms;
+  --duration-side-panel-slide: 300ms;
+  --duration-dialog-backdrop: 150ms;
+  --duration-menu-open: 100ms;
+  --duration-tooltip: 400ms;
+  --ease-tooltip: cubic-bezier(0.19, 1, 0.22, 1);
+  --size-tooltip-slide: var(--space-1);
+  --duration-control-focus: 300ms;
+  --duration-checkbox-tick: 100ms;
+  --duration-switch-knob: 200ms;
+  --duration-record-tab-slide: 300ms;
+  --duration-skeleton-shimmer: 1500ms;
+  --color-skeleton-shimmer: light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.1));
+
   /* Page, surfaces and ink */
   --color-bg: #eef1f9;
   --color-surface: #ffffff;

@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import { type DateValue, parseDate } from "@internationalized/date";
 import {
   DatePicker as AriaDatePicker,
@@ -29,8 +31,7 @@ const styles = {
   field: "flex flex-col gap-1",
   label: "text-md font-normal text-text",
   group:
-    "flex items-center rounded-md border border-border bg-surface " +
-    "data-focus-visible:border-primary data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
+    "crm-field-focus flex items-center rounded-md border border-border bg-surface " +
     "data-disabled:bg-surface-hover data-disabled:opacity-50 data-invalid:border-danger",
   dateField: "flex min-w-0 flex-1",
   dateInput: "flex flex-1 items-center px-3 py-2 text-text outline-none",

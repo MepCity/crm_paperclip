@@ -3,7 +3,7 @@
 import { isAppError, ValidationError } from "@crm/core/errors";
 import type { FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records";
 import { useEffect, useId, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
 import { OwnerThresholdNotice } from "@/components/records/form/owner-threshold-notice";
 import {
@@ -11,6 +11,7 @@ import {
   type SelectUserRecord,
 } from "@/components/records/form/select-user-dialog";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { claimOpeningFocus } from "@/components/ui/opening-focus";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useChangeOwner } from "@/lib/api/client/hooks";
@@ -113,13 +114,12 @@ export function ChangeOwnerDialog({
 
   return (
     <>
-      <ModalOverlay
+      <DialogOverlay
         isOpen={isOpen}
         onOpenChange={(open) => {
           if (!open) close();
         }}
         isKeyboardDismissDisabled={keyboardLocked}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
       >
         <Modal
           className={[
@@ -210,7 +210,7 @@ export function ChangeOwnerDialog({
             </div>
           </AriaDialog>
         </Modal>
-      </ModalOverlay>
+      </DialogOverlay>
       {pickerOpen ? (
         <SelectUserDialog
           title={t("records.dialogs.selectUser")}

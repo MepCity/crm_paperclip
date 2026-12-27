@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import {
   Tooltip as AriaTooltip,
   TooltipTrigger as AriaTooltipTrigger,
@@ -8,7 +10,8 @@ import {
   type TooltipTriggerComponentProps,
 } from "react-aria-components";
 
-const tooltipClass = "rounded-md bg-text px-2 py-1 text-sm text-surface shadow-md outline-none";
+const tooltipClass =
+  "crm-tooltip rounded-md bg-text px-2 py-1 text-sm text-surface shadow-md outline-none";
 
 export function TooltipTrigger({
   delay = 0,

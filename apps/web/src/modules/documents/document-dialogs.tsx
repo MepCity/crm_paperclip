@@ -2,8 +2,9 @@
 
 import { decodeTextFile } from "@crm/core/text";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -29,11 +30,7 @@ export function DialogFrame({
   children: ReactNode;
 }) {
   return (
-    <ModalOverlay
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
+    <DialogOverlay isOpen onOpenChange={(open) => !open && onClose()}>
       <Modal
         className={`${wide ? "w-full max-w-5xl" : "w-full max-w-lg"} rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none`}
       >
@@ -44,7 +41,7 @@ export function DialogFrame({
           {children}
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

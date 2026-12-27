@@ -3,9 +3,10 @@
 import type { FieldDefinition } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
 import { type ReactNode, useId, useMemo, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { MAX_SELECTED_COLUMNS } from "./column-limit";
@@ -89,14 +90,8 @@ export function ManageColumnsDialog({
     onClose();
   }
 
-  if (!isOpen) return null;
-
   return (
-    <ModalOverlay
-      isOpen={isOpen}
-      onOpenChange={(open) => !open && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
+    <DialogOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Modal className="w-full max-w-md rounded-lg border border-border bg-surface p-6 shadow-xl outline-none">
         <AriaDialog aria-labelledby={titleId} className="flex flex-col gap-4 outline-none">
           <Heading id={titleId} className="text-lg font-semibold text-text">
@@ -156,6 +151,6 @@ export function ManageColumnsDialog({
           </div>
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

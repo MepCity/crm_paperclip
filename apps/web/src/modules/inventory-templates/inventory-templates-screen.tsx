@@ -167,6 +167,7 @@ function TemplateEdit({
   return (
     <TopAlignedModal
       isOpen
+      isFullscreen
       onOpenChange={(open) => !open && !template && onClose()}
       aria-labelledby={titleId}
       panelStyle={{ width: "100vw", top: 0, height: "100dvh", overflow: "auto" }}
