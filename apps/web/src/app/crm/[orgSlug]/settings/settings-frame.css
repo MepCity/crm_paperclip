@@ -69,7 +69,7 @@
   max-width: none;
 }
 
-.settings-page :is(header, h1, h2):not(.sr-only) + :is(p, .text-sm, .text-md) {
+.settings-page :is(header, h1, h2):not(.sr-only) + :is(p, .text-sm, .text-md):not(button, a) {
   max-width: none;
   font-size: var(--text-settings-body);
   line-height: var(--leading-settings-body);

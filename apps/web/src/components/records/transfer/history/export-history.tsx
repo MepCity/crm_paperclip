@@ -87,9 +87,9 @@ export function ExportHistory({
           {t("records.transfer.exportHistoryTitle")}
           <Icons.info className="size-4 text-text-muted" aria-hidden />
         </h2>
-        <Button size="settings" onPress={toggle}>
-          <Icons.filter className="size-4" aria-hidden />
+        <Button variant="ghost" size="settings" className="gap-1.5 text-primary!" onPress={toggle}>
           {t(filtering ? "records.transfer.clearFilter" : "records.transfer.applyFilter")}
+          <Icons.filter className="size-4" aria-hidden />
         </Button>
       </div>
       <p className="text-sm text-text-muted">{t("records.transfer.exportKept")}</p>
