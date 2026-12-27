@@ -105,7 +105,7 @@ export function SignaturesEditor({
       <Button
         variant="ghost"
         size="compact"
-        className="text-primary"
+        className="bg-transparent! font-medium! text-primary! data-hovered:underline"
         onPress={() => setDraft({ name: "", bodyHtml: "", isDefault: signatures.length === 0 })}
       >
         {t("modules.emailSettings.newSignature")}

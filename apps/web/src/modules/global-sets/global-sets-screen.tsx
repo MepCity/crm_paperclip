@@ -6,7 +6,7 @@ import type { GlobalSetRow } from "@crm/core/records/global-set-service";
 import { compareText, findsText } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
-import { controlClass } from "@/components/records/criteria/control-class";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -90,15 +90,14 @@ export function GlobalSetsScreen({
       <ModuleTabs orgSlug={orgSlug} current="global-sets" />
       <p className="text-md text-text-muted">{text("intro")}</p>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <input
-          type="search"
-          aria-label={text("search")}
-          placeholder={text("search")}
+        <SettingsListSearch
+          label={text("search")}
           value={query}
-          className={`max-w-72 ${controlClass}`}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Button onPress={() => setEditing({ title: text("create") })}>{text("create")}</Button>
+        <Button size="settings" onPress={() => setEditing({ title: text("create") })}>
+          {text("create")}
+        </Button>
       </div>
       <Table>
         <TableHeader>

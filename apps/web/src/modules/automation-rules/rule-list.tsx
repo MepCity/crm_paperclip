@@ -11,6 +11,7 @@ import { formatDateTime } from "@crm/core/format";
 import { searchKey } from "@crm/core/text";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -24,9 +25,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
-import { TextField } from "@/components/ui/text-field";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -318,10 +319,14 @@ export function RuleList({
                   <TableCell>{activeSwitch(rule)}</TableCell>
                 </>
               ) : (
-                <>
-                  <TableCell>{person(rule.createdBy)}</TableCell>
-                  <TableCell>{person(rule.updatedBy)}</TableCell>
-                </>
+                [rule.createdBy, rule.updatedBy].map((id, index) => (
+                  <TableCell key={index === 0 ? "creator" : "modifier"}>
+                    <span className="flex items-center gap-2">
+                      {id && <UserAvatarPlaceholder />}
+                      {person(id)}
+                    </span>
+                  </TableCell>
+                ))
               )}
               <TableCell>
                 {order ? (
@@ -388,14 +393,11 @@ export function RuleList({
   );
 
   const search = (
-    <TextField
-      type="search"
+    <SettingsListSearch
       label={t("automation.search")}
-      placeholder={t("automation.search")}
-      variant="filter-search"
       value={query}
-      onChange={(value) => {
-        setQuery(value);
+      onChange={(event) => {
+        setQuery(event.target.value);
         setOrder(null);
       }}
     />
@@ -442,7 +444,8 @@ export function RuleList({
           </Button>
         </>
       )}
-      <Button onPress={() => setCreating(true)}>
+      <Button size="settings" onPress={() => setCreating(true)}>
+        {!workflow && <span aria-hidden>+</span>}
         {t(workflow ? "automation.createRule" : "automation.createAssignment")}
       </Button>
     </>
@@ -458,9 +461,13 @@ export function RuleList({
           </div>
         </>
       ) : (
-        <PageHead title={t("automation.assignmentTitle")} intro={t("automation.assignmentIntro")}>
-          {buttons}
-        </PageHead>
+        <>
+          <PageHead
+            title={t("automation.assignmentTitle")}
+            intro={t("automation.assignmentIntro")}
+          />
+          <div className="flex flex-wrap justify-end gap-3">{buttons}</div>
+        </>
       )}
       {table}
     </div>

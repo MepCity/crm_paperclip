@@ -223,7 +223,7 @@
   },
   "schedule": {
     "title": "Programlar",
-    "intro": "Programlar, bir işlevi seçtiğiniz zamanlarda bir kez ya da düzenli aralıklarla kendiliğinden çalıştırır.",
+    "intro": "Programlar, işlevler kullanılarak otomatik olarak tetiklenebilecek özelleştirilebilir eylemlerdir.",
     "tabs": "Program sayfaları",
     "search": "Program ara",
     "create": "Yeni Program Oluştur",

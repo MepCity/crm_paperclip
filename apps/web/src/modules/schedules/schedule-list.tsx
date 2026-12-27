@@ -4,6 +4,7 @@ import type { StoredSchedule } from "@crm/core/functions/model";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -17,7 +18,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { controlClass } from "@/modules/automation-rules/controls";
 import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Result } from "@/modules/functions/result";
 import {
@@ -70,21 +70,20 @@ export function ScheduleList({
   );
   return (
     <section aria-label={t("functions.schedule.title")} className={panelClass}>
-      <PageHead title={t("functions.schedule.title")} intro={t("functions.schedule.intro")}>
-        <input
-          type="search"
-          aria-label={t("functions.schedule.search")}
+      <PageHead title={t("functions.schedule.title")} intro={t("functions.schedule.intro")} />
+      <PageTabs orgSlug={orgSlug} page="schedules" current="list" />
+      <Refusal result={result} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SettingsListSearch
+          label={t("functions.schedule.search")}
           placeholder={t("common.actions.search")}
-          className={controlClass}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Button onPress={() => router.push(`${base}/create`)}>
+        <Button size="settings" className="ms-auto" onPress={() => router.push(`${base}/create`)}>
           {t("functions.schedule.create")}
         </Button>
-      </PageHead>
-      <PageTabs orgSlug={orgSlug} page="schedules" current="list" />
-      <Refusal result={result} />
+      </div>
       <Table>
         <TableHeader>
           <TableRow>

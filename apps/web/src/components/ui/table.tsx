@@ -63,14 +63,26 @@ export function TableRow({ children }: { children: ReactNode }) {
   );
 }
 
-export function TableHead({ children }: { children: ReactNode }) {
+export function TableHead({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <th scope="col" className="px-4 py-3 font-semibold text-text-muted">
+    <th scope="col" className={`px-4 py-3 font-semibold text-text-muted ${className}`}>
       {children}
     </th>
   );
 }
 
-export function TableCell({ children }: { children: ReactNode }) {
-  return <td className="px-4 py-3">{children}</td>;
+export function TableCell({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <td className={`px-4 py-3 ${className}`}>{children}</td>;
 }

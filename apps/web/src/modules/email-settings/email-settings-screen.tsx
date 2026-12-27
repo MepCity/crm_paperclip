@@ -30,6 +30,8 @@ import {
 import { type SignatureActions, SignaturesEditor } from "./signatures-editor";
 import { UnsubscribeLinks } from "./unsubscribe-links";
 
+const composeGrid = "grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-[12rem_minmax(0,1fr)]";
+
 const configurationTabLabels = {
   "email-compose-settings": "modules.emailSettings.composeTab",
   "email-settings": "modules.emailSettings.emailTab",
@@ -278,20 +280,19 @@ function ConfigurationContent({
   return (
     <>
       <Heading title={t("modules.emailSettings.composeTitle")} />
-      <p className="mt-3 text-md">{t("modules.emailSettings.composeDescription")}</p>
+      <p className="mt-3 text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+        {t("modules.emailSettings.composeDescription")}
+      </p>
       <FontSettings font={data.font} save={saveFont} />
-      <dl className="mt-5 grid max-w-3xl grid-cols-1 gap-x-5 gap-y-5 text-md sm:grid-cols-4">
+      <dl className={`mt-5 text-md ${composeGrid}`}>
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-text-muted sm:text-right">{label}</dt>
-            <dd className="sm:col-span-3">{value}</dd>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>
-      <section
-        aria-label={t("modules.emailSettings.signature")}
-        className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]"
-      >
+      <section aria-label={t("modules.emailSettings.signature")} className={`mt-6 ${composeGrid}`}>
         <span className="text-md text-text-muted sm:text-right">
           {t("modules.emailSettings.signature")}
         </span>
@@ -325,15 +326,15 @@ function FontSettings({
     setChosen(before);
     setFailed(true);
   }
-  const row = "grid grid-cols-1 items-center gap-5 sm:grid-cols-4";
+  const row = `items-center ${composeGrid}`;
   return (
-    <div className="mt-8 max-w-3xl space-y-5 text-md">
+    <div className="mt-8 space-y-5 text-md">
       <label className={row}>
         <span className="text-text-muted sm:text-right">
           {t("modules.emailSettings.fontFamily")}
         </span>
         <select
-          className="rounded border border-control-border bg-surface px-3 py-2 sm:col-span-3"
+          className="w-(--size-settings-mail-family) max-w-full rounded-md border border-control-border bg-surface px-3 py-2"
           disabled={pending || !save}
           value={chosen.family}
           onChange={(event) =>
@@ -348,7 +349,7 @@ function FontSettings({
       <label className={row}>
         <span className="text-text-muted sm:text-right">{t("modules.emailSettings.fontSize")}</span>
         <select
-          className="rounded border border-control-border bg-surface px-3 py-2 sm:col-span-3"
+          className="w-(--size-settings-mail-size) max-w-full rounded-md border border-control-border bg-surface px-3 py-2"
           disabled={pending || !save}
           value={chosen.size}
           onChange={(event) =>
@@ -361,14 +362,14 @@ function FontSettings({
         </select>
       </label>
       <div className={row}>
-        <span className="text-text-muted sm:text-right">{t("modules.emailSettings.preview")}</span>
-        <p
-          data-paper
-          className="rounded border border-border p-4 sm:col-span-3"
-          style={mailFontStyle(chosen)}
-        >
-          {t("modules.emailSettings.previewText")}
-        </p>
+        <figure className="h-(--size-settings-mail-preview-height) w-(--size-settings-mail-preview-width) max-w-full overflow-auto rounded-lg border border-border p-4 sm:col-start-2">
+          <figcaption className="mb-2 text-sm text-text-muted">
+            {t("modules.emailSettings.preview")}
+          </figcaption>
+          <p data-paper style={mailFontStyle(chosen)}>
+            {t("modules.emailSettings.previewText")}
+          </p>
+        </figure>
       </div>
       {failed && (
         <p role="alert" className="text-sm text-danger">

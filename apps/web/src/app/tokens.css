@@ -108,6 +108,10 @@
 
   /* Leads list. Each value is measured in research/specs/list-views.md, Visual layout. */
   --color-panel-border: #dcdbee;
+  --color-settings-description: #434d5f;
+  --color-settings-storage-notice: #fff8df;
+  --color-settings-help-flag-text: #211303;
+  --color-settings-illustration-blob: #eff1f5;
   --color-settings-nav-border: #dce3ef;
   --color-settings-nav-text: #313949;
   --color-settings-nav-active: #f0f4fc;
@@ -237,7 +241,20 @@
   --size-settings-tab-row: 42px;
   --size-settings-tab-marker: 3px;
   --size-settings-table-row: 40px;
-  --size-settings-table-divider: 2px;
+  --size-settings-table-divider: 1px;
+  --size-settings-filter-caret-width: 8px;
+  --size-settings-filter-caret-height: 5px;
+  --size-settings-search-width: 218px;
+  --size-settings-action-height: 32px;
+  --size-settings-scoring-description: 830px;
+  --size-settings-mail-family: 356px;
+  --size-settings-mail-size: 150px;
+  --size-settings-mail-preview-width: 570px;
+  --size-settings-mail-preview-height: 120px;
+  --size-settings-illustration-width: 190px;
+  --size-settings-help-flag-width: 26px;
+  --size-settings-help-flag-height: 44px;
+  --leading-settings-body: 20px;
   --size-settings-pipeline-illustration: 64px;
   --size-settings-domain-illustration: 460px;
   --size-settings-model-illustration: 330px;

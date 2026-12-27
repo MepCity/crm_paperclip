@@ -194,13 +194,20 @@ export function ScoringList({
       aria-label={t("scoring.title")}
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <PageHead title={t("scoring.title")} intro={t("scoring.intro")}>
-        <Button onPress={() => setCreating(true)}>{t("scoring.create")}</Button>
-      </PageHead>
+      <PageHead
+        title={t("scoring.title")}
+        intro={
+          <span className="block max-w-(--size-settings-scoring-description)">
+            {t("scoring.intro")}
+          </span>
+        }
+      />
+      <Button size="settings" onPress={() => setCreating(true)}>
+        {t("scoring.create")}
+      </Button>
+      <hr className="border-border" />
       <Problems state={result} />
-      {rules.length === 0 ? (
-        <hr className="border-border" />
-      ) : (
+      {rules.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>

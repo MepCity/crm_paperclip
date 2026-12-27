@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogOverlay } from "@/components/ui/dialog-overlay";
@@ -221,42 +222,22 @@ export function CalendarBookingScreen({
             </Tab>
           ))}
         </TabList>
-        <TabPanel id={tab} className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="relative flex w-64 max-w-full items-center">
-              <span className="sr-only">{t("common.actions.search")}</span>
-              <Icons.filterSearch
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-text-muted"
-              />
-              <input
-                className="crm-field-focus h-(--size-analytics-control-height) w-full rounded-(--radius-analytics-control) border border-control-border bg-surface pl-8 pr-3 text-sm text-text outline-none placeholder:text-text-placeholder"
-                type="search"
-                placeholder={t("common.actions.search")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
+        <TabPanel id={tab} className="space-y-4">
+          <div className="flex flex-wrap justify-between gap-3">
+            <SettingsListSearch
+              label={t("common.actions.search")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
             {tab === "appointment"
               ? rights.team && (
-                  <Button
-                    variant="primary"
-                    size="record"
-                    className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) text-sm"
-                    onPress={() => router.push(createPath(true))}
-                  >
+                  <Button size="settings" onPress={() => router.push(createPath(true))}>
                     {create}
                   </Button>
                 )
               : (rights.team || rights[tab]) && (
                   <MenuTrigger>
-                    <Button
-                      variant="primary"
-                      size="record"
-                      className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) text-sm"
-                    >
-                      {create}
-                    </Button>
+                    <Button size="settings">{create}</Button>
                     <Menu>
                       {rights[tab] && <MenuItem href={createPath(false)}>{personal}</MenuItem>}
                       {rights.team && <MenuItem href={createPath(true)}>{team}</MenuItem>}

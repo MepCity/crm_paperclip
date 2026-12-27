@@ -2,6 +2,7 @@
 
 import { searchKey } from "@crm/core/text";
 import { useCallback, useEffect, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -13,11 +14,9 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { controlClass } from "@/modules/automation-rules/controls";
-import { RowMenu } from "@/modules/automation-rules/list-parts";
+import { HeaderFilter, RowMenu } from "@/modules/automation-rules/list-parts";
 import { deleteProcess, fetchProcesses, reorderProcesses, saveProcess } from "./api";
 import { errorText } from "./error-text";
-import { FilterCaret, FilterMenu, type FilterMenuOption } from "./filter-menu";
 import { ErrorBox, processListPath } from "./process-form";
 import { ReviewTabs } from "./review-tabs";
 import type { ApprovalProcess, ProcessKind } from "./types";
@@ -32,9 +31,6 @@ const ALL_TEXT = {
   status: "approvals.allStatus",
 } as const satisfies Record<FilterName, MessageKey>;
 
-const primaryLink =
-  "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-semibold text-primary-text hover:bg-primary-hover transition-colors";
-
 /** Setup list of approval or review processes: filter, activate, order, edit and delete. */
 export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: ProcessKind }) {
   const t = useUiTranslations();
@@ -44,7 +40,6 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [openFilter, setOpenFilter] = useState<FilterName | null>(null);
   const [order, setOrder] = useState<ApprovalProcess[] | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ApprovalProcess | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,44 +114,28 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
       (!filters.trigger || process.trigger === filters.trigger) &&
       (!filters.status || (filters.status === "active") === process.active),
   );
-  const all: FilterMenuOption = { id: "", label: t("approvals.all") };
-  const filterOptions: Record<FilterName, FilterMenuOption[]> = {
+  const filterOptions: Record<FilterName, { id: string; label: string }[]> = {
     module: [
-      all,
       ...[...new Set(processes.map((process) => process.module))]
         .map((id) => ({ id, label: display.getModulePlural(id) }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     ],
-    trigger: [all, ...TRIGGERS.map((id) => ({ id, label: triggerLabel(id) }))],
+    trigger: TRIGGERS.map((id) => ({ id, label: triggerLabel(id) })),
     status: [
-      all,
       { id: "active", label: t("approvals.setup.active") },
       { id: "inactive", label: t("approvals.setup.inactive") },
     ],
   };
   const filterHead = (name: FilterName) => (
     <th className="relative px-4 py-3">
-      <button
-        type="button"
-        aria-expanded={openFilter === name}
-        onClick={() => setOpenFilter((current) => (current === name ? null : name))}
-        className="inline-flex cursor-pointer items-center gap-2 font-semibold text-text hover:text-primary"
-      >
-        {(filters[name] &&
-          filterOptions[name].find((option) => option.id === filters[name])?.label) ||
-          t(ALL_TEXT[name])}
-        <FilterCaret open={openFilter === name} />
-      </button>
-      {openFilter === name && (
-        <FilterMenu
-          options={filterOptions[name]}
-          value={filters[name]}
-          onSelect={(id) => {
-            setFilters((current) => ({ ...current, [name]: id }));
-            setOpenFilter(null);
-          }}
-        />
-      )}
+      <HeaderFilter
+        label={t(ALL_TEXT[name])}
+        all={t(ALL_TEXT[name])}
+        allOptionLabel={t("approvals.all")}
+        value={filters[name]}
+        options={filterOptions[name]}
+        onChange={(id) => setFilters((current) => ({ ...current, [name]: id }))}
+      />
     </th>
   );
   const nothing = !loading && processes.length === 0;
@@ -164,42 +143,35 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
   const loadingReview = kind === "review" && loading;
 
   return (
-    <div className="flex flex-col gap-6" data-testid={`${kind}-process-list-screen`}>
-      <div
-        className={`flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between ${
-          emptyReview || loadingReview ? "" : "border-b border-border pb-4"
-        }`}
-      >
-        <div>
-          <h1 className="text-xl font-bold text-text">{word("title")}</h1>
-          <p className="mt-1 text-sm text-text-muted">{word("subtitle")}</p>
-        </div>
-        <div className="mt-4 flex items-center gap-3 empty:hidden sm:mt-0">
-          {kind === "approval" && (
-            <input
-              type="search"
-              aria-label={t("approvals.setup.search")}
-              placeholder={t("approvals.setup.search")}
-              className={controlClass}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          )}
-          {/* The first process that fits is used, so an order matters once there are two. */}
-          {processes.length > 1 && (
-            <Button variant="secondary" onPress={() => setOrder([...processes])}>
-              {t("approvals.setup.reorder")}
-            </Button>
-          )}
-          {(!nothing || kind === "approval") && !loadingReview && (
-            <Link href={`${base}/new`} className={primaryLink}>
+    <div className="flex flex-col gap-4" data-testid={`${kind}-process-list-screen`}>
+      <header>
+        <h1 className="text-xl font-semibold text-text-strong">{word("title")}</h1>
+        <p className="mt-1 text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+          {word("subtitle")}
+        </p>
+      </header>
+      {kind === "review" && !nothing && !loading && <ReviewTabs orgSlug={orgSlug} current="list" />}
+      {(!nothing || kind === "approval") && !loadingReview && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SettingsListSearch
+            label={t("approvals.setup.search")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="ms-auto flex flex-wrap items-center gap-3">
+            {/* The first process that fits is used, so an order matters once there are two. */}
+            {processes.length > 1 && (
+              <Button variant="secondary" size="settings" onPress={() => setOrder([...processes])}>
+                {t("approvals.setup.reorder")}
+              </Button>
+            )}
+            <Link href={`${base}/new`} variant="primary" size="settings">
               {word("add")}
             </Link>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {kind === "review" && !nothing && !loading && <ReviewTabs orgSlug={orgSlug} current="list" />}
       {error && <ErrorBox>{error}</ErrorBox>}
 
       {emptyReview ? (
@@ -218,7 +190,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
             },
           ]}
         >
-          <Link href={`${base}/new`} variant="primary">
+          <Link href={`${base}/new`} variant="primary" size="settings">
             {word("add")}
           </Link>
         </IntroPage>
@@ -227,7 +199,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
           {t("approvals.loading")}
         </p>
       ) : (
-        <div className="overflow-visible rounded-lg border border-border bg-surface shadow-xs">
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-surface-secondary/50 text-sm font-semibold text-text-muted">
               <tr>

@@ -136,7 +136,7 @@ export function SocialEntryScreen() {
     <section
       aria-label={t("modules.social.socialIntro")}
       data-integration-state={integrationState.status}
-      className="flex min-h-full flex-col items-center bg-bg px-6 pt-32 text-center text-text"
+      className="flex min-h-full flex-col items-center bg-surface px-6 pt-32 text-center text-text"
     >
       <ConnectedNetworkJars />
       <h2 className="max-w-xl text-2xl font-normal leading-relaxed">

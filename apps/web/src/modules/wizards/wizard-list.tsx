@@ -6,6 +6,8 @@ import type { WizardRow } from "@crm/core/wizards";
 import { WIZARD_MODULES } from "@crm/core/wizards/model";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
+import { SettingsStartFeatures } from "@/components/settings/start-features";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -24,7 +26,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { Choice } from "@/modules/automation-rules/controls";
 import { ExecutionLog } from "@/modules/automation-rules/execution-log";
 import type { Named } from "@/modules/automation-rules/types";
 import {
@@ -104,14 +106,17 @@ export function WizardList({
     label: display.getModulePlural(id),
   }));
 
+  const create = (
+    <Button size="settings" onPress={() => setCreating(true)}>
+      {t("wizards.create")}
+    </Button>
+  );
+
   const list = (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label={t("wizards.search")}
-          placeholder={t("wizards.search")}
-          className={`${controlClass} w-56`}
+        <SettingsListSearch
+          label={t("wizards.search")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -133,6 +138,7 @@ export function WizardList({
           ]}
           onChange={setStatus}
         />
+        <div className="ms-auto">{create}</div>
       </div>
       <Table>
         <TableHeader>
@@ -286,21 +292,21 @@ export function WizardList({
           <h2 className="font-semibold text-text text-xl">{t("wizards.title")}</h2>
           <p className="text-md text-text-muted">{t("wizards.intro")}</p>
         </div>
-        <Button onPress={() => setCreating(true)}>{t("wizards.create")}</Button>
       </div>
       <Problem result={result} />
       <p role="status" className="text-sm text-text">
         {message}
       </p>
       {wizards.length === 0 ? (
-        <ul className="grid gap-4 pt-4 md:grid-cols-3">
-          {CARDS.map((card) => (
-            <li key={card} className="space-y-2 rounded-lg border border-border p-6">
-              <h3 className="font-semibold text-lg text-text">{t(`wizards.card${card}`)}</h3>
-              <p className="text-md text-text-muted">{t(`wizards.card${card}Text`)}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-6 py-10 text-center">
+          <SettingsStartFeatures
+            features={CARDS.map((card) => ({
+              title: t(`wizards.card${card}`),
+              description: t(`wizards.card${card}Text`),
+            }))}
+          />
+          {create}
+        </div>
       ) : (
         <Tabs>
           <TabList aria-label={t("wizards.title")}>
@@ -309,8 +315,12 @@ export function WizardList({
             <Tab id="runs">{t("wizards.runs")}</Tab>
           </TabList>
           <TabPanel id="list">{list}</TabPanel>
-          <TabPanel id="defaults">{defaultsTab}</TabPanel>
+          <TabPanel id="defaults">
+            <div className="mb-4 flex justify-end">{create}</div>
+            {defaultsTab}
+          </TabPanel>
           <TabPanel id="runs">
+            <div className="mb-4 flex justify-end">{create}</div>
             <p className="mb-3 text-md text-text-muted">{t("wizards.runsHint")}</p>
             <ExecutionLog
               orgSlug={orgSlug}

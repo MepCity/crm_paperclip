@@ -1,6 +1,6 @@
 {
   "title": "Scoring Rules",
-  "intro": "Scoring rules give points to your records for the values of their fields and for the contact you have with your customers. Each department can have rules of its own.",
+  "intro": "Create Scoring Rules to quantify your records. Scores are calculated based on field values and your customers' interactions. If your organization has multiple departments, you can set up multiple Scoring Rules.",
   "create": "New Scoring Rule",
   "createTitle": "Create Scoring Rule",
   "name": "Name",

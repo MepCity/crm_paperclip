@@ -1,12 +1,14 @@
 "use client";
 
 import type { FileUse, ModuleUse, OwnerUse, StorageReport } from "@crm/core/data-admin";
-import { formatDateTime, formatNumber } from "@crm/core/format";
+import { formatNumber } from "@crm/core/format";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import type { BinMutationResult } from "@/components/records/recycle-bin/contracts";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import {
   Table,
@@ -17,7 +19,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
-import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -42,7 +43,7 @@ const TECHNICAL = {
 
 function Total({ label, value, more }: { label: string; value: string; more: string }) {
   return (
-    <div className="mb-6 w-fit rounded-md border border-border px-5 py-4">
+    <div className="w-fit rounded-lg border border-border px-5 py-4">
       <p className="text-sm text-text-muted">{label}</p>
       <p className="text-2xl font-semibold text-text">{value}</p>
       <p className="text-sm text-text-muted">{more}</p>
@@ -56,7 +57,7 @@ function UseTable({
   rows,
   empty,
 }: {
-  name: string;
+  name: ReactNode;
   count: string;
   rows: readonly { id: string; name: ReactNode; count: number; bytes: number }[];
   empty: string;
@@ -69,21 +70,85 @@ function UseTable({
       <TableHeader>
         <TableRow>
           <TableHead>{name}</TableHead>
-          <TableHead>{count}</TableHead>
-          <TableHead>{t("dataAdmin.storage.size")}</TableHead>
+          <TableHead className="text-right">{count}</TableHead>
+          <TableHead className="text-right">{t("dataAdmin.storage.size")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody columnCount={3} emptyMessage={empty}>
         {rows.map((row) => (
           <TableRow key={row.id}>
             <TableCell>{row.name}</TableCell>
-            <TableCell>{formatNumber(row.count, format)}</TableCell>
-            <TableCell>{bytes(row.bytes)}</TableCell>
+            <TableCell className="text-right">{formatNumber(row.count, format)}</TableCell>
+            <TableCell className="text-right">{bytes(row.bytes)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
+}
+
+function StorageIntro({ children, onRefresh }: { children: ReactNode; onRefresh: () => void }) {
+  const t = useUiTranslations();
+  return (
+    <div className="mb-4 flex items-start justify-between gap-3">
+      <p className="max-w-4xl text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+        {children}
+      </p>
+      <Button
+        variant="icon"
+        size="listIcon"
+        aria-label={t("dataAdmin.storage.refresh")}
+        onPress={onRefresh}
+      >
+        <Icons.refresh className="size-4" aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+function ModuleSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useUiTranslations();
+  const [open, setOpen] = useState(Boolean(value));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const fieldId = useId();
+  const label = t("dataAdmin.storage.search");
+  const close = () => {
+    onChange("");
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {t("dataAdmin.storage.module")}
+      <Button
+        ref={trigger}
+        variant="icon"
+        size="listIcon"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={open ? fieldId : undefined}
+        onPress={() => (open ? close() : setOpen(true))}
+      >
+        <Icons.filterSearch className="size-4" aria-hidden />
+      </Button>
+      {open && (
+        <SettingsListSearch
+          id={fieldId}
+          ref={focusSearch}
+          label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") close();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function focusSearch(input: HTMLInputElement | null) {
+  input?.focus();
 }
 
 export function StorageScreen({
@@ -132,17 +197,6 @@ export function StorageScreen({
 
   return (
     <div className="rounded-lg border border-border bg-surface p-6 shadow-xs">
-      <h2 className="mb-1 text-xl font-semibold text-text">{t("dataAdmin.storage.title")}</h2>
-      <p className="mb-4 text-sm text-text-muted">
-        {t("dataAdmin.storage.measured", { time: formatDateTime(report.measuredAt, format) })}{" "}
-        <button
-          type="button"
-          className="text-primary hover:underline"
-          onClick={() => router.refresh()}
-        >
-          {t("dataAdmin.storage.refresh")}
-        </button>
-      </p>
       <Tabs defaultSelectedKey={tab}>
         <TabList aria-label={t("dataAdmin.storage.title")}>
           <Tab id="data">{t("dataAdmin.storage.dataTab")}</Tab>
@@ -150,42 +204,44 @@ export function StorageScreen({
           <Tab id="mail">{t("dataAdmin.storage.mailTab")}</Tab>
         </TabList>
         <TabPanel id="data">
-          <p className="mb-4 max-w-4xl text-sm text-text-muted">
+          <StorageIntro onRefresh={() => router.refresh()}>
             {t("dataAdmin.storage.dataHelp")}
-          </p>
-          <Total
-            label={t("dataAdmin.storage.used")}
-            value={bytes(data.bytes)}
-            more={t("dataAdmin.storage.recordCount", { count: count(data.count) })}
-          />
-          <section className="mb-6 max-w-3xl rounded-md border border-border bg-surface-hover p-4">
-            <h3 className="mb-2 text-md font-semibold text-text">
-              {t("dataAdmin.storage.freeUp", { size: bytes(data.bin.bytes) })}
-            </h3>
-            {error && (
-              <p role="alert" className="mb-2 text-sm text-danger">
-                {error}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-4 text-sm">
-              <span>{t("dataAdmin.storage.bin")}</span>
-              <span className="text-text-muted">
-                {t("dataAdmin.storage.recordCount", { count: count(data.bin.count) })},{" "}
-                {bytes(data.bin.bytes)}
-              </span>
-              <Link href={`/crm/${orgSlug}/settings/recycle-bin`} className="text-primary-hover!">
-                {t("dataAdmin.storage.show")}
-              </Link>
-              <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={data.bin.count === 0}
-                onPress={() => setEmptying(true)}
-              >
-                {t("dataAdmin.storage.emptyBin")}
-              </Button>
-            </div>
-          </section>
+          </StorageIntro>
+          <div className="mb-6 flex flex-wrap items-stretch gap-4">
+            <Total
+              label={t("dataAdmin.storage.used")}
+              value={bytes(data.bytes)}
+              more={t("dataAdmin.storage.recordCount", { count: count(data.count) })}
+            />
+            <section className="max-w-3xl rounded-lg border border-border bg-(--color-settings-storage-notice) p-4">
+              <h3 className="mb-2 text-md font-semibold text-text">
+                {t("dataAdmin.storage.freeUp", { size: bytes(data.bin.bytes) })}
+              </h3>
+              {error && (
+                <p role="alert" className="mb-2 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                <span>{t("dataAdmin.storage.bin")}</span>
+                <span className="text-text-muted">
+                  {t("dataAdmin.storage.recordCount", { count: count(data.bin.count) })},{" "}
+                  {bytes(data.bin.bytes)}
+                </span>
+                <Link href={`/crm/${orgSlug}/settings/recycle-bin`} className="text-primary-hover!">
+                  {t("dataAdmin.storage.show")}
+                </Link>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  isDisabled={data.bin.count === 0}
+                  onPress={() => setEmptying(true)}
+                >
+                  {t("dataAdmin.storage.emptyBin")}
+                </Button>
+              </div>
+            </section>
+          </div>
           {chosen ? (
             <section>
               <div className="mb-3 flex items-center gap-4">
@@ -209,15 +265,8 @@ export function StorageScreen({
               <h3 className="mb-3 text-lg font-semibold text-text">
                 {t("dataAdmin.storage.details")}
               </h3>
-              <div className="mb-3 w-72">
-                <TextField
-                  label={t("dataAdmin.storage.search")}
-                  value={search}
-                  onChange={setSearch}
-                />
-              </div>
               <UseTable
-                name={t("dataAdmin.storage.module")}
+                name={<ModuleSearch value={search} onChange={setSearch} />}
                 count={t("dataAdmin.storage.records")}
                 rows={shown.map((module) => ({
                   ...module,
@@ -241,15 +290,15 @@ export function StorageScreen({
           )}
         </TabPanel>
         <TabPanel id="file">
-          <p className="mb-4 max-w-4xl text-sm text-text-muted">
+          <StorageIntro onRefresh={() => router.refresh()}>
             {t("dataAdmin.storage.fileHelp")}
-          </p>
+          </StorageIntro>
           <Total
             label={t("dataAdmin.storage.used")}
             value={bytes(files.bytes)}
             more={t("dataAdmin.storage.fileCount", { count: count(files.count) })}
           />
-          <div className="flex flex-col gap-6">
+          <div className="mt-6 flex flex-col gap-6">
             <UseTable
               name={t("dataAdmin.storage.use")}
               count={t("dataAdmin.storage.files")}
@@ -271,20 +320,22 @@ export function StorageScreen({
           </div>
         </TabPanel>
         <TabPanel id="mail">
-          <p className="mb-4 max-w-4xl text-sm text-text-muted">
+          <StorageIntro onRefresh={() => router.refresh()}>
             {t("dataAdmin.storage.mailHelp")}
-          </p>
+          </StorageIntro>
           <Total
             label={t("dataAdmin.storage.used")}
             value={bytes(mail.bytes)}
             more={t("dataAdmin.storage.mailCount", { count: count(mail.count) })}
           />
-          <UseTable
-            name={t("dataAdmin.storage.user")}
-            count={t("dataAdmin.storage.drafts")}
-            rows={ownerRows(mail.users)}
-            empty={t("dataAdmin.storage.nothing")}
-          />
+          <div className="mt-6">
+            <UseTable
+              name={t("dataAdmin.storage.user")}
+              count={t("dataAdmin.storage.drafts")}
+              rows={ownerRows(mail.users)}
+              empty={t("dataAdmin.storage.nothing")}
+            />
+          </div>
         </TabPanel>
       </Tabs>
       <ConfirmDialog

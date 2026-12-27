@@ -1,7 +1,8 @@
 "use client";
-import { Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
+import { Button } from "@/components/ui/button";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -143,21 +144,13 @@ function FieldsScreenBody({
           ),
         )}
       </div>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-text-muted"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label={copy("Search Fields or Data Types")}
-            placeholder={copy("Search Fields or Data Types")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-72 rounded-md border border-border bg-surface py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-hidden"
-          />
-        </div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SettingsListSearch
+          label={copy("Search Fields or Data Types")}
+          placeholder={copy("Search Fields or Data Types")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         {editor && module === "Leads" ? (
           <Link
             href={`/crm/${orgSlug}/settings/modules/Leads/conversion-mapping`}
@@ -169,14 +162,11 @@ function FieldsScreenBody({
         {editor ? (
           edit.toolbar
         ) : (
-          <button
-            type="button"
-            disabled
-            title={t("settings.notAvailable")}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text opacity-60 cursor-not-allowed"
-          >
-            {copy("Create and Edit Fields")}
-          </button>
+          <span title={t("settings.notAvailable")}>
+            <Button size="settings" isDisabled>
+              {copy("Create and Edit Fields")}
+            </Button>
+          </span>
         )}
       </div>
       {editor ? edit.banner : null}

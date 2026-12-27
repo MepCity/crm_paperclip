@@ -267,7 +267,7 @@ test("settings frame matches the desktop geometry and keeps navigation available
     width: 1485 - 256 - 16,
     height: bottom.y - 16 - (top.y + top.height + 18),
   });
-  expect(heading.x - surface.x).toBe(31);
+  expect(heading.x - surface.x).toBe(30);
   expect(link.height).toBe(48);
   expect({ width: field.width, height: field.height }).toEqual({ width: 224, height: 32 });
   expect({ x: highlighted.x, width: highlighted.width, height: highlighted.height }).toEqual({

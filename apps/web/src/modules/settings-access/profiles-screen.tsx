@@ -48,7 +48,7 @@ export function CloneProfileDialog({
 
   return (
     <DialogTrigger>
-      <Button>{label}</Button>
+      <Button size="settings">{label}</Button>
       <Dialog title={label}>
         {() => (
           <form
@@ -138,12 +138,13 @@ export function ProfilesScreen({ orgSlug }: { orgSlug: string }) {
             <HelpText>{t("access.profiles.help")}</HelpText>
             {/* Reference layout: a visible search box on the left, New Profile on the right. */}
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="w-60">
+              <div className="w-(--size-settings-search-width) max-w-full">
                 <TextField
                   label={t("access.profiles.search")}
                   placeholder={t("access.profiles.search")}
                   hideLabel
                   variant="filter-search"
+                  size="fill"
                   value={search}
                   onChange={setSearch}
                 />

@@ -15,12 +15,14 @@ const ALL = "all";
 export function HeaderFilter<T extends string>({
   label,
   all,
+  allOptionLabel = all,
   value,
   options,
   onChange,
 }: {
   label: string;
   all: string;
+  allOptionLabel?: string;
   value: T | "";
   options: readonly { id: T; label: string }[];
   onChange: (value: T | "") => void;
@@ -31,14 +33,15 @@ export function HeaderFilter<T extends string>({
       label={label}
       hideLabel
       valueText={options.find(({ id }) => id === value)?.label ?? all}
-      options={[{ id: ALL, label: all }, ...options]}
+      options={[{ id: ALL, label: allOptionLabel }, ...options]}
+      filledCaret
       optionKey={({ id }) => id}
       optionText={(option) => option.label}
       selectedKey={value || ALL}
       onSelect={({ id }) => onChange(id === ALL ? "" : (id as T))}
       searchLabel={t("common.actions.search")}
       panelTitle={label}
-      triggerClassName="flex items-center gap-1 rounded-sm font-semibold text-text-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus-ring"
+      triggerClassName="flex items-center gap-1 rounded-sm font-semibold text-text-strong outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus-ring"
       popoverClassName="min-w-60"
       listClassName="max-h-64 overflow-y-auto"
     >
@@ -122,18 +125,23 @@ export function PageLinks({
 }: {
   label: string;
   current: string;
-  look?: "tabs" | "pills";
+  look?: "tabs" | "pills" | "segmented";
   atCardEdge?: boolean;
   pages: readonly { id: string; label: string; href?: string }[];
 }) {
   const t = useUiTranslations();
   const tabs = look === "tabs";
+  const segmented = look === "segmented";
   return (
     <nav
       aria-label={label}
       data-settings-tabs={atCardEdge || undefined}
       className={
-        tabs ? "flex flex-wrap gap-6 border-b border-border text-md" : "flex flex-wrap gap-2"
+        tabs
+          ? "flex flex-wrap gap-6 border-b border-border text-md"
+          : segmented
+            ? "inline-flex max-w-full flex-wrap gap-1 rounded-full border border-border bg-surface p-1"
+            : "flex flex-wrap gap-2"
       }
     >
       {pages.map(({ id, label: text, href }) => {
@@ -142,7 +150,9 @@ export function PageLinks({
           ? on
             ? "border-b-2 border-primary pb-2 font-semibold text-text"
             : "pb-2 text-text-muted"
-          : pill(on);
+          : segmented
+            ? `rounded-full px-4 py-1 text-sm ${on ? "bg-primary-subtle font-semibold text-primary-hover" : "text-text-muted"}`
+            : pill(on);
         return href ? (
           <Link key={id} href={href} aria-current={on ? "page" : undefined} className={className}>
             {text}
@@ -179,7 +189,11 @@ export function PageHead({
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0 max-w-4xl space-y-1">
         <h2 className={hideTitle ? "sr-only" : "text-xl font-semibold text-text"}>{title}</h2>
-        {intro && <p className="text-md text-text-muted">{intro}</p>}
+        {intro && (
+          <p className="text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+            {intro}
+          </p>
+        )}
       </div>
       {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
     </div>

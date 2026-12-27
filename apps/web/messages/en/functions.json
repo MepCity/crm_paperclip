@@ -223,7 +223,7 @@
   },
   "schedule": {
     "title": "Schedules",
-    "intro": "Schedules run a function by themselves at the times you choose, once or again and again.",
+    "intro": "Schedules are customizable actions that can be triggered automatically using functions.",
     "tabs": "Schedules pages",
     "search": "Search schedules",
     "create": "Create New Schedule",

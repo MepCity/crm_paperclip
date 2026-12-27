@@ -53,6 +53,13 @@ describe("EmailSettingsScreen", () => {
     expect(screen.getByText(/start in this font/).style.fontFamily).toContain("Georgia");
   });
 
+  it("renders the preview caption inside the font sample", () => {
+    render(<EmailSettingsScreen orgSlug="demo" data={data} />);
+    const preview = screen.getByRole("figure");
+    expect(within(preview).getByText("Preview").tagName).toBe("FIGCAPTION");
+    expect(within(preview).getByText(/start in this font/)).toBeTruthy();
+  });
+
   it("adds, edits and deletes signatures", async () => {
     const user = userEvent.setup();
     const own = actions();

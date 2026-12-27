@@ -5,6 +5,7 @@ import type { StoredQuery } from "@crm/core/queries/model";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IntroPage } from "@/components/ui/intro-page";
@@ -90,21 +91,22 @@ export function QueryList({
           illustration={<SettingsIllustration kind="queries" />}
         >
           <span className="sr-only">{t("developer.queries.empty")}</span>
-          <Button onPress={() => setCreating(true)}>{t("developer.queries.create")}</Button>
+          <Button size="settings" onPress={() => setCreating(true)}>
+            {t("developer.queries.create")}
+          </Button>
         </IntroPage>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="search"
-              aria-label={t("developer.common.search")}
-              placeholder={t("developer.common.search")}
-              className={controlClass}
+            <SettingsListSearch
+              label={t("developer.common.search")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
             <div className="grow" />
-            <Button onPress={() => setCreating(true)}>{t("developer.queries.create")}</Button>
+            <Button size="settings" onPress={() => setCreating(true)}>
+              {t("developer.queries.create")}
+            </Button>
           </div>
           <Table>
             <TableHeader>

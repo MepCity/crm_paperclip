@@ -10,6 +10,7 @@ import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -165,17 +166,16 @@ export function ResourceList({
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
         {resources.length > 0 && (
-          <input
-            type="search"
-            aria-label={t("clientCode.resources.search")}
-            placeholder={t("clientCode.resources.search")}
-            className={controlClass}
+          <SettingsListSearch
+            label={t("clientCode.resources.search")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         )}
         <div className="grow" />
-        <Button onPress={() => setEditing("new")}>{t("clientCode.resources.create")}</Button>
+        <Button size="settings" onPress={() => setEditing("new")}>
+          {t("clientCode.resources.create")}
+        </Button>
       </div>
       <Table>
         <TableHeader>

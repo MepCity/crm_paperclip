@@ -5,6 +5,7 @@ import { searchKey } from "@crm/core/text";
 import { VARIABLE_LIMITS, type Variable, type VariableGroup } from "@crm/core/variables/model";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -17,7 +18,6 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { controlClass } from "@/modules/automation-rules/controls";
 import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
@@ -69,17 +69,14 @@ export function VariablesScreen({
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
         {total > 0 && (
-          <input
-            type="search"
-            aria-label={t("developer.common.search")}
-            placeholder={t("developer.common.search")}
-            className={controlClass}
+          <SettingsListSearch
+            label={t("developer.common.search")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         )}
         <div className="grow" />
-        <Button onPress={() => setOpen({ kind: "variable" })}>
+        <Button size="settings" onPress={() => setOpen({ kind: "variable" })}>
           {t(total ? "developer.variables.create" : "developer.variables.first")}
         </Button>
       </div>

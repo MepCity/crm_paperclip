@@ -61,7 +61,8 @@ const storage = (data: StorageReport, emptyBin = vi.fn()) => (
 
 it("storage lists modules, finds one, and shows its users", async () => {
   render(storage(report));
-  await user.type(screen.getByRole("textbox", { name: "Search modules" }), "lea");
+  await user.click(screen.getByRole("button", { name: "Search modules" }));
+  await user.type(screen.getByRole("searchbox", { name: "Search modules" }), "lea");
   expect(screen.queryByRole("button", { name: "Accounts" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Leads" }));
   expect(screen.getByRole("heading", { name: "Leads: usage by user" })).toBeDefined();
@@ -69,6 +70,25 @@ it("storage lists modules, finds one, and shows its users", async () => {
   expect(screen.getByText("No owner")).toBeDefined();
   await user.click(screen.getByRole("tab", { name: "File Storage" }));
   expect(screen.getAllByText("No data available.").length).toBeGreaterThan(0);
+});
+
+it("focuses the module search and restores the full table on Escape", async () => {
+  render(storage(report));
+
+  const search = within(screen.getByRole("columnheader", { name: /^Module/ })).getByRole("button", {
+    name: "Search modules",
+  });
+  await user.click(search);
+  const field = screen.getByRole("searchbox", { name: "Search modules" });
+  expect(document.activeElement).toBe(field);
+  await user.type(field, "accounts");
+  expect(screen.queryByRole("button", { name: "Leads" })).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(search);
+  expect(screen.getByRole("button", { name: "Leads" })).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Measure again" }));
+  expect(router.refresh).toHaveBeenCalledOnce();
 });
 
 it("storage empties the recycle bin only after a question, and tells about a failure", async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ListBox, ListBoxItem } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -87,7 +88,7 @@ export function ReportsCategorySelector({
       selected: "folder" in value && value.folder === folder.key,
     })),
   ];
-  const current = options.find((option) => option.selected)?.label ?? "";
+  const current = options.find((option) => option.selected);
   const needle = query.trim().toLocaleLowerCase();
   const visible = options.filter((option) => option.label.toLocaleLowerCase().includes(needle));
 
@@ -99,8 +100,8 @@ export function ReportsCategorySelector({
         setIsOpen(next);
       }}
     >
-      <Button variant="recordSelector" aria-label={current} className="gap-4">
-        {current} <Icons.chevronDown className="size-4" aria-hidden />
+      <Button variant="recordSelector" aria-label={current?.label} className="gap-4">
+        {current?.label} <Icons.chevronDown className="size-4" aria-hidden />
       </Button>
       <Popover
         title={t("modules.reports.reports")}
@@ -108,9 +109,9 @@ export function ReportsCategorySelector({
         placement="bottom start"
         offset={4}
         className="w-80 overflow-hidden rounded-md border border-border bg-surface shadow-lg"
-        contentClassName="!p-0 flex flex-col"
+        contentClassName="flex max-h-[inherit] flex-col p-0!"
       >
-        <div className="border-b border-border p-2.5">
+        <div className="shrink-0 border-b border-border p-2.5">
           <TextField
             label={t("modules.reports.searchFolder")}
             placeholder={t("modules.reports.searchFolder")}
@@ -121,27 +122,24 @@ export function ReportsCategorySelector({
             onChange={setQuery}
           />
         </div>
-        <div
-          role="listbox"
+        <ListBox
           aria-label={t("modules.reports.reportFolders")}
-          className="max-h-80 overflow-y-auto py-1"
+          selectionMode="single"
+          selectedKeys={current ? [current.key] : []}
+          items={visible}
+          onSelectionChange={(keys) => {
+            if (keys === "all") return;
+            const next = visible.find((option) => keys.has(option.key));
+            if (next) onChange(next.choice);
+            setIsOpen(false);
+          }}
+          className="min-h-0 max-h-80 flex-1 overflow-y-auto py-1 outline-none"
         >
-          {visible.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              role="option"
-              aria-selected={option.selected}
-              data-selected={option.selected ? "true" : undefined}
-              onClick={() => {
-                onChange(option.choice);
-                setIsOpen(false);
-              }}
-              className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm text-text outline-none transition-colors ${
-                option.selected
-                  ? "bg-surface-selected font-semibold hover:bg-surface-selected/80"
-                  : "font-normal hover:bg-surface-hover focus-visible:bg-surface-hover"
-              } ${option.key === folders[0]?.key ? "border-t border-border" : ""}`}
+          {(option) => (
+            <ListBoxItem
+              id={option.key}
+              textValue={option.label}
+              className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm text-text outline-none data-hovered:bg-surface-hover data-focused:bg-surface-hover data-selected:bg-surface-selected data-selected:font-semibold ${option.key === folders[0]?.key ? "border-t border-border" : ""}`}
             >
               {option.selected ? (
                 <Icons.check className="size-4 shrink-0 text-primary" aria-hidden />
@@ -149,16 +147,16 @@ export function ReportsCategorySelector({
                 <span className="size-4 shrink-0" aria-hidden />
               )}
               <span className="truncate">{option.label}</span>
-            </button>
-          ))}
-        </div>
+            </ListBoxItem>
+          )}
+        </ListBox>
         <button
           type="button"
           onClick={() => {
             setIsOpen(false);
             onManage();
           }}
-          className="flex w-full cursor-pointer items-center gap-2 border-t border-border px-3 py-2.5 text-left text-sm text-text outline-none hover:bg-surface-hover focus-visible:bg-surface-hover"
+          className="flex w-full shrink-0 cursor-pointer items-center gap-2 border-t border-border px-3 py-2.5 text-left text-sm text-text outline-none hover:bg-surface-hover focus-visible:bg-surface-hover"
         >
           <Icons.settings className="size-4 shrink-0" aria-hidden />
           {t("reports.manageFolders")}

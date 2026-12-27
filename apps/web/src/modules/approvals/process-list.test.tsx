@@ -125,6 +125,25 @@ describe("process list", () => {
     expect(screen.getByRole("link", { name: "Big deals" })).toBeTruthy();
   });
 
+  it("searches populated review processes and restores the list when cleared", async () => {
+    const user = userEvent.setup();
+    stubServer({
+      "GET /crm/v2.1/settings/review_processes": () => ({
+        review_processes: [
+          testProcess({ kind: "review" }),
+          testProcess({ id: "other", kind: "review", name: "Field check" }),
+        ],
+      }),
+    });
+    render(<ReviewProcessListScreen orgSlug="test-org" />);
+    await screen.findByRole("link", { name: "Field check" });
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    await user.type(search, "field");
+    expect(screen.queryByRole("link", { name: "Big deals" })).toBeNull();
+    await user.clear(search);
+    expect(screen.getByRole("link", { name: "Big deals" })).toBeTruthy();
+  });
+
   it("deletes a review process", async () => {
     const user = userEvent.setup();
     const { calls } = stubServer({

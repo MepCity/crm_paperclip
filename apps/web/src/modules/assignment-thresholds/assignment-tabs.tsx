@@ -17,6 +17,7 @@ export function AssignmentTabs({
     <PageLinks
       label={t("modules.assignment.settings")}
       current={current}
+      atCardEdge
       pages={[
         { id: "rules", label: t("thresholds.rulesTab"), href: `${base}rules` },
         { id: "thresholds", label: t("thresholds.thresholdsTab"), href: `${base}thresholds` },

@@ -2,8 +2,8 @@
 
 import { addDays, formatDateTime, startOfZonedDay, zonedDay } from "@crm/core/format";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
@@ -26,7 +27,11 @@ import {
   TRANSFER_MODULES,
 } from "./types";
 
-const STATUS_VARIANT = { running: "neutral", completed: "success", failed: "danger" } as const;
+const STATUS_COLOR = {
+  running: "bg-text-muted",
+  completed: "bg-success",
+  failed: "bg-danger",
+} as const;
 const STATUS_KEYS = {
   running: "records.transfer.statusRunning",
   completed: "records.transfer.statusCompleted",
@@ -78,8 +83,12 @@ export function ExportHistory({
       className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{t("records.transfer.exportHistoryTitle")}</h2>
-        <Button variant="secondary" onPress={toggle}>
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-text-strong">
+          {t("records.transfer.exportHistoryTitle")}
+          <Icons.info className="size-4 text-text-muted" aria-hidden />
+        </h2>
+        <Button size="settings" onPress={toggle}>
+          <Icons.filter className="size-4" aria-hidden />
           {t(filtering ? "records.transfer.clearFilter" : "records.transfer.applyFilter")}
         </Button>
       </div>
@@ -146,12 +155,23 @@ export function ExportHistory({
           {shown.map((j) => (
             <TableRow key={j.id}>
               <TableCell>{moduleLabel(j.module)}</TableCell>
-              <TableCell>{j.createdBy.name}</TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2">
+                  <UserAvatarPlaceholder />
+                  {j.createdBy.name}
+                </span>
+              </TableCell>
               <TableCell>{formatDateTime(j.createdAt, orgFormat)}</TableCell>
               <TableCell>{j.rowCount}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={STATUS_VARIANT[j.status]}>{t(STATUS_KEYS[j.status])}</Badge>
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${STATUS_COLOR[j.status]}`}
+                      aria-hidden
+                    />
+                    {t(STATUS_KEYS[j.status])}
+                  </span>
                   {j.status === "failed" ? (
                     <span className="text-text-muted">{reasonMessage(j.code, t)}</span>
                   ) : null}

@@ -130,6 +130,10 @@ html[data-mode]
   --color-accent-amber: light-dark(#f18e0a, #f5a93f);
   --color-accent-yellow: light-dark(#e7b910, #e7c640);
   --color-panel-border: light-dark(#dcdbee, #313849);
+  --color-settings-description: light-dark(#434d5f, #bac4d5);
+  --color-settings-storage-notice: light-dark(#fff8df, #3d3424);
+  --color-settings-help-flag-text: light-dark(#211303, #fff8eb);
+  --color-settings-illustration-blob: light-dark(#eff1f5, #30394b);
   --color-settings-nav-border: light-dark(#dce3ef, #394153);
   --color-settings-nav-text: light-dark(#313949, #e4e8f2);
   --color-settings-nav-active: light-dark(#f0f4fc, #293449);

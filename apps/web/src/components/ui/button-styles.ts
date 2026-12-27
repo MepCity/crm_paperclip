@@ -51,6 +51,7 @@ export const buttonSizes = {
   listIcon: "h-(--size-list-view-icon) w-(--size-list-view-icon) text-sm p-0",
   listToolbar: "h-(--size-button-split-height) text-md px-3 py-0",
   listSelection: "h-(--size-button-ellipsis-height) text-md px-3 py-0",
+  settings: "h-(--size-settings-action-height) text-sm font-medium! px-3 py-0",
   toolbar: "h-(--size-button-split-height) text-sm px-3 py-0",
   splitPrimary:
     "h-(--size-button-split-height) min-w-(--size-button-split-primary) text-md px-2 py-0",

@@ -12,7 +12,9 @@
 }
 
 .settings-page {
-  padding: var(--size-settings-page-inset);
+  --size-settings-content-inset: calc(var(--size-settings-page-inset) - 1px);
+  min-height: 100%;
+  padding: var(--size-settings-page-inset) var(--size-settings-content-inset);
 }
 
 .settings-page:has(> .settings-support-access) {
@@ -70,6 +72,8 @@
 .settings-page :is(header, h1, h2):not(.sr-only) + :is(p, .text-sm, .text-md) {
   max-width: none;
   font-size: var(--text-settings-body);
+  line-height: var(--leading-settings-body);
+  color: var(--color-settings-description);
 }
 
 .settings-page
@@ -104,11 +108,16 @@
 }
 
 .settings-page > [data-settings-tabs]:first-child,
-.settings-page > :is(section, div) > :is([data-settings-tabs], [role="tablist"]):first-child,
+.settings-page
+  > :is(section, div)
+  > :is(
+    [data-settings-tabs],
+    [role="tablist"]:not(.rounded-full, [data-template-types])
+  ):first-child,
 .settings-page > :is(section, div) > .flex-col:first-child > [role="tablist"]:first-child,
 .settings-page > :is(div, section) > .px-6:first-child > [data-settings-tabs]:first-child {
-  margin: calc(-1 * var(--size-settings-page-inset)) calc(-1 * var(--size-settings-page-inset)) 0;
-  padding-inline: var(--size-settings-page-inset);
+  margin: calc(-1 * var(--size-settings-page-inset)) calc(-1 * var(--size-settings-content-inset)) 0;
+  padding-inline: var(--size-settings-content-inset);
   overflow-x: auto;
 }
 
@@ -141,7 +150,7 @@
   background: var(--color-surface);
 }
 
-.settings-page table > :is(thead, tbody) > tr {
+.settings-page table > tbody > tr {
   border-bottom: 1px solid var(--color-settings-nav-border);
 }
 
@@ -156,7 +165,24 @@
 
 .settings-page table > thead > tr > th {
   color: var(--color-text-strong);
+  font-size: var(--text-settings-body);
   font-weight: var(--font-weight-semibold);
+  text-transform: none;
+}
+
+.settings-page table [data-switch-track][data-selected],
+.settings-page [data-settings-run-switch] [data-switch-track][data-selected] {
+  border-color: var(--color-success);
+  background: var(--color-success);
+}
+
+.settings-page table [data-switch-track][data-selected] .crm-switch-slider > span,
+.settings-page
+  [data-settings-run-switch]
+  [data-switch-track][data-selected]
+  .crm-switch-slider
+  > span {
+  background: var(--color-success-text);
 }
 
 /* Tables without a scroll wrapper still need an outer frame. */
@@ -251,9 +277,17 @@ html[data-motion="minimum"] .settings-nav-rows[data-animate] {
   transition-property: none;
 }
 
+html[data-motion="minimum"] .settings-page .animate-spin {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .settings-nav-rows[data-animate] {
     transition: none;
+  }
+
+  .settings-page .animate-spin {
+    animation: none;
   }
 }
 
@@ -292,6 +326,7 @@ html[data-motion="minimum"] .settings-nav-rows[data-animate] {
 
   .settings-page {
     --size-settings-page-inset: var(--size-settings-frame-gap);
+    --size-settings-content-inset: var(--size-settings-page-inset);
   }
 
   .settings-page > .settings-module-frame {
@@ -352,4 +387,17 @@ html[data-motion="minimum"] .settings-nav-rows[data-animate] {
 /* Page bodies that already sat under a tab strip share the card's horizontal inset. */
 .settings-page > :is(div, section) > :is(.p-6, .p-8, .px-6) {
   padding-inline: 0;
+}
+
+.settings-help-flag {
+  isolation: isolate;
+}
+
+.settings-help-flag::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--color-help-tab);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  content: "";
 }

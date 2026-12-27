@@ -5,6 +5,7 @@ import { AUTOMATION_MODULES, type InlineAction, type RuleAction } from "@crm/cor
 import { formatDateTime } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -23,7 +24,6 @@ import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
 import { setWebhookDelivery } from "@/modules/automation-rules/actions";
-import { controlClass } from "@/modules/automation-rules/controls";
 import {
   HeaderFilter,
   PageHead,
@@ -502,22 +502,22 @@ export function ActionLibraryPage({
       <PageHead
         title={t(`automation.library.heading.${tab}`)}
         intro={t(`automation.library.about.${tab}`)}
-      >
+      />
+      <div className="flex flex-wrap items-center gap-3">
         {/* Of the tabs on the screen the reference CRM searches in the tasks only. */}
         {(tab === "tasks" || !SHOWN_TABS.some((id) => id === tab)) && (
-          <input
-            type="search"
-            aria-label={t("automation.library.search")}
-            placeholder={t("automation.library.search")}
-            className={controlClass}
+          <SettingsListSearch
+            label={t("automation.library.search")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         )}
         {kinds[0] && (
-          <Button onPress={() => setOpen("new")}>{t(`automation.library.new.${kinds[0]}`)}</Button>
+          <Button size="settings" className="ms-auto" onPress={() => setOpen("new")}>
+            {t(`automation.library.new.${kinds[0]}`)}
+          </Button>
         )}
-      </PageHead>
+      </div>
       {views && (
         <Pills
           label={t(`automation.library.heading.${tab}`)}

@@ -26,22 +26,28 @@ export function ExportStart({
   const title = t("records.transfer.startExport");
   return (
     <section className="mb-6 rounded-lg border border-border bg-surface p-6 shadow-xs">
-      <h2 className="text-xl font-semibold">{t("records.transfer.exportDataTitle")}</h2>
-      <p className="mt-2 text-text-muted">
-        {t("records.transfer.exportDataLimit")} {t("records.transfer.exportDataBackup")}{" "}
-        {backupHref ? (
-          <Link href={backupHref} variant="text" className="underline">
-            {t("records.transfer.exportDataBackupLink")}
-          </Link>
-        ) : (
-          t("records.transfer.exportDataBackupLink")
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <header className="min-w-0 flex-1 basis-64">
+          <h2 className="text-xl font-semibold text-text-strong">
+            {t("records.transfer.exportDataTitle")}
+          </h2>
+          <p className="mt-2 text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+            {t("records.transfer.exportDataLimit")} {t("records.transfer.exportDataBackup")}{" "}
+            {backupHref ? (
+              <Link href={backupHref} variant="text" className="underline">
+                {t("records.transfer.exportDataBackupLink")}
+              </Link>
+            ) : (
+              t("records.transfer.exportDataBackupLink")
+            )}
+          </p>
+        </header>
+        {modules.length > 0 && (
+          <Button size="settings" className="ms-auto" onPress={() => setOpen(true)}>
+            {title}
+          </Button>
         )}
-      </p>
-      {modules.length > 0 ? (
-        <Button className="mt-4" onPress={() => setOpen(true)}>
-          {title}
-        </Button>
-      ) : null}
+      </div>
       <DialogTrigger isOpen={open} onOpenChange={setOpen}>
         <Dialog title={title} aria-label={title}>
           {({ close }) => (

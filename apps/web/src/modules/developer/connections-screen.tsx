@@ -10,6 +10,7 @@ import { formatDateTime } from "@crm/core/format";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -137,16 +138,13 @@ export function ConnectionsScreen({
         </div>
         <div className="min-w-0 flex-1 basis-96 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="search"
-              aria-label={t("developer.common.search")}
-              placeholder={t("developer.common.search")}
-              className={`${controlClass} max-w-xs`}
+            <SettingsListSearch
+              label={t("developer.common.search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
             <div className="grow" />
-            <Button onPress={() => setOpen({ kind: "edit" })}>
+            <Button size="settings" onPress={() => setOpen({ kind: "edit" })}>
               {t("developer.connections.create")}
             </Button>
           </div>

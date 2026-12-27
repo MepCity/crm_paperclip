@@ -38,7 +38,7 @@
     "purchaseOrder": "Purchase Order Reports",
     "other": "No folder"
   },
-  "noMatches": "No report fits this choice.",
+  "noMatches": "No reports found",
   "scheduledNone": "No report is scheduled.",
   "edit": "Edit",
   "clone": "Clone",

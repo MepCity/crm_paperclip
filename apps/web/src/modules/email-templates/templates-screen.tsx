@@ -1,8 +1,9 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { ArrowUpDown, HelpCircle, Search, Star } from "lucide-react";
+import { ArrowUpDown, HelpCircle, Star } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -168,20 +169,12 @@ export function TemplatesScreen<Item extends TemplateRow>({
       </div>
       <div className="my-4 flex flex-wrap items-center gap-3">
         {/* Search Template Input */}
-        <div className="relative flex items-center">
-          <Search
-            className="pointer-events-none absolute left-2.5 size-4 text-text-muted"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label={t("modules.templates.search")}
-            placeholder={t("modules.templates.search")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-48 rounded-md border border-border bg-surface py-1.5 pl-8 pr-3 text-sm text-text placeholder:text-text-placeholder focus:border-primary focus:outline-hidden md:w-56"
-          />
-        </div>
+        <SettingsListSearch
+          label={t("modules.templates.search")}
+          placeholder={t("modules.templates.search")}
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+        />
 
         {/* Module Selector */}
         <div className="flex items-center">
@@ -212,7 +205,7 @@ export function TemplatesScreen<Item extends TemplateRow>({
         >
           <HelpCircle className="size-4" strokeWidth={1.5} />
         </button>
-        <Button className="ml-auto" onPress={() => setDialog({ kind: "create" })}>
+        <Button size="settings" className="ml-auto" onPress={() => setDialog({ kind: "create" })}>
           {t("modules.templates.new")}
         </Button>
       </div>
