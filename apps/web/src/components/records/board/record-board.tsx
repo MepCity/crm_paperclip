@@ -1,6 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { PicklistColor } from "@crm/core/records";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { picklistColor } from "@/components/records/picklist-color";
 import { Button } from "@/components/ui/button";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
@@ -27,6 +29,7 @@ export interface BoardCard {
 export interface BoardColumn {
   key: string;
   label: string;
+  color?: PicklistColor;
   count: number;
   percentage?: string;
   totalText?: string;
@@ -46,7 +49,7 @@ export interface RecordBoardProps {
   /** Pure module-owned projection for pending and redirected moves; omitted preserves all rows. */
   buildOptimisticCard?: (card: BoardCard, targetColumn: BoardColumn) => BoardCard;
   loading?: boolean;
-  /** Column header colouring; only `mono_color` is documented, so it keeps the current look. */
+  /** The style saved with the view. Explicit picklist colors decorate their own columns. */
   headerStyle?: string;
   /** Ticked cards, for the mass actions of the list; omitted draws no checkboxes. */
   selection?: { ids: readonly string[]; onChange: (ids: string[]) => void } | undefined;
@@ -152,6 +155,11 @@ export function RecordBoard({
               cards.push(movement.card);
           }
           const folded = collapsed.includes(column.key);
+          const selectedCount = selection
+            ? cards.filter(({ id }) => selection.ids.includes(id)).length
+            : 0;
+          const allSelected = cards.length > 0 && selectedCount === cards.length;
+          const color = picklistColor(column.color);
           return (
             <section
               key={column.key}
@@ -169,7 +177,13 @@ export function RecordBoard({
                 if (source) void move(source.id, source.from, column.key);
               }}
             >
-              <header className="record-board-header" data-header-style={headerStyle}>
+              <header
+                className="record-board-header"
+                data-header-style={headerStyle}
+                data-column-color={column.color}
+                data-has-selection={selectedCount > 0 || undefined}
+                style={color ? ({ "--board-column-color": color } as CSSProperties) : undefined}
+              >
                 <div className="record-board-heading">
                   <span>{column.label}</span>
                   <span className="record-board-count">{column.count}</span>
@@ -185,6 +199,25 @@ export function RecordBoard({
                 {column.totalText !== undefined ? (
                   <div className="font-semibold record-board-total">{column.totalText}</div>
                 ) : null}
+                {selection && !loading && cards.length > 0 ? (
+                  <input
+                    type="checkbox"
+                    className="record-board-checkbox"
+                    aria-label={t("records.kanban.selectColumn", { column: column.label })}
+                    checked={allSelected}
+                    ref={(input) => {
+                      if (input) input.indeterminate = selectedCount > 0 && !allSelected;
+                    }}
+                    onChange={(event) => {
+                      const ids = new Set(cards.map((card) => card.id));
+                      selection.onChange(
+                        event.target.checked
+                          ? [...new Set([...selection.ids, ...ids])]
+                          : selection.ids.filter((id) => !ids.has(id)),
+                      );
+                    }}
+                  />
+                ) : null}
               </header>
               <div className="record-board-cards" hidden={folded}>
                 {loading ? (
@@ -195,6 +228,7 @@ export function RecordBoard({
                       key={card.id}
                       className="record-board-card"
                       data-board-card={card.id}
+                      data-selected={selection?.ids.includes(card.id) || undefined}
                       draggable={!card.locked && !pending.current.has(card.id)}
                       onDragStart={(event) => {
                         dragging.current = { id: card.id, from: column.key };
@@ -226,6 +260,8 @@ export function RecordBoard({
                         <div
                           // biome-ignore lint/suspicious/noArrayIndexKey: ordered, stateless display lines can repeat text
                           key={`${index}-${row.text}`}
+                          data-board-title={index === 0 || undefined}
+                          data-board-field={row.fieldKey}
                           className={
                             [
                               row.tone === "danger" ? "text-danger" : "",

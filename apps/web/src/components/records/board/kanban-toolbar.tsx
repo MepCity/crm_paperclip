@@ -28,7 +28,7 @@ export function KanbanToolbar({ module, linkField }: { module: string; linkField
       <span className="relative inline-flex h-[27px] w-[109px] items-center">
         <select
           aria-label={t("records.kanban.grouping")}
-          className="h-full w-full appearance-none rounded border border-control-border bg-surface pl-2 pr-6 text-sm text-(--color-text-muted) outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          className="h-full w-full pl-2 pr-6 text-(--color-text-muted)"
           value={view?.id ?? ""}
           onChange={(event) => {
             const chosen = event.target.value;
@@ -46,10 +46,6 @@ export function KanbanToolbar({ module, linkField }: { module: string; linkField
           {mayManage ? <option value={CREATE_VALUE}>{t("records.kanban.create")}</option> : null}
           <option value={MANAGE_VALUE}>{t("records.kanban.manage")}</option>
         </select>
-        <Icons.recordFormCaret
-          aria-hidden
-          className="pointer-events-none absolute right-3 h-[5px] w-2 text-(--color-text-muted)"
-        />
       </span>
       <Button
         variant="ghost"

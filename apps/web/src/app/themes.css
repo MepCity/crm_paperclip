@@ -87,6 +87,11 @@ html[data-mode]
   --color-surface-pressed: light-dark(#e5e7eb, #2f3749);
   --color-focus-ring: light-dark(#5464f2, #9ba8ff);
   --color-overlay: light-dark(#313949, #05070c);
+  --color-board-header: light-dark(#d9f4f7, #203b43);
+  --color-board-header-rule: light-dark(#96d0d0, #437880);
+  --color-board-count: light-dark(#bde4e7, #315761);
+  --color-intro-illustration-backdrop: light-dark(#edf0f4, #303848);
+  --color-date-picker-outside: light-dark(#6b7487, #9ba5b9);
   --color-rail-surface: light-dark(#223458, #161b28);
   --color-rail-surface-raised: light-dark(#374d7f, #252d40);
   --color-rail-border: light-dark(#505d81, #3a4560);

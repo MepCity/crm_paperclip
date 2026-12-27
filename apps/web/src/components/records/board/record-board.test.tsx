@@ -340,10 +340,47 @@ it("folds a column, loads more cards and ticks a card", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Show more" }));
   expect(onShowMore).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Record" }));
   expect(onChange).toHaveBeenCalledWith(["other", "card"]);
   fireEvent.click(screen.getByRole("button", { name: "Collapse First" }));
-  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Select Record" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Expand First" }));
-  expect(screen.getByRole("checkbox")).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Select Record" })).toBeTruthy();
+});
+
+it("selects just the loaded cards of one column and keeps a mixed column visible", () => {
+  const onChange = vi.fn();
+  const [first, second] = columns;
+  if (!first || !second) throw new Error("Expected two columns");
+  const grouped: readonly BoardColumn[] = [
+    {
+      ...first,
+      color: "pink",
+      count: 3,
+      cards: [...first.cards, { id: "second", rows: [{ text: "Second" }] }],
+    },
+    second,
+  ];
+  const board = (ids: string[]) => (
+    <RecordBoard
+      columns={grouped}
+      createLabel="Create"
+      onMove={vi.fn()}
+      selection={{ ids, onChange }}
+    />
+  );
+  const view = render(board(["other", "card"]));
+  const checkbox = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Select records in First",
+  });
+  expect(checkbox.indeterminate).toBe(true);
+  expect(checkbox.closest("header")?.dataset.hasSelection).toBe("true");
+  expect(checkbox.closest("header")?.dataset.columnColor).toBe("pink");
+  fireEvent.click(checkbox);
+  expect(onChange).toHaveBeenLastCalledWith(["other", "card", "second"]);
+  view.rerender(board(["other", "card", "second"]));
+  expect(checkbox.checked).toBe(true);
+  expect(checkbox.indeterminate).toBe(false);
+  fireEvent.click(checkbox);
+  expect(onChange).toHaveBeenLastCalledWith(["other"]);
 });

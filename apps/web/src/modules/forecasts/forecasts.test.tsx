@@ -115,6 +115,7 @@ const list = (props: Partial<ComponentProps<typeof ForecastsScreen>> = {}) => (
 
 it("offers the configuration only to an administrator", async () => {
   const view = render(list({ settings: null, administrator: false, manages: false }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
   expect(screen.queryByRole("button", { name: "Configure Now" })).toBeNull();
   expect(screen.getByText("An administrator has to configure forecasts first.")).toBeTruthy();
   view.rerender(list({ settings: null }));

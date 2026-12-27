@@ -3,10 +3,10 @@
 import "@/components/parts.css";
 import { parseDate } from "@internationalized/date";
 import { useEffect, useId, useRef, useState } from "react";
-import { Calendar, FieldError, Input, Label, Popover, TextField } from "react-aria-components";
+import { FieldError, Input, Label, Popover, TextField } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useDateMask } from "@/lib/records/use-date-mask";
-import { CalendarContent } from "./date-picker";
+import { DateCalendar, dateCalendarDialogClass, dateCalendarPopoverClass } from "./date-picker";
 import type { TextFieldProps } from "./text-field";
 
 /** The calendar supplements the existing editable date text and never normalizes invalid input. */
@@ -51,6 +51,11 @@ export function TextCalendarField({
   } catch {
     /* Invalid and partial entries remain editable and are validated by the form. */
   }
+  function closeCalendar() {
+    setOpen(false);
+    input.current?.focus();
+  }
+
   return (
     <TextField {...props} value={value} onChange={onChange} className="flex flex-col gap-1">
       <Label className={hideLabel ? "sr-only" : "record-label text-md"}>{label}</Label>
@@ -106,27 +111,30 @@ export function TextCalendarField({
         isOpen={open}
         onOpenChange={setOpen}
         placement="bottom start"
-        className="rounded-md border border-border bg-surface shadow-lg outline-none"
-        style={{ minWidth: "var(--trigger-width)" }}
+        className={dateCalendarPopoverClass}
       >
         <section
           id={calendarId}
           role="dialog"
           aria-label={t("common.calendarOf", { label })}
-          className="p-3 outline-none"
+          className={dateCalendarDialogClass}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              closeCalendar();
+            }
+          }}
         >
-          <Calendar
+          <DateCalendar
             autoFocus={keyboardOpen}
             aria-label={label}
             value={selected}
             onChange={(day) => {
               onChange?.(mask.toDisplay(day.toString()));
-              setOpen(false);
-              input.current?.focus();
+              closeCalendar();
             }}
-          >
-            <CalendarContent />
-          </Calendar>
+          />
         </section>
       </Popover>
     </TextField>

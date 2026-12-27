@@ -1,4 +1,5 @@
-import { cleanup, screen } from "@testing-library/react";
+import { getLocalTimeZone, today } from "@internationalized/date";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { describedBy, submittedValues } from "@/test/dom";
@@ -89,6 +90,33 @@ test("DatePicker closes the calendar with Escape", async () => {
 
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("grid")).toBeNull();
+});
+
+test("keeps six full weeks and distinguishes weekends, adjacent months and the selected day", async () => {
+  const user = userEvent.setup();
+  render(<DatePicker name="due" label="Due date" defaultValue="2026-02-07" />);
+  await openCalendar(user);
+  const grid = screen.getByRole("grid");
+  const weeks = grid.querySelectorAll("tbody tr");
+  expect(weeks).toHaveLength(6);
+  for (const week of weeks) expect(week.children).toHaveLength(7);
+  const day = (pattern: RegExp) => within(grid).getByRole("button", { name: pattern });
+  expect(day(/February 7, 2026/).classList.contains("date-calendar-weekend")).toBe(true);
+  expect(day(/February 8, 2026/).classList.contains("date-calendar-weekend")).toBe(true);
+  expect(day(/February 9, 2026/).classList.contains("date-calendar-weekend")).toBe(false);
+  expect(day(/February 7, 2026/).hasAttribute("data-selected")).toBe(true);
+  expect(grid.querySelectorAll("[data-outside-month]")).toHaveLength(14);
+});
+
+test("distinguishes today from the selected day", async () => {
+  const user = userEvent.setup();
+  const current = today(getLocalTimeZone());
+  const chosen = current.set({ day: current.day === 1 ? 2 : 1 });
+  render(<DatePicker label="Due date" defaultValue={chosen.toString()} />);
+  await openCalendar(user);
+  const grid = screen.getByRole("grid");
+  expect(grid.querySelector("[data-today]")?.textContent).toBe(String(current.day));
+  expect(grid.querySelector("[data-selected]")?.textContent).toBe(String(chosen.day));
 });
 
 test("DatePicker shows its description to assistive technology", () => {

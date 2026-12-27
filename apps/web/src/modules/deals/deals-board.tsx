@@ -258,6 +258,7 @@ export function buildDealsBoardProps(input: {
     return {
       key: opt.storedValue,
       label: opt.displayValue,
+      ...(opt.color ? { color: opt.color } : {}),
       count: stageRecords.length,
       percentage: `${opt.stage?.probability ?? 0}%`,
       totalText: formatCurrency(sum, homeCurrencyCode(orgFormat), orgFormat),
@@ -404,7 +405,11 @@ function StageBoard({
     return map;
   }, [summary.data]);
 
-  const { cards: stageCards, loading: cardsLoading } = useBoardCards({
+  const {
+    cards: stageCards,
+    overdueIds,
+    loading: cardsLoading,
+  } = useBoardCards({
     module: "Deals",
     orgSlug,
     query: {
@@ -441,12 +446,15 @@ function StageBoard({
           fieldDefinitions: metadata.fields,
           format: orgFormat,
         }),
-        actions: <DealCardActions orgSlug={orgSlug} deal={deal} />,
+        actions: (
+          <DealCardActions orgSlug={orgSlug} deal={deal} overdue={overdueIds.has(deal.id)} />
+        ),
       }));
 
       return {
         key: stage.storedValue,
         label: stage.displayValue,
+        ...(stage.color ? { color: stage.color } : {}),
         count,
         percentage: `${stage.stage?.probability ?? 0}%`,
         totalText: formatColumnTotal(sum ?? 0, aggregateBy, metadata.fields, orgFormat),
@@ -457,6 +465,7 @@ function StageBoard({
   }, [
     stageOptions,
     stageCards,
+    overdueIds,
     mayEdit,
     summaryMap,
     stageDisplayMap,

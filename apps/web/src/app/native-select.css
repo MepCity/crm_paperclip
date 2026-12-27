@@ -1,0 +1,110 @@
+@layer base {
+  select:where(:not([multiple], [size], [hidden], [data-react-aria-prevent-focus] select)) {
+    height: var(--size-native-select-row);
+    border: 1px solid var(--color-control-border);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    padding-inline-start: 0.75rem;
+  }
+}
+
+:where(select:not([multiple], [size], [hidden], [data-react-aria-prevent-focus] select)) {
+  appearance: none;
+  border-radius: var(--radius-native-select);
+  padding-block: 0;
+  padding-inline-end: 1.75rem;
+  font-size: var(--text-control);
+  background-image: conic-gradient(
+    from -45deg at 50% 100%,
+    var(--color-text-muted) 90deg,
+    transparent 0
+  );
+  background-size: var(--size-native-select-caret) calc(var(--size-native-select-caret) / 2);
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+
+  &:dir(rtl) {
+    background-position: left 0.75rem center;
+  }
+
+  &:is(:focus, :open) {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-form-focus-glow);
+    outline: 1px solid transparent;
+  }
+
+  &:disabled {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  @supports (appearance: base-select) {
+    &,
+    &::picker(select) {
+      appearance: base-select;
+    }
+
+    background-image: none;
+    padding-inline-end: 0.75rem;
+
+    &::picker-icon {
+      content: "";
+      width: var(--size-native-select-caret);
+      height: calc(var(--size-native-select-caret) / 2);
+      align-self: center;
+      background-color: var(--color-text-muted);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+
+    &::picker(select) {
+      box-sizing: border-box;
+      max-height: var(--size-native-select-picker-max-height);
+      overflow-y: auto;
+      padding: var(--size-native-select-picker-inset);
+      border: 1px solid var(--color-control-border);
+      border-radius: var(--radius-native-select);
+      background-color: var(--color-surface);
+      color: var(--color-text);
+      font: inherit;
+      box-shadow: var(--shadow-lg);
+    }
+
+    & option {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-height: var(--size-native-select-row);
+      padding-inline: 2rem 0.5rem;
+      border-radius: var(--radius-md);
+
+      &:is(:hover, :focus) {
+        background-color: var(--color-surface-selected);
+      }
+
+      &:checked {
+        font-weight: var(--font-weight-semibold);
+
+        &::checkmark {
+          content: "✓" / "";
+          position: absolute;
+          inset-block: 0;
+          inset-inline-start: 0.5rem;
+          display: grid;
+          place-items: center;
+          width: 1rem;
+          color: var(--color-primary-hover);
+        }
+      }
+    }
+  }
+
+  @media (forced-colors: active) {
+    appearance: auto;
+    background-image: none;
+
+    &:focus {
+      outline-color: Highlight;
+    }
+  }
+}

@@ -848,6 +848,20 @@ test("calendar supports keyboard opening and a disabled field cannot open it", a
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("Escape from the calendar restores focus to the editable date", async () => {
+  const user = userEvent.setup();
+  render(<Controlled type="date" initial="2026-02-07" />);
+  const input = screen.getByRole("textbox", { name: "Example" });
+  input.focus();
+  await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+  const dialog = screen.getByRole("dialog", { name: "Example calendar" });
+  expect(dialog.querySelectorAll("tbody tr")).toHaveLength(6);
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(input);
+});
+
 test("calendar dismisses on an outside click without changing the date", async () => {
   const user = userEvent.setup();
   const change = vi.fn();

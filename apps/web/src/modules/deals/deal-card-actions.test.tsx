@@ -16,7 +16,7 @@ const deal = { id: "d1", fields: { Deal_Name: "Chanay" } };
 
 it("opens the task form and the add-activity menu for the card's deal", async () => {
   const user = userEvent.setup();
-  render(<DealCardActions orgSlug="acme" deal={deal} />);
+  render(<DealCardActions orgSlug="acme" deal={deal} overdue />);
 
   await user.click(screen.getByRole("button", { name: "New task for Chanay" }));
   expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("Tasks"));
@@ -39,8 +39,16 @@ it("offers nothing to a member who may not create activities", () => {
         } as never
       }
     >
-      <DealCardActions orgSlug="acme" deal={deal} />
+      <DealCardActions orgSlug="acme" deal={deal} overdue />
     </PermissionsProvider>,
   );
   expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("img", { name: "Open overdue activity" })).toBeTruthy();
+});
+
+it("shows only the add menu when the record has no overdue open activity", () => {
+  render(<DealCardActions orgSlug="acme" deal={deal} overdue={false} />);
+  expect(screen.queryByRole("button", { name: /New task/ })).toBeNull();
+  expect(screen.queryByRole("img", { name: "Open overdue activity" })).toBeNull();
+  expect(screen.getByRole("button", { name: /Add activity/ })).toBeTruthy();
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { type DateValue, parseDate } from "@internationalized/date";
+import { type DateValue, getDayOfWeek, parseDate } from "@internationalized/date";
 import {
   DatePicker as AriaDatePicker,
   type DatePickerProps as AriaDatePickerProps,
@@ -11,6 +11,7 @@ import {
   CalendarGridBody,
   CalendarGridHeader,
   CalendarHeaderCell,
+  type CalendarProps,
   DateField,
   DateInput,
   DateSegment,
@@ -24,6 +25,10 @@ import {
   Text,
 } from "react-aria-components";
 import { Icons } from "./icon";
+import "./date-picker.css";
+
+export const dateCalendarPopoverClass = "date-calendar-popover";
+export const dateCalendarDialogClass = "date-calendar-dialog";
 
 const styles = {
   field: "flex flex-col gap-1",
@@ -41,20 +46,12 @@ const styles = {
     "flex cursor-default items-center justify-center rounded-md px-2 py-2 outline-none " +
     "data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-hovered:bg-surface-hover data-pressed:bg-surface-pressed",
-  popover: "rounded-md border border-border bg-surface shadow-lg outline-none",
-  dialog: "p-3 outline-none",
   calendarHeader: "mb-2 flex items-center justify-between gap-1",
   heading: "flex-1 text-center text-sm font-semibold text-text",
   navButton:
     "flex cursor-default items-center justify-center rounded-md p-1 text-text outline-none " +
     "data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-hovered:bg-surface-hover data-pressed:bg-surface-pressed",
-  weekday: "w-8 pb-1 text-center text-xs font-semibold text-text-muted",
-  day:
-    "flex h-8 w-8 cursor-default items-center justify-center rounded-md text-sm text-text outline-none " +
-    "data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
-    "data-hovered:bg-surface-hover data-outside-month:text-text-muted data-pressed:bg-surface-pressed " +
-    "data-selected:bg-primary data-selected:text-primary-text data-today:font-semibold",
   description: "text-sm text-text-muted",
   error: "text-sm text-danger",
 } as const;
@@ -145,11 +142,9 @@ export function DatePicker({
             </Text>
           )}
           <FieldError className={styles.error}>{errorMessage}</FieldError>
-          <Popover className={styles.popover}>
-            <Dialog className={styles.dialog}>
-              <Calendar>
-                <CalendarContent />
-              </Calendar>
+          <Popover className={dateCalendarPopoverClass} placement="bottom start">
+            <Dialog className={dateCalendarDialogClass}>
+              <DateCalendar />
             </Dialog>
           </Popover>
         </>
@@ -161,10 +156,12 @@ export function DatePicker({
   return locale ? <I18nProvider locale={locale}>{picker}</I18nProvider> : picker;
 }
 
-/** Shared calendar body for segmented and freely typed date fields. */
-export function CalendarContent() {
+/** Shared calendar for segmented and freely typed date fields. */
+export function DateCalendar(
+  props: Pick<CalendarProps<DateValue>, "aria-label" | "autoFocus" | "value" | "onChange">,
+) {
   return (
-    <>
+    <Calendar {...props} weeksInMonth={6}>
       <header className={styles.calendarHeader}>
         <Button slot="previous" className={styles.navButton}>
           <Icons.chevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -174,14 +171,24 @@ export function CalendarContent() {
           <Icons.chevronRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </header>
-      <CalendarGrid>
+      <CalendarGrid className="date-calendar-grid">
         <CalendarGridHeader>
-          {(day) => <CalendarHeaderCell className={styles.weekday}>{day}</CalendarHeaderCell>}
+          {(day) => (
+            <CalendarHeaderCell className="date-calendar-weekday">{day}</CalendarHeaderCell>
+          )}
         </CalendarGridHeader>
         <CalendarGridBody>
-          {(date) => <CalendarCell date={date} className={styles.day} />}
+          {(date) => {
+            const weekday = getDayOfWeek(date, "en-US", "sun");
+            return (
+              <CalendarCell
+                date={date}
+                className={`date-calendar-day${weekday === 0 || weekday === 6 ? " date-calendar-weekend" : ""}`}
+              />
+            );
+          }}
         </CalendarGridBody>
       </CalendarGrid>
-    </>
+    </Calendar>
   );
 }

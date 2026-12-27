@@ -1,3 +1,4 @@
+import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -14,7 +15,14 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => push.mockReset());
 afterEach(cleanup);
 
-async function setup(org: string, withView = true) {
+async function setup(
+  org: string,
+  withView = true,
+  seed?: (
+    fixture: ReturnType<typeof createFixtureRecordService>,
+    bare: RecordData,
+  ) => Promise<void>,
+) {
   const ctx = {
     orgId: `module-board-${org}`,
     orgSlug: "board",
@@ -41,6 +49,7 @@ async function setup(org: string, withView = true) {
       sharedTo: "only_me",
     });
   const bare = await fixture.create("Vendors", { Vendor_Name: "Bare vendor" });
+  await seed?.(fixture, bare);
   const onExit = vi.fn();
   const onSelect = vi.fn();
   const viewId = (await fixture.listViews("Vendors"))[0]?.id as string;
@@ -98,4 +107,27 @@ test("a module without a Kanban view asks for one and leaves when that is cancel
   await screen.findByRole("dialog", { name: "Kanban View - Settings" });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(onExit).toHaveBeenCalled());
+});
+
+test("the overdue marker requires a linked open overdue activity", async () => {
+  await setup("activities", true, async (fixture, bare) => {
+    const other = await fixture.create("Vendors", { Vendor_Name: "Completed only" });
+    await fixture.create("Tasks", {
+      Subject: "Past due",
+      Due_Date: "2000-01-01",
+      What_Id: { module: "Vendors", id: bare.id },
+    });
+    await fixture.create("Tasks", {
+      Subject: "Finished",
+      Status: "Completed",
+      Due_Date: "2000-01-01",
+      What_Id: { module: "Vendors", id: other.id },
+    });
+  });
+  const card = (name: string) =>
+    within(screen.getByRole("link", { name }).closest("article") as HTMLElement);
+  await screen.findByRole("img", { name: "Open overdue activity" });
+  expect(card("Bare vendor").getByRole("img", { name: "Open overdue activity" })).toBeTruthy();
+  expect(card("Completed only").queryByRole("img", { name: "Open overdue activity" })).toBeNull();
+  expect(card("Completed only").getByRole("button", { name: /Add activity/ })).toBeTruthy();
 });

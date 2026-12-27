@@ -1,6 +1,7 @@
 "use client";
 
 import type { Criteria, ListQuery, RecordData } from "@crm/core/records";
+import { isActivityParent } from "@crm/core/records/activities";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { listTogether } from "@/lib/api/client/list-together";
@@ -34,7 +35,11 @@ export function useBoardCards({
   query: Omit<ListQuery, "page">;
   columns: readonly BoardCardColumn[];
   enabled?: boolean;
-}): { cards: ReadonlyMap<string, BoardColumnCards>; loading: boolean } {
+}): {
+  cards: ReadonlyMap<string, BoardColumnCards>;
+  overdueIds: ReadonlySet<string>;
+  loading: boolean;
+} {
   const service = useClientRecordService();
   const scope = JSON.stringify([module, query]);
   const [shown, setShown] = useState<{ scope: string; pages: Record<string, number> }>({
@@ -52,6 +57,33 @@ export function useBoardCards({
     queries: requests.map((request) => ({
       queryKey: apiKeys.list(orgSlug, module, request.query),
       queryFn: () => listTogether(service, module, request.query),
+      enabled,
+    })),
+  });
+  const overdueQueries: ListQuery[] = isActivityParent(module)
+    ? results.flatMap((result) => {
+        const records = result.data?.records;
+        if (!records?.length) return [];
+        // Ask the same permission-aware filter as the list for just the cards on this page.
+        return [
+          {
+            ...query,
+            page: 1,
+            fields: [],
+            activityFilter: { choice: "overdue" },
+            filters: {
+              groupOperator: "or",
+              group: records.map(({ id }) => ({ field: "id", comparator: "equal", value: id })),
+            },
+          },
+        ];
+      })
+    : [];
+  const overdue = useQueries({
+    queries: overdueQueries.map((overdueQuery) => ({
+      queryKey: apiKeys.list(orgSlug, module, overdueQuery),
+      queryFn: () => listTogether(service, module, overdueQuery),
+      staleTime: 0,
       enabled,
     })),
   });
@@ -73,6 +105,9 @@ export function useBoardCards({
   }
   return {
     cards,
+    overdueIds: new Set(
+      overdue.flatMap((result) => result.data?.records.map(({ id }) => id) ?? []),
+    ),
     loading: results.some(
       (result, index) => requests[index]?.query.page === 1 && result.isLoading && !result.data,
     ),

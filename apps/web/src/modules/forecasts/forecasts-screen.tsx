@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
-import { type Icon, Icons } from "@/components/ui/icon";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Link } from "@/components/ui/link";
 import { moduleTabPath } from "@/lib/crm-paths";
 import { ConfigurationDialog, type ConfigurationProps } from "./configuration-dialog";
@@ -69,24 +69,20 @@ export function ForecastsScreen({
   );
   if (!settings)
     return (
-      <section className="flex min-h-full flex-col items-center gap-8 bg-surface p-10 text-center">
-        <h2 className="text-2xl font-semibold">{t("forecasts.title")}</h2>
-        <ul className="grid max-w-4xl gap-6 sm:grid-cols-3">
-          {CARDS.map(([id, CardIcon]) => (
-            <li key={id} className="rounded-lg border border-border p-6">
-              <CardIcon className="mx-auto size-8 text-primary" aria-hidden />
-              <h3 className="mt-3 font-semibold">{t(`forecasts.cards.${id}`)}</h3>
-              <p className="mt-1 text-sm text-text-muted">{t(`forecasts.cards.${id}Text`)}</p>
-            </li>
-          ))}
-        </ul>
+      <IntroPage
+        heading={t("forecasts.title")}
+        features={(["target", "track", "analyze"] as const).map((id) => ({
+          heading: t(`forecasts.cards.${id}`),
+          text: t(`forecasts.cards.${id}Text`),
+        }))}
+      >
         {administrator ? (
           <Button onPress={() => setConfiguring(true)}>{t("forecasts.configureNow")}</Button>
         ) : (
           <p>{t("forecasts.askAdministrator")}</p>
         )}
         {dialog}
-      </section>
+      </IntroPage>
     );
 
   const go = (patch: Partial<ForecastFilter>) => {
@@ -218,12 +214,6 @@ export function ForecastsScreen({
     </section>
   );
 }
-
-const CARDS: readonly ["target" | "track" | "analyze", Icon][] = [
-  ["target", Icons.target],
-  ["track", Icons.activity],
-  ["analyze", Icons.barChart],
-];
 
 const cell = "px-3 py-2 text-right whitespace-nowrap tabular-nums";
 
