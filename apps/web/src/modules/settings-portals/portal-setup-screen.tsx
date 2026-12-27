@@ -279,7 +279,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
       )}
 
       {/* Header Banner */}
-      <div className="bg-card border border-border rounded-xl p-6 shadow-xs">
+      <header className="py-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
@@ -330,7 +330,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
             </Button>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Navigation Tabs */}
       <div className="border-b border-border">

@@ -214,6 +214,7 @@ test("phone Call keeps the M5 marker without a call provider and is active with 
   const { container, unmount } = render(row({ field: phone, value: "555-0100", callAction: true }));
   const marked = container.querySelector('[data-later-module="M5"]');
   expect(marked?.getAttribute("aria-disabled")).toBe("true");
+  expect(marked?.classList.contains("detail-business-handset")).toBe(true);
   unmount();
   const view = render(
     <RecordCallProvider value={vi.fn()}>
@@ -221,6 +222,15 @@ test("phone Call keeps the M5 marker without a call provider and is active with 
     </RecordCallProvider>,
   );
   expect(view.container.querySelector('[data-later-module="M5"]')).toBeNull();
+});
+
+test("a details phone without a call action has a decorative handset after the value", () => {
+  const phone = field({ apiName: "Phone", label: "Phone", dataType: "phone" });
+  render(row({ field: phone, value: "555-0100" }));
+  const handset = screen.getByText("555-0100").nextElementSibling;
+  expect(handset?.classList.contains("detail-business-handset")).toBe(true);
+  expect(handset?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.queryByRole("button", { name: "Call" })).toBeNull();
 });
 
 test.each([true, false])(

@@ -23,14 +23,31 @@ test("inline Rating geometry, persistence, validation and keyboard cancellation"
   await page.getByRole("button", { name: "Hide Related List" }).click();
   await expect(details).toHaveAttribute("data-detail-rail", "hidden");
   const rating = details.locator('[data-detail-field="Rating"]');
+  await rating.scrollIntoViewIfNeeded();
+  const value = rating.locator(".detail-field-value");
+  const restingValue = await value.boundingBox();
   const pencil = rating.getByRole("button", { name: "Edit Rating", exact: true });
   await pencil.hover();
+  expect(await value.boundingBox()).toEqual(restingValue);
+  const hoverFrame = await rating.locator(".detail-field-value-wrap").evaluate((cell) => {
+    const style = getComputedStyle(cell, "::after");
+    return {
+      height: style.height,
+      border: style.borderTopWidth,
+      radius: style.borderTopLeftRadius,
+      pencilInset:
+        cell.getBoundingClientRect().right -
+        parseFloat(style.right) -
+        (cell.querySelector("button.detail-field-edit")?.getBoundingClientRect().right ?? 0),
+    };
+  });
+  expect(hoverFrame).toEqual({ height: "36px", border: "1px", radius: "6px", pencilInset: 12 });
   await expect(pencil).toHaveCSS("opacity", "1");
   await expect(pencil).toHaveCSS("color", "rgb(97, 110, 136)");
   const pencilInk = await svgRasterInkBoxes(pencil);
   expect(pencilInk.solid).not.toBeNull();
-  expect(Math.abs((pencilInk.solid?.width ?? 0) - 11.5)).toBeLessThanOrEqual(1);
-  expect(Math.abs((pencilInk.solid?.height ?? 0) - 11.5)).toBeLessThanOrEqual(1);
+  expect(Math.abs((pencilInk.solid?.width ?? 0) - 14)).toBeLessThanOrEqual(1);
+  expect(Math.abs((pencilInk.solid?.height ?? 0) - 14)).toBeLessThanOrEqual(1);
   await pencil.click();
   const choice = page.getByRole("button", { name: "Rating", exact: true });
   const panel = page.locator(".record-inline-choice-panel");
@@ -71,6 +88,7 @@ test("inline Rating geometry, persistence, validation and keyboard cancellation"
   await expect(save).toHaveCSS("background-color", "rgb(84, 100, 242)");
   await expect(cancel).toHaveCSS("border-top-color", "rgb(49, 57, 73)");
   await expect(choice).toHaveCSS("border-top-color", "rgb(84, 100, 242)");
+  await expect(choice).toHaveCSS("box-shadow", /0px 0px 2px/);
   await expect(choice).toHaveCSS("border-radius", "4px");
   await expect(panel).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(panel).toHaveCSS("border-top-color", "rgb(206, 208, 225)");

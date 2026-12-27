@@ -279,7 +279,7 @@ html[data-mode]
   --color-calendar-all-day-label: light-dark(#047857, #4fcf9e);
   --color-skeleton-shimmer: light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.1));
   --color-detail-business-handset: light-dark(#047857, #8be6b1);
-  --color-detail-business-handset-bg: light-dark(#def7e8, #173b2c);
+  --color-detail-business-handset-bg: light-dark(#def6e9, #173b2c);
   --color-form-client-script: light-dark(#ffffff, #ffffff);
   --color-form-client-script-bg: light-dark(#282c33, #343d50);
   --color-form-client-script-hover: light-dark(#3c424c, #444f66);

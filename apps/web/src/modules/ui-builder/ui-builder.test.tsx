@@ -321,6 +321,15 @@ const row = (change: Partial<ComponentRow> = {}): ComponentRow => ({
   ...change,
 });
 
+it("opens the creation dialog from the illustrated start screen", async () => {
+  const { container } = render(<ComponentList orgSlug="acme" components={[]} users={[]} />);
+  const title = screen.getByRole("heading", { name: "SlyteUI" });
+  const drawing = container.querySelector('svg[width="460"][height="360"][aria-hidden="true"]');
+  expect(drawing?.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Create Component" }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
 it("lists components, creates one and refuses to delete one in use", async () => {
   const user = userEvent.setup();
   render(

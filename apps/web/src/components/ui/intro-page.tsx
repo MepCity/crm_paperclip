@@ -27,34 +27,43 @@ export function IntroPage({
   features,
   layout,
   illustration,
+  copyClassName = "max-w-(--size-settings-start-copy)",
   children,
   "data-testid": testId,
 }: {
   heading?: string;
   text?: ReactNode;
   features?: readonly IntroFeature[];
-  layout?: "settings";
+  layout?: "settings" | "settings-grid";
   illustration?: ReactNode;
+  copyClassName?: string;
   children?: ReactNode;
   "data-testid"?: string;
 }) {
-  if (layout === "settings") {
+  if (layout === "settings" || layout === "settings-grid") {
+    const threeColumns = layout === "settings-grid";
     const FeatureHeading = heading ? "h3" : "h2";
     return (
       <div className="flex flex-col items-center gap-4 py-8 text-center" data-testid={testId}>
         {illustration}
         {(heading || text) && (
-          <div className="w-full max-w-(--size-settings-start-copy) space-y-1">
+          <div
+            className={`w-full space-y-1 ${copyClassName} ${threeColumns ? "self-start text-start" : ""}`}
+          >
             {heading && <h2 className="text-xl font-semibold text-text-strong">{heading}</h2>}
             {text && <p className="text-(length:--text-settings-body) text-text-muted">{text}</p>}
           </div>
         )}
         {features && (
-          <ul className="grid w-full max-w-4xl gap-8 sm:grid-cols-2">
+          <ul
+            className={`grid w-full gap-8 ${threeColumns ? "md:grid-cols-3" : "max-w-4xl sm:grid-cols-2"}`}
+          >
             {features.map((feature) => (
               <li key={feature.heading} className="flex flex-col items-center gap-2">
                 {feature.illustration}
-                <FeatureHeading className="text-(length:--text-settings-body) font-semibold text-text">
+                <FeatureHeading
+                  className={`font-semibold text-text ${threeColumns ? "text-(length:--text-settings-start-feature)" : "text-(length:--text-settings-body)"}`}
+                >
                   {feature.heading}
                 </FeatureHeading>
                 <p className="max-w-(--size-intro-caption-width) text-(length:--text-settings-body) text-text-muted">

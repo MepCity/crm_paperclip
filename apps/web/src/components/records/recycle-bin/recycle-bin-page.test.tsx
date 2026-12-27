@@ -39,6 +39,10 @@ async function loaded() {
 test("RB-06/09/10: selection invokes restore with entry IDs and reloads", async () => {
   const { user, actions } = setup();
   await loaded();
+  const table = screen.getByRole("table", { name: "Recycle Bin records" });
+  const panel = screen.getByRole("heading", { name: "Recycle Bin" }).closest("section");
+  expect(panel?.classList.contains("border")).toBe(false);
+  expect(table.parentElement?.classList.contains("border")).toBe(true);
   await user.click(select("Select Example 0"));
   await user.click(screen.getByRole("button", { name: "Restore" }));
   await waitFor(() => expect(actions.mutate).toHaveBeenCalledWith("restore", ["entry-0"]));

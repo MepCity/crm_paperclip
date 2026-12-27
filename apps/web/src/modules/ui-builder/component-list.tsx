@@ -11,7 +11,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Link } from "@/components/ui/link";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import {
   Table,
   TableBody,
@@ -53,11 +55,17 @@ export function ComponentList({
     return (
       <section
         aria-label={t("uiBuilder.title")}
-        className="flex flex-col items-center gap-4 rounded-lg border border-border bg-surface p-16 text-center shadow-xs"
+        className="rounded-lg border border-border bg-surface px-4 shadow-xs sm:px-8"
       >
-        <h2 className="text-xl font-semibold text-text">{t("uiBuilder.title")}</h2>
-        <p className="max-w-2xl text-md text-text-muted">{t("uiBuilder.intro")}</p>
-        <Button onPress={() => setCreating(true)}>{t("uiBuilder.create")}</Button>
+        <IntroPage
+          layout="settings"
+          illustration={<SettingsIllustration kind="uiBuilder" />}
+          heading={t("uiBuilder.title")}
+          text={t("uiBuilder.intro")}
+          copyClassName="max-w-(--size-settings-builder-copy) [&_h2]:text-(length:--text-settings-start-title)"
+        >
+          <Button onPress={() => setCreating(true)}>{t("uiBuilder.create")}</Button>
+        </IntroPage>
         {dialog}
       </section>
     );

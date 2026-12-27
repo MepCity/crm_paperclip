@@ -172,6 +172,9 @@ describe("Portal Member Setup UI", () => {
       // Shows portal metadata
       expect(screen.getByText("MepCity Portal")).toBeDefined();
       expect(screen.getByText(/mepcity-portal/)).toBeDefined();
+      const head = screen.getByRole("heading", { name: "MepCity Portal" }).closest("header");
+      expect(head?.classList.contains("border")).toBe(false);
+      expect(screen.getByRole("table").parentElement?.classList.contains("border")).toBe(true);
 
       // Tabs exist
       expect(screen.getByTestId("tab-user-types")).toBeDefined();

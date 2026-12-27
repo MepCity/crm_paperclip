@@ -2,12 +2,13 @@
 
 import type { ListedCircuit } from "@crm/core/circuits";
 import { CIRCUIT_LIMITS, circuitStatus } from "@crm/core/circuits/model";
-import { Activity, Blocks, Hammer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IntroPage } from "@/components/ui/intro-page";
 import { Link } from "@/components/ui/link";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -79,28 +80,29 @@ function CreateDialog({ orgSlug, onClose }: { orgSlug: string; onClose: () => vo
 }
 
 const CARDS = [
-  ["integrate", Blocks],
-  ["build", Hammer],
-  ["monitor", Activity],
+  ["integrate", "circuitIntegrate"],
+  ["build", "circuitBuild"],
+  ["monitor", "circuitMonitor"],
 ] as const;
 
 function Welcome({ onStart }: { onStart: () => void }) {
   const t = useUiTranslations();
   return (
-    <div className="mx-auto max-w-4xl space-y-8 py-10 text-center">
-      <h2 className="text-2xl font-semibold text-text">{t("circuits.title")}</h2>
-      <p className="text-md text-text-muted">{t("circuits.intro")}</p>
-      <div className="grid gap-4 md:grid-cols-3">
-        {CARDS.map(([id, Icon]) => (
-          <div key={id} className="space-y-2 rounded-lg border border-border p-5">
-            <Icon aria-hidden="true" className="mx-auto size-8 text-primary" />
-            <h3 className="text-lg font-semibold text-text">{t(`circuits.card.${id}`)}</h3>
-            <p className="text-sm text-text-muted">{t(`circuits.card.${id}Text`)}</p>
-          </div>
-        ))}
-      </div>
-      <Button onPress={onStart}>{t("circuits.begin")}</Button>
-    </div>
+    <IntroPage
+      layout="settings-grid"
+      heading={t("circuits.title")}
+      text={t("circuits.intro")}
+      copyClassName="max-w-full"
+      features={CARDS.map(([id, drawing]) => ({
+        heading: t(`circuits.card.${id}`),
+        text: t(`circuits.card.${id}Text`),
+        illustration: <SettingsIllustration kind={drawing} />,
+      }))}
+    >
+      <Button variant="success" onPress={onStart}>
+        {t("circuits.begin")}
+      </Button>
+    </IntroPage>
   );
 }
 

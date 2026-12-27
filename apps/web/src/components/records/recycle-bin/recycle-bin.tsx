@@ -89,7 +89,7 @@ export function RecycleBin({
     <section
       aria-labelledby={titleId}
       aria-busy={busy}
-      className="flex h-full min-h-0 flex-col rounded-xl border border-panel-border bg-surface p-6 text-base text-text"
+      className="flex h-full min-h-0 flex-col bg-surface p-6 text-base text-text"
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-1">
@@ -184,11 +184,11 @@ export function RecycleBin({
         aria-label={copy("Deleted records")}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll this independent region.
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className="min-h-0 flex-1 overflow-auto rounded-lg border border-panel-border outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
         <table aria-label={copy("Recycle Bin records")} className="w-full text-left">
           <thead className="sticky top-0 bg-surface">
-            <tr className="border-y border-panel-border">
+            <tr className="border-b border-panel-border">
               <th scope="col" className="w-10 px-2 py-2">
                 <Checkbox
                   label={copy("Select all records")}

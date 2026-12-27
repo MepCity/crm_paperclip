@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SettingsIllustration } from "@/components/ui/settings-illustration";
 import {
   Table,
   TableBody,
@@ -27,7 +28,9 @@ import { useKindText } from "@/modules/sandbox/deployment-history";
 import { usePageName } from "@/modules/sandbox/page-names";
 import { type Answer, cancelCopy, checkKey, makeKey, receiveCopy, sendCopy } from "./actions";
 
-const card = "flex flex-1 basis-96 flex-col items-start gap-4 rounded-lg border border-border p-6";
+const column = "flex min-w-0 flex-col gap-4";
+const introduction = "items-center text-center";
+const question = "text-(length:--text-settings-body) font-semibold text-text";
 const STATUS = {
   waiting: "dataAdmin.copy.waiting",
   offered: "dataAdmin.copy.offered",
@@ -92,8 +95,9 @@ function SendCard({ orgSlug }: { orgSlug: string }) {
     setOpen(false);
   }
   return (
-    <section className={card}>
-      <h3 className="text-md font-semibold text-text">{t("dataAdmin.copy.sendQuestion")}</h3>
+    <section className={`${column} ${open ? "items-start" : introduction}`}>
+      {!open && <SettingsIllustration kind="copySend" />}
+      <h3 className={question}>{t("dataAdmin.copy.sendQuestion")}</h3>
       {sent && (
         <p role="status" className="text-sm text-text">
           {t("dataAdmin.copy.sent", { name: sent })}
@@ -179,6 +183,7 @@ function ReceiveCard({ orgSlug, overview }: { orgSlug: string; overview: Transfe
   const source = incoming?.source ?? null;
   const time = (at: string) => formatDateTime(at, format);
   const blocked = blockers.modules.length > 0 || blockers.tooManyRecords;
+  const showIntroduction = !open && !incoming;
 
   async function generate() {
     setDone(null);
@@ -199,8 +204,9 @@ function ReceiveCard({ orgSlug, overview }: { orgSlug: string; overview: Transfe
     setDone({ source: result.source, written: result.written });
   }
   return (
-    <section className={card}>
-      <h3 className="text-md font-semibold text-text">{t("dataAdmin.copy.receiveQuestion")}</h3>
+    <section className={`${column} ${showIntroduction ? introduction : "items-start"}`}>
+      {showIntroduction && <SettingsIllustration kind="copyReceive" />}
+      <h3 className={question}>{t("dataAdmin.copy.receiveQuestion")}</h3>
       <p className="text-sm text-text-muted">
         {t("dataAdmin.copy.receipts", { count: receipts, max: TRANSFER_LIMITS.receipts })}
       </p>
@@ -384,19 +390,19 @@ function History({ history }: { history: readonly FinishedTransfer[] }) {
 export function CopyScreen({ orgSlug, overview }: { orgSlug: string; overview: TransferOverview }) {
   const t = useUiTranslations();
   return (
-    <section className="rounded-lg border border-border bg-surface p-6 shadow-xs">
+    <section className="rounded-lg border border-border bg-surface shadow-xs">
       <Tabs>
-        <TabList aria-label={t("dataAdmin.copy.title")}>
+        <TabList className="flex-wrap px-4" aria-label={t("dataAdmin.copy.title")}>
           <Tab id="copy">{t("dataAdmin.copy.tabCopy")}</Tab>
           <Tab id="history">{t("dataAdmin.copy.tabHistory")}</Tab>
         </TabList>
-        <TabPanel id="copy">
-          <div className="flex flex-wrap items-stretch gap-6">
+        <TabPanel id="copy" className="px-6 pb-6">
+          <div className="grid gap-6 md:grid-cols-2">
             <SendCard orgSlug={orgSlug} />
             <ReceiveCard orgSlug={orgSlug} overview={overview} />
           </div>
         </TabPanel>
-        <TabPanel id="history">
+        <TabPanel id="history" className="px-6 pb-6">
           <History history={overview.history} />
         </TabPanel>
       </Tabs>

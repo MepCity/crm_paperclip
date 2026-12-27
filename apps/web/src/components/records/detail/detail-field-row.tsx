@@ -145,10 +145,15 @@ export function DetailFieldRow({
   }, [frame, layout, editing]);
 
   const label = adapter.getNamedLabel(field.label, field.custom);
-  const businessPhone = layout === "business" && field.dataType === "phone";
-  const showHandset = (businessPhone || callAction) && !isFieldValueEmpty(field, value);
-  const handsetClass = `ms-1.5 inline-flex shrink-0 items-center justify-center self-center ${businessPhone ? "detail-business-handset" : "size-4 text-text-muted hover:text-text"}`;
-  const handset = <Icons.phone aria-hidden className="size-3.5" />;
+  const phone = field.dataType === "phone";
+  const businessPhone = layout === "business" && phone;
+  const showHandset =
+    (callAction || businessPhone || (phone && !frame)) && !isFieldValueEmpty(field, value);
+  const canCall = (callAction || businessPhone) && mayLogCall;
+  const handsetClass = `ms-1.5 inline-flex shrink-0 items-center justify-center self-center ${phone ? "detail-business-handset" : "size-4 text-text-muted hover:text-text"}`;
+  const handset = (
+    <Icons.phone aria-hidden className={phone ? "size-(--size-detail-handset-icon)" : "size-3.5"} />
+  );
   const shown =
     editing && inline ? (
       <InlineFieldEditor
@@ -195,7 +200,7 @@ export function DetailFieldRow({
           {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
         </span>
       ) : null}
-      {showHandset && mayLogCall ? (
+      {showHandset && canCall ? (
         <Button
           variant="icon"
           size="compact"
@@ -206,7 +211,7 @@ export function DetailFieldRow({
         >
           {handset}
         </Button>
-      ) : showHandset && businessPhone ? (
+      ) : showHandset && phone ? (
         <span className={handsetClass} aria-hidden="true">
           {handset}
         </span>

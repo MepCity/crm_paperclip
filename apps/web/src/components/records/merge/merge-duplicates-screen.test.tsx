@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { accountsScreenDefinition } from "@/modules/accounts/definition";
@@ -146,6 +147,51 @@ describe("MergeDuplicatesScreen", () => {
       expect(within(criteria).queryByText("First Name")).toBeNull();
       expect(within(criteria).queryByText("Company")).toBeNull();
     });
+  });
+
+  it("folds the criteria with the keyboard and retains the draft and matching records", async () => {
+    const user = userEvent.setup();
+    render(
+      <LanguageProvider language="tr">
+        <MergeDuplicatesScreen
+          orgSlug={ctx.orgSlug}
+          recordId={sourceId}
+          definition={leadsScreenDefinition}
+          paths={paths}
+        />
+      </LanguageProvider>,
+      { wrapper: wrapper(service) },
+    );
+
+    expect(await screen.findByRole("heading", { name: "Yinelenen Bul ve Birleştir" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Geri" }).getAttribute("href")).toBe(
+      paths.record(ctx.orgSlug, "Leads", sourceId),
+    );
+    const [firstCriterion] = await screen.findAllByRole("listitem");
+    if (!firstCriterion) throw new Error("Missing initial criterion.");
+    const input = within(firstCriterion).getByRole("textbox", { name: "Değer alanı" });
+    expect(screen.getAllByText("VE").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: /Arama Ölçütleri/ }));
+    await user.click(
+      screen.getByRole("option", { name: "Aşağıdaki ölçütlerden herhangi birini eşleştir" }),
+    );
+    expect(screen.getAllByText("VEYA").length).toBeGreaterThan(0);
+    expect(screen.queryByText("VE")).toBeNull();
+    await user.clear(input);
+    await user.type(input, "example.test");
+    const hide = screen.getByRole("button", { name: "Sakla" });
+    hide.focus();
+    await user.keyboard("{Enter}");
+    const show = screen.getByRole("button", { name: "Göster" });
+    expect(document.activeElement).toBe(show);
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("textbox", { name: "Değer alanı" })).toBeNull();
+    expect(screen.getByRole("table", { name: "Eşleşen kayıtlar" })).toBeTruthy();
+    await user.keyboard("{Enter}");
+    expect(within(firstCriterion).getByRole("textbox", { name: "Değer alanı" })).toHaveProperty(
+      "value",
+      "example.test",
+    );
   });
 
   it("does not search when merge definition is missing", async () => {
