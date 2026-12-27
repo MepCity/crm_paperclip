@@ -219,9 +219,9 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   const dateLabel = schedule.locator(".calendar-date-strip span.text-lg");
   await expect(dateLabel).toBeVisible();
 
-  // Date navigation buttons
+  // Date navigation buttons: Today is hidden when the shown period contains today.
   const todayBtn = schedule.getByRole("button", { name: "Today", exact: true });
-  await expect(todayBtn).toBeVisible();
+  await expect(todayBtn).toBeHidden();
 
   // C-078: Previous day button
   const prevDayBtn = schedule.getByRole("button", { name: "Previous day", exact: true });

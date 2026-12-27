@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
+import { CardLoadingBars } from "@/modules/analytics/chart-parts";
 import { ComponentView } from "@/modules/analytics/component-view";
 import { dashboardPath, recordsPath } from "@/modules/analytics/paths";
 import { WidgetFrame } from "@/modules/client-code/widget-frame";
@@ -119,10 +120,12 @@ export function HomeComponentBody({
       </ul>
     );
   if (!result)
-    return (
-      <p role={failed ? "alert" : "status"} className="m-auto text-center text-sm text-text-muted">
-        {t(failed ? "homePages.unavailable.failed" : "dashboards.card.loading")}
+    return failed ? (
+      <p role="alert" className="m-auto text-center text-sm text-text-muted">
+        {t("homePages.unavailable.failed")}
       </p>
+    ) : (
+      <CardLoadingBars />
     );
   switch (result.state) {
     case "unavailable":

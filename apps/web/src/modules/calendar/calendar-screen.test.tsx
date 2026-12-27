@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { render } from "@/test/render";
 import { type CalendarLocation, DEFAULT_CALENDAR_PREFERENCES } from "./calendar-model";
@@ -626,4 +629,114 @@ test("resizes the calendar left panel with keyboard and pointer, remembers width
 
   // Day header row carries the 45px header class
   expect(document.querySelector(".calendar-day-header")).toBeTruthy();
+});
+
+test("month view draws 18px entries with right-aligned clock time, Turkish more link, hides Today when current and hides overdue strip", async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(
+    new Date(),
+  );
+  // 14:00 UTC is 17:00 in Europe/Istanbul -> "05:00 ÖS" in 12-hour Turkish clock.
+  data(
+    {
+      Events: [
+        {
+          id: "m1",
+          Event_Title: "Customer review",
+          Start_DateTime: `${today}T14:00:00Z`,
+          End_DateTime: `${today}T15:00:00Z`,
+        },
+        {
+          id: "m2",
+          Event_Title: "Second meeting",
+          Start_DateTime: `${today}T14:00:00Z`,
+          End_DateTime: `${today}T15:00:00Z`,
+        },
+        {
+          id: "m3",
+          Event_Title: "Third meeting",
+          Start_DateTime: `${today}T14:00:00Z`,
+          End_DateTime: `${today}T15:00:00Z`,
+        },
+      ],
+      Calls: [
+        {
+          id: "c1",
+          Subject: "Completed call",
+          Call_Start_Time: `${today}T14:00:00Z`,
+          Outgoing_Call_Status: "Completed",
+        },
+      ],
+      Tasks: [{ id: "t1", Subject: "Fifth task", Due_Date: today, Status: "Not Started" }],
+    },
+    {
+      Tasks: [{ id: "late", Subject: "Late task", Due_Date: "2020-01-01", Status: "Not Started" }],
+    },
+  );
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="tr">
+      <FormatProvider format={{ ...DEFAULT_FORMAT, language: "tr", locale: "tr-TR", clock: 12 }}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+        >
+          <CalendarScreen
+            orgSlug="acme"
+            userId="user-a"
+            initialLocation={{
+              view: "month",
+              date: today,
+              mine: true,
+              kinds: ["meeting", "call", "task", "appointment"],
+            }}
+            initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
+          />
+        </QueryClientProvider>
+      </FormatProvider>
+    </LanguageProvider>,
+  );
+
+  // Month view renders single-line 18px entries with icon, truncated title and right-aligned time.
+  const entry = await screen.findByRole("button", { name: /Customer review/ });
+  expect(entry.className).toContain("calendar-month-item");
+  expect(entry.style.height).toBe("var(--size-calendar-month-entry-height)");
+  expect(entry.querySelector("svg")).toBeTruthy();
+  expect(within(entry).getByText("05:00 ÖS").className).toContain("ml-auto");
+
+  // 3 visible entries + centred blue "2 Daha fazla" with chevron under it.
+  const more = screen.getByRole("button", { name: /2 etkinlik daha/ });
+  expect(within(more).getByText("2 Daha fazla")).toBeTruthy();
+  expect(more.querySelector("svg")).toBeTruthy();
+
+  // Heading has bold month name and normal-weight year.
+  const heading = document.querySelector("[data-calendar-title]") as HTMLElement;
+  expect(heading.querySelector("b.font-bold")).toBeTruthy();
+  expect(heading.className).toContain("font-normal");
+
+  // Shown period contains today -> "Bugün" button is hidden; only two arrows appear.
+  expect(screen.queryByRole("button", { name: "Bugün" })).toBeNull();
+
+  // Overdue strip is NOT shown in month view.
+  expect(screen.queryByRole("button", { name: /Süresi Geçmiş Etkinlikler/ })).toBeNull();
+
+  // Navigating away from today's month shows "Bugün".
+  await user.click(
+    within(screen.getByRole("region", { name: "Takvim çizelgesi" })).getByRole("button", {
+      name: "Sonraki ay",
+    }),
+  );
+  expect(await screen.findByRole("button", { name: "Bugün" })).toBeTruthy();
+
+  // Returning to today hides "Bugün" again.
+  await user.click(screen.getByRole("button", { name: "Bugün" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Bugün" })).toBeNull());
+
+  // Switching to week and day views restores the overdue strip.
+  const views = within(screen.getByRole("group", { name: "Takvim görünümü" }));
+  await user.click(views.getByRole("button", { name: "Hafta" }));
+  expect(await screen.findByRole("button", { name: "Süresi Geçmiş Etkinlikler (1)" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Bugün" })).toBeNull();
+
+  await user.click(views.getByRole("button", { name: "Gün" }));
+  expect(await screen.findByRole("button", { name: "Süresi Geçmiş Etkinlikler (1)" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Bugün" })).toBeNull();
 });

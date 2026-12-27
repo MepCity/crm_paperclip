@@ -158,7 +158,12 @@ function HomeMenu({
         </p>
       )}
       <MenuTrigger>
-        <Button variant="icon" aria-label={t("homePages.more")}>
+        <Button
+          variant="recordSelector"
+          size="record"
+          className="w-(--size-button-ellipsis-height) px-0 data-hovered:bg-surface-hover data-pressed:bg-surface-pressed"
+          aria-label={t("homePages.more")}
+        >
           <Icons.ellipsis className="size-4" aria-hidden />
         </Button>
         <Menu>
@@ -240,13 +245,13 @@ export function PersonalHome({
   return (
     <ApiProvider key={orgSlug} orgSlug={orgSlug}>
       <div
-        className={`min-h-full bg-surface ${screen.on ? FULL_SCREEN_CLASS : ""}`}
+        className={`min-h-full ${current.id === "start" ? "bg-surface" : "bg-bg"} ${screen.on ? FULL_SCREEN_CLASS : ""}`}
         data-testid="home-canvas"
       >
         {current.id !== "start" && (
-          <header className="flex flex-wrap items-center gap-3 border-b border-border px-8 py-3">
+          <header className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
             {logo && (
-              <span className="flex h-12 max-w-32 items-center rounded-lg border border-border bg-white px-2 py-1">
+              <span className="flex h-(--size-home-logo-height) w-(--size-home-logo-width) shrink-0 items-center justify-center rounded-md border border-border bg-white px-2 py-1">
                 {/* biome-ignore lint/performance/noImgElement: a small picture from an access-checked route. */}
                 <img
                   src={logoPath(orgSlug, logo.version)}
@@ -255,18 +260,20 @@ export function PersonalHome({
                 />
               </span>
             )}
-            <p className="grow text-lg font-semibold">
+            <p className="grow text-[length:var(--size-home-welcome-font)] font-semibold text-text">
               {t("homePages.welcome", { name: userName })}
             </p>
             {!editing && <RefreshAll orgSlug={orgSlug} />}
             <MenuTrigger>
               <Button
-                variant="secondary"
+                variant="recordSelector"
+                size="record"
+                className="w-(--size-home-switcher-width) max-w-full justify-between gap-2 data-hovered:bg-surface-hover data-pressed:bg-surface-pressed"
                 isDisabled={pending || editing}
                 aria-label={t("homePages.switcher", { name })}
               >
-                {name}
-                <Icons.chevronDown aria-hidden className="size-3" />
+                <span className="truncate">{name}</span>
+                <Icons.chevronDown aria-hidden className="size-3 shrink-0 text-text-muted" />
               </Button>
               <Menu
                 aria-label={t("homePages.choose")}

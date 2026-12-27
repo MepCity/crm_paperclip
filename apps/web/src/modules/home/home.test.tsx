@@ -820,3 +820,183 @@ describe("home pages in the settings", () => {
     );
   });
 });
+
+describe("home page visual layout, comparison table and card loader", () => {
+  it("renders heading row logo box, welcome typography, 200px white switcher, white ellipsis box and borderless 6px cards with 12px gaps", async () => {
+    const range = { from: "2026-11-01", to: "2026-11-30" };
+    results = {
+      deals: {
+        state: "dashboard",
+        dashboardId: null,
+        period: null,
+        component: {
+          id: "deals",
+          type: "kpi",
+          title: "dealsCreatedThisMonth",
+          module: "Deals",
+          period: "this_month",
+        },
+        result: {
+          state: "ready",
+          measure: { fn: "count" },
+          amount: 12,
+          points: [],
+          range,
+          previous: { amount: 0, range },
+        },
+      } as unknown as HomeResults[string],
+    };
+    const components: HomeComponent[] = [
+      {
+        id: "deals",
+        kind: "dashboard",
+        title: "",
+        dashboardId: "d",
+        componentId: "deals",
+        width: 3,
+        height: 1,
+      },
+    ];
+    render(
+      <LanguageProvider language="tr">
+        <PermissionsProvider permissions={may(false)}>
+          <PersonalHome
+            orgSlug="acme"
+            userName="Ada"
+            home={home({ current: { id: "built", components } })}
+            logo={{ version: "1", company: "Acme" }}
+          />
+        </PermissionsProvider>
+      </LanguageProvider>,
+    );
+
+    const logoWrap = screen.getByAltText("Acme logosu").parentElement as HTMLElement;
+    expect(logoWrap.className).toContain("w-(--size-home-logo-width)");
+    expect(logoWrap.className).toContain("h-(--size-home-logo-height)");
+    expect(logoWrap.className).toContain("bg-white");
+
+    const welcome = screen.getByText("Hoş geldiniz Ada");
+    expect(welcome.className).toContain("text-[length:var(--size-home-welcome-font)]");
+    expect(welcome.className).toContain("font-semibold");
+
+    const switcher = screen.getByRole("button", { name: "Ana sayfa: Sales floor" });
+    expect(switcher.className).toContain("w-(--size-home-switcher-width)");
+    expect(switcher.className).toContain("bg-surface");
+
+    const more = screen.getByRole("button", { name: "Diğer seçenekler" });
+    expect(more.className).toContain("bg-surface");
+
+    const card = await screen.findByRole("region", { name: "Satış Fırsatları Bu Ay Oluşturuldu" });
+    expect(card.className).toContain("rounded-md");
+    expect(card.className).toContain("border-transparent");
+    expect((card.parentElement as HTMLElement).style.gap).toBe("var(--size-card-grid-gap)");
+
+    const kpiValue = within(card).getByRole("img", { name: /12/ });
+    expect(kpiValue.className).toContain("text-[length:var(--size-card-kpi-font)]");
+    expect(kpiValue.className).toContain("font-semibold");
+    expect(within(card).getByText("Geçen Ay: 0")).toBeTruthy();
+
+    // Without a company logo, the logo box is omitted.
+    cleanup();
+    show(home({ current: { id: "built", components } }), "tr");
+    expect(screen.queryByRole("img", { name: /logosu/ })).toBeNull();
+  });
+
+  it("renders four-row comparison table full width with centred headers/cells, vertical separators, 72px rows and light blue alternate rows", async () => {
+    results = {
+      q4: {
+        state: "dashboard",
+        dashboardId: null,
+        period: null,
+        component: {
+          id: "q4",
+          type: "monitor",
+          title: "lastFourQuarters",
+          module: "Leads",
+          period: "this_year",
+        },
+        result: {
+          state: "monitor",
+          unit: "quarter",
+          months: ["2026-01-01", "2026-04-01", "2026-07-01", "2026-10-01"],
+          ownerNames: {},
+          currency: "TRY",
+          lines: [
+            { title: "leadsCreated", measure: { fn: "count" }, amounts: [1, 2, 3, 4] },
+            { title: "dealsCreated", measure: { fn: "count" }, amounts: [5, 6, 7, 8] },
+            { title: "dealsWon", measure: { fn: "count" }, amounts: [1, 1, 2, 2] },
+            {
+              title: "quarterRevenue",
+              measure: { fn: "sum", field: "Amount" },
+              amounts: [0, 0, 100, 200],
+            },
+          ],
+        },
+      } as unknown as HomeResults[string],
+    };
+    const components: HomeComponent[] = [
+      {
+        id: "q4",
+        kind: "dashboard",
+        title: "",
+        dashboardId: "d",
+        componentId: "q4",
+        width: 12,
+        height: 3,
+      },
+    ];
+    show(home({ current: { id: "built", components } }), "tr");
+
+    const card = await screen.findByRole("region", {
+      name: "Son 4 Çeyrek Performansına Genel Bakış",
+    });
+    const table = within(card).getByRole("table");
+    expect((table.parentElement as HTMLElement).className).toContain("-mx-4");
+    const headers = within(table).getAllByRole("columnheader");
+    expect(headers).toHaveLength(4);
+    for (const head of headers) {
+      expect(head.className).toContain("text-center");
+      expect(head.className).toContain("border-l");
+    }
+    const bodyRows = Array.from(table.querySelectorAll("tbody tr"));
+    expect(bodyRows).toHaveLength(4);
+    for (const row of bodyRows) {
+      expect(row.className).toContain("h-(--size-card-comparison-row-height)");
+      expect(row.className).toContain("even:bg-(--color-card-table-stripe)");
+      const cells = Array.from(row.querySelectorAll("td"));
+      for (const cell of cells) {
+        expect(cell.className).toContain("text-center");
+        expect(cell.className).toContain("border-l");
+      }
+    }
+  });
+
+  it("shows three coloured loading bars centred in a card while loading", async () => {
+    let resolveFetch!: (value: unknown) => void;
+    mocks.apiFetch.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const components: HomeComponent[] = [
+      {
+        id: "k",
+        kind: "dashboard",
+        title: "Loading card",
+        dashboardId: "d",
+        componentId: "k",
+        width: 3,
+        height: 1,
+      },
+    ];
+    show(home({ current: { id: "built", components } }), "tr");
+
+    const loader = await screen.findByTestId("card-loading-bars");
+    expect(loader.getAttribute("role")).toBe("status");
+    expect(loader.querySelectorAll(".crm-card-loader-bar")).toHaveLength(3);
+    expect(within(loader).getByText("Yükleniyor…").className).toContain("sr-only");
+
+    resolveFetch({ results: {} });
+  });
+});

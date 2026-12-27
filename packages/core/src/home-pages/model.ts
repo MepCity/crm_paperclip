@@ -229,7 +229,7 @@ export const MANAGER_COMPONENTS: readonly HomeComponent[] = (
     ["thisMonthRevenue", 3, 1],
     ["dealsClosingThisMonth", 3, 1],
     ["overdueTasks", 3, 1],
-    ["lastFourQuarters", 12, 2],
+    ["lastFourQuarters", 12, 3],
     ["leadAnomaly", 8, 3],
     ["leadsBySourceThisMonth", 4, 3],
     ["dealAnomaly", 8, 3],

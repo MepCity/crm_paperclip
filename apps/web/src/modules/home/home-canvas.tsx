@@ -183,8 +183,8 @@ export function HomeCanvas({
       )}
       {layout ? (
         layout(shown, (component) => (
-          <article className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3">
-            <h2 className="text-[length:var(--size-card-title-font)] font-semibold text-text">
+          <article className="flex min-w-0 flex-col gap-2 rounded-md bg-surface p-3 shadow-xs">
+            <h2 className="text-[length:var(--size-card-title-font)] font-semibold text-text-strong">
               {titleOf(component)}
             </h2>
             {body(component)}

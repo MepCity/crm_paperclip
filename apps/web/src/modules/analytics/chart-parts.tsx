@@ -8,6 +8,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { createComponentPresenter, shortNumber } from "./labels";
 import type { ComponentResult, MeasureInfo, RecordsRequest } from "./port";
+import "./card-loader.css";
 
 const COLORS = [
   "var(--color-chart-1)",
@@ -54,6 +55,24 @@ export function Element({
     <span role="img" aria-label={label} className={className} style={style}>
       {children}
     </span>
+  );
+}
+
+export function CardLoadingBars() {
+  const t = useUiTranslations();
+  return (
+    <div
+      role="status"
+      data-testid="card-loading-bars"
+      className="flex h-full flex-1 items-center justify-center"
+    >
+      <span className="crm-card-loader" aria-hidden="true">
+        <span className="crm-card-loader-bar" />
+        <span className="crm-card-loader-bar" />
+        <span className="crm-card-loader-bar" />
+      </span>
+      <span className="sr-only">{t("dashboards.card.loading")}</span>
+    </div>
   );
 }
 

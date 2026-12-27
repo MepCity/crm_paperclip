@@ -371,6 +371,22 @@ export function CalendarScreen({
       </span>
     );
   };
+  const renderMonthEvent = (event: CalendarEvent): ReactNode => {
+    const item = itemOf(event);
+    if (!item) return <span className="truncate">{event.title}</span>;
+    const Icon = KIND_ICON[item.kind];
+    return (
+      <span className="flex w-full min-w-0 items-center gap-1">
+        <Icon aria-hidden className="size-3 shrink-0 text-text-muted" />
+        <span className="min-w-0 flex-1 truncate">{titleOf(item)}</span>
+        {!item.allDay && (
+          <span className="ml-auto shrink-0 text-[length:var(--size-calendar-month-time-font)] text-text-muted">
+            {clock(event.start.slice(11))}
+          </span>
+        )}
+      </span>
+    );
+  };
   const eventLabel = (event: CalendarEvent) => {
     const item = itemOf(event);
     if (!item) return event.title;
@@ -574,6 +590,10 @@ export function CalendarScreen({
     (item) => item.allDay && item.start < `${range.end}T00:00` && item.end > `${range.start}T00:00`,
   ).length;
   const overdueCount = overdue.data?.length ?? 0;
+  const containsToday =
+    view === "month"
+      ? date.slice(0, 7) === today.slice(0, 7)
+      : today >= range.start && today < range.end;
   const workingHours = {
     days: preferences.workDays,
     daysOff: new Set(holidays.map((holiday) => holiday.date)),
@@ -776,7 +796,7 @@ export function CalendarScreen({
             weekStartsOn={weekStartsOn}
             onSelect={selectDate}
           />
-          <span className="text-lg" data-calendar-title>
+          <span className="text-lg font-normal" data-calendar-title>
             {view === "week" ? (
               `${dayName(range.start, { day: "numeric", month: "short" })} – ${dayName(addDays(range.end, -1), { day: "numeric", month: "short", year: "numeric" })}`
             ) : (
@@ -791,13 +811,15 @@ export function CalendarScreen({
             )}
           </span>
           <div className="ml-auto flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onPress={() => selectDate(zonedDay(new Date(), timeZone))}
-            >
-              {t("modules.calendar.today")}
-            </Button>
+            {!containsToday && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onPress={() => selectDate(zonedDay(new Date(), timeZone))}
+              >
+                {t("modules.calendar.today")}
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -838,7 +860,7 @@ export function CalendarScreen({
             </Button>
           </div>
         )}
-        {overdueCount > 0 && (
+        {view !== "month" && overdueCount > 0 && (
           <div className="px-4 pt-2">
             <button
               ref={overdueRef}
@@ -905,6 +927,7 @@ export function CalendarScreen({
               {view === "month" ? (
                 <CalendarMonthGrid
                   {...gridProps}
+                  renderEvent={renderMonthEvent}
                   today={today}
                   weekdayNames={weekdayNames}
                   dayNote={holidayOf}
