@@ -6,6 +6,7 @@ import { type AssignmentThreshold, THRESHOLD_MODULES } from "@crm/core/records/t
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -22,7 +23,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { Choice } from "@/modules/automation-rules/controls";
 import type { Named } from "@/modules/automation-rules/types";
 import { Problems } from "@/modules/scoring-rules/problems";
 import {
@@ -171,6 +172,11 @@ export function ThresholdList({
       <div className="flex flex-wrap items-center gap-3">
         {thresholds.length > 0 && (
           <>
+            <SettingsListSearch
+              label={t("thresholds.searchUsers")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
             <Choice
               hideLabel
               label={t("thresholds.filterModule")}
@@ -195,18 +201,12 @@ export function ThresholdList({
               ]}
               onChange={setStatus}
             />
-            <input
-              type="search"
-              aria-label={t("thresholds.searchUsers")}
-              placeholder={t("thresholds.searchUsers")}
-              className={controlClass}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
           </>
         )}
         <div className="grow" />
-        <Button onPress={() => router.push(`${base}/create`)}>{t("thresholds.create")}</Button>
+        <Button size="settings" onPress={() => router.push(`${base}/create`)}>
+          {t("thresholds.create")}
+        </Button>
       </div>
       <Table>
         <TableHeader>

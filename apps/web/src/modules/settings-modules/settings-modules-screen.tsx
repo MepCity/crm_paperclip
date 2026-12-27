@@ -14,7 +14,6 @@ import {
   type LucideIcon,
   Network,
   Phone,
-  Search,
   Settings,
   User,
   UserPlus,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -109,20 +109,12 @@ export function SettingsModulesScreen({
       </div>
       <div className="p-6">
         <div className="mb-4 flex flex-wrap items-center gap-4">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-text-muted"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label={copy("Search modules")}
-              placeholder={copy("Search")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-72 rounded-md border border-border bg-surface py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-hidden"
-            />
-          </div>
+          <SettingsListSearch
+            label={copy("Search modules")}
+            placeholder={copy("Search")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
           <select
             aria-label={t("teamModules.list.filter")}
             value={kind}
@@ -148,13 +140,9 @@ export function SettingsModulesScreen({
           </span>
           <div className="ml-auto flex items-center gap-4">
             {(canCreate || canCreateTeam) && (
-              <button
-                type="button"
-                onClick={() => setCreating(true)}
-                className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
-              >
+              <Button size="settings" onPress={() => setCreating(true)}>
                 {copy("Create New Module")}
-              </button>
+              </Button>
             )}
           </div>
         </div>

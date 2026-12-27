@@ -38,7 +38,7 @@
     "purchaseOrder": "Satın Alma Emri Raporları",
     "other": "Klasör yok"
   },
-  "noMatches": "Bu seçime uyan rapor yok.",
+  "noMatches": "Rapor bulunamadı",
   "scheduledNone": "Zamanlanmış rapor yok.",
   "edit": "Düzenle",
   "clone": "Kopyala",
@@ -470,7 +470,7 @@
   "emailNoMail": "Bu CRM'ye bağlı posta hesabı yok; rapor buradan gönderilemez ve hiçbir şey gönderilmedi. Raporu dışa aktarıp dosyayı kendi iletinize ekleyin.",
   "run": "Çalıştır",
   "showFolder": "Çevreleyen Klasörü Göster",
-  "manageFolders": "Klasörleri Yönet",
+  "manageFolders": "Klasörler Yönet",
   "moveFolder": "Taşı: {name} (yukarı ve aşağı ok tuşları)",
   "selected": "{count} rapor seçildi",
   "clearSelection": "Temizle",

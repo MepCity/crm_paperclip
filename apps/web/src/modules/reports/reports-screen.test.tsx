@@ -247,6 +247,22 @@ describe("report list", () => {
     expect(screen.getByPlaceholderText("Team ara")).toBeTruthy();
   });
 
+  it("searches folders with a selected option and leaves management reachable", async () => {
+    const user = await openList();
+    await user.click(screen.getByRole("button", { name: /^All Reports$/ }));
+    const folderMenu = within(await screen.findByRole("dialog"));
+    expect(
+      folderMenu.getByRole("option", { name: "All Reports" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    await user.type(folderMenu.getByRole("textbox", { name: "Search Folder" }), "my reports");
+    expect(folderMenu.getAllByRole("option")).toHaveLength(1);
+    expect(folderMenu.getByRole("button", { name: "Manage Folders" })).toBeTruthy();
+    const mine = folderMenu.getByRole("option", { name: "My Reports" });
+    mine.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: /^My Reports$/ })).toBeTruthy();
+  });
+
   it("keeps the ready-made folders in their order, and lets each person hide and move them", async () => {
     const user = await openList();
     const folders = async () => {

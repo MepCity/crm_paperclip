@@ -5,6 +5,7 @@ import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
+import { SettingsStartFeatures } from "@/components/settings/start-features";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -46,6 +47,10 @@ interface WebformsListScreenProps {
   initialTab?: Tab;
 }
 
+function focusField(field: HTMLInputElement | null) {
+  field?.focus();
+}
+
 export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: WebformsListScreenProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
@@ -76,8 +81,6 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
   const [createError, setCreateError] = useState<string | null>(null);
   const [moduleMenuOpen, setModuleMenuOpen] = useState(false);
   const [moduleSearchQuery, setModuleSearchQuery] = useState("");
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const moduleSearchInputRef = useRef<HTMLInputElement>(null);
   const moduleMenuRef = useRef<HTMLDivElement>(null);
   const moduleTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -160,24 +163,6 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
   };
 
   useEffect(() => {
-    if (createDialogOpen) {
-      const timer = setTimeout(() => {
-        nameInputRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [createDialogOpen]);
-
-  useEffect(() => {
-    if (moduleMenuOpen) {
-      const timer = setTimeout(() => {
-        moduleSearchInputRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [moduleMenuOpen]);
-
-  useEffect(() => {
     if (!moduleMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -190,15 +175,18 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && moduleMenuRef.current?.contains(e.target as Node)) {
+        e.preventDefault();
+        e.stopPropagation();
         setModuleMenuOpen(false);
+        moduleTriggerRef.current?.focus();
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [moduleMenuOpen]);
 
@@ -327,7 +315,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
   ];
 
   return (
-    <div className="relative flex flex-col rounded-xl border border-border bg-surface shadow-xs overflow-hidden min-h-[580px]">
+    <div className="relative flex flex-col">
       {/* Tabs */}
       <div role="tablist" className="flex border-b border-border px-6 pt-3 bg-surface">
         <button
@@ -388,7 +376,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
       {activeTab === "webforms" && (
         <div className={forms.length > 0 ? "flex flex-col gap-4 p-6" : ""}>
           {forms.length > 0 && (
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">
                 <SearchableSelect
                   label={t("modules.webforms.dialogs.module")}
@@ -412,7 +400,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                 </span>
               </div>
               <Button
-                variant="primary"
+                size="settings"
                 onClick={handleOpenCreateDialog}
                 data-testid="new-form-button"
               >
@@ -432,89 +420,71 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
               <Spinner className="size-6 text-muted-foreground" />
             </div>
           ) : forms.length === 0 ? (
-            /* W1 Empty Landing Page Panels */
-            <div
-              className="relative flex flex-col items-center justify-center flex-1 py-12 px-6"
-              data-testid="webforms-empty-state"
-            >
-              {/* Contextual Help Marker on right edge */}
+            <div className="space-y-6 py-8" data-testid="webforms-empty-state">
               <Link
                 href={`/crm/${orgSlug}/settings/webforms/help#what-is-webform`}
                 aria-label={t("modules.webforms.list.contextHelp")}
-                className="absolute top-[51px] right-0 flex items-center justify-center w-[25px] h-[44px] rounded-l-full bg-(--color-help-tab) hover:bg-(--color-help-tab)/90 [color:light-dark(black,white)] shadow-sm transition-colors cursor-pointer"
+                className="settings-help-flag absolute -end-(--size-settings-content-inset) top-16 flex h-(--size-settings-help-flag-height) w-(--size-settings-help-flag-width) items-center justify-end pe-1 text-sm font-bold text-(--color-settings-help-flag-text)!"
                 data-testid="contextual-help-marker"
               >
-                <span className="text-sm font-bold pl-0.5">?</span>
+                <span aria-hidden>?</span>
               </Link>
-
-              {/* Centered Heading */}
-              <h2 className="text-xl font-bold text-foreground text-center mb-8 max-w-2xl">
-                {t("modules.webforms.list.emptyHeading")}
-              </h2>
-
-              {/* 3 Columns */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl w-full mb-10">
-                {/* Column 1: form creation */}
-                <div className="flex flex-col items-center text-center px-3">
-                  <div className="w-56 h-36 flex items-center justify-center mb-4">
-                    <FormCreationIllustration />
-                  </div>
-                  <h3 className="font-semibold text-base text-foreground mb-2">
-                    {t("modules.webforms.list.formBuilding")}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed max-w-[280px]">
-                    {t("modules.webforms.list.formBuildingDesc")}
-                  </p>
-                </div>
-
-                {/* Column 2: Form Analitikleri */}
-                <div className="flex flex-col items-center text-center px-3">
-                  <div className="w-56 h-36 flex items-center justify-center mb-4">
-                    <FormAnalyticsIllustration />
-                  </div>
-                  <h3 className="font-semibold text-base text-foreground mb-2">
-                    {t("modules.webforms.list.analytics")}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed max-w-[280px]">
-                    {t("modules.webforms.list.analyticsDesc")}{" "}
-                    <Link
-                      href={`/crm/${orgSlug}/settings/webforms/help#analytics`}
-                      className="text-primary hover:underline inline-block ml-1"
-                      data-testid="analytics-learn-more"
-                    >
-                      {t("modules.webforms.list.learnMore")}
-                    </Link>
-                  </p>
-                </div>
-
-                {/* Column 3: A/B Testi */}
-                <div className="flex flex-col items-center text-center px-3">
-                  <div className="w-56 h-36 flex items-center justify-center mb-4">
-                    <AbTestingIllustration />
-                  </div>
-                  <h3 className="font-semibold text-base text-foreground mb-2">
-                    {t("modules.webforms.list.abTesting")}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed max-w-[280px]">
-                    {t("modules.webforms.list.abTestingDesc")}{" "}
-                    <Link
-                      href={`/crm/${orgSlug}/settings/webforms/help#ab-testing`}
-                      className="text-primary hover:underline inline-block ml-1"
-                      data-testid="ab-testing-learn-more"
-                    >
-                      {t("modules.webforms.list.learnMore")}
-                    </Link>
-                  </p>
-                </div>
-              </div>
-
-              {/* Centered Single CTA button */}
+              <header className="pe-4">
+                <h2 className="text-xl font-semibold text-text-strong">
+                  {t("modules.webforms.list.emptyHeading")}
+                </h2>
+                <p className="mt-1 text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+                  {t("modules.webforms.description")}
+                </p>
+              </header>
+              <SettingsStartFeatures
+                features={[
+                  {
+                    title: t("modules.webforms.list.formBuilding"),
+                    description: t("modules.webforms.list.formBuildingDesc"),
+                    illustration: <FormCreationIllustration />,
+                  },
+                  {
+                    title: t("modules.webforms.list.analytics"),
+                    description: (
+                      <>
+                        {t("modules.webforms.list.analyticsDesc")}{" "}
+                        <Link
+                          href={`/crm/${orgSlug}/settings/webforms/help#analytics`}
+                          variant="body"
+                          className="underline"
+                          data-testid="analytics-learn-more"
+                        >
+                          {t("modules.webforms.list.learnMore")}
+                        </Link>
+                      </>
+                    ),
+                    illustration: <FormAnalyticsIllustration />,
+                  },
+                  {
+                    title: t("modules.webforms.list.abTesting"),
+                    description: (
+                      <>
+                        {t("modules.webforms.list.abTestingDesc")}{" "}
+                        <Link
+                          href={`/crm/${orgSlug}/settings/webforms/help#ab-testing`}
+                          variant="body"
+                          className="underline"
+                          data-testid="ab-testing-learn-more"
+                        >
+                          {t("modules.webforms.list.learnMore")}
+                        </Link>
+                      </>
+                    ),
+                    illustration: <AbTestingIllustration />,
+                  },
+                ]}
+              />
               <div className="flex justify-center">
                 <Button
-                  variant="primary"
-                  onClick={handleOpenCreateDialog}
+                  size="settings"
+                  onPress={handleOpenCreateDialog}
                   data-testid="new-form-button"
-                  className="px-6 py-2.5 text-sm font-semibold rounded-md"
                 >
                   {t("modules.webforms.list.newForm")}
                 </Button>
@@ -815,7 +785,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                 <div className="w-[368px] relative">
                   <input
                     id="form-name-input"
-                    ref={nameInputRef}
+                    ref={focusField}
                     type="text"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
@@ -869,7 +839,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                         <div className="relative flex items-center">
                           <Icons.filterSearch className="absolute left-2.5 size-4 text-muted-foreground pointer-events-none" />
                           <input
-                            ref={moduleSearchInputRef}
+                            ref={focusField}
                             type="text"
                             value={moduleSearchQuery}
                             onChange={(e) => setModuleSearchQuery(e.target.value)}

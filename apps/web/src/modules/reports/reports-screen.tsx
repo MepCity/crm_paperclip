@@ -261,7 +261,7 @@ export function ReportsScreen({
   return (
     <section
       aria-label={t("modules.reports.reports")}
-      className="min-h-full bg-bg p-3 text-md text-text"
+      className="flex min-h-full flex-col bg-bg p-3 text-md text-text"
     >
       <TopAlignedModal
         isOpen={creating}
@@ -382,7 +382,7 @@ export function ReportsScreen({
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl bg-surface">
+        <div className="flex flex-1 flex-col overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full table-fixed border-collapse text-left">
             <colgroup>
               <col className="w-24" />
@@ -393,14 +393,18 @@ export function ReportsScreen({
               <col />
             </colgroup>
             <thead>
-              <tr className="border-b-2 border-border">
+              <tr className="border-b border-border">
                 <th scope="col">
                   <span className="sr-only">{t("modules.reports.favorites")}</span>
                 </th>
                 {(
                   ["reportName", "description", "folder", "lastAccessed", "createdBy"] as const
                 ).map((heading) => (
-                  <th key={heading} scope="col" className="px-3 py-2 font-semibold">
+                  <th
+                    key={heading}
+                    scope="col"
+                    className="px-3 py-2 text-center text-sm font-semibold text-text-strong"
+                  >
                     {t(`modules.reports.${heading}`)}
                   </th>
                 ))}
@@ -487,7 +491,7 @@ export function ReportsScreen({
             </tbody>
           </table>
           {visible.length === 0 && (
-            <p className="py-12 text-center text-text-muted">
+            <p className="grid flex-1 place-items-center py-12 text-center text-(--color-settings-description)">
               {t(
                 "category" in choice && choice.category === "scheduled"
                   ? "reports.scheduledNone"

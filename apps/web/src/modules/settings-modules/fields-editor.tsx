@@ -5,6 +5,7 @@ import { addressPartNames, isAddress } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useId, useState, useTransition } from "react";
 import type { ValueUser } from "@/components/records/criteria/value-input";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -292,13 +293,9 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
     stale ? text("errors.stale") : message || text("errors.save");
 
   const toolbar: ReactNode = (
-    <button
-      type="button"
-      onClick={() => editor.add()}
-      className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
-    >
+    <Button size="settings" onPress={() => editor.add()}>
       {copy("Create and Edit Fields")}
-    </button>
+    </Button>
   );
 
   function actions(row: FieldRow): ReactNode {

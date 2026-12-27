@@ -1,6 +1,6 @@
 {
   "title": "Puanlandırma Kuralları",
-  "intro": "Puanlandırma kuralları, kayıtlarınıza alan değerlerine ve müşterilerle olan etkileşimlere göre puan verir. Her departmanın kendi kuralları olabilir.",
+  "intro": "Kayıtlarınızın miktarını belirlemek için Puanlama Kuralları oluşturun. Puanlar alan değerlerine ve müşterinizin etkileşimlerine göre hesaplanır. Kuruluşunuzda birden çok departman varsa, çoklu Puanlama Kuralları bile ayarlayabilirsiniz.",
   "create": "Yeni Puanlama Kuralı",
   "createTitle": "Puanlama Kuralı Oluştur",
   "name": "İsim",

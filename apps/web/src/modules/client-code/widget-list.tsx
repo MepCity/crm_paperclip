@@ -11,6 +11,7 @@ import { formatDateTime } from "@crm/core/format";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Switch } from "@/components/ui/switch";
@@ -26,7 +27,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { Choice } from "@/modules/automation-rules/controls";
 import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
@@ -87,14 +88,6 @@ export function WidgetList({
       <CodeOff enabled={enabled} />
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label={t("clientCode.widgets.search")}
-          placeholder={t("clientCode.widgets.search")}
-          className={controlClass}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
         <Choice<WidgetType | "">
           hideLabel
           label={t("clientCode.widgets.type")}
@@ -126,8 +119,14 @@ export function WidgetList({
           ]}
           onChange={setState}
         />
-        <div className="grow" />
-        <Button onPress={() => setEditing("new")}>{t("clientCode.widgets.create")}</Button>
+        <SettingsListSearch
+          label={t("clientCode.widgets.search")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <Button size="settings" className="ms-auto" onPress={() => setEditing("new")}>
+          {t("clientCode.widgets.create")}
+        </Button>
       </div>
       <Table>
         <TableHeader>

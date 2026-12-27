@@ -4,6 +4,7 @@ import { CPQ_MODULES, type CpqKind, type CpqRule } from "@crm/core/records/cpq";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -19,7 +20,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import type { CpqRights } from "@/lib/cpq";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { Choice } from "@/modules/automation-rules/controls";
 import { Problems } from "@/modules/scoring-rules/problems";
 import {
   type CpqResult,
@@ -92,11 +93,8 @@ export function CpqRuleList({
       <div className="flex flex-wrap items-center gap-3">
         {rules.length > 0 && (
           <>
-            <input
-              type="search"
-              aria-label={t("cpq.search")}
-              placeholder={t("cpq.search")}
-              className={controlClass}
+            <SettingsListSearch
+              label={t("cpq.search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -128,7 +126,9 @@ export function CpqRuleList({
         )}
         <div className="grow" />
         {rights.create && (
-          <Button onPress={() => setCreating(true)}>{t(`cpq.${kind}.create`)}</Button>
+          <Button size="settings" onPress={() => setCreating(true)}>
+            {t(`cpq.${kind}.create`)}
+          </Button>
         )}
       </div>
       <Table>

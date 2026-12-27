@@ -10,7 +10,6 @@ export function FormCreationIllustration(props: SVGProps<SVGSVGElement>) {
       aria-hidden="true"
       {...props}
     >
-      <rect x="20" y="10" width="200" height="160" rx="28" className="fill-muted/40" />
       {/* Browser card */}
       <rect
         x="45"
@@ -70,7 +69,6 @@ export function FormAnalyticsIllustration(props: SVGProps<SVGSVGElement>) {
       aria-hidden="true"
       {...props}
     >
-      <rect x="20" y="10" width="200" height="160" rx="28" className="fill-muted/40" />
       {/* Dashboard Card */}
       <rect
         x="45"
@@ -143,7 +141,6 @@ export function AbTestingIllustration(props: SVGProps<SVGSVGElement>) {
       aria-hidden="true"
       {...props}
     >
-      <rect x="20" y="10" width="200" height="160" rx="28" className="fill-muted/40" />
       {/* Variant A (left document) */}
       <rect
         x="50"

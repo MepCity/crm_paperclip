@@ -10,6 +10,7 @@ import {
 } from "@crm/core/records/territories";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SettingsStartFeatures } from "@/components/settings/start-features";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
@@ -62,7 +63,9 @@ function StartDialog({
   const [basis, setBasis] = useState<"scratch" | "roles">("scratch");
   return (
     <DialogTrigger>
-      <Button isDisabled={isDisabled}>{t("territories.start")}</Button>
+      <Button size="settings" isDisabled={isDisabled}>
+        {t("territories.start")}
+      </Button>
       <Dialog title={t("territories.basisTitle")}>
         {({ close }) => (
           <div className="space-y-4">
@@ -142,14 +145,23 @@ export function TerritoryList({
 
   if (!settings)
     return (
-      <section aria-label={t("territories.title")} className={`${panel} py-16 text-center`}>
-        <h2 className="text-xl font-semibold text-text">{t("territories.emptyTitle")}</h2>
-        <p className="mx-auto max-w-2xl text-md text-text-muted">{t("territories.emptyText")}</p>
+      <section aria-label={t("territories.title")} className="space-y-4">
+        <h2 className="text-xl font-semibold text-text-strong">{t("territories.emptyTitle")}</h2>
+        <p className="max-w-4xl text-sm text-(--color-settings-description)">
+          {t("territories.emptyText")}
+        </p>
         <Problems state={result} />
-        <StartDialog
-          isDisabled={busy}
-          onStart={(basis) => void call(startTerritories(orgSlug, basis))}
-        />
+        <div className="space-y-6 py-10 text-center">
+          <SettingsStartFeatures
+            features={(["hierarchy", "rules", "members"] as const).map((key) => ({
+              title: t(`territories.${key}`),
+            }))}
+          />
+          <StartDialog
+            isDisabled={busy}
+            onStart={(basis) => void call(startTerritories(orgSlug, basis))}
+          />
+        </div>
       </section>
     );
 

@@ -27,7 +27,7 @@ export function PageTabs({
     <PageLinks
       label={t(schedules ? "functions.schedule.tabs" : "functions.tabs")}
       current={current}
-      look={schedules ? "pills" : "tabs"}
+      look={schedules ? "segmented" : "tabs"}
       pages={(schedules
         ? (["list", "failures"] as const)
         : (["list", "gallery", "analysis", "failures", "credits"] as const)

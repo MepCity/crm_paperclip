@@ -1945,12 +1945,12 @@
   },
   "cadences": {
     "list": {
-      "title": "Cadence’ler",
+      "title": "Cadence'ler",
       "description": "Cadences ile bir dizi hedeflenen yanıta dayalı takip gönderebilirsiniz. İş hedeflerinize bağlı olarak bu takipler e-postalar, çağrılar ve görevler olabilir. Ayrıca hedeflenen yanıta ulaştığınızda bir Cadence’deki kayıtların kaydını otomatik olarak iptal edebilirsiniz.",
       "searchPlaceholder": "Ara",
       "createCadence": "Cadence Oluştur",
       "allModules": "Tüm Modüller",
-      "status": "Durum",
+      "status": "Tüm Durum",
       "statusActive": "Aktif",
       "statusInactive": "Aktif Değil",
       "statusDraft": "Taslak",

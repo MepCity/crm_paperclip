@@ -49,6 +49,7 @@ export interface SearchableSelectProps<T extends object> {
   offset?: number;
   className?: string;
   triggerClassName?: string;
+  filledCaret?: boolean;
   popoverClassName?: string;
   contentClassName?: string;
   /** Class of the band that holds the search field above the list. */
@@ -78,6 +79,7 @@ export function SearchableSelect<T extends object>({
   offset,
   className,
   triggerClassName,
+  filledCaret,
   popoverClassName,
   contentClassName,
   searchClassName,
@@ -131,7 +133,14 @@ export function SearchableSelect<T extends object>({
           <span id={valueId} className="truncate">
             {valueText}
           </span>
-          <Icons.chevronDown className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+          {filledCaret ? (
+            <Icons.filterChevronDown
+              className="h-(--size-settings-filter-caret-height) w-(--size-settings-filter-caret-width) shrink-0"
+              aria-hidden
+            />
+          ) : (
+            <Icons.chevronDown className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+          )}
         </Button>
         <Popover
           title={panelTitle}

@@ -90,6 +90,20 @@ describe("WebformsListScreen - Empty State & Dialog Parity", () => {
     expect(abTestingLink.getAttribute("href")).toContain("/settings/webforms/help#ab-testing");
   });
 
+  it("gives the module search focus and closes it before the create dialog", async () => {
+    const user = userEvent.setup();
+    render(<WebformsListScreen orgSlug="test-org" />);
+    await user.click(await screen.findByTestId("new-form-button"));
+    const trigger = screen.getByTestId("form-module-select");
+    await user.click(trigger);
+    expect(document.activeElement).toBe(screen.getByTestId("module-search-input"));
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("module-menu")).toBeNull();
+    expect(screen.getByTestId("form-name-input")).toBeTruthy();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("opens dialog, focuses name input, and enforces Create gating (name + module required)", async () => {
     render(<WebformsListScreen orgSlug="test-org" />);
 

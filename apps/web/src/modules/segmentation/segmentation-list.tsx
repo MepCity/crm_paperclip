@@ -4,6 +4,7 @@ import { formatDateTime } from "@crm/core/format";
 import type { Segmentation } from "@crm/core/records/segmentation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SettingsStartFeatures } from "@/components/settings/start-features";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -90,7 +91,7 @@ export function SegmentationList({
     </Button>
   );
   const create = (
-    <Button isDisabled={!canCreate} onPress={() => router.push(`${base}/new`)}>
+    <Button size="settings" isDisabled={!canCreate} onPress={() => router.push(`${base}/new`)}>
       {t(items.length ? "segmentation.new" : "segmentation.start")}
     </Button>
   );
@@ -112,16 +113,12 @@ export function SegmentationList({
       {items.length === 0 ? (
         <div className="space-y-6 py-10 text-center">
           <h3 className="text-lg font-semibold">{t("segmentation.emptyTitle")}</h3>
-          <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
-            {(["find", "keep", "earn"] as const).map((card) => (
-              <div key={card} className="rounded-lg border border-border p-5">
-                <h4 className="font-semibold">{t(`segmentation.cards.${card}`)}</h4>
-                <p className="mt-1 text-sm text-text-muted">
-                  {t(`segmentation.cards.${card}Text`)}
-                </p>
-              </div>
-            ))}
-          </div>
+          <SettingsStartFeatures
+            features={(["find", "keep", "earn"] as const).map((card) => ({
+              title: t(`segmentation.cards.${card}`),
+              description: t(`segmentation.cards.${card}Text`),
+            }))}
+          />
           {create}
         </div>
       ) : (

@@ -3,6 +3,7 @@
 import type { DefinitionResult, OrganizationAddress } from "@crm/core/definitions";
 import { searchKey } from "@crm/core/text";
 import { useEffect, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -12,7 +13,6 @@ import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { controlClass } from "@/modules/automation-rules/controls";
 import { MailboxSettingsLink } from "./mailbox-settings-link";
 
 const transportErrorCode = "unavailable";
@@ -270,15 +270,14 @@ export function OrganizationAddresses({
         </div>
       )}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <input
-          type="search"
-          aria-label={t("modules.emailSettings.searchAddresses")}
+        <SettingsListSearch
+          label={t("modules.emailSettings.searchAddresses")}
           placeholder={t("common.actions.search")}
-          className={`${controlClass} max-w-xs`}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         <Button
+          size="settings"
           isDisabled={loading || error === "forbidden"}
           onPress={() => {
             setEditing(null);

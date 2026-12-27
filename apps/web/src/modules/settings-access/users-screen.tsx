@@ -32,6 +32,7 @@ import {
 } from "@/components/members/reset-password-button";
 import { type ChangeRoleAction, RoleControl } from "@/components/members/role-control";
 import { type MemberRole, translatedRoleLabel } from "@/components/members/roles";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,13 +187,35 @@ export function UsersScreen({
             >
               {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
             </Select>
+            {canManage ? (
+              <Checkbox
+                label={t("access.users.selectAll")}
+                hideLabel
+                isSelected={allChecked}
+                isDisabled={checkable.length === 0}
+                onChange={(on) =>
+                  setChecked(on ? new Set(checkable.map((u) => u.userId)) : new Set())
+                }
+              />
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-b border-border pb-2">
+            <SettingsListSearch
+              label={t("access.users.search")}
+              placeholder={t("access.users.searchPlaceholder")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
             {canManage && inviteAction ? (
-              <div className="inline-flex shrink-0 items-center" data-split-button>
+              <div className="ms-auto inline-flex shrink-0 items-center" data-split-button>
                 <InviteMemberDialog
                   action={inviteAction}
                   accessOptions={inviteOptions}
                   trigger={
-                    <Button size="splitPrimary" className="rounded-r-none">
+                    <Button
+                      size="splitPrimary"
+                      className="h-(--size-settings-action-height)! rounded-r-none text-sm! font-medium!"
+                    >
                       <Icons.plus aria-hidden="true" className="h-4 w-4" />
                       {t("access.users.newUser")}
                     </Button>
@@ -200,13 +223,13 @@ export function UsersScreen({
                 />
                 <span
                   aria-hidden="true"
-                  className="h-(--size-button-split-height) w-px bg-(--color-primary-divider)"
+                  className="h-(--size-settings-action-height) w-px bg-(--color-primary-divider)"
                 />
                 <MenuTrigger>
                   <Button
                     aria-label={t("access.users.moreActions")}
                     size="splitArrow"
-                    className="rounded-l-none"
+                    className="h-(--size-settings-action-height)! rounded-l-none"
                   >
                     <Icons.chevronDown aria-hidden="true" className="h-4 w-4" />
                   </Button>
@@ -221,28 +244,6 @@ export function UsersScreen({
                 </MenuTrigger>
               </div>
             ) : null}
-          </div>
-          <div className="flex items-center gap-3 border-b border-border pb-2">
-            {canManage ? (
-              <Checkbox
-                label={t("access.users.selectAll")}
-                hideLabel
-                isSelected={allChecked}
-                isDisabled={checkable.length === 0}
-                onChange={(on) =>
-                  setChecked(on ? new Set(checkable.map((u) => u.userId)) : new Set())
-                }
-              />
-            ) : null}
-            <Icons.filterSearch aria-hidden="true" className="h-4 w-4 text-text-muted" />
-            <input
-              type="search"
-              aria-label={t("access.users.search")}
-              placeholder={t("access.users.searchPlaceholder")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-md text-text outline-none placeholder:text-text-muted"
-            />
           </div>
           <ul aria-label={t("access.tabs.users")} className="flex flex-col">
             {visible.length === 0 ? (

@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -15,6 +17,50 @@ import type { CadenceAudience, CadenceModule, CadenceSummary } from "./types";
 
 interface CadencesListScreenProps {
   orgSlug: string;
+}
+
+function CadenceFilter({
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  name: "module" | "status";
+  options: Readonly<Record<string, string>>;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const label = options[value];
+  return (
+    <MenuTrigger>
+      <Button
+        variant="icon"
+        size="compact"
+        className="gap-1 text-sm! font-semibold text-text-strong!"
+        data-testid={`${name}-filter-button`}
+      >
+        {label}
+        <Icons.filterChevronDown
+          aria-hidden
+          className="h-(--size-settings-filter-caret-height) w-(--size-settings-filter-caret-width)"
+        />
+      </Button>
+      <Menu
+        placement="bottom start"
+        aria-label={label}
+        data-testid={`${name}-filter-menu`}
+        selectionMode="single"
+        selectedKeys={[value]}
+        onAction={(key) => onChange(String(key))}
+      >
+        {Object.entries(options).map(([key, text]) => (
+          <MenuItem key={key} id={key} className="data-selected:font-semibold">
+            {text}
+          </MenuItem>
+        ))}
+      </Menu>
+    </MenuTrigger>
+  );
 }
 
 export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
@@ -29,8 +75,6 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
   const [search, setSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [moduleMenuOpen, setModuleMenuOpen] = useState(false);
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
 
   // Create dialog state (C2)
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -43,28 +87,24 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  const nameInputRef = useRef<HTMLInputElement>(null);
-
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const list = await fetchCadences(orgSlug, {
-        search,
-        module: moduleFilter,
-        status: statusFilter,
-      });
-      setCadences(list);
-    } catch (err) {
-      setError(messageOr(err, t("loadErrors.cadences.loadList")));
-    } finally {
-      setLoading(false);
-    }
-  }, [orgSlug, search, moduleFilter, statusFilter, t]);
-
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let current = true;
+    setLoading(true);
+    setError(null);
+    void fetchCadences(orgSlug, { search, module: moduleFilter, status: statusFilter })
+      .then((list) => {
+        if (current) setCadences(list);
+      })
+      .catch((reason: unknown) => {
+        if (current) setError(messageOr(reason, t("loadErrors.cadences.loadList")));
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [orgSlug, search, moduleFilter, statusFilter, t]);
 
   const handleOpenCreateDialog = () => {
     setCadenceName("");
@@ -73,7 +113,6 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
     setCadenceAudienceType("none");
     setCreateError(null);
     setCreateDialogOpen(true);
-    setTimeout(() => nameInputRef.current?.focus(), 50);
   };
 
   const isNextValid =
@@ -111,41 +150,27 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
   };
 
   return (
-    <div className="flex flex-col flex-1 p-6 max-w-7xl mx-auto w-full">
-      {/* Header & Description */}
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground">
-              {t("modules.cadences.list.title")}
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground mt-2 max-w-3xl leading-relaxed">
-            {t("modules.cadences.list.description")}
-          </p>
-        </div>
-      </div>
-
-      {/* Search & Actions Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 my-4">
-        <div className="relative w-full sm:w-72">
-          <Icons.filterSearch className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-          <input
-            type="text"
-            className="w-full h-9 pl-9 pr-3 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-            placeholder={t("modules.cadences.list.searchPlaceholder")}
-            aria-label={t("modules.cadences.list.searchPlaceholder")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            data-testid="cadence-search-input"
-          />
-        </div>
-
+    <div className="flex flex-col gap-4">
+      <header>
+        <h1 className="text-xl font-semibold text-text-strong">
+          {t("modules.cadences.list.title")}
+        </h1>
+        <p className="mt-1 text-sm leading-(--leading-settings-body) text-(--color-settings-description)">
+          {t("modules.cadences.list.description")}
+        </p>
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SettingsListSearch
+          label={t("modules.cadences.list.searchPlaceholder")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          data-testid="cadence-search-input"
+        />
         <Button
-          variant="primary"
-          onClick={handleOpenCreateDialog}
+          size="settings"
+          onPress={handleOpenCreateDialog}
+          className="ms-auto"
           data-testid="create-cadence-button"
-          className="w-full sm:w-auto"
         >
           {t("modules.cadences.list.createCadence")}
         </Button>
@@ -158,215 +183,110 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
       )}
 
       {/* Table */}
-      <div className="border border-border rounded-lg overflow-visible bg-background shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-muted/50 border-b border-border text-xs font-semibold text-muted-foreground uppercase">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead>
+            <tr>
+              <th className="px-4 py-3 min-w-[200px]">{t("modules.cadences.list.columnName")}</th>
+
+              <th className="px-4 py-3 min-w-[160px]">
+                <CadenceFilter
+                  name="module"
+                  value={moduleFilter}
+                  options={{ all: t("modules.cadences.list.allModules"), ...moduleNameMap }}
+                  onChange={setModuleFilter}
+                />
+              </th>
+
+              <th className="px-4 py-3 min-w-[180px]">
+                {t("modules.cadences.list.columnAudience")}
+              </th>
+
+              <th className="px-4 py-3 min-w-[120px]">
+                {t("modules.cadences.list.columnRecordCount")}
+              </th>
+
+              <th className="px-4 py-3 min-w-[140px]">
+                <CadenceFilter
+                  name="status"
+                  value={statusFilter}
+                  options={{
+                    all: t("modules.cadences.list.status"),
+                    active: t("modules.cadences.list.statusActive"),
+                    inactive: t("modules.cadences.list.statusInactive"),
+                  }}
+                  onChange={setStatusFilter}
+                />
+              </th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-border">
+            {loading ? (
               <tr>
-                <th className="px-4 py-3 min-w-[200px]">{t("modules.cadences.list.columnName")}</th>
-
-                {/* Module dropdown filter header (C1a) */}
-                <th className="px-4 py-3 min-w-[160px] relative">
-                  <div className="relative inline-block text-left">
-                    <button
-                      type="button"
-                      onClick={() => setModuleMenuOpen((o) => !o)}
-                      className="inline-flex items-center gap-1 font-semibold text-xs uppercase hover:text-foreground focus:outline-none"
-                      data-testid="module-filter-button"
-                      aria-haspopup="listbox"
-                      aria-expanded={moduleMenuOpen}
-                    >
-                      <span>
-                        {moduleFilter === "all"
-                          ? t("modules.cadences.list.allModules")
-                          : (moduleNameMap[moduleFilter as CadenceModule] ?? moduleFilter)}
-                      </span>
-                      <Icons.chevronDown className="size-3" />
-                    </button>
-
-                    {moduleMenuOpen && (
-                      <div
-                        className="absolute left-0 mt-2 w-48 rounded-md bg-popover shadow-lg ring-1 ring-border py-1 z-50 text-popover-foreground text-sm font-normal normal-case"
-                        role="listbox"
-                        data-testid="module-filter-menu"
-                      >
-                        <button
-                          type="button"
-                          className={`w-full text-left px-3 py-1.5 hover:bg-muted ${
-                            moduleFilter === "all" ? "font-semibold bg-muted/60" : ""
-                          }`}
-                          onClick={() => {
-                            setModuleFilter("all");
-                            setModuleMenuOpen(false);
-                          }}
-                        >
-                          {t("modules.cadences.list.allModules")}
-                        </button>
-                        {(["Leads", "Contacts", "Accounts", "Deals"] as const).map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            className={`w-full text-left px-3 py-1.5 hover:bg-muted ${
-                              moduleFilter === m ? "font-semibold bg-muted/60" : ""
-                            }`}
-                            onClick={() => {
-                              setModuleFilter(m);
-                              setModuleMenuOpen(false);
-                            }}
-                          >
-                            {moduleNameMap[m]}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </th>
-
-                <th className="px-4 py-3 min-w-[180px]">
-                  {t("modules.cadences.list.columnAudience")}
-                </th>
-
-                <th className="px-4 py-3 min-w-[120px]">
-                  {t("modules.cadences.list.columnRecordCount")}
-                </th>
-
-                {/* Status dropdown filter header (C1b) */}
-                <th className="px-4 py-3 min-w-[140px] relative">
-                  <div className="relative inline-block text-left">
-                    <button
-                      type="button"
-                      onClick={() => setStatusMenuOpen((o) => !o)}
-                      className="inline-flex items-center gap-1 font-semibold text-xs uppercase hover:text-foreground focus:outline-none"
-                      data-testid="status-filter-button"
-                      aria-haspopup="listbox"
-                      aria-expanded={statusMenuOpen}
-                    >
-                      <span>
-                        {statusFilter === "all"
-                          ? t("modules.cadences.list.status")
-                          : statusFilter === "active"
-                            ? t("modules.cadences.list.statusActive")
-                            : t("modules.cadences.list.statusInactive")}
-                      </span>
-                      <Icons.chevronDown className="size-3" />
-                    </button>
-
-                    {statusMenuOpen && (
-                      <div
-                        className="absolute left-0 mt-2 w-36 rounded-md bg-popover shadow-lg ring-1 ring-border py-1 z-50 text-popover-foreground text-sm font-normal normal-case"
-                        role="listbox"
-                        data-testid="status-filter-menu"
-                      >
-                        <button
-                          type="button"
-                          className={`w-full text-left px-3 py-1.5 hover:bg-muted ${
-                            statusFilter === "all" ? "font-semibold bg-muted/60" : ""
-                          }`}
-                          onClick={() => {
-                            setStatusFilter("all");
-                            setStatusMenuOpen(false);
-                          }}
-                        >
-                          {t("modules.cadences.list.status")}
-                        </button>
-                        <button
-                          type="button"
-                          className={`w-full text-left px-3 py-1.5 hover:bg-muted ${
-                            statusFilter === "active" ? "font-semibold bg-muted/60" : ""
-                          }`}
-                          onClick={() => {
-                            setStatusFilter("active");
-                            setStatusMenuOpen(false);
-                          }}
-                        >
-                          {t("modules.cadences.list.statusActive")}
-                        </button>
-                        <button
-                          type="button"
-                          className={`w-full text-left px-3 py-1.5 hover:bg-muted ${
-                            statusFilter === "inactive" ? "font-semibold bg-muted/60" : ""
-                          }`}
-                          onClick={() => {
-                            setStatusFilter("inactive");
-                            setStatusMenuOpen(false);
-                          }}
-                        >
-                          {t("modules.cadences.list.statusInactive")}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </th>
+                <td colSpan={5} className="py-12 text-center text-muted-foreground">
+                  <Spinner className="size-6 inline-block" />
+                </td>
               </tr>
-            </thead>
+            ) : cadences.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="py-12 text-center text-muted-foreground"
+                  data-testid="cadence-empty-state"
+                >
+                  {t("modules.cadences.list.empty")}
+                </td>
+              </tr>
+            ) : (
+              cadences.map((c) => (
+                <tr
+                  key={c.id}
+                  className="hover:bg-muted/30 transition-colors cursor-pointer"
+                  onClick={() => router.push(`/crm/${orgSlug}/settings/cadences/${c.id}`)}
+                  data-testid={`cadence-row-${c.id}`}
+                >
+                  <td className="px-4 py-3 font-semibold text-foreground">
+                    <Link
+                      href={`/crm/${orgSlug}/settings/cadences/${c.id}`}
+                      className="text-primary hover:underline font-semibold"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {c.name}
+                    </Link>
+                    {c.description && (
+                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                        {c.description}
+                      </p>
+                    )}
+                  </td>
 
-            <tbody className="divide-y divide-border">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-muted-foreground">
-                    <Spinner className="size-6 inline-block" />
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {moduleNameMap[c.module] ?? c.module}
+                  </td>
+
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {c.audience.kind === "manual"
+                      ? t("modules.cadences.list.audienceManual")
+                      : t("modules.cadences.dialog.customView")}
+                  </td>
+
+                  <td className="px-4 py-3 text-muted-foreground font-mono">{c.recordCount}</td>
+
+                  <td className="px-4 py-3">
+                    {c.status === "active" ? (
+                      <Badge variant="success">{t("modules.cadences.list.statusActive")}</Badge>
+                    ) : c.status === "inactive" ? (
+                      <Badge variant="neutral">{t("modules.cadences.list.statusInactive")}</Badge>
+                    ) : (
+                      <Badge variant="neutral">{t("modules.cadences.list.statusDraft")}</Badge>
+                    )}
                   </td>
                 </tr>
-              ) : cadences.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="py-12 text-center text-muted-foreground"
-                    data-testid="cadence-empty-state"
-                  >
-                    {t("modules.cadences.list.empty")}
-                  </td>
-                </tr>
-              ) : (
-                cadences.map((c) => (
-                  <tr
-                    key={c.id}
-                    className="hover:bg-muted/30 transition-colors cursor-pointer"
-                    onClick={() => router.push(`/crm/${orgSlug}/settings/cadences/${c.id}`)}
-                    data-testid={`cadence-row-${c.id}`}
-                  >
-                    <td className="px-4 py-3 font-semibold text-foreground">
-                      <Link
-                        href={`/crm/${orgSlug}/settings/cadences/${c.id}`}
-                        className="text-primary hover:underline font-semibold"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {c.name}
-                      </Link>
-                      {c.description && (
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {c.description}
-                        </p>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {moduleNameMap[c.module] ?? c.module}
-                    </td>
-
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {c.audience.kind === "manual"
-                        ? t("modules.cadences.list.audienceManual")
-                        : t("modules.cadences.dialog.customView")}
-                    </td>
-
-                    <td className="px-4 py-3 text-muted-foreground font-mono">{c.recordCount}</td>
-
-                    <td className="px-4 py-3">
-                      {c.status === "active" ? (
-                        <Badge variant="success">{t("modules.cadences.list.statusActive")}</Badge>
-                      ) : c.status === "inactive" ? (
-                        <Badge variant="neutral">{t("modules.cadences.list.statusInactive")}</Badge>
-                      ) : (
-                        <Badge variant="neutral">{t("modules.cadences.list.statusDraft")}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       {/* C2 Create Cadence Dialog */}
@@ -404,7 +324,6 @@ export function CadencesListScreen({ orgSlug }: CadencesListScreenProps) {
                 </label>
                 <input
                   id="cadence-name-input"
-                  ref={nameInputRef}
                   type="text"
                   className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
                   placeholder={t("modules.cadences.dialog.namePlaceholder")}

@@ -6,6 +6,7 @@ import type { BlueprintRow, BlueprintUsage } from "@crm/core/blueprints";
 import { formatDateTime } from "@crm/core/format";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -23,7 +24,6 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
-import { controlClass } from "@/modules/automation-rules/controls";
 import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { EditorChoices, Named } from "@/modules/automation-rules/types";
 import { copyBlueprint, deleteBlueprint, reorderBlueprints, setBlueprintEnabled } from "./actions";
@@ -113,11 +113,8 @@ export function BlueprintList({
         {t("blueprints.draftNote")}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label={t("blueprints.search")}
-          placeholder={t("blueprints.search")}
-          className={`${controlClass} w-56`}
+        <SettingsListSearch
+          label={t("blueprints.search")}
           value={search}
           disabled={order !== null}
           onChange={(event) => setSearch(event.target.value)}
@@ -151,7 +148,10 @@ export function BlueprintList({
             >
               {t("blueprints.reorder")}
             </Button>
-            <Button onPress={() => setCreating(true)}>{`+ ${t("blueprints.create")}`}</Button>
+            <Button
+              size="settings"
+              onPress={() => setCreating(true)}
+            >{`+ ${t("blueprints.create")}`}</Button>
           </>
         )}
       </div>

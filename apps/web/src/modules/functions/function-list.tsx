@@ -9,6 +9,7 @@ import {
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -24,7 +25,7 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { Choice } from "@/modules/automation-rules/controls";
 import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { deleteFunction } from "./actions";
@@ -210,11 +211,15 @@ export function FunctionList({
   return (
     <section aria-label={t("functions.title")} className={panelClass}>
       <PageTabs orgSlug={orgSlug} page="functions" current="list" />
-      <PageHead hideTitle title={t("functions.title")} intro={t("functions.intro")}>
-        <Button onPress={() => setCreating(true)}>{t("functions.create")}</Button>
-      </PageHead>
+      <PageHead title={t("functions.title")} intro={t("functions.intro")} />
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
+        <SettingsListSearch
+          label={t("functions.search")}
+          placeholder={t("common.actions.search")}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         <HeaderFilter
           label={t("functions.views.label")}
           all={t("functions.views.all")}
@@ -231,14 +236,9 @@ export function FunctionList({
         <div className="grow" />
         <SortButton value={sort} onChange={setSort} />
         <FilterButton value={category} onChange={setCategory} />
-        <input
-          type="search"
-          aria-label={t("functions.search")}
-          placeholder={t("common.actions.search")}
-          className={controlClass}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <Button size="settings" onPress={() => setCreating(true)}>
+          {t("functions.create")}
+        </Button>
       </div>
       <Table>
         <TableHeader>

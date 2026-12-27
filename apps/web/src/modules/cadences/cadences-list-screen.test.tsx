@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CadencesListScreen } from "./cadences-list-screen";
 
@@ -36,6 +37,31 @@ describe("CadencesListScreen", () => {
     });
 
     expect(screen.getByTestId("create-cadence-button")).toBeDefined();
+  });
+
+  it("opens and closes the header filter with the keyboard and applies a module", async () => {
+    const user = userEvent.setup();
+    mockFetchCadences.mockResolvedValue([]);
+    render(<CadencesListScreen orgSlug="test-org" />);
+    await screen.findByTestId("cadence-empty-state");
+
+    const filter = screen.getByTestId("module-filter-button");
+    filter.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByTestId("module-filter-menu")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("module-filter-menu")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(filter));
+
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("menuitemradio", { name: "Contacts" }));
+    await waitFor(() =>
+      expect(mockFetchCadences).toHaveBeenLastCalledWith("test-org", {
+        search: "",
+        module: "Contacts",
+        status: "all",
+      }),
+    );
   });
 
   it("renders cadences table when records are returned", async () => {

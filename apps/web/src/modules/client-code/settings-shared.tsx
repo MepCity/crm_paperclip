@@ -47,7 +47,7 @@ export function MasterSwitch({ orgSlug, enabled }: { orgSlug: string; enabled: b
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<null> | null>(null);
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div data-settings-run-switch className="space-y-3 border-t border-border pt-4">
       <Switch
         label={t("clientCode.master")}
         description={t("clientCode.masterHint")}

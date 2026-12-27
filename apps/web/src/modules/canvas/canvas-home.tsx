@@ -9,6 +9,7 @@ import {
 import { formatDateTime } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -246,11 +247,8 @@ function Designs({
         </fieldset>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label={t("canvas.list.search")}
-          placeholder={t("canvas.list.search")}
-          className={`${controlClass} w-56`}
+        <SettingsListSearch
+          label={t("canvas.list.search")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -291,7 +289,9 @@ function Designs({
         <Button variant="secondary" onPress={() => file.current?.click()}>
           {t("canvas.import.title")}
         </Button>
-        <Button onPress={create}>{t(`canvas.new.${kind}`)}</Button>
+        <Button size="settings" onPress={create}>
+          {t(`canvas.new.${kind}`)}
+        </Button>
       </div>
       {problem ? (
         <p role="alert" className="text-md text-danger">

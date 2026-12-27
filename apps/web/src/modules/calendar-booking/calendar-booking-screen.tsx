@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
+import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogOverlay } from "@/components/ui/dialog-overlay";
@@ -216,25 +217,20 @@ export function CalendarBookingScreen({
         </TabList>
         <TabPanel id={tab} className="space-y-4">
           <div className="flex flex-wrap justify-between gap-3">
-            <label>
-              <span className="sr-only">{t("common.actions.search")}</span>
-              <input
-                className={fieldClass}
-                type="search"
-                placeholder={t("common.actions.search")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
+            <SettingsListSearch
+              label={t("common.actions.search")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
             {tab === "appointment"
               ? rights.team && (
-                  <Button variant="primary" onPress={() => router.push(createPath(true))}>
+                  <Button size="settings" onPress={() => router.push(createPath(true))}>
                     {create}
                   </Button>
                 )
               : (rights.team || rights[tab]) && (
                   <MenuTrigger>
-                    <Button variant="primary">{create}</Button>
+                    <Button size="settings">{create}</Button>
                     <Menu>
                       {rights[tab] && <MenuItem href={createPath(false)}>{personal}</MenuItem>}
                       {rights.team && <MenuItem href={createPath(true)}>{team}</MenuItem>}
