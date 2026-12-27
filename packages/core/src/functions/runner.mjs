@@ -73,8 +73,10 @@ const LIBRARY = `(function (hostLog, hostCall, hostInvoke, resultLimit, logLimit
   fixed("crm", freeze({
     get: (module, id) => call("get", module, id),
     search: (module, query) => call("search", module, query ?? {}),
-    create: (module, fields) => call("create", module, fields),
-    update: (module, id, fields) => call("update", module, id, fields),
+    create: (module, fields, options) =>
+      options === undefined ? call("create", module, fields) : call("create", module, fields, options),
+    update: (module, id, fields, options) =>
+      options === undefined ? call("update", module, id, fields) : call("update", module, id, fields, options),
     getVariable: (name) => call("getVariable", name),
     query: (name, params) => call("query", name, params ?? {}),
     invokeUrl: (request) => call("invokeUrl", request ?? {}),

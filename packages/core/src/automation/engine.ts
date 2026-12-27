@@ -43,6 +43,7 @@ import { changedFields, type RuleRecordsFactory, sameFieldValue } from "./record
 import { runRow, type StoredRun, workflowRow } from "./rows";
 import { automationJobQueue, scheduleDate, scheduleRun } from "./schedule";
 import { fieldInstant, nextDateRun, shift, type WorkDays } from "./time";
+import { NO_RULES } from "./types";
 import { sendWebhook, type WebhookSender } from "./webhook";
 
 export interface AutomationEngineOptions {
@@ -440,6 +441,7 @@ export class AutomationEngine {
     knownRules?: readonly StoredWorkflowRule[],
     knownFields?: readonly FieldDefinition[],
   ): Promise<void> {
+    if (occurrence.chain.path.includes(NO_RULES)) return;
     const { module, record } = occurrence;
     const rules = (knownRules ?? (await this.rules(ctx.orgId, sql`module = ${module}`))).filter(
       (rule) => triggerOf(rule, occurrence) !== null && !occurrence.chain.path.includes(rule.id),

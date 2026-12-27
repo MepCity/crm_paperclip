@@ -83,7 +83,7 @@ export async function answerCall(
   takeTurn(ctx);
   const gate = recordGate({
     person: async () => ctx,
-    records: getRecordService,
+    records: (person) => getRecordService(person),
     // A widget has its own list of addresses; a script goes out through here, to trusted ones.
     ...(source.kind === "script" ? { tools: { invokeUrl: requestTrusted } } : {}),
     describeError,

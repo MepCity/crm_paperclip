@@ -58,6 +58,8 @@ const query = z.strictObject({
     .union([10, 20, 30, 40, 50, 100, FUNCTION_LIMITS.maxPerPage].map((size) => z.literal(size)))
     .default(FUNCTION_LIMITS.perPage),
 });
+/** What a write starts afterwards. An empty list keeps workflow rules from running. */
+const writeOptions = z.strictObject({ trigger: z.array(z.literal("workflow")).max(1).optional() });
 const plainValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 type PlainValue = z.infer<typeof plainValue>;
 const requestSchema = z.union([
@@ -68,8 +70,8 @@ const requestSchema = z.union([
   z.tuple([z.literal("raiseSignal"), z.record(z.string(), z.unknown())]),
   z.tuple([z.literal("get"), name, id]),
   z.tuple([z.literal("search"), name, query]),
-  z.tuple([z.literal("create"), name, fields]),
-  z.tuple([z.literal("update"), name, id, fields]),
+  z.tuple([z.literal("create"), name, fields, writeOptions.optional()]),
+  z.tuple([z.literal("update"), name, id, fields, writeOptions.optional()]),
   z.tuple([
     z.literal("related"),
     name,
@@ -296,7 +298,8 @@ async function perform(
 export function recordGate(deps: {
   /** Null once the person may not run this any more. */
   person: () => Promise<OrgContext | null>;
-  records: (ctx: OrgContext) => FunctionRecords;
+  /** `quiet` when the write asked that no workflow rule follows it. */
+  records: (ctx: OrgContext, quiet: boolean) => FunctionRecords;
   searchRecords?: (ctx: OrgContext) => FunctionRecords | Promise<FunctionRecords>;
   tools?: Partial<FunctionTools>;
   functions?: FunctionCalls;
@@ -350,6 +353,8 @@ export function recordGate(deps: {
         (request[0] === "related" ||
           request[0] === "users" ||
           request[0] === "call" ||
+          (request[0] === "create" && request[3]) ||
+          (request[0] === "update" && request[4]) ||
           (request[0] === "search" && request[2].perPage > FUNCTION_LIMITS.perPage))
       )
         return refusal("invalid_request", "The request cannot be read.");
@@ -362,6 +367,9 @@ export function recordGate(deps: {
       if (signal?.aborted) throw new StopRunError("interrupted");
       if (!ctx) throw new StopRunError("no_access");
       if (WRITES.has(request[0]) || request[0] === "invokeUrl") gate.changed = true;
+      const options =
+        request[0] === "create" ? request[3] : request[0] === "update" ? request[4] : undefined;
+      const quiet = options?.trigger?.length === 0;
       let ok = false;
       try {
         if (depth !== undefined && depth > limits.callDepth)
@@ -378,7 +386,7 @@ export function recordGate(deps: {
           () =>
             request[0] === "search" && deps.searchRecords
               ? deps.searchRecords(ctx)
-              : deps.records(ctx),
+              : deps.records(ctx, quiet),
           deps.tools,
           request,
           functions,

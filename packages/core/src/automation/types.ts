@@ -100,3 +100,6 @@ export interface AutomationFieldReader {
     schemaRevision: Revision,
   ): Promise<ReadonlyMap<FieldId, FieldValue>>;
 }
+
+/** Step of a write that asked that no workflow rule or connected workflow follows it. */
+export const NO_RULES = "rules:off";

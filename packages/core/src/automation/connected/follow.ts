@@ -8,6 +8,7 @@ import { automationTx } from "../database";
 import { resolveActions } from "../library";
 import type { RuleCriteria } from "../pattern";
 import { changedFields } from "../records";
+import { NO_RULES } from "../types";
 import {
   CONNECTED_LIMITS,
   type ConnectedDefinition,
@@ -182,6 +183,7 @@ export async function followConnected(
   );
   if (!workflows.length) return [];
   const { chain, key } = source;
+  if (chain.path.includes(NO_RULES)) return [];
   const fields = await host.fields(event.module);
   const changed =
     event.kind === "edit"

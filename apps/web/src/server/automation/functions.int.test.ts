@@ -507,6 +507,28 @@ describe("a workflow rule", () => {
     expect(Number(City) + Number(State)).toBe(runs.length);
   }, 60_000);
 
+  it("starts no rule after a write that asked for none", async () => {
+    const { functions, write, test, rule, ctx, work } = await setup();
+    const args: Argument[] = [{ name: "record", type: "record", value: null }];
+    const fn = await write("return record.id", { category: "automation", args });
+    await rule([call(fn.id, [{ name: "record", from: { kind: "record" } }])], {
+      trigger: { kind: "record", on: "create_or_edit", repeat: true },
+    });
+    const run = await test(
+      `const quiet = crm.create("Leads", { Last_Name: "Quiet", Company: "x" }, { trigger: [] }).id;
+       crm.update("Leads", quiet, { City: "Bursa" }, { trigger: [] });
+       const loud = crm.create("Leads", { Last_Name: "Loud", Company: "x" }, { trigger: ["workflow"] }).id;
+       crm.update("Leads", loud, { City: "Bursa" });
+       try { crm.create("Leads", { Last_Name: "x", Company: "x" }, { trigger: ["other"] }) } catch (e) { return [e.code, loud] }`,
+    );
+    expect(run).toMatchObject({ status: "done", result: ["invalid_request", expect.any(String)] });
+    for (let round = 0; round < 3; round++) await work(Date.now() + round * 60_000);
+    const loud = (run.result as string[])[1];
+    expect(
+      (await functions.runs(ctx, { functionId: fn.id })).map(({ record }) => record?.id),
+    ).toEqual([loud, loud]);
+  });
+
   it("lets only administrators choose a function, and others keep it as it is", async () => {
     const { ctx, write, rule } = await setup();
     const fn = await write("return 1", { category: "automation" });

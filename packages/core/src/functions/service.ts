@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { countApiCall } from "../api-usage/counter";
 import { iso, isoOrNull, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { peopleNames } from "../automation/people";
+import { NO_RULES } from "../automation/types";
 import { isDatabaseFailure } from "../database-failure";
 import { type AppError, ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { zonedDay } from "../format";
@@ -1024,7 +1025,11 @@ export class Functions {
           person: () => this.person(orgId, run),
           // A run of its own starts a new chain with every write; one that a rule started stays
           // in the chain of that rule. Either way the function has one turn in it.
-          records: (person) => this.options.records(person, chain),
+          records: (person, quiet) =>
+            this.options.records(
+              person,
+              quiet ? { ...chain, path: [...chain.path, NO_RULES] } : chain,
+            ),
           searchRecords: (person) =>
             this.options.searchRecords?.(person, chain) ?? this.options.records(person, chain),
           functions: {

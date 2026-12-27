@@ -92,6 +92,10 @@ is no delete: a loop with a mistake would empty a module.
   the parent module.
 - For `crm.create` and `crm.update`, a single-target lookup accepts an ID string or an object
   with `id`, also in subform rows. A lookup with several targets requires `{ id, module }`.
+- A write starts workflow rules and connected workflows. With `{ trigger: [] }` as the last argument,
+  `crm.create(module, fields, options)` and `crm.update(module, id, fields, options)` start none of
+  them; `{ trigger: ["workflow"] }` is the same as no option. Everything else, such as history,
+  validation and rights, stays as it is. Client scripts and widgets cannot use the option.
 - `crm.users()` returns `{ id, name, email, active }` for each person in the user's directory.
   People limited to picking subordinates see themselves and their subordinates. An unrestricted
   directory also shows former members as inactive, using the users API's name and email rules.
