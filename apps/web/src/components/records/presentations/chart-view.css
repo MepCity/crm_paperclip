@@ -1,0 +1,123 @@
+.list-chart-toolbar,
+.list-chart-tools,
+.list-chart-choice,
+.list-chart-dates {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.list-chart-toolbar {
+  flex-wrap: wrap;
+  padding: var(--space-2);
+}
+
+.list-chart-tools {
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.list-chart-choice {
+  min-width: 0;
+}
+
+.list-chart-choice > span {
+  white-space: nowrap;
+}
+
+.list-chart-toolbar select {
+  min-width: 0;
+  width: var(--size-list-chart-choice);
+  height: var(--size-list-chart-control);
+  padding: 0 var(--space-1);
+}
+
+.list-chart-unit select {
+  width: var(--size-list-chart-interval);
+}
+
+.list-chart-tools .list-chart-kind {
+  position: relative;
+  justify-content: center;
+  flex: none;
+  width: var(--size-list-chart-control);
+  height: var(--size-list-chart-control);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-md);
+}
+
+.list-chart-kind:focus-within {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.list-chart-kind select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.list-chart-kind option {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.list-chart-dates {
+  min-width: 0;
+  gap: 0;
+}
+
+.list-chart-dates > span {
+  min-width: 0;
+}
+
+.list-chart-dates select {
+  width: var(--size-list-chart-date);
+}
+
+.list-chart-dates > span > select {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  margin-inline-start: -1px;
+}
+
+.list-chart-dates > .list-chart-choice select {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.list-chart-dates > span:has([data-part="edit-period"]) select {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.list-chart-dates [data-part="edit-period"] {
+  height: var(--size-list-chart-control);
+  padding-inline: var(--space-1);
+  border: 1px solid var(--color-control-border);
+  border-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  transition: none;
+}
+
+.list-chart-dates select:focus {
+  position: relative;
+  z-index: 1;
+}
+
+.list-chart-toolbar .list-chart-add {
+  width: var(--size-list-chart-add);
+  height: var(--size-list-chart-add);
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--color-control-border);
+  border-radius: 50%;
+  transition: none;
+}
+
+.list-chart-drawing {
+  --summary-column-color: var(--color-chart-1);
+}

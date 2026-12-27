@@ -246,6 +246,37 @@ describe("contrast", () => {
 });
 
 describe("ready-made lists", () => {
+  it("places the lead details in reading order for each prepared layout", () => {
+    const fields = leadsMetadata.fields.map(({ apiName }) => apiName);
+    expect(fieldsOf(readyList("Leads", "custom", fields))).toEqual([
+      "Full_Name",
+      "Lead_Status",
+      "Designation",
+      "Company",
+      "Email",
+      "Phone",
+      "Lead_Source",
+      "Industry",
+      "Owner",
+      "Created_Time",
+    ]);
+    expect(fieldsOf(readyList("Leads", "tile", fields))).toEqual([
+      "Full_Name",
+      "Lead_Status",
+      "Designation",
+      "Company",
+      "Industry",
+      "Email",
+      "Phone",
+      "Lead_Source",
+    ]);
+    expect(fieldsOf(readyList("Leads", "table", fields)).slice(0, 3)).toEqual([
+      "Full_Name",
+      "Designation",
+      "Lead_Status",
+    ]);
+  });
+
   it.each(
     READY_LIST_MODULES.flatMap((module) => LIST_STYLES.map((style) => [module, style] as const)),
   )("%s as %s is a valid design", (module, listStyle) => {

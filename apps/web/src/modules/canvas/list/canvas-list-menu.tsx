@@ -5,23 +5,22 @@ import { LayoutGrid, Rows3, Table } from "lucide-react";
 import { useContext, useEffect } from "react";
 import { Button as TriggerButton } from "react-aria-components";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { usePermissions } from "@/lib/access";
-import { designName } from "../names";
 import { ListCanvasContext } from "./use-list-canvas";
 
-const ICONS = { custom: Rows3, tile: LayoutGrid, table: Table } as const;
+export const CANVAS_LIST_ICONS = { custom: Rows3, tile: LayoutGrid, table: Table } as const;
 
-/**
- * The arrow behind the presentations: the three kinds of list design, each with the designs that
- * are switched on. A kind leads to where designs are made, for whoever may make them.
- */
-export function CanvasListMenu({ className }: { className: string }) {
+export function CanvasListMenu({
+  className,
+  onSplit,
+}: {
+  className: string;
+  onSplit?: () => void;
+}) {
   const t = useUiTranslations();
   const canvas = useContext(ListCanvasContext);
-  const permissions = usePermissions();
   const forget = canvas?.gone ? canvas.save : null;
   useEffect(() => {
     if (!forget) return;
@@ -29,12 +28,9 @@ export function CanvasListMenu({ className }: { className: string }) {
     forget("");
   }, [forget, t]);
   if (!canvas) return null;
-  const { designs, active, choose, settingsHref } = canvas;
-  const manages = permissions?.admin.moduleCustomization === true;
-  const label = t("recordUi.viewTypes.more");
   return (
     <MenuTrigger>
-      <TriggerButton aria-label={label} data-active={active !== null} className={className}>
+      <TriggerButton aria-label={t("recordUi.viewTypes.more")} className={className}>
         <Icons.viewTypeArrow
           aria-hidden="true"
           className="w-(--size-list-view-type-arrow-width) h-(--size-list-view-type-arrow-height) shrink-0"
@@ -48,43 +44,38 @@ export function CanvasListMenu({ className }: { className: string }) {
         autoFocus={true}
       >
         {LIST_STYLES.map((style) => {
-          const own = designs.filter((design) => design.listStyle === style);
-          const Icon = ICONS[style];
-          const title = t(`canvas.styles.${style}`);
+          const design = canvas.designFor(style);
+          const Icon = CANVAS_LIST_ICONS[style];
+          const label = t(`canvas.styles.${style}`);
           return (
-            <MenuGroup key={style} aria-label={title}>
-              <MenuItem
-                id={`style-${style}`}
-                appearance="measured"
-                textValue={title}
-                isDisabled={!manages}
-                href={manages ? settingsHref : undefined}
-              >
-                <span className="flex items-center gap-2">
-                  <Icon
-                    aria-hidden
-                    className="size-(--size-view-types-menu-icon) shrink-0 text-text-muted"
-                  />
-                  {title}
-                </span>
-              </MenuItem>
-              {own.map((design) => (
-                <MenuItem
-                  key={design.id}
-                  id={design.id}
-                  appearance="measured"
-                  textValue={designName(t, design)}
-                  onAction={() => choose(design.id)}
-                >
-                  <span className="flex min-w-0 items-center gap-2 ps-6">
-                    <span className="min-w-0 truncate">{designName(t, design)}</span>
-                    {design.id === active?.id ? " ✓" : ""}
-                  </span>
-                </MenuItem>
-              ))}
-            </MenuGroup>
+            <MenuItem
+              key={style}
+              appearance="measured"
+              textValue={label}
+              isDisabled={!design}
+              onAction={() => design && canvas.choose(design.id)}
+            >
+              <span className="flex items-center gap-2">
+                <Icon
+                  aria-hidden
+                  className="size-(--size-view-types-menu-icon) shrink-0 text-text-muted"
+                />
+                {label}
+              </span>
+            </MenuItem>
           );
         })}
+        {onSplit ? (
+          <MenuItem appearance="measured" textValue={t("canvas.menu.split")} onAction={onSplit}>
+            <span className="flex items-center gap-2">
+              <Icons.viewTypeCards
+                aria-hidden
+                className="size-(--size-view-types-menu-icon) shrink-0 text-text-muted"
+              />
+              {t("canvas.menu.split")}
+            </span>
+          </MenuItem>
+        ) : null}
       </Menu>
     </MenuTrigger>
   );

@@ -302,5 +302,7 @@ export interface CanvasView {
   readyKey: string | null;
   listStyle: ListStyle | null;
   definition: CanvasDefinition;
+  /** Still uses the built-in list layout. */
+  prepared?: boolean;
 }
 export type CanvasAssignments = Readonly<Record<string, string>>;

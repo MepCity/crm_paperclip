@@ -53,3 +53,7 @@
 @import "./shell/shell.css";
 @import "../modules/analytics/card-loader.css";
 @import "../modules/emails/compose/mail-compose.css";
+@import "./records/presentations/chart-view.css";
+@import "./records/presentations/sheet-view.css";
+@import "./records/split/split-view-editor.css";
+@import "../modules/canvas/list/list-presentation.css";

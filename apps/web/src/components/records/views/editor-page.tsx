@@ -12,6 +12,7 @@ export function EditorPage({
   label,
   heading,
   onBack,
+  className,
   note,
   actions,
   children,
@@ -19,7 +20,8 @@ export function EditorPage({
   /** Names the page; it is its title unless `heading` stands there. */
   label: string;
   heading?: ReactNode;
-  onBack: () => void;
+  onBack?: () => void;
+  className?: string;
   /** Said about the page beside its title. */
   note?: string;
   actions?: ReactNode;
@@ -28,16 +30,21 @@ export function EditorPage({
   const t = useUiTranslations();
   const labelId = useId();
   return (
-    <section aria-labelledby={labelId} className="view-editor-page">
+    <section
+      aria-labelledby={labelId}
+      className={className ? `view-editor-page ${className}` : "view-editor-page"}
+    >
       <header className="view-editor-header">
-        <Button
-          variant="ghost"
-          size="listIcon"
-          aria-label={t("common.actions.back")}
-          onPress={onBack}
-        >
-          <Icons.arrowLeft aria-hidden className="h-5 w-5" />
-        </Button>
+        {onBack ? (
+          <Button
+            variant="ghost"
+            size="listIcon"
+            aria-label={t("common.actions.back")}
+            onPress={onBack}
+          >
+            <Icons.arrowLeft aria-hidden className="h-5 w-5" />
+          </Button>
+        ) : null}
         <h2 id={labelId} className={heading ? "sr-only" : "truncate text-xl font-semibold"}>
           {label}
         </h2>

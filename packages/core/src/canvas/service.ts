@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { getAccessSnapshot } from "../access";
@@ -36,7 +37,7 @@ import {
   LIST_STYLES,
   type ListStyle,
 } from "./model";
-import { READY_LIST_MODULES, readyKey, readyList } from "./ready-lists";
+import { legacyReadyList, READY_LIST_MODULES, readyKey, readyList } from "./ready-lists";
 import {
   lockCanvasOrganization,
   templateOperations,
@@ -189,7 +190,7 @@ export function createCanvasService(deps: CanvasDependencies) {
     const module = await moduleOf(ctx, name);
     return {
       ...summary(row, new Map([[name, module]])),
-      definition: definitionForEditor(row.definition as CanvasDefinition, module ?? NOTHING),
+      definition: definitionForEditor(listDefinition(row, module).definition, module ?? NOTHING),
     };
   };
   const store = async (tx: Transaction, ctx: OrgContext, id: string) => {
@@ -392,11 +393,17 @@ export function createCanvasService(deps: CanvasDependencies) {
     named(
       withOrg(ctx, async (tx) => {
         const current = editable(await read(tx, ctx, id));
+        const renamedDefault =
+          next.name && current.ready_key && !next.definition
+            ? listDefinition(current, await moduleOf(ctx, String(current.module)))
+            : null;
+        const definition =
+          next.definition ?? (renamedDefault?.prepared ? renamedDefault.definition : undefined);
         const { rows } = await tx.execute(sql`
           UPDATE canvas_designs SET
             name = coalesce(${next.name ?? null}, name),
             ready_key = CASE WHEN ${next.name ?? null}::text IS NULL THEN ready_key END,
-            definition = coalesce(${next.definition ? JSON.stringify(next.definition) : null}::jsonb, definition),
+            definition = coalesce(${definition ? JSON.stringify(definition) : null}::jsonb, definition),
             home_subjects = coalesce(${next.share ? JSON.stringify(next.share.subjects) : null}::jsonb, home_subjects),
             home_description = coalesce(${next.share?.description ?? null}, home_description),
             revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
@@ -530,11 +537,12 @@ export function createCanvasService(deps: CanvasDependencies) {
         input.name === undefined
           ? undefined
           : parseInput(z.object({ name: nameSchema }), { name: input.name }).name;
+      const module = place.readyKey ? await moduleOf(ctx, place.module) : null;
       const definition = await checked(
         ctx,
         place,
         input.definition,
-        row.definition as CanvasDefinition,
+        listDefinition(row, module).definition,
         id,
       );
       if (row.enabled === true) await checkPublish(ctx, row, definition);
@@ -561,7 +569,8 @@ export function createCanvasService(deps: CanvasDependencies) {
           const row = editable(await read(tx, ctx, id));
           const place = summary(row, new Map());
           await assertRoom(tx, ctx, place.kind);
-          return insert(tx, ctx, place, parsed.name, row.definition as CanvasDefinition);
+          const module = place.readyKey ? await moduleOf(ctx, place.module) : null;
+          return insert(tx, ctx, place, parsed.name, listDefinition(row, module).definition);
         }),
       );
     },
@@ -820,11 +829,17 @@ export function createCanvasService(deps: CanvasDependencies) {
       await ensureReady(ctx);
       const { rows } = await withOrg(ctx, (tx) =>
         tx.execute(sql`
-          SELECT id, name, ready_key, list_style, definition FROM canvas_designs
+          SELECT id, module, name, ready_key, list_style, definition FROM canvas_designs
           WHERE organization_id = ${ctx.orgId} AND kind = 'list' AND module = ${module} AND enabled
           ORDER BY array_position(ARRAY['custom', 'tile', 'table'], list_style), lower(name)`),
       );
-      return rows.map((row) => forViewer(row, known));
+      return rows.map((row) => {
+        const { definition, prepared } = listDefinition(row, known);
+        return {
+          ...forViewer({ ...row, definition }, known),
+          ...(prepared ? { prepared: true } : {}),
+        };
+      });
     },
 
     /** Whether the list can offer to print with a design. */
@@ -895,6 +910,26 @@ const NOTHING: CanvasReader = {
   hiddenNames: [],
   opensList: () => true,
 };
+
+/** Upgrade exact defaults at read time. An edited layout keeps its saved definition. */
+function listDefinition(row: Row, module: CanvasReader | null) {
+  const definition = row.definition as CanvasDefinition;
+  if (!row.list_style || !module) return { definition, prepared: false };
+  const apiName = String(row.module);
+  const style = row.list_style as ListStyle;
+  const storedFields = Object.values(definition.nodes).flatMap((part) =>
+    part.type === "field" ? [part.field] : [],
+  );
+  if (row.ready_key && isDeepStrictEqual(definition, legacyReadyList(apiName, style, storedFields)))
+    return {
+      definition: readyList(apiName, style, [...module.readable, ...module.hidden]),
+      prepared: true,
+    };
+  return {
+    definition,
+    prepared: isDeepStrictEqual(definition, readyList(apiName, style, storedFields)),
+  };
+}
 
 const forViewer = (row: Row, reader: CanvasReader): CanvasView => ({
   id: String(row.id),

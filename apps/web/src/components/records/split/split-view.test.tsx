@@ -169,6 +169,11 @@ test("the first split view is described on its own page and divides by users", a
   await mount([], "en", {});
   const page = within(await screen.findByRole("region", { name: "Create Split View" }));
   const save = page.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(page.queryByRole("button", { name: "Back" })).toBeNull();
+  expect(
+    page.getByRole("button", { name: "Choose how records are divided into groups." }),
+  ).toBeTruthy();
+  expect(page.getByRole("radiogroup", { name: /share/i })).toBeTruthy();
   await userEvent.type(page.getByRole("textbox", { name: /Name/ }), "Owners");
   expect(save.disabled).toBe(true);
   await userEvent.click(page.getByRole("button", { name: /Split By/ }));

@@ -1,5 +1,5 @@
 import { build, type Draft, field, row, stack } from "./build";
-import type { CanvasDefinition, ListStyle } from "./model";
+import type { CanvasDefinition, CanvasPage, ListStyle } from "./model";
 
 /** What a ready-made list design shows of a module. Fields that do not exist are left out. */
 interface ListFacts {
@@ -209,7 +209,7 @@ const table = (facts: ListFacts): CanvasDefinition =>
     ],
   );
 
-const MAKERS: Readonly<Record<ListStyle, (facts: ListFacts) => CanvasDefinition>> = {
+const LEGACY_MAKERS: Readonly<Record<ListStyle, (facts: ListFacts) => CanvasDefinition>> = {
   custom,
   tile,
   table,
@@ -238,7 +238,39 @@ function known(definition: CanvasDefinition, fields: ReadonlySet<string>): Canva
   return { ...definition, root: definition.root.filter(keep), nodes };
 }
 
-/** A ready-made design for a list of any module; unknown modules get their first fields. */
+/** The previous defaults identify stored layouts that were never customized. */
+export function legacyReadyList(
+  module: string,
+  style: ListStyle,
+  fields: readonly string[],
+  nameField?: string,
+): CanvasDefinition {
+  const rest = fields.filter((name) => name !== nameField && name !== "Owner");
+  const facts = LIST_FACTS[module] ?? {
+    name: nameField ?? rest[0] ?? "id",
+    under: rest[0] ?? "",
+    badge: rest[1] ?? "",
+    contact: [],
+    more: rest.slice(2, 5),
+  };
+  return known(LEGACY_MAKERS[style](facts), new Set(fields));
+}
+
+/** The fields outside the main name, grouping and contact information. */
+const PROFILES: Readonly<Record<string, { title?: string; detail: readonly string[] }>> = {
+  Leads: { title: "Designation", detail: ["Lead_Source", "Industry"] },
+  Contacts: { title: "Title", detail: ["Lead_Source", "Department"] },
+  Accounts: { detail: ["Billing_City", "Employees"] },
+  Deals: { detail: ["Probability", "Contact_Name"] },
+  Products: { detail: ["Qty_in_Stock", "Vendor_Name"] },
+};
+
+const labelled = (name: string | undefined): Draft | null =>
+  name ? field(name, { label: "left" }) : null;
+
+const picture = (size: number): Draft => ({ type: "image", image: "record", size, round: false });
+
+/** Defaults use theme ink and surfaces so they can be read in both themes. */
 export function readyList(
   module: string,
   style: ListStyle,
@@ -253,7 +285,84 @@ export function readyList(
     contact: [],
     more: rest.slice(2, 5),
   };
-  return known(MAKERS[style](facts), new Set(fields));
+  const { title, detail } = PROFILES[module] ?? { detail: facts.more };
+  const subtitle = title ?? facts.under;
+  const taken = new Set([facts.name, facts.badge]);
+  const labels = [...new Set([title, facts.under])].filter((name) => name && !taken.has(name));
+  const name = (fontSize: number) => field(facts.name, { valueStyle: { fontSize, weight: 600 } });
+  const status = field(facts.badge, {
+    valueStyle: { fontSize: 13, weight: style === "tile" ? 600 : 500 },
+  });
+  const contact = facts.contact.map(([apiName, icon]) =>
+    field(apiName, { ...(icon === "mail" ? {} : { icon }) }),
+  );
+  const time = module === "Leads" ? "Created_Time" : "Modified_Time";
+  const main = (parts: readonly (Draft | null)[]) =>
+    stack(parts, { style: { width: { value: 62, unit: "%" } } });
+  const page = { gap: 4, maxWidth: null };
+  const available = new Set(fields);
+  const make = (drafts: readonly Draft[], options: CanvasPage = page) =>
+    known(build(options, drafts), available);
+
+  if (style === "custom") {
+    return make([
+      row(
+        [
+          picture(58),
+          main([
+            row([name(17), status]),
+            row(labels.map(labelled)),
+            row(contact),
+            row(detail.map(labelled)),
+          ]),
+          row(
+            [
+              { type: "image", image: "owner", size: 24, round: true },
+              stack([field("Owner", { valueStyle: { weight: 600 } }), field(time)], { gap: 0 }),
+            ],
+            { gap: 6, wrap: false, justify: "end" },
+          ),
+        ],
+        { align: "start" },
+      ),
+    ]);
+  }
+
+  if (style === "tile") {
+    const head = row([picture(50), stack([name(14), status])], { wrap: false });
+    return make(
+      [
+        head,
+        ...labels.flatMap((apiName) => labelled(apiName) ?? []),
+        ...detail.slice(1).flatMap((apiName) => labelled(apiName) ?? []),
+        ...contact,
+        ...detail.slice(0, 1).flatMap((apiName) => labelled(apiName) ?? []),
+      ],
+      { ...page, tileWidth: 336 },
+    );
+  }
+
+  const nameColumn: Draft = {
+    type: "column",
+    sticky: true,
+    children: [
+      row(
+        [
+          picture(30),
+          name(14),
+          ...(subtitle !== facts.badge ? [field(subtitle, { valueStyle: { fontSize: 12 } })] : []),
+        ],
+        { gap: 8, wrap: false },
+      ),
+    ],
+  };
+  return make([
+    nameColumn,
+    { type: "column", children: [status] },
+    ...facts.contact.map(([apiName]) => titled(apiName)),
+    ...detail.filter((apiName) => apiName !== subtitle).map((apiName) => titled(apiName)),
+    { type: "column", children: [field("Owner", { valueStyle: { weight: 600 } })] },
+  ]);
 }
 
 export const readyKey = (module: string, style: ListStyle): string => `${module}:${style}`;

@@ -1,13 +1,23 @@
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
-import type { FieldDefinition, ModuleApiName, RecordData } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  isSystemGiven,
+  type ListResult,
+  type ModuleApiName,
+  type RecordData,
+} from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { InlineFieldEditor } from "@/components/records/detail/inline-field-editor";
 import { createsActivities } from "@/components/records/detail/record-call-context";
 import type { OwnerOption } from "@/components/records/form/field-input";
+import {
+  ListActivityBadge,
+  type ListActivitySummary,
+} from "@/components/records/list/activity-ribbon";
 import { CellValue } from "@/components/records/list/cell-value";
 import {
   RecordTableFooter,
@@ -30,6 +40,8 @@ export interface SheetViewProps {
   /** Accessible name of the grid. */
   label: string;
   columns: readonly FieldDefinition[];
+  activitySummaries?: ListResult["activitySummaries"];
+  activityHref?: (activity: ListActivitySummary) => string;
   records: readonly RecordData[];
   linkField: string;
   linkFieldLabel: string;
@@ -65,6 +77,8 @@ export function SheetView({
   module,
   label,
   columns,
+  activitySummaries,
+  activityHref,
   records,
   linkField,
   linkFieldLabel,
@@ -145,39 +159,32 @@ export function SheetView({
           // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a table with cells to edit is an ARIA grid
           role="grid"
           aria-label={label}
-          className="w-max min-w-full border-separate border-spacing-0 text-md text-text"
+          className="sheet-grid w-max min-w-full border-separate border-spacing-0 text-md text-text"
         >
           <thead>
             <tr>
-              <th
-                scope="col"
-                className="sticky top-0 left-0 z-20 w-24 border-r border-b border-panel-border bg-surface-hover px-2 py-1 font-normal text-text-muted"
-              >
-                <span className="flex items-center justify-end gap-1">
+              <th scope="col" data-part="badge" className="sheet-badge">
+                <span className="sr-only">{t("recordUi.list.badges")}</span>
+              </th>
+              <th scope="col" className="sheet-selection">
+                <div className="flex justify-end">
                   <Checkbox
                     hideLabel
                     label={t("records.list.selectAllRows")}
                     isSelected={here.length > 0 && ticked.length === here.length}
+                    isIndeterminate={ticked.length > 0 && ticked.length < here.length}
                     isDisabled={here.length === 0}
                     onChange={(on) => selection.onChange(on ? here : [])}
                   />
-                  <span className="min-w-6 text-right">#</span>
-                </span>
+                </div>
               </th>
               {columns.map((field) => (
-                <th
-                  key={field.apiName}
-                  scope="col"
-                  className="sticky top-0 z-10 w-[200px] min-w-[200px] border-r border-b border-panel-border bg-surface-hover px-2 py-1 text-left font-semibold"
-                >
+                <th key={field.apiName} scope="col" className="sheet-field text-left font-semibold">
                   {field.apiName === linkField ? linkFieldLabel : field.label}
                 </th>
               ))}
               {settings ? (
-                <th
-                  scope="col"
-                  className="sticky top-0 right-0 z-20 w-10 border-b border-panel-border bg-surface-hover px-1"
-                >
+                <th scope="col" className="sticky right-0 w-10 px-1">
                   <span className="sr-only">{t("modules.workqueue.settings")}</span>
                   {settings}
                 </th>
@@ -187,10 +194,15 @@ export function SheetView({
           <tbody>
             {records.map((record, row) => (
               <tr key={record.id} className="group/row">
-                <th
-                  scope="row"
-                  className="sticky left-0 z-10 border-r border-b border-panel-border bg-surface-hover px-2 py-1 font-normal text-text-muted"
-                >
+                <td data-part="badge" className="sheet-badge">
+                  <ListActivityBadge
+                    summary={activitySummaries?.[record.id]}
+                    format={format}
+                    href={activityHref}
+                    quickAction
+                  />
+                </td>
+                <th scope="row" className="sheet-selection font-normal">
                   <span className="flex items-center justify-end gap-1">
                     <span
                       data-part="row-tools"
@@ -222,15 +234,22 @@ export function SheetView({
                         }
                       />
                     </span>
-                    <span data-part="row-number" className="min-w-6 text-right">
-                      {(footer.page - 1) * footer.pageSize + row + 1}
-                    </span>
                   </span>
                 </th>
                 {columns.map((field, column) => {
                   const cell = { row, column };
                   const value = record.fields[field.apiName] ?? null;
                   const canEdit = editable(record, field);
+                  const fieldLocked = field.readOnly || !inlineEditable(field);
+                  const hint = canEdit
+                    ? t("records.sheet.editHint")
+                    : fieldLocked
+                      ? t(
+                          field.custom && !isSystemGiven(field)
+                            ? "records.sheet.companyField"
+                            : "records.sheet.systemField",
+                        )
+                      : t("records.sheet.noEdit");
                   const open = editing?.id === record.id && editing.field === field.apiName;
                   const edit = canEdit
                     ? () => setEditing({ id: record.id, field: field.apiName })
@@ -243,8 +262,8 @@ export function SheetView({
                       aria-readonly={!canEdit}
                       data-sheet-cell={`${row}:${column}`}
                       tabIndex={row === current.row && column === current.column ? 0 : -1}
-                      title={canEdit && !open ? t("records.sheet.editHint") : undefined}
-                      className="max-w-[320px] border-r border-b border-panel-border px-2 py-1 align-top outline-none focus:shadow-[inset_0_0_0_2px_var(--color-primary)] aria-readonly:bg-surface-hover/40"
+                      title={open ? undefined : hint}
+                      className="sheet-field outline-none"
                       onFocus={(event) => {
                         if (event.target === event.currentTarget) setActive(cell);
                       }}
@@ -286,8 +305,8 @@ export function SheetView({
                           onComplete={() => stopEditing(cell)}
                         />
                       ) : (
-                        <div className="flex items-start justify-between gap-1">
-                          <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="max-h-(--size-list-line-height) min-w-0 truncate">
                             <CellValue
                               field={field}
                               value={value}
@@ -304,7 +323,7 @@ export function SheetView({
                     </td>
                   );
                 })}
-                {settings ? <td className="border-b border-panel-border" /> : null}
+                {settings ? <td /> : null}
               </tr>
             ))}
           </tbody>

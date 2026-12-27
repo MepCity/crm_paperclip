@@ -18,9 +18,13 @@ import {
   SUMMARY_AGGREGATES,
   SUMMARY_INTERVALS,
 } from "@crm/core/records/summary-groups";
+import { ChartBar, ChartColumn, ChartLine, ChartPie, CircleDot, Funnel, Table } from "lucide-react";
+import type { ReactNode } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { RecordTableFooter } from "@/components/records/list/record-table-footer";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordSummary } from "@/lib/api/client/hooks";
@@ -42,6 +46,15 @@ const CHART_TYPES = [
   "table",
 ] as const satisfies readonly DashboardComponentType[];
 type ChartType = (typeof CHART_TYPES)[number];
+const CHART_ICONS = {
+  column: ChartColumn,
+  bar: ChartBar,
+  line: ChartLine,
+  pie: ChartPie,
+  donut: CircleDot,
+  funnel: Funnel,
+  table: Table,
+};
 /** The names the report texts use for the functions of a summary. */
 const FUNCTION_NAMES = { sum: "sum", avg: "average", min: "min", max: "max" } as const;
 const COUNT = "count";
@@ -145,6 +158,7 @@ export function ChartView({
     ownerNames,
     currency: measure.field?.dataType === "currency" ? homeCurrencyCode(format) : null,
   });
+  const TypeIcon = CHART_ICONS[type];
   const functionLabel = (item: SummaryAggregate, field: FieldDefinition) =>
     t(`reports.aggregate.${FUNCTION_NAMES[item]}`, { field: field.label });
 
@@ -153,7 +167,7 @@ export function ChartView({
       aria-label={t("records.chart.label", { module: label })}
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-panel-border p-3 text-md">
+      <div className="list-chart-toolbar border-b border-panel-border text-md">
         <Choice
           label={t("records.chart.groupBy")}
           value={group.apiName}
@@ -163,6 +177,7 @@ export function ChartView({
         {isSummaryDate(group) ? (
           <Choice
             label={t("dashboards.form.unit")}
+            className="list-chart-unit"
             hideLabel
             value={interval}
             onChange={(next) => change({ interval: next as SummaryInterval })}
@@ -184,33 +199,47 @@ export function ChartView({
           ]}
         />
         <AddButton label={t("records.chart.addMeasure")} />
-        <span className="flex-1" />
-        <Choice
-          label={t("records.chart.type")}
-          hideLabel
-          value={type}
-          onChange={(next) => change({ type: next as ChartType })}
-          options={CHART_TYPES.map((item) => [item, t(`dashboards.types.${item}`)])}
-        />
-        {dateField ? (
-          <>
-            <Choice
-              label={t("dashboards.form.dateField")}
-              hideLabel
-              value={dateField.apiName}
-              onChange={(next) => change({ dateField: next })}
-              options={byLabel(dates).map((field) => [field.apiName, field.label])}
-            />
-            <PeriodSelect
-              label={t("dashboards.period")}
-              emptyLabel={t("records.chart.anyTime")}
-              value={saved.period}
-              onChange={(period) => change({ period })}
-            />
-          </>
-        ) : null}
+        <div className="list-chart-tools">
+          <Choice
+            label={t("records.chart.type")}
+            className="list-chart-kind"
+            icon={<TypeIcon aria-hidden className="size-4" />}
+            hideLabel
+            value={type}
+            onChange={(next) => change({ type: next as ChartType })}
+            options={CHART_TYPES.map((item) => [item, t(`dashboards.types.${item}`)])}
+          />
+          {dateField ? (
+            <div className="list-chart-dates">
+              <Choice
+                label={t("dashboards.form.dateField")}
+                hideLabel
+                value={dateField.apiName}
+                onChange={(next) => change({ dateField: next })}
+                options={byLabel(dates).map((field) => [field.apiName, field.label])}
+              />
+              <PeriodSelect
+                compact
+                label={t("dashboards.period")}
+                emptyLabel={t("records.chart.anyTime")}
+                value={saved.period}
+                onChange={(period) => change({ period })}
+              />
+            </div>
+          ) : null}
+          <MenuTrigger>
+            <Button variant="ghost" size="compact" aria-label={t("records.chart.actions")}>
+              <Icons.ellipsis aria-hidden className="size-4" />
+            </Button>
+            <Menu aria-label={t("records.chart.actions")}>
+              <MenuItem onAction={() => void summary.refetch()}>
+                {t("records.list.refresh")}
+              </MenuItem>
+            </Menu>
+          </MenuTrigger>
+        </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col p-4" data-part="chart">
+      <div className="list-chart-drawing flex min-h-0 flex-1 flex-col p-4" data-part="chart">
         <ComponentView component={component} result={result} />
       </div>
       <RecordTableFooter
@@ -229,21 +258,26 @@ export function ChartView({
 function Choice({
   label,
   hideLabel,
+  className,
+  icon,
   value,
   onChange,
   options,
 }: {
   label: string;
   hideLabel?: boolean;
+  className?: string;
+  icon?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   options: readonly (readonly [value: string, label: string])[];
 }) {
   return (
-    <label className="inline-flex items-center gap-2">
+    <label className={`list-chart-choice ${className ?? ""}`}>
       <span className={hideLabel ? "sr-only" : "text-text-muted"}>{label}</span>
+      {icon}
       <select
-        className={`${controlClass} max-w-[220px]`}
+        className={controlClass}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -260,7 +294,13 @@ function Choice({
 /** A second grouping or measure exists in the reference CRM and not here yet. */
 function AddButton({ label }: { label: string }) {
   return (
-    <Button variant="ghost" size="compact" aria-label={label} laterModule="P3">
+    <Button
+      variant="ghost"
+      size="compact"
+      aria-label={label}
+      laterModule="P3"
+      className="list-chart-add"
+    >
       <span aria-hidden>+</span>
     </Button>
   );

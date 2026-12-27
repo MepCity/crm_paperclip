@@ -2258,7 +2258,7 @@ describe("presentations of a list", () => {
     };
     await open("Sheet");
     await screen.findByRole("grid", { name: "Leads" });
-    expect(screen.getAllByRole("rowheader")[0]?.textContent).toMatch(/11$/);
+    expect(screen.getAllByRole("rowheader")[0]?.textContent).toMatch(/Lead 240$/);
     await open("Timeline");
     await screen.findByRole("region", { name: "Leads timeline" });
     await open("Chart");

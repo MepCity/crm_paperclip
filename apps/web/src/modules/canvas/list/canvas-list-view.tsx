@@ -19,6 +19,13 @@ import { CanvasList, type CanvasRow, firstField } from "../render/list-view";
 import { CanvasField, CanvasPortrait } from "../render/pieces";
 import { fixedStore } from "../render/store";
 
+const preparedTextSizes: Readonly<Partial<Record<number, string>>> = {
+  12: "var(--text-canvas-subtitle)",
+  13: "var(--text-canvas-status)",
+  14: "var(--text-canvas-small-name)",
+  17: "var(--text-canvas-name)",
+};
+
 export interface CanvasListViewProps {
   label: string;
   design: CanvasView;
@@ -56,7 +63,7 @@ export function CanvasListView({
   const t = useUiTranslations();
   const language = useUiLanguage();
   const userId = useCurrentUserId() ?? "";
-  const { definition } = design;
+  const { definition, prepared } = design;
   const store = useMemo(() => fixedStore(definition), [definition]);
   const byName = useMemo(() => new Map(fields.map((field) => [field.apiName, field])), [fields]);
   // A design without the name still needs a way into its records.
@@ -87,7 +94,13 @@ export function CanvasListView({
             // A label or an icon with nothing behind it looks like a mistake.
             const dash = empty && (part.icon !== undefined || part.label !== "none");
             return (
-              <CanvasField part={part} label={field.label} language={language} empty={empty}>
+              <CanvasField
+                part={part}
+                label={field.label}
+                language={language}
+                empty={empty}
+                textSize={prepared ? preparedTextSizes[part.valueStyle?.fontSize ?? 0] : undefined}
+              >
                 {dash && field.dataType !== "boolean" ? (
                   "—"
                 ) : (
@@ -116,6 +129,7 @@ export function CanvasListView({
   }, [
     records,
     definition,
+    prepared,
     byName,
     linkField,
     openField,
@@ -127,24 +141,22 @@ export function CanvasListView({
   ]);
   const selected = new Set(selectedIds);
   const all = rows.length > 0 && rows.every((row) => selected.has(row.id));
-  const selectAll = (hideLabel: boolean) => (
+  const selectAll = (
     <Checkbox
-      hideLabel={hideLabel}
-      label={t("records.list.selectAllRows")}
+      hideLabel
+      label={t("canvas.menu.selectAll")}
       isSelected={all}
+      isIndeterminate={!all && rows.some((row) => selected.has(row.id))}
       onChange={(checked) => onSelectedIdsChange(checked ? rows.map((row) => row.id) : [])}
     />
   );
-  const table = design.listStyle === "table";
   return (
     <section
       aria-label={label}
       data-part="canvas-list"
+      data-prepared-list={design.prepared ? design.listStyle : undefined}
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
     >
-      {rows.length && !table && !hideSelection ? (
-        <div className="border-b border-panel-border px-3 py-2">{selectAll(false)}</div>
-      ) : null}
       {rows.length ? (
         <div className="min-h-0 flex-1 overflow-auto">
           <CanvasList
@@ -154,7 +166,7 @@ export function CanvasListView({
             listStyle={design.listStyle ?? "custom"}
             label={label}
             isSelected={(id) => selected.has(id)}
-            selectAll={hideSelection ? undefined : selectAll(true)}
+            selectAll={hideSelection ? undefined : selectAll}
             select={
               hideSelection
                 ? undefined

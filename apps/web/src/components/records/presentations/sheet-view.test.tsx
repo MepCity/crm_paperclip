@@ -37,6 +37,8 @@ async function setup(org: string, access?: RecordAccess, more: string[] = []) {
         module="Vendors"
         label="Vendors"
         columns={columns}
+        activitySummaries={{ [vendor.id]: { kind: "task", activityId: "task-1", date: null } }}
+        activityHref={(activity) => `/activity/${activity.activityId}`}
         records={[{ ...vendor, ...(access ? { $access: access } : {}) } as RecordData]}
         linkField="Vendor_Name"
         linkFieldLabel="Vendor Name"
@@ -67,7 +69,8 @@ async function setup(org: string, access?: RecordAccess, more: string[] = []) {
 test("arrow keys walk the cells and Enter edits and saves one of them", async () => {
   const { fixture, vendor } = await setup("edit");
   const user = userEvent.setup();
-  expect(screen.getByRole("rowheader").textContent).toContain("31");
+  expect(screen.queryByRole("columnheader", { name: "#" })).toBeNull();
+  expect(screen.getByRole("rowheader").textContent).toBe("Select First");
   const [name, phone] = screen.getAllByRole("gridcell");
   name?.focus();
   await user.keyboard("{ArrowUp}{ArrowRight}");
@@ -89,6 +92,8 @@ test("a field the record page does not edit stays closed and Escape leaves the s
   await user.dblClick(created as HTMLElement);
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(created?.getAttribute("aria-readonly")).toBe("true");
+  await user.hover(created as HTMLElement);
+  expect(created?.getAttribute("title")).toBe("You cannot edit a system-defined field");
   await user.dblClick(name as HTMLElement);
   await user.type(screen.getByRole("textbox"), " changed{Escape}");
   await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
@@ -163,4 +168,23 @@ test("rows can be ticked, columns managed and records created from the sheet", a
   await user.click(screen.getByRole("checkbox", { name: /all rows/i }));
   expect(onSelect).toHaveBeenLastCalledWith([vendor.id]);
   expect(within(screen.getByRole("rowheader")).getAllByRole("button")).toHaveLength(1);
+});
+
+test("shows the activity, selection and actions before the first field", async () => {
+  await setup("leading");
+  const user = userEvent.setup();
+  const grid = screen.getByRole("grid");
+  const row = within(grid).getAllByRole("row")[1] as HTMLElement;
+  const badge = within(row).getByRole("link", { name: /task/i });
+  expect(badge.getAttribute("href")).toBe("/activity/task-1");
+  expect(row.children[0]?.contains(badge)).toBe(true);
+  const checkbox = within(row).getByRole("checkbox", { name: /First/ });
+  expect(row.children[1]?.contains(checkbox)).toBe(true);
+  const tools = within(row).getByRole("button", { name: /record actions/i });
+  tools.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("menuitem", { name: "Edit" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement === tools).toBe(true));
+  expect(within(row).getByRole("button", { name: /activity/i })).toBeTruthy();
 });

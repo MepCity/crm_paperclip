@@ -39,6 +39,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { TextField } from "@/components/ui/text-field";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -250,7 +251,7 @@ export function SplitViewEditor({
   return (
     <EditorPage
       label={view ? t("records.split.editTitle", { name: view.name }) : t("records.split.create")}
-      onBack={cancel}
+      className="split-view-editor"
       actions={
         <>
           <Button variant="secondary" isDisabled={pending} onPress={cancel}>
@@ -264,31 +265,47 @@ export function SplitViewEditor({
     >
       {dialog}
       <EditorError>{error}</EditorError>
-      <div className="view-editor-card">
-        <TextField
-          label={t("records.split.name")}
-          placeholder={t("records.split.namePlaceholder")}
-          value={name}
-          onChange={setName}
-          maxLength={MAX_SPLIT_NAME}
-          autoFocus
-          isRequired
-        />
-        <RadioGroup
-          label={t("records.split.basis")}
-          orientation="horizontal"
-          value={basis}
-          onChange={(value) => setBasis(value as SplitViewInput["basis"])}
-          options={[
-            { value: "field", label: t("records.split.basisField") },
-            { value: "criteria", label: t("records.split.basisCriteria") },
-          ]}
-        />
-        {basis === "field" ? (
-          <>
+      <div className="split-editor-fields">
+        <div className="split-editor-name">
+          <TextField
+            label={t("records.split.name")}
+            placeholder={t("records.split.namePlaceholder")}
+            value={name}
+            onChange={setName}
+            maxLength={MAX_SPLIT_NAME}
+            autoFocus
+            isRequired
+          />
+        </div>
+        <div className="split-editor-row">
+          <span className="split-editor-label">{t("records.split.basis")}</span>
+          <RadioGroup
+            label={t("records.split.basis")}
+            hideLabel
+            orientation="horizontal"
+            value={basis}
+            onChange={(value) => setBasis(value as SplitViewInput["basis"])}
+            options={[
+              { value: "field", label: t("records.split.basisField") },
+              { value: "criteria", label: t("records.split.basisCriteria") },
+            ]}
+          />
+        </div>
+        <div className="split-editor-row">
+          <span className="split-editor-label">
+            {t("records.split.field")}
+            <TooltipTrigger>
+              <Button variant="ghost" size="compact" aria-label={t("records.split.fieldHelp")}>
+                <Icons.info aria-hidden className="size-4" />
+              </Button>
+              <Tooltip>{t("records.split.fieldHelp")}</Tooltip>
+            </TooltipTrigger>
+          </span>
+          {basis === "field" ? (
             <RecordChoice
               id="split-field"
               label={t("records.split.field")}
+              hideLabel
               value={field ? fieldName : null}
               onChange={(next) => {
                 setFieldName(next ?? "");
@@ -301,42 +318,51 @@ export function SplitViewEditor({
               searchable
               mutedEmpty
             />
-            {field ? (
-              <>
-                <div>
-                  <MultiSelect
-                    showLabel
-                    {...(field.dataType === "ownerlookup" ? { variant: "users" as const } : {})}
-                    label={t("records.split.values")}
-                    placeholder={t("records.split.chooseValues")}
-                    options={options}
-                    value={values}
-                    onChange={(next) => {
-                      if (next.length <= MAX_SPLIT_PARTS || next.length < values.length)
-                        setValues(next);
-                    }}
-                  />
-                  <Limits />
-                </div>
-                {columnChoice(columns, (next) => {
-                  setColumns(next);
-                  setColumnsChanged(true);
-                })}
-              </>
-            ) : null}
-          </>
+          ) : (
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              isDisabled={open !== null || parts.length >= MAX_SPLIT_PARTS}
+              onPress={() => setOpen(newPart(Math.max(0, ...parts.map(({ key }) => key)) + 1))}
+            >
+              {t("records.split.addDivision")}
+            </Button>
+          )}
+        </div>
+        <SharingFields
+          prompt={t("records.split.share")}
+          sharing={sharing}
+          onChange={setSharing}
+          disabled={pending}
+        />
+      </div>
+      <div className="split-editor-divisions">
+        {basis === "field" ? (
+          field ? (
+            <>
+              <div>
+                <MultiSelect
+                  showLabel
+                  {...(field.dataType === "ownerlookup" ? { variant: "users" as const } : {})}
+                  label={t("records.split.values")}
+                  placeholder={t("records.split.chooseValues")}
+                  options={options}
+                  value={values}
+                  onChange={(next) => {
+                    if (next.length <= MAX_SPLIT_PARTS || next.length < values.length)
+                      setValues(next);
+                  }}
+                />
+                <Limits />
+              </div>
+              {columnChoice(columns, (next) => {
+                setColumns(next);
+                setColumnsChanged(true);
+              })}
+            </>
+          ) : null
         ) : (
           <>
-            <div className="flex items-center justify-between">
-              <span className="custom-view-section-title">{t("records.split.values")}</span>
-              <Button
-                variant="secondary"
-                isDisabled={open !== null || parts.length >= MAX_SPLIT_PARTS}
-                onPress={() => setOpen(newPart(Math.max(0, ...parts.map(({ key }) => key)) + 1))}
-              >
-                {t("records.split.addDivision")}
-              </Button>
-            </div>
             <Limits />
             <ul aria-label={t("records.split.values")} className="space-y-2">
               {parts
@@ -344,7 +370,7 @@ export function SplitViewEditor({
                 .map((part) => (
                   <li
                     key={part.key}
-                    className="flex items-center gap-2 rounded-md border border-panel-border px-3 py-2"
+                    className="flex items-center gap-2 border-b border-panel-border py-2"
                   >
                     <span className="flex-1 truncate">{part.name}</span>
                     <Button
@@ -372,7 +398,7 @@ export function SplitViewEditor({
               <fieldset
                 key={open.key}
                 aria-label={t("records.split.createDivision")}
-                className="flex flex-col gap-3 rounded-md border border-panel-border p-3"
+                className="flex min-w-0 flex-col gap-3 border-0 p-0"
               >
                 <span className="font-semibold">{t("records.split.createDivision")}</span>
                 <TextField
@@ -403,14 +429,6 @@ export function SplitViewEditor({
             ) : null}
           </>
         )}
-      </div>
-      <div className="view-editor-card">
-        <SharingFields
-          prompt={t("records.split.share")}
-          sharing={sharing}
-          onChange={setSharing}
-          disabled={pending}
-        />
       </div>
     </EditorPage>
   );

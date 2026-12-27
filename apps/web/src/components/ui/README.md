@@ -483,6 +483,41 @@ what the "no colour constants" rule forbids.
 | `--size-list-header-border` | `2px` | list-views.md › Table header and rows › "2 px `#DCDBEE` bottom border" | from spec |
 | `--size-list-header-rule` | `23.5px` | list-views.md › Table header and rows › "23.5 px tall" | from spec |
 | `--size-list-header-rule-offset` | `6px` | list-views.md › Table header and rows › "starting 6 px below the header's top edge" | from spec |
+| `--text-canvas-name` | `17px` | Canvas name | measured |
+| `--text-canvas-small-name` | `14px` | Canvas small name | measured |
+| `--text-canvas-status` | `13px` | Canvas status | measured |
+| `--text-canvas-subtitle` | `12px` | Canvas subtitle | measured |
+| `--size-canvas-custom-row` | `132px` | Canvas custom row | measured |
+| `--size-canvas-custom-picture` | `58px` | Canvas custom picture | measured |
+| `--radius-canvas-custom-picture` | `12px` | Canvas custom picture | measured |
+| `--size-canvas-tile-width` | `336px` | Canvas tile width | measured |
+| `--size-canvas-tile-height` | `258px` | Canvas tile height | measured |
+| `--size-canvas-tile-gap` | `18px` | Canvas tile gap | measured |
+| `--radius-canvas-tile` | `6px` | Canvas tile | measured |
+| `--size-canvas-tile-picture` | `50px` | Canvas tile picture | measured |
+| `--size-canvas-table-row` | `58px` | Canvas table row | measured |
+| `--size-canvas-table-header` | `38px` | Canvas table header | measured |
+| `--size-canvas-table-picture` | `30px` | Canvas table picture | measured |
+| `--color-canvas-table-header` | `#edf3fd` | Canvas table header | measured |
+| `--color-canvas-mail` | `#00766e` | Canvas mail | measured |
+| `--color-canvas-phone` | `#9a4200` | Canvas phone | measured |
+| `--size-canvas-presentation-bar` | `34px` | Canvas presentation bar | measured |
+| `--size-canvas-presentation-select` | `26px` | Canvas presentation select | measured |
+| `--size-canvas-design-select` | `260px` | Canvas design select | measured |
+| `--size-list-chart-add` | `18px` | List chart add | measured |
+| `--size-list-chart-control` | `30px` | List chart control | measured |
+| `--size-list-chart-choice` | `136px` | List chart choice | measured |
+| `--size-list-chart-interval` | `72px` | List chart interval | measured |
+| `--size-list-chart-date` | `116px` | List chart date | measured |
+| `--size-split-editor-label` | `130px` | Split editor label | measured |
+| `--size-split-editor-field` | `390px` | Split editor field | measured |
+| `--size-split-editor-control` | `34px` | Split editor control | measured |
+| `--text-split-editor-heading` | `17px` | Split editor heading | measured |
+| `--size-sheet-row` | `35px` | Sheet row | measured |
+| `--size-sheet-badge-compact` | `36px` | Sheet badge compact | measured |
+| `--size-sheet-column` | `200px` | Sheet column | measured |
+| `--size-sheet-column-max` | `320px` | Sheet column max | measured |
+| `--size-sheet-selection` | `60px` | Sheet selection | measured |
 | `--size-list-row-height` | `36px` | list-views.md › Table header and rows › "Single-line rows are 36 px" | from spec |
 | `--size-list-row-pitch` | `37px` | list-views.md › Table header and rows › "repeat every 37 px" | from spec |
 | `--size-list-row-pad` | `9px` | list-views.md › Table header and rows › "a row is 9 px" | from spec |

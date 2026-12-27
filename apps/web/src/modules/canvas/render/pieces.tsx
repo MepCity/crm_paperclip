@@ -16,6 +16,7 @@ export function CanvasField({
   editing,
   children,
   extras,
+  textSize,
 }: {
   part: PartOf<"field">;
   label: string;
@@ -25,6 +26,8 @@ export function CanvasField({
   editing?: boolean;
   children: ReactNode;
   extras?: ReactNode;
+  /** A theme token for text sizes in an unchanged built-in design. */
+  textSize?: string;
 }) {
   const Icon = part.icon ? CANVAS_ICON_VIEWS[part.icon] : null;
   const caption = part.caption ? textIn(part.caption, language) : label;
@@ -48,7 +51,13 @@ export function CanvasField({
             className="canvas-value"
             data-ink={part.valueStyle?.color ? true : undefined}
             // An empty badge would be a coloured blot.
-            style={empty ? undefined : cssOf(part.valueStyle)}
+            style={
+              empty
+                ? undefined
+                : textSize
+                  ? { ...cssOf(part.valueStyle), fontSize: textSize }
+                  : cssOf(part.valueStyle)
+            }
           >
             {children}
           </span>
@@ -89,10 +98,10 @@ export function CanvasPortrait({
       aria-hidden
       className="canvas-portrait"
       style={{
-        width: size,
-        height: size,
+        width: `var(--canvas-portrait-size, ${size}px)`,
+        height: `var(--canvas-portrait-size, ${size}px)`,
         fontSize: Math.max(9, Math.round(size * 0.38)),
-        borderRadius: round ? "50%" : Math.round(size * 0.18),
+        borderRadius: `var(--canvas-portrait-radius, ${round ? "50%" : `${Math.round(size * 0.18)}px`})`,
         background,
         color,
       }}

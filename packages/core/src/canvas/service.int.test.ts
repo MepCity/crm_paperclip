@@ -6,8 +6,10 @@ import { ForbiddenError } from "../errors";
 import { leadsMetadata } from "../records/fixture/metadata";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
+import { fieldsOf } from "./access";
 import { build, field, stack } from "./build";
 import { CANVAS_LIMITS, type CanvasPlace, emptyDefinition } from "./model";
+import { legacyReadyList } from "./ready-lists";
 import { type CanvasDependencies, CanvasStaleError, createCanvasService } from "./service";
 
 const PLACE: CanvasPlace = {
@@ -212,6 +214,41 @@ it("gives an organization its ready-made lists once", async () => {
   expect(off.enabled).toBe(false);
   expect((await canvas.listDesigns(ctx, "Leads")).map((item) => item.listStyle)).toEqual(["table"]);
   expect((await canvas.list(ctx)).filter((item) => item.readyKey)).toHaveLength(14);
+});
+
+it("updates exact legacy list defaults for readers and keeps customized designs", async () => {
+  const { ctx } = await createTestOrganization();
+  const [custom] = await canvas.listDesigns(ctx, "Leads");
+  if (!custom) throw new Error("Missing prepared list");
+  const names = await deps.fieldNames(ctx, "Leads");
+  const legacy = legacyReadyList("Leads", "custom", names);
+  await getDb().execute(sql`
+    UPDATE canvas_designs SET definition = ${JSON.stringify(legacy)}::jsonb
+    WHERE organization_id = ${ctx.orgId} AND id = ${custom.id}`);
+
+  const [current] = await canvas.listDesigns(ctx, "Leads");
+  expect(current).toMatchObject({ id: custom.id, prepared: true });
+  if (!current) throw new Error("Missing updated list");
+  expect(fieldsOf(current.definition)).toEqual(
+    expect.arrayContaining(["Designation", "Industry", "Phone"]),
+  );
+  const { ctx: member } = await addAccessTestMember(ctx, { profile: "standard" });
+  const [visible] = await canvas.listDesigns(member, "Leads");
+  if (!visible) throw new Error("Missing visible list");
+  expect(fieldsOf(visible.definition)).not.toContain("Phone");
+
+  await canvas.rename(ctx, custom.id, 1, "Named Layout");
+  const [renamed] = await canvas.listDesigns(ctx, "Leads");
+  expect(renamed).toMatchObject({ name: "Named Layout", prepared: true, readyKey: null });
+
+  const editable = await canvas.get(ctx, custom.id);
+  await canvas.save(ctx, custom.id, editable.revision, {
+    definition: { ...editable.definition, page: { ...editable.definition.page, gap: 10 } },
+  });
+  const [saved] = await canvas.listDesigns(ctx, "Leads");
+  if (!saved) throw new Error("Missing saved list");
+  expect(saved.prepared).toBeUndefined();
+  expect(saved.definition.page.gap).toBe(10);
 });
 
 it("copies, renames and refuses a name twice", async () => {

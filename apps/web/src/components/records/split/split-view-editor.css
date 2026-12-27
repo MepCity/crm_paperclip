@@ -1,0 +1,83 @@
+.split-view-editor {
+  background: var(--color-surface);
+}
+
+.split-view-editor .view-editor-header h2 {
+  font-size: var(--text-split-editor-heading);
+}
+
+.split-editor-fields,
+.split-editor-divisions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.split-editor-name > div,
+.split-editor-row,
+.split-editor-fields > .custom-view-section {
+  display: grid;
+  grid-template-columns: var(--size-split-editor-label) minmax(0, var(--size-split-editor-field));
+  align-items: start;
+  column-gap: var(--space-3);
+}
+
+.split-editor-row > *,
+.split-editor-fields > .custom-view-section > * {
+  min-width: 0;
+}
+
+.split-editor-name .record-label,
+.split-editor-label,
+.split-editor-fields > .custom-view-section > .custom-view-section-title {
+  display: flex;
+  min-height: var(--size-split-editor-control);
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-normal);
+  text-align: end;
+}
+
+.split-editor-row > :nth-child(2),
+.split-editor-fields > .custom-view-section > :nth-child(2) {
+  min-height: var(--size-split-editor-control);
+  justify-content: center;
+}
+
+.split-editor-name .record-input-frame,
+.split-editor-row .record-control {
+  height: var(--size-split-editor-control);
+}
+
+.split-editor-fields > .custom-view-section > :nth-child(n + 3) {
+  grid-column: 2;
+}
+
+.split-editor-divisions {
+  margin-inline-start: calc(var(--size-split-editor-label) + var(--space-3));
+}
+
+@media (max-width: 40rem) {
+  .split-editor-name > div,
+  .split-editor-row,
+  .split-editor-fields > .custom-view-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split-editor-name .record-label,
+  .split-editor-label,
+  .split-editor-fields > .custom-view-section > .custom-view-section-title {
+    justify-content: start;
+  }
+
+  .split-editor-fields > .custom-view-section > :nth-child(n + 3) {
+    grid-column: auto;
+  }
+
+  .split-editor-divisions {
+    margin-inline-start: 0;
+  }
+}
