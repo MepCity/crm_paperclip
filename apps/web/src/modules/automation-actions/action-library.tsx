@@ -68,7 +68,10 @@ function useActionText(names: ActionNames) {
           action.subject,
           action.dueInDays === null
             ? ""
-            : t("automation.library.dueIn", { count: action.dueInDays }),
+            : t(
+                `automation.library.${action.dueUnit === "business_days" ? "dueInWork" : "dueIn"}`,
+                { count: action.dueInDays },
+              ),
           action.ownerId ? find(names.users, action.ownerId) : t("automation.recordOwner"),
         ]
           .filter(Boolean)
@@ -133,13 +136,16 @@ function useActionCells(names: ActionNames) {
         return {
           before: [],
           after: [
-            column<"create_task">(t("automation.library.dueColumn"), ({ dueInDays }) =>
-              dueInDays === null
-                ? "—"
-                : t(`automation.library.${dueInDays < 0 ? "dueBefore" : "dueAfter"}`, {
-                    count: Math.abs(dueInDays),
-                  }),
-            ),
+            column<"create_task">(t("automation.library.dueColumn"), ({ dueInDays, dueUnit }) => {
+              if (dueInDays === null) return "—";
+              const side = dueInDays < 0 ? ("dueBefore" as const) : ("dueAfter" as const);
+              return t(
+                `automation.library.${dueUnit === "business_days" ? (`${side}Work` as const) : side}`,
+                {
+                  count: Math.abs(dueInDays),
+                },
+              );
+            }),
             column<"create_task">(t("automation.priority"), ({ priority }) =>
               priority ? choice("Priority", priority) : "—",
             ),

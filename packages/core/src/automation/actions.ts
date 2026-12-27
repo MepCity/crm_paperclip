@@ -17,7 +17,7 @@ import type { OrgContext, Transaction } from "../tenancy/types";
 import { pickOwner } from "./assignment";
 import type { CreateRecordAction, UpdateRecordsAction } from "./connected/model";
 import { createConnected, updateConnected } from "./connected/perform";
-import { automationTx } from "./database";
+import { automationTx, organizationWorkDays } from "./database";
 import {
   type AssignmentRecipient,
   type RuleAction,
@@ -115,10 +115,13 @@ async function createTask(
 ): Promise<StepResult> {
   const { records, run, record, deleted, timeZone, now } = step;
   const parentField = deleted ? undefined : taskParentField(run.module);
+  const unit = action.dueUnit ?? "days";
+  const workDays =
+    unit === "business_days" ? await organizationWorkDays(step.ctx.orgId) : undefined;
   const due =
     action.dueInDays === null
       ? null
-      : new Date(shift(now.getTime(), action.dueInDays, action.dueUnit ?? "days", timeZone));
+      : new Date(shift(now.getTime(), action.dueInDays, unit, timeZone, workDays));
   const task = await records.create(
     "Tasks",
     {

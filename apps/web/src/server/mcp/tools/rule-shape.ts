@@ -149,6 +149,11 @@ export const taskShape = {
     .nullable()
     .default(null)
     .describe("Days from the start of the rule. null: no due date."),
+  due_unit: z
+    .enum(["days", "business_days"])
+    .optional()
+    .describe("What due_in_days counts; days when left out."),
+  notify_assignee: z.boolean().optional().describe("Tell the owner of the task about it."),
   priority: z.string().max(120).nullable().default(null),
   status: z.string().max(120).nullable().default(null),
   owner_id: idText.nullable().default(null).describe("User id. null: the owner of the record."),
@@ -283,6 +288,8 @@ const taskAction = (
     subject: task.subject,
     description: task.description,
     dueInDays: task.due_in_days,
+    ...(task.due_unit === "business_days" ? { dueUnit: task.due_unit } : {}),
+    ...(task.notify_assignee ? { notifyAssignee: true } : {}),
     priority: task.priority,
     status: task.status,
     ownerId: task.owner_id,
@@ -361,6 +368,8 @@ export function shownAction(action: ActionItem, place: string): object {
         subject: action.subject,
         description: action.description,
         due_in_days: action.dueInDays,
+        ...(action.dueUnit && action.dueUnit !== "days" ? { due_unit: action.dueUnit } : {}),
+        ...(action.notifyAssignee ? { notify_assignee: true } : {}),
         priority: action.priority,
         status: action.status,
         owner_id: action.ownerId,

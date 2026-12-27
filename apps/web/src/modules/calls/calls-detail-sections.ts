@@ -1,3 +1,4 @@
+import { callReminderMinutes } from "@crm/core/activity-automation/values";
 import type { ModuleMetadata, RecordData } from "@crm/core/records";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
@@ -62,6 +63,15 @@ export function buildCallsBusinessCardFields(
   });
 }
 
+/** A planned call shows when it reminds, not how long before it starts. */
+function reminderTime(record: RecordData): string | null {
+  const { Outgoing_Call_Status: status, Call_Start_Time: start, Reminder } = record.fields;
+  if (status !== "Scheduled" && status !== "Overdue") return null;
+  const starts = typeof start === "string" ? Date.parse(start) : Number.NaN;
+  if (Number.isNaN(starts)) return null;
+  return new Date(starts - (callReminderMinutes(Reminder) ?? 0) * 60_000).toISOString();
+}
+
 /** Detail sections from the layout metadata (Call Information first); single column. */
 export function buildCallsDetailSections(
   module: ModuleMetadata,
@@ -75,6 +85,7 @@ export function buildCallsDetailSections(
       for (const name of column) {
         const field = byName.get(name);
         if (!field || !visible(field, record)) continue;
+        const reminder = name === "Reminder" ? reminderTime(record) : null;
         const timestamp =
           name === "Created_By"
             ? record.fields.Created_Time
@@ -83,8 +94,8 @@ export function buildCallsDetailSections(
               : undefined;
         fields.push({
           column: "full",
-          field: callField(field),
-          value: record.fields[name] ?? null,
+          field: reminder ? { ...field, dataType: "datetime", readOnly: true } : callField(field),
+          value: reminder ?? record.fields[name] ?? null,
           suffix: callSuffix(name, record.fields[name]),
           auditTimestamp: typeof timestamp === "string" ? timestamp : undefined,
         });

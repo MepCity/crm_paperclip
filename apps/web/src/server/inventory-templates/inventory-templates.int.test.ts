@@ -228,6 +228,21 @@ describe("a printed document", () => {
       "son",
     ]);
   });
+
+  it("offers and prints the fields of the account of the document", async () => {
+    const { body } = await call("GET", "fields", { query: "?module=Quotes" });
+    expect(body.data).toContainEqual({
+      module: "Quotes__Account_Name",
+      name: "Phone",
+      label: "Phone",
+      link: { field: "Account_Name", label: "Account Name", module: "Accounts" },
+    });
+    const document = await preview(
+      html(`<p>${mergeToken("Quotes__Account_Name", "Account_Name")}|</p>`),
+    );
+    const [content] = document.body;
+    expect(content?.type === "text" ? content.html : "").toContain("<p>Öz &amp; Kardeşler|</p>");
+  });
 });
 
 describe("language and money", () => {

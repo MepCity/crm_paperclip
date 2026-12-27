@@ -66,6 +66,25 @@ describe("the PDF of a template", () => {
     expect(page).toBe("İğdiş ŞÇÖÜ ışık ₺1.250,50 €");
   });
 
+  it("breaks a long name of shortened words inside its cell", async () => {
+    const name = "AAAAAA.BBBBBB.CCCCCC.DDDDDD.EEEEEE.FFFFFF.GGGGGG.HHHHHH";
+    const cell = '<td width="100">';
+    const written = await writePdf(
+      print({ body: [text(`<table><tr>${cell}${name}</td>${cell}x</td></tr></table>`)] }),
+      new Map(),
+    );
+    const streams = written.toString("latin1").matchAll(/stream\n([\s\S]*?)\nendstream/g);
+    const drawn = [...streams].map(([, bytes = ""]) => {
+      try {
+        return inflateSync(Buffer.from(bytes, "latin1")).toString("latin1");
+      } catch {
+        return "";
+      }
+    });
+    const lines = drawn.join("").match(/ Tm\n/g) ?? [];
+    expect(lines.length).toBeGreaterThan(3);
+  });
+
   it("repeats the head of a long product table and numbers the pages", async () => {
     const all = await pages(
       print({

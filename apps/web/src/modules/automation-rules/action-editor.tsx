@@ -195,6 +195,15 @@ export function ActionFields({
             onChange={(dueInDays) => onChange({ ...action, dueInDays })}
           />
           <Choice
+            label={t("automation.dueUnit")}
+            value={action.dueUnit ?? "days"}
+            options={(["days", "business_days"] as const).map((id) => ({
+              id,
+              label: t(`automation.units.${id}`),
+            }))}
+            onChange={(dueUnit) => onChange({ ...action, dueUnit })}
+          />
+          <Choice
             label={t("automation.priority")}
             value={action.priority ?? ""}
             options={[none, ...picklist("Priority")]}

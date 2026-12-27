@@ -415,6 +415,31 @@ describe("workflow rules", () => {
     ]);
   });
 
+  it("counts the days of a task without the weekend when it says working days", async () => {
+    const { rules, ctx, records, lead } = await setup();
+    const task = { kind: "create_task", dueInDays: 4, priority: null, status: null } as const;
+    await rules.saveWorkflow(
+      ctx,
+      rule({
+        branches: only(
+          { ...task, subject: "All days", ownerId: null, description: "" },
+          {
+            ...{ ...task, dueUnit: "business_days", subject: "Working days" },
+            ...{ ownerId: null, description: "" },
+          },
+        ),
+      }),
+    );
+    await lead();
+    const view = (await records().listViews("Tasks")).find(({ criteria }) => !criteria);
+    const tasks = await records().list("Tasks", { viewId: view?.id ?? "", page: 1, perPage: 10 });
+    const due = Object.fromEntries(
+      tasks.records.map(({ fields }) => [fields.Subject, fields.Due_Date]),
+    );
+    // Four days after Tuesday 22 December is a Saturday.
+    expect(due).toMatchObject({ "All days": "2026-12-26", "Working days": "2026-12-28" });
+  });
+
   it("keeps the record and does the other actions when one fails", async () => {
     const { ctx, rules, records, lead } = await setup();
     const leaving = await addTestMember(ctx, "member");

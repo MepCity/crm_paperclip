@@ -70,3 +70,23 @@ test("plain-text fields stay primitive values", () => {
   expect(f[2]?.value).toBe("Outbound");
   expect(f[3]?.value).toBe("Scheduled");
 });
+
+test("a planned call shows when it reminds; one that is over shows the choice", () => {
+  const module = {
+    ...metadata,
+    fields: [...metadata.fields, field("Reminder", { dataType: "picklist" })],
+    layout: [{ label: "Call Information", columns: [["Reminder"]] }],
+  } as unknown as ModuleMetadata;
+  const shown = (fields: RecordData["fields"]) => {
+    const [entry] =
+      buildCallsDetailSections(module, { ...record, fields: { ...record.fields, ...fields } })[0]
+        ?.fields ?? [];
+    return [entry?.field.dataType, entry?.value];
+  };
+  expect(shown({ Reminder: "1 hrs" })).toEqual(["datetime", "2026-12-31T09:00:00.000Z"]);
+  expect(shown({ Reminder: null })).toEqual(["datetime", "2026-12-31T10:00:00.000Z"]);
+  expect(shown({ Reminder: "1 hrs", Outgoing_Call_Status: "Completed" })).toEqual([
+    "picklist",
+    "1 hrs",
+  ]);
+});

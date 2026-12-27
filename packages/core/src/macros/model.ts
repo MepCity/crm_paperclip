@@ -15,14 +15,19 @@ export const MACRO_RECORDS = 500;
 /** How long the results of a run are kept. */
 export const MACRO_RUN_DAYS = 90;
 
-export type MacroRecordAction = Extract<RuleAction, { kind: "field_update" | "create_task" }>;
+export type MacroRecordAction =
+  | Extract<RuleAction, { kind: "field_update" }>
+  | (Omit<Extract<RuleAction, { kind: "create_task" }>, "dueUnit"> & {
+      dueUnit?: "days" | "months";
+    });
 export type MacroAction = { kind: "email"; templateId: string } | MacroRecordAction;
 
 /** The kinds in the order they are done. */
 const ORDER: readonly MacroAction["kind"][] = ["email", "field_update", "create_task"];
 const recordAction = actionSchema.refine(
   (action): action is MacroRecordAction =>
-    action.kind === "field_update" || action.kind === "create_task",
+    action.kind === "field_update" ||
+    (action.kind === "create_task" && action.dueUnit !== "business_days"),
 );
 export const macroActionSchema: z.ZodType<MacroAction> = z.union([
   z.strictObject({ kind: z.literal("email"), templateId: z.uuid() }),

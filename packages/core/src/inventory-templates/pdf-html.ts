@@ -211,7 +211,7 @@ function blocks(nodes: readonly HtmlNode[], run: Run): Content[] {
       let text = now.keepSpaces ? node : node.replace(/[ \t\r\n]+/g, " ");
       if (gap && !now.keepSpaces) text = text.replace(/^ /, "");
       if (!text) return;
-      line.push(inline(text, now));
+      line.push(inline(breakable(text), now));
       gap = text.endsWith(" ");
       return;
     }
@@ -307,6 +307,13 @@ function cellWidth(cell: HtmlElement): number | string {
 
 const SPAN_MAX = 50;
 const span = (value: string | undefined) => Math.min(SPAN_MAX, Math.max(1, Number(value) || 1));
+
+/**
+ * Company names are often one long word of shortened ones ("AAA.BBB.SAN.TİC."), which the PDF
+ * would write over the next column: it may break after a sign inside such a word.
+ */
+const breakable = (text: string) =>
+  text.replace(/\S{20,}/g, (word) => word.replace(/[./_,&@-](?=\S)/g, "$&\u200b"));
 
 /** Too much for one piece: a long text, many lines or a table inside. */
 function isLong(cell: HtmlElement): boolean {

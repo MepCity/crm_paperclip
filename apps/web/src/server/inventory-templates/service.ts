@@ -60,7 +60,7 @@ export async function listTemplateFields(
   });
   return [
     ...metadata.fields.filter(isMergeField).map((field) => named(module, field)),
-    ...(use === "merge" ? await linkedFields(ctx, module, metadata.fields) : []),
+    ...(await linkedFields(ctx, module, metadata.fields)),
     ...(isDocumentModule(module)
       ? PRODUCT_COLUMNS.map((name) => ({ module: PRODUCT_SOURCE, name, label: name }))
       : []),

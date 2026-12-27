@@ -296,8 +296,12 @@ export function planReminders(
       for (const [index, alarm] of fields.Remind_At.entries())
         add(`owner-${index}`, parseAlarm(alarm), "owner");
   } else if (module === "Calls") {
-    const minutes = callReminderMinutes(fields.Reminder);
-    if (minutes !== null && fields.Outgoing_Call_Status !== "Completed")
+    const status = fields.Outgoing_Call_Status;
+    // A planned call without a time chosen for it still reminds, as it starts.
+    const minutes =
+      callReminderMinutes(fields.Reminder) ??
+      (status === "Scheduled" || status === "Overdue" ? 0 : null);
+    if (minutes !== null && status !== "Completed")
       add(
         "owner",
         { frequency: "NONE", action: "POPUP", trigger: { kind: "minutes", minutes } },

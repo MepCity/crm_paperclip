@@ -151,7 +151,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
     subject: text(255),
     dueInDays: z.number().int().min(-365).max(365).nullable(),
     /** What `dueInDays` counts; days when absent. */
-    dueUnit: z.enum(["days", "months"]).optional(),
+    dueUnit: z.enum(["days", "business_days", "months"]).optional(),
     /** A reminder this many days before the due date, at a time of the organization. */
     remind: z
       .object({

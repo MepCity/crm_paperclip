@@ -173,6 +173,10 @@ describe("the automation server", () => {
           },
           actions: [
             { kind: "add_tags", tags: ["hot"] },
+            {
+              ...{ kind: "create_task", subject: "Call", due_in_days: 1 },
+              ...{ due_unit: "business_days", notify_assignee: true },
+            },
             { kind: "assign_owner", to: { kind: "user", id: ctx.userId } },
           ],
           scheduled: [
@@ -194,6 +198,9 @@ describe("the automation server", () => {
     const { id, revision, trigger, branches } = await read();
     const again = await call("updateWorkflowRuleById", { id, revision, trigger, branches });
     expect(again.branches).toEqual(branches);
+    expect(branches[0].actions[1]).toMatchObject({
+      ...{ due_in_days: 1, due_unit: "business_days", notify_assignee: true },
+    });
     expect(again.trigger).toEqual(trigger);
     const late = await call("updateWorkflowRuleById", { id, revision, name: "Late" });
     expect(again.revision === revision || late.refused.includes("Read it again")).toBe(true);

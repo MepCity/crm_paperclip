@@ -124,6 +124,18 @@ describe("when a reminder is due", () => {
     const completed = { ...fields, Outgoing_Call_Status: "Completed" };
     expect(plan("Calls", completed, "2026-12-01T00:00:00Z")).toEqual([]);
   });
+
+  it.each(["none", null])(
+    "reminds of a planned call as it starts when %j is chosen",
+    (Reminder) => {
+      const fields = { Call_Start_Time: "2026-12-24T09:00:00.000Z", Reminder };
+      const of = (Outgoing_Call_Status: string | null) =>
+        plan("Calls", { ...fields, Outgoing_Call_Status }, "2026-12-01T00:00:00Z");
+      expect(of("Scheduled")).toEqual([["owner", "2026-12-24T09:00:00.000Z", "POPUP"]]);
+      expect(of("Completed")).toEqual([]);
+      expect(of(null)).toEqual([]);
+    },
+  );
 });
 
 describe("repeat values", () => {
