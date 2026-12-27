@@ -15,6 +15,7 @@ import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogOverlay } from "@/components/ui/dialog-overlay";
+import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -30,7 +31,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 
 import { saveCalendarBooking } from "./booking-actions";
 import { BookingShare } from "./booking-share";
-import { bookingErrorKey, bookingText, fieldClass, panelClass } from "./booking-ui";
+import { bookingErrorKey, bookingText } from "./booking-ui";
 
 export interface CalendarBookingScreenProps {
   orgSlug: string;
@@ -122,9 +123,13 @@ export function CalendarBookingScreen({
   }
   function table(rows: BookingSettingsForm[], heading?: string) {
     return (
-      <section className="overflow-hidden rounded-lg border border-border">
-        {heading && <h2 className="px-4 py-3 font-semibold">{heading}</h2>}
-        <Table>
+      <section className="space-y-2">
+        {heading && (
+          <h2 className="text-[length:var(--text-settings-body)] font-semibold text-text-strong">
+            {heading}
+          </h2>
+        )}
+        <Table className="rounded-(--radius-settings-card) border border-border">
           <TableHeader>
             <tr>
               <TableHead>{t("settings.calendarBooking.name")}</TableHead>
@@ -200,6 +205,8 @@ export function CalendarBookingScreen({
       </section>
     );
   }
+  const selectBoxClass =
+    "crm-field-focus h-(--size-analytics-control-height) appearance-none rounded-(--radius-analytics-control) border border-control-border bg-surface pl-3 pr-7 text-sm text-text outline-none";
   return (
     <div data-testid="calendar-booking-content" className="min-h-[400px] w-full space-y-5">
       <header>
@@ -214,12 +221,16 @@ export function CalendarBookingScreen({
             </Tab>
           ))}
         </TabList>
-        <TabPanel id={tab} className="space-y-4">
-          <div className="flex flex-wrap justify-between gap-3">
-            <label>
+        <TabPanel id={tab} className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="relative flex w-64 max-w-full items-center">
               <span className="sr-only">{t("common.actions.search")}</span>
+              <Icons.filterSearch
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-text-muted"
+              />
               <input
-                className={fieldClass}
+                className="crm-field-focus h-(--size-analytics-control-height) w-full rounded-(--radius-analytics-control) border border-control-border bg-surface pl-8 pr-3 text-sm text-text outline-none placeholder:text-text-placeholder"
                 type="search"
                 placeholder={t("common.actions.search")}
                 value={search}
@@ -228,13 +239,24 @@ export function CalendarBookingScreen({
             </label>
             {tab === "appointment"
               ? rights.team && (
-                  <Button variant="primary" onPress={() => router.push(createPath(true))}>
+                  <Button
+                    variant="primary"
+                    size="record"
+                    className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) text-sm"
+                    onPress={() => router.push(createPath(true))}
+                  >
                     {create}
                   </Button>
                 )
               : (rights.team || rights[tab]) && (
                   <MenuTrigger>
-                    <Button variant="primary">{create}</Button>
+                    <Button
+                      variant="primary"
+                      size="record"
+                      className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) text-sm"
+                    >
+                      {create}
+                    </Button>
                     <Menu>
                       {rights[tab] && <MenuItem href={createPath(false)}>{personal}</MenuItem>}
                       {rights.team && <MenuItem href={createPath(true)}>{team}</MenuItem>}
@@ -257,13 +279,15 @@ export function CalendarBookingScreen({
               )}
             </>
           )}
-          <section className={panelClass}>
-            <h2 className="text-lg font-semibold">{t("settings.calendarBooking.insights")}</h2>
-            <div className="my-3 flex flex-wrap gap-3">
-              <label>
+          <section className="space-y-3 pt-2">
+            <h2 className="text-lg font-semibold text-text-strong">
+              {t("settings.calendarBooking.insights")}
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="relative inline-flex items-center">
                 <span className="sr-only">{t("settings.calendarBooking.period")}</span>
                 <select
-                  className={fieldClass}
+                  className={selectBoxClass}
                   value={period}
                   onChange={(event) => select(tab, event.target.value, selectedForm)}
                 >
@@ -273,11 +297,15 @@ export function CalendarBookingScreen({
                     </option>
                   ))}
                 </select>
+                <Icons.recordFormCaret
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 h-(--size-form-caret-height) w-(--size-form-caret-width) text-(--color-form-caret)"
+                />
               </label>
-              <label>
+              <label className="relative inline-flex items-center">
                 <span className="sr-only">{t("settings.calendarBooking.name")}</span>
                 <select
-                  className={fieldClass}
+                  className={selectBoxClass}
                   value={selectedForm}
                   onChange={(event) => select(tab, period, event.target.value)}
                 >
@@ -288,6 +316,10 @@ export function CalendarBookingScreen({
                     </option>
                   ))}
                 </select>
+                <Icons.recordFormCaret
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 h-(--size-form-caret-height) w-(--size-form-caret-width) text-(--color-form-caret)"
+                />
               </label>
             </div>
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -299,9 +331,16 @@ export function CalendarBookingScreen({
                   [bookingText[tab].cancelled, stats.cancelled],
                 ] as const
               ).map(([label, value]) => (
-                <div className={panelClass} key={label}>
-                  <dt className="text-sm text-text-muted">{t(label)}</dt>
-                  <dd className="mt-2 text-2xl font-semibold">{value}</dd>
+                <div
+                  className="rounded-(--radius-settings-card) border border-border bg-surface px-4 py-3.5"
+                  key={label}
+                >
+                  <dt className="text-[length:var(--size-booking-tile-label-font)] text-text-muted">
+                    {t(label)}
+                  </dt>
+                  <dd className="mt-2 text-[length:var(--size-booking-tile-value-font)] font-semibold text-text-strong">
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>

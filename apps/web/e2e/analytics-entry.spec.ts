@@ -35,7 +35,7 @@ test("the ready-made dashboard counts records and refreshes", async ({ page }, t
     "PROLIFIC SALES REPS",
   ])
     await expect(card(page, title)).toBeVisible();
-  await expect(card(page, "LEAD GENERATION TARGET - THIS YEAR")).toContainText("Target : ");
+  await expect(card(page, "LEAD GENERATION TARGET - THIS YEAR")).toContainText("Target: ");
   await expect(card(page, "REVENUE TARGET - THIS YEAR")).toContainText("Whole Organization");
   await expect(page.getByRole("button", { name: "Refresh Component" })).toHaveCount(9);
 

@@ -101,19 +101,27 @@ export function QuotesOverview({ fields, allView }: ListOverviewProps) {
   const toggle = (
     <Button
       variant="ghost"
-      size="sm"
+      size="compact"
       aria-expanded={open}
-      className="font-semibold"
+      className="h-(--size-quotes-overview-height) gap-2 rounded-none px-3 text-sm font-semibold text-text"
       onPress={() => setOpen(!open)}
     >
       {open ? (
-        <Icons.chevronDown aria-hidden className="size-4" />
+        <Icons.filterChevronDown
+          aria-hidden="true"
+          className="h-(--size-list-filter-chevron-height) w-(--size-list-filter-chevron-width) shrink-0 text-text-muted"
+        />
       ) : (
-        <Icons.chevronRight aria-hidden className="size-4" />
+        <Icons.filterChevronRight
+          aria-hidden="true"
+          className="h-(--size-list-filter-chevron-width) w-(--size-list-filter-chevron-height) shrink-0 text-text-muted"
+        />
       )}
-      {t("commerce.quotesOverview.title")}
+      <span>{t("commerce.quotesOverview.title")}</span>
       {open ? null : (
-        <span className="font-normal text-primary">{t("commerce.quotesOverview.show")}</span>
+        <span className="font-normal text-primary hover:underline">
+          {t("commerce.quotesOverview.show")}
+        </span>
       )}
     </Button>
   );

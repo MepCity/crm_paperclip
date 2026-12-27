@@ -1081,4 +1081,22 @@
   --size-card-loader-bar-width: 4px;
   --size-card-loader-bar-height: 18px;
   --duration-card-loader: 900ms;
+  --color-analytics-scope-pill: #e2e6f0;
+  --color-target-meter-track: #e5e9f2;
+  --color-target-meter-below: #f68d2e;
+  --color-target-meter-needle: #313949;
+  --color-target-bar-fill: #a7e8be;
+  --color-list-skeleton-bar: #dde4f0;
+  --radius-analytics-control: 4px;
+  --size-analytics-control-height: 32px;
+  --size-analytics-group-select-width: 74px;
+  --size-kpi-value-font: 20px;
+  --size-kpi-change-font: 14px;
+  --size-kpi-relative-font: 13px;
+  --size-target-bar-height: 60px;
+  --size-quotes-overview-height: 32px;
+  --size-booking-tile-label-font: 14px;
+  --size-booking-tile-value-font: 18px;
+  --size-list-skeleton-bar: 12px;
+  --size-list-skeleton-row-pitch: 55px;
 }

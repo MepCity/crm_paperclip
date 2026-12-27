@@ -105,6 +105,12 @@ const COLOUR_GROUPS = [
       "--color-sticky-green",
       "--color-sticky-gray",
       "--color-sticky-white",
+      "--color-analytics-scope-pill",
+      "--color-target-meter-track",
+      "--color-target-meter-below",
+      "--color-target-meter-needle",
+      "--color-target-bar-fill",
+      "--color-list-skeleton-bar",
     ],
   },
   {
@@ -371,6 +377,7 @@ const RADIUS_TOKENS = [
   "--radius-form-field-group",
   "--radius-create-menu",
   "--radius-create-menu-search",
+  "--radius-analytics-control",
 ] as const;
 
 const SHADOW_TOKENS = [
@@ -408,6 +415,17 @@ const SIZE_GROUPS = [
       "--size-card-comparison-row-height",
       "--size-card-loader-bar-width",
       "--size-card-loader-bar-height",
+      "--size-analytics-control-height",
+      "--size-analytics-group-select-width",
+      "--size-kpi-value-font",
+      "--size-kpi-change-font",
+      "--size-kpi-relative-font",
+      "--size-target-bar-height",
+      "--size-quotes-overview-height",
+      "--size-booking-tile-label-font",
+      "--size-booking-tile-value-font",
+      "--size-list-skeleton-bar",
+      "--size-list-skeleton-row-pitch",
     ],
   },
   {

@@ -129,7 +129,7 @@ export function GridFrame<T extends GridItem>({
                 height: shown.height * ROW_HEIGHT + (shown.height - 1) * GAP,
               } as CSSProperties
             }
-            className={`group/card relative col-span-12 flex min-w-0 flex-col rounded-md border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-transparent"} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
+            className={`group/card relative col-span-12 flex min-w-0 flex-col rounded-md bg-surface p-4 lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "outline-2 outline-dashed outline-primary -outline-offset-2" : ""} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
             onDragOver={(event) => dragged && event.preventDefault()}
             onDrop={(event) => {
               const from = items.findIndex(

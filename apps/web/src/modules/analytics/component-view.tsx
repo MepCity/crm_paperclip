@@ -377,38 +377,92 @@ function TargetMeter({
   const t = useUiTranslations();
   const format = useFormat();
   const ratio = target ? amount / target : 0;
-  const arc = Math.PI * 65;
+  const clamped = Math.min(1, Math.max(0, ratio));
+  const radius = 130;
+  const thickness = 34;
+  const cx = 210;
+  const cy = 175;
+  const viewWidth = 420;
+  const viewHeight = 185;
+  const arc = Math.PI * radius;
+  const theta = Math.PI * (1 - clamped);
+  const needleLength = radius + thickness / 2;
+  const tipX = cx + Math.cos(theta) * needleLength;
+  const tipY = cy - Math.sin(theta) * needleLength;
+  const baseHalf = 4.5;
+  const perpX = Math.sin(theta) * baseHalf;
+  const perpY = Math.cos(theta) * baseHalf;
+  const labelRadius = radius + thickness / 2 + 12;
+  const labelX = cx + Math.cos(theta) * labelRadius;
+  const labelY = cy - Math.sin(theta) * labelRadius;
+  const valueShift =
+    clamped < 0.35
+      ? "-translate-x-full -translate-y-1/2 pr-1"
+      : clamped > 0.65
+        ? "-translate-y-1/2 pl-1"
+        : "-translate-x-1/2 -translate-y-full pb-1";
+  const reachedStroke = ratio < 1 ? "var(--color-target-meter-below)" : "var(--color-chart-good)";
+  const reachedLength = target ? arc * clamped : 0;
   return (
-    <div className="flex h-full flex-col items-center justify-center">
-      <svg viewBox="0 0 200 100" className="min-h-0 w-48 flex-1" aria-hidden="true">
-        {[arc, target ? arc * Math.min(1, Math.max(0, ratio)) : 0].map((length, index) => (
-          <path
-            key={index === 0 ? "track" : "achieved"}
-            d="M 35 90 A 65 65 0 0 1 165 90"
-            fill="none"
-            stroke={index === 0 ? "var(--color-border)" : colorAt(1)}
-            strokeWidth="14"
-            strokeDasharray={`${length} ${arc}`}
-            // A round cap would paint a dot for zero.
-            strokeLinecap="butt"
-          />
-        ))}
-      </svg>
-      <Element href={href} label={label} className="text-xl font-semibold text-text">
-        {text(amount)}
-      </Element>
+    <div className="flex h-full min-h-0 flex-col items-center justify-center">
+      <div className="relative flex min-h-0 w-full max-w-[340px] flex-1 items-center justify-center">
+        <div className="relative aspect-[420/185] max-h-full w-full">
+          <svg
+            viewBox={`0 0 ${viewWidth} ${viewHeight}`}
+            className="size-full overflow-visible"
+            aria-hidden="true"
+          >
+            <path
+              data-meter-part="track"
+              d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
+              fill="none"
+              stroke="var(--color-target-meter-track)"
+              strokeWidth={thickness}
+              strokeLinecap="butt"
+            />
+            {reachedLength > 0 && (
+              <path
+                data-meter-part="reached"
+                d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
+                fill="none"
+                stroke={reachedStroke}
+                strokeWidth={thickness}
+                strokeDasharray={`${reachedLength} ${arc}`}
+                strokeLinecap="butt"
+              />
+            )}
+            <polygon
+              data-meter-part="needle"
+              points={`${(cx - perpX).toFixed(1)},${(cy - perpY).toFixed(1)} ${tipX.toFixed(1)},${tipY.toFixed(1)} ${(cx + perpX).toFixed(1)},${(cy + perpY).toFixed(1)}`}
+              fill="var(--color-target-meter-needle)"
+            />
+            <circle cx={cx} cy={cy} r="6" fill="var(--color-target-meter-needle)" />
+          </svg>
+          <Element
+            href={href}
+            label={label}
+            className={`absolute whitespace-nowrap text-xs font-semibold text-text-strong ${valueShift}`}
+            style={{
+              left: `${(labelX / viewWidth) * 100}%`,
+              top: `${(labelY / viewHeight) * 100}%`,
+            }}
+          >
+            {text(amount)}
+          </Element>
+        </div>
+      </div>
       {target ? (
-        <>
-          <span className="text-xs text-text-muted">
-            {t("modules.analytics.targetFormatted", { amount: text(target) })} ·{" "}
-            {formatNumber(Math.round(ratio * 1000) / 10, format)} %
-          </span>
-          <span className="text-xs text-text-muted">
+        <div className="w-full max-w-[340px] space-y-1 pt-1">
+          <div className="flex items-center justify-between px-[8%] text-xs text-text-muted">
+            <span>{formatNumber(0, format)}</span>
+            <span>{t("dashboards.goal", { value: text(target) })}</span>
+          </div>
+          <p className="text-center text-xs text-text-muted">
             {t("modules.analytics.remaining", { count: text(Math.max(0, target - amount)) })}
-          </span>
-        </>
+          </p>
+        </div>
       ) : (
-        <span className="text-center text-xs text-text-muted">{t("dashboards.noTarget")}</span>
+        <span className="pt-1 text-center text-xs text-text-muted">{t("dashboards.noTarget")}</span>
       )}
     </div>
   );
@@ -436,41 +490,44 @@ function TargetBar({
   const low = ticks[0] as number;
   const span = (ticks.at(-1) as number) - low || 1;
   const at = (value: number) => ((value - low) / span) * 100;
+  const barWidth = (Math.abs(amount) / span) * 100;
+  const targetAt = at(target);
   return (
-    <div className="flex h-full flex-col justify-center gap-1 text-xs">
-      <p
-        className="relative ml-28 h-4"
-        // Near the right edge the text would leave the card.
-        style={{ textAlign: at(target) > 60 ? "right" : "left" }}
-      >
-        {t("dashboards.goal", { value: text(target) })}
-      </p>
+    <div className="flex h-full flex-col justify-center gap-1.5 text-xs">
       <div className="flex items-center">
         <span className="w-28 shrink-0 pr-2 text-right text-text-muted">
           {t("dashboards.wholeOrganization")}
         </span>
-        <span className="relative h-14 min-w-0 flex-1 bg-border/50">
+        <div className="relative flex h-[calc(var(--size-target-bar-height)+8px)] min-w-0 flex-1 items-center">
           <Element
             href={href}
             label={label}
-            className="absolute inset-y-2 flex items-center whitespace-nowrap px-2 font-semibold text-text"
+            className={`absolute top-1 flex h-(--size-target-bar-height) items-center whitespace-nowrap px-2 font-semibold text-text-strong ${barWidth >= 10 ? "justify-center" : "justify-start"}`}
             style={{
-              // The line of a low target would run through a number at the start of the bar.
-              justifyContent: at(target) < 40 && at(amount) > 60 ? "flex-end" : "flex-start",
               left: `${at(Math.min(0, amount))}%`,
-              width: `max(${(Math.abs(amount) / span) * 100}%, 2px)`,
-              backgroundColor: `color-mix(in srgb, ${colorAt(1)} 65%, transparent)`,
+              width: `max(${barWidth}%, 2px)`,
+              backgroundColor: "var(--color-target-bar-fill)",
             }}
           >
-            {/* Readable on every color of the bar, by day and by night. */}
-            <span className="rounded-sm bg-surface px-1 text-text">{text(amount)}</span>
+            <span>{text(amount)}</span>
           </Element>
           <span
             aria-hidden
-            className="absolute inset-y-0 w-0.5 bg-text"
-            style={{ left: `calc(${at(target)}% - 1px)` }}
+            data-target-line
+            className="pointer-events-none absolute inset-y-0 w-0.5 bg-text-strong"
+            style={{ left: `calc(${targetAt}% - 1px)` }}
           />
-        </span>
+          <span
+            className="pointer-events-none absolute top-0 whitespace-nowrap text-xs font-semibold text-text-strong"
+            style={
+              targetAt > 65
+                ? { right: `calc(${100 - targetAt}% + 6px)` }
+                : { left: `calc(${targetAt}% + 6px)` }
+            }
+          >
+            {t("dashboards.goal", { value: text(target) })}
+          </span>
+        </div>
       </div>
       <div className="relative ml-28 h-4 text-text-muted" aria-hidden>
         {ticks.map((tick, index) => (
@@ -487,11 +544,12 @@ function TargetBar({
         ))}
       </div>
       <p className="ml-28 text-center text-text-muted">{axis}</p>
-      <p className="ml-28 flex items-center justify-center gap-1">
+      <p className="flex items-center justify-end gap-1.5 text-text-muted">
         <span
           aria-hidden
-          className="inline-block size-2.5 rounded-full"
-          style={{ backgroundColor: colorAt(1) }}
+          data-legend-swatch
+          className="inline-block size-2.5 rounded-[1px]"
+          style={{ backgroundColor: "var(--color-target-bar-fill)" }}
         />
         {t("dashboards.achieved")}
       </p>
@@ -749,18 +807,18 @@ function Drawing({
     const relative = (value: string) =>
       t(`dashboards.${home ? "relativeHome" : "relative"}.${span}`, { value });
     return (
-      <div className="flex h-full flex-col items-start justify-start pt-1">
-        <div className="flex flex-wrap items-baseline gap-2">
+      <div className="flex h-full flex-col items-start">
+        <div className="my-auto flex flex-wrap items-baseline gap-2">
           <Element
             href={link?.({}) ?? null}
             label={t("dashboards.element", { name: title, value: amount(result.amount) })}
-            className="text-[length:var(--size-card-kpi-font)] font-semibold tracking-tight text-text"
+            className="text-[length:var(--size-kpi-value-font)] font-semibold tracking-tight text-text"
           >
             <span title={amount(result.amount)}>{brief(result.amount)}</span>
           </Element>
           {change !== null && (
             <span
-              className={`text-xs font-semibold ${change < 0 ? "text-danger" : "text-success"}`}
+              className={`text-[length:var(--size-kpi-change-font)] font-semibold ${change < 0 ? "text-danger" : "text-success"}`}
             >
               {change < 0 ? "▼" : "▲"} {formatNumber(Math.abs(change), format)} %
             </span>
@@ -770,7 +828,7 @@ function Drawing({
           <Element
             href={link?.({ previous: true }) ?? null}
             label={relative(amount(previous.amount))}
-            className="mt-1 text-xs text-text-muted"
+            className="text-[length:var(--size-kpi-relative-font)] text-text-muted"
           >
             <span title={dayRange(previous.range, t, format)}>
               {relative(brief(previous.amount))}

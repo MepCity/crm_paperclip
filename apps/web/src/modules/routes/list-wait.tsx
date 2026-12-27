@@ -1,4 +1,4 @@
-import "@/components/parts.css";
+import { ListSkeleton } from "@/components/records/list/list-skeleton";
 
 /** Stands for a list until its code is there. */
-export const ListWait = () => <div className="module-list-page min-h-full" aria-hidden="true" />;
+export const ListWait = () => <ListSkeleton />;

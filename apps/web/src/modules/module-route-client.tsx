@@ -2,6 +2,7 @@
 
 import type { DehydratedState } from "@tanstack/react-query";
 import { type ReactNode, Suspense, use } from "react";
+import { ListSkeleton } from "@/components/records/list/list-skeleton";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
 import { PageHydration } from "@/lib/api/client/page-hydration";
@@ -114,12 +115,11 @@ export function ModuleRouteClient({
   return (
     <Suspense
       fallback={
-        <div
-          className={
-            kind === "list" ? "module-list-page min-h-full" : "flex h-full min-h-0 flex-col"
-          }
-          aria-hidden="true"
-        />
+        kind === "list" ? (
+          <ListSkeleton />
+        ) : (
+          <div className="flex h-full min-h-0 flex-col" aria-hidden="true" />
+        )
       }
     >
       {hydration ? <WithPageData hydration={hydration}>{checked}</WithPageData> : checked}

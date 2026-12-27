@@ -291,6 +291,12 @@ html[data-mode]
   --color-sticky-green: light-dark(#d9f5dc, #224629);
   --color-sticky-gray: light-dark(#eceef2, #363c48);
   --color-sticky-white: light-dark(#ffffff, #262c39);
+  --color-analytics-scope-pill: light-dark(#e2e6f0, #2a3142);
+  --color-target-meter-track: light-dark(#e5e9f2, #2f3749);
+  --color-target-meter-below: light-dark(#f68d2e, #fb923c);
+  --color-target-meter-needle: light-dark(#313949, #e3e7ef);
+  --color-target-bar-fill: light-dark(#a7e8be, #225c40);
+  --color-list-skeleton-bar: light-dark(#dde4f0, #2a3346);
 
   /* Shades of the framework's palette that status labels use. */
   --color-red-50: light-dark(oklch(97.1% 0.013 17.38), oklch(29% 0.03 17.38));

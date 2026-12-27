@@ -3,6 +3,7 @@
 import type { WorkCalendar } from "@crm/core";
 import { useMemo } from "react";
 import { readTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
+import { ListSkeleton } from "@/components/records/list/list-skeleton";
 import { ModuleListScreen } from "@/components/records/list/module-list-screen";
 import { useModule, useUsers, useViews } from "@/lib/api/client/hooks";
 import {
@@ -85,7 +86,7 @@ export function ModuleListClient({
     !module.data?.fields.length ||
     users.data === undefined
   ) {
-    return <div className="module-list-page" aria-hidden="true" />;
+    return <ListSkeleton />;
   }
 
   return (

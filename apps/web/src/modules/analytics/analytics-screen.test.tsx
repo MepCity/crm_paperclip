@@ -203,7 +203,7 @@ describe("dashboards", () => {
     expect(leads.length).toBeGreaterThan(0);
     expect(total).toBe(leads.length);
     const target = screen.getByRole("region", { name: "MÜŞTERİ ADAYI OLUŞTURMA HEDEFİ - BU YIL" });
-    expect(within(target).getByText(/Hedef : 1\.000/)).toBeTruthy();
+    expect(within(target).getByText(/Hedef: 1\.000/)).toBeTruthy();
     const accounts = screen.getByRole("region", { name: "FİRMALAR BU AY" });
     expect(within(accounts).getByText(/^Geçen Ay İlgili: \d/)).toBeTruthy();
     // Whoever may only look gets no way to change it.
@@ -963,6 +963,78 @@ describe("dashboards", () => {
     await open("org-overview", "tr");
     const card = screen.getByRole("region", { name: "MÜŞTERİ ADAYLARI BU AY" });
     expect(card.className).toContain("group/card");
+    expect(card.className).toContain("rounded-md");
+    expect(card.className).not.toContain("border-border");
+    expect(card.parentElement?.style.gap).toBe("var(--size-card-grid-gap)");
+
+    // Heading row: 74px group select, board select with star inside, grey scope pill, 32px right controls.
+    const groupSelect = screen.getByRole("combobox", { name: "Pano listesi" });
+    expect(groupSelect.className).toContain("h-(--size-analytics-control-height)");
+    expect(groupSelect.className).toContain("rounded-(--radius-analytics-control)");
+    expect(groupSelect.parentElement?.className).toContain(
+      "w-(--size-analytics-group-select-width)",
+    );
+
+    const favoriteBtn = screen.getByRole("button", {
+      name: "Kuruluşa Genel Bakış favorilere ekle",
+    });
+    const boardBtn = screen.getByRole("button", {
+      name: "Genel bakış seçici: Kuruluşa Genel Bakış",
+    });
+    expect(favoriteBtn.parentElement).toBe(boardBtn.parentElement);
+    expect(favoriteBtn.parentElement?.className).toContain("h-(--size-analytics-control-height)");
+    expect(favoriteBtn.parentElement?.className).toContain("rounded-(--radius-analytics-control)");
+
+    const scopePill = screen.getByRole("status", { name: "Kapsam: Tüm Kullanıcılar" });
+    expect(scopePill.className).toContain("bg-(--color-analytics-scope-pill)");
+    expect(scopePill.querySelector("svg")).toBeTruthy();
+
+    for (const name of [
+      "Tüm bileşenleri yenile",
+      "Bileşen Ekle",
+      "Pano Oluştur",
+      "Diğer işlemler",
+    ]) {
+      const control = screen.getByRole("button", { name });
+      expect(control.className).toContain("h-(--size-analytics-control-height)");
+    }
+    expect(screen.getByRole("button", { name: "Diğer işlemler" }).className).toContain(
+      "bg-surface",
+    );
+
+    // KPI card: 20px semibold value, 14px change, 13px bottom-left previous line.
+    const kpiLink = within(card).getByRole("link", { name: /^MÜŞTERİ ADAYLARI BU AY:/ });
+    expect(kpiLink.className).toContain("text-[length:var(--size-kpi-value-font)]");
+    expect(kpiLink.className).toContain("font-semibold");
+    const relativeLink = within(card)
+      .getByText(/^Geçen Ay İlgili:/)
+      .closest("a, span[role=img]");
+    expect(relativeLink?.className).toContain("text-[length:var(--size-kpi-relative-font)]");
+
+    // Target meter: thick light-grey track, orange reached arc when below target, dark needle, ends and remaining.
+    const meter = screen.getByRole("region", { name: "MÜŞTERİ ADAYI OLUŞTURMA HEDEFİ - BU YIL" });
+    const track = meter.querySelector('[data-meter-part="track"]');
+    expect(track?.getAttribute("stroke")).toBe("var(--color-target-meter-track)");
+    expect(track?.getAttribute("stroke-width")).toBe("34");
+    const reached = meter.querySelector('[data-meter-part="reached"]');
+    expect(reached?.getAttribute("stroke")).toBe("var(--color-target-meter-below)");
+    expect(meter.querySelector('[data-meter-part="needle"]')?.getAttribute("fill")).toBe(
+      "var(--color-target-meter-needle)",
+    );
+    expect(within(meter).getByText("0")).toBeTruthy();
+    expect(within(meter).getByText("Hedef: 1.000")).toBeTruthy();
+    expect(within(meter).getByText(/^Kalan : /)).toBeTruthy();
+
+    // Target bar: 60px light-green bar, dark target line with Hedef beside it, right square legend.
+    const barCard = screen.getByRole("region", { name: "GELİR HEDEFİ - BU YIL" });
+    const barEl = within(barCard).getByRole("link", { name: /^GELİR HEDEFİ - BU YIL:/ });
+    expect(barEl.className).toContain("h-(--size-target-bar-height)");
+    expect(barEl.style.backgroundColor).toBe("var(--color-target-bar-fill)");
+    expect(barCard.querySelector("[data-target-line]")).toBeTruthy();
+    expect(within(barCard).getByText(/^Hedef: /)).toBeTruthy();
+    const swatch = barCard.querySelector("[data-legend-swatch]");
+    expect(swatch?.className).not.toContain("rounded-full");
+    expect(swatch?.parentElement?.className).toContain("justify-end");
 
     const heading = within(card).getByRole("heading", { level: 2 });
     expect(heading.className).toContain("text-[length:var(--size-card-title-font)]");

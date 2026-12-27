@@ -65,24 +65,32 @@ export function ManageHeader({
 export function CategorySelect({
   value,
   onChange,
+  className = "",
 }: {
   value: Category;
   onChange(category: Category): void;
+  className?: string;
 }) {
   const t = useUiTranslations();
   return (
-    <select
-      className={controlClass}
-      aria-label={t("dashboards.category")}
-      value={value}
-      onChange={(event) => onChange(event.target.value as Category)}
-    >
-      {CATEGORIES.map((name) => (
-        <option key={name} value={name}>
-          {t(`dashboards.categories.${name}`)}
-        </option>
-      ))}
-    </select>
+    <span className={`relative inline-flex items-center ${className}`}>
+      <select
+        className="crm-field-focus h-(--size-analytics-control-height) w-full appearance-none rounded-(--radius-analytics-control) border border-control-border bg-surface pl-2.5 pr-6 text-sm text-text outline-none"
+        aria-label={t("dashboards.category")}
+        value={value}
+        onChange={(event) => onChange(event.target.value as Category)}
+      >
+        {CATEGORIES.map((name) => (
+          <option key={name} value={name}>
+            {t(`dashboards.categories.${name}`)}
+          </option>
+        ))}
+      </select>
+      <Icons.recordFormCaret
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2 h-(--size-form-caret-height) w-(--size-form-caret-width) text-(--color-form-caret)"
+      />
+    </span>
   );
 }
 
