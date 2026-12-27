@@ -94,7 +94,7 @@ export function moduleSetup(module: string, permissions: ClientPermissions | nul
 
 /** Shows with the pointer or the keyboard on its row, and while its menu is open. */
 const quiet =
-  "size-6 shrink-0 text-rail-text opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100";
+  "size-6 shrink-0 text-rail-text opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100";
 
 export function ModuleSetupMenu({
   orgSlug,
@@ -117,7 +117,7 @@ export function ModuleSetupMenu({
         variant="railIcon"
         size="compact"
         aria-label={t("teamModules.menu.module", { name })}
-        className={quiet}
+        className={`${quiet} group-hover/module-row:opacity-100 group-focus-within/module-row:opacity-100`}
       >
         <Icons.ellipsis className="size-4" aria-hidden />
       </Button>

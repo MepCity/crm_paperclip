@@ -4,6 +4,7 @@ import { isAppError } from "@crm/core/errors";
 import { STICKY_NOTE_LIMITS } from "@crm/core/sticky-notes/model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePanelOpening } from "@/components/shell/panel-opening";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -31,6 +32,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   const state = useStickyNotes(orgSlug);
   const { notes, change } = state;
   const [open, setOpen] = useState(false);
+  const panelOpening = usePanelOpening();
   const [room, setRoom] = useState<Room | null>(null);
   const [focus, setFocus] = useState<{ id: string; count: number } | null>(null);
   const [asked, setAsked] = useState<ShownNote | null>(null);
@@ -63,6 +65,7 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
     [],
   );
   const reveal = () => {
+    panelOpening();
     setOpen(true);
     setEntered((count) => count + 1);
     void state.refresh();

@@ -21,6 +21,7 @@ import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider
 import { useModuleScreens } from "@/lib/made-modules-context";
 import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 import { formatModuleSearchSecondaryLine } from "@/modules/global-search-format";
+import { usePanelOpening } from "./panel-opening";
 import {
   readSearchHistory,
   rememberSearchRecord,
@@ -50,6 +51,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
   const modulePlural = (apiName: string, fallback?: string) =>
     adapter.getModulePlural(apiName, fallback);
   const router = useRouter();
+  const panelOpening = usePanelOpening();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [module, setModule] = useState<string | null>(null);
@@ -81,6 +83,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
     <DialogTrigger
       isOpen={open}
       onOpenChange={(next) => {
+        if (next) panelOpening();
         if (next) {
           setQuery("");
           setDebounced("");
@@ -95,14 +98,14 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
         size="compact"
         aria-label={t("shell.searchRecords")}
         data-shortcut="search"
-        className="h-(--size-topbar-control-pitch) w-(--size-topbar-control-pitch) justify-center! gap-2 bg-primary/10! px-0! sm:w-56 sm:justify-start! sm:px-3!"
+        className="shell-search-focus border border-transparent data-hovered:border-control-border aria-expanded:border-primary aria-expanded:ring-2 aria-expanded:ring-focus-ring h-(--size-topbar-control-pitch) w-(--size-topbar-control-pitch) justify-center! gap-2 bg-primary/10! px-0! sm:w-56 sm:justify-start! sm:px-3!"
       >
         <Icons.filterSearch className="size-(--size-topbar-icon)" aria-hidden />
         <span className="hidden sm:inline">{t("shell.searchRecords")}</span>
       </Button>
       <SearchLayer>
         <div className="p-2">
-          <div className="flex items-center rounded-md border border-control-border focus-within:border-primary focus-within:ring-2 focus-within:ring-focus-ring">
+          <div className="shell-search-focus flex items-center rounded-md border border-control-border focus-within:border-primary focus-within:ring-2 focus-within:ring-focus-ring">
             <ModuleChooser value={module} onChange={setModule} />
             <div className="min-w-0 flex-1 p-2">
               <TextField

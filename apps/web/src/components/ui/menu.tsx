@@ -263,6 +263,7 @@ export function Menu<T extends object>({
   header,
   shouldCloseOnInteractOutside,
   widthPx,
+  popoverClassName,
   tall,
   anchor,
   ...props
@@ -273,6 +274,7 @@ export function Menu<T extends object>({
   tall?: boolean;
   /** Measured outer width in px; overrides the named `width` (Activities Actions menu). */
   widthPx?: number;
+  popoverClassName?: string;
   width?: "create" | "actions" | "settings" | "columnOptions";
   appearance?: "default" | "measured" | "record";
   placement?: ComponentProps<typeof Popover>["placement"];
@@ -294,11 +296,12 @@ export function Menu<T extends object>({
               : appearance === "measured"
                 ? "w-(--size-menu-width)"
                 : "w-48";
+  const popoverClass = menuPopoverClass(widthClass, appearance, tall);
   return (
     <Popover
       placement={placement ?? "bottom end"}
       offset={appearance === "record" ? 0 : undefined}
-      className={menuPopoverClass(widthClass, appearance, tall)}
+      className={popoverClassName ? `${popoverClass} ${popoverClassName}` : popoverClass}
       {...(widthPx ? { style: { width: widthPx } } : {})}
       {...(anchor
         ? {

@@ -15,6 +15,7 @@ import { isShutModule, moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleTabPath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { appNav, type CreateRecordEntry, createRecordsNav, workspaceAt } from "./nav";
+import { renderShellPanel, usePanelOpening, usePanelReturnFocus } from "./panel-opening";
 import "@/components/parts.css";
 
 /** Interim: case-insensitive substring on the label. No search term was observed in the reference. */
@@ -64,7 +65,9 @@ export function CreateRecordsMenu({
       ...entry,
       label: label(entry.id, entry.label),
     }));
+  const panelOpening = usePanelOpening();
   const [open, setOpen] = useState(false);
+  const trigger = usePanelReturnFocus(open);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLDivElement | null>(null);
   const isAllowed = useCanCreateModules();
@@ -103,11 +106,15 @@ export function CreateRecordsMenu({
       isOpen={open}
       onOpenChange={(next) => {
         // Reopening starts from the unfiltered list, like a freshly opened menu.
-        if (next) setQuery("");
+        if (next) {
+          panelOpening();
+          setQuery("");
+        }
         setOpen(next);
       }}
     >
       <Button
+        ref={trigger}
         variant="icon"
         size="compact"
         aria-label={t("shell.createRecords")}
@@ -117,6 +124,7 @@ export function CreateRecordsMenu({
         <Icons.plus className="size-(--size-topbar-icon)" aria-hidden />
       </Button>
       <Popover
+        render={renderShellPanel}
         title={t("shell.createRecords")}
         placement="bottom end"
         offset={0}

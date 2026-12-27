@@ -10,6 +10,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
@@ -71,7 +72,7 @@ function NavigationLink({
   );
   if (!link.module || link.feature) return row;
   return (
-    <div className="group relative">
+    <div className="group/module-row relative">
       {row}
       <span className="absolute inset-y-0 right-1 flex items-center">
         <ModuleSetupMenu orgSlug={orgSlug} module={link.module} name={name} />
@@ -136,9 +137,9 @@ function SearchedBlocks({
         )}
         {found.map((block) =>
           block.kind === "folder" ? (
-            <div key={block.id} className="group relative">
+            <div key={block.id} className="shell-rail-folder relative">
               {space && (
-                <span className="absolute top-1 right-8 z-10">
+                <span className="shell-rail-folder-action absolute top-1 right-7 z-10">
                   <TeamspaceMenuButton
                     orgSlug={orgSlug}
                     space={space}
@@ -193,7 +194,7 @@ function SearchedBlocks({
 
 /** A row of the folded menu: its icon over its name. */
 const foldedClass = (active: boolean) =>
-  `flex h-14! w-full shrink-0 flex-col! items-center! justify-center! gap-1! rounded-none! px-1! text-xs! ${active ? "bg-rail-item-active" : ""}`;
+  `flex h-14! w-full shrink-0 flex-col! items-center! justify-center! gap-1! rounded-none! px-1! text-(length:--size-rail-folded-label)! ${active ? "bg-rail-item-active" : ""}`;
 
 function FoldedLink({
   link,
@@ -206,16 +207,20 @@ function FoldedLink({
 }) {
   const label = useShellLabel();
   const active = isNavLinkActive(link, orgSlug, pathname);
+  const name = label(link.id, link.label);
   return (
-    <Link
-      href={link.href(orgSlug)}
-      variant="rail"
-      aria-current={active ? "page" : undefined}
-      className={foldedClass(active)}
-    >
-      <link.icon aria-hidden className={navLinkIconClassName(link, { nested: false, active })} />
-      <span className="max-w-full truncate">{label(link.id, link.label)}</span>
-    </Link>
+    <TooltipTrigger>
+      <Link
+        href={link.href(orgSlug)}
+        variant="rail"
+        aria-current={active ? "page" : undefined}
+        className={foldedClass(active)}
+      >
+        <link.icon aria-hidden className={navLinkIconClassName(link, { nested: false, active })} />
+        <span className="max-w-full truncate">{name}</span>
+      </Link>
+      <Tooltip placement="right">{name}</Tooltip>
+    </TooltipTrigger>
   );
 }
 
@@ -239,15 +244,18 @@ function FoldedSection({
       isOpen={openedAt === pathname}
       onOpenChange={(open) => setOpenedAt(open ? pathname : null)}
     >
-      <Button variant="rail" className={foldedClass(isActive)}>
-        <TeamspaceIcon icon={icon} name={name} />
-        <span className="max-w-full truncate">{name}</span>
-      </Button>
+      <TooltipTrigger>
+        <Button variant="rail" className={foldedClass(isActive)}>
+          <TeamspaceIcon icon={icon} name={name} />
+          <span className="max-w-full truncate">{name}</span>
+        </Button>
+        <Tooltip placement="right">{name}</Tooltip>
+      </TooltipTrigger>
       <Popover
         title={name}
         hideTitle
         placement="right bottom"
-        className="border-rail-border! bg-rail-surface!"
+        className="shell-folded-popover border-rail-border! bg-rail-surface!"
         contentClassName="flex max-h-[80dvh] w-(--size-rail-width) flex-col p-0!"
       >
         {children}
@@ -285,7 +293,7 @@ export function Navigation({
     return (
       <nav
         aria-label={t("shell.navigation")}
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-2"
+        className="flex w-16 min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-2"
       >
         {topLinks.map((link) => (
           <FoldedLink key={link.id} link={link} orgSlug={orgSlug} pathname={pathname} />

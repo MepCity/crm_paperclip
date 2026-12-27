@@ -20,6 +20,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { installAppAction, listInstalledApps, removeAppAction } from "./app-actions";
 import type { Workspace } from "./nav";
+import { usePanelOpening } from "./panel-opening";
 
 const LOOKS: Readonly<Record<Workspace | "voc" | "projects", { icon: Icon; color: string }>> = {
   crm: { icon: Icons.building, color: "bg-primary text-primary-text" },
@@ -64,6 +65,7 @@ export function AppMenu({
 }) {
   const t = useUiTranslations();
   const router = useRouter();
+  const panelOpening = usePanelOpening();
   const [installing, setInstalling] = useState<MenuAppId | null>(null);
   const [managing, setManaging] = useState(false);
   const name = (app: Workspace) =>
@@ -76,7 +78,7 @@ export function AppMenu({
   );
   return (
     <>
-      <MenuTrigger>
+      <MenuTrigger onOpenChange={(open) => open && panelOpening()}>
         <Button
           variant="rail"
           size="selector"
@@ -94,6 +96,7 @@ export function AppMenu({
         </Button>
         <Menu
           appearance="measured"
+          popoverClassName="shell-app-menu"
           tall
           placement="bottom start"
           aria-label={t("shell.apps")}

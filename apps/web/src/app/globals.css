@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./shell-tokens.css";
 @import "./themes.css";
 
 /* Only the namespaces Tailwind generates utilities from are mapped here. The --size-*
@@ -152,23 +153,56 @@ body {
 
 /* Pages answer with their final HTTP status, so they have no streamed loading screen. A slow
    client navigation shows this bar instead; the delay keeps quick ones quiet. */
-body:has([data-link-pending])::before {
+body:has([data-link-pending])::before,
+body:has([data-link-pending])::after {
   content: "";
   position: fixed;
-  inset: 0 0 auto 0;
+  inset: 0 auto auto 0;
   z-index: 60;
-  height: 2px;
+  height: var(--size-shell-progress-height);
+  pointer-events: none;
+}
+
+body:has([data-link-pending])::before {
+  width: 100%;
   background: var(--color-primary);
-  transform-origin: left;
-  animation: link-pending 4s 200ms ease-out both;
+  animation: link-pending-track var(--duration-shell-progress) var(--delay-shell-progress) forwards;
+  opacity: 0;
+}
+
+body:has([data-link-pending])::after {
+  width: var(--size-shell-progress-segment);
+  background: var(--color-shell-progress-segment);
+  animation: link-pending var(--duration-shell-progress) var(--delay-shell-progress) ease-in-out
+    infinite both;
+}
+
+@keyframes link-pending-track {
+  from,
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes link-pending {
-  from {
-    transform: scaleX(0);
+  0% {
+    opacity: 0;
+    transform: translateX(0);
   }
-  to {
-    transform: scaleX(0.9);
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(100vw - 100%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has([data-link-pending])::after {
+    animation: none;
+    opacity: 0;
   }
 }
 

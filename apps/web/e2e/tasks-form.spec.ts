@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { TASKS_FORM_INFORMATION_COLUMNS } from "../src/modules/tasks/tasks-form-rules";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath, moduleRecordEditPath } from "./support/crm-paths";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -59,6 +60,7 @@ test("Task Information is one column in the spec order with the create defaults"
   page,
 }) => {
   await openCreate(page);
+  await resizeNavigationRailToMaximum(page);
   await expectActivityLayout(page);
   await expect(page.getByRole("button", { name: "Client Script" })).toHaveCount(0);
   await expect(page.getByText("Create Form Views :")).toHaveCount(0);
@@ -288,6 +290,7 @@ test("Task Subject suggestions and Due Date calendar supplement editable text", 
   page,
 }) => {
   await openCreate(page);
+  await resizeNavigationRailToMaximum(page);
   const subject = page.getByRole("combobox", { name: "Subject", exact: true });
   await subject.click();
   await expect(page.getByRole("option")).toHaveText([

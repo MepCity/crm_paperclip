@@ -1,6 +1,8 @@
 import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
+import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { render } from "@/test/render";
 import { AppShell } from "./app-shell";
@@ -31,6 +33,9 @@ beforeEach(() => {
 afterEach(() => {
   page.path = "/crm/acme";
   cleanup();
+  resetPreferenceStoreForTests();
+  localStorage.clear();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -186,4 +191,60 @@ test("calendar page keeps the product logo on top of the narrow left menu", () =
   expect(rail.className).toContain("w-20");
   const logo = within(rail).getByRole("link", { name: "Arslanlı CRM" });
   expect(logo.getAttribute("href")).toBe("/crm/acme");
+});
+
+test("keyboard resizing clamps the rail and restores its width for the same user", async () => {
+  const keyboard = userEvent.setup();
+  const first = mount();
+  const handle = screen.getByRole("separator", { name: "Resize navigation menu" });
+  handle.focus();
+  await keyboard.keyboard("{ArrowLeft}");
+  expect(handle.getAttribute("aria-valuenow")).toBe("302");
+  await keyboard.keyboard("{ArrowRight>25/}");
+  expect(handle.getAttribute("aria-valuenow")).toBe("320");
+  await keyboard.keyboard("{ArrowLeft}");
+  expect(handle.getAttribute("aria-valuenow")).toBe("319");
+  first.unmount();
+  resetPreferenceStoreForTests();
+  mount();
+  expect(
+    screen.getByRole("separator", { name: "Resize navigation menu" }).getAttribute("aria-valuenow"),
+  ).toBe("319");
+  expect(
+    screen.getByRole("complementary").style.getPropertyValue("--shell-rail-current-width"),
+  ).toBe("319px");
+});
+
+test("opening another shell panel closes due reminders", async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (String(url).includes("kind=activity_reminder")) {
+      return Response.json({
+        items: [
+          {
+            id: "reminder",
+            createdAt: "2026-12-25T08:00:00.000Z",
+            subject: { title: "Follow up on offer", recordModule: "Tasks" },
+          },
+        ],
+      });
+    }
+    if (String(url).endsWith("/recent_items")) return Response.json({ data: [] });
+    return new Response(null, { status: 503 });
+  });
+  const keyboard = userEvent.setup();
+  mount();
+  await screen.findByRole("region", { name: "Reminders" });
+  await keyboard.click(screen.getByRole("button", { name: "Create Records" }));
+  await screen.findByRole("dialog", { name: "Create Records" });
+  await keyboard.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Reminders" })).toBeNull();
+  await keyboard.click(screen.getByRole("button", { name: "Activity Reminders" }));
+  await screen.findByRole("region", { name: "Reminders" });
+  await keyboard.click(screen.getByRole("button", { name: "Recent items" }));
+  await screen.findByRole("dialog", { name: "Recent items" });
+  await keyboard.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Reminders" })).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Activity Reminders" }).getAttribute("aria-expanded"),
+  ).toBe("false");
 });

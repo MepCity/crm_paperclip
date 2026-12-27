@@ -39,7 +39,7 @@ export function PreferenceProvider({ orgSlug, userId, known, children }: Prefere
   return known ? createElement(KnownPreferences.Provider, { value: known }, inner) : inner;
 }
 
-function buildStorageKey(scope: PreferenceScope | null, preferenceKey: string): string {
+export function buildStorageKey(scope: PreferenceScope | null, preferenceKey: string): string {
   if (!scope) {
     return `crm:pref:__memory__:${preferenceKey}`;
   }

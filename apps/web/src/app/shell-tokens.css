@@ -1,0 +1,32 @@
+:root {
+  --size-rail-width-max: 320px;
+  --size-rail-resize-hit: 8px;
+  --size-rail-folded-label: 10px;
+  --stroke-rail-icon: 1.75;
+  --size-utility-chat-cell: 95px;
+  --size-utility-tool-cell: 48px;
+  --size-utility-tool-icon: 18px;
+  --size-utility-label: 8px;
+  --size-utility-panel-height: 408px;
+  --size-reminders-width: 345px;
+  --size-reminders-header: 46px;
+  --size-recent-items-width: 300px;
+  --size-accessibility-panel-width: 400px;
+  --size-profile-panel-width: 401px;
+  --size-profile-close: 30px;
+  --size-shell-progress-height: 3px;
+  --size-shell-progress-segment: 25%;
+  --duration-rail-toggle: 0.2s;
+  --duration-rail-group: 0.2s;
+  --duration-shell-app-menu: 0.1s;
+  --duration-shell-control: 0.3s;
+  --duration-shell-create-enter: 0.4s;
+  --duration-shell-fade: 0.2s;
+  --duration-utility-slide: 0.3s;
+  --duration-recent-items-slide: 0.6s;
+  --duration-profile-slide: 0.5s;
+  --duration-profile-overlay: 0.15s;
+  --duration-shell-progress: 1.5s;
+  --delay-shell-progress: 0.2s;
+  --shadow-reminders: 0 1px 16px rgb(0 0 0 / 30%);
+}

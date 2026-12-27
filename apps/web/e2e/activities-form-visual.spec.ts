@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath, moduleRecordEditPath } from "./support/crm-paths";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -52,6 +53,7 @@ async function expectUnboxedRow(page: Page, field: string, rowX: number, rowWidt
 }
 
 async function expectTaskFormVisual(page: Page) {
+  await resizeNavigationRailToMaximum(page);
   await expectNoFormChrome(page);
   // Form column: x=332, width 548 (Task measured, requirement 2).
   await expectUnboxedRow(page, "Subject", 332, 548);
@@ -209,6 +211,7 @@ test("Activities lists and record detail do not render copied extra elements", a
 // Call form"): boxed fields, right-aligned labels, wide selects, 3 px vertical
 // required bar. Create is measured; Edit is assumed equal (open question).
 async function expectCallFormVisual(page: Page) {
+  await resizeNavigationRailToMaximum(page);
   await expectNoFormChrome(page);
 
   // 1. Section headings: Call Information ink x≈350.5, y≈155.5; Purpose Of Outgoing Call x≈351.

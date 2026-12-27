@@ -1,8 +1,10 @@
 import {
   Accessibility,
   Activity,
+  AlarmClock,
   AlertCircle,
   AlertTriangle,
+  ArrowDownLeft,
   BarChart3,
   Bell,
   BookOpen,
@@ -25,6 +27,7 @@ import {
   Contact,
   File,
   FileCheck,
+  Files,
   Flag,
   Folder,
   FolderKanban,
@@ -567,6 +570,9 @@ export const Icons = {
   stickyNote: thin(StickyNote),
   command: thin(SquareTerminal),
   target: thin(Target),
+  targetArrow: TargetArrow,
+  alarmClock: thin(AlarmClock),
+  files: thin(Files),
   circleUser: thin(CircleUserRound),
   wallet: thin(Wallet),
   ticket: thin(Ticket),
@@ -679,6 +685,14 @@ function ListGlyph({ children, ...props }: SVGProps<SVGSVGElement>) {
     >
       {children}
     </svg>
+  );
+}
+function TargetArrow(props: SVGProps<SVGSVGElement>) {
+  return (
+    <ListGlyph {...props}>
+      <Target x="0" y="5" width="19" height="19" strokeWidth="2.1" />
+      <ArrowDownLeft x="8" y="0" width="16" height="16" strokeWidth="2.5" />
+    </ListGlyph>
   );
 }
 /** Bars inside a rounded frame, for Reports. */

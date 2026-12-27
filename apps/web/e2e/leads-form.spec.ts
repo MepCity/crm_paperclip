@@ -6,6 +6,7 @@ import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath } from "./support/crm-paths";
 import { expectWithin1, textSolidInkBand } from "./support/geometry";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 import { expectType, tokenValue } from "./support/typography";
@@ -127,6 +128,7 @@ async function fillRequired(page: Page, suffix = "One") {
 
 async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screenshotPrefix: string) {
   await page.setViewportSize({ width: 1485, height: 812 });
+  await resizeNavigationRailToMaximum(page);
   const strip = page.locator("[data-record-form-strip]");
   const stripBox = await strip.boundingBox();
   if (!stripBox) throw new Error("Missing strip");
@@ -308,7 +310,7 @@ test("create and edit save with ADR write envelopes and changed fields only", as
   );
   const editStrip = await page.locator("[data-record-form-strip]").boundingBox();
   if (!editStrip) throw new Error("Missing edit strip");
-  expectWithin1(editStrip.x, 332);
+  expectWithin1(editStrip.x, 314);
   expectWithin1(editStrip.y, 50);
   expectWithin1(editStrip.height, 57);
   await page.getByRole("textbox", { name: "Company", exact: true }).fill("Updated Form Company");
@@ -653,6 +655,7 @@ test("Email Opt Out checkbox, form ink baselines and portrait ink match the meas
   page,
 }) => {
   await openCreate(page);
+  await resizeNavigationRailToMaximum(page);
   await page.evaluate(() => document.fonts.ready);
   const measured: Record<string, number> = {};
   const failures: string[] = [];

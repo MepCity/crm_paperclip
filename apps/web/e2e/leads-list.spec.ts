@@ -10,6 +10,7 @@ import {
   moduleTagsPath,
 } from "./support/crm-paths";
 import { untilSettled, untilTakenOver } from "./support/hydration";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { openHydratedList } from "./support/own-browser-navigation";
 import { isShellBackgroundRequest } from "./support/shell-requests";
@@ -1748,6 +1749,7 @@ test.describe("Leads list page", () => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await page.goto(`${moduleListDefaultPath(org.slug, LEADS_MODULE)}?per_page=10&page=1`);
+    await resizeNavigationRailToMaximum(page);
     await page.evaluate(() => {
       window.scrollTo(0, 0);
       document.querySelector("main")?.scrollTo(0, 0);
@@ -2094,6 +2096,7 @@ test.describe("Leads list page", () => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
+    await resizeNavigationRailToMaximum(page);
     const listPage = page.locator(".module-list-page");
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

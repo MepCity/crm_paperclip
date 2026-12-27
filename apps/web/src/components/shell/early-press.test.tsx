@@ -5,6 +5,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { EARLY_PRESS_SCRIPT } from "./early-press";
+import { RAIL_WIDTH_SCRIPT } from "./rail-width";
 
 let root: Root | undefined;
 beforeAll(() => {
@@ -158,4 +159,20 @@ it("keeps every box ticked and every value entered before the code came", async 
   expect(select.value).toBe("b");
   for (const box of screen.getAllByRole<HTMLInputElement>("checkbox"))
     expect(box.checked).toBe(true);
+});
+
+it("applies a saved rail width as the server's rail arrives", async () => {
+  const key = "crm:pref:team:viewer:shell.railWidth";
+  localStorage.setItem(key, "999");
+  try {
+    // biome-ignore lint/security/noGlobalEval: the script runs as the document would run it
+    globalThis.eval(RAIL_WIDTH_SCRIPT);
+    const rail = document.createElement("aside");
+    rail.dataset.railPreference = key;
+    document.body.append(rail);
+    await Promise.resolve();
+    expect(rail.style.getPropertyValue("--shell-rail-initial-width")).toBe("320px");
+  } finally {
+    localStorage.removeItem(key);
+  }
 });

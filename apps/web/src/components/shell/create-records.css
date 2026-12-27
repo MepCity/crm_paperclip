@@ -6,6 +6,11 @@ button.create-records-trigger {
   border: 1px solid var(--color-primary);
   background-color: var(--color-primary-subtle);
   color: var(--color-primary);
+  transition: background-color var(--duration-shell-control) ease;
+}
+
+button.create-records-trigger:is([data-hovered], [aria-expanded="true"]) {
+  background-color: var(--color-shell-create-active);
 }
 
 /* The panel top sits at the top bar's lower edge. React Aria's own trigger offset is set to 0,
