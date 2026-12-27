@@ -5,7 +5,7 @@ import { Icons } from "@/components/ui/icon";
 import { useLaterModuleReason } from "@/components/ui/later-module";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { CanvasListMenu } from "@/modules/canvas/list/canvas-list-menu";
+import { CANVAS_LIST_ICONS, CanvasListMenu } from "@/modules/canvas/list/canvas-list-menu";
 import { ListCanvasContext } from "@/modules/canvas/list/use-list-canvas";
 import { LIST_PRESENTATIONS, type ListPresentation } from "../presentations/presentation";
 
@@ -80,6 +80,9 @@ export function ViewTypeSwitcher({
 } = {}) {
   const t = useUiTranslations();
   const canvas = useContext(ListCanvasContext);
+  const style = canvas?.active?.listStyle;
+  const ActiveIcon = style ? CANVAS_LIST_ICONS[style] : null;
+  const moveSplit = ActiveIcon !== null && offered.includes("split");
   const laterReason = useLaterModuleReason();
   const unavailable = { title: laterReason, "aria-description": laterReason };
   return (
@@ -89,6 +92,7 @@ export function ViewTypeSwitcher({
       data-part="view-type-switcher"
     >
       {TILES.filter((tile) => offered.includes(tile.id)).map((tile) => {
+        if (tile.id === "split" && moveSplit) return null;
         const active = tile.id === presentation && !canvas?.active;
         const label = t(tile.labelKey);
         const Icon = tile.icon;
@@ -109,8 +113,23 @@ export function ViewTypeSwitcher({
           </button>
         );
       })}
+      {ActiveIcon && style ? (
+        <button
+          type="button"
+          aria-label={t(`canvas.styles.${style}`)}
+          title={t(`canvas.styles.${style}`)}
+          aria-pressed
+          data-active="true"
+          className={TILE_BASE}
+        >
+          <ActiveIcon aria-hidden="true" className="size-4 shrink-0" />
+        </button>
+      ) : null}
       {canvas ? (
-        <CanvasListMenu className={TILE_BASE} />
+        <CanvasListMenu
+          className={TILE_BASE}
+          onSplit={moveSplit ? () => onPresentationChange?.("split") : undefined}
+        />
       ) : (
         <button
           type="button"

@@ -1114,6 +1114,9 @@
     "chooseProduct": "Choose a product first."
   },
   "sheet": {
+    "systemField": "You cannot edit a system-defined field",
+    "companyField": "You cannot edit a company-defined field",
+    "noEdit": "You cannot edit this field",
     "editHint": "Double-click or press Enter to edit",
     "saveFailed": "{field} could not be saved"
   },
@@ -1123,6 +1126,7 @@
     "addGroup": "Add a grouping",
     "measure": "Measure",
     "addMeasure": "Add a measure",
+    "actions": "Chart actions",
     "type": "Chart type",
     "anyTime": "Any Time",
     "noFields": "This module has no field to group a chart by."
@@ -1163,6 +1167,7 @@
     "basisField": "Picklist/User",
     "basisCriteria": "Criteria",
     "field": "Split By",
+    "fieldHelp": "Choose how records are divided into groups.",
     "chooseField": "Select Field",
     "values": "Splits",
     "chooseValues": "Choose values",

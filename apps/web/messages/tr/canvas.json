@@ -40,11 +40,6 @@
     "tile": "Kutucuk Görünümü",
     "table": "Tablo Görünümü"
   },
-  "readyNames": {
-    "custom": "Özel liste (hazır)",
-    "tile": "Kutucuk Görünümü (hazır)",
-    "table": "Tablo Görünümü (hazır)"
-  },
   "list": {
     "name": "Canvas Adı",
     "module": "Modül Adı",
@@ -520,6 +515,11 @@
     "designed": "Tasarlanmış sayfa"
   },
   "menu": {
+    "split": "Bölünmüş Görünüm",
+    "selectAll": "Hepsini Seç",
+    "editDesign": "Tasarımı Düzenle",
+    "filterCriteria": "Filtre Ölçütü",
+    "allCriteria": "Tüm",
     "title": "Tasarlanmış listeler",
     "gone": "Bu liste tasarımı artık kullanılamıyor."
   },

@@ -1,0 +1,100 @@
+.sheet-grid {
+  --sheet-badge-width: calc(var(--size-list-activity-ribbon-width) + var(--space-2) + 2px);
+}
+
+.sheet-grid :is(th, td) {
+  box-sizing: border-box;
+  height: var(--size-sheet-row);
+  border-inline-end: 1px solid var(--color-panel-border);
+  border-block-end: 1px solid var(--color-panel-border);
+  background: var(--color-surface);
+  vertical-align: middle;
+}
+
+.sheet-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-block-start: 1px solid var(--color-panel-border);
+}
+
+.sheet-grid .sheet-badge {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: var(--sheet-badge-width);
+  min-width: var(--sheet-badge-width);
+  border-inline-start: 1px solid var(--color-panel-border);
+}
+
+.sheet-grid .sheet-selection {
+  position: sticky;
+  inset-inline-start: var(--sheet-badge-width);
+  z-index: 1;
+  width: var(--size-sheet-selection);
+  min-width: var(--size-sheet-selection);
+  padding-inline: var(--space-1);
+  text-align: end;
+}
+
+.sheet-grid .sheet-field {
+  width: var(--size-sheet-column);
+  min-width: var(--size-sheet-column);
+  max-width: var(--size-sheet-column-max);
+  padding-inline: var(--space-2);
+}
+
+.sheet-grid .sheet-badge > div {
+  min-height: calc(var(--size-sheet-row) - 1px);
+  align-items: center;
+}
+
+.sheet-grid [data-part="activity-flag"] {
+  padding-block: 0;
+}
+
+.sheet-grid [data-part="activity-quick-action"] {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0;
+  margin-block-start: 0;
+  translate: 0 -50%;
+}
+
+.sheet-grid thead :is(.sheet-badge, .sheet-selection) {
+  z-index: 20;
+}
+
+.sheet-grid tbody tr:hover > * {
+  background: var(--color-surface-selected);
+}
+
+.sheet-grid [data-sheet-cell]:hover {
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+.sheet-grid [data-sheet-cell]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+}
+
+.sheet-grid .activity-ribbon {
+  transition: none;
+}
+
+@media (max-width: 40rem) {
+  .sheet-grid {
+    --sheet-badge-width: var(--size-sheet-badge-compact);
+  }
+
+  .sheet-grid [data-part="activity-flag"] {
+    padding-inline-end: 0;
+  }
+
+  .sheet-grid .activity-ribbon {
+    width: calc(var(--size-sheet-badge-compact) - 2px);
+  }
+
+  .sheet-grid .activity-ribbon-date {
+    display: none;
+  }
+}

@@ -8,7 +8,7 @@ export const designName = (
   t: Translate,
   design: { name: string; readyKey: string | null; listStyle: ListStyle | null },
 ): string =>
-  design.readyKey && design.listStyle ? t(`canvas.readyNames.${design.listStyle}`) : design.name;
+  design.readyKey && design.listStyle ? t(`canvas.styles.${design.listStyle}`) : design.name;
 
 /** Address of the editor for a new design. */
 export function newDesignPath(orgSlug: string, place: CanvasPlace): string {

@@ -1,7 +1,7 @@
 "use client";
 
 import { fieldsOf } from "@crm/core/canvas/access";
-import type { CanvasView } from "@crm/core/canvas/model";
+import type { CanvasView, ListStyle } from "@crm/core/canvas/model";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useMemo } from "react";
 import { apiFetch } from "@/lib/api/client/fetch";
@@ -25,7 +25,7 @@ export interface ListCanvas {
   fields: readonly string[];
   choose: (id: string | null) => void;
   save: (id: string) => void;
-  settingsHref: string;
+  designFor: (style: ListStyle) => CanvasView | undefined;
 }
 /** The presentation menu of the list reads this. */
 export const ListCanvasContext = createContext<ListCanvas | null>(null);
@@ -39,6 +39,11 @@ export function useListCanvas(
   shown: boolean,
 ): Omit<ListCanvas, "choose"> {
   const [chosen, save] = usePreference(listCanvasPreference(module), "");
+  const [custom, saveCustom] = usePreference(`${listCanvasPreference(module)}.custom`, "");
+  const [tile, saveTile] = usePreference(`${listCanvasPreference(module)}.tile`, "");
+  const [table, saveTable] = usePreference(`${listCanvasPreference(module)}.table`, "");
+  const last = { custom, tile, table };
+  const saveLast = { custom: saveCustom, tile: saveTile, table: saveTable };
   const remember = useRememberCanvasChoice(orgSlug);
   const query = useQuery({
     queryKey: ["canvas", orgSlug, "lists", module],
@@ -60,10 +65,22 @@ export function useListCanvas(
     pending: shown && chosen !== "" && query.isLoading,
     gone: shown && chosen !== "" && query.isSuccess && !active,
     fields,
+    designFor(style) {
+      return (
+        designs.find(
+          (design) => design.listStyle === style && design.id === (last[style] || chosen),
+        ) ??
+        designs.find((design) => design.listStyle === style && design.readyKey) ??
+        designs.find((design) => design.listStyle === style)
+      );
+    },
     save(design) {
+      const previousStyle = designs.find((item) => item.id === chosen)?.listStyle;
+      if (previousStyle && !last[previousStyle]) saveLast[previousStyle](chosen);
+      const style = designs.find((item) => item.id === design)?.listStyle;
+      if (style) saveLast[style](design);
       save(design);
       remember({ module, design });
     },
-    settingsHref: `/crm/${orgSlug}/settings/canvas?tab=list`,
   };
 }

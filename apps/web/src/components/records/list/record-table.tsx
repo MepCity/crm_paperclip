@@ -25,21 +25,17 @@ import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type RecordAccess, recordAllows, useModulePermission } from "@/lib/access";
-import { usePageRenderTime } from "@/lib/api/client/page-hydration";
 import { recordFormat } from "@/lib/records/record-format";
 import { usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { useLiftedMasks } from "../masked-values";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
-import { activityDue, formatActivityRibbonDate } from "./activity-due";
-import { ActivityRibbon } from "./activity-ribbon";
+import { ListActivityBadge, type ListActivitySummary } from "./activity-ribbon";
 import { CellValue } from "./cell-value";
 import { ColumnResizeHandle } from "./column-resize-handle";
 import type { ColumnWidths } from "./column-widths";
 import { listPersonName } from "./person-name";
 import { RecordTableFooter, type RecordTableFooterProps } from "./record-table-footer";
-
-type ActivitySummary = NonNullable<ListResult["activitySummaries"]>[string];
 
 export interface RecordTableProps {
   laterInventory?: boolean;
@@ -48,7 +44,7 @@ export interface RecordTableProps {
   /** Which of the records are shared one by one, and how. */
   shared?: ListResult["shared"];
   /** Page of the activity a row's flag stands for. */
-  activityHref?: (activity: ActivitySummary) => string;
+  activityHref?: (activity: ListActivitySummary) => string;
   /** Columns that stay in sight while the others scroll, drawn first. */
   pinnedColumns?: readonly string[];
   onPinColumn?: (field: string) => void;
@@ -471,28 +467,12 @@ export function RecordTable({
                       data-part="badge"
                       className={`${badgeColumnClass} ${bodyBox} sticky left-(--size-list-leading-pair-width) z-10 group-hover/row:bg-surface-selected`}
                     >
-                      <div className="relative flex items-start">
-                        <SummaryRibbon
-                          summary={activitySummaries?.[record.id]}
-                          format={format}
-                          href={activityHref}
-                        />
-                        {laterInventory ? (
-                          <Button
-                            variant="ghost"
-                            size="compact"
-                            aria-label={t("recordUi.list.recordActivity")}
-                            laterModule="P3"
-                            className={
-                              activitySummaries?.[record.id]
-                                ? "absolute top-(--size-list-checkbox-offset) right-0 opacity-0 transition-none group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-                                : "mt-(--size-list-checkbox-offset) opacity-0 transition-none group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-                            }
-                          >
-                            <Icons.activity aria-hidden className="h-4 w-4" />
-                          </Button>
-                        ) : null}
-                      </div>
+                      <ListActivityBadge
+                        summary={activitySummaries?.[record.id]}
+                        format={format}
+                        href={activityHref}
+                        quickAction={laterInventory}
+                      />
                     </td>
                   ) : null}
                   {columns.map((field) => (
@@ -769,29 +749,6 @@ function SelectionBox({
         isSelected={isSelected}
         isIndeterminate={isIndeterminate}
         onChange={onChange}
-      />
-    </div>
-  );
-}
-
-function SummaryRibbon({
-  summary,
-  format,
-  href,
-}: {
-  summary: ActivitySummary | undefined;
-  format: FormatOptions;
-  href: RecordTableProps["activityHref"];
-}) {
-  const renderedAt = usePageRenderTime();
-  if (!summary) return null;
-  return (
-    <div className="py-(--size-list-row-pad) pe-2">
-      <ActivityRibbon
-        kind={summary.kind}
-        due={activityDue(summary, format, new Date(renderedAt ?? Date.now()))}
-        href={href?.(summary)}
-        dateText={formatActivityRibbonDate(summary.date, format)}
       />
     </div>
   );

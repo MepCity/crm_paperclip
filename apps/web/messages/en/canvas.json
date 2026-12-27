@@ -40,11 +40,6 @@
     "tile": "Tile View",
     "table": "Table View"
   },
-  "readyNames": {
-    "custom": "Custom list (ready-made)",
-    "tile": "Tiles (ready-made)",
-    "table": "Table (ready-made)"
-  },
   "list": {
     "name": "Canvas Name",
     "module": "Module Name",
@@ -520,6 +515,11 @@
     "designed": "Designed page"
   },
   "menu": {
+    "split": "Split View",
+    "selectAll": "Select All",
+    "editDesign": "Edit Design",
+    "filterCriteria": "Filter Criteria",
+    "allCriteria": "All",
     "title": "Designed lists",
     "gone": "This list design is no longer available."
   },

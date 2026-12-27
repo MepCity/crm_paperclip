@@ -206,9 +206,10 @@ function AxisChart({
                             width: `${70 / items.length}%`,
                             top: `${upper}%`,
                             height: `max(${lower - upper}%, 2px)`,
-                            backgroundColor: colorAt(
-                              type === "waterfall" ? ((item.amount ?? 0) < 0 ? 4 : 1) : index,
-                            ),
+                            backgroundColor:
+                              type === "column"
+                                ? `var(--summary-column-color, ${colorAt(index)})`
+                                : colorAt((item.amount ?? 0) < 0 ? 4 : 1),
                           }
                     }
                   >

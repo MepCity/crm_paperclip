@@ -237,6 +237,8 @@ function Drawn({ part, root, ruled }: { part: EditorPart; root: Root; ruled?: Ca
           className={named("canvas-leaf canvas-field")}
           data-label={part.label}
           data-align={align}
+          data-field={part.field}
+          data-field-icon={part.icon}
         >
           {parts.field(ruled ? withValueStyle(part, ruled) : part)}
         </div>
@@ -252,7 +254,7 @@ function Drawn({ part, root, ruled }: { part: EditorPart; root: Root; ruled?: Ca
     }
     case "image":
       return (
-        <div {...root} className={named("canvas-leaf canvas-picture")}>
+        <div {...root} className={named("canvas-leaf canvas-picture")} data-image={part.image}>
           {parts.image(part)}
         </div>
       );

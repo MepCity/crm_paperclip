@@ -83,6 +83,7 @@ import {
 } from "@/lib/records/list-page-query";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { CanvasListToolbar } from "@/modules/canvas/list/canvas-list-toolbar";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
 import { useListScripts } from "@/modules/client-code/use-view-scripts";
@@ -138,7 +139,7 @@ import { SelectionBar } from "./selection-bar";
 import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
 import "@/components/parts.css";
-import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
+import { configuresModule, type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import { moduleAllows } from "@/lib/access/module-allows";
 import {
   useChangeModuleViews,
@@ -1864,6 +1865,40 @@ function ModuleListScreenLoaded({
         />
         </ListCanvasContext.Provider>
       )}
+      {listCanvas.active ? (
+        <CanvasListToolbar
+          active={listCanvas.active}
+          designs={listCanvas.designs}
+          moduleLabel={pluralLabel}
+          onDesign={(id) => changePresentation("table", id)}
+          editHref={
+            permissions?.admin.moduleCustomization && configuresModule(permissions, config.module)
+              ? `/crm/${orgSlug}/settings/canvas/${listCanvas.active.id}`
+              : undefined
+          }
+          selection={{
+            ids: records.map(({ id }) => id),
+            selected: pageSelectedIds,
+            onChange: setSelectedIds,
+          }}
+          pagination={{ value: searchState.perPage, onChange: changePerPage }}
+          criteria={
+            savedFilters.length ? {
+              value: savedAsIs ? (activeSaved?.id ?? "") : "",
+              options: savedFilters,
+              onChange: (id) => {
+                const filter = savedFilters.find((item) => item.id === id);
+                if (filter) chooseSavedFilter(filter);
+                else {
+                  clearPanelFilters();
+                  setFilterSelection([]);
+                  setPanelSeed((seed) => seed + 1);
+                }
+              },
+            } : undefined
+          }
+        />
+      ) : null}
       {presentation === "board" ? (
         <div className="module-list-board-toolbar">{boardToolbar}</div>
       ) : null}
@@ -2159,35 +2194,41 @@ function ModuleListScreenLoaded({
               footer={footer}
             />
           ) : presentation === "sheet" ? (
-            <SheetView
-              // Another page, order or filter starts at its first cell.
-              key={searchParams.toString()}
-              module={config.module}
-              label={pluralLabel}
-              columns={columns}
-              records={records}
-              linkField={config.linkField}
-              linkFieldLabel={linkFieldLabel}
-              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
-              inlineEditable={config.inlineEditable ?? (() => false)}
-              users={ownerOptions}
-              ownerNames={ownerNames}
-              format={orgFormat}
-              emptyMessage={emptyMessage}
-              footer={footer}
-              selection={{ ids: pageSelectedIds, onChange: setSelectedIds }}
-              settings={viewSettings}
-              create={
-                allow.create
-                  ? {
-                      label: singularLabel,
-                      ...(config.quickCreate
-                        ? { onPress: () => setQuickCreateOpen(true) }
-                        : { href: config.paths.create(orgSlug, config.module) }),
-                    }
-                  : undefined
-              }
-            />
+            <PlacedButtonsProvider value={customButtons}>
+              <SheetView
+                // Another page, order or filter starts at its first cell.
+                key={searchParams.toString()}
+                module={config.module}
+                label={pluralLabel}
+                columns={columns}
+                records={records}
+                activitySummaries={listPage.activitySummaries}
+                activityHref={(activity) =>
+                  moduleRecordPath(orgSlug, activityModule(activity.kind), activity.activityId)
+                }
+                linkField={config.linkField}
+                linkFieldLabel={linkFieldLabel}
+                recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
+                inlineEditable={config.inlineEditable ?? (() => false)}
+                users={ownerOptions}
+                ownerNames={ownerNames}
+                format={orgFormat}
+                emptyMessage={emptyMessage}
+                footer={footer}
+                selection={{ ids: pageSelectedIds, onChange: setSelectedIds }}
+                settings={viewSettings}
+                create={
+                  allow.create
+                    ? {
+                        label: singularLabel,
+                        ...(config.quickCreate
+                          ? { onPress: () => setQuickCreateOpen(true) }
+                          : { href: config.paths.create(orgSlug, config.module) }),
+                      }
+                    : undefined
+                }
+              />
+            </PlacedButtonsProvider>
           ) : presentation === "split" && moduleQuery.data ? (
             <SplitView
               {...scopedProps}

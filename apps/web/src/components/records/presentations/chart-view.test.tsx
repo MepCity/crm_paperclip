@@ -58,6 +58,18 @@ test("groups, measures and date range ask the list's records for their numbers",
     }),
   );
 
+  const callsBeforeRefresh = summarize.mock.calls.length;
+  await user.click(screen.getByRole("button", { name: "Chart actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Refresh Custom View" }));
+  await waitFor(() => expect(summarize.mock.calls.length).toBeGreaterThan(callsBeforeRefresh));
+
+  const period = screen.getByRole<HTMLSelectElement>("combobox", { name: "Period" });
+  await user.selectOptions(period, "custom");
+  expect(screen.getByRole("dialog", { name: "Custom dates" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(period.value).toBe("this_year"));
+  expect(screen.queryByRole("dialog", { name: "Custom dates" })).toBeNull();
+
   // The choices are still there when the chart opens again.
   unmount();
   render(screenOf);

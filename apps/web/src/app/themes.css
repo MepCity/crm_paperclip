@@ -150,6 +150,9 @@ html[data-mode]
   --color-primary-divider: light-dark(#c3c8f4, #5a66b8);
   --color-primary-disabled: light-dark(#adb3ee, #5f6896);
   --color-popover-sort-border: light-dark(#ced0e1, #3a4356);
+  --color-canvas-table-header: light-dark(#edf3fd, #26334a);
+  --color-canvas-mail: light-dark(#00766e, #60d8c6);
+  --color-canvas-phone: light-dark(#9a4200, #ffac73);
   --color-surface-selected: light-dark(#f0f4fc, #272e40);
   --color-surface-active: light-dark(#edf0f9, #2a3142);
   --color-list-filter-toggle-icon: light-dark(#616e88, #a3adc2);

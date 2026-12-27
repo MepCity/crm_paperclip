@@ -1114,15 +1114,19 @@
     "chooseProduct": "Önce bir ürün seçin."
   },
   "sheet": {
+    "systemField": "Sistem tanımlı alanı düzenleyemezsiniz",
+    "companyField": "Şirket tanımlı alanı düzenleyemezsiniz",
+    "noEdit": "Bu alanı düzenleyemezsiniz",
     "editHint": "Düzenlemek için çift tıklayın veya Enter tuşuna basın",
     "saveFailed": "{field} kaydedilemedi"
   },
   "chart": {
     "label": "{module} grafiği",
-    "groupBy": "Gruplandırma Ölçütü",
+    "groupBy": "Gruplama Ölçütü",
     "addGroup": "Gruplandırma ekle",
-    "measure": "Ölçü",
+    "measure": "Ölçüm",
     "addMeasure": "Ölçü ekle",
+    "actions": "Grafik işlemleri",
     "type": "Grafik türü",
     "anyTime": "Herhangi Bir Zaman",
     "noFields": "Bu modülde grafiği gruplandıracak bir alan yok."
@@ -1163,6 +1167,7 @@
     "basisField": "Seçim Listesi/Kullanıcı",
     "basisCriteria": "Ölçütler",
     "field": "Bölme Ölçütü",
+    "fieldHelp": "Kayıtların gruplara nasıl bölüneceğini seçin.",
     "chooseField": "Alan Seç",
     "values": "Bölmeler",
     "chooseValues": "Değer seçin",

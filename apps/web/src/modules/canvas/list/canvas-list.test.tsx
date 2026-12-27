@@ -1,15 +1,33 @@
 import { build, field } from "@crm/core/canvas/build";
 import type { CanvasView } from "@crm/core/canvas/model";
 import type { FieldDefinition, RecordData } from "@crm/core/records";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ViewTypeSwitcher } from "@/components/records/list/view-type-switcher";
+import type { ListPresentation } from "@/components/records/presentations/presentation";
+import { LanguageProvider } from "@/i18n/client-provider";
+import {
+  PreferenceProvider,
+  readStoredPreference,
+  resetPreferenceStoreForTests,
+} from "@/lib/preferences";
 import { render } from "@/test/render";
+import { CanvasListToolbar } from "./canvas-list-toolbar";
 import { CanvasListView } from "./canvas-list-view";
-import { type ListCanvas, ListCanvasContext } from "./use-list-canvas";
+import { listCanvasPreference } from "./choice-cookie";
+import { ListCanvasContext, useListCanvas } from "./use-list-canvas";
 
-afterEach(cleanup);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  resetPreferenceStoreForTests();
+  localStorage.clear();
+});
 const fields = [
   { apiName: "Full_Name", label: "Lead Name", dataType: "text" },
   { apiName: "Email", label: "Email", dataType: "email" },
@@ -77,54 +95,138 @@ it.each(["custom", "tile", "table"] as const)(
   },
 );
 
-function switcher(over: Partial<ListCanvas>) {
-  const canvas: ListCanvas = {
-    designs: [design("tile")],
-    print: false,
-    loading: false,
-    active: null,
-    pending: false,
-    gone: false,
-    fields: [],
-    choose: vi.fn(),
-    save: vi.fn(),
-    settingsHref: "/settings",
-    ...over,
+const readyTile = { ...design("tile"), id: "ready-tile", readyKey: "Leads:tile" };
+const savedTile = { ...design("tile"), id: "saved-tile" };
+const readyTable = { ...design("table"), id: "ready-table", readyKey: "Leads:table" };
+const scope = { orgSlug: "list-views", userId: "reader" };
+
+function Switcher() {
+  const [presentation, setPresentation] = useState<ListPresentation>("table");
+  const canvas = useListCanvas(scope.orgSlug, "Leads", presentation === "table");
+  const choose = (id: string | null) => {
+    canvas.save(id ?? "");
+    setPresentation("table");
   };
-  const onChange = vi.fn();
-  render(
-    <ListCanvasContext value={canvas}>
-      <ViewTypeSwitcher onPresentationChange={onChange} />
-    </ListCanvasContext>,
+  return (
+    <ListCanvasContext value={{ ...canvas, choose }}>
+      <ViewTypeSwitcher
+        presentation={presentation}
+        onPresentationChange={(next) => {
+          canvas.save("");
+          setPresentation(next);
+        }}
+      />
+      {canvas.active ? (
+        <CanvasListToolbar
+          active={canvas.active}
+          designs={canvas.designs}
+          moduleLabel="Test Module"
+          selection={{ ids: [], selected: [], onChange: () => {} }}
+          pagination={{ value: 30, onChange: () => {} }}
+          onDesign={choose}
+        />
+      ) : null}
+    </ListCanvasContext>
   );
-  return { canvas, onChange, arrow: within(document.body).getByRole("button", { name: /more/i }) };
 }
 
-it("offers the designs behind the arrow", async () => {
+async function switcher(designs: readonly CanvasView[], userId = scope.userId) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ designs })),
+  );
+  const client = new QueryClient();
+  const rendered = render(
+    <QueryClientProvider client={client}>
+      <PreferenceProvider orgSlug={scope.orgSlug} userId={userId}>
+        <LanguageProvider language="tr">
+          <Switcher />
+        </LanguageProvider>
+      </PreferenceProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(client.getQueryState(["canvas", scope.orgSlug, "lists", "Leads"])?.status).toBe(
+      "success",
+    ),
+  );
+  return { ...rendered, client, arrow: screen.getByRole("button", { name: "Diğer görünümler" }) };
+}
+
+it("opens a prepared kind directly, remembers the last design of that kind and isolates users", async () => {
   const user = userEvent.setup();
-  const { canvas, arrow } = switcher({});
+  const designs = [savedTile, readyTile, readyTable];
+  const { arrow, unmount } = await switcher(designs);
   await user.click(arrow);
-  await user.click(screen.getByRole("menuitem", { name: "Mine" }));
-  expect(canvas.choose).toHaveBeenCalledWith("d1");
+  const menu = within(screen.getByRole("menu"));
+  expect(menu.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+    "Özel Liste Görünümü",
+    "Kutucuk Görünümü",
+    "Tablo Görünümü",
+  ]);
+  expect(
+    menu.getByRole("menuitem", { name: "Özel Liste Görünümü" }).getAttribute("aria-disabled"),
+  ).toBe("true");
+  await user.click(menu.getByRole("menuitem", { name: "Kutucuk Görünümü" }));
+  const picker = screen.getByRole<HTMLSelectElement>("combobox", { name: "Tasarlanmış listeler" });
+  expect(picker.value).toBe(readyTile.id);
+  expect(
+    within(picker).getByRole("option", { name: "Test Module - Kutucuk Görünümü" }),
+  ).toBeTruthy();
+  await user.selectOptions(picker, savedTile.id);
+  expect(picker.value).toBe(savedTile.id);
+  await user.click(arrow);
+  await user.click(screen.getByRole("menuitem", { name: "Tablo Görünümü" }));
+  expect(picker.value).toBe(readyTable.id);
+
+  unmount();
+  const samePerson = await switcher(designs);
+  expect(await screen.findByRole("button", { name: "Tablo Görünümü", pressed: true })).toBeTruthy();
+  samePerson.arrow.focus();
+  await user.keyboard("{Enter}");
+  await user.click(screen.getByRole("menuitem", { name: "Kutucuk Görünümü" }));
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Tasarlanmış listeler" }).value,
+  ).toBe(savedTile.id);
+  samePerson.unmount();
+
+  const otherPerson = await switcher(designs, "other-reader");
+  await user.click(otherPerson.arrow);
+  await user.click(screen.getByRole("menuitem", { name: "Kutucuk Görünümü" }));
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Tasarlanmış listeler" }).value,
+  ).toBe(readyTile.id);
 });
 
-it("goes back to the plain list from a design", async () => {
+it("promotes the active design to the sixth position and opens split from the overflow", async () => {
   const user = userEvent.setup();
-  const { onChange } = switcher({ active: design("tile") });
-  const list = screen.getByRole("button", { name: "List presentation" });
+  const { arrow } = await switcher([readyTile]);
+  await user.click(arrow);
+  await user.click(screen.getByRole("menuitem", { name: "Kutucuk Görünümü" }));
+  const switcherButtons = screen.getAllByRole("button", { pressed: true });
+  expect(switcherButtons).toHaveLength(1);
+  expect(switcherButtons[0]?.nextElementSibling).toBe(arrow);
+  expect(arrow.parentElement?.querySelectorAll("button")[5]).toBe(switcherButtons[0]);
+  await user.click(arrow);
+  await user.click(screen.getByRole("menuitem", { name: "Bölünmüş Görünüm" }));
+  expect(screen.getByRole("button", { name: "Bölünmüş görünüm", pressed: true })).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Tasarlanmış listeler" })).toBeNull();
+});
+
+it("forgets a disabled selected design and goes back to the plain list", async () => {
+  const user = userEvent.setup();
+  const { client, arrow } = await switcher([readyTile]);
+  await user.click(arrow);
+  await user.click(screen.getByRole("menuitem", { name: "Kutucuk Görünümü" }));
+  const list = screen.getByRole("button", { name: "Liste görünümü" });
   expect(list.getAttribute("aria-pressed")).toBe("false");
   await user.click(list);
-  expect(onChange).toHaveBeenCalledWith("table");
-});
-
-it("lists the three kinds without a design too, and forgets a design that is gone", async () => {
-  const user = userEvent.setup();
-  const { arrow, canvas } = switcher({ designs: [], gone: true });
-  expect(canvas.save).toHaveBeenCalledWith("");
+  expect(list.getAttribute("aria-pressed")).toBe("true");
   await user.click(arrow);
-  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
-    "Custom List View",
-    "Tile View",
-    "Table View",
-  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Kutucuk Görünümü" }));
+  client.setQueryData(["canvas", scope.orgSlug, "lists", "Leads"], { designs: [] });
+  await waitFor(() =>
+    expect(readStoredPreference(scope, listCanvasPreference("Leads"), "")).toBe(""),
+  );
+  expect(list.getAttribute("aria-pressed")).toBe("true");
 });
