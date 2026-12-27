@@ -47,6 +47,7 @@
 
     background-image: none;
     padding-inline-end: 0.75rem;
+    align-items: center;
 
     &::picker-icon {
       content: "";

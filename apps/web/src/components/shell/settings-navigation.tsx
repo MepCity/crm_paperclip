@@ -247,7 +247,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
         >
           <Icon className="size-(--size-settings-nav-group-icon) shrink-0" aria-hidden="true" />
           <span className="flex-1">{title}</span>
-          <Icons.chevronRight aria-hidden className={`size-3 ${open ? "rotate-90" : ""}`} />
+          <Icons.chevronDown aria-hidden className={`size-3 ${open ? "rotate-180" : ""}`} />
         </button>
         <div
           aria-hidden={!open || undefined}

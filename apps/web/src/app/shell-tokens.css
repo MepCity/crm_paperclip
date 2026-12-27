@@ -1,4 +1,17 @@
 :root {
+  --color-utility-icon: #414b63;
+  --color-utility-help-start: #8a6be0;
+  --color-utility-help-end: #6a5be8;
+  --color-utility-help-shade: rgb(0 0 0 / 9%);
+  --color-utility-help-active-shade: rgb(0 0 0 / 18%);
+  --color-utility-help-ink: #fff;
+  --color-reminders-header: #d54040;
+  --color-reminders-header-ink: #fff;
+  --color-shell-rail-folder: #8aabff;
+  --color-shell-edge-blue: #6374f7;
+  --color-shell-rail-reports: #ff849c;
+  --color-shell-progress-segment: #c5d2ff;
+  --color-shell-create-active: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
   --size-rail-width-max: 320px;
   --size-rail-resize-hit: 8px;
   --size-rail-folded-label: 10px;
