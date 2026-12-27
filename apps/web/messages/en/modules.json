@@ -292,8 +292,6 @@
     "attachmentTooLarge": "This attachment was too large to store.",
     "attachmentUnavailable": "This attachment is unavailable.",
     "messageOversized": "This email exceeded the size limit. Its content was not stored.",
-    "reply": "Reply",
-    "forward": "Forward",
     "quotedFrom": "{sender} wrote on {time}:",
     "loadingMessage": "Loading message…",
     "actionFailed": "This could not be done. Please try again.",

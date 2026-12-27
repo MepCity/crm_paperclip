@@ -528,9 +528,15 @@ test.describe("Lead record detail page", () => {
     await page.evaluate(() => document.fonts.ready);
     const header = page.locator("[data-record-header]");
     const more = header.getByRole("button", { name: "More Options" });
-    await more.focus();
-    await page.keyboard.press("ArrowDown");
     const menu = page.getByRole("menu", { name: "More Options" });
+    // A key pressed before the page is interactive is lost.
+    await expect(async () => {
+      if (!(await menu.isVisible())) {
+        await more.focus();
+        await page.keyboard.press("ArrowDown");
+      }
+      await expect(menu).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     const popover = menu.locator("..");
     await expect(popover).toHaveCSS("width", "217px");
     await expect(popover).toHaveCSS("border-radius", "4px");

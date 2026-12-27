@@ -292,8 +292,6 @@
     "attachmentTooLarge": "Bu ek boyut sınırını aştığı için saklanmadı.",
     "attachmentUnavailable": "Bu ek kullanılamıyor.",
     "messageOversized": "Bu e-posta boyut sınırını aştı. İçeriği kaydedilmedi.",
-    "reply": "Yanıtla",
-    "forward": "İlet",
     "quotedFrom": "{sender}, {time} tarihinde yazdı:",
     "loadingMessage": "İleti yükleniyor…",
     "actionFailed": "İşlem yapılamadı. Lütfen tekrar deneyin.",
