@@ -1091,7 +1091,12 @@ test.describe("Leads list page", () => {
     await openHydratedList(page, urlBefore);
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     await expect(page.locator("table tbody tr")).toHaveCount(30);
+    await expect(page.getByRole("button", { name: "Refresh Custom View" })).toHaveCount(0);
+    // Opening a toolbar control reveals Refresh.
+    await page.getByRole("button", { name: "Sort", exact: true }).click();
+    await page.keyboard.press("Escape");
     const refresh = page.getByRole("button", { name: "Refresh Custom View" });
+    await expect(refresh).toBeVisible();
     const firstRefresh = leadsBulkResponse(page, { cvid: "all-leads", page: "1", per_page: "30" });
     await refresh.click();
     const firstAnswer = await firstRefresh;

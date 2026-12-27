@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
 import { taskField } from "@/modules/tasks/test-metadata";
 import { render } from "@/test/render";
 import type { MadeQueueData } from "./made-queues";
@@ -455,4 +456,102 @@ it("speaks Turkish", () => {
   mount({ missing: "queue" }, { made: { id: A.id, problem: "view" } }, "tr");
   expect(screen.getByRole("alert").textContent).toMatch(/liste görünümü/i);
   expect(within(rail()).getByRole("button", { name: "Kuyruk ekle" })).toBeTruthy();
+});
+
+it("reorders sections and queues in the left rail by drag and keyboard and persists per user", async () => {
+  answer = ({ path, method, body }) => {
+    if (path.endsWith("/counts")) return { data: { [A.id]: 1, [B.id]: 4, [C.id]: 2 } };
+    if (method === "PUT" && path.endsWith("/team")) {
+      const payload = body as { queues: WorkQueueView["queues"]; revision: number };
+      return {
+        data: {
+          view: { ...team, queues: payload.queues, revision: payload.revision + 1 },
+          narrower: [],
+        },
+      };
+    }
+    return undefined;
+  };
+  mount();
+  const headings = () =>
+    within(rail())
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+  expect(headings()).toEqual(["Vendors", "Price Books"]);
+
+  // Drag the Price Books section onto the Vendors section.
+  const sections = [...rail().querySelectorAll("section.workqueue-section")];
+  fireEvent.dragStart(sections[1] as Element, { dataTransfer: { effectAllowed: "move" } });
+  fireEvent.dragOver(sections[0] as Element);
+  fireEvent.drop(sections[0] as Element);
+  expect(headings()).toEqual(["Price Books", "Vendors"]);
+  await waitFor(() =>
+    expect(written()).toContainEqual({
+      method: "PUT",
+      path: "/crm/v2.2/work_queues/team",
+      body: { name: "Team queues", sharing: only, queues: [B, A, C], revision: 3 },
+    }),
+  );
+
+  // Move Late suppliers up via keyboard ArrowUp on its grip handle.
+  const grip = within(rail()).getByRole("button", {
+    name: "Move Late suppliers: up and down arrow keys",
+  });
+  grip.focus();
+  fireEvent.keyDown(grip, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(grip);
+  await waitFor(() =>
+    expect(written().at(-1)).toEqual({
+      method: "PUT",
+      path: "/crm/v2.2/work_queues/team",
+      body: { name: "Team queues", sharing: only, queues: [B, C, A], revision: 4 },
+    }),
+  );
+});
+
+it("keeps personal rail order per user in browser storage for shared read-only views", () => {
+  localStorage.clear();
+  resetPreferenceStoreForTests();
+  const shared = { ...team, editable: false, createdBy: "boss" };
+  const renderShared = () =>
+    render(
+      <PreferenceProvider orgSlug="test" userId="reader-1">
+        <ApiProvider orgSlug="test">
+          <Workqueue
+            orgSlug="test"
+            user={{ id: "reader-1", name: "Reader", role: "Member" }}
+            queues={[]}
+            page={1}
+            queue={A.id}
+            made={loaded}
+            layout={{
+              view: shared,
+              views: [home, shared],
+              preferences: { hiddenViews: [], hiddenQueues: [], layout: "category" },
+            }}
+          />
+        </ApiProvider>
+      </PreferenceProvider>,
+    );
+  const first = renderShared();
+  const grip = within(rail()).getByRole("button", {
+    name: "Move Price Books: up and down arrow keys",
+  });
+  fireEvent.keyDown(grip, { key: "ArrowUp" });
+  expect(
+    within(rail())
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual(["Price Books", "Vendors"]);
+  // Shared view is never written to on the server.
+  expect(written()).toEqual([]);
+
+  first.unmount();
+  resetPreferenceStoreForTests();
+  renderShared();
+  expect(
+    within(rail())
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual(["Price Books", "Vendors"]);
 });

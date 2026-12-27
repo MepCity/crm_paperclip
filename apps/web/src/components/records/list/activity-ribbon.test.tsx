@@ -19,6 +19,7 @@ describe("ActivityRibbon", () => {
       expect(icon).toBeTruthy();
       expect(icon?.getAttribute("aria-hidden")).toBe("true");
       expect(icon?.getAttribute("data-kind")).toBe("task");
+      expect(icon?.querySelector("rect")).toBeTruthy();
       expect(screen.getByText("Jul 2")).toBeTruthy();
     });
 

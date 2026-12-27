@@ -10,7 +10,7 @@ import type {
   SystemFiltersValue,
 } from "@crm/core/records";
 import { MAX_RELATED_MODULE_FILTERS } from "@crm/core/records/related-module-filters";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -73,6 +73,15 @@ export interface FilterGroup {
   items: FilterItem[];
 }
 
+export const MIN_FILTER_PANEL_WIDTH = 202;
+export const MAX_FILTER_PANEL_WIDTH = 302;
+export const DEFAULT_FILTER_PANEL_WIDTH = MIN_FILTER_PANEL_WIDTH;
+
+export const clampFilterPanelWidth = (width: number): number =>
+  Math.min(MAX_FILTER_PANEL_WIDTH, Math.max(MIN_FILTER_PANEL_WIDTH, Math.round(width)));
+
+const FILTER_RESIZE_KEY_STEP = 20;
+
 export interface FilterPanelProps {
   title: string;
   searchLabel: string;
@@ -103,6 +112,12 @@ export interface FilterPanelProps {
   applyErrorMessage?: string | null;
   /** The person's saved filters, above the title. */
   savedFilters?: ReactNode;
+  /** Width in px (202–302); defaults to 202. */
+  width?: number;
+  /** Live width while the right edge is being dragged; null once dragging ends. */
+  onWidthDraft?: (width: number | null) => void;
+  /** Commits a resized width, or null to restore the default 202px width. */
+  onWidthResize?: (width: number | null) => void;
 }
 
 function isSystemItem(item: FilterItem): boolean {
@@ -138,6 +153,9 @@ export function FilterPanel({
   onClear,
   applyErrorMessage,
   savedFilters,
+  width,
+  onWidthDraft,
+  onWidthResize,
 }: FilterPanelProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
@@ -288,22 +306,33 @@ export function FilterPanel({
     }))
     .filter((group) => group.items.length > 0);
 
+  const effectiveWidth = width === undefined ? undefined : clampFilterPanelWidth(width);
+  const panelStyle =
+    effectiveWidth === undefined
+      ? undefined
+      : ({ "--filter-panel-width": `${effectiveWidth}px` } as CSSProperties);
+
   return (
     <section
       aria-labelledby={titleId}
-      className="filter-panel box-border w-(--size-list-filter-width) shrink-0 rounded-md border border-panel-border bg-surface pl-(--size-list-filter-padding) pr-(--size-list-filter-search-end-inset)"
+      style={panelStyle}
+      className="filter-panel box-border shrink-0 rounded-md border border-panel-border bg-surface pl-(--size-list-filter-padding) pr-(--size-list-filter-search-end-inset)"
     >
       {savedFilters}
       <h2
         id={titleId}
+        title={title}
         className="m-0 pt-(--size-list-filter-title-inset-top) mb-(--size-list-filter-heading-to-search) text-md font-bold text-text"
       >
-        <span className="block leading-(--size-list-filter-title-line)">{title}</span>
+        <span className="block truncate leading-(--size-list-filter-title-line) py-1 -my-1">
+          {title}
+        </span>
       </h2>
       <TextField
         label={searchLabel}
         placeholder={searchPlaceholder}
         variant="filter-search"
+        size="fill"
         value={query}
         onChange={setQuery}
       />
@@ -351,7 +380,7 @@ export function FilterPanel({
                         align="first-line"
                         variant="filter"
                         label={adapter.getNamedLabel(item.label, item.custom)}
-                        labelClassName="w-(--size-list-filter-label-width)"
+                        labelClassName="filter-panel-row-label"
                         isDisabled={
                           item.disabled ||
                           Boolean(
@@ -620,6 +649,85 @@ export function FilterPanel({
           </div>
         </div>
       )}
+      {onWidthResize ? (
+        <FilterPanelResizeHandle
+          width={effectiveWidth ?? DEFAULT_FILTER_PANEL_WIDTH}
+          onDraft={onWidthDraft}
+          onResize={onWidthResize}
+        />
+      ) : null}
     </section>
+  );
+}
+
+function FilterPanelResizeHandle({
+  width,
+  onDraft,
+  onResize,
+}: {
+  width: number;
+  onDraft?: (width: number | null) => void;
+  onResize: (width: number | null) => void;
+}) {
+  const t = useUiTranslations();
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ x: number; width: number; next: number | null } | null>(null);
+  const currentWidth = (handle: HTMLElement) =>
+    width ??
+    handle.closest(".filter-panel")?.getBoundingClientRect().width ??
+    DEFAULT_FILTER_PANEL_WIDTH;
+  const stop = (keep: boolean) => {
+    const next = drag.current?.next ?? null;
+    drag.current = null;
+    setDragging(false);
+    onDraft?.(null);
+    if (keep && next !== null) onResize(next);
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a rule cannot take focus or be dragged.
+    <div
+      role="separator"
+      tabIndex={0}
+      data-part="filter-resize"
+      data-dragging={dragging ? "true" : undefined}
+      aria-orientation="vertical"
+      aria-label={t("recordTools.lists.resizeFilterPanel")}
+      aria-valuemin={MIN_FILTER_PANEL_WIDTH}
+      aria-valuemax={MAX_FILTER_PANEL_WIDTH}
+      aria-valuenow={width}
+      title={t("recordTools.lists.resizeHelp")}
+      className="filter-panel-resize-handle"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        setDragging(true);
+        drag.current = { x: event.clientX, width: currentWidth(event.currentTarget), next: null };
+      }}
+      onPointerMove={(event) => {
+        if (!drag.current) return;
+        const moved = event.clientX - drag.current.x;
+        if (moved === 0 && drag.current.next === null) return;
+        drag.current.next = clampFilterPanelWidth(drag.current.width + moved);
+        onDraft?.(drag.current.next);
+      }}
+      onPointerUp={() => stop(true)}
+      onPointerCancel={() => stop(false)}
+      onDoubleClick={() => onResize(null)}
+      onKeyDown={(event) => {
+        if (event.key === "Delete" || event.key === "Backspace") onResize(null);
+        else if (event.key === "Home") onResize(MIN_FILTER_PANEL_WIDTH);
+        else if (event.key === "End") onResize(MAX_FILTER_PANEL_WIDTH);
+        else if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+          onResize(
+            clampFilterPanelWidth(
+              currentWidth(event.currentTarget) +
+                (event.key === "ArrowRight" ? FILTER_RESIZE_KEY_STEP : -FILTER_RESIZE_KEY_STEP),
+            ),
+          );
+        else return;
+        event.preventDefault();
+      }}
+    />
   );
 }

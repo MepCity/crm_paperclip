@@ -81,6 +81,7 @@
   },
   "lists": {
     "resizeColumn": "Width of the column {column}",
+    "resizeFilterPanel": "Width of the filter panel",
     "resizeHelp": "Drag to change the width; double-click for the default width",
     "activityDue": "{activity} – {state}",
     "overdue": "overdue",

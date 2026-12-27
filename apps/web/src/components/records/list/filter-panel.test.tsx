@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -501,4 +501,43 @@ test("all five system editors gate Apply, emit one combined payload and discard 
   expect((screen.getByRole("button", { name: "Apply Filter" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
+});
+
+test("truncates the filter heading to one line with full text as tooltip", () => {
+  render(<FilterPanel {...props} title="Filtreleme Müşteri Adayları ölçütü:" />);
+  const heading = screen.getByRole("heading", { name: "Filtreleme Müşteri Adayları ölçütü:" });
+  expect(heading.getAttribute("title")).toBe("Filtreleme Müşteri Adayları ölçütü:");
+  expect(heading.querySelector("span")?.className).toContain("truncate");
+});
+
+test("resizes the filter panel between 202 and 302px via drag, keyboard and reset", () => {
+  const onDraft = vi.fn();
+  const onResize = vi.fn();
+  render(<FilterPanel {...props} width={220} onWidthDraft={onDraft} onWidthResize={onResize} />);
+  const handle = screen.getByRole("separator", { name: "Width of the filter panel" });
+  expect(handle.getAttribute("aria-valuemin")).toBe("202");
+  expect(handle.getAttribute("aria-valuemax")).toBe("302");
+  expect(handle.getAttribute("aria-valuenow")).toBe("220");
+
+  fireEvent.pointerDown(handle, { button: 0, clientX: 220 });
+  expect(handle.getAttribute("data-dragging")).toBe("true");
+  fireEvent.pointerMove(handle, { clientX: 280 });
+  expect(onDraft).toHaveBeenLastCalledWith(280);
+  fireEvent.pointerMove(handle, { clientX: 500 });
+  expect(onDraft).toHaveBeenLastCalledWith(302);
+  fireEvent.pointerUp(handle);
+  expect(handle.getAttribute("data-dragging")).toBeNull();
+  expect(onDraft).toHaveBeenLastCalledWith(null);
+  expect(onResize).toHaveBeenLastCalledWith(302);
+
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(onResize).toHaveBeenLastCalledWith(240);
+  fireEvent.keyDown(handle, { key: "ArrowLeft" });
+  expect(onResize).toHaveBeenLastCalledWith(202);
+  fireEvent.keyDown(handle, { key: "End" });
+  expect(onResize).toHaveBeenLastCalledWith(302);
+  fireEvent.keyDown(handle, { key: "Home" });
+  expect(onResize).toHaveBeenLastCalledWith(202);
+  fireEvent.doubleClick(handle);
+  expect(onResize).toHaveBeenLastCalledWith(null);
 });

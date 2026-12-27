@@ -115,7 +115,7 @@ function CellContent({
         variant="body"
         prefetch={false}
         laterModule={laterModule ?? rendered.link.laterModule}
-        className="break-words"
+        className={field.dataType === "email" ? "break-all" : "break-words"}
       >
         {rendered.link.text}
       </Link>

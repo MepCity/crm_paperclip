@@ -142,9 +142,9 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
   await expect(filter).toHaveAttribute("aria-pressed", "false");
   await filter.click();
   // Create More / Actions menus.
-  for (const [trigger, width, label] of [
-    [more, 180, "More menu"],
-    [actions, 200, "Actions menu"],
+  for (const [trigger, width, radius, label] of [
+    [more, 180, "6px", "More menu"],
+    [actions, 342, "8px", "Actions menu"],
   ] as const) {
     await trigger.focus();
     await page.keyboard.press("ArrowDown");
@@ -152,7 +152,7 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
     const popover = page.locator('[data-rac][data-trigger="MenuTrigger"]');
     await expect(menu).toBeVisible();
     await expect(popover).toHaveCSS("width", `${width}px`);
-    await expect(popover).toHaveCSS("border-radius", "6px");
+    await expect(popover).toHaveCSS("border-radius", radius);
     await expect(popover).toHaveCSS("background-color", "rgb(255, 255, 255)");
     measured[label] = await popover.boundingBox();
     await page.keyboard.press("Escape");
@@ -182,7 +182,8 @@ test("Sort popover matches its measured size and supports Apply and Cancel", asy
     .getByRole("button", { name: "Sort", exact: true });
   await trigger.click();
   const popover = page.locator(".record-sort-popover");
-  await expect(popover).toHaveCSS("width", "385px");
+  await expect(popover).toHaveCSS("width", "384px");
+  await expect(popover).toHaveCSS("border-radius", "8px");
   await expect(popover).toHaveCSS("height", "157px");
   await expect(popover).toHaveCSS("border-top-width", "1px");
   await expect(popover).toHaveCSS("border-top-color", "rgb(206, 208, 225)");

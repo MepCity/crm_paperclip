@@ -676,7 +676,7 @@ test("places open activity summaries between selection and record name, with no 
       }}
     />,
   );
-  const ribbon = screen.getByRole("img", { name: /^Open task, due Oct 14, 2026 – / });
+  const ribbon = screen.getByRole("img", { name: /^Open task, due Oct 14 – / });
   const cell = ribbon.closest("td");
   expect(cell?.dataset.part).toBe("badge");
   expect(cell?.previousElementSibling?.querySelector("input[type=checkbox]")).toBeTruthy();
@@ -700,7 +700,7 @@ test("formats timestamp summaries in the configured time zone", () => {
       }}
     />,
   );
-  expect(screen.getByRole("img", { name: /^Open call, Oct 14, 2026 – / })).toBeTruthy();
+  expect(screen.getByRole("img", { name: /^Open call, Oct 14 – / })).toBeTruthy();
 });
 
 test("the row more actions open the record's edit and clone forms", async () => {
@@ -761,4 +761,31 @@ test("a row offers only the tools the reader has a right to", async () => {
   await userEvent.setup().click(screen.getByRole("button", { name: "Record actions" }));
   expect(await screen.findByRole("menuitem", { name: "Clone" })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: "Edit" })).toBeNull();
+});
+
+test("wraps cells completely without line clamping, breaks emails anywhere, strips person salutation, and styles row hover cells", () => {
+  render(
+    <Harness
+      records={[
+        record("rec-1", "Mr. Ada Lovelace", "very-long-address@example-domain.org"),
+        record("rec-2", "Bay Ahmet Demir", "ahmet@example.org"),
+      ]}
+      wrapText
+      extra={{ laterInventory: true, module: "Leads" }}
+    />,
+  );
+  expect(screen.getByRole("link", { name: "Ada Lovelace" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Ahmet Demir" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /Mr\./ })).toBeNull();
+  const row = document.querySelector("[data-part=row]") as HTMLElement;
+  const cells = [...row.querySelectorAll("td")];
+  for (const cell of cells) {
+    expect(cell.className).toContain("group-hover/row:bg-surface-selected");
+  }
+  const values = [...row.querySelectorAll("[data-part=value]")];
+  expect(values[0]?.className).not.toContain("line-clamp-2");
+  expect(values[0]?.className).toContain("break-words");
+  expect(values[1]?.className).not.toContain("line-clamp-2");
+  expect(values[1]?.className).toContain("break-all");
+  expect(values[1]?.firstElementChild?.className).toContain("break-all");
 });

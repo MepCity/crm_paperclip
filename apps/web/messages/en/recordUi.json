@@ -276,6 +276,7 @@
     "ascending": "Ascending",
     "descending": "Descending",
     "apply": "Apply",
+    "none": "None",
     "sortBy": "Sort By",
     "sortByFields": "Sort By fields"
   },

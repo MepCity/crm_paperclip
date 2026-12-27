@@ -276,6 +276,7 @@
     "ascending": "Artan",
     "descending": "Azalan",
     "apply": "Uygula",
+    "none": "Bulunamadı",
     "sortBy": "Sıralama Ölçütü",
     "sortByFields": "Sıralama ölçütü alanları"
   },

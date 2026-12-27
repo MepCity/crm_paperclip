@@ -288,3 +288,57 @@ test("stands beside the title as one list, and goes back to tabs", async () => {
   expect(choose).toHaveBeenCalledWith(false);
   slot.remove();
 });
+
+test("uses a white strip background and a rounded light blue-grey selected tab", () => {
+  const { container } = render(<ViewTabStrip viewName="Tüm Müşteri Adayları" />);
+  const strip = container.querySelector("[data-view-tab-strip]");
+  expect(strip?.className).toContain("bg-surface");
+  const pill = container.querySelector("[data-view-pill]");
+  expect(pill?.className).toContain("rounded-md");
+  expect(pill?.className).toContain("bg-(--color-surface-selected)");
+});
+
+test("views menu focuses the search box, folds with filled triangles, truncates names and styles action links blue", async () => {
+  const user = userEvent.setup();
+  const onMenuOpen = vi.fn();
+  render(
+    <ViewTabStrip
+      viewName="All Leads"
+      viewId="all"
+      views={[
+        { id: "all", name: "All Leads with a very long name that truncates", systemDefined: true },
+        { id: "mine", name: "My Created View", category: "created_by_me" },
+      ]}
+      onMenuOpen={onMenuOpen}
+      onNew={vi.fn()}
+      onManage={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Custom views" }));
+  expect(onMenuOpen).toHaveBeenCalledTimes(1);
+  const search = screen.getByRole("textbox", { name: "Search views" });
+  expect(document.activeElement).toBe(search);
+
+  // Group header uses filled down triangle, switching to filled right triangle when folded.
+  const groupItem = screen.getByRole("menuitem", { name: "Public Views" });
+  expect(groupItem.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
+  expect(groupItem.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 8 4.5");
+  expect(groupItem.className).toContain("min-h-(--size-list-menu-row-height)");
+
+  const longView = screen.getByRole("menuitem", {
+    name: "All Leads with a very long name that truncates",
+  });
+  expect(longView.querySelector("span.truncate")?.getAttribute("title")).toBe(
+    "All Leads with a very long name that truncates",
+  );
+
+  await user.click(groupItem);
+  expect(groupItem.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 4.5 8");
+
+  expect(screen.getByRole("menuitem", { name: "New Custom View" }).className).toContain(
+    "text-primary!",
+  );
+  expect(screen.getByRole("menuitem", { name: "Manage Custom View" }).className).toContain(
+    "text-primary!",
+  );
+});

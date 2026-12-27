@@ -610,7 +610,14 @@ const SIZE_GROUPS = [
       "--size-list-pill-width",
       "--size-list-pill-height",
       "--size-list-toolbar-height",
+      "--size-list-toolbar-inset-end",
+      "--size-list-toolbar-divider-height",
       "--size-list-filter-width",
+      "--size-list-filter-max-width",
+      "--size-list-filter-resize-hit",
+      "--size-list-filter-resize-line",
+      "--size-list-filter-resize-grip-width",
+      "--size-list-filter-resize-grip-height",
       "--size-list-filter-gap",
       "--size-filter-editor-inset",
       "--size-filter-editor-top-gap",
@@ -682,6 +689,7 @@ const SIZE_GROUPS = [
       "--size-list-leading-width",
       "--size-list-leading-pair-width",
       "--size-list-badge-width",
+      "--size-list-activity-ribbon-width",
       "--size-list-checkbox-inset",
       "--size-list-checkbox-offset",
       "--size-list-column-width",
@@ -852,10 +860,12 @@ const SIZE_GROUPS = [
     label: "List popovers",
     tokens: [
       "--size-popover-view-width",
+      "--size-popover-views-width",
       "--size-popover-import-width",
       "--size-popover-actions-width",
       "--size-popover-settings-width",
       "--size-popover-column-options-width",
+      "--size-list-menu-row-height",
       "--size-popover-sort-width",
       "--size-popover-sort-height",
       "--size-popover-sort-field-width",
@@ -1055,6 +1065,8 @@ const SIZE_GROUPS = [
   },
 ] as const;
 
+const DURATION_TOKENS = ["--duration-list-filter-slide"] as const;
+
 const ALL_TOKENS = [
   ...COLOUR_GROUPS.flatMap((group) => group.tokens),
   ...TEXT_TOKENS,
@@ -1062,6 +1074,7 @@ const ALL_TOKENS = [
   ...FONT_TOKENS,
   ...RADIUS_TOKENS,
   ...SHADOW_TOKENS,
+  ...DURATION_TOKENS,
   ...SIZE_GROUPS.flatMap((group) => group.tokens),
 ];
 

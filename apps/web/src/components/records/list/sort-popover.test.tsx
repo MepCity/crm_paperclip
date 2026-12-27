@@ -1,7 +1,10 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { SortPopover } from "./sort-popover";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 /** Opens a select from the keyboard and confirms the named option. Pointer clicks on a
  * portaled listbox race the parent popover's outside-dismiss in jsdom. */
@@ -46,11 +49,13 @@ test("Sort starts at None/Ascending; choosing a field enables Apply and emits So
   expect(screen.getByText("Sort By").className).not.toContain("sr-only");
   expect(screen.getByText("Order").className).toContain("sr-only");
   expect(screen.getByRole("button", { name: /Order/ }).textContent).toContain("Ascending");
+  expect(isDisabled(screen.getByRole("button", { name: /Order/ }))).toBe(true);
   const applyButton = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
   expect(applyButton.disabled).toBe(true);
   expect(applyButton.className).toContain("data-disabled:bg-(--color-primary-disabled)");
   expect(applyButton.className).toContain("data-disabled:opacity-100");
   await chooseOption(user, /Sort By/, "Company");
+  expect(isDisabled(screen.getByRole("button", { name: /Order/ }))).toBe(false);
   expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(false);
   await chooseOption(user, /Order/, "Descending");
   await user.click(screen.getByRole("button", { name: "Apply" }));
@@ -148,9 +153,10 @@ test("choosing None enables Apply and clears an applied sort", async () => {
     <SortPopover fields={fields} sort={{ field: "Company", order: "desc" }} onApply={apply} />,
   );
   await user.click(screen.getByRole("button", { name: "Sort" }));
-  expect(isDisabled(screen.getByRole("button", { name: "Apply" }))).toBe(false);
+  expect(isDisabled(screen.getByRole("button", { name: "Apply" }))).toBe(true);
   await chooseOption(user, /Sort By/, "None");
   expect(isDisabled(screen.getByRole("button", { name: "Apply" }))).toBe(false);
+  expect(isDisabled(screen.getByRole("button", { name: /Order/ }))).toBe(true);
   expect(screen.getByRole("button", { name: /Sort By/ }).textContent).toContain("None");
   await user.click(screen.getByRole("button", { name: "Apply" }));
   expect(apply).toHaveBeenCalledWith(null);
@@ -181,4 +187,21 @@ test("marks an applied sort", () => {
   expect(container.querySelector("[data-applied]")).toBeTruthy();
   rerender(<SortPopover fields={fields} sort={null} onApply={vi.fn()} />);
   expect(container.querySelector("[data-applied]")).toBeNull();
+});
+
+test("uses exact Turkish sort labels and keeps Order and Apply disabled until changed", async () => {
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="tr">
+      <SortPopover fields={fields} sort={null} onApply={vi.fn()} />
+    </LanguageProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Sırala" }));
+  expect(screen.getByText("Sıralama Ölçütü")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Sıralama Ölçütü/ }).textContent).toContain(
+    "Bulunamadı",
+  );
+  expect(isDisabled(screen.getByRole("button", { name: /Artan Sıra/ }))).toBe(true);
+  expect(screen.getByRole("button", { name: "İptal" })).toBeTruthy();
+  expect(isDisabled(screen.getByRole("button", { name: "Uygula" }))).toBe(true);
 });

@@ -36,6 +36,7 @@ export interface SortPopoverProps {
   sort: SortSpec | null;
   onApply: (sort: SortSpec | null) => void;
   isDisabled?: boolean | undefined;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Marks a toolbar button whose choice changes the list. */
@@ -43,13 +44,19 @@ export function AppliedDot() {
   return <span aria-hidden data-applied className="h-1.5 w-1.5 rounded-full bg-accent-blue" />;
 }
 
-export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverProps) {
+export function SortPopover({ fields, sort, onApply, isDisabled, onOpenChange }: SortPopoverProps) {
   const t = useUiTranslations();
   const [open, setOpen] = useState(false);
   const [field, setField] = useState(sort?.field ?? "");
   const [order, setOrder] = useState<SortSpec["order"]>(sort?.order ?? "asc");
   const [noneSelected, setNoneSelected] = useState(false);
   const validField = fields.some((option) => option.apiName === field);
+  const initialField =
+    sort && fields.some((option) => option.apiName === sort.field) ? sort.field : "";
+  const initialOrder: SortSpec["order"] = sort?.order ?? "asc";
+  const currentField = validField ? field : "";
+  const changed = currentField !== initialField || (validField && order !== initialOrder);
+  const canApply = changed && (validField || (noneSelected && Boolean(initialField)));
   const changeOpen = (next: boolean) => {
     if (next) {
       setField(sort?.field ?? "");
@@ -57,6 +64,7 @@ export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverPr
       setOrder(sort?.order ?? "asc");
     }
     setOpen(next);
+    onOpenChange?.(next);
   };
   return (
     <PopoverTrigger isOpen={open} onOpenChange={changeOpen}>
@@ -97,6 +105,7 @@ export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverPr
             variant="sort"
             label={t("recordUi.sort.order")}
             hideLabel
+            isDisabled={!validField}
             items={[
               { id: "asc", label: t("recordUi.sort.ascending") },
               { id: "desc", label: t("recordUi.sort.descending") },
@@ -117,7 +126,7 @@ export function SortPopover({ fields, sort, onApply, isDisabled }: SortPopoverPr
           </Button>
           <Button
             size="toolbar"
-            isDisabled={!validField && !noneSelected}
+            isDisabled={!canApply}
             onPress={() => {
               onApply(noneSelected ? null : { field, order });
               setOpen(false);
@@ -143,12 +152,12 @@ function SortByFieldSelect({
 }) {
   const t = useUiTranslations();
   const options: FieldOption[] = [
-    { key: NONE_KEY, label: t("records.convert.noRole"), apiName: null },
+    { key: NONE_KEY, label: t("recordUi.sort.none"), apiName: null },
     ...fields.map((field) => ({ key: field.apiName, label: field.label, apiName: field.apiName })),
   ];
   const selectedKey = value ?? NONE_KEY;
   const selectedLabel =
-    options.find((option) => option.key === selectedKey)?.label ?? t("records.convert.noRole");
+    options.find((option) => option.key === selectedKey)?.label ?? t("recordUi.sort.none");
   return (
     <SearchableSelect
       variant="sort"

@@ -1,7 +1,13 @@
 /* list-views.md > Visual layout > checked filter / operator / value coordinates. */
 .filter-panel {
+  --filter-panel-extra: calc(
+    var(--filter-panel-width, var(--size-list-filter-width)) -
+    var(--size-list-filter-width)
+  );
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: var(--filter-panel-width, var(--size-list-filter-width));
   min-height: 0;
 }
 .filter-panel-content {
@@ -10,8 +16,52 @@
   min-height: 0;
   padding-bottom: var(--space-4);
 }
+.filter-panel-row-label {
+  width: calc(var(--size-list-filter-label-width) + var(--filter-panel-extra, 0px));
+}
 .filter-panel-actions {
   flex-shrink: 0;
+}
+.filter-panel-resize-handle {
+  position: absolute;
+  top: 0;
+  right: calc(var(--size-list-filter-resize-hit) / -2);
+  bottom: 0;
+  z-index: 20;
+  width: var(--size-list-filter-resize-hit);
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.filter-panel-resize-handle::before,
+.filter-panel-resize-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  opacity: 0;
+  background-color: var(--color-primary);
+  pointer-events: none;
+}
+.filter-panel-resize-handle::before {
+  top: 0;
+  bottom: 0;
+  width: var(--size-list-filter-resize-line);
+  transform: translateX(-50%);
+}
+.filter-panel-resize-handle::after {
+  top: 50%;
+  width: var(--size-list-filter-resize-grip-width);
+  height: var(--size-list-filter-resize-grip-height);
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+}
+.filter-panel-resize-handle:hover::before,
+.filter-panel-resize-handle:hover::after,
+.filter-panel-resize-handle:focus-visible::before,
+.filter-panel-resize-handle:focus-visible::after,
+.filter-panel-resize-handle[data-dragging="true"]::before,
+.filter-panel-resize-handle[data-dragging="true"]::after {
+  opacity: 1;
 }
 .filter-editor {
   margin-left: var(--size-filter-editor-inset);

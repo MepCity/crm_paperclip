@@ -44,6 +44,8 @@ export interface ListToolbarProps {
   sortDisabled?: boolean;
   /** Measured Actions menu width in px; omitted keeps the shared width. */
   actionsMenuWidth?: number;
+  /** Called when the reader interacts with the toolbar (filter, sort, view switcher, list menu). */
+  onToolbarUse?: () => void;
 }
 
 export function ListToolbar({
@@ -65,12 +67,13 @@ export function ListToolbar({
   presentations,
   sortDisabled,
   actionsMenuWidth,
+  onToolbarUse,
 }: ListToolbarProps) {
   const t = useUiTranslations();
   const notAvailable = t("records.bulk.notAvailable");
   return (
     <div
-      className="flex h-(--size-list-toolbar-height) items-center justify-between gap-3"
+      className="flex h-(--size-list-toolbar-height) items-center justify-between gap-3 bg-surface"
       data-list-toolbar
     >
       <div className="flex items-center gap-2">
@@ -78,7 +81,10 @@ export function ListToolbar({
           variant="ghost"
           size="listFilter"
           aria-pressed={filterOpen}
-          onPress={() => onFilterChange(!filterOpen)}
+          onPress={() => {
+            onToolbarUse?.();
+            onFilterChange(!filterOpen);
+          }}
           className="gap-(--size-list-filter-toggle-icon-gap) rounded-(--radius-list-toolbar-tile)! aria-pressed:bg-(--color-surface-active)"
         >
           <Icons.filterToggle
@@ -92,14 +98,30 @@ export function ListToolbar({
           <ClearButton label={t("records.filter.clearApplied")} onPress={onFilterClear} />
         ) : null}
         {saveFilter}
-        <SortPopover fields={fields} sort={sort} onApply={onSortApply} isDisabled={sortDisabled} />
+        <SortPopover
+          fields={fields}
+          sort={sort}
+          onApply={onSortApply}
+          isDisabled={sortDisabled}
+          onOpenChange={(open) => {
+            if (open) onToolbarUse?.();
+          }}
+        />
         {sort && !sortDisabled ? (
           <ClearButton label={t("records.list.clearSort")} onPress={() => onSortApply(null)} />
         ) : null}
-        <span className="ml-(--size-list-view-switcher-offset)">
+        <span className="flex items-center gap-(--size-list-view-switcher-offset)">
+          <span
+            aria-hidden="true"
+            data-part="toolbar-divider"
+            className="h-(--size-list-toolbar-divider-height) w-px shrink-0 bg-panel-border"
+          />
           <ViewTypeSwitcher
             presentation={presentation}
-            onPresentationChange={onPresentationChange}
+            onPresentationChange={(next) => {
+              onToolbarUse?.();
+              onPresentationChange?.(next);
+            }}
             offered={presentations}
           />
         </span>
@@ -121,13 +143,22 @@ export function ListToolbar({
         {extraActions}
         {hideCreate ? null : (createControl ?? <SplitButton {...create} />)}
         {actions.length > 0 && (
-          <MenuTrigger>
+          <MenuTrigger
+            onOpenChange={(open) => {
+              if (open) onToolbarUse?.();
+            }}
+          >
             <Button variant="secondary" size="actions" aria-label={t("records.list.actions")}>
-              <Icons.ellipsis aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <Icons.ellipsis
+                aria-hidden="true"
+                strokeWidth={3.5}
+                className="h-4 w-4 shrink-0 text-text-strong"
+              />
             </Button>
             <Menu
               width="actions"
               widthPx={actionsMenuWidth}
+              appearance="measured"
               shouldCloseOnInteractOutside={(element) =>
                 !element.closest('[data-trigger="SubmenuTrigger"]')
               }
@@ -143,15 +174,19 @@ export function ListToolbar({
                   <MenuItem
                     key={item.id}
                     id={item.id}
+                    appearance="measured"
                     textValue={item.label}
                     laterModule={item.submenu ? undefined : item.laterModule}
                     isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
                     className={[
+                      "min-h-(--size-list-menu-row-height)",
                       item.separatorBefore ? "mt-1 border-t border-border pt-1" : "",
                       reason ? "opacity-50" : "",
-                    ].join(" ")}
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                   >
-                    <span className="flex items-center justify-between gap-3" title={reason}>
+                    <span className="flex w-full items-center justify-between gap-3" title={reason}>
                       <span className="flex items-center gap-1">
                         {item.label}
                         {item.accent ? <AccentMark /> : null}

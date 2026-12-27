@@ -222,10 +222,11 @@ function menuPopoverClass(
   widthClass: string,
   appearance: "default" | "measured" | "record",
   tall = false,
+  rounded: "md" | "lg" = "md",
 ) {
   return (
     `${widthClass} ${appearance === "measured" ? "bg-menu-surface" : "bg-surface"} max-w-full ` +
-    `${appearance === "record" ? "max-h-screen rounded-(--radius-record-menu)" : `${tall ? "max-h-[80vh]" : "max-h-80"} rounded-md`} ` +
+    `${appearance === "record" ? "max-h-screen rounded-(--radius-record-menu)" : `${tall ? "max-h-[80vh]" : "max-h-80"} ${rounded === "lg" ? "rounded-lg" : "rounded-md"}`} ` +
     "overflow-auto border border-border shadow-lg outline-none"
   );
 }
@@ -271,7 +272,7 @@ export function Menu<T extends object>({
   tall?: boolean;
   /** Measured outer width in px; overrides the named `width` (Activities Actions menu). */
   widthPx?: number;
-  width?: "create" | "actions" | "settings" | "columnOptions";
+  width?: "create" | "actions" | "settings" | "columnOptions" | "views";
   appearance?: "default" | "measured" | "record";
   placement?: ComponentProps<typeof Popover>["placement"];
   header?: ReactNode;
@@ -289,14 +290,16 @@ export function Menu<T extends object>({
             ? "w-(--size-popover-settings-width)"
             : width === "columnOptions"
               ? "w-(--size-popover-column-options-width)"
-              : appearance === "measured"
-                ? "w-(--size-menu-width)"
-                : "w-48";
+              : width === "views"
+                ? "w-(--size-popover-views-width)"
+                : appearance === "measured"
+                  ? "w-(--size-menu-width)"
+                  : "w-48";
   return (
     <Popover
       placement={placement ?? "bottom end"}
       offset={appearance === "record" ? 0 : undefined}
-      className={menuPopoverClass(widthClass, appearance, tall)}
+      className={menuPopoverClass(widthClass, appearance, tall, width === "actions" ? "lg" : "md")}
       {...(widthPx ? { style: { width: widthPx } } : {})}
       {...(anchor
         ? {

@@ -81,6 +81,7 @@
   },
   "lists": {
     "resizeColumn": "{column} sütununun genişliği",
+    "resizeFilterPanel": "Filtre panelinin genişliği",
     "resizeHelp": "Genişliği değiştirmek için sürükleyin; varsayılan genişlik için çift tıklayın",
     "activityDue": "{activity} – {state}",
     "overdue": "gecikmiş",

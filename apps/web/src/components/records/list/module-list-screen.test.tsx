@@ -1,7 +1,7 @@
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { ListSettings } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -273,10 +273,15 @@ describe("ModuleListScreen", () => {
       expect(screen.getByRole("table", { name: "Records" })).toBeTruthy();
       expect(getModuleSpy.mock.calls.length).toBeGreaterThan(0);
     });
+    // Refresh icon starts hidden until the reader uses the toolbar or data ages.
+    expect(screen.queryByRole("button", { name: "Refresh Custom View" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    await user.keyboard("{Escape}");
+    const refreshButton = screen.getByRole("button", { name: "Refresh Custom View" });
     const listCallsBefore = listSpy.mock.calls.length;
     const countCallsBefore = countSpy.mock.calls.length;
     const moduleCallsBefore = getModuleSpy.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "Refresh Custom View" }));
+    await user.click(refreshButton);
     await waitFor(() => {
       expect(listSpy.mock.calls.length).toBe(listCallsBefore + 1);
       expect(countSpy.mock.calls.length).toBe(countCallsBefore + 1);
@@ -2259,5 +2264,48 @@ describe("presentations of a list", () => {
     await open("Chart");
     await screen.findByRole("region", { name: "Leads chart" });
     expect(screen.getByRole("button", { name: "Sort" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("remembers resized filter width, animates only on user toggle, and shows phone call buttons in Leads", async () => {
+    const records = createFixtureRecordService(ctx);
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    const first = render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+      wrapper: wrapper(service),
+    });
+    await screen.findByRole("table", { name: "Records" });
+
+    // Populated phone cells render the handset call button at once in Leads.
+    expect(screen.getAllByRole("button", { name: "Call" }).length).toBeGreaterThan(0);
+
+    // No animation on initial load.
+    const body = document.querySelector(".module-list-body") as HTMLElement;
+    expect(body.getAttribute("data-filter-open")).toBe("true");
+    expect(body.getAttribute("data-filter-animated")).toBeNull();
+    expect(body.style.getPropertyValue("--filter-panel-width")).toBe("202px");
+
+    // Dragging the filter edge updates live width without triggering the open/close slide animation.
+    const handle = screen.getByRole("separator", { name: "Width of the filter panel" });
+    fireEvent.pointerDown(handle, { button: 0, clientX: 202 });
+    fireEvent.pointerMove(handle, { clientX: 262 });
+    expect(body.style.getPropertyValue("--filter-panel-width")).toBe("262px");
+    expect(body.getAttribute("data-filter-animated")).toBeNull();
+    fireEvent.pointerUp(handle);
+    expect(body.style.getPropertyValue("--filter-panel-width")).toBe("262px");
+
+    // User toggling the filter panel enables the 0.1s margin animation.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    expect(body.getAttribute("data-filter-open")).toBe("false");
+    expect(body.getAttribute("data-filter-animated")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Filter Leads by" })).toBeNull();
+
+    // Remounting keeps the remembered browser width.
+    first.unmount();
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+      wrapper: wrapper(service),
+    });
+    await screen.findByRole("table", { name: "Records" });
+    const remountedBody = document.querySelector(".module-list-body") as HTMLElement;
+    expect(remountedBody.style.getPropertyValue("--filter-panel-width")).toBe("262px");
   });
 });

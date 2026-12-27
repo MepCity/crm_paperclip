@@ -603,6 +603,7 @@
       "show": "Show {name}",
       "moveUp": "Move {name} up",
       "moveDown": "Move {name} down",
+      "reorder": "Move {name}: up and down arrow keys",
       "edit": "Edit {name}",
       "delete": "Delete {name}",
       "noQueues": "There are no queues in this view yet.",
