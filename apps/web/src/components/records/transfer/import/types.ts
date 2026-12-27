@@ -66,8 +66,6 @@ export interface ImportWizardProps {
   historyHref: string;
 }
 
-export const MAX_FILE_BYTES = 25_000_000;
-
 export type Translate = (key: MessageKey, values?: MessageValues) => string;
 
 const errorCodes = english.records.transfer.errors as Record<string, string>;

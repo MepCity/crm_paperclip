@@ -2,7 +2,8 @@
 
 import { formatDateTime } from "@crm/core/format";
 import { compareText } from "@crm/core/text";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useTaskRail } from "@/components/shell/task-rail";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -80,6 +81,8 @@ export function ReportsScreen({
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [building, setBuilding] = useState(false);
+  useTaskRail(creating || building);
+  const restoreCreateFocus = useRef(false);
   const [primaryModule, setPrimaryModule] = useState("");
   const [deleting, setDeleting] = useState<readonly ReportListItem[]>([]);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
@@ -198,6 +201,7 @@ export function ReportsScreen({
             builderActions.save({ ...input, folder: folderOfName(input.folder, t) }, options),
         }}
         onCancel={() => {
+          restoreCreateFocus.current = true;
           setBuilding(false);
           setPrimaryModule("");
         }}
@@ -267,15 +271,20 @@ export function ReportsScreen({
         isOpen={creating}
         onOpenChange={(open) => (open ? setCreating(true) : closeCreate())}
         aria-labelledby="report-create-title"
-        panelStyle={{ width: "min(600px, 95vw)" }}
+        panelStyle={{ width: "min(var(--size-report-create-dialog), 95vw)" }}
       >
         <div className="space-y-6 p-8">
-          <h2 id="report-create-title" className="text-xl font-semibold">
+          <h2 id="report-create-title" className="text-(length:--size-task-title) font-semibold">
             {t("modules.observedFlows.createReport")}
           </h2>
-          <p className="leading-relaxed">{t("modules.reports.primaryDescription")}</p>
+          <div className="space-y-2">
+            <h3 className="font-semibold">{t("modules.observedFlows.selectPrimaryModule")}</h3>
+            <p className="leading-relaxed">{t("modules.reports.primaryDescription")}</p>
+          </div>
           <SearchableSelect
             label={t("modules.observedFlows.selectPrimaryModule")}
+            hideLabel
+            className="w-(--size-report-primary-select) max-w-full"
             valueText={
               primaryModule
                 ? display.getModulePlural(primaryModule)
@@ -359,7 +368,16 @@ export function ReportsScreen({
             />
           </div>
           {canManage && (
-            <Button variant="recordPrimary" onPress={() => setCreating(true)}>
+            <Button
+              ref={(button) => {
+                if (button && restoreCreateFocus.current) {
+                  restoreCreateFocus.current = false;
+                  button.focus();
+                }
+              }}
+              variant="recordPrimary"
+              onPress={() => setCreating(true)}
+            >
               {t("modules.reports.createReport")}
             </Button>
           )}

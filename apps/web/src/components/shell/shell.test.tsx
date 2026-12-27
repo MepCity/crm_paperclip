@@ -16,6 +16,7 @@ import { Navigation } from "./navigation";
 import { PageHeader } from "./page-header";
 import { PageTitle } from "./page-title";
 import { SettingsNavigation } from "./settings-navigation";
+import { useTaskRail } from "./task-rail";
 import { UserMenu } from "./user-menu";
 
 const navigation = vi.hoisted(() => ({
@@ -290,6 +291,38 @@ test("Mobile rail starts hidden and changes with viewport width", () => {
   expect(screen.getByLabelText("Navigation rail").className).toContain("hidden");
   view.unmount();
   expect(media.removeEventListener).toHaveBeenCalledWith("change", onChange);
+});
+
+test("Task routes and in-page tasks fold the desktop rail until the task ends", async () => {
+  function Content({ creating }: { creating: boolean }) {
+    useTaskRail(creating);
+    return <PageTitle title="Reports" />;
+  }
+  const shell = (creating = false) => (
+    <AppShell orgSlug="example" organizations={organizations} user={user}>
+      <Content creating={creating} />
+    </AppShell>
+  );
+  const view = render(shell());
+  const rail = screen.getByLabelText("Navigation rail");
+  expect(rail.className).toContain("shell-rail-expanded");
+
+  for (const path of ["/tab/Leads/import", "/tab/Reports/example-report/edit"]) {
+    navigation.path = `/crm/example${path}`;
+    view.rerender(shell());
+    expect(rail.className).toContain("w-16");
+    expect(rail.hasAttribute("data-rail-motion")).toBe(false);
+    navigation.path = "/crm/example/tab/Reports";
+    view.rerender(shell());
+    expect(rail.className).toContain("shell-rail-expanded");
+  }
+
+  await userEvent.click(screen.getByRole("button", { name: "Hide Menu" }));
+  view.rerender(shell(true));
+  expect(rail.className).toContain("w-16");
+  view.rerender(shell());
+  expect(rail.className).toContain("w-16");
+  expect(screen.getByRole("button", { name: "Show Menu" })).toBeTruthy();
 });
 
 /** The row inside its group; "Frequently Used" repeats the pages opened most above it. */

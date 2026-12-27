@@ -546,6 +546,33 @@ describe("report list", () => {
 });
 
 describe("report builder", () => {
+  it("opens modules before design and keeps the preview display controls available", async () => {
+    await deal("Preview", 10, "Qualification");
+    const user = await openList();
+    await user.click(screen.getByRole("button", { name: "Create Report" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create Report" });
+    const proceed = within(dialog).getByRole("button", { name: "Continue" });
+    expect(proceed).toHaveProperty("disabled", true);
+    await user.click(within(dialog).getByRole("button", { name: /Select Primary Module/ }));
+    await user.click(await screen.findByRole("option", { name: "Deals" }));
+    await user.click(proceed);
+    expect(await screen.findByRole("heading", { name: "Select Related Modules" })).toBeTruthy();
+    expect(screen.getByText("Parent Module")).toBeTruthy();
+    expect(screen.getByText("Child Module")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByRole("tab", { name: "Columns" }).getAttribute("aria-selected")).toBe("true");
+    expect(
+      within(screen.getByRole("region", { name: "Row Groups" })).getByText("No Group Selected"),
+    ).toBeTruthy();
+    const preview = screen.getByRole("region", { name: "Preview" });
+    const record = await within(preview).findByRole("cell", { name: "RT Preview" });
+    expect(record.hasAttribute("data-report-record-name")).toBe(true);
+    await user.click(within(preview).getByRole("button", { name: "Show details" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Detail Rows" }));
+    expect(within(preview).queryByRole("cell", { name: "RT Preview" })).toBeNull();
+  });
+
   it("creates a grouped report with totals through the screen and keeps it editable", async () => {
     await deal("a", 10, "Qualification");
     await deal("b", 32, "Qualification");

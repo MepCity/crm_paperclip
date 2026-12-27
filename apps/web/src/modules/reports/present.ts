@@ -20,6 +20,7 @@ import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { fiscalSpanLabel } from "@/lib/fiscal-labels";
 import { valueText } from "@/lib/records/value-text";
+import { nameFields } from "@/server/record-name";
 import { metricOf } from "./activity-summary";
 import { joinedDetailRow } from "./engine";
 import type {
@@ -349,6 +350,11 @@ function reportPresenter(
       t("reports.joined.band", { name, count }).toLocaleUpperCase(display.language),
     fieldLabel,
     isRelated: (field: FieldDefinition) => locate(field).relation !== undefined,
+    isRecordName: (path: FieldDefinition | null) => {
+      if (!path) return false;
+      const { module, field } = locate(path);
+      return nameFields(module).includes(field.apiName);
+    },
     columnLabel: (column: ReportColumn) =>
       column.field ? fieldLabel(column.field) : metricLabel(column.label),
     groupingLabel: (grouping: ReportGrouping) =>

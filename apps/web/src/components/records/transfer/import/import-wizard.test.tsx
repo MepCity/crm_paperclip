@@ -1,9 +1,12 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { ImportWizard } from "./import-wizard";
 import type { ImportJob, ImportPreview, ImportWizardClient } from "./types";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -81,6 +84,42 @@ test("Next is disabled until a file is chosen", async () => {
   );
   await user.upload(input(), csv());
   expect(next().hasAttribute("disabled")).toBe(false);
+});
+
+test("the Turkish upload step presents supported files, sample downloads and enforced limits", async () => {
+  render(
+    <LanguageProvider language="tr">
+      <ImportWizard
+        module="Leads"
+        moduleLabel="Müşteri Adayları"
+        client={{
+          sampleCsvUrl: "/sample.csv",
+          sampleXlsxUrl: "/sample.xlsx",
+          preview: vi.fn().mockResolvedValue(preview),
+          run: vi.fn(),
+        }}
+        onCancel={vi.fn()}
+        onDone={vi.fn()}
+        historyHref="/history"
+      />
+    </LanguageProvider>,
+  );
+  expect(await screen.findByRole("heading", { name: "Müşteri Adaylarını Aktar" })).toBeTruthy();
+  const steps = screen.getByRole("list", { name: "İçe aktarma adımları" });
+  expect(within(steps).getByText("Dosya Yükle").getAttribute("aria-current")).toBe("step");
+  const drop = screen.getByRole("group", { name: "Dosya yükle" });
+  expect(within(drop).getByRole("button", { name: "Dosyalara Gözat" })).toBeTruthy();
+  expect(within(drop).getByText("Desteklenen dosya türleri: CSV, XLSX, VCF")).toBeTruthy();
+  expect(within(drop).getByRole("link", { name: "CSV" }).getAttribute("href")).toBe("/sample.csv");
+  expect(within(drop).getByRole("link", { name: "XLSX" }).getAttribute("href")).toBe(
+    "/sample.xlsx",
+  );
+  expect(screen.getByText("Bir dosyada en fazla 5.000 veri satırı olabilir.")).toBeTruthy();
+  await userEvent.upload(input(), csv());
+  await userEvent.click(screen.getByRole("button", { name: "İleri" }));
+  await waitFor(() =>
+    expect(within(steps).getByText("Kayıt İşleme").getAttribute("aria-current")).toBe("step"),
+  );
 });
 
 test("another kind of file shows an error", async () => {
@@ -353,7 +392,10 @@ test("the Turkish headings name the outcome", async () => {
 
 test("steps run in the documented order: upload, record handling, field mapping", () => {
   setup();
-  const steps = screen.getAllByRole("listitem").map((item) => item.textContent);
+  const list = screen.getByRole("list", { name: "Import steps" });
+  const steps = within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
   expect(steps).toEqual(["1. Upload File", "2. Record Handling", "3. Field Mapping"]);
 });
 

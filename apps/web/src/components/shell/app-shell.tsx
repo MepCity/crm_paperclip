@@ -41,6 +41,7 @@ import { RAIL_WIDTH_PREFERENCE } from "./rail-width";
 import { RecentItemsButton } from "./recent-items";
 import { type RemindersControls, RemindersWindow } from "./reminders-window";
 import { SandboxStrip, type SandboxStripProps } from "./sandbox-strip";
+import { TaskRailContext } from "./task-rail";
 import { type ShellOrganization, type ShellUser, UserMenu } from "./user-menu";
 import "./shell.css";
 
@@ -139,8 +140,15 @@ function Shell({
   const [titleSlot] = useState(createPageTitleSlot);
   const [railVisible, setRailVisible] = useState<boolean | null>(null);
   const [isWide, setWide] = useState(false);
+  const [taskActive, setTaskActive] = useState(false);
+  const tabRoot = `/crm/${encodeURIComponent(orgSlug)}/tab/`;
+  const taskRoute =
+    pathname.startsWith(tabRoot) &&
+    /^(?:[^/]+\/import|Reports\/[^/]+\/edit)\/?$/.test(pathname.slice(tabRoot.length));
+  const task = taskRoute || taskActive;
   // A hidden menu leaves its icons behind where the page has room for them.
-  const isFolded = isWide && railVisible === false && !isCalendar;
+  const isFolded =
+    !isCalendar && (isWide ? task || railVisible === false : task && railVisible === null);
   const [railMotion, setRailMotion] = useState(false);
   const rail = useRailWidth();
   const mainContent = useRef<HTMLElement>(null);
@@ -168,6 +176,9 @@ function Shell({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  useLayoutEffect(() => {
+    if (task) setRailMotion(false);
+  }, [task]);
   useLayoutEffect(() => {
     if (!focusRailToggle.current) return;
     focusRailToggle.current = false;
@@ -202,7 +213,7 @@ function Shell({
               { orgSlug, userId: user.id },
               RAIL_WIDTH_PREFERENCE,
             )}
-            data-rail-motion={railMotion || undefined}
+            data-rail-motion={(railMotion && !task) || undefined}
             onTransitionEnd={(event) => {
               if (event.target === event.currentTarget && event.propertyName === "width") {
                 setRailMotion(false);
@@ -214,22 +225,26 @@ function Shell({
           >
             {isFolded && (
               <div className="flex h-(--size-topbar-height) w-16 shrink-0 items-center justify-center">
-                <TooltipTrigger>
-                  <Button
-                    ref={showControl}
-                    variant="railIcon"
-                    size="compact"
-                    aria-label={t("shell.showMenu")}
-                    aria-controls="navigation-rail"
-                    aria-expanded={false}
-                    onPress={() => toggleRail(true)}
-                    className="shell-rail-show size-(--size-rail-product-selector-height)"
-                  >
-                    <AppMark app={workspace} large />
-                    <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
-                  </Button>
-                  <Tooltip placement="right">{t("shell.showMenu")}</Tooltip>
-                </TooltipTrigger>
+                {task ? (
+                  <AppMark app={workspace} large />
+                ) : (
+                  <TooltipTrigger>
+                    <Button
+                      ref={showControl}
+                      variant="railIcon"
+                      size="compact"
+                      aria-label={t("shell.showMenu")}
+                      aria-controls="navigation-rail"
+                      aria-expanded={false}
+                      onPress={() => toggleRail(true)}
+                      className="shell-rail-show size-(--size-rail-product-selector-height)"
+                    >
+                      <AppMark app={workspace} large />
+                      <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+                    </Button>
+                    <Tooltip placement="right">{t("shell.showMenu")}</Tooltip>
+                  </TooltipTrigger>
+                )}
               </div>
             )}
             <div
@@ -415,7 +430,9 @@ function Shell({
               tabIndex={-1}
               className={`relative min-h-0 flex-1 overflow-auto outline-none ${isSettings ? "bg-bg" : "bg-surface"}`}
             >
-              <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>
+              <TaskRailContext.Provider value={setTaskActive}>
+                <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>
+              </TaskRailContext.Provider>
             </main>
           </div>
           <footer

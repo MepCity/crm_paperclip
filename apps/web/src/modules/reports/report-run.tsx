@@ -113,7 +113,7 @@ export function ReportRun({
       aria-busy={busy}
       className="min-w-0 space-y-3"
     >
-      <div className="flex min-h-9 items-center gap-4">
+      <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
         {!preview && result && (
           <p className="font-semibold">
             {t("modules.definitionWrites.total", {
@@ -121,7 +121,7 @@ export function ReportRun({
             })}
           </p>
         )}
-        {preview && result && (
+        {preview && (
           <p className="min-w-0 text-text-muted">{t("reports.builder.previewLimited")}</p>
         )}
         <p role="status" className="text-text-muted">
@@ -129,8 +129,12 @@ export function ReportRun({
         </p>
         <div className="ml-auto">
           <PopoverTrigger>
-            <Button variant="ghost" className="gap-1">
-              {showParts} <Icons.chevronDown className="size-4" aria-hidden />
+            <Button
+              variant="ghost"
+              className={preview ? "text-(--color-task-record-blue)! underline" : "gap-1"}
+            >
+              {showParts}
+              {!preview && <Icons.chevronDown className="size-4" aria-hidden />}
             </Button>
             <Popover title={showParts} hideTitle placement="bottom end">
               <div className="space-y-3">
@@ -161,6 +165,7 @@ export function ReportRun({
       {result && state.complete && !error && (
         <ReportTable
           result={result}
+          preview={preview}
           {...parts}
           sort={state.draft.sort}
           onSort={(sort: ReportSort) => state.update({ sort })}

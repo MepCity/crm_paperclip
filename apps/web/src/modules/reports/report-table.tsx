@@ -72,6 +72,7 @@ type ReportTableProps = {
   grandTotal?: boolean;
   /** Long texts continue on the next line. */
   wrap?: boolean;
+  preview?: boolean;
   /** The order the rows stand in, for the arrows of the headings. */
   sort?: ReportSort | null;
   /** With it every column heading offers to order the rows. */
@@ -94,6 +95,7 @@ function SingleReportTable({
   subtotals = true,
   grandTotal = true,
   wrap = true,
+  preview = false,
   sort,
   onSort,
   rowHref,
@@ -146,10 +148,11 @@ function SingleReportTable({
       ),
     ),
   ];
-  const cellOf = (key: string, content: ReactNode, align: string, span = 1) => (
+  const cellOf = (key: string, content: ReactNode, align: string, span = 1, recordName = false) => (
     <td
       key={key}
       colSpan={span}
+      data-report-record-name={recordName || undefined}
       className={`border-r border-border px-3 py-2 last:border-r-0 ${align}`}
     >
       {content}
@@ -270,6 +273,8 @@ function SingleReportTable({
                               text
                             ),
                             !field || isReportNumber(field) ? "text-right" : "",
+                            1,
+                            preview && presenter.isRecordName(field),
                           );
                         }),
                         ...extra.map(({ label }) => {

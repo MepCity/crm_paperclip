@@ -18,6 +18,7 @@ export function JoinedReportTable({
   subtotals = true,
   grandTotal = true,
   wrap = true,
+  preview = false,
 }: {
   result: ReportResult;
   joined: JoinedReportResult;
@@ -25,6 +26,7 @@ export function JoinedReportTable({
   subtotals?: boolean;
   grandTotal?: boolean;
   wrap?: boolean;
+  preview?: boolean;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -138,7 +140,13 @@ export function JoinedReportTable({
                         const row = rows[band.index];
                         return [
                           ...band.columns.map(({ field, label }, col) => (
-                            <td key={`${band.index}:${field?.apiName ?? label}`} className={CELL}>
+                            <td
+                              key={`${band.index}:${field?.apiName ?? label}`}
+                              className={CELL}
+                              data-report-record-name={
+                                (preview && band.presenter.isRecordName(field)) || undefined
+                              }
+                            >
                               {row &&
                                 band.presenter.cell(
                                   field,

@@ -1,0 +1,27 @@
+.report-builder-preview thead th {
+  font-size: var(--size-report-preview-heading);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.report-builder-preview :is(th, td) {
+  border: 1px solid var(--color-border);
+}
+
+.report-builder-preview table {
+  border-collapse: collapse;
+}
+
+.report-builder-preview [data-report-record-name] {
+  color: var(--color-task-record-blue);
+}
+.report-settings-tabs [role="tab"] {
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+}
+
+.report-settings-tabs [role="tab"][data-selected] {
+  border-color: var(--color-record-tab-border);
+  background-color: var(--color-record-tab-selected);
+  color: var(--color-text-strong);
+}
