@@ -325,7 +325,8 @@ test("Task Subject suggestions and Due Date calendar supplement editable text", 
   await expect(calendar).toBeVisible();
   const calendarBox = await calendar.locator("..").boundingBox();
   expect(calendarBox).not.toBeNull();
-  expect(calendarBox?.width).toBeGreaterThanOrEqual(329);
+  expect(calendarBox?.width).toBeCloseTo(250, 0);
+  await expect(calendar.getByRole("grid").locator("tbody tr")).toHaveCount(6);
   if (process.env.PAPERCLIP_RUN_SCRATCH_DIR)
     await page.screenshot({
       path: `${process.env.PAPERCLIP_RUN_SCRATCH_DIR}/task-due-date-calendar.png`,
@@ -337,4 +338,25 @@ test("Task Subject suggestions and Due Date calendar supplement editable text", 
   await due.fill("31.02.2026");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Please enter a valid Due Date.")).toBeVisible();
+});
+
+test("the date calendar opens above an input at the bottom of the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
+  await openCreate(page);
+  const due = page.getByRole("textbox", { name: "Due Date", exact: true });
+  await due.evaluate((input) => {
+    Object.assign(input.style, {
+      position: "fixed",
+      bottom: "12px",
+      left: "50%",
+      width: "200px",
+      zIndex: "50",
+    });
+  });
+  await due.click();
+  const calendar = page.getByRole("dialog", { name: "Due Date calendar" });
+  await expect(calendar.locator("..")).toHaveAttribute("data-placement", "top");
+  await due.press("Escape");
+  await expect(calendar).toBeHidden();
+  await expect(due).toBeFocused();
 });

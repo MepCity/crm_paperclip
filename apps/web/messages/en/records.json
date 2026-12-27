@@ -377,7 +377,23 @@
     "defaultSubject": "Call scheduled with {person}",
     "unknownPerson": "Unknown"
   },
+  "begin": {
+    "organize": {
+      "heading": "Organize your records",
+      "text": "Keep related details together so you can see the full picture."
+    },
+    "find": {
+      "heading": "Find the details you need",
+      "text": "Use list views and filters to find the records you need."
+    },
+    "update": {
+      "heading": "Keep records up to date",
+      "text": "Update details as they change so your team can stay informed."
+    }
+  },
   "kanban": {
+    "selectColumn": "Select records in {column}",
+    "overdueActivity": "Open overdue activity",
     "newTask": "New task for {name}",
     "addActivity": "Add activity for {name}",
     "settingsTitle": "Kanban View - Settings",

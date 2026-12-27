@@ -199,6 +199,34 @@ test("Deals board renders all 9 stages in metadata order with counts, percentage
 
   // Exactly 3 links on the card
   await expect(firstCard.locator("a")).toHaveCount(3);
+
+  const header = qualCol.locator("header");
+  await expect(header).toHaveCSS("border-top-width", "4px");
+  await expect(header).toHaveCSS("font-size", "14px");
+  await expect(header.locator(".record-board-total")).toHaveCSS("font-size", "15px");
+  await page.mouse.move(0, 0);
+  const columnCheckbox = header.getByRole("checkbox");
+  const cardCheckbox = firstCard.getByRole("checkbox");
+  const addActivity = firstCard.getByRole("button", { name: /Add activity/ });
+  const footer = qualCol.locator(".record-board-footer");
+  await expect(columnCheckbox).toHaveCSS("opacity", "0");
+  await expect(cardCheckbox).toHaveCSS("opacity", "0");
+  await expect(addActivity).toHaveCSS("opacity", "0");
+  await expect(footer).toHaveCSS("opacity", "0");
+  await header.hover();
+  await expect(columnCheckbox).toHaveCSS("opacity", "1");
+  await expect(footer).toHaveCSS("opacity", "1");
+  await firstCard.hover();
+  await expect(addActivity).toHaveCSS("opacity", "1");
+  await expect(addActivity).toHaveCSS("width", "18px");
+  await expect(cardCheckbox).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await addActivity.focus();
+  await expect(addActivity).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: /Add activity/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(addActivity).toBeFocused();
 });
 
 test("Create Deal from column footer opens create form with pre-selected stage", async ({
@@ -215,6 +243,7 @@ test("Create Deal from column footer opens create form with pre-selected stage",
   const col = board.locator('[data-board-column="Needs Analysis"]');
   const createBtn = col.locator("[data-board-footer-create]");
   await createBtn.scrollIntoViewIfNeeded();
+  await col.locator("header").hover();
   await createBtn.click();
 
   // Navigates to create deal form

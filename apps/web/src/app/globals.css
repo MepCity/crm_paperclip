@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./shell-tokens.css";
 @import "./themes.css";
+@import "./native-select.css";
 
 /* Only the namespaces Tailwind generates utilities from are mapped here. The --size-*
    metrics are plain custom properties; consume them with var() or with the

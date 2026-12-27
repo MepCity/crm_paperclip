@@ -19,11 +19,7 @@ export const projectsScreenDefinition = (): ModuleScreenDefinition =>
       heading: empty.heading,
       text: empty.text,
       createLabel: empty.start,
-      cards: [
-        { ...empty.connect, icon: Icons.briefcase },
-        { ...empty.track, icon: Icons.barChart },
-        { ...empty.deliver, icon: Icons.checkSquare },
-      ],
+      cards: [empty.connect, empty.track, empty.deliver],
     },
     form: {
       omitted: [...INVENTORY_OMITTED_FIELDS, "Progress", "Logged_Hours", "Billable_Hours"],

@@ -3,6 +3,7 @@
 import type { FormatOptions } from "@crm/core/format";
 import { formatCurrency, formatNumber } from "@crm/core/format";
 import type { FieldDefinition, KanbanView, PicklistOption, RecordData } from "@crm/core/records";
+import { isActivityParent } from "@crm/core/records/activities";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
@@ -15,8 +16,10 @@ import { recordAllows, useModulePermission, useToolPermission } from "@/lib/acce
 import { invalidateModuleLists, useRecordSummary } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { RELATED_TO_PARENTS } from "@/lib/records/parent-activities";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import { homeCurrencyCode, recordFormat } from "@/lib/records/record-format";
+import { BoardCardActions } from "./board-card-actions";
 import { useSelectedKanbanView } from "./kanban-selection";
 import { KanbanViewDialog, kanbanGroupFields } from "./kanban-view-dialog";
 import {
@@ -146,7 +149,8 @@ function CategorizedBoard({
   const options: readonly PicklistOption[] = (field.picklist ?? []).filter(
     (option) => option.storedValue !== NONE_OPTION,
   );
-  const labels = new Map(options.map((option) => [option.storedValue, option.displayValue]));
+  const optionsByValue = new Map(options.map((option) => [option.storedValue, option]));
+  const supportsActivities = isActivityParent(module) || Object.hasOwn(RELATED_TO_PARENTS, module);
   // Options first, then values that are no option any more, then the records without a value.
   const keys = [
     ...new Set([
@@ -157,7 +161,7 @@ function CategorizedBoard({
         .sort((a, b) => Number(a === UNACCOUNTED) - Number(b === UNACCOUNTED)),
     ]),
   ];
-  const { cards, loading } = useBoardCards({
+  const { cards, overdueIds, loading } = useBoardCards({
     module,
     orgSlug,
     query: { ...scope, perPage, ...(sort ? { sort } : {}) },
@@ -180,9 +184,11 @@ function CategorizedBoard({
     const groups = (summary.data ?? []).filter((item) => columnOf(item.value) === key);
     const sum = groups.reduce((total, group) => total + (group.sum ?? 0), 0);
     const own = cards.get(key);
+    const option = optionsByValue.get(key);
     return {
       key,
-      label: key === UNACCOUNTED ? t("records.kanban.unaccounted") : (labels.get(key) ?? key),
+      label: key === UNACCOUNTED ? t("records.kanban.unaccounted") : (option?.displayValue ?? key),
+      ...(option?.color ? { color: option.color } : {}),
       count: groups.reduce((total, group) => total + group.count, 0),
       ...(summed
         ? {
@@ -203,6 +209,19 @@ function CategorizedBoard({
           format,
           orgSlug,
         }),
+        ...(supportsActivities
+          ? {
+              actions: (
+                <BoardCardActions
+                  orgSlug={orgSlug}
+                  module={module}
+                  record={record}
+                  name={String(record.fields[linkField] ?? record.id)}
+                  overdue={overdueIds.has(record.id)}
+                />
+              ),
+            }
+          : {}),
       })),
     };
   });

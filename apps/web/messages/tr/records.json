@@ -377,7 +377,23 @@
     "defaultSubject": "Arama {person} ile zamanlandı",
     "unknownPerson": "Bilinmiyor"
   },
+  "begin": {
+    "organize": {
+      "heading": "Kayıtlarınızı düzenleyin",
+      "text": "İlgili bilgileri bir arada tutarak kayıtlarınızı bütün olarak görün."
+    },
+    "find": {
+      "heading": "Aradığınız bilgileri bulun",
+      "text": "Liste görünümleri ve filtrelerle ihtiyaç duyduğunuz kayıtlara ulaşın."
+    },
+    "update": {
+      "heading": "Kayıtlarınızı güncel tutun",
+      "text": "Bilgiler değiştikçe kayıtları güncelleyerek ekibinizi bilgilendirin."
+    }
+  },
   "kanban": {
+    "selectColumn": "{column} sütunundaki kayıtları seç",
+    "overdueActivity": "Gecikmiş açık aktivite",
     "newTask": "{name} için yeni görev",
     "addActivity": "{name} için aktivite ekle",
     "settingsTitle": "Kanban Görünümü - Ayarlar",

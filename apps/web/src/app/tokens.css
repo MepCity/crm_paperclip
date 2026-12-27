@@ -64,6 +64,12 @@
   --color-focus-ring: #5464f2;
   --color-overlay: #313949;
 
+  --color-board-header: #d9f4f7;
+  --color-board-header-rule: #96d0d0;
+  --color-board-count: #bde4e7;
+  --color-intro-illustration-backdrop: #edf0f4;
+  --color-date-picker-outside: #6b7487;
+
   /* Navigation rail */
   --color-rail-surface: #223458;
   --color-rail-surface-raised: #374d7f;
@@ -156,6 +162,26 @@
   --text-xl: 1.15625rem;
   --text-2xl: 1.28125rem;
   --text-3xl: 1.875rem;
+
+  --text-control: 0.875rem;
+  --text-board-total: 0.9375rem;
+  --text-intro-title: 1.25rem;
+  --font-weight-medium: 500;
+
+  --size-board-header-rule: 4px;
+  --size-board-card-line: 22px;
+  --size-board-plus: 18px;
+  --size-board-footer: 40px;
+  --size-native-select-row: 32px;
+  --size-native-select-caret: 8px;
+  --size-native-select-picker-inset: 4px;
+  --size-native-select-picker-max-height: 300px;
+  --size-date-picker-cell: 32px;
+  --size-date-picker-inset: 12px;
+  --size-intro-margin: 12px;
+  --size-intro-illustration: 150px;
+  --size-intro-caption-width: 38ch;
+  --radius-native-select: 4px;
 
   /* Measured corners: 2–3 px (--radius-sm, kept at 2 px), about 6 px (--radius-md),
      8 px (--radius-lg) and about 16 px (--radius-xl). --radius-full is the circular avatar. */

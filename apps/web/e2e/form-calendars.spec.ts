@@ -48,7 +48,7 @@ for (const form of forms) {
       const panelBox = await calendar.locator("..").boundingBox();
       expect(inputBox).not.toBeNull();
       expect(panelBox).not.toBeNull();
-      expect(panelBox?.width ?? 0).toBeGreaterThanOrEqual(inputBox?.width ?? 0);
+      expect(panelBox?.width).toBeCloseTo(250, 0);
       await calendar.getByRole("button", { name: /November 15, 2026/ }).click();
       await expect(input).toHaveValue("15.11.2026");
       await expect(calendar).toBeHidden();

@@ -1146,10 +1146,11 @@ function ModuleListScreenLoaded({
   const perPage = listPage.perPage;
 
   // A module without records opens on a card of its own; its list stays reachable by view address.
-  const landing =
-    (begin || config.alwaysLands) && records.length === 0 && total === 0 && !hasActiveFilter
-      ? config.emptyState
-      : undefined;
+  const showLanding =
+    (begin || (config.alwaysLands && config.emptyState)) &&
+    records.length === 0 &&
+    total === 0 &&
+    !hasActiveFilter;
   const pageRecordIds = new Set(records.map((record) => record.id));
   // A board shows records of every column and a split view those of every part, not of one page.
   const manyPages = presentation === "board" || presentation === "split";
@@ -1685,18 +1686,18 @@ function ModuleListScreenLoaded({
     ];
     return rows.filter((action): action is MenuAction => Boolean(action));
   };
-  if (landing)
+  if (showLanding) {
+    const landing = config.emptyState;
     return (
-      <div className="module-list-page">
+      <>
         <ModuleListEmptyState
-          heading={catalogText(landing.heading)}
-          text={catalogText(landing.text)}
-          cards={landing.cards?.map((card) => ({
-            ...card,
+          heading={landing ? catalogText(landing.heading) : pluralLabel}
+          text={landing && catalogText(landing.text)}
+          cards={landing?.cards?.map((card) => ({
             heading: catalogText(card.heading),
             text: catalogText(card.text),
           }))}
-          createLabel={landing.createLabel && catalogText(landing.createLabel)}
+          createLabel={landing?.createLabel ? catalogText(landing.createLabel) : createLabel}
           onCreate={
             allow.create
               ? () =>
@@ -1718,8 +1719,9 @@ function ModuleListScreenLoaded({
               onClose: () => setQuickCreateOpen(false),
             })
           : null}
-      </div>
+      </>
     );
+  }
   return (
     <div
       className="module-list-page"
