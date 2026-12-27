@@ -26,12 +26,15 @@ afterEach(() => {
 });
 
 describe("ModuleListClient", () => {
-  it("renders an empty placeholder while metadata loads", () => {
+  it("renders a list skeleton while metadata loads", () => {
     hooks.useModule.mockReturnValue({ isLoading: true, isError: false, data: undefined });
     hooks.useUsers.mockReturnValue({ isLoading: true, isError: false, data: undefined });
     const { container } = render(<ModuleListClient orgSlug="org" definition={definition} />);
     expect(screen.queryByRole("heading")).toBeNull();
-    expect(container.querySelector(".module-list-page")).toBeTruthy();
+    expect(container.querySelector(".module-list-page[data-list-skeleton]")).toBeTruthy();
+    expect(container.querySelectorAll('[data-part="skeleton-row"]').length).toBeGreaterThanOrEqual(
+      8,
+    );
     // Asked together with the fields, not after them.
     expect(hooks.useViews).toHaveBeenCalledWith("Contacts");
   });

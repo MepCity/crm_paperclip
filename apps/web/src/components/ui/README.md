@@ -969,6 +969,25 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-calendar-sidebar-max-width` | `356px` | Calendar left panel maximum width (+100 px) | measured |
 | `--size-card-title-font` | `14px` | Dashboard and home page card title font size | measured |
 | `--duration-card-controls` | `150ms` | Dashboard and home page card hover/focus control transition | measured |
+| `--color-analytics-scope-pill` | `#e2e6f0` | Analytics board scope pill background | measured |
+| `--color-target-meter-track` | `#e5e9f2` | Target meter light-grey track arc | measured |
+| `--color-target-meter-below` | `#f68d2e` | Target meter reached arc when below target | measured |
+| `--color-target-meter-needle` | `#313949` | Target meter needle fill | measured |
+| `--color-target-bar-fill` | `#a7e8be` | Target bar light-green fill | measured |
+| `--color-list-skeleton-bar` | `#dde4f0` | List loading skeleton grey-blue bar fill | measured |
+| `--radius-analytics-control` | `4px` | Analytics heading selects and buttons corner radius | measured |
+| `--size-analytics-control-height` | `32px` | Analytics heading controls height | measured |
+| `--size-analytics-group-select-width` | `74px` | Analytics board group select width | measured |
+| `--size-card-grid-gap` | `12px` | Dashboard and home page card grid gap | measured |
+| `--size-kpi-value-font` | `20px` | Analytics KPI card primary number font size | measured |
+| `--size-kpi-change-font` | `14px` | Analytics KPI card change percent font size | measured |
+| `--size-kpi-relative-font` | `13px` | Analytics KPI card previous-period line font size | measured |
+| `--size-target-bar-height` | `60px` | Target bar fill height | measured |
+| `--size-quotes-overview-height` | `32px` | Quotes list overview folded bar height | measured |
+| `--size-booking-tile-label-font` | `14px` | Booking insights tile label font size | measured |
+| `--size-booking-tile-value-font` | `18px` | Booking insights tile number font size | measured |
+| `--size-list-skeleton-bar` | `12px` | List loading skeleton bar height | measured |
+| `--size-list-skeleton-row-pitch` | `55px` | List loading skeleton row vertical pitch | measured |
 
 ### Measured values that carry no token
 

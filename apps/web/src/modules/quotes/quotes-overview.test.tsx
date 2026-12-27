@@ -49,6 +49,8 @@ it("reads nothing while folded and shows four figures when opened", async () => 
   const { records, count, summarize } = await show();
   const strip = screen.getByRole("button", { name: new RegExp(title) });
   expect(strip.textContent).toContain("Show");
+  expect(strip.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 4.5 8");
+  expect(within(strip).getByText("Show").className).toContain("text-primary");
   expect([count.mock.calls.length, summarize.mock.calls.length]).toEqual([0, 0]);
   await user.click(strip);
   const panel = within(await screen.findByRole("region", { name: title }));

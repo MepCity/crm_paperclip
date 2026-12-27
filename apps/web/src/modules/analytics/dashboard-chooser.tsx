@@ -49,12 +49,16 @@ export function DashboardChooser({
       }}
     >
       <Button
-        variant="recordSelector"
-        className="max-w-96 gap-3 font-semibold"
+        variant="ghost"
+        size="compact"
+        className="h-full min-w-0 flex-1 justify-between gap-2.5 rounded-none rounded-r-(--radius-analytics-control) pl-0.5 pr-2.5 text-sm font-semibold text-text"
         aria-label={`${t("modules.analytics.overviewSelector")}: ${current.name}`}
       >
         <span className="truncate">{current.name}</span>
-        <Icons.chevronDown className="size-4 shrink-0" aria-hidden />
+        <Icons.recordFormCaret
+          className="h-(--size-form-caret-height) w-(--size-form-caret-width) shrink-0 text-(--color-form-caret)"
+          aria-hidden="true"
+        />
       </Button>
       <Popover
         title={t("modules.analytics.overviewSelector")}

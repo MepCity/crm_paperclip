@@ -27,6 +27,106 @@ import type { Overview } from "./types";
 const TABS = ["overview", "preferences", "form"] as const;
 type TabId = (typeof TABS)[number];
 const CARDS = ["collection", "processing", "request"] as const;
+type CardId = (typeof CARDS)[number];
+
+function ComplianceIllustration({ kind }: { kind: CardId }) {
+  return (
+    <svg
+      viewBox="0 0 120 88"
+      className="h-22 w-30 shrink-0"
+      fill="none"
+      aria-hidden="true"
+      data-illustration={kind}
+    >
+      <circle cx="60" cy="44" r="36" fill="var(--color-illustration-paper)" />
+      {kind === "collection" && (
+        <>
+          <rect
+            x="32"
+            y="18"
+            width="42"
+            height="52"
+            rx="5"
+            fill="var(--color-surface)"
+            stroke="var(--color-illustration-line)"
+            strokeWidth="2"
+          />
+          <path
+            d="M42 32h22M42 42h18M42 52h14"
+            stroke="var(--color-illustration-quiet)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          <circle cx="76" cy="54" r="14" fill="var(--color-success)" />
+          <path
+            d="m70 54 4 4 8-8"
+            stroke="var(--color-success-text)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
+      {kind === "processing" && (
+        <>
+          <rect
+            x="28"
+            y="24"
+            width="64"
+            height="40"
+            rx="6"
+            fill="var(--color-surface)"
+            stroke="var(--color-illustration-line)"
+            strokeWidth="2"
+          />
+          <circle
+            cx="50"
+            cy="44"
+            r="10"
+            fill="var(--color-illustration-fill)"
+            stroke="var(--color-illustration-ink)"
+            strokeWidth="2"
+          />
+          <circle cx="50" cy="44" r="3.5" fill="var(--color-primary)" />
+          <path
+            d="M66 37h16M66 44h12M66 51h16"
+            stroke="var(--color-illustration-quiet)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {kind === "request" && (
+        <>
+          <rect
+            x="26"
+            y="26"
+            width="54"
+            height="38"
+            rx="5"
+            fill="var(--color-surface)"
+            stroke="var(--color-illustration-line)"
+            strokeWidth="2"
+          />
+          <path
+            d="m28 29 25 18 25-18"
+            stroke="var(--color-illustration-ink)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="80" cy="56" r="13" fill="var(--color-primary)" />
+          <path
+            d="M80 51v6M80 61h.01"
+            stroke="var(--color-primary-text)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
 
 interface PersonalProps {
   orgSlug: string;
@@ -45,17 +145,16 @@ export function ComplianceScreen({
   const t = useUiTranslations();
   return (
     <section aria-label={t("compliance.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("compliance.title")}</h2>
       <Tabs>
         <TabList aria-label={t("compliance.areas.label")}>
           <Tab id="personal">{t("compliance.areas.personal")}</Tab>
           <Tab id="health">{t("compliance.areas.health")}</Tab>
         </TabList>
         {/* Both stay mounted: what was changed in one survives a look at the other. */}
-        <TabPanel id="personal" shouldForceMount className="space-y-6 data-inert:hidden">
+        <TabPanel id="personal" shouldForceMount className="space-y-6 pt-6 data-inert:hidden">
           <PersonalArea {...personal} />
         </TabPanel>
-        <TabPanel id="health" shouldForceMount className="space-y-6 data-inert:hidden">
+        <TabPanel id="health" shouldForceMount className="space-y-6 pt-6 data-inert:hidden">
           <HealthArea orgSlug={personal.orgSlug} initial={health} marked={healthFields} />
         </TabPanel>
       </Tabs>
@@ -98,32 +197,45 @@ function PersonalArea({ orgSlug, initial, modules, overview, users }: PersonalPr
 
   if (!stored.enabled)
     return (
-      <>
-        <h3 className="text-lg font-semibold">{t("compliance.start")}</h3>
-        <p className="max-w-3xl text-md text-text">{t("compliance.intro")}</p>
-        <ul className="grid gap-4 lg:grid-cols-3">
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <p className="max-w-3xl text-[length:var(--text-settings-body)] text-text-muted">
+            {t("compliance.intro")}
+          </p>
+          <h2 className="text-md font-semibold text-text-strong">{t("compliance.start")}</h2>
+        </div>
+        <ul className="grid gap-8 pt-2 lg:grid-cols-3">
           {CARDS.map((card) => (
-            <li key={card} className="rounded-md border border-border p-5">
-              <h3 className="font-semibold text-text">{t(`compliance.cards.${card}.title`)}</h3>
+            <li key={card} className="flex flex-col items-center px-4 text-center">
+              <ComplianceIllustration kind={card} />
+              <h3 className="mt-4 text-md font-semibold text-text-strong">
+                {t(`compliance.cards.${card}.title`)}
+              </h3>
               <p className="mt-2 text-sm text-text-muted">{t(`compliance.cards.${card}.text`)}</p>
             </li>
           ))}
         </ul>
-        <p className="max-w-3xl text-sm text-text-muted">{t("compliance.notAdvice")}</p>
         <Problem result={result} />
-        <Button
-          isPending={pending}
-          onPress={() =>
-            void save({
-              ...draft,
-              enabled: true,
-              modules: draft.modules.length ? draft.modules : [...DEFAULT_MODULES],
-            })
-          }
-        >
-          {t("compliance.enable")}
-        </Button>
-      </>
+        <div className="flex flex-col items-center gap-3 pt-4">
+          <Button
+            variant="primary"
+            className="bg-none bg-success text-success-text data-hovered:bg-success-hover data-pressed:bg-success-pressed"
+            isPending={pending}
+            onPress={() =>
+              void save({
+                ...draft,
+                enabled: true,
+                modules: draft.modules.length ? draft.modules : [...DEFAULT_MODULES],
+              })
+            }
+          >
+            {t("compliance.enable")}
+          </Button>
+          <p className="max-w-2xl text-center text-xs text-text-muted">
+            {t("compliance.notAdvice")}
+          </p>
+        </div>
+      </div>
     );
 
   return (

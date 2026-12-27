@@ -1,5 +1,9 @@
 .quotes-overview {
   position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--size-quotes-overview-height);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-panel-border);
 }
 

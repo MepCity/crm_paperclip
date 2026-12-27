@@ -88,12 +88,27 @@ describe("CalendarBookingScreen", () => {
         orgSlug="acme"
         hasBusinessHours
         rights={{ team: true, meeting: true, call: true }}
+        stats={{ visits: 12, booked: 4, rescheduled: 1, cancelled: 0 }}
       />,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("tab", { name: "Appointments" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Meetings" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Calls" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create Calendar Booking" })).toBeTruthy();
     expect(screen.getByRole("cell", { name: "No records found" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Booking Form Insights" })).toBeTruthy();
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    const visitsLabel = screen.getByText("Visits");
+    expect(visitsLabel.className).toContain("text-[length:var(--size-booking-tile-label-font)]");
+    const visitsTile = visitsLabel.parentElement;
+    expect(visitsTile?.className).toContain("rounded-(--radius-settings-card)");
+    expect(visitsTile?.className).toContain("border-border");
+    expect(visitsTile?.className).toContain("bg-surface");
+    const visitsValue = visitsTile?.querySelector("dd");
+    expect(visitsValue?.textContent).toBe("12");
+    expect(visitsValue?.className).toContain("text-[length:var(--size-booking-tile-value-font)]");
+    expect(visitsValue?.className).toContain("font-semibold");
   });
 });

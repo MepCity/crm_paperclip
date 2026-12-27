@@ -77,8 +77,19 @@ const saveButton = (area: string, name: string) =>
 describe("settings", () => {
   it("explains itself while off and turns on for the usual modules", async () => {
     show(NO_COMPLIANCE);
+    const section = screen.getByRole("region", { name: "Uyumluluk Ayarları" });
+    const tablist = within(section).getByRole("tablist");
+    expect(screen.queryByRole("heading", { name: "Uyumluluk Ayarları" })).toBeNull();
+    const intro = screen.getByText(/KVKK ve GDPR/);
+    const heading = screen.getByRole("heading", { name: "GDPR Uyumluluğu ayarlarını etkinleştir" });
+    expect(tablist.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(intro.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.querySelectorAll("[data-illustration]")).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Veri Toplama" })).toBeDefined();
-    await userEvent.click(screen.getByRole("button", { name: "GDPR Uyumluluğunu Etkinleştir" }));
+    const enable = screen.getByRole("button", { name: "GDPR Uyumluluğunu Etkinleştir" });
+    expect(enable.className).toContain("bg-success");
+    expect(enable.parentElement?.className).toContain("items-center");
+    await userEvent.click(enable);
     expect(actions.saveSettings).toHaveBeenCalledWith(
       "acme",
       expect.objectContaining({ enabled: true, modules: ["Leads", "Contacts", "Vendors"] }),

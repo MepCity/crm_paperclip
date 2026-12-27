@@ -112,6 +112,7 @@ import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
 import { FilterPanel } from "./filter-panel";
 import { type CreateMenuId, createMenuOf, listMenu } from "./list-menu";
+import { ListSkeleton } from "./list-skeleton";
 import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
 import { type MassTool, massToolAllowed, massToolOf } from "./mass-tools";
@@ -355,7 +356,7 @@ export function ModuleListScreen({
 
   if (viewsQuery.isError) throw viewsQuery.error;
   if (viewsQuery.isLoading) {
-    return <div className="module-list-page" aria-hidden="true" />;
+    return <ListSkeleton />;
   }
   if (!resolvedViewId) {
     return <ListNotFound />;
@@ -1085,7 +1086,7 @@ function ModuleListScreenLoaded({
   const listPage = useAcceptedSnapshot ? acceptedListSnapshot.list : (list.data ?? null);
 
   if (initialLoading || !view || !listQuery || !listPage) {
-    return <div className="module-list-page" aria-hidden="true" />;
+    return <ListSkeleton />;
   }
 
   const records = listPage.records;

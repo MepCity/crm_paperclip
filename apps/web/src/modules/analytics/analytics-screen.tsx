@@ -326,9 +326,13 @@ export function AnalyticsScreen({
       aria-label={t("modules.analytics.analytics")}
       className={`min-h-full bg-bg p-4 text-md text-text ${screen.on ? FULL_SCREEN_CLASS : ""}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 print:hidden">
-        <div className="group flex flex-wrap items-center gap-3">
-          <CategorySelect value={category} onChange={setCategory} />
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 print:hidden">
+        <div className="group flex flex-wrap items-center gap-2.5">
+          <CategorySelect
+            value={category}
+            onChange={setCategory}
+            className="w-(--size-analytics-group-select-width)"
+          />
           {only !== null && (
             <Link
               href={dashboardPath(orgSlug, view.id)}
@@ -338,47 +342,55 @@ export function AnalyticsScreen({
               <Icons.arrowLeft className="size-4" aria-hidden />
             </Link>
           )}
-          <Button
-            variant="icon"
-            aria-pressed={favorite}
-            aria-label={t(favorite ? "dashboards.removeFavorite" : "dashboards.addFavorite", {
-              name,
-            })}
-            isDisabled={busy}
-            onPress={() =>
-              void perform(
-                () => actions.favorite(view.id, !favorite),
-                () => {
-                  setFavorite(!favorite);
-                  router.refresh();
-                },
-              )
-            }
-          >
-            <span aria-hidden>{favorite ? "★" : "☆"}</span>
-          </Button>
-          <DashboardChooser
-            orgSlug={orgSlug}
-            current={{ id: view.id, name }}
-            items={listed}
-            onFavorite={(item) =>
-              void perform(
-                () => actions.favorite(item.id, !item.favorite),
-                () => {
-                  if (item.id === view.id) setFavorite(!item.favorite);
-                  router.refresh();
-                },
-              )
-            }
-          />
+          <div className="crm-field-focus inline-flex h-(--size-analytics-control-height) max-w-96 items-center rounded-(--radius-analytics-control) border border-control-border bg-surface">
+            <Button
+              variant="icon"
+              size="compact"
+              aria-pressed={favorite}
+              aria-label={t(favorite ? "dashboards.removeFavorite" : "dashboards.addFavorite", {
+                name,
+              })}
+              isDisabled={busy}
+              className={`flex h-full shrink-0 items-center justify-center rounded-none rounded-l-(--radius-analytics-control) pl-2.5 pr-1.5 text-sm ${favorite ? "text-primary" : "text-text-muted"}`}
+              onPress={() =>
+                void perform(
+                  () => actions.favorite(view.id, !favorite),
+                  () => {
+                    setFavorite(!favorite);
+                    router.refresh();
+                  },
+                )
+              }
+            >
+              <span aria-hidden>{favorite ? "★" : "☆"}</span>
+            </Button>
+            <DashboardChooser
+              orgSlug={orgSlug}
+              current={{ id: view.id, name }}
+              items={listed}
+              onFavorite={(item) =>
+                void perform(
+                  () => actions.favorite(item.id, !item.favorite),
+                  () => {
+                    if (item.id === view.id) setFavorite(!item.favorite);
+                    router.refresh();
+                  },
+                )
+              }
+            />
+          </div>
           <span
             role="status"
             aria-label={t("modules.analytics.scopeAllUsers", {
               scope: t(`dashboards.access.${view.access}`),
             })}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-text-muted"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full bg-(--color-analytics-scope-pill) px-3 text-xs text-text"
           >
-            {view.access === "everyone" && <Icons.globe className="size-3" aria-hidden />}
+            {view.access === "private" ? (
+              <Icons.userRound className="size-3.5 shrink-0 text-text-muted" aria-hidden />
+            ) : (
+              <Icons.users className="size-3.5 shrink-0 text-text-muted" aria-hidden />
+            )}
             {t(`dashboards.access.${view.access}`)}
           </span>
           {canEdit && !screen.on && (
@@ -406,6 +418,8 @@ export function AnalyticsScreen({
           {view.filter && (
             <Button
               variant="icon"
+              size="compact"
+              className="h-(--size-analytics-control-height) w-(--size-analytics-control-height) rounded-(--radius-analytics-control)"
               aria-expanded={filterOpen}
               aria-label={t(wide ? "dashboards.wide.active" : "dashboards.wide.open")}
               onPress={() => setFilterOpen(!filterOpen)}
@@ -415,20 +429,28 @@ export function AnalyticsScreen({
           )}
           <Button
             variant="icon"
+            size="compact"
+            className="h-(--size-analytics-control-height) w-(--size-analytics-control-height) rounded-(--radius-analytics-control)"
             aria-label={t("modules.analytics.refreshAll")}
             onPress={() => void loadAll()}
           >
             <Icons.refresh className="size-4" aria-hidden />
           </Button>
           {screen.on && (
-            <Button variant="secondary" size="toolbar" onPress={screen.leave}>
+            <Button
+              variant="secondary"
+              size="record"
+              className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) text-sm"
+              onPress={screen.leave}
+            >
               {t("dashboards.leaveFullScreen")}
             </Button>
           )}
           {canEdit && !screen.on && (
             <Button
               variant="recordSecondary"
-              size="toolbar"
+              size="record"
+              className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) bg-none bg-surface text-sm"
               isDisabled={forms.full}
               onPress={forms.openPalette}
             >
@@ -436,13 +458,20 @@ export function AnalyticsScreen({
             </Button>
           )}
           {editor && !screen.on && (
-            <Button variant="recordPrimary" size="toolbar" onPress={() => setMode("create")}>
+            <Button
+              variant="recordPrimary"
+              size="record"
+              className="h-(--size-analytics-control-height) rounded-(--radius-analytics-control) text-sm"
+              onPress={() => setMode("create")}
+            >
               {t("modules.analytics.createDashboard")}
             </Button>
           )}
           <MenuTrigger>
             <Button
-              variant="icon"
+              variant="recordSecondary"
+              size="compact"
+              className="h-(--size-analytics-control-height) w-(--size-analytics-control-height) rounded-(--radius-analytics-control) bg-none bg-surface"
               aria-label={t("modules.analytics.moreActions")}
               isDisabled={busy}
             >
