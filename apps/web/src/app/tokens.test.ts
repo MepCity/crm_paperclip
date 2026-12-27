@@ -161,3 +161,35 @@ test("retired typography tokens and utilities never fall back to framework defau
   scan(resolve(directory, "../../e2e"));
   expect(violations).toEqual([]);
 });
+
+test("shell dimensions and motion use the measured token values", () => {
+  const shellCss = readFileSync(resolve(directory, "shell-tokens.css"), "utf8");
+  const byName = new Map(
+    [...declared, ...cssTokens(shellCss)].map(({ name, value }) => [name, value]),
+  );
+  for (const [name, value] of Object.entries({
+    "--size-rail-width": "302px",
+    "--size-rail-width-max": "320px",
+    "--size-rail-resize-hit": "8px",
+    "--size-utility-chat-cell": "95px",
+    "--size-utility-tool-cell": "48px",
+    "--size-reminders-width": "345px",
+    "--size-reminders-header": "46px",
+    "--size-utility-panel-height": "408px",
+    "--size-recent-items-width": "300px",
+    "--size-accessibility-panel-width": "400px",
+    "--size-profile-panel-width": "401px",
+    "--size-shell-progress-height": "3px",
+    "--duration-rail-toggle": "0.2s",
+    "--duration-rail-group": "0.2s",
+    "--duration-shell-app-menu": "0.1s",
+    "--duration-shell-create-enter": "0.4s",
+    "--duration-utility-slide": "0.3s",
+    "--duration-recent-items-slide": "0.6s",
+    "--duration-profile-slide": "0.5s",
+    "--duration-profile-overlay": "0.15s",
+    "--duration-shell-progress": "1.5s",
+  })) {
+    expect(byName.get(name), name).toBe(value);
+  }
+});

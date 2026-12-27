@@ -9,6 +9,7 @@ import type { ChatDestination, ChatPanelProps } from "@/modules/chat/chat-panel"
 import { type ChatDataSource, EmptyChatDataSource } from "@/modules/chat/data";
 import { useChatSource } from "@/modules/chat/use-chat-source";
 import { lateWindow } from "./late-window";
+import { usePanelOpening } from "./panel-opening";
 
 // Loaded on use: the bar stands on every page. Pointing at it is early enough to wait for nothing.
 const ChatPanel = lateWindow<ChatPanelProps>(
@@ -66,6 +67,7 @@ export function ChatBottomBar({
   dataSource?: ChatDataSource;
 }) {
   const t = useUiTranslations();
+  const panelOpening = usePanelOpening();
   const [open, setOpen] = useState(false);
   const [destination, setDestination] = useState<ChatDestination>("chats");
 
@@ -88,6 +90,7 @@ export function ChatBottomBar({
       // Toggle off same entry
       setOpen(false);
     } else {
+      panelOpening();
       setDestination(d);
       setOpen(true);
     }
@@ -139,7 +142,7 @@ export function ChatBottomBar({
           >
             {entry.icon}
             {/* The names need more room than a phone or a tablet has beside the other buttons. */}
-            <span className="hidden lg:inline">{entry.label}</span>
+            <span className="shell-chat-label hidden lg:inline">{entry.label}</span>
             {/* Badge (#1–#3 count badges, hidden at 0) */}
             {!!entry.badge && entry.badge > 0 && (
               <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-danger-text leading-none">

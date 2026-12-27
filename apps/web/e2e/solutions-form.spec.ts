@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { SOLUTIONS_FORM_INFORMATION_COLUMNS } from "../src/modules/solutions/solutions-form-rules";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath, moduleRecordEditPath } from "./support/crm-paths";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -291,6 +292,7 @@ test("laterModule controls do not navigate or open dialogs (SF-01, SF-17, SF-18,
 test("create form layout matches the measured reference geometry at 1470×835", async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
   await openCreate(page);
+  await resizeNavigationRailToMaximum(page);
   const card = page.locator(".record-form-card").first();
   const cardBox = await card.boundingBox();
   const footer = page.locator("[data-record-form-inventory-footer]");

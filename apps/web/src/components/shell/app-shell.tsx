@@ -2,20 +2,29 @@
 
 import { MENU_APPS, type MenuAppId } from "@crm/core/apps/model";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { KeyboardShortcuts } from "@/components/display/keyboard-shortcuts";
 import type { CreateInvitationAction } from "@/components/members/invite-member-dialog";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
-import { PreferenceProvider } from "@/lib/preferences";
+import { buildStorageKey, PreferenceProvider } from "@/lib/preferences";
 import { CommandWindowTool } from "@/modules/command-window/command-window";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { StickyNotesTool } from "@/modules/sticky-notes/sticky-notes";
-import { AppMenu } from "./app-menu";
+import { AppMark, AppMenu } from "./app-menu";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
 import { AccessibilityButton, HelpButton } from "./footer-tools";
@@ -24,10 +33,14 @@ import { appNav, isNavLinkAllowed, navLinkIconClassName, shellNav, workspaceAt }
 import { Navigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
 import { createPageTitleSlot, PageTitleContext, PageTitleSlotContext } from "./page-title";
+import { PanelOpeningContext } from "./panel-opening";
+import { RailResizeHandle, useRailWidth } from "./rail-resize";
+import { RAIL_WIDTH_PREFERENCE } from "./rail-width";
 import { RecentItemsButton } from "./recent-items";
-import { RemindersWindow } from "./reminders-window";
+import { type RemindersControls, RemindersWindow } from "./reminders-window";
 import { SandboxStrip, type SandboxStripProps } from "./sandbox-strip";
 import { type ShellOrganization, type ShellUser, UserMenu } from "./user-menu";
+import "./shell.css";
 
 /** Names an icon under the pointer; its own label names it for everything else. */
 const Hint = ({ text, children }: { text: string; children: ReactNode }) => (
@@ -36,19 +49,7 @@ const Hint = ({ text, children }: { text: string; children: ReactNode }) => (
   </span>
 );
 
-export function AppShell({
-  orgSlug,
-  organizations,
-  user,
-  children,
-  inviteAction,
-  canInvite = false,
-  feedsAccess = { view: true, post: true },
-  motivator = false,
-  sandbox = null,
-  incentives = false,
-  partnerCommissions = false,
-}: {
+interface AppShellProps {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
   user: ShellUser;
@@ -67,7 +68,34 @@ export function AppShell({
   incentives?: boolean;
   /** Whether commissions of partners have anything for the viewer. */
   partnerCommissions?: boolean;
-}) {
+}
+
+export function AppShell(props: AppShellProps) {
+  const reminders = useRef<RemindersControls>(null);
+  const panelOpening = useCallback(() => reminders.current?.close(), []);
+  return (
+    <PreferenceProvider orgSlug={props.orgSlug} userId={props.user.id}>
+      <PanelOpeningContext.Provider value={panelOpening}>
+        <Shell key={`${props.orgSlug}:${props.user.id}`} {...props} reminders={reminders} />
+      </PanelOpeningContext.Provider>
+    </PreferenceProvider>
+  );
+}
+
+function Shell({
+  orgSlug,
+  organizations,
+  user,
+  children,
+  inviteAction,
+  canInvite = false,
+  feedsAccess = { view: true, post: true },
+  motivator = false,
+  sandbox = null,
+  incentives = false,
+  partnerCommissions = false,
+  reminders,
+}: AppShellProps & { reminders: RefObject<RemindersControls | null> }) {
   const t = useUiTranslations();
   const label = useShellLabel();
   const permissions = usePermissions();
@@ -110,10 +138,12 @@ export function AppShell({
   const [isWide, setWide] = useState(false);
   // A hidden menu leaves its icons behind where the page has room for them.
   const isFolded = isWide && railVisible === false && !isCalendar;
-  const [remindersRequest, setRemindersRequest] = useState(0);
+  const [railMotion, setRailMotion] = useState(false);
+  const rail = useRailWidth();
   const mainContent = useRef<HTMLElement>(null);
   const showControl = useRef<HTMLButtonElement>(null);
   const hideControl = useRef<HTMLButtonElement>(null);
+  const focusRailToggle = useRef(false);
 
   // Compute initials for the chat panel header avatar
   const initials =
@@ -127,6 +157,7 @@ export function AppShell({
   useEffect(() => {
     const media = window.matchMedia("(min-width: 48rem)");
     const update = () => {
+      setRailMotion(false);
       setRailVisible(media.matches);
       setWide(media.matches);
     };
@@ -134,9 +165,16 @@ export function AppShell({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  useLayoutEffect(() => {
+    if (!focusRailToggle.current) return;
+    focusRailToggle.current = false;
+    (railVisible ? hideControl : showControl).current?.focus();
+  }, [railVisible]);
+
   function toggleRail(visible: boolean) {
+    focusRailToggle.current = true;
+    setRailMotion(isWide && !isCalendar);
     setRailVisible(visible);
-    requestAnimationFrame(() => (visible ? hideControl : showControl).current?.focus());
   }
   return (
     <PageTitleContext.Provider value={setTitle}>
@@ -157,22 +195,38 @@ export function AppShell({
           <aside
             aria-label={t("shell.rail")}
             id="navigation-rail"
-            className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute inset-y-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : isFolded ? "w-16" : "w-(--size-rail-width)"} max-w-full shrink-0 flex-col bg-rail-surface md:static`}
+            data-rail-preference={buildStorageKey(
+              { orgSlug, userId: user.id },
+              RAIL_WIDTH_PREFERENCE,
+            )}
+            data-rail-motion={railMotion || undefined}
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget && event.propertyName === "width") {
+                setRailMotion(false);
+              }
+            }}
+            suppressHydrationWarning
+            style={rail.style}
+            className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute top-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : isFolded ? "w-16" : "shell-rail-expanded"} max-w-full shrink-0 flex-col bg-rail-surface md:relative md:inset-auto`}
           >
             {isFolded && (
-              <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center">
-                <Button
-                  ref={showControl}
-                  variant="railIcon"
-                  size="compact"
-                  aria-label={t("shell.showMenu")}
-                  aria-controls="navigation-rail"
-                  aria-expanded={false}
-                  onPress={() => toggleRail(true)}
-                  className="size-(--size-rail-product-selector-height)"
-                >
-                  <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
-                </Button>
+              <div className="flex h-(--size-topbar-height) w-16 shrink-0 items-center justify-center">
+                <TooltipTrigger>
+                  <Button
+                    ref={showControl}
+                    variant="railIcon"
+                    size="compact"
+                    aria-label={t("shell.showMenu")}
+                    aria-controls="navigation-rail"
+                    aria-expanded={false}
+                    onPress={() => toggleRail(true)}
+                    className="shell-rail-show size-(--size-rail-product-selector-height)"
+                  >
+                    <AppMark app={workspace} large />
+                    <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+                  </Button>
+                  <Tooltip placement="right">{t("shell.showMenu")}</Tooltip>
+                </TooltipTrigger>
               </div>
             )}
             <div
@@ -221,6 +275,16 @@ export function AppShell({
               </nav>
             ) : (
               <Navigation orgSlug={orgSlug} config={navConfig} folded={isFolded} />
+            )}
+            {!isCalendar && !isFolded && (
+              <RailResizeHandle
+                width={rail.width}
+                onDraft={rail.setDraft}
+                onResize={(width) => {
+                  setRailMotion(false);
+                  rail.setWidth(width);
+                }}
+              />
             )}
           </aside>
           <div className="flex min-w-0 flex-1 flex-col">
@@ -330,19 +394,17 @@ export function AppShell({
               tabIndex={-1}
               className={`relative min-h-0 flex-1 overflow-auto outline-none ${isSettings ? "bg-bg" : "bg-surface"}`}
             >
-              <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-                <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>
-              </PreferenceProvider>
+              <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>
             </main>
           </div>
           <footer
             role="contentinfo"
             aria-label={t("shell.utilities")}
             data-page-chrome=""
-            className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
+            className="shell-utilities fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between bg-surface text-text-muted"
             data-shell-utilities
           >
-            <div className="flex h-full items-center gap-2 sm:gap-6">
+            <div className="shell-utility-chat flex h-full items-center">
               <LiveChatBottomBar
                 orgSlug={orgSlug}
                 user={{ id: user.id, name: user.name, initials }}
@@ -350,14 +412,14 @@ export function AppShell({
                 canInvite={canInvite}
               />
             </div>
-            <div className="flex h-full items-center gap-2 sm:gap-3">
+            <div className="shell-utility-tools flex h-full items-center">
               <Hint text={t("commands.title")}>
                 <CommandWindowTool
                   key={`commands:${orgSlug}`}
                   orgSlug={orgSlug}
                   userId={user.id}
                   config={everywhere}
-                  onReminders={() => setRemindersRequest((count) => count + 1)}
+                  onReminders={() => reminders.current?.open()}
                 />
               </Hint>
               <Hint text={t("shell.announcements")}>
@@ -385,16 +447,7 @@ export function AppShell({
               <Hint text={t("stickyNotes.title")}>
                 <StickyNotesTool key={orgSlug} orgSlug={orgSlug} />
               </Hint>
-              <Hint text={t("shell.reminders")}>
-                <Button
-                  variant="icon"
-                  size="compact"
-                  aria-label={t("shell.reminders")}
-                  onPress={() => setRemindersRequest((count) => count + 1)}
-                >
-                  <Icons.clock aria-hidden className="size-4" />
-                </Button>
-              </Hint>
+              <RemindersWindow ref={reminders} orgSlug={orgSlug} userId={user.id} />
               <Hint text={t("shell.recentItems")}>
                 <RecentItemsButton orgSlug={orgSlug} />
               </Hint>
@@ -405,7 +458,6 @@ export function AppShell({
             </div>
           </footer>
           <KeyboardShortcuts orgSlug={orgSlug} />
-          <RemindersWindow orgSlug={orgSlug} openRequest={remindersRequest} />
         </div>
       </PageTitleSlotContext.Provider>
     </PageTitleContext.Provider>

@@ -103,6 +103,19 @@ html[data-mode]
   --color-menu-icon: light-dark(#adb0b6, #97a1b6);
   --color-utility-border: light-dark(#c5c4d3, #3a4356);
   --color-utility-help: light-dark(#7875e6, #a9a7f5);
+  --color-utility-icon: light-dark(#414b63, #d0d8eb);
+  --color-utility-help-start: #8a6be0;
+  --color-utility-help-end: #6a5be8;
+  --color-utility-help-shade: rgb(0 0 0 / 9%);
+  --color-utility-help-active-shade: rgb(0 0 0 / 18%);
+  --color-utility-help-ink: #fff;
+  --color-reminders-header: #d54040;
+  --color-reminders-header-ink: #fff;
+  --color-shell-rail-folder: light-dark(#8aabff, #9ab6ff);
+  --color-shell-edge-blue: light-dark(#6374f7, #9ba8ff);
+  --color-shell-rail-reports: light-dark(#ff849c, #ff98ab);
+  --color-shell-progress-segment: #c5d2ff;
+  --color-shell-create-active: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
   --color-monogram: light-dark(#00b96f, #00b96f);
   --color-avatar: light-dark(#dbdfe8, #3a4560);
   --color-accent-blue: light-dark(#5a78ff, #8fa5ff);
@@ -312,6 +325,8 @@ html[data-mode]
 /* A light menu by day. By night there is one menu. */
 html[data-menu="lite"] {
   --color-rail-surface: light-dark(#f4f6fb, #161b28);
+  --color-shell-rail-folder: light-dark(#4164ba, #9ab6ff);
+  --color-shell-rail-reports: light-dark(#b52e55, #ff98ab);
   --color-rail-surface-raised: light-dark(#e6eaf4, #252d40);
   --color-rail-border: light-dark(#ced0e1, #3a4560);
   --color-rail-text: light-dark(#313949, #c2cbde);

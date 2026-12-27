@@ -1,3 +1,5 @@
+import { RAIL_WIDTH_SCRIPT } from "./rail-width";
+
 /**
  * The server's page is on the screen before its code has taken it over, and on a slow device what
  * a person does in between would be lost. This script stands in the document itself. It remembers
@@ -9,7 +11,8 @@
  * done, one of the element's ancestors there carries the flag 2 (placement) or 4096 (hydrating), and
  * React drops a press. page-code.spec.ts tells when a new version of React changes this.
  */
-export const EARLY_PRESS_SCRIPT = `(() => {
+export const EARLY_PRESS_SCRIPT = `${RAIL_WIDTH_SCRIPT}
+(() => {
   const TICKS = "input[type=checkbox],input[type=radio]";
   const VALUES = "input:not([type=checkbox],[type=radio],[type=file]),textarea,select";
   const NATIVE = "a[href],button[type=submit],input,select,textarea,label";

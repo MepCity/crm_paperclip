@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useContext } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import {
   Dialog,
   DialogTrigger,
@@ -16,6 +16,7 @@ import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { renderShellPanel, usePanelOpening, usePanelReturnFocus } from "./panel-opening";
 
 /** The switches the panel offers; the page has the rest. */
 const PANEL_SWITCHES = [
@@ -34,16 +35,28 @@ const modalClass =
 function DialogFrame({
   title,
   testId,
+  slide = false,
   children,
 }: {
   title: string;
   testId: string;
+  slide?: boolean;
   children: ReactNode;
 }) {
   const t = useUiTranslations();
   return (
-    <ModalOverlay isDismissable className={overlayClass}>
-      <Modal className={modalClass}>
+    <ModalOverlay
+      render={slide ? renderShellPanel : undefined}
+      isDismissable
+      className={slide ? "shell-accessibility-overlay" : overlayClass}
+    >
+      <Modal
+        className={
+          slide
+            ? "shell-accessibility-panel overflow-auto border border-border bg-surface p-6 shadow-lg outline-none"
+            : modalClass
+        }
+      >
         <Dialog className="outline-none" data-testid={testId}>
           {({ close }) => (
             <>
@@ -72,12 +85,21 @@ function DialogFrame({
 export function AccessibilityButton({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
   const { settings, change } = useDisplay();
+  const panelOpening = usePanelOpening();
+  const [open, setOpen] = useState(false);
+  const trigger = usePanelReturnFocus(open);
   return (
-    <DialogTrigger>
-      <Button variant="icon" size="compact" aria-label={t("shell.accessibility")}>
+    <DialogTrigger
+      isOpen={open}
+      onOpenChange={(next) => {
+        if (next) panelOpening();
+        setOpen(next);
+      }}
+    >
+      <Button ref={trigger} variant="icon" size="compact" aria-label={t("shell.accessibility")}>
         <Icons.accessibility aria-hidden className="size-4" />
       </Button>
-      <DialogFrame title={t("display.panel.title")} testId="accessibility-dialog">
+      <DialogFrame title={t("display.panel.title")} testId="accessibility-dialog" slide>
         <div className="mt-4 flex flex-col gap-4">
           {PANEL_SWITCHES.map((key) =>
             // The voice assistant needs an outside service, which there is none of yet.
@@ -142,9 +164,15 @@ const KEYS = [
 
 export function HelpButton() {
   const t = useUiTranslations();
+  const panelOpening = usePanelOpening();
   return (
-    <DialogTrigger>
-      <Button variant="primary" size="compact" aria-label={t("shell.help")}>
+    <DialogTrigger onOpenChange={(open) => open && panelOpening()}>
+      <Button
+        variant="primary"
+        size="compact"
+        aria-label={t("shell.help")}
+        className="shell-help-cell"
+      >
         <Icons.help aria-hidden className="size-4" />
         <span className="hidden sm:inline">{t("shell.help")}</span>
       </Button>

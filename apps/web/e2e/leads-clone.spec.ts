@@ -111,7 +111,7 @@ test("clone geometry matches create lead layout", async ({ page }) => {
   const strip = page.locator("[data-record-form-strip]");
   const stripBox = await strip.boundingBox();
   if (!stripBox) throw new Error("Missing strip");
-  expectWithin1(stripBox.x, 332);
+  expectWithin1(stripBox.x, 314);
   expectWithin1(stripBox.y, 50);
   expectWithin1(stripBox.height, 57);
   await expectType(

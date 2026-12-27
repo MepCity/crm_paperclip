@@ -1,5 +1,6 @@
 import { signUpNewUser } from "./support/auth";
 import { LEADS_MODULE, moduleListDefaultPath } from "./support/crm-paths";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
@@ -83,6 +84,7 @@ test("lead record visual layout matches spec with rail shown and hidden at 1470Ã
 }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  await resizeNavigationRailToMaximum(page);
   await openFirstLead(page, org.slug);
 
   const frame = page.locator("[data-record-frame]");

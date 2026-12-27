@@ -77,7 +77,7 @@ export function Disclosure({
               {IconComponent && (
                 <span className="inline-flex w-(--size-rail-icon) justify-center">
                   <IconComponent
-                    className="size-(--size-rail-group-icon) text-primary"
+                    className={`size-(--size-rail-group-icon) ${variant === "rail" ? "shell-rail-group-icon" : "text-primary"}`}
                     aria-hidden
                   />
                 </span>
@@ -90,7 +90,9 @@ export function Disclosure({
               )}
             </Button>
           )}
-          <DisclosurePanel>{children}</DisclosurePanel>
+          <DisclosurePanel className={variant === "rail" ? "shell-rail-group-panel" : undefined}>
+            {variant === "rail" ? <div inert={!isExpanded}>{children}</div> : children}
+          </DisclosurePanel>
         </>
       )}
     </AriaDisclosure>

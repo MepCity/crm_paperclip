@@ -15,6 +15,11 @@ import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { useDisplay } from "@/components/display/display-provider";
 import { useActionName } from "@/components/display/shortcut-names";
 import type { NavConfig } from "@/components/shell/nav";
+import {
+  renderShellPanel,
+  usePanelOpening,
+  usePanelReturnFocus,
+} from "@/components/shell/panel-opening";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -57,7 +62,10 @@ export function CommandWindowTool({
   const t = useUiTranslations();
   const pathname = usePathname();
   const [state, setState] = useState(NOTHING);
+  const panelOpening = usePanelOpening();
   const [view, setView] = useState<"closed" | "commands" | "keys">("closed");
+  const returnTo = useRef<HTMLElement | null>(null);
+  const trigger = usePanelReturnFocus(view !== "closed", returnTo);
   const { run, question } = useCommandRunner(orgSlug, userId);
 
   const refresh = useCallback(() => readCommandWindow(orgSlug).then(setState, () => {}), [orgSlug]);
@@ -83,6 +91,11 @@ export function CommandWindowTool({
     void changeCommandWindow(orgSlug, { used: id }).catch(() => {});
   };
   const show = () => {
+    if (view === "closed") {
+      const active = document.activeElement;
+      returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    panelOpening();
     setView("commands");
     void refresh();
   };
@@ -108,16 +121,24 @@ export function CommandWindowTool({
   );
   return (
     <>
-      <Button variant="icon" size="compact" aria-label={t("commands.title")} onPress={show}>
+      <Button
+        ref={trigger}
+        variant="icon"
+        size="compact"
+        aria-label={t("commands.title")}
+        aria-expanded={view !== "closed"}
+        onPress={show}
+      >
         <Icons.command aria-hidden className="size-4" />
       </Button>
       <ModalOverlay
+        render={renderShellPanel}
         isOpen={view !== "closed"}
         onOpenChange={(open) => {
           if (!open) setView("closed");
         }}
         isDismissable
-        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
+        className="shell-command-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
       >
         <Modal className="w-full max-w-lg overflow-hidden rounded-md border border-border bg-surface shadow-lg outline-none">
           <Dialog data-testid="command-window" className="flex max-h-[70vh] flex-col outline-none">

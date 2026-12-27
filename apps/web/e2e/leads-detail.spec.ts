@@ -9,6 +9,7 @@ import {
   moduleRecordPath,
 } from "./support/crm-paths";
 import { untilTakenOver } from "./support/hydration";
+import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { isShellBackgroundRequest } from "./support/shell-requests";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -366,6 +367,7 @@ test.describe("Lead record detail page", () => {
     };
     await signUpNewUser(page);
     const org = await createOrganization(page);
+    await resizeNavigationRailToMaximum(page);
     await openFirstLeadFromList(page, org.slug);
     await page.evaluate(() => document.fonts.ready);
 
@@ -571,6 +573,7 @@ test.describe("Lead record detail page", () => {
     const CANVAS_RIGHT = 1458;
     await signUpNewUser(page);
     const org = await createOrganization(page);
+    await resizeNavigationRailToMaximum(page);
     await openFirstLeadFromList(page, org.slug);
     await page.evaluate(() => document.fonts.ready);
 

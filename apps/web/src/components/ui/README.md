@@ -233,11 +233,11 @@ what the "no colour constants" rule forbids.
 | `--space-4` | `1rem` (16px) | Generic scale; the measured gaps carry their own `--size-*` token below | not yet measured |
 | `--space-6` | `1.5rem` (24px) | Generic scale; the measured gaps carry their own `--size-*` token below | not yet measured |
 | `--space-8` | `2rem` (32px) | Generic scale; the measured gaps carry their own `--size-*` token below | not yet measured |
-| `--size-rail-width` | `320px` | app-shell.md › Navigation rail › Bounds and surface › "x 0-320, y 0-807; 320 wide"; list-views.md › Leads content canvas › "Starts after the 320 px shell sidebar" | from spec |
+| `--size-rail-width` | `302px` | Shell navigation default width | from spec |
 | `--size-topbar-height` | `50px` | app-shell.md › Top bar › Bounds and surface › "x 320-1470, y 0-50; 50 high"; list-views.md › Header and tab strip › "Header about 50 px high" | from spec |
 | `--size-utility-strip-height` | `28px` | app-shell.md › Bottom utility strip › Bounds, surface, and elevation › "x 0-1470, y 807-835; 28 high" | from spec |
 | `--size-topbar-title-inset` | `16px` | app-shell.md › Top bar/page title › Position and type › "left x 336 (16 px from content edge)" | from spec |
-| `--size-rail-row-width` | `300px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "x 10-310; 300 wide x 30 high" | from spec |
+| `--size-rail-row-width` | `calc(var(--size-rail-width) - 2 * var(--size-rail-inset))` | Default shell navigation width minus both row insets | from spec |
 | `--size-rail-row-height` | `30px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "300 wide x 30 high"; also Rail/active row and Rail/nested link | from spec |
 | `--size-rail-row-gap` | `6px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "6 px between rows" | from spec |
 | `--size-rail-row-pitch` | `36px` | app-shell.md › Rail/pinned rows › Row box and rhythm › "starts y 55, then 36 px vertical pitch" | from spec |
@@ -249,7 +249,7 @@ what the "no colour constants" rule forbids.
 | `--size-rail-nested-label-gap` | `14px` | Rail/nested link: label x 78 minus icon right x 64 | from spec |
 | `--size-rail-label-gap` | `12px` | app-shell.md › Rail/pinned link › Icon, label, and type › "label starts x 48; approx. 12 px gap" | from spec |
 | `--size-rail-icon` | `16px` | app-shell.md › Rail/pinned link › "icon approx. 16 x 16 at x 20-36"; also Rail/nested link › "icon approx. 16 x 16" | from spec |
-| `--size-rail-group-icon` | `14px` | app-shell.md › Rail/group heading › Row, icon, label, chevron › "icon approx. 14 x 14 at x 21-35" | from spec |
+| `--size-rail-group-icon` | `16px` | Shell navigation group icon | from spec |
 | `--size-rail-search-icon` | `15px` | app-shell.md › Rail/local Search › Input box › "Search icon approx. 15 x 15 at x 20-35" | from spec |
 | `--size-rail-scrollbar-width` | `8px` | app-shell.md › Rail/scrollbar › Visible thumb › "x 312-320 ... 8 px wide" | from spec |
 | `--size-rail-group-gap` | `9px` | app-shell.md › Rail/group heading › Row, icon, label, chevron › "top gap after local Search is about 9 px" | from spec |

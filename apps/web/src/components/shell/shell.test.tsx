@@ -258,7 +258,10 @@ test("Rail hiding and reopening transfer focus to the available control", async 
   await keyboard.click(hide);
   // On a wide page the icons stay.
   expect(screen.getByLabelText("Navigation rail").className).toContain("w-16");
-  expect(screen.getByRole("link", { name: "Workqueue" })).toBeTruthy();
+  const workqueue = screen.getByRole("link", { name: "Workqueue" });
+  expect(workqueue).toBeTruthy();
+  await keyboard.hover(workqueue);
+  expect(await screen.findByRole("tooltip", { name: "Workqueue" })).toBeTruthy();
   const show = screen.getByRole("button", { name: "Show Menu" });
   await waitFor(() => expect(document.activeElement).toBe(show));
   await keyboard.keyboard("{Enter}");

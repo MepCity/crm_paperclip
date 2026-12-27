@@ -166,7 +166,7 @@ test("hiding and restoring the rail keeps an accessible focused control", async 
   await expectNoA11yViolations(page);
   await show.focus();
   await page.keyboard.press("Enter");
-  await expect(rail).toHaveCSS("width", "320px");
+  await expect(rail).toHaveCSS("width", "302px");
   await expect(page.getByRole("button", { name: "Hide Menu" })).toBeFocused();
   await expectNoA11yViolations(page);
 });
@@ -290,6 +290,8 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await expect(page.getByRole("link", { name: "Appointments", exact: true })).toBeFocused();
   await next();
   await expect(page.getByRole("link", { name: "Projects", exact: true })).toBeFocused();
+  await next();
+  await expect(page.getByRole("separator", { name: "Resize navigation menu" })).toBeFocused();
   await next();
   await expect(page.getByRole("button", { name: "Search records" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -446,9 +448,9 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
   const avatar = page.getByRole("button", { name: "User menu" });
 
   // Visual layout: Navigation rail, Top bar, Main content and Main/strip boundary.
-  await expectBox(rail, { x: 0, y: 0, width: 320, height: 807 });
-  await expectBox(bar, { x: 320, y: 0, width: 1150, height: 50 });
-  await expectBox(main, { x: 320, y: 50, width: 1150, height: 757 });
+  await expectBox(rail, { x: 0, y: 0, width: 302, height: 807 });
+  await expectBox(bar, { x: 302, y: 0, width: 1168, height: 50 });
+  await expectBox(main, { x: 302, y: 50, width: 1168, height: 757 });
   await expect(rail).toHaveCSS("background-color", "rgb(34, 52, 88)");
   await expect(rail).toHaveCSS("border-right-width", "0px");
   await expect(bar).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -458,7 +460,7 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
   await expect(main).toHaveCSS("background-color", "rgb(255, 255, 255)");
 
   // Rail/pinned rows, Rail/pinned link and Rail/active row (real Home entry).
-  await expectBox(home, { x: 10, y: 55, width: 300, height: 30 });
+  await expectBox(home, { x: 10, y: 55, width: 282, height: 30 });
   await expect(home).toHaveCSS("background-color", "rgb(49, 68, 111)");
   await expect(home).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(home).toHaveCSS("border-radius", "6px");
@@ -473,11 +475,11 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
   await expectBox(selector.locator("span").last(), { x: 53 });
   await expect(selector).toHaveCSS("color", "rgb(194, 203, 222)");
   await expectType(page, selector, "--text-base", "--font-weight-semibold");
-  await expectBox(hide.locator("svg"), { x: 286, y: 17, width: 18, height: 18 });
+  await expectBox(hide.locator("svg"), { x: 268, y: 17, width: 18, height: 18 });
   await expect(hide).toHaveCSS("color", "rgb(194, 203, 222)");
 
   // Top bar/page title and right controls: Settings precedes 30px round avatar.
-  await expectBox(title, { x: 336 });
+  await expectBox(title, { x: 318 });
   await expect(title).toHaveCSS("color", "rgb(49, 57, 73)");
   await expectType(page, title, "--text-xl", "--font-weight-semibold");
   await expectBox(settings.locator("svg"), { width: 18, height: 18 });
@@ -536,4 +538,105 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
       contentType: "application/json",
     });
   }
+});
+
+test("the rail edge resizes the canvas live and the saved width is applied before hydration", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
+  const rail = page.locator("#navigation-rail");
+  const handle = page.getByRole("separator", { name: "Resize navigation menu" });
+  await expectBox(handle, { x: 298, y: 0, width: 8, height: 784 });
+  await expect(handle).toHaveCSS("cursor", "col-resize");
+  await page.mouse.move(302, 200);
+  await page.mouse.down();
+  await page.mouse.move(313, 200);
+  await expectBox(page.getByRole("main"), { x: 313 });
+  await page.mouse.move(350, 200);
+  await expect(rail).toHaveCSS("width", "320px");
+  await page.mouse.up();
+  await handle.press("ArrowLeft");
+  await expect(rail).toHaveCSS("width", "319px");
+  await page.reload();
+  await expect(rail).toHaveCSS("width", "319px");
+  expect(
+    await rail.evaluate((element) => element.style.getPropertyValue("--shell-rail-initial-width")),
+  ).toBe("319px");
+  await page.getByRole("button", { name: "Hide Menu" }).click();
+  await expect(rail).toHaveCSS("width", "64px");
+  await page.getByRole("button", { name: "Show Menu" }).click();
+  await expect(rail).toHaveCSS("width", "319px");
+});
+
+test("the desktop utility cells, reminder window and side panel use the measured geometry", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route(
+    (url) =>
+      url.pathname.endsWith("/notifications") &&
+      url.searchParams.get("kind") === "activity_reminder",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: "test-reminder",
+              kind: "activity_reminder",
+              actor: null,
+              seenAt: null,
+              readAt: null,
+              createdAt: "2026-12-25T08:00:00.000Z",
+              subject: {
+                title: "Follow up on the offer",
+                recordModule: "Tasks",
+                startsAt: "2026-12-25",
+              },
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+  );
+  await page.reload();
+  const footer = page.getByRole("contentinfo");
+  for (const name of ["My Pins", "Chats", "Contacts"]) {
+    await expect(footer.getByRole("button", { name, exact: true })).toHaveCSS("width", "95px");
+  }
+  await expect(footer.getByRole("button", { name: "Help" })).toHaveCSS("width", "48px");
+  const toggle = footer.getByRole("button", { name: "Activity Reminders" });
+  await expectBox(toggle.locator("svg"), { width: 18, height: 18 });
+  const reminders = page.getByRole("region", { name: "Reminders", exact: true });
+  await expect(reminders).toBeVisible();
+  await expectBox(reminders, { x: 1140, y: 376, width: 345, height: 408 });
+  await expectBox(reminders.locator("header"), { height: 46 });
+  await expectNoA11yViolations(page);
+  await reminders.getByRole("button", { name: "Minimise" }).click();
+  await expect(reminders).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await page.reload();
+  await expect(toggle).toHaveAccessibleDescription("1 due reminder");
+  await expect(reminders).toBeHidden();
+  await toggle.click();
+  await expect(reminders).toBeVisible();
+  await footer.getByRole("button", { name: "Recent items" }).click();
+  const recent = page.getByRole("dialog", { name: "Recent items" });
+  await expect(recent.locator("..")).toHaveCSS("width", "300px");
+  await page.keyboard.press("Escape");
+  await expect(reminders).toBeHidden();
+  await footer.getByRole("button", { name: "Accessibility" }).click();
+  const accessibility = page.getByTestId("accessibility-dialog");
+  await expectBox(accessibility.locator(".."), { x: 1085, y: 376, width: 400, height: 408 });
+  await page.keyboard.press("Escape");
+
+  const avatar = page.getByRole("button", { name: "User menu" });
+  await avatar.click();
+  const profile = page.getByRole("dialog", { name: "User menu" });
+  await expectBox(profile, { x: 1084, y: 0, width: 401, height: 812 });
+  await expect(profile.locator("..")).toHaveCSS("transform", "none");
+  const close = profile.getByRole("button", { name: "Close" });
+  await expectBox(close, { x: 1050, width: 30, height: 30 });
+  await close.click();
+  await expect(avatar).toBeFocused();
 });

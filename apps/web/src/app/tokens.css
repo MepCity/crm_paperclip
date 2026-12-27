@@ -169,13 +169,13 @@
   --space-8: 2rem;
 
   /* Shell regions */
-  --size-rail-width: 320px;
+  --size-rail-width: 302px;
   --size-topbar-height: 50px;
   --size-utility-strip-height: 28px;
   --size-topbar-title-inset: 16px;
 
   /* Rail rows */
-  --size-rail-row-width: 300px;
+  --size-rail-row-width: calc(var(--size-rail-width) - 2 * var(--size-rail-inset));
   --size-rail-row-height: 30px;
   --size-rail-row-gap: 6px;
   --size-rail-row-pitch: 36px;
@@ -187,7 +187,7 @@
   --size-rail-nested-label-gap: 14px;
   --size-rail-label-gap: 12px;
   --size-rail-icon: 16px;
-  --size-rail-group-icon: 14px;
+  --size-rail-group-icon: 16px;
   --size-rail-search-icon: 15px;
   --size-rail-scrollbar-width: 8px;
   --size-rail-group-gap: 9px;

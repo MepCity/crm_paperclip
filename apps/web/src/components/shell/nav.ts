@@ -15,13 +15,15 @@ export type NavLinkIconAccentToken =
   | "--color-accent-blue"
   | "--color-accent-orange"
   | "--color-accent-purple"
-  | "--color-accent-red";
+  | "--color-accent-red"
+  | "--color-shell-rail-reports";
 
 const navLinkIconAccentClass: Record<NavLinkIconAccentToken, string> = {
   "--color-accent-blue": "text-accent-blue",
   "--color-accent-orange": "text-accent-orange",
   "--color-accent-purple": "text-accent-purple",
   "--color-accent-red": "text-danger",
+  "--color-shell-rail-reports": "text-(--color-shell-rail-reports)",
 };
 
 export function navLinkIconClassName(
@@ -221,6 +223,11 @@ export const flatNavOrder: readonly string[] = [
   "projects",
 ];
 
+const shellModuleIcons: Readonly<Partial<Record<string, Icon>>> = {
+  leads: Icons.targetArrow,
+  tasks: Icons.task,
+};
+
 function moduleNavLinks(
   group: NonNullable<ModuleScreenDefinition["navigation"]["group"]>,
 ): NavLink[] {
@@ -230,7 +237,7 @@ function moduleNavLinks(
       id: definition.navigation.id,
       module: definition.apiName,
       label: definition.pluralLabel,
-      icon: definition.navigation.icon,
+      icon: shellModuleIcons[definition.navigation.id] ?? definition.navigation.icon,
       href: (slug: string) => moduleListDefaultPath(slug, definition.tab),
       activePrefix: (slug: string) => moduleTabPath(slug, definition.tab),
       match: "prefix" as const,
@@ -291,7 +298,7 @@ const documentsLink: NavLink = {
   id: "documents",
   feature: "documents",
   label: english.shell.documents,
-  icon: Icons.folder,
+  icon: Icons.files,
   href: (slug: string) => moduleTabPath(slug, "Documents"),
   activePrefix: (slug: string) => moduleTabPath(slug, "Documents"),
   match: "prefix",
@@ -338,7 +345,7 @@ export const shellNav: NavConfig = {
       icon: Icons.reports,
       href: (slug) => moduleTabPath(slug, "Reports"),
       match: "prefix",
-      iconAccentToken: "--color-accent-red",
+      iconAccentToken: "--color-shell-rail-reports",
     },
     {
       id: "analytics",

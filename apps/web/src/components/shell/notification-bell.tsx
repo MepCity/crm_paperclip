@@ -18,6 +18,7 @@ import { createDocumentMergePort, saveFrom } from "@/modules/document-merges/por
 import { SignalChoices } from "@/modules/signals/signal-choices";
 import { SignalContent, SignalLinks, signalName } from "@/modules/signals/signal-content";
 import { askStickyNotes } from "@/modules/sticky-notes/events";
+import { usePanelOpening } from "./panel-opening";
 
 const BASE = "/crm/v2.2/notifications";
 const POLL_MS = 30_000;
@@ -97,6 +98,7 @@ const TABS = ["all", "signals"] as const;
 
 /** Top-bar bell: unseen badge polled every 30 s while the tab is visible; list opens in a popover. */
 export function NotificationBell({ orgSlug }: { orgSlug: string }) {
+  const panelOpening = usePanelOpening();
   const t = useUiTranslations();
   const format = useFormat();
   const router = useRouter();
@@ -158,6 +160,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   }
 
   function onOpenChange(open: boolean) {
+    if (open) panelOpening();
     setShown(open);
     setChoosing(false);
     if (open) void load(tab);

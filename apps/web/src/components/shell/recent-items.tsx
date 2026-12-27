@@ -10,6 +10,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { moduleEntry } from "@/modules/directory";
+import { renderShellPanel, usePanelOpening, usePanelReturnFocus } from "./panel-opening";
 
 export const RECENT_ITEMS_PATH = "/crm/v2.2/recent_items";
 
@@ -24,13 +25,16 @@ export function RecentItemsButton({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
   const router = useRouter();
+  const panelOpening = usePanelOpening();
   const [open, setOpen] = useState(false);
+  const trigger = usePanelReturnFocus(open);
   const [items, setItems] = useState<RecentItem[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   async function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next) return;
+    panelOpening();
     setItems(null);
     setFailed(false);
     try {
@@ -43,10 +47,19 @@ export function RecentItemsButton({ orgSlug }: { orgSlug: string }) {
 
   return (
     <PopoverTrigger isOpen={open} onOpenChange={(next) => void onOpenChange(next)}>
-      <Button variant="icon" size="compact" aria-label={t("shell.recentItems")}>
+      <Button ref={trigger} variant="icon" size="compact" aria-label={t("shell.recentItems")}>
         <Icons.history aria-hidden className="size-4" />
       </Button>
-      <Popover title={t("shell.recentItems")} placement="top end" contentClassName="w-80">
+      <Popover
+        render={renderShellPanel}
+        title={t("shell.recentItems")}
+        placement="top end"
+        offset={0}
+        containerPadding={0}
+        shouldFlip={false}
+        className="shell-recent-items-panel"
+        contentClassName="flex max-h-[inherit] flex-col"
+      >
         {failed ? (
           <p className="text-md text-text-muted">{t("shell.recentItemsFailed")}</p>
         ) : items === null ? null : items.length === 0 ? (

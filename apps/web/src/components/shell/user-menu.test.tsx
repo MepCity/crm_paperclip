@@ -158,3 +158,14 @@ test("changes to another organization and opens the settings of this one", async
   await user.click(screen.getByRole("menuitem", { name: "Manage Organization" }));
   expect(router.push).toHaveBeenLastCalledWith("/crm/acme/settings/company-details");
 });
+
+test("the profile panel closes from its close button and returns focus", async () => {
+  const user = userEvent.setup();
+  render(<UserMenu user={defaultUser} />);
+  const trigger = screen.getByRole("button", { name: "User menu" });
+  await user.click(trigger);
+  const close = screen.getByRole("button", { name: "Close" });
+  await user.click(close);
+  expect(screen.queryByRole("dialog", { name: "User menu" })).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+});

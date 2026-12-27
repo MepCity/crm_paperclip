@@ -194,8 +194,8 @@ test("token demo renders the values measured in the shell and list specs", async
   // "Top bar | Bounds and surface | Bottom rule at y 49-50 is 1 px `#DCDBEE`".
   await expect(sample("--color-topbar-border")).toHaveCSS("background-color", "rgb(220, 219, 238)");
 
-  // "Navigation rail | Bounds and surface | 320 wide".
-  await expect(sample("--size-rail-width")).toHaveCSS("width", "320px");
+  // Navigation rail default width.
+  await expect(sample("--size-rail-width")).toHaveCSS("width", "302px");
   // "Top bar | Bounds and surface | 50 high".
   await expect(sample("--size-topbar-height")).toHaveCSS("width", "50px");
   // "Rail/pinned rows | Row box and rhythm | 300 wide x 30 high".

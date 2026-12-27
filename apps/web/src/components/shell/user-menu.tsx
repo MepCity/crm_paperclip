@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { Menu as AriaMenu, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import type { Translate } from "@/components/auth/validation";
 import { LookSection } from "@/components/display/look-section";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import {
-  Menu,
   MenuDivider,
   MenuItem,
   MenuSection,
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type AuthResult, signOut } from "@/lib/auth-client";
+import { renderShellPanel, usePanelOpening, usePanelReturnFocus } from "./panel-opening";
 
 export interface ShellUser {
   id: string;
@@ -54,6 +55,9 @@ export function UserMenu({
 }) {
   const t = useUiTranslations();
   const router = useRouter();
+  const panelOpening = usePanelOpening();
+  const [open, setOpen] = useState(false);
+  const trigger = usePanelReturnFocus(open);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const organization = organizations.find(({ slug }) => slug === orgSlug);
@@ -74,8 +78,15 @@ export function UserMenu({
   }
   return (
     <>
-      <MenuTrigger>
+      <MenuTrigger
+        isOpen={open}
+        onOpenChange={(next) => {
+          if (next) panelOpening();
+          setOpen(next);
+        }}
+      >
         <Button
+          ref={trigger}
           variant="avatar"
           size="avatar"
           aria-label={t("shell.userMenu")}
@@ -84,18 +95,7 @@ export function UserMenu({
         >
           {initialsOf(user.name)}
         </Button>
-        <Menu
-          appearance="measured"
-          tall
-          widthPx={300}
-          aria-label={t("shell.userActions")}
-          header={
-            <>
-              <p className="font-semibold break-words">{user.name}</p>
-              <p className="text-sm text-text-muted break-all">{user.email}</p>
-            </>
-          }
-        >
+        <ProfilePanel user={user}>
           {organization ? (
             <MenuSection aria-label={t("shell.organizations")}>
               <SubmenuTrigger>
@@ -111,7 +111,7 @@ export function UserMenu({
                 </MenuItem>
                 <Submenu
                   ariaLabel={t("shell.organizations")}
-                  placement="bottom start"
+                  placement="left top"
                   onAction={(key) =>
                     router.push(
                       key === ":manage"
@@ -200,7 +200,7 @@ export function UserMenu({
               {t("shell.signOut")}
             </MenuItem>
           </MenuSection>
-        </Menu>
+        </ProfilePanel>
       </MenuTrigger>
       {error && (
         <div className="absolute right-4 top-(--size-topbar-height) z-20 max-w-full p-4">
@@ -208,5 +208,46 @@ export function UserMenu({
         </div>
       )}
     </>
+  );
+}
+
+function ProfilePanel({ user, children }: { user: ShellUser; children: ReactNode }) {
+  const t = useUiTranslations();
+  return (
+    <ModalOverlay
+      render={renderShellPanel}
+      isDismissable
+      className="shell-profile-overlay fixed inset-0 z-50 flex justify-end"
+    >
+      <Modal className="shell-profile-panel relative shadow-lg outline-none">
+        <Dialog aria-label={t("shell.userMenu")} className="h-full outline-none">
+          {({ close }) => (
+            <>
+              <Button
+                variant="icon"
+                size="compact"
+                aria-label={t("common.actions.close")}
+                className="shell-profile-close"
+                onPress={close}
+              >
+                <Icons.close aria-hidden className="size-4" />
+              </Button>
+              <div className="h-full overflow-auto">
+                <div className="border-b border-border p-3 text-md text-text">
+                  <p className="font-semibold break-words">{user.name}</p>
+                  <p className="text-sm text-text-muted break-all">{user.email}</p>
+                </div>
+                <AriaMenu
+                  aria-label={t("shell.userActions")}
+                  className="p-(--size-menu-inset) outline-none"
+                >
+                  {children}
+                </AriaMenu>
+              </div>
+            </>
+          )}
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   );
 }
