@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { assertNotSandbox, type OrgContext } from "@crm/core";
 import {
+  AppError,
   errorText,
   ForbiddenError,
   NotFoundError,
@@ -17,12 +18,14 @@ import {
 } from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
 import { organizationAddressId } from "@crm/core/mail/sender-name";
+import { senderPolicyError } from "@crm/core/mail/sender-policy";
 import { createMailService } from "@crm/core/mail/service";
 import { mailRecordModuleSchema } from "@crm/core/mail/types";
 import type { ModuleApiName } from "@crm/core/records";
 import { z } from "zod";
 import { getRecordService } from "@/lib/records";
 import { getDraftStore } from "./drafts";
+import { composeSenders } from "./mailboxes";
 import { mailProvider } from "./provider";
 import { isMailRecordName, mailReadSource, recordModules } from "./service";
 import { mailStates } from "./state";
@@ -109,6 +112,16 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
     target && (await source.canReadRecord(ctx, target.module, target.recordId))
       ? target
       : undefined;
+  // Without an account nothing can be sent, which is said before anything about the fields.
+  if (!("mailboxId" in input)) {
+    const { data, policy } = await composeSenders(ctx);
+    if (policy.defaultUnavailable) throw senderPolicyError("default_sender_unavailable");
+    if (!data.length)
+      throw new AppError(
+        "mail_not_connected",
+        "The message was not sent: no mail account is connected.",
+      );
+  }
   const parsed = parseInput(composeRequest, input);
   if (parsed.mailboxId && organizationAddressId(parsed.mailboxId) === null)
     await ownMailbox(ctx, source, parsed.mailboxId);

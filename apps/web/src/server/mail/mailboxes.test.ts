@@ -190,7 +190,10 @@ describe("GET /crm/v2.2/mail/mailboxes", () => {
     await repository.createMailbox(
       makeBox({ id: "mailbox-demo", address: "mailbox@example.test" }),
     );
-    vi.spyOn(mailStates, "open").mockResolvedValueOnce({ ...state, repository });
+    // Read once for the rule about senders and once for the senders.
+    vi.spyOn(mailStates, "open")
+      .mockResolvedValueOnce({ ...state, repository })
+      .mockResolvedValueOnce({ ...state, repository });
     mockSessionUser = { id: ctx.userId, email: null };
     const response = await getMailboxes();
     expect(await response.json()).toEqual({

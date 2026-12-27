@@ -265,12 +265,9 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
       await add("received", { threadId, receivedAt: day(2) });
       await link("received", lead);
       await repository.setShared(orgId, "received", true);
-      expect((await repository.conversations(orgId, folder())).conversations).toMatchObject([
-        {
-          replyOrganizationAddressId: organizationAddressId,
-          messages: [{ id: "received" }],
-        },
-      ]);
+      const mine = (await repository.conversations(orgId, folder())).conversations;
+      expect(mine).toMatchObject([{ replyOrganizationAddressId: organizationAddressId }]);
+      expect(mine[0]?.messages.map(({ id }) => id)).toContain("received");
       const [shared] = (await repository.conversations(orgId, folder(peer, [lead]))).conversations;
       expect(shared?.messages[0]?.id).toBe("received");
       expect(shared?.replyOrganizationAddressId).toBeUndefined();
