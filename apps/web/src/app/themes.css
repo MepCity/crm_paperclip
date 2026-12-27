@@ -300,6 +300,12 @@ html[data-mode]
   --color-target-meter-below: light-dark(#f68d2e, #fb923c);
   --color-target-meter-needle: light-dark(#313949, #e3e7ef);
   --color-target-bar-fill: light-dark(#a7e8be, #225c40);
+  --color-import-step-active: light-dark(#fffaeb, #392c1c);
+  --color-import-step-idle: light-dark(#edf2f8, #262e3d);
+  --color-import-step-dot: light-dark(#838b9a, #a3adc2);
+  --color-import-browse-background: light-dark(#eff6ff, #1c2d48);
+  --color-import-browse-border: light-dark(#9bbbe5, #607eaa);
+  --color-task-record-blue: light-dark(#235ca8, #a6caff);
   --color-list-skeleton-bar: light-dark(#dde4f0, #2a3346);
 
   /* Shades of the framework's palette that status labels use. */
