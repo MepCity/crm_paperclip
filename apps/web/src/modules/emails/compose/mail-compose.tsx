@@ -19,6 +19,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { saveBlob } from "@/lib/save-blob";
 import { formatSize } from "@/modules/documents/file-types";
+import { MailboxSettingsLink } from "@/modules/email-settings/mailbox-settings-link";
 import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
 import type { EmailTemplateItem, EmailTemplatesPort } from "@/modules/email-templates/port";
@@ -157,6 +158,7 @@ function ComposeWindow({
 }) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
+  const orgSlug = browserComposeOrg();
   const titleId = useId();
   const [id] = useState(() => draft?.id ?? crypto.randomUUID());
   const about = draft ? draft.record : (record ?? null);
@@ -179,6 +181,7 @@ function ComposeWindow({
   });
   const [files, setFiles] = useState<readonly DraftAttachment[]>(draft?.attachments ?? []);
   const [uploading, setUploading] = useState<{ name: string; share: number } | null>(null);
+  const [connectionNeeded, setConnectionNeeded] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [dialog, setDialog] = useState<
@@ -336,12 +339,13 @@ function ComposeWindow({
       onSent(result);
       onClose();
     } catch (failure) {
-      const reason =
-        isAppError(failure) && failure.code === "mail_not_connected"
-          ? t("modules.emails.notConnectedError")
-          : isAppError(failure) && failure.code === "record_locked"
-            ? failure.message
-            : t("modules.emails.sendError");
+      const needsConnection = isAppError(failure) && failure.code === "mail_not_connected";
+      setConnectionNeeded(needsConnection);
+      const reason = needsConnection
+        ? t("modules.emails.notConnectedError")
+        : isAppError(failure) && failure.code === "record_locked"
+          ? failure.message
+          : t("modules.emails.sendError");
       setError(`${reason} ${t(kept ? "modules.emails.keptInDrafts" : "modules.emails.notKept")}`);
     } finally {
       busy.current = false;
@@ -476,7 +480,7 @@ function ComposeWindow({
               </Select>
             ) : mailboxes ? (
               <p data-no-mailbox className="rounded-md bg-accent-yellow/10 p-3 text-sm">
-                {t("modules.emails.notConnectedNotice")}
+                {t("modules.emails.notConnectedNotice")} <MailboxSettingsLink orgSlug={orgSlug} />
               </p>
             ) : null}
             {recipientFields.map((field) => {
@@ -670,6 +674,12 @@ function ComposeWindow({
             {error && (
               <p role="alert" className="text-danger">
                 {error}
+                {connectionNeeded && mailbox && orgSlug && (
+                  <>
+                    {" "}
+                    <MailboxSettingsLink orgSlug={orgSlug} />
+                  </>
+                )}
               </p>
             )}
             <div className="flex items-center justify-end gap-2">

@@ -330,6 +330,31 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
       data.mailboxes.push(row);
       return structuredClone(row);
     },
+    async connectMailbox(organizationId, mailboxId, address, credentialRef) {
+      const box = mailbox(organizationId, mailboxId);
+      Object.assign(
+        box,
+        parseInput(mailboxAccountSchema, {
+          ...box,
+          address,
+          credentialRef,
+          status: "connected",
+          lastError: null,
+        }),
+      );
+    },
+    async disconnectMailbox(organizationId, mailboxId) {
+      const box = mailbox(organizationId, mailboxId);
+      Object.assign(box, { status: "disconnected", lastError: null, credentialRef: null });
+      for (const item of data.outbox) {
+        if (
+          item.organizationId === organizationId &&
+          item.mailboxId === mailboxId &&
+          item.status === "queued"
+        )
+          Object.assign(item, { status: "cancelled", lastError: MAILBOX_DISCONNECTED });
+      }
+    },
     async getSyncState(organizationId, mailboxId, folder) {
       mailbox(organizationId, mailboxId);
       return structuredClone(

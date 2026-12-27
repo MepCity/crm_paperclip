@@ -28,7 +28,7 @@ async function sendMail(
     await createMailOutbox(ctx, { ...source, ...mailProvider }).compose({
       idempotencyKey,
       mailboxId: mailbox.id,
-      from: { address: owner.email },
+      from: { address: mailbox.address ?? owner.email },
       to: [{ address: owner.email }],
       subject: t("stickyNotes.mailSubject"),
       summary: text,

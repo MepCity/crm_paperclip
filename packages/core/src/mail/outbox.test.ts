@@ -88,6 +88,28 @@ async function setup(
 }
 
 describe("mail outbox compose", () => {
+  it("keeps the address used by the provider in the Sent copy", async () => {
+    const s = await setup(async () => ({
+      status: "accepted",
+      providerMessageId: "message-sent",
+      senderAddress: "actual@example.test",
+    }));
+    await s.outbox.compose(s.mail());
+    await s.runNext();
+    expect(await s.repository.findMessage("org-a", "send-1-sent")).toMatchObject({
+      from: [{ address: "actual@example.test" }],
+    });
+  });
+
+  it("stores the connected mailbox address instead of the supplied From address", async () => {
+    const s = await setup();
+    await s.repository.connectMailbox("org-a", "box-org-a-owner", "mailbox@example.test", "grant");
+    const item = await s.outbox.compose(s.mail());
+    expect(await s.repository.findMessage("org-a", item.messageId)).toMatchObject({
+      from: [{ address: "mailbox@example.test" }],
+    });
+  });
+
   it("writes the outbox item and one job; duplicate compose does not enqueue twice", async () => {
     const s = await setup();
     const a = await s.outbox.compose(s.mail());

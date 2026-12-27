@@ -30,9 +30,11 @@ vi.mock("@crm/core", async (original) => ({
 }));
 
 import { getSession } from "@crm/core";
+import { createInMemoryMailRepository } from "@crm/core/mail";
 import { GET } from "@/app/crm/v2.2/mail/mailboxes/route";
 import { POST } from "@/app/crm/v2.2/mail/messages/route";
 import { keepMailInMemory } from "./memory-state";
+import { mailStates } from "./state";
 import { mailWriteSource } from "./write";
 
 const getMailboxes = (headers: Record<string, string> = { "X-CRM-ORG": "example" }, query = "") =>
@@ -68,6 +70,7 @@ const makeBox = (
     ownerUserId: string;
     provider: "google";
     status: "connected" | "disconnected" | "error";
+    address: string | null;
     credentialRef: string | null;
     lastSyncAt: string | null;
     lastError: string | null;
@@ -80,6 +83,7 @@ const makeBox = (
   ownerUserId: ctx.userId,
   provider: "google" as const,
   status: "connected" as const,
+  address: null,
   credentialRef: null,
   lastSyncAt: null,
   lastError: null,
@@ -177,6 +181,20 @@ describe("GET /crm/v2.2/mail/mailboxes", () => {
       id: "mailbox-demo",
       address: "actor@example.com",
       name: "Actor Display Name",
+    });
+  });
+
+  it("lists a stored mailbox address even without a usable login address", async () => {
+    const state = await getMailState(ctx);
+    const repository = createInMemoryMailRepository();
+    await repository.createMailbox(
+      makeBox({ id: "mailbox-demo", address: "mailbox@example.test" }),
+    );
+    vi.spyOn(mailStates, "open").mockResolvedValueOnce({ ...state, repository });
+    mockSessionUser = { id: ctx.userId, email: null };
+    const response = await getMailboxes();
+    expect(await response.json()).toEqual({
+      data: [{ id: "mailbox-demo", address: "mailbox@example.test" }],
     });
   });
 

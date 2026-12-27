@@ -26,7 +26,7 @@ export {
 } from "./library";
 export * from "./model";
 export * from "./pattern";
-export type { RuleRecords, RuleRecordsFactory } from "./records";
+export { mergeFields, type RuleRecords, type RuleRecordsFactory } from "./records";
 export { type RedistributionDeps, redistribute } from "./redistribution";
 export { AutomationRules, type RuleKind, type RuleUsage } from "./rules";
 export {

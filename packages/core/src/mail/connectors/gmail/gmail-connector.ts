@@ -1,5 +1,6 @@
 import type { SecretBox } from "../../../secrets/secret-box";
 import { type GmailMessage, mapGmailMessage } from "./mapping";
+import { revokeGoogleToken } from "./oauth";
 import {
   type ChangeSet,
   ConnectorError,
@@ -8,12 +9,33 @@ import {
   type MailConnector,
   type MappedMessage,
 } from "./port";
-import type { GmailConfig, HttpRequest, HttpResponse, HttpTransport } from "./transport";
+import {
+  type GmailConfig,
+  gmailEndpoints,
+  type HttpRequest,
+  type HttpResponse,
+  type HttpTransport,
+} from "./transport";
 
-const API = "https://gmail.googleapis.com/gmail/v1/users/me";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
+const { api: API, token: TOKEN_URL } = gmailEndpoints;
 const PURPOSE = "mail-refresh-token";
+const aad = (m: Pick<ConnectorMailbox, "organizationId">) => ({
+  organizationId: m.organizationId,
+  purpose: PURPOSE,
+});
+
+export async function revokeStoredGmailToken(
+  mailbox: Pick<ConnectorMailbox, "organizationId">,
+  sealed: string,
+  secretBox: SecretBox,
+  transport: HttpTransport,
+) {
+  try {
+    await revokeGoogleToken(transport, secretBox.open(sealed, aad(mailbox)));
+  } catch {
+    // The ciphertext may have been sealed under a key that is no longer available.
+  }
+}
 
 /** Stores only SecretBox ciphertext, addressed by the mailbox's opaque credentialRef. */
 export interface CredentialStore {
@@ -75,7 +97,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
   /** Seals and stores the refresh token from the OAuth callback. */
   storeRefreshToken(mailbox: ConnectorMailbox, refreshToken: string): Promise<void>;
   /** Gets what `sendRaw` needs from elsewhere, before the message is given to the provider. */
-  authorize(mailbox: ConnectorMailbox): Promise<void>;
+  authorize(mailbox: ConnectorMailbox, signal?: AbortSignal): Promise<void>;
 } {
   const { config, transport, secretBox, credentials } = options;
   const now = options.now ?? Date.now;
@@ -84,8 +106,6 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
   const dead = new Set<string>();
   /** Refresh token rejected; no more token requests until it is stored again. */
   const revoked = new Set<string>();
-
-  const aad = (m: ConnectorMailbox) => ({ organizationId: m.organizationId, purpose: PURPOSE });
 
   async function send(req: HttpRequest): Promise<HttpResponse> {
     try {
@@ -97,7 +117,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     }
   }
 
-  async function refresh(m: ConnectorMailbox): Promise<string> {
+  async function refresh(m: ConnectorMailbox, signal?: AbortSignal): Promise<string> {
     const sealed = await credentials.get(m.credentialRef).catch((error: unknown) => {
       throw new ConnectorError("retryable", null, error);
     });
@@ -117,6 +137,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     const res = await send({
       method: "POST",
       url: TOKEN_URL,
+      signal,
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
     });
@@ -140,12 +161,12 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     return parsed.access_token;
   }
 
-  async function token(m: ConnectorMailbox): Promise<string> {
+  async function token(m: ConnectorMailbox, signal?: AbortSignal): Promise<string> {
     if (dead.has(m.credentialRef)) throw new ConnectorError("disconnected");
     if (revoked.has(m.credentialRef)) throw new ConnectorError("auth_revoked");
     const cached = access.get(m.credentialRef);
     if (cached && cached.expiresAt > now()) return cached.token;
-    return refresh(m);
+    return refresh(m, signal);
   }
 
   /** One authorised call; a 401 triggers exactly one refresh, then `auth_revoked`. */
@@ -157,7 +178,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     signal?: AbortSignal,
   ): Promise<unknown> {
     const isDelivery = url === `${API}/messages/send`;
-    let bearer = await token(m);
+    let bearer = await token(m, signal);
     for (let attempt = 0; attempt < 2; attempt++) {
       if (signal?.aborted) throw new ConnectorError("retryable");
       const res = await send({
@@ -176,7 +197,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
           revoked.add(m.credentialRef);
           throw new ConnectorError("auth_revoked");
         }
-        bearer = await refresh(m);
+        bearer = await refresh(m, signal);
         continue;
       }
       const err = classify(res, now());
@@ -213,6 +234,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     async storeRefreshToken(m, refreshToken) {
       dead.delete(m.credentialRef);
       revoked.delete(m.credentialRef);
+      access.delete(m.credentialRef);
       await credentials.put(m.credentialRef, secretBox.seal(refreshToken, aad(m)));
     },
 
@@ -277,8 +299,8 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
       }
     },
 
-    async authorize(m) {
-      await token(m);
+    async authorize(m, signal) {
+      await token(m, signal);
     },
 
     async sendRaw(m, rawMime, signal) {
@@ -293,19 +315,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     async revoke(m) {
       const sealed = await credentials.get(m.credentialRef);
       if (!sealed) return;
-      let refreshToken: string;
-      try {
-        refreshToken = secretBox.open(sealed, aad(m));
-      } catch {
-        return;
-      }
-      // Best effort: the secret is deleted by `disconnect` either way.
-      await send({
-        method: "POST",
-        url: REVOKE_URL,
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token: refreshToken }).toString(),
-      });
+      await revokeStoredGmailToken(m, sealed, secretBox, transport);
     },
 
     async disconnect(m) {

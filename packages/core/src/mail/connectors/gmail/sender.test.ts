@@ -14,6 +14,7 @@ const mailbox = {
   address: "sender@example.com",
 };
 const request: MailSendRequest = {
+  messageId: "message",
   organizationId: "org",
   mailboxId: "box",
   idempotencyKey: "intent",

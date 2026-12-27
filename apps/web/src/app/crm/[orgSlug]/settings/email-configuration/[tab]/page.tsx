@@ -1,15 +1,17 @@
 import { getMailFont, listMailSignatures, listMembers } from "@crm/core";
-import { listMemberAccess, listProfiles, listRoles } from "@crm/core/access";
+import { getAccessSnapshot, listMemberAccess, listProfiles, listRoles } from "@crm/core/access";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { permissionAllows } from "@/lib/access/route-permission";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { addOrganizationAddress } from "@/lib/definitions/actions";
 import { titleMetadata } from "@/lib/page-language";
-import { requireUser } from "@/lib/session";
+import { requireOrgContext, requireUser } from "@/lib/session";
 import { EmailSettingsScreen } from "@/modules/email-settings/email-settings-screen";
-import { configurationTabs } from "@/modules/email-settings/port";
-import { listConnectedMailboxes } from "@/server/mail/mailboxes";
+import { configurationTabs, googleConnectionResults } from "@/modules/email-settings/port";
+import { googleMailConfig } from "@/server/mail/google-connection";
+import { listConnectedMailboxes, ownPersonalMailbox } from "@/server/mail/mailboxes";
 import {
   deleteSignatureAction,
   saveMailFontAction,
@@ -20,14 +22,40 @@ export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function EmailConfigurationTabPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; tab: string }>;
+  searchParams: Promise<{ connection?: string | string[] }>;
 }) {
   const { orgSlug, tab } = await params;
-  const ctx = await requireSettingsOrg(orgSlug, "emailSettings");
-  const selected = configurationTabs.find((item) => item.id === tab && !("disabled" in item));
+  const selected = configurationTabs.find((item) => item.id === tab);
   if (!selected) notFound();
   const t = await getUiTranslations();
+  if (selected.id === "email-settings") {
+    const ctx = await requireOrgContext(orgSlug);
+    const [access, user, query] = await Promise.all([
+      getAccessSnapshot(ctx),
+      requireUser(`/crm/${orgSlug}`),
+      searchParams,
+    ]);
+    const mailbox = await ownPersonalMailbox(ctx, user.email);
+    return (
+      <>
+        <PageTitle title={t("shell.settings")} />
+        <EmailSettingsScreen
+          orgSlug={orgSlug}
+          initialTab={selected.id}
+          personalOnly={!permissionAllows(access, { admin: "emailSettings" })}
+          mailboxSettings={{
+            available: !ctx.sandboxOf && googleMailConfig() !== null,
+            mailbox,
+            result: googleConnectionResults.find((value) => value === query.connection),
+          }}
+        />
+      </>
+    );
+  }
+  const ctx = await requireSettingsOrg(orgSlug, "emailSettings");
   const [user, signatures, font, members, access] = await Promise.all([
     requireUser(`/crm/${orgSlug}`),
     listMailSignatures(ctx.userId),

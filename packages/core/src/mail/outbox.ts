@@ -29,6 +29,7 @@ import {
   type MailParticipant,
   type MailRecordRef,
   type MailRepository,
+  mailboxOwnerKey,
   mailParticipantSchema,
   OPTED_OUT,
   type OutboxItem,
@@ -70,6 +71,7 @@ export interface OutboundAttachment {
 export interface MailSendRequest {
   organizationId: string;
   mailboxId: string;
+  messageId: string;
   /** Stable intent key (the outbox id): use it as the provider idempotency key if supported. */
   idempotencyKey: string;
   message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef">;
@@ -83,7 +85,7 @@ export type MailRejected = {
   cause?: unknown;
 };
 export type MailSendResult =
-  | { status: "accepted"; providerMessageId: string }
+  | { status: "accepted"; providerMessageId: string; senderAddress?: string }
   | MailRejected
   | { status: "unknown" };
 /** Trusted provider port; createGmailMailSender provides the Gmail adapter. */
@@ -433,8 +435,11 @@ export function createMailOutbox(
       }
       options.recipientGuard?.(recipients);
       await assertMayReceive(ctx, body);
-      await ownConnectedMailbox(body.mailboxId);
-      return repo.transaction(ctx.orgId, body.idempotencyKey, () => store(body, content, record));
+      return repo.transaction(ctx.orgId, mailboxOwnerKey(ctx.userId), async () => {
+        const box = await ownConnectedMailbox(body.mailboxId);
+        if (box.address) body.from.address = box.address;
+        return repo.transaction(ctx.orgId, body.idempotencyKey, () => store(body, content, record));
+      });
     },
 
     /** Another time for a message that waits. The job for the old time finds it is not due yet. */
@@ -555,15 +560,26 @@ export function createMailSendHandler(options: OutboxOptions) {
     move(c, id, ["sending"], "failed", DELIVERY_UNKNOWN);
 
   /** The provider has it: the item, the Sent copy, its files and its records in one piece. */
-  async function settleSent(c: Ctx, item: OutboxItem, draft: MailMessage, providerKey: string) {
+  async function settleSent(
+    c: Ctx,
+    item: OutboxItem,
+    draft: MailMessage,
+    delivery: Extract<MailSendResult, { status: "accepted" }>,
+  ) {
     const sent = await repo.transaction(c.organizationId, item.id, async () => {
       // Another worker may have taken this one for dead meanwhile. It is gone if it was erased.
       if (!(await move(c, item.id, ["sending", "unknown"], "sent", null))) return null;
+      const { senderAddress } = delivery;
       const copy = await repo.upsertMessage({
         ...draft,
         id: `${item.id}-sent`,
         threadId: null,
-        providerMessageKey: providerKey,
+        providerMessageKey: delivery.providerMessageId,
+        from: senderAddress
+          ? draft.from.map((from, index) =>
+              index === 0 ? { ...from, address: senderAddress } : from,
+            )
+          : draft.from,
         sentAt: now().toISOString(),
         receivedAt: null,
         folder: "sent",
@@ -650,6 +666,7 @@ export function createMailSendHandler(options: OutboxOptions) {
         organizationId: c.organizationId,
         mailboxId: item.mailboxId,
         idempotencyKey: item.id,
+        messageId: draft.id,
         message: {
           subject: draft.subject,
           from: draft.from,
@@ -706,7 +723,7 @@ export function createMailSendHandler(options: OutboxOptions) {
         await hold(c, item.id);
         throw new JobExecutionError({ code: "delivery_unknown", retryable: false });
       }
-      const sent = await settleSent(c, item, draft, result.providerMessageId);
+      const sent = await settleSent(c, item, draft, result);
       if (!sent || !ownerUserId) return;
       await createMailService(
         {

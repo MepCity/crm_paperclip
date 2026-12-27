@@ -47,7 +47,7 @@ export function outboxReminderMail(
         .where(inArray(schema.users.id, ids)),
     );
     const emailOf = new Map(users.map((user) => [user.id, user.email]));
-    const from = emailOf.get(owner);
+    const from = mailbox.address ?? emailOf.get(owner);
     const addresses = new Set(
       to.flatMap(({ userId, address }) => (userId && emailOf.get(userId)) || address || []),
     );

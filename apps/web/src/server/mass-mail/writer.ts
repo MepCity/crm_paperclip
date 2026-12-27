@@ -1,4 +1,4 @@
-import { type OrgContext, withOrg } from "@crm/core";
+import type { OrgContext } from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
 import { isAppError } from "@crm/core/errors";
 import type { EmailTemplateContent } from "@crm/core/mail";
@@ -9,7 +9,7 @@ import { translator } from "@/i18n/catalogs";
 import { mailProvider } from "@/server/mail/provider";
 import { isMailRecordName, recordModules } from "@/server/mail/service";
 import { mailStates } from "@/server/mail/state";
-import { fillTemplate, getTemplateStore } from "@/server/mail/templates";
+import { fillTemplate, templateSendAttachments } from "@/server/mail/templates";
 import { mailWriteSource } from "@/server/mail/write";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import type { senderOf } from "./service";
@@ -53,16 +53,7 @@ export async function openTemplateWriter(
     ...(await mailStates.open(ctx)),
     ...mailProvider,
   });
-  const files = await withOrg(owner, (tx) => getTemplateStore(owner).filesOf(tx, template.id));
-  const attachments = files
-    .filter((file) => !file.inline)
-    .map(({ id, name, byte_size, media_type }) => ({
-      id,
-      name,
-      size: Number(byte_size),
-      contentType: media_type,
-      blobRef: `template:${template.id}:${id}`,
-    }));
+  const attachments = await templateSendAttachments(owner, template.id);
   /** Fills in the record; the answer puts the message into the outbox and gives its id. */
   return async (recordId: string, address: string, key: string): Promise<() => Promise<string>> => {
     const { subject, bodyHtml } = await fillTemplate(ctx, content, recordId);

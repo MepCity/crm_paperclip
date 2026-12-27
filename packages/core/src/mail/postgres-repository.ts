@@ -22,6 +22,7 @@ import {
   MEMBER_REMOVED,
   mailAttachmentMetaSchema,
   mailboxAccountSchema,
+  mailboxAddressSchema,
   mailboxSyncStateSchema,
   mailMessageSchema,
   mailRecordLinkSchema,
@@ -70,6 +71,7 @@ const mailboxOf = (row: Row): MailboxAccount => ({
   ownerUserId: String(row.owner_user_id),
   provider: row.provider as MailboxAccount["provider"],
   status: row.status as MailboxAccount["status"],
+  address: orNull(row.address),
   credentialRef: orNull(row.credential_ref),
   lastSyncAt: iso(row.last_sync_at),
   lastError: orNull(row.last_error),
@@ -185,14 +187,37 @@ export function createPostgresMailRepository(): MailRepository {
       const [stored] = await written(
         row.organizationId,
         sql`INSERT INTO mail_mailboxes (organization_id, id, owner_user_id, provider, status,
-            credential_ref, last_sync_at, last_error, sync_window_days, folders)
+            address, credential_ref, last_sync_at, last_error, sync_window_days, folders)
           VALUES (${row.organizationId}, ${row.id}, ${row.ownerUserId}, ${row.provider},
-            ${row.status}, ${row.credentialRef}, ${row.lastSyncAt}, ${row.lastError},
+            ${row.status}, ${row.address}, ${row.credentialRef}, ${row.lastSyncAt}, ${row.lastError},
             ${row.syncWindowDays}, ${textArray(row.folders)})
           RETURNING *`,
         "A personal mailbox already exists.",
       );
       return mailboxOf(stored as Row);
+    },
+    async connectMailbox(organizationId, mailboxId, address, credentialRef) {
+      const checked = parseInput(mailboxAddressSchema, address);
+      const rows = await written(
+        organizationId,
+        sql`UPDATE mail_mailboxes SET address = ${checked}, credential_ref = ${credentialRef},
+          status = 'connected', last_error = NULL
+          WHERE organization_id = ${organizationId} AND id = ${mailboxId} RETURNING id`,
+        "A mailbox connection already exists.",
+      );
+      if (!rows.length) throw new NotFoundError();
+    },
+    async disconnectMailbox(organizationId, mailboxId) {
+      await db(organizationId, async (tx) => {
+        const inBox = sql`organization_id = ${organizationId} AND mailbox_id = ${mailboxId}`;
+        const result = await tx.execute(sql`UPDATE mail_mailboxes
+          SET status = 'disconnected', last_error = NULL, credential_ref = NULL
+          WHERE organization_id = ${organizationId} AND id = ${mailboxId} RETURNING id`);
+        if (!result.rows.length) throw new NotFoundError();
+        await tx.execute(sql`DELETE FROM mail_credentials WHERE ${inBox}`);
+        await tx.execute(sql`UPDATE mail_outbox SET status = 'cancelled', last_error = ${MAILBOX_DISCONNECTED}
+          WHERE ${inBox} AND status = 'queued'`);
+      });
     },
     async findMailbox(organizationId, mailboxId) {
       const [row] = await rowsOf(

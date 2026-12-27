@@ -152,6 +152,7 @@ export const inventoryTemplateTableContracts: readonly TableContract[] = [
 /** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
 export const mailboxTableContracts: readonly TableContract[] = [
   "mail_mailboxes",
+  "mail_oauth_attempts",
   "mail_credentials",
   "mail_sync_states",
   "mail_threads",

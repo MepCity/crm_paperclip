@@ -20,6 +20,8 @@ export type MailRecordModule = z.infer<typeof mailRecordModuleSchema>;
 export const MAX_INBOUND_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 /** Strict schemas reject accidental credential-bearing input; only an opaque reference is allowed. */
+export const mailboxAddressSchema = z.string().trim().max(254).email();
+
 export const mailboxAccountSchema = z
   .object({
     organizationId: id,
@@ -27,6 +29,7 @@ export const mailboxAccountSchema = z
     ownerUserId: id,
     provider: z.enum(["google"]),
     status: z.enum(["connected", "error", "disconnected"]),
+    address: mailboxAddressSchema.nullable().default(null),
     credentialRef: id.nullable(),
     lastSyncAt: instant.nullable(),
     /** A safe public reason, never a raw provider error or secret. */
@@ -152,6 +155,9 @@ export const DELIVERY_UNKNOWN = "delivery_unknown";
 export const PROCESSING_STOPPED = "processing_stopped";
 /** `lastError` of a message to somebody who unsubscribed (ADR 0051). */
 export const OPTED_OUT = "opted_out";
+/** The lock shared by operations that queue mail or change a connection. */
+export const mailboxOwnerKey = (userId: string) => `mailbox-owner:${userId}`;
+
 /** The account was disconnected before the message was sent. */
 export const MAILBOX_DISCONNECTED = "mailbox_disconnected";
 /** The writer is no longer a member of the organization. */
@@ -242,6 +248,15 @@ export interface MailRepository {
   transaction<T>(organizationId: string, key: string, work: () => Promise<T>): Promise<T>;
 
   createMailbox(input: CreateMailboxAccount): Promise<MailboxAccount>;
+  /** Replaces the connection while keeping the mailbox and its mail. */
+  connectMailbox(
+    organizationId: string,
+    mailboxId: string,
+    address: string,
+    credentialRef: string,
+  ): Promise<void>;
+  /** Ends the active connection and cancels all queued sends in the same transaction. */
+  disconnectMailbox(organizationId: string, mailboxId: string): Promise<void>;
   findMailbox(organizationId: string, mailboxId: string): Promise<MailboxAccount | undefined>;
   mailboxesOf(organizationId: string, ownerUserId: string): Promise<MailboxAccount[]>;
   /** By mailbox id. */

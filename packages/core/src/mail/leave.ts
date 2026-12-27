@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "../tenancy/types";
-import { MEMBER_REMOVED } from "./types";
+import { MEMBER_REMOVED, mailboxOwnerKey } from "./types";
 
 export interface MailLeft {
   /** Messages that waited to be sent and never will be. */
@@ -16,6 +16,9 @@ export interface MailLeft {
  * waits to be sent go. Should the person come back, what stayed is theirs again.
  */
 export async function leaveMail(tx: Transaction, orgId: string, userId: string): Promise<MailLeft> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mail:${orgId}:${mailboxOwnerKey(userId)}`}, 0))`,
+  );
   const box = await tx.execute(sql`
     UPDATE mail_mailboxes SET status = 'disconnected', last_error = ${MEMBER_REMOVED},
       credential_ref = NULL

@@ -3,7 +3,7 @@ import type { MailFont } from "@crm/core/mail/mail-font";
 
 export const configurationTabs = [
   { id: "email-compose-settings" },
-  { id: "email-settings", disabled: true },
+  { id: "email-settings" },
   { id: "email-sharing" },
   { id: "organization-emails" },
   { id: "custom-email-fields-preference" },
@@ -25,3 +25,24 @@ export interface EmailSettingsData {
   /** Empty for somebody who may not see the profiles. */
   profiles?: readonly { id: string; name: string }[];
 }
+
+export const personalEmailSettingsPath = (orgSlug: string) =>
+  `/crm/${encodeURIComponent(orgSlug)}/settings/email-configuration/email-settings`;
+
+export const googleConnectionResults = [
+  "connected",
+  "invalid",
+  "denied",
+  "unavailable",
+  "missing_send",
+  "missing_read",
+  "missing_both",
+  "missing_refresh",
+  "failed",
+] as const;
+
+export type PersonalMailboxSettings = {
+  available: boolean;
+  mailbox: { id: string; address: string; status: "connected" | "error" } | null;
+  result?: (typeof googleConnectionResults)[number];
+};

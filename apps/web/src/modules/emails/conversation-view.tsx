@@ -61,7 +61,7 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
       )}
       {state && (
         <span
-          className={`shrink-0 text-xs ${["failed", "stopped", "opted_out", "unknown"].includes(state) ? "text-danger" : "text-text-muted"}`}
+          className={`shrink-0 text-xs ${["failed", "stopped", "opted_out", "unknown", "mailbox_disconnected"].includes(state) ? "text-danger" : "text-text-muted"}`}
         >
           {t(
             state === "scheduled"
@@ -74,7 +74,9 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
                     ? "modules.emails.stateStopped"
                     : state === "opted_out"
                       ? "modules.emails.stateOptedOut"
-                      : "modules.emails.stateUnknown",
+                      : state === "mailbox_disconnected"
+                        ? "modules.emails.stateMailboxDisconnected"
+                        : "modules.emails.stateUnknown",
           )}
         </span>
       )}
@@ -227,6 +229,7 @@ export function ConversationView({
           {state === "scheduled" ||
           state === "failed" ||
           state === "stopped" ||
+          state === "mailbox_disconnected" ||
           state === "opted_out" ? (
             <Button {...button} onPress={() => setDialog("withdraw")}>
               {t(
@@ -252,14 +255,19 @@ export function ConversationView({
       {conversation.shared ? (
         <p className="mb-4 text-sm text-text-muted">{t("modules.emails.sharedNote")}</p>
       ) : null}
-      {(state === "unknown" || state === "stopped" || state === "opted_out") && (
+      {(state === "unknown" ||
+        state === "stopped" ||
+        state === "opted_out" ||
+        state === "mailbox_disconnected") && (
         <p role="note" className="mb-4 text-sm text-danger">
           {t(
             state === "stopped"
               ? "modules.emails.stateStoppedHelp"
               : state === "opted_out"
                 ? "modules.emails.stateOptedOutHelp"
-                : "modules.emails.stateUnknownHelp",
+                : state === "mailbox_disconnected"
+                  ? "modules.emails.stateMailboxDisconnectedHelp"
+                  : "modules.emails.stateUnknownHelp",
           )}
         </p>
       )}

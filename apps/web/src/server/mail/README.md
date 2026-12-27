@@ -7,6 +7,8 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 | Method | Path | Request | Response `data` |
 | --- | --- | --- | --- |
 | GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]` |
+| POST | `/crm/v2.2/mail/mailboxes/google/connect` | None | `{ url }` |
+| DELETE | `/crm/v2.2/mail/mailboxes/{id}` | None, owner only | 204 |
 | POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, replacing `bodyRef` with required plain-text `body`; optional `bodyHtml` keeps the design | `{ id, status, scheduledAt }` |
 | PATCH | `/crm/v2.2/mail/messages` | `{ ids, unread?, starred? }`, at least one mark; all or none | `{ ids, unread?, starred? }` |
 | PUT | `/crm/v2.2/mail/messages/{id}/schedule` | `{ scheduledAt }`, in the future | `{ id, scheduledAt }` |
@@ -33,10 +35,9 @@ Attachment references remain staging metadata, with no provider upload or
 attachment download endpoint introduced here.
 
 Mailboxes, messages and the outbox are in PostgreSQL (`state.ts`, ADR 0009 Addendum B),
-so they survive a restart and are the same for every process. The running app creates no
-mailbox: until an account can be connected nobody has one, and a send that names no
-mailbox answers 409 `mail_not_connected` without storing or queueing anything. Tests
-without a database call `keepMailInMemory()`; `createMailSeed` builds `mailbox-demo`.
+so they survive a restart and are the same for every process. Without a connected mailbox, a compose
+request that names no mailbox answers 409 `mail_not_connected`. Tests without a database call
+`keepMailInMemory()`; `createMailSeed` builds `mailbox-demo`.
 
 Compose stores the body under a private content reference and calls the core
 outbox. Operations with one idempotency key run one after the other, so simultaneous
@@ -45,10 +46,9 @@ the existing conflict error contract. Responses omit body references, attachment
 blob references, tenant/mailbox/provider identifiers, and job/outbox identifiers.
 Only the message id and public operation fields are returned.
 
-The application's worker runs `mail_send` at the scheduled time. `provider.ts` is where a
-provider will be connected; until then its sender refuses, nothing leaves the
-application, and the message is shown as not sent. An attachment `draft:<draft>:<file>`
-must be a file of the sender's own draft and is kept when the draft is discarded.
+The application's worker runs `mail_send` at the scheduled time. `provider.ts` opens the mailbox's
+grant and sends MIME through Gmail. An attachment `draft:<draft>:<file>` must be a file of the
+sender's own draft and is kept when the draft is discarded.
 
 An address that opted out is refused at compose (400) and again before sending
 (`lastError` = `opted_out`), see ADR 0051. `template:<template>:<file>` attachments are
@@ -101,10 +101,8 @@ mailboxes for compose selection:
 - Selection matches the compose ownership rule: `organizationId === ctx.orgId && ownerUserId === ctx.userId && status === "connected"`.
 - Disconnected, error, other users' (strictly no admin bypass), and other tenants'
   mailboxes are never listed.
-- `address` and `name` are derived server-side from the authenticated actor's own
-  user record (email, display name) via session/membership lookup; mailbox rows store
-  no address column and require no schema changes. If the actor has no usable email,
-  an empty list `{ data: [] }` is returned.
+- `address` is the mailbox address, with the member's login email as the fallback for existing
+  rows. `name` still comes from the member's profile.
 - Exact key set: never returns `ownerUserId`, `organizationId`, `provider`,
   `credentialRef`, `lastSyncAt`, `lastError`, sync settings or any provider identifier.
 - The route is read-only: it never creates, provisions or changes a mailbox.
@@ -123,8 +121,7 @@ Email templates and drafts are stored in PostgreSQL (migration 0025) by
   missing or hidden. Amounts and dates follow the organization's format and time
   zone. A linked record is named only when the reader may open it.
 - `isAssociated` marks a template that a cadence email step or a workflow email
-  uses. They store the choice; the worker does not fill the template into a
-  message yet, because no account can send it.
+  uses. Workflow e-mail renders the template with the sending member’s access.
 - The body is HTML rebuilt from an allowlist (`@crm/core/mail/email-html`):
   scripts, event handlers, forms, unsafe links and images from the web are gone.
   A block layout is the same HTML with `data-block` on its parts, starting with
@@ -138,3 +135,17 @@ Email templates and drafts are stored in PostgreSQL (migration 0025) by
   draft, so a later change of the template does not touch the message.
 - `mail/drafts` and below: the author's own drafts only. The client chooses the id,
   so saving again changes the same draft.
+
+
+## Implementation, stage 1
+
+Configure `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET` and the existing SecretBox keys.
+The Google client registers `/api/mail/google/callback` at the origin of `APP_URL`. Optional
+`GMAIL_OAUTH_SCOPES` defaults to Gmail send and read-only. Outside production, `GMAIL_TEST_ORIGIN`
+can point the Google endpoints at a loopback fake. The single-recipient guard remains mandatory.
+
+Every member can open the personal Email tab. The remaining settings still require
+`emailSettings`. Disconnect retains mail, cancels waiting sends and revokes the grant best effort.
+Membership removal deletes credentials through the existing mail cleanup. A user who still owns
+a mailbox cannot be permanently deleted, so business mail is never lost with the account.
+Organization deletion also cascades to its credentials. Stage 1 registers no receiving job.

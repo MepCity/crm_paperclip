@@ -1,7 +1,7 @@
 # Mail core boundary
 
-ADR 0009 Q1/Q4/Q5/Q8 is implemented without provider access. Job handlers and explicit fake worker wiring are available
-through `@crm/core/mail`; real provider startup remains deferred.
+ADR 0009 Q1/Q4/Q5/Q8 uses the mail repository, job handlers and provider ports. The application
+wires Google for personal mailbox authorization and outbound delivery.
 
 `MailRepository` is a trusted connector/storage port, not a user API. The application
 keeps mailboxes in PostgreSQL (`createPostgresMailRepository` and
@@ -24,7 +24,7 @@ The record address lookup is trusted server code; exact normalized address and
 tenant checks are repeated here, with no domain fallback and no BCC matching.
 
 `assertRecipientAllowed` is a fail-closed development guard, not a sender. The
-future sender must call it with all envelope recipients, including CC/BCC, and
+sender calls it with all envelope recipients, including CC/BCC, and
 an environment-configured allow-list of exactly one address before real sending.
 The configured address is not stored by this module.
 
@@ -42,15 +42,13 @@ The configured address is not stored by this module.
 - Metadata for an inbound attachment over 20 MiB must be `not_stored` with no
   blob reference. Content scanning, aggregate outbound 20 MiB validation,
   download authorization and blob lifecycle belong to attachment/sender work.
-- SecretBox, disconnect/secret deletion, OAuth, and safe translation of provider
-  failures are separate integration responsibilities.
 
 ## Gmail connector (`connectors/gmail/`)
 
 `MailConnector` (list changes by history-id cursor, fetch, send raw MIME,
 revoke, disconnect) is implemented for Gmail over an injected `HttpTransport`;
-core never calls the network. Config comes from env names `GMAIL_OAUTH_CLIENT_ID`,
-`GMAIL_OAUTH_CLIENT_SECRET` and `GMAIL_OAUTH_SCOPES` (space separated), read with
+the connector uses the transport for each HTTP call. Config comes from env names `GMAIL_OAUTH_CLIENT_ID`,
+`GMAIL_OAUTH_CLIENT_SECRET` and optional `GMAIL_OAUTH_SCOPES` (space separated), read with
 `readGmailConfig`; no values are committed. The refresh token is stored only as
 SecretBox ciphertext in a `CredentialStore` under the mailbox's `credentialRef`;
 access tokens stay in memory. A 401 triggers one refresh, then `auth_revoked`;
@@ -119,3 +117,12 @@ persistence adapter. It creates no polling timer.
 `apps/worker` registers both `mail_send` and `mail_sync` in explicit `--ephemeral`
 mode. Its fake connector returns empty batches and its fake sender rejects all
 sends. Neither uses real credentials, provider HTTP or a real mailbox.
+
+
+## Implementation, stage 1
+
+Google grants use PKCE and require Gmail send and read-only access. Migration 0376 adds mailbox
+addresses and encrypted, ten-minute authorization attempts consumed in PostgreSQL. The application
+resolves private message bodies and retained blobs before sending through the existing outbox.
+Revoked access marks the current grant as expired. Disconnect deletes credentials and cancels queued
+messages. A lost submission response stays delivery unknown. No receiving job is registered.

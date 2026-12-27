@@ -4,6 +4,7 @@ import { createMailService, type MailServiceOptions } from "@crm/core/mail/servi
 import {
   type ConversationPage,
   DELIVERY_UNKNOWN,
+  MAILBOX_DISCONNECTED,
   type MailParticipant,
   type MailRecordModule,
   OPTED_OUT,
@@ -95,7 +96,9 @@ const stateOf = ({ status, lastError }: OutboxItem): EmailConversation["state"] 
           ? "stopped"
           : lastError === OPTED_OUT
             ? "opted_out"
-            : "failed";
+            : lastError === MAILBOX_DISCONNECTED
+              ? "mailbox_disconnected"
+              : "failed";
 
 export async function listMailConversations(
   ctx: OrgContext,
@@ -116,10 +119,10 @@ export async function listMailConversations(
     throw new NotFoundError();
   const boxes = await repository.mailboxesOf(ctx.orgId, ctx.userId);
   // What is on a record is there for everyone who may read it, with a mailbox or without.
-  if (!target && !boxes.some((box) => isOwnConnected(ctx, box)))
-    return { connected: false, data: [] };
+  const connected = Boolean(target) || boxes.some((box) => isOwnConnected(ctx, box));
+  if (!target && !boxes.length) return { connected, data: [] };
   // Drafts have their own routes (`mail/drafts`).
-  if (scope === "drafts") return { connected: true, data: [] };
+  if (scope === "drafts") return { connected, data: [] };
 
   const service = createMailService(ctx, source);
   const page = { limit: PAGE_SIZE, ...(after === undefined ? {} : { after }) };
@@ -207,7 +210,7 @@ export async function listMailConversations(
     }
   }
   return {
-    connected: true,
+    connected,
     data,
     ...(next === null ? {} : { next }),
     ...(found.total === null || found.total === data.length ? {} : { total: found.total }),

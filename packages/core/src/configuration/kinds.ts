@@ -528,6 +528,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "macro_shares",
   // Who may use a server; a sandbox has clients of its own.
   "mcp_servers",
+  // Personal browser sessions and their pending mail authorization stay in this environment.
+  "mail_oauth_attempts",
   "motivator_channels",
   "motivator_games",
   "motivator_kpis",

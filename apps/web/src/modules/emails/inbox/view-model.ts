@@ -12,6 +12,7 @@ export const emailSendStates = [
   "failed",
   "stopped",
   "opted_out",
+  "mailbox_disconnected",
   "unknown",
 ] as const;
 export type EmailSendState = (typeof emailSendStates)[number];
@@ -55,9 +56,7 @@ export function resolveInboxSelection(
   messageParam: string | null,
 ) {
   const folder = emailFolders.find((item) => item.id === folderParam)?.id ?? "inbox";
-  const conversations = model.connected
-    ? model.conversations.filter((item) => item.folder === folder)
-    : [];
+  const conversations = model.conversations.filter((item) => item.folder === folder);
   return {
     folder,
     conversations,

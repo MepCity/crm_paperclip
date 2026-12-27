@@ -387,6 +387,15 @@ where they conflict.
 - Chosen without reference evidence: that failed messages stay in the Scheduled folder, the names of
   the states, what stays of a removed member's mail, and that a cancelled message is a draft again.
 
+## Implementation, stage 1
+
+Personal Google mailboxes use authorization code with PKCE, a ten-minute attempt bound to the
+organization and session, and the existing sealed refresh-token store. The Gmail profile provides
+the address, with login email as the fallback for legacy rows. Reconnection keeps the mailbox id.
+Disconnect deletes the grant locally, requests revocation and cancels queued sends. Outbound uses
+the existing outbox and single test recipient policy. A lost submission response stays unknown.
+Inbound synchronization and calendar remain outside this stage.
+
 ## Alternatives not chosen now
 
 - Building only a UI against a fake backend: rejected by the board decision.

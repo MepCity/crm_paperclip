@@ -8,7 +8,9 @@ import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { MailboxSettingsLink } from "@/modules/email-settings/mailbox-settings-link";
 import { DraftList, useDrafts } from "../compose/draft-list";
+import { browserComposeOrg } from "../compose/http-port";
 import { RecordCompose } from "../compose/record-compose";
 import {
   type ConversationChange,
@@ -190,10 +192,11 @@ export function InboxScreen({
                 }
               />
             </div>
-          ) : !model.connected ? (
+          ) : !model.connected && conversations.length === 0 ? (
             <EmptyState
               title={t("modules.emails.noMailboxConnected")}
               description={t("modules.emails.noMailboxDesc")}
+              action={<MailboxSettingsLink orgSlug={browserComposeOrg()} />}
             />
           ) : conversations.length === 0 ? (
             <EmptyState title={t("modules.emails.emptyFolder", { folder: folderLabel })} />

@@ -85,7 +85,7 @@ test("empty folder and disconnected mailbox have distinct states", () => {
   view.unmount();
   render(
     <InboxScreen
-      model={{ ...inboxFixture, connected: false }}
+      model={{ connected: false, conversations: [] }}
       folderParam="inbox"
       messageParam="conversation-1"
       onNavigate={vi.fn()}
@@ -117,4 +117,23 @@ test("query selection is restricted to the selected folder and handles invalid v
   );
   expect(screen.getByRole("button", { name: "Inbox 6" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("heading", { name: "Select a message" })).toBeTruthy();
+});
+
+test("shows why queued mail was cancelled after the mailbox was disconnected", () => {
+  const [message] = inboxFixture.conversations;
+  if (!message) throw new Error("Missing sample conversation");
+  render(
+    <InboxScreen
+      model={{
+        connected: false,
+        conversations: [{ ...message, folder: "scheduled", state: "mailbox_disconnected" }],
+      }}
+      folderParam="scheduled"
+      messageParam={message.id}
+      onNavigate={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("note").textContent).toContain(
+    "The mailbox was disconnected before this email could be sent.",
+  );
 });

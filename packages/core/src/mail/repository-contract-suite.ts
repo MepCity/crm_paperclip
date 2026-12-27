@@ -95,6 +95,7 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
           provider: "google",
           status: "connected",
           credentialRef: "credential-box",
+          address: null,
           lastSyncAt: null,
           lastError: null,
           syncWindowDays: 30,
@@ -131,6 +132,36 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
         () => repository.setMailboxStatus(orgId, "missing", "error", null),
       ])
         await expect(refused()).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("keeps the mailbox, stored messages and cancellation reason across reconnection", async () => {
+      const { repository, orgId, add, queue } = await setup();
+      const received = await add("received");
+      const pending = await queue("pending");
+      await expect(
+        repository.connectMailbox(orgId, "box", "not an email", "new-credential"),
+      ).rejects.toBeInstanceOf(ValidationError);
+      await repository.connectMailbox(orgId, "box", "  mailbox@example.test  ", "new-credential");
+      expect(await repository.findMailbox(orgId, "box")).toMatchObject({
+        address: "mailbox@example.test",
+        credentialRef: "new-credential",
+      });
+      await repository.disconnectMailbox(orgId, "box");
+      expect(await repository.findMailbox(orgId, "box")).toMatchObject({
+        status: "disconnected",
+        credentialRef: null,
+      });
+      await repository.connectMailbox(orgId, "box", "other@example.test", "next-credential");
+      expect(await repository.findMailbox(orgId, "box")).toMatchObject({
+        id: "box",
+        address: "other@example.test",
+        status: "connected",
+      });
+      expect(await repository.findMessage(orgId, received.id)).toEqual(received);
+      expect(await repository.findOutboxItem(orgId, pending.id)).toMatchObject({
+        status: "cancelled",
+        lastError: "mailbox_disconnected",
+      });
     });
 
     it("stores a message once for its provider's key and never moves or publishes it", async () => {

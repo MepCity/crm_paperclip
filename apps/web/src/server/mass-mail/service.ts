@@ -67,8 +67,9 @@ export async function senderOf(
   );
   const box = mailboxId === undefined ? boxes[0] : boxes.find(({ id }) => id === mailboxId);
   const me = (await listMembers(storedNames(ctx))).find((member) => member.userId === ctx.userId);
-  if (!box || !me?.email.includes("@")) return null;
-  return { mailboxId: box.id, from: { address: me.email, ...(me.name ? { name: me.name } : {}) } };
+  const address = box?.address ?? me?.email;
+  if (!box || !address?.includes("@")) return null;
+  return { mailboxId: box.id, from: { address, ...(me?.name ? { name: me.name } : {}) } };
 }
 
 export type Verdict = { address: string } | { skip: MassMailSkip };
@@ -136,7 +137,7 @@ async function isLocked(service: Records, module: ModuleApiName, id: string): Pr
     throw error;
   }
 }
-/** While no mail provider is approved, one test address alone may be written to (ADR 0009). */
+/** The Gmail trial allows one test address (ADR 0009). */
 function isRefusedHere(address: string): boolean {
   try {
     mailProvider.recipientGuard([{ address }]);

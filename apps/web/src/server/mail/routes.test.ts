@@ -120,7 +120,10 @@ describe("mail conversation read route", () => {
         recordAddressLookup: { findByAddress: async () => [] },
         canReadRecord: () => false,
       });
-      expect(await (await request()).json()).toEqual({ connected: false, data: [] });
+      const result = await (await request()).json();
+      expect(result.connected).toBe(false);
+      // Stored mail stays readable after the connection ends.
+      expect(result.data).toHaveLength(status === "missing" ? 0 : 1);
     },
   );
   it("enforces core private/shared and current linked-record access even for admin", async () => {

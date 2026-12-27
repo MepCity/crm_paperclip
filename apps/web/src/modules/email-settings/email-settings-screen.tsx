@@ -19,11 +19,13 @@ import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { type OrganizationAddressActions, OrganizationAddresses } from "./organization-addresses";
+import { PersonalMailbox } from "./personal-mailbox";
 import {
   configurationTabs,
   type EmailConfigurationTab,
   type EmailSettingsArea,
   type EmailSettingsData,
+  type PersonalMailboxSettings,
 } from "./port";
 import { type SignatureActions, SignaturesEditor } from "./signatures-editor";
 import { UnsubscribeLinks } from "./unsubscribe-links";
@@ -54,6 +56,8 @@ export function EmailSettingsScreen({
   area = "email-configuration",
   initialTab = "email-compose-settings",
   data,
+  mailboxSettings,
+  personalOnly,
   addressActions,
   signatureActions,
   saveFont,
@@ -63,6 +67,8 @@ export function EmailSettingsScreen({
   initialTab?: EmailConfigurationTab;
   /** Given on the configuration pages; the other areas show none of it. */
   data?: EmailSettingsData;
+  mailboxSettings?: PersonalMailboxSettings;
+  personalOnly?: boolean;
   addressActions?: OrganizationAddressActions;
   signatureActions?: SignatureActions;
   saveFont?: (font: MailFont) => Promise<ActionState>;
@@ -86,6 +92,13 @@ export function EmailSettingsScreen({
     setSelectedTab(key);
     router.push(`/crm/${orgSlug}/settings/email-configuration/${key}`);
   };
+
+  if (personalOnly && mailboxSettings)
+    return (
+      <section className="min-h-full rounded-xl border border-border bg-surface p-6">
+        <PersonalMailbox orgSlug={orgSlug} settings={mailboxSettings} />
+      </section>
+    );
 
   return (
     <section
@@ -123,35 +136,30 @@ export function EmailSettingsScreen({
                 <Tab
                   key={item.id}
                   id={item.id}
-                  isDisabled={"disabled" in item && item.disabled}
                   className="whitespace-nowrap rounded-full border-transparent px-5 text-md data-selected:border-primary data-selected:bg-primary-subtle data-selected:text-primary-hover!"
                 >
-                  <span
-                    title={
-                      "disabled" in item ? t("modules.emailSettings.accountUnavailable") : undefined
-                    }
-                  >
-                    {t(configurationTabLabels[item.id])}
-                  </span>
+                  {t(configurationTabLabels[item.id])}
                 </Tab>
               ))}
             </TabList>
-            {configurationTabs
-              .filter((item) => !("disabled" in item))
-              .map((item) => (
-                <TabPanel key={item.id} id={item.id}>
-                  {data ? (
-                    <ConfigurationContent
-                      tab={item.id}
-                      data={data}
-                      addressActions={addressActions}
-                      signatureActions={signatureActions}
-                      saveFont={saveFont}
-                      orgSlug={orgSlug}
-                    />
-                  ) : null}
-                </TabPanel>
-              ))}
+            {configurationTabs.map((item) => (
+              <TabPanel key={item.id} id={item.id}>
+                {item.id === "email-settings" ? (
+                  mailboxSettings && (
+                    <PersonalMailbox orgSlug={orgSlug} settings={mailboxSettings} />
+                  )
+                ) : data ? (
+                  <ConfigurationContent
+                    tab={item.id}
+                    data={data}
+                    addressActions={addressActions}
+                    signatureActions={signatureActions}
+                    saveFont={saveFont}
+                    orgSlug={orgSlug}
+                  />
+                ) : null}
+              </TabPanel>
+            ))}
           </Tabs>
         </TabPanel>
         <TabPanel id="email-parser" className="p-6">

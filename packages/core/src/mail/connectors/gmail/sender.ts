@@ -31,7 +31,6 @@ function submissionMime(raw: string, bcc: MailParticipant[], fromAddress: string
   return `Bcc:${header}\r\n${raw}`;
 }
 
-/** No worker or real network wiring. */
 export function createGmailMailSender(options: GmailMailSenderOptions): Required<MailSender> {
   const rejected = (reason: string, retryable = false, cause?: unknown): MailRejected => ({
     status: "rejected",
@@ -90,7 +89,7 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
       }
       if (signal?.aborted) return rejected("send_cancelled", true);
       try {
-        await options.connector.authorize(mailbox);
+        await options.connector.authorize(mailbox, signal);
       } catch (error) {
         return error instanceof ConnectorError
           ? refused(error)

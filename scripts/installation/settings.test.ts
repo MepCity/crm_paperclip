@@ -7,7 +7,7 @@ import { makeKeyChecks, missingKeys, repositoryRoot, SETTINGS, storageRoots } fr
 /** Set by the platform, the build or the tests; no installation has to carry them over. */
 const NOT_SETTINGS = new Set([
   ...["CI", "NODE_ENV", "NEXT_RUNTIME", "PATH", "TZ"],
-  ...["VITEST", "E2E_PORT", "MAIL_TEST_RECIPIENT"],
+  ...["VITEST", "E2E_PORT", "MAIL_TEST_RECIPIENT", "GMAIL_TEST_ORIGIN"],
   // Not set by anybody: the build writes it (apps/web/next.config.ts).
   "CRM_REQUIRED_MIGRATIONS",
 ]);

@@ -36,6 +36,19 @@ export type StepResult = Pick<RunAction, "state" | "reason" | "detail"> & {
   also?: (tx: Transaction) => Promise<void>;
 };
 
+export type WorkflowMail = (
+  ctx: OrgContext,
+  input: {
+    idempotencyKey: string;
+    module: string;
+    recordId: string | null;
+    recipients: readonly string[];
+    subject: string;
+    body: string;
+    templateId?: string;
+  },
+) => Promise<"queued" | "no_mail_account" | "refused">;
+
 interface Step {
   ctx: OrgContext;
   run: StoredRun;
@@ -51,6 +64,7 @@ interface Step {
   functions?: FunctionStarter;
   circuits?: CircuitStarter;
   taskNoticeSubject?: TaskNoticeSubject;
+  sendMail?: WorkflowMail;
   /** Notes that a call that cannot be repeated is about to leave. */
   beforeSend: () => Promise<void>;
 }
@@ -394,9 +408,24 @@ export async function runAction(step: Step): Promise<StepResult> {
         return { people, names: [...(await peopleNames(tx, people)).values()].join(", ") };
       });
       if (!people.length) return { state: "skipped", reason: "no_recipient" };
-      // There is no outgoing mail account: say so instead of pretending.
-      if (action.kind === "email")
-        return { state: "not_sent", reason: "no_mail_account", detail: names };
+      if (action.kind === "email") {
+        if (!step.sendMail) return { state: "not_sent", reason: "no_mail_account", detail: names };
+        const outcome = await step.sendMail(ctx, {
+          idempotencyKey: `workflow-${run.id}-${step.index}`,
+          module: run.module,
+          recordId: step.deleted ? null : record.id,
+          recipients: people,
+          subject: action.subject,
+          body: action.body,
+          templateId: action.templateId,
+        });
+        if (outcome === "queued") return { state: "done", detail: names };
+        return {
+          state: "not_sent",
+          reason: outcome === "refused" ? "error" : outcome,
+          detail: names,
+        };
+      }
       const message = (await filled(step, action.message)).slice(0, 1000);
       return {
         state: "done",

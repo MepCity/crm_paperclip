@@ -411,11 +411,9 @@ export async function executeCadenceStep(
                 .from(schema.users)
                 .where(eq(schema.users.id, enrollment.enrolledBy));
 
+              const login = enrollingUser?.email?.trim();
               const senderAddress =
-                (userMailbox as { address?: string; email?: string }).address?.trim() ||
-                (userMailbox as { address?: string; email?: string }).email?.trim() ||
-                (userMailbox.id.includes("@") ? userMailbox.id.trim() : undefined) ||
-                (enrollingUser?.email?.includes("@") ? enrollingUser.email.trim() : undefined);
+                userMailbox.address ?? (login?.includes("@") ? login : undefined);
 
               if (!senderAddress) {
                 outcome = "skipped";

@@ -19,7 +19,7 @@ import type {
 import { outsideOrg, systemOrgContext } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { allView } from "../transfer/import";
-import { type FunctionStarter, runAction, type StepResult } from "./actions";
+import { type FunctionStarter, runAction, type StepResult, type WorkflowMail } from "./actions";
 import { type ConnectedHost, followConnected } from "./connected/follow";
 import {
   automationTx,
@@ -49,6 +49,7 @@ import { sendWebhook, type WebhookSender } from "./webhook";
 export interface AutomationEngineOptions {
   records: RuleRecordsFactory;
   taskNoticeSubject?: TaskNoticeSubject;
+  sendMail?: WorkflowMail;
   /** Where scheduled actions and date rules wait; the application shares one with all its work. */
   jobQueue?: JobQueue;
   webhook?: WebhookSender;
@@ -1019,6 +1020,7 @@ export class AutomationEngine {
               functions: this.options.functions,
               circuits: this.options.circuits,
               taskNoticeSubject: this.options.taskNoticeSubject,
+              sendMail: this.options.sendMail,
               beforeSend: () => {
                 step.state = "started";
                 return save();

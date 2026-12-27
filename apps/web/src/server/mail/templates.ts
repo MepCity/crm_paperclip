@@ -1,4 +1,4 @@
-import { listMembers, type OrgContext, storedNames, userNameMap } from "@crm/core";
+import { listMembers, type OrgContext, storedNames, userNameMap, withOrg } from "@crm/core";
 import { outgoingFields } from "@crm/core/compliance";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
@@ -35,9 +35,22 @@ import { recordFormat } from "@/lib/records/record-format";
 import { valueText } from "@/lib/records/value-text";
 import { blobs } from "@/server/documents/service";
 import { recordName } from "@/server/record-name";
-import { shownTranslations } from "@/server/translations/names";
+import { shownTranslations } from "@/server/translations/shown-names";
 
 export const getTemplateStore = (ctx: OrgContext) => new EmailTemplateStore(ctx, blobs);
+
+export async function templateSendAttachments(ctx: OrgContext, templateId: string) {
+  const files = await withOrg(ctx, (tx) => getTemplateStore(ctx).filesOf(tx, templateId));
+  return files
+    .filter(({ inline }) => !inline)
+    .map(({ id, name, byte_size, media_type }) => ({
+      id,
+      name,
+      size: Number(byte_size),
+      contentType: media_type,
+      blobRef: `template:${templateId}:${id}`,
+    }));
+}
 
 /** The person who writes the message. */
 export const SENDER = "Users";

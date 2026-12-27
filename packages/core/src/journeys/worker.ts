@@ -402,11 +402,8 @@ export async function executeActionEffect(
           .from(schema.users)
           .where(eq(schema.users.id, ownerId));
 
-        const senderAddress =
-          (userMailbox as { address?: string; email?: string }).address?.trim() ||
-          (userMailbox as { address?: string; email?: string }).email?.trim() ||
-          (userMailbox.id.includes("@") ? userMailbox.id.trim() : undefined) ||
-          (ownerUser?.email?.includes("@") ? ownerUser.email.trim() : undefined);
+        const login = ownerUser?.email?.trim();
+        const senderAddress = userMailbox.address ?? (login?.includes("@") ? login : undefined);
 
         if (!senderAddress) {
           return { outcome: "skipped", outcomeReason: "missing_mailbox_address" };
