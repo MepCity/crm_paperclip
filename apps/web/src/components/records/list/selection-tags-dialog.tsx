@@ -2,7 +2,7 @@
 
 import { foldCase } from "@crm/core/text";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import {
   type RecordTagResult,
   readTagCatalogueAction,
@@ -11,6 +11,7 @@ import {
 } from "@/app/crm/[orgSlug]/tags/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { TagEntry } from "@/components/ui/tag-entry";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -110,13 +111,12 @@ function TagsDialog({
 
   return (
     <>
-      <ModalOverlay
+      <DialogOverlay
         isOpen
         onOpenChange={(open) => {
           if (!open && !busy && warning === null) onOpenChange(false);
         }}
         isKeyboardDismissDisabled={busy || warning !== null}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
       >
         <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
           <AriaDialog aria-labelledby={titleId} className="outline-none" data-selection-tags-dialog>
@@ -151,14 +151,13 @@ function TagsDialog({
             </div>
           </AriaDialog>
         </Modal>
-      </ModalOverlay>
-      <ModalOverlay
+      </DialogOverlay>
+      <DialogOverlay
         isOpen={warning !== null}
         isDismissable
         onOpenChange={(open) => {
           if (!open) closeWarning();
         }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
       >
         <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
           <AriaDialog
@@ -177,7 +176,7 @@ function TagsDialog({
             </div>
           </AriaDialog>
         </Modal>
-      </ModalOverlay>
+      </DialogOverlay>
     </>
   );
 }

@@ -11,9 +11,10 @@ import { AlertTriangle, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -329,12 +330,11 @@ export function CalendarBookingScreen({
         />
       )}
       {!hasBusinessHours && isOpen && (
-        <ModalOverlay
+        <DialogOverlay
           isOpen={isOpen}
           onOpenChange={(open) => {
             if (!open) handleCancel();
           }}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 px-4"
         >
           <Modal className="w-[min(950px,95vw)] max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
             <AriaDialog className="outline-none">
@@ -362,7 +362,7 @@ export function CalendarBookingScreen({
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
     </div>
   );

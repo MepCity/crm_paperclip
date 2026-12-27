@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import {
   SwitchField as AriaSwitchField,
   type SwitchFieldProps as AriaSwitchFieldProps,
@@ -18,15 +20,15 @@ const styles = {
     "relative flex w-fit cursor-default items-center gap-2 rounded-full outline-none " +
     "data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
-  track: "flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5",
+  track: "relative flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5",
   trackBorder: {
     off: "border-choice-border",
     on: "border-primary",
     invalid: "border-danger",
   },
   trackFill: {
-    off: "justify-start bg-surface-pressed",
-    on: "justify-end bg-primary",
+    off: "bg-surface-pressed",
+    on: "bg-primary",
   },
   knob: { off: "bg-switch-knob-off", on: "bg-surface" },
   label: "text-sm text-text",
@@ -75,9 +77,12 @@ export function Switch({
                 styles.trackFill[isSelected ? "on" : "off"]
               }`}
             >
-              <span
-                className={`h-3 w-3 rounded-full shadow-sm ${styles.knob[isSelected ? "on" : "off"]}`}
-              />
+              <span className="h-3 w-3 shrink-0" />
+              <span className="crm-switch-slider">
+                <span
+                  className={`h-3 w-3 shrink-0 rounded-full shadow-sm ${styles.knob[isSelected ? "on" : "off"]}`}
+                />
+              </span>
             </span>
             <span className={hideLabel ? "sr-only" : styles.label}>{label}</span>
           </>

@@ -70,6 +70,7 @@ export function InboxScreen({
     return (
       <TopAlignedModal
         isOpen={!deniedDismissed}
+        animateEntry={false}
         aria-labelledby="inbox-denied-title"
         panelStyle={{ width: "min(780px,95vw)" }}
         onOpenChange={(open) => {

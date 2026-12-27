@@ -3,13 +3,14 @@ import { isAppError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { FieldInput } from "@/components/records/form/field-input";
 import { formPayload } from "@/components/records/form/form-model";
 import { FormRow } from "@/components/records/form/form-row";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Menu, type MenuAction, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -184,12 +185,11 @@ export function CallCreateDialog({
     }
   }
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       onOpenChange={(open) => {
         if (!open && !create.isPending) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 px-4"
     >
       <Modal className="flex max-h-[calc(100dvh-32px)] w-full max-w-[660px] flex-col rounded-b-lg bg-surface p-7 shadow-lg outline-none">
         <Dialog
@@ -276,6 +276,6 @@ export function CallCreateDialog({
           </form>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

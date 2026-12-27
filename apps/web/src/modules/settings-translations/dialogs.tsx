@@ -8,8 +8,9 @@ import {
   type TranslationLanguage,
 } from "@crm/core/translations/model";
 import { type ReactNode, useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { uploadFile } from "@/lib/api/client/upload";
@@ -26,14 +27,13 @@ export function SettingDialog({
   children: ReactNode;
 }) {
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       isDismissable={!busy}
       isKeyboardDismissDisabled={busy}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="flex max-h-full w-full max-w-lg flex-col rounded-lg border border-border bg-surface shadow-lg outline-none">
         <Dialog className="flex min-h-0 flex-col gap-4 overflow-y-auto p-6 outline-none">
@@ -43,7 +43,7 @@ export function SettingDialog({
           {children}
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

@@ -92,6 +92,25 @@ test("the tokens demo names every declared token and no extra one", () => {
   expect(new Set(demoNames)).toEqual(new Set(declared.map((token) => token.name)));
 });
 
+test("shared control motion tokens match the requested timings", () => {
+  const byName = new Map(declared.map(({ name, value }) => [name, value]));
+  for (const [name, value] of Object.entries({
+    "--duration-dialog-slide": "400ms",
+    "--duration-side-panel-slide": "300ms",
+    "--duration-dialog-backdrop": "150ms",
+    "--duration-menu-open": "100ms",
+    "--duration-tooltip": "400ms",
+    "--ease-tooltip": "cubic-bezier(0.19, 1, 0.22, 1)",
+    "--duration-control-focus": "300ms",
+    "--duration-checkbox-tick": "100ms",
+    "--duration-switch-knob": "200ms",
+    "--duration-record-tab-slide": "300ms",
+    "--duration-skeleton-shimmer": "1500ms",
+  })) {
+    expect(byName.get(name), name).toBe(value);
+  }
+});
+
 test("list-pass names and values match tokens.css and the source table", () => {
   const byName = new Map(declared.map((token) => [token.name, token.value]));
   const documentedByName = new Map(documented.map((token) => [token.name, token]));

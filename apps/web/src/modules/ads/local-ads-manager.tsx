@@ -3,10 +3,11 @@
 import type { AdCampaign, AdGroup, AdItem, AdKeyword, KeywordMatchType } from "@crm/core/ads";
 import { zonedDay } from "@crm/core/format";
 import { useCallback, useEffect, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -731,10 +732,9 @@ export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
 
       {/* Campaign Modal */}
       {campaignModal.open && (
-        <ModalOverlay
+        <DialogOverlay
           isOpen
           onOpenChange={(open) => !open && setCampaignModal({ open: false, mode: "create" })}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
         >
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none">
             <AriaDialog
@@ -803,17 +803,16 @@ export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Group Modal */}
       {groupModal.open && (
-        <ModalOverlay
+        <DialogOverlay
           isOpen
           onOpenChange={(open) =>
             !open && setGroupModal({ open: false, mode: "create", campaignId: "" })
           }
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
         >
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none">
             <AriaDialog
@@ -882,17 +881,16 @@ export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Keyword Modal */}
       {keywordModal.open && (
-        <ModalOverlay
+        <DialogOverlay
           isOpen
           onOpenChange={(open) =>
             !open && setKeywordModal({ open: false, mode: "create", campaignId: "", groupId: "" })
           }
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
         >
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none">
             <AriaDialog
@@ -988,17 +986,16 @@ export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Text Ad Item Modal */}
       {itemModal.open && (
-        <ModalOverlay
+        <DialogOverlay
           isOpen
           onOpenChange={(open) =>
             !open && setItemModal({ open: false, mode: "create", campaignId: "", groupId: "" })
           }
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
         >
           <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none">
             <AriaDialog
@@ -1069,7 +1066,7 @@ export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
               </div>
             </AriaDialog>
           </Modal>
-        </ModalOverlay>
+        </DialogOverlay>
       )}
 
       {/* Delete Confirmation Dialog */}

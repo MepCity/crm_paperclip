@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import type { Ref } from "react";
 import { useCallback, useRef } from "react";
 import {
@@ -41,6 +43,73 @@ function isTabDisabled(tab?: HTMLElement) {
     (tab.getAttribute("aria-disabled") === "true" && !tab.hasAttribute("data-later-module")) ||
     tab.hasAttribute("disabled")
   );
+}
+
+function observeRecordTabPill(list: HTMLDivElement) {
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let selected: HTMLElement | null = null;
+  let lastLeft: number | undefined;
+  let lastWidth: number | undefined;
+
+  function motionEnabled() {
+    return !reducedMotion?.matches && document.documentElement.dataset.motion !== "minimum";
+  }
+
+  function update() {
+    const next = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!next) {
+      selected = null;
+      list.removeAttribute("data-pill-sliding");
+      return;
+    }
+    const bounds = next.getBoundingClientRect();
+    const left = bounds.left - list.getBoundingClientRect().left - list.clientLeft;
+    const width = bounds.width;
+    if (
+      selected &&
+      selected !== next &&
+      (left !== lastLeft || width !== lastWidth) &&
+      motionEnabled()
+    ) {
+      list.setAttribute("data-pill-sliding", "");
+    }
+    selected = next;
+    lastLeft = left;
+    lastWidth = width;
+    list.style.setProperty("--record-tab-pill-left", `${left}px`);
+    list.style.setProperty("--record-tab-pill-width", `${width}px`);
+  }
+
+  function finish(event: TransitionEvent) {
+    if (
+      event.target === list &&
+      event.pseudoElement === "::before" &&
+      (event.type === "transitionend" || !motionEnabled())
+    ) {
+      list.removeAttribute("data-pill-sliding");
+    }
+  }
+
+  update();
+  const selection = new MutationObserver(update);
+  selection.observe(list, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["aria-selected"],
+  });
+  const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+  size?.observe(list);
+  list.addEventListener("transitionend", finish);
+  list.addEventListener("transitioncancel", finish);
+
+  return () => {
+    selection.disconnect();
+    size?.disconnect();
+    list.removeEventListener("transitionend", finish);
+    list.removeEventListener("transitioncancel", finish);
+    list.removeAttribute("data-pill-sliding");
+  };
 }
 
 export function TabList<T extends object>({
@@ -125,7 +194,9 @@ export function TabList<T extends object>({
         };
 
         node.addEventListener("keydown", handleKeyDownCapture, { capture: true });
+        const stopPill = appearance === "record" ? observeRecordTabPill(node) : undefined;
         cleanupRef.current = () => {
+          stopPill?.();
           node.removeEventListener("keydown", handleKeyDownCapture, { capture: true });
         };
       }
@@ -138,7 +209,7 @@ export function TabList<T extends object>({
         }
       }
     },
-    [forwardedRef],
+    [appearance, forwardedRef],
   );
 
   return (
@@ -148,7 +219,7 @@ export function TabList<T extends object>({
       className={composeRenderProps(
         className,
         (extra) =>
-          `${appearance === "record" ? "flex shrink-0 items-center min-w-(--size-record-tab-width) w-max h-(--size-record-tab-height) p-(--size-record-tab-inset) rounded-full border border-panel-border bg-surface" : tabListClass} ${extra ?? ""}`,
+          `${appearance === "record" ? "crm-record-tab-list relative isolate flex shrink-0 items-center min-w-(--size-record-tab-width) w-max h-(--size-record-tab-height) p-(--size-record-tab-inset) rounded-full border border-panel-border bg-surface" : tabListClass} ${extra ?? ""}`,
       )}
     />
   );

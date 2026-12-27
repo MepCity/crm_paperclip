@@ -11,12 +11,13 @@ import {
 } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { useId, useMemo, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Link } from "@/components/ui/link";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { english } from "@/i18n/catalogs";
@@ -99,12 +100,11 @@ function EditStatusDialog({
   const titleId = useId();
   const [status, setStatus] = useState<string | null>(initial);
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="w-(--size-dialog-width) max-w-full rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none">
         <AriaDialog aria-labelledby={titleId} className="outline-none">
@@ -139,7 +139,7 @@ function EditStatusDialog({
           </div>
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

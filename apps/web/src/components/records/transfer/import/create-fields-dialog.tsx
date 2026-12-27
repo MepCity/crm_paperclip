@@ -2,9 +2,10 @@
 
 import { IMPORTED_FIELD_TYPES, type ImportedFieldType } from "@crm/core/transfer/mapping";
 import { useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Select, SelectItem } from "@/components/ui/select";
 import { useUiTranslations } from "@/i18n/client-provider";
 
@@ -35,18 +36,17 @@ export function CreateFieldsDialog({
 }: CreateFieldsProps & { isOpen: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen={isOpen}
       isDismissable={!busy}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="w-full max-w-xl rounded-lg border border-border bg-surface p-6 shadow-lg outline-none">
         <CreateFields {...props} onClose={onClose} busy={busy} onBusyChange={setBusy} />
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

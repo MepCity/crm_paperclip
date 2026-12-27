@@ -19,7 +19,7 @@
   },
   {
     "file": "apps/web/src/components/records/list/selection-tags-dialog.tsx",
-    "line": 226,
+    "line": 225,
     "column": 12,
     "hash": "8db71ed28b0f2f14"
   },
@@ -55,13 +55,13 @@
   },
   {
     "file": "apps/web/src/components/ui/checkbox.tsx",
-    "line": 43,
+    "line": 45,
     "column": 10,
     "hash": "83632b0808ff9b69"
   },
   {
     "file": "apps/web/src/components/ui/checkbox.tsx",
-    "line": 45,
+    "line": 47,
     "column": 16,
     "hash": "f52d11daf237a0d2"
   },
@@ -79,13 +79,13 @@
   },
   {
     "file": "apps/web/src/components/ui/date-picker.tsx",
-    "line": 30,
+    "line": 32,
     "column": 10,
     "hash": "d7b4bda692903bb7"
   },
   {
     "file": "apps/web/src/components/ui/date-picker.tsx",
-    "line": 58,
+    "line": 59,
     "column": 16,
     "hash": "f52d11daf237a0d2"
   },
@@ -121,13 +121,13 @@
   },
   {
     "file": "apps/web/src/components/ui/switch.tsx",
-    "line": 32,
+    "line": 34,
     "column": 10,
     "hash": "83632b0808ff9b69"
   },
   {
     "file": "apps/web/src/components/ui/switch.tsx",
-    "line": 33,
+    "line": 35,
     "column": 16,
     "hash": "f52d11daf237a0d2"
   },

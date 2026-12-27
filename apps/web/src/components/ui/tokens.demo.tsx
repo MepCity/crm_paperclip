@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 /**
  * Every token declared in `app/tokens.css`, grouped the same way. The gallery resolves the
@@ -197,6 +198,7 @@ const COLOUR_GROUPS = [
       "--color-surface-pressed",
       "--color-focus-ring",
       "--color-overlay",
+      "--color-skeleton-shimmer",
     ],
   },
   {
@@ -1067,8 +1069,30 @@ const SIZE_GROUPS = [
   },
   {
     label: "Generic spacing",
-    tokens: ["--space-1", "--space-2", "--space-3", "--space-4", "--space-6", "--space-8"],
+    tokens: [
+      "--space-1",
+      "--space-2",
+      "--space-3",
+      "--space-4",
+      "--space-6",
+      "--space-8",
+      "--size-tooltip-slide",
+    ],
   },
+] as const;
+
+const MOTION_TOKENS = [
+  "--duration-dialog-slide",
+  "--duration-side-panel-slide",
+  "--duration-dialog-backdrop",
+  "--duration-menu-open",
+  "--duration-tooltip",
+  "--ease-tooltip",
+  "--duration-control-focus",
+  "--duration-checkbox-tick",
+  "--duration-switch-knob",
+  "--duration-record-tab-slide",
+  "--duration-skeleton-shimmer",
 ] as const;
 
 const ALL_TOKENS = [
@@ -1079,6 +1103,7 @@ const ALL_TOKENS = [
   ...RADIUS_TOKENS,
   ...SHADOW_TOKENS,
   ...SIZE_GROUPS.flatMap((group) => group.tokens),
+  ...MOTION_TOKENS,
 ];
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
@@ -1091,6 +1116,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function TokensDemo() {
+  const t = useUiTranslations();
   const [values, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -1259,6 +1285,18 @@ export default function TokensDemo() {
             </ul>
           </Group>
         ))}
+      </section>
+      <section className="space-y-4">
+        <h3 className="text-xl font-semibold text-text">{t("display.page.motion")}</h3>
+        <ul className="space-y-2">
+          {MOTION_TOKENS.map((token) => (
+            <li key={token} data-token={token}>
+              <code className="text-xs text-text-muted">
+                {token} · {values[token] ?? ""}
+              </code>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

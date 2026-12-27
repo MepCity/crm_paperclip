@@ -1,8 +1,9 @@
 "use client";
 
 import { Fragment } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -69,12 +70,7 @@ export function ShortcutsDialog({
   const t = useUiTranslations();
   const groups = useShortcutGroups();
   return (
-    <ModalOverlay
-      isDismissable
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
+    <DialogOverlay isDismissable isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal className="max-h-full w-full max-w-2xl overflow-auto rounded-lg border border-border bg-surface p-6 shadow-lg">
         <Dialog className="outline-none" data-testid="shortcuts-dialog">
           <div className="flex items-center justify-between">
@@ -118,6 +114,6 @@ export function ShortcutsDialog({
           </Link>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

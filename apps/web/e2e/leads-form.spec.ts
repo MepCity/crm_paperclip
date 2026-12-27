@@ -476,12 +476,13 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   const panel = dialog.locator("xpath=..");
+  await expect(panel).toHaveCSS("transform", "none");
   const modalBox = await panel.boundingBox();
   if (!modalBox) throw new Error("Missing dialog");
   const dialogWidth = px(await tokenLength(page, "--size-dialog-width"));
   expectWithin1(modalBox.width, dialogWidth);
   const cornerRadius = px(await tokenLength(page, "--radius-create-menu"));
-  await expect(panel).toHaveCSS("border-radius", `${cornerRadius}px`);
+  await expect(panel).toHaveCSS("border-radius", `0px 0px ${cornerRadius}px ${cornerRadius}px`);
   const title = dialog.getByRole("heading");
   const titleBox = await title.boundingBox();
   if (!titleBox) throw new Error("Missing dialog title");
@@ -490,7 +491,9 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
   const paddingBottom = px(await tokenLength(page, "--size-confirm-dialog-padding-block-end"));
   expectWithin1(titleBox.y - modalBox.y, paddingTop);
   expectWithin1(titleBox.x - modalBox.x, paddingInline);
-  const backdrop = dialog.locator('xpath=ancestor::*[contains(@class,"inset-0")][1]');
+  const backdrop = dialog
+    .locator('xpath=ancestor::*[contains(@class,"inset-0")][1]')
+    .locator(".crm-dialog-backdrop");
   const backdropColor = await backdrop.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
   );

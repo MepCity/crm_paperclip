@@ -3,10 +3,11 @@
 import { type FormatOptions, formatDate, formatNumber } from "@crm/core/format";
 import type { AbDesign, AbStatus, AbTestSummary, AbVariantView } from "@crm/core/webforms/ab-model";
 import { useEffect, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { messageOr } from "@/lib/api/client/message-or";
@@ -83,12 +84,7 @@ export function AbPreview({
   }, [orgSlug, testId, design, t]);
   const title = t("modules.webforms.abTests.previewOf", { name });
   return (
-    <ModalOverlay
-      isOpen
-      isDismissable
-      onOpenChange={(open) => !open && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
+    <DialogOverlay isOpen isDismissable onOpenChange={(open) => !open && onClose()}>
       <Modal className="w-full max-w-2xl rounded-lg border border-border bg-surface p-6 shadow-lg outline-none">
         <AriaDialog className="flex flex-col gap-4 outline-none">
           <Heading slot="title" className="text-lg font-semibold text-text">
@@ -113,6 +109,6 @@ export function AbPreview({
           </div>
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

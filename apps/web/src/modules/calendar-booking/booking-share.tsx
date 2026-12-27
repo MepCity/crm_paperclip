@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { escapeHtml, sanitizePublicUrl } from "@/modules/webforms/embed-snippets";
 import { fieldClass } from "./booking-ui";
@@ -67,13 +68,12 @@ export function BookingShare({
     }
   }
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       isDismissable
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      className="fixed inset-0 z-50 grid place-items-center bg-overlay/50 p-4"
     >
       <Modal className="max-h-[90dvh] w-full max-w-xl overflow-auto rounded-lg bg-surface p-6 shadow-lg">
         <Dialog className="space-y-4 outline-none">
@@ -154,6 +154,6 @@ export function BookingShare({
           <p role="status">{message}</p>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

@@ -7,8 +7,8 @@ import {
   DialogTrigger,
   Heading,
   Modal,
-  ModalOverlay,
 } from "react-aria-components";
+import { DialogOverlay } from "./dialog-overlay";
 
 export { DialogTrigger };
 
@@ -26,7 +26,10 @@ export function Dialog(props: AriaDialogProps & { title?: string }) {
     if (!element) return;
     const observer = new MutationObserver(() => {
       const active = document.activeElement;
-      if (!active || active === document.body || active === document.documentElement) {
+      if (
+        !element.closest("[inert]") &&
+        (!active || active === document.body || active === document.documentElement)
+      ) {
         element.focus();
       }
     });
@@ -35,7 +38,7 @@ export function Dialog(props: AriaDialogProps & { title?: string }) {
   }, []);
 
   return (
-    <ModalOverlay className="fixed inset-0 z-50 bg-overlay/50 flex items-center justify-center p-4">
+    <DialogOverlay>
       <Modal className="bg-surface border border-border rounded-lg shadow-lg max-w-md w-full p-6 outline-none">
         <AriaDialog ref={observeDialog} {...props} className="outline-none">
           {(renderProps) => (
@@ -50,7 +53,7 @@ export function Dialog(props: AriaDialogProps & { title?: string }) {
           )}
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

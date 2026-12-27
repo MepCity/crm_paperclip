@@ -1,9 +1,10 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Button, type buttonStyles } from "./button";
+import { DialogOverlay } from "./dialog-overlay";
 
 export interface ConfirmDialogProps {
   title: string;
@@ -187,11 +188,10 @@ export function ConfirmDialog({
   const keyboardLocked = Boolean(busy) || pending;
 
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isKeyboardDismissDisabled={keyboardLocked}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal
         className={[
@@ -225,6 +225,6 @@ export function ConfirmDialog({
           )}
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

@@ -2,9 +2,10 @@
 
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePreference } from "@/lib/preferences";
@@ -68,11 +69,11 @@ export function ManageFoldersPanel({
   const [dragged, setDragged] = useState<string | null>(null);
   const shown = new Set(folders.shown.map(({ key }) => key));
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       isDismissable
       onOpenChange={(open) => !open && onClose()}
-      className="fixed inset-0 z-50 bg-overlay/50"
+      placement="right"
     >
       <Modal className="absolute inset-y-0 right-0 w-96 max-w-full overflow-y-auto border-l border-border bg-surface shadow-xl outline-none">
         <Dialog className="p-6 text-md text-text outline-none">
@@ -127,6 +128,6 @@ export function ManageFoldersPanel({
           </ol>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

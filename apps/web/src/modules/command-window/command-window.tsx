@@ -11,11 +11,12 @@ import {
 import { isAppError } from "@crm/core/errors";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { useDisplay } from "@/components/display/display-provider";
 import { useActionName } from "@/components/display/shortcut-names";
 import type { NavConfig } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
@@ -111,13 +112,12 @@ export function CommandWindowTool({
       <Button variant="icon" size="compact" aria-label={t("commands.title")} onPress={show}>
         <Icons.command aria-hidden className="size-4" />
       </Button>
-      <ModalOverlay
+      <DialogOverlay
         isOpen={view !== "closed"}
         onOpenChange={(open) => {
           if (!open) setView("closed");
         }}
         isDismissable
-        className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
       >
         <Modal className="w-full max-w-lg overflow-hidden rounded-md border border-border bg-surface shadow-lg outline-none">
           <Dialog data-testid="command-window" className="flex max-h-[70vh] flex-col outline-none">
@@ -144,7 +144,7 @@ export function CommandWindowTool({
             )}
           </Dialog>
         </Modal>
-      </ModalOverlay>
+      </DialogOverlay>
       {question}
     </>
   );

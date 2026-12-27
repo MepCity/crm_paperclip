@@ -3,9 +3,10 @@
 import type { AudienceChoices, AudienceSubject } from "@crm/core/audience/model";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
@@ -141,11 +142,11 @@ export function ServerDetails({
 }) {
   const t = useUiTranslations();
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen
       isDismissable
       onOpenChange={(open) => !open && onClose()}
-      className="fixed inset-0 z-50 bg-overlay/50"
+      placement="right"
     >
       <Modal className="fixed inset-y-0 right-0 flex w-full max-w-xl flex-col border-l border-border bg-surface shadow-2xl">
         <Dialog className="flex min-h-0 flex-1 flex-col outline-hidden">
@@ -193,7 +194,7 @@ export function ServerDetails({
           </div>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

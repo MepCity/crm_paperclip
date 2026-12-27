@@ -2,8 +2,9 @@
 
 import type { RecordService } from "@crm/core/records";
 import { useEffect, useState } from "react";
-import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Heading, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { importEvents } from "./calendar-transfer";
 import { ICS_MAX_BYTES, IcsError, type IcsEvent, readIcs } from "./ics";
@@ -84,13 +85,12 @@ export function CalendarImportDialog({
   }
 
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen={isOpen}
       isDismissable={!busy}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
     >
       <Modal className="w-full max-w-md rounded-lg border border-border bg-surface p-6 shadow-lg outline-none">
         <Dialog className="outline-none" data-testid="calendar-import">
@@ -137,6 +137,6 @@ export function CalendarImportDialog({
           </div>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

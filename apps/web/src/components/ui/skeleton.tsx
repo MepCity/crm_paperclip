@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/parts.css";
+
 import { useUiTranslations } from "@/i18n/client-provider";
 
 const skeletonStyles = {
@@ -16,7 +18,7 @@ export function Skeleton({ variant = "block" }: { variant?: keyof typeof skeleto
       </span>
       <div
         aria-hidden="true"
-        className={`animate-pulse motion-reduce:animate-none rounded-md bg-surface-hover ${skeletonStyles[variant]}`}
+        className={`crm-skeleton relative overflow-hidden rounded-md bg-surface-hover ${skeletonStyles[variant]}`}
       />
     </div>
   );

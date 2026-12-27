@@ -3,9 +3,10 @@
 import type { FieldDefinition } from "@crm/core/records";
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { Dialog as AriaDialog, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Modal } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -28,11 +29,7 @@ function DedupModal({
   children: ReactNode;
 }) {
   return (
-    <ModalOverlay
-      isOpen
-      isDismissable={false}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
-    >
+    <DialogOverlay isOpen isDismissable={false}>
       <Modal
         className={`${widthClassName} max-w-full overflow-hidden rounded-(--radius-create-menu) bg-surface shadow-lg outline-none`}
       >
@@ -40,7 +37,7 @@ function DedupModal({
           {children}
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
 

@@ -43,6 +43,7 @@ export function TemplateCreate({
   return (
     <TopAlignedModal
       isOpen
+      isFullscreen={step !== "module"}
       onOpenChange={(open) => {
         // The editor asks before unsaved text is lost, so Escape must not close it.
         if (!open && step !== "editor") onClose();

@@ -3,9 +3,10 @@
 import type { RecordData } from "@crm/core/records";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef } from "react";
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -244,13 +245,13 @@ export function ContactHierarchyModal({
   ]);
 
   return (
-    <ModalOverlay
+    <DialogOverlay
       isOpen={isOpen}
       isDismissable
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      className="contact-hierarchy-overlay fixed inset-0 z-50 outline-none"
+      className="contact-hierarchy-overlay outline-none"
     >
       <Modal className="contact-hierarchy-panel outline-none">
         <AriaDialog aria-labelledby={titleId} className="outline-none">
@@ -317,6 +318,6 @@ export function ContactHierarchyModal({
           ) : null}
         </AriaDialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }

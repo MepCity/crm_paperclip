@@ -4,13 +4,14 @@ import type { CustomizationField, LayoutDefinition } from "@crm/core/customizati
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Modal } from "react-aria-components";
 import {
   leaveOpenForms,
   useChanged,
   useUnsavedChanges,
 } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -448,7 +449,13 @@ export function LayoutEditor({
   };
 
   return (
-    <ModalOverlay isOpen isKeyboardDismissDisabled className="fixed inset-0 z-[45] bg-surface">
+    <DialogOverlay
+      isOpen
+      isKeyboardDismissDisabled
+      placement="fullscreen"
+      className="z-[45]! bg-surface"
+      backdropClassName=""
+    >
       <Modal className="h-full w-full outline-none">
         <Dialog aria-label={heading} className="h-full outline-none">
           <div ref={root} className="flex h-full flex-col" data-layout-editor>
@@ -645,6 +652,6 @@ export function LayoutEditor({
           </div>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 }
