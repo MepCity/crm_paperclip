@@ -585,7 +585,19 @@ function TypedFieldInput({
                 disabled={common.isDisabled}
                 onClick={onOpenPicker}
               >
-                <Icons.recordUser className="record-input-end-icon" aria-hidden />
+                <svg
+                  className="record-input-end-icon"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                >
+                  <circle cx="9" cy="6" r="3.5" />
+                  <path d="M2.5 20v-2a6.5 6.5 0 0 1 8.5-6.2m8 5.7 3 3" />
+                  <circle cx="16.5" cy="14.5" r="4" />
+                </svg>
               </button>
             ) : undefined
           }

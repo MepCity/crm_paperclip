@@ -50,6 +50,11 @@ test("stages retain metadata order, exclude None, and mark only current stage", 
   expect(stages[4]?.getAttribute("aria-current")).toBe("step");
   expect(stages[3]?.querySelector(".status-stage-thumb")).toBeTruthy();
   expect(stages[7]?.querySelector(".status-stage-thumb")).toBeTruthy();
+  const thumb = stages[3]?.querySelector(".status-stage-thumb");
+  expect(thumb?.getAttribute("fill")).toBe("currentColor");
+  const terminal = screen.getByRole("button", { name: "Choose terminal stage" });
+  expect(terminal.querySelector('svg[fill="currentColor"]')).toBeTruthy();
+  expect(terminal.querySelector(".status-terminal-caret")).toBeTruthy();
 });
 
 test("stage menu opens by keyboard, checks current value and selects null", async () => {

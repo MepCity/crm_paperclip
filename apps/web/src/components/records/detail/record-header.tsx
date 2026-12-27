@@ -354,7 +354,7 @@ export function RecordHeader({
         {groups.length > 0 && (
           <MenuTrigger onOpenChange={(open) => open && onMenuOpen?.()}>
             <Button variant="recordSecondary" size="actions" aria-label={moreLabel}>
-              <Icons.ellipsis aria-hidden className="h-4 w-4" />
+              <Icons.ellipsis aria-hidden className="h-4 w-4 text-text-strong" />
             </Button>
             <Menu
               appearance="record"
@@ -422,7 +422,7 @@ function RecordArrow({
 }) {
   const Icon =
     direction === "previous" ? Icons.recordHeaderChevronLeft : Icons.recordHeaderChevronRight;
-  const icon = <Icon aria-hidden className="h-6 w-6" />;
+  const icon = <Icon aria-hidden className="h-6 w-6 text-text-strong" />;
   return href ? (
     <Link
       href={href}

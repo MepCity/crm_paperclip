@@ -40,6 +40,7 @@ function setup() {
 it("opens with focused empty input and disabled Save; Escape and Cancel discard input", async () => {
   const user = setup();
   const trigger = screen.getByRole("button", { name: "Add Tags" });
+  expect(trigger.parentElement?.querySelector('svg[fill="currentColor"]')).toBeTruthy();
   await user.click(trigger);
   const input = screen.getByRole("combobox", { name: "Enter Tags" });
   await waitFor(() => expect(document.activeElement).toBe(input));

@@ -126,6 +126,7 @@ async function fillRequired(page: Page, suffix = "One") {
 }
 
 async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screenshotPrefix: string) {
+  await page.setViewportSize({ width: 1485, height: 812 });
   const strip = page.locator("[data-record-form-strip]");
   const stripBox = await strip.boundingBox();
   if (!stripBox) throw new Error("Missing strip");
@@ -136,7 +137,13 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
   if (!card) throw new Error("Missing card");
   expectWithin1(card.x, 332);
   expectWithin1(card.y, 107);
-  expectWithin1(card.width, 1126);
+  expectWithin1(1485 - card.x - card.width, 12);
+  const scriptTab = page.getByRole("button", { name: "Client Script" });
+  const scriptTabBox = await scriptTab.boundingBox();
+  if (!scriptTabBox) throw new Error("Missing Client Script tab");
+  expectWithin1(scriptTabBox.x + scriptTabBox.width / 2, card.x + card.width);
+  await expect(scriptTab).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(scriptTab).toHaveCSS("background-color", "rgb(40, 44, 51)");
   await expect(strip).toHaveCSS("background-color", "rgb(238, 241, 249)");
   await expectType(
     page,
@@ -149,10 +156,10 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
   if (!left || !right) throw new Error("Missing input");
   expectWithin1(left.x, 553);
   expectWithin1(left.y, 312);
-  expectWithin1(left.width, 320);
+  expectWithin1(left.width, 332);
   expectWithin1(left.height, 34);
-  expectWithin1(right.x, 1131.5);
-  expectWithin1(right.width, 314.5);
+  expectWithin1(right.x, 1129);
+  expectWithin1(right.width, 332);
   expectWithin1(right.y, 312);
   const name = await page.locator("[data-form-field=Last_Name] .record-input-frame").boundingBox();
   if (!name) throw new Error("Missing name input");
@@ -162,7 +169,7 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
     .filter({ hasText: /^Company$/ })
     .boundingBox();
   if (!label) throw new Error("Missing label");
-  expectWithin1(label.x + label.width, 1094.5);
+  expectWithin1(label.x + label.width, 1092);
   const actions = await page.locator("[data-record-form-actions] > button").evaluateAll((buttons) =>
     buttons.map((button) => {
       const box = button.getBoundingClientRect();
@@ -170,9 +177,9 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
     }),
   );
   for (const [index, expected] of [
-    [1181, 74],
-    [1263, 119.5],
-    [1390.5, 59.5],
+    [1196, 74],
+    [1278, 119.5],
+    [1405.5, 59.5],
   ].entries()) {
     const box = actions[index];
     if (!box) throw new Error("Missing action");
@@ -188,8 +195,14 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
   expectWithin1(portrait.width, 48);
   const picker = await page.getByRole("button", { name: "Open owner picker" }).boundingBox();
   if (!picker) throw new Error("Missing picker");
-  expectWithin1(picker.x, 840);
+  expectWithin1(picker.x, 852);
   expectWithin1(picker.width, 32);
+  const ownerFrame = page.locator("[data-form-field=Owner] .record-choice-shell");
+  await page.getByRole("button", { name: "Open owner picker" }).focus();
+  await expect(ownerFrame).toHaveCSS(
+    "border-color",
+    await tokenValue(page, "color", "--color-focus-ring"),
+  );
   await expect(page.locator("[data-form-field=Company] .record-input-frame")).toHaveCSS(
     "box-shadow",
     "rgb(255, 93, 90) 3px 0px 0px 0px inset",
@@ -199,7 +212,7 @@ async function assertLeadFormVisualLayout(page: Page, orgSlug: string, screensho
   const informationBox = await information.boundingBox();
   const iconBox = await information.locator("svg").boundingBox();
   if (!informationBox || !iconBox) throw new Error("Missing currency information icon");
-  expectWithin1(informationBox.x, 840);
+  expectWithin1(informationBox.x, 852);
   expectWithin1(informationBox.width, 32);
   expectWithin1(informationBox.height, 32);
   expectWithin1(iconBox.width, 16);

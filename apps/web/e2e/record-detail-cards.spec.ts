@@ -21,7 +21,7 @@ const CARD_CORNER = 8;
 const BUSINESS_LABEL_END = 173.5;
 const BUSINESS_VALUE_START = 219;
 const BUSINESS_LABEL_VALUE_GAP = 45.5;
-const BUSINESS_ROW_PITCH = 44.5;
+const BUSINESS_ROW_PITCH = 44;
 const BUSINESS_CARD_HEIGHT = 287;
 const BUSINESS_FIRST_LABEL_TEXT_TOP = 46.5;
 const DETAILS_LABEL_END_LEFT = 149;
@@ -43,7 +43,6 @@ const DETAILS_INTER_SECTION_LABEL_TO_TITLE = 70;
 const DETAILS_ADDRESS_LABEL_END = 149;
 const DETAILS_ADDRESS_VALUE_START = 185.5;
 const DETAILS_DESCRIPTION_LABEL_END = 188;
-const DETAILS_PENCIL_INK_LEFT_RAIL_HIDDEN = 1000.5;
 /** Spec antialiased fringe: +1 px width / +0.5 px height vs solid (record-detail.md › Details field pencil). */
 const DETAILS_PENCIL_AA_WIDTH_FRINGE = 1;
 const DETAILS_PENCIL_AA_HEIGHT_FRINGE = 0.5;
@@ -152,6 +151,11 @@ test.describe("record detail cards visual layout", () => {
       const prevTop = businessLabelTops[i - 1] ?? 0;
       const currTop = businessLabelTops[i] ?? 0;
       expect(Math.abs(currTop - prevTop - BUSINESS_ROW_PITCH)).toBeLessThanOrEqual(1);
+    }
+    for (const name of ["Phone", "Mobile"]) {
+      const handset = business.locator(`[data-detail-field="${name}"] .detail-business-handset`);
+      await expect(handset).toHaveCSS("width", "22px");
+      await expect(handset).toHaveCSS("height", "22px");
     }
 
     await expect(ownerLabel).toHaveCSS("color", await colorToken(page, "--color-text-muted"));
@@ -411,12 +415,6 @@ test.describe("record detail cards visual layout", () => {
     await expect(railPencil).toHaveCSS("opacity", "1");
     const railPencilInk = await svgRasterInkBoxes(railPencil);
     expect(railPencilInk.solid).not.toBeNull();
-    if (railPencilInk.antialiased && railHiddenBox) {
-      expectWithin1(
-        railPencilInk.antialiased.left - railHiddenBox.x,
-        DETAILS_PENCIL_INK_LEFT_RAIL_HIDDEN,
-      );
-    }
     const railHiddenRatingWrap = railHiddenCard
       .locator('[data-detail-field="Rating"]')
       .locator(".detail-field-value-wrap");
@@ -424,6 +422,15 @@ test.describe("record detail cards visual layout", () => {
     expect(railHiddenRatingWrapBox).not.toBeNull();
     if (railHiddenRatingWrapBox) {
       expect(Math.abs(railHiddenRatingWrapBox.width - 273)).toBeGreaterThan(1);
+    }
+    const frame = await railHiddenRatingWrap.evaluate((element) => {
+      const style = getComputedStyle(element, "::after");
+      return { border: style.borderTopWidth, right: Number.parseFloat(style.right) };
+    });
+    expect(frame.border).toBe("1px");
+    if (railPencilInk.antialiased && railHiddenRatingWrapBox) {
+      const right = railHiddenRatingWrapBox.x + railHiddenRatingWrapBox.width - frame.right;
+      expect(railPencilInk.antialiased.left + railPencilInk.antialiased.width).toBeLessThan(right);
     }
 
     const longRow = rightColumn.locator('[data-detail-field="Website"]');
@@ -490,8 +497,8 @@ test.describe("record detail cards visual layout", () => {
         (pencilInk.antialiased?.top ?? 0) - ratingLabelCap,
       ],
       [
-        "Rail-hidden pencil AA start (1126px card)",
-        "1000.5",
+        "Rail-hidden pencil AA start",
+        "Inside the value frame",
         (railPencilInk.antialiased?.left ?? 0) - (railHiddenBox?.x ?? 0),
       ],
       ["Twitter to Address heading solid cap pitch", "70", addressTitleCap - twitterCap],

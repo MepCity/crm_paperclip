@@ -359,7 +359,10 @@
   --size-detail-card-padding: 20px;
   --size-detail-business-label-width: 153.5px;
   --size-detail-business-label-value-gap: 45.5px;
-  --size-detail-business-row-pitch: 44.5px;
+  --size-detail-business-row-pitch: 44px;
+  --size-detail-business-handset: 22px;
+  --color-detail-business-handset: light-dark(#047857, #8be6b1);
+  --color-detail-business-handset-bg: light-dark(#def7e8, #173b2c);
   --size-detail-details-label-width: 129px;
   --size-detail-details-label-value-gap: 36.5px;
   --size-detail-details-row-pitch: 44px;
@@ -378,7 +381,6 @@
   --size-detail-cap-height: 10.5px;
   --size-detail-card-width-rail-hidden: 1126px;
   --size-detail-column-width-rail-hidden: 543px;
-  --size-detail-field-pencil-ink-left-rail-hidden: 1000.5px;
   --size-detail-description-label-width: 73px;
   --size-detail-description-label-extend: 39px;
   --size-detail-field-pencil-size: 11.5px;
@@ -651,10 +653,14 @@
   --size-form-portrait: 48px;
   --size-form-label-column-left: 172px;
   --size-form-label-column-right: 221.5px;
+  --size-form-page-label-column-right: 207px;
   --size-form-label-gap: 37px;
   --size-form-input-left-width: 320px;
   --size-form-input-right-width: 314.5px;
   --size-form-column-gap: 258.5px;
+  --color-form-client-script: #ffffff;
+  --color-form-client-script-bg: #282c33;
+  --color-form-client-script-hover: #3c424c;
   --size-form-label-line-height: 17.5px;
   --size-form-label-padding-top: 8px;
   /* record-detail.md › Form text baselines: label ink top sits 12 px below the input top;
@@ -768,6 +774,12 @@
   --size-record-scroll-right: 44px;
   --size-record-scroll-bottom: 78px;
   --size-record-scroll-footer-gap: 17px;
+  --duration-record-scroll: 700ms;
+  --duration-record-scroll-button: 200ms;
+  --duration-record-related-highlight: 1500ms;
+  --duration-record-related-highlight-fade: 250ms;
+  --duration-record-related-empty: 800ms;
+  --color-record-related-highlight: light-dark(#fff3bf, #59491e);
   --size-record-demo-height: 560px;
   /* record-detail.md: status ribbon and picklist panels. */
   --color-status-current: #eeeffc;

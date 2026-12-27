@@ -64,7 +64,8 @@ test("status ribbon matches measured geometry at both rail widths", async ({ pag
     await expect(terminal).toHaveCSS("border-color", "rgb(255, 173, 172)");
     await expect(terminal).toHaveCSS("background-color", "rgb(255, 236, 236)");
     await expect(terminal).toHaveCSS("color", "rgb(255, 93, 90)");
-    await box(`${state}: Terminal icon`, terminal.locator("svg"), 28.5, 14);
+    await box(`${state}: Terminal thumb`, terminal.locator(".status-terminal-thumb"), 14, 14);
+    await expect(terminal.locator(".status-terminal-caret")).toBeVisible();
     await expect(card.locator(".status-scroll")).toHaveCount(arrows);
     if (arrows) {
       await expect(card.getByRole("button", { name: "Scroll previous stages" })).toBeDisabled();

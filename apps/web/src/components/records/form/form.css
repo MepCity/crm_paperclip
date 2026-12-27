@@ -340,6 +340,50 @@
   gap: var(--space-2);
 }
 
+:where(.record-form-page:not([data-form-variant="activity"]))
+  :is(.record-form-strip, .record-form-card, .record-form-error-banner) {
+  max-width: none;
+}
+
+@media (min-width: 64rem) {
+  .record-form-page:not([data-form-variant="activity"]) .record-form-shell {
+    --record-form-content-width: 100%;
+    --size-form-label-column-right: var(--size-form-page-label-column-right);
+  }
+
+  .record-form-page:not([data-form-variant="activity"]) .record-form-column {
+    flex: 1 1 auto;
+  }
+
+  .record-form-page:not([data-form-variant="activity"]) .record-form-column--left {
+    width: calc(var(--size-form-label-column-left) + var(--size-form-label-gap));
+  }
+
+  .record-form-page:not([data-form-variant="activity"]) .record-form-column--right {
+    width: calc(var(--size-form-label-column-right) + var(--size-form-label-gap));
+  }
+
+  :where(.record-form-page:not([data-form-variant="activity"]))
+    .record-form-column
+    > [data-form-field]
+    > .record-form-row--left {
+    grid-template-columns: var(--size-form-label-column-left) var(--size-form-label-gap) minmax(
+        0,
+        1fr
+      );
+  }
+
+  :where(.record-form-page:not([data-form-variant="activity"]))
+    .record-form-column
+    > [data-form-field]
+    > .record-form-row--right {
+    grid-template-columns: var(--size-form-label-column-right) var(--size-form-label-gap) minmax(
+        0,
+        1fr
+      );
+  }
+}
+
 .record-form-page .record-form-card__body {
   padding-bottom: var(--size-form-description-rule-gap);
   border-bottom: 1px solid var(--color-detail-divider);
@@ -376,20 +420,42 @@
 .record-form-client-script-tab {
   position: fixed;
   top: 50%;
-  right: 0;
+  right: var(--size-form-card-inset);
   z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: var(--space-2) var(--space-1);
   font-size: var(--text-sm);
-  color: var(--color-text-muted);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-right: 0;
-  box-shadow: -2px 0 0 var(--color-text-strong);
-  transform: translateY(-50%);
+  color: var(--color-form-client-script);
+  background-color: var(--color-form-client-script-bg);
+  transform: translate(50%, -50%);
   writing-mode: vertical-rl;
+}
+
+.record-form-client-script-tab:is(:hover, [data-hovered], [data-pressed]) {
+  background-color: var(--color-form-client-script-hover);
+}
+
+:where(.record-form-shell:not([data-form-variant="activity"]))
+  .record-choice-shell--owner
+  :is(.record-choice-trigger, .record-input-end) {
+  outline: none;
+}
+
+:where(.record-form-shell:not([data-form-variant="activity"]))
+  .record-choice-shell--owner
+  .record-input-end {
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(.record-form-shell:not([data-form-variant="activity"]))
+  .record-choice-shell--owner
+  .record-input-end:enabled:is(:hover, :focus-visible) {
+  background: var(--color-surface-hover);
 }
 
 .record-form-client-script-tab__icon {

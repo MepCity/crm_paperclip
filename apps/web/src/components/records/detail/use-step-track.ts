@@ -1,6 +1,7 @@
 "use client";
 
 import { type UIEvent, useCallback, useEffect, useRef, useState } from "react";
+import { recordMotionAllowed } from "./record-page-motion";
 
 function edges(element: HTMLElement) {
   return {
@@ -47,13 +48,16 @@ export function useStepTrack(current: string | null) {
     if (!changed && box.left >= view.left && box.right <= view.right) return;
     element.scrollBy?.({
       left: box.left + box.width / 2 - (view.left + view.width / 2),
-      behavior: changed ? "smooth" : "auto",
+      behavior: changed && recordMotionAllowed() ? "smooth" : "auto",
     });
   }, [current]);
 
   const move = useCallback((direction: number) => {
     const element = viewport.current;
-    element?.scrollBy({ left: (direction * element.clientWidth) / 2, behavior: "smooth" });
+    element?.scrollBy({
+      left: (direction * element.clientWidth) / 2,
+      behavior: recordMotionAllowed() ? "smooth" : "auto",
+    });
   }, []);
   const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
     setScroll(edges(event.currentTarget));

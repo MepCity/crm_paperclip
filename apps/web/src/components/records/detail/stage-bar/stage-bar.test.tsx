@@ -86,6 +86,8 @@ test("won and lost menus list terminal stages and select by keyboard", async () 
   expect(onSelectStage).toHaveBeenCalledExactlyOnceWith("closed-won");
   onSelectStage.mockClear();
   const lostTrigger = screen.getByRole("button", { name: "Choose lost stage" });
+  expect(lostTrigger.querySelector('svg[fill="currentColor"]')).toBeTruthy();
+  expect(lostTrigger.querySelector(".stage-bar-terminal-caret")).toBeTruthy();
   await user.click(lostTrigger);
   const lostDialog = screen.getByRole("dialog", { name: "Choose lost stage" });
   expect(

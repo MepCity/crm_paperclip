@@ -46,7 +46,7 @@ export function RecordLinks({
         className={
           place === "card"
             ? "text-md font-bold text-text-strong"
-            : `${inset} pt-2 text-sm font-semibold text-text-muted`
+            : `${inset} pt-2 text-lg font-bold text-text-strong`
         }
       >
         {t("customActions.links.title")}

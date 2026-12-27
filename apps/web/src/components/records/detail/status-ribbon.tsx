@@ -8,6 +8,7 @@ import {
   PicklistMenu,
   type PicklistOption,
 } from "@/components/ui/picklist-menu";
+import { StageThumb } from "./stage-thumb";
 import { useStepTrack } from "./use-step-track";
 import "@/components/parts.css";
 
@@ -121,7 +122,7 @@ export function StatusRibbon({
                           isDisabled={isDisabled}
                         >
                           {terminal.has(stage.value) && (
-                            <Icons.thumbDown aria-hidden className="status-stage-thumb" />
+                            <StageThumb kind="lost" className="status-stage-thumb" />
                           )}
                           {stage.label}
                           <Icons.filterChevronDown aria-hidden className="status-caret" />
@@ -136,7 +137,7 @@ export function StatusRibbon({
                       onPress={() => pressStep(stage.value)}
                     >
                       {terminal.has(stage.value) && (
-                        <Icons.thumbDown aria-hidden className="status-stage-thumb" />
+                        <StageThumb kind="lost" className="status-stage-thumb" />
                       )}
                       {stage.label}
                     </Button>
@@ -171,7 +172,8 @@ export function StatusRibbon({
             aria-label={labels.terminalMenu}
             isDisabled={isDisabled}
           >
-            <Icons.thumbDown aria-hidden />
+            <StageThumb kind="lost" className="status-terminal-thumb" />
+            <Icons.filterChevronDown aria-hidden className="status-terminal-caret" />
           </Button>
         }
       />

@@ -1,12 +1,18 @@
 "use client";
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useRecordLabel } from "@/i18n/record-labels";
+import {
+  highlightRelatedHeading,
+  observeRelatedEmptyStates,
+  scrollRecord,
+} from "./record-page-motion";
+import "@/components/parts.css";
 
 export interface RelatedListEntry {
   id: string;
@@ -136,15 +142,6 @@ export function getActiveRelatedEntryId(
   return closestId;
 }
 
-function scrollScrollerToTarget(scroller: HTMLElement, target: HTMLElement) {
-  const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-  if (delta !== 0) {
-    scroller.scrollTop += delta;
-  } else if (target.offsetTop !== undefined) {
-    scroller.scrollTop = target.offsetTop;
-  }
-}
-
 export function RecordPageFrame({
   header,
   relatedListLabel,
@@ -167,14 +164,41 @@ export function RecordPageFrame({
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTopRef = useRef<HTMLButtonElement>(null);
   const pendingTargetRef = useRef<RelatedListEntry | null>(null);
-  const programmaticTargetRef = useRef<string | null>(null);
+  const programmaticScroll = useRef(false);
+  const cancelScroll = useRef<(() => void) | undefined>(undefined);
+  const clearHighlight = useRef<(() => void) | undefined>(undefined);
   const [scrolled, setScrolled] = useState(false);
-  const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<string | undefined>(
-    selectedRelatedId ?? relatedEntries[0]?.id,
-  );
+  const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<string>();
   const activeSelectedId =
     selectedRelatedId !== undefined ? selectedRelatedId : uncontrolledSelectedId;
 
+  const scrollToEntry = useCallback(
+    (entry: RelatedListEntry) => {
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      // Find only within this frame; data targets never become a CSS selector.
+      const target = Array.from(scroller.querySelectorAll<HTMLElement>("[id]")).find(
+        (node) => node.id === entry.targetId,
+      );
+      if (!target) return;
+
+      cancelScroll.current?.();
+      clearHighlight.current?.();
+      programmaticScroll.current = true;
+      const view = scroller.getBoundingClientRect();
+      const top = view.height
+        ? scroller.scrollTop + target.getBoundingClientRect().top - view.top
+        : target.offsetTop;
+      cancelScroll.current = scrollRecord(scroller, top, () => {
+        clearHighlight.current = highlightRelatedHeading(target);
+      });
+      setUncontrolledSelectedId(entry.id);
+      onRelatedSelectionChange?.(entry.id);
+    },
+    [onRelatedSelectionChange],
+  );
+
+  // A cross-tab jump waits only for the destination panel to exist.
   useEffect(() => {
     const pending = pendingTargetRef.current;
     if (!pending) return;
@@ -183,36 +207,25 @@ export function RecordPageFrame({
     if (selectedTabId !== targetTabId) return;
 
     pendingTargetRef.current = null;
-
-    const scroller = scrollRef.current;
-    const target = Array.from(scroller?.querySelectorAll<HTMLElement>("[id]") ?? []).find(
-      (node) => node.id === pending.targetId,
-    );
-    if (!target) return;
-
-    programmaticTargetRef.current = pending.id;
-    if (scroller) {
-      scrollScrollerToTarget(scroller, target);
-    }
-    setUncontrolledSelectedId(pending.id);
-    onRelatedSelectionChange?.(pending.id);
-  }, [selectedTabId, tabs, onRelatedSelectionChange]);
+    scrollToEntry(pending);
+  }, [selectedTabId, scrollToEntry, tabs]);
 
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const clearProgrammatic = () => {
-      programmaticTargetRef.current = null;
+    const interruptScroll = () => {
+      cancelScroll.current?.();
+      programmaticScroll.current = false;
     };
-    scroller.addEventListener("wheel", clearProgrammatic, { passive: true });
-    scroller.addEventListener("touchmove", clearProgrammatic, { passive: true });
-    scroller.addEventListener("pointerdown", clearProgrammatic, { passive: true });
-    scroller.addEventListener("keydown", clearProgrammatic, { passive: true });
+    const inputEvents = ["wheel", "touchmove", "pointerdown", "keydown"];
+    for (const event of inputEvents)
+      scroller.addEventListener(event, interruptScroll, { passive: true });
+    const stopObserving = observeRelatedEmptyStates(scroller);
     return () => {
-      scroller.removeEventListener("wheel", clearProgrammatic);
-      scroller.removeEventListener("touchmove", clearProgrammatic);
-      scroller.removeEventListener("pointerdown", clearProgrammatic);
-      scroller.removeEventListener("keydown", clearProgrammatic);
+      for (const event of inputEvents) scroller.removeEventListener(event, interruptScroll);
+      interruptScroll();
+      clearHighlight.current?.();
+      stopObserving?.();
     };
   }, []);
 
@@ -248,14 +261,8 @@ export function RecordPageFrame({
 
   function handleScroll(event: React.UIEvent<HTMLDivElement>) {
     const scroller = event.currentTarget;
-    setScrolled(scroller.scrollTop > 0);
-    if (relatedEntries.length > 0) {
-      if (programmaticTargetRef.current) {
-        if (programmaticTargetRef.current === activeSelectedId) {
-          return;
-        }
-        programmaticTargetRef.current = null;
-      }
+    setScrolled(scroller.scrollTop > 0 && scroller.scrollTop >= scroller.clientHeight);
+    if (scroller.scrollTop > 0 && !programmaticScroll.current && relatedEntries.length > 0) {
       const activeId = getActiveRelatedEntryId(scroller, relatedEntries, activeSelectedId);
       if (activeId && activeId !== activeSelectedId) {
         setUncontrolledSelectedId(activeId);
@@ -276,20 +283,7 @@ export function RecordPageFrame({
       return;
     }
 
-    const scroller = scrollRef.current;
-    // Find only within this frame; data targets never become a CSS selector.
-    const target = Array.from(scroller?.querySelectorAll<HTMLElement>("[id]") ?? []).find(
-      (node) => node.id === entry.targetId,
-    );
-    if (!target) {
-      return;
-    }
-    programmaticTargetRef.current = entry.id;
-    if (scroller) {
-      scrollScrollerToTarget(scroller, target);
-    }
-    setUncontrolledSelectedId(entry.id);
-    onRelatedSelectionChange?.(entry.id);
+    scrollToEntry(entry);
   }
   // Three columns do not fit a narrow window: the record then keeps the room of the rail. On a
   // phone the side panel goes under the record.
@@ -387,6 +381,9 @@ export function RecordPageFrame({
           selectedKey={selectedTabId}
           onSelectionChange={(id) => {
             pendingTargetRef.current = null;
+            cancelScroll.current?.();
+            clearHighlight.current?.();
+            programmaticScroll.current = false;
             onTabChange(String(id));
             if (scrollRef.current) scrollRef.current.scrollTop = 0;
             setScrolled(false);
@@ -421,6 +418,7 @@ export function RecordPageFrame({
           <div
             ref={scrollRef}
             data-record-scroller
+            tabIndex={-1}
             onScroll={handleScroll}
             className="flex-1 min-h-0 overflow-y-auto px-3 pb-3"
           >
@@ -452,17 +450,20 @@ export function RecordPageFrame({
           ref={scrollTopRef}
           aria-label={scrollTopLabel}
           onPress={() => {
-            if (scrollRef.current) {
-              scrollRef.current.scrollTo({ top: 0 });
-              const first = relatedEntries[0];
-              if (first) {
-                setUncontrolledSelectedId(first.id);
-                onRelatedSelectionChange?.(first.id);
-              }
+            const scroller = scrollRef.current;
+            if (!scroller) return;
+            cancelScroll.current?.();
+            clearHighlight.current?.();
+            programmaticScroll.current = true;
+            scroller.focus({ preventScroll: true });
+            cancelScroll.current = scrollRecord(scroller, 0);
+            const first = relatedEntries[0];
+            if (first) {
+              setUncontrolledSelectedId(first.id);
+              onRelatedSelectionChange?.(first.id);
             }
-            setScrolled(false);
           }}
-          className="absolute right-(--size-record-scroll-right) bottom-(--size-record-scroll-bottom) size-(--size-record-scroll-top) rounded-full! border border-panel-border bg-surface! shadow-md"
+          className="record-scroll-top absolute right-(--size-record-scroll-right) bottom-(--size-record-scroll-bottom) size-(--size-record-scroll-top) rounded-full! border border-panel-border bg-surface! shadow-md"
         >
           <Icons.chevronUp aria-hidden className="h-4 w-4" />
         </Button>

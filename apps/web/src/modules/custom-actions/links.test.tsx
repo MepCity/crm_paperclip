@@ -134,6 +134,7 @@ it("lists the reader's links on the record and asks for the address on a click",
   vi.mocked(api.fetchLinkAddress).mockResolvedValue("https://example.com");
   recordLinks(true);
   await user.click(await screen.findByRole("button", { name: "Map" }));
+  expect(screen.getByRole("heading", { name: "Links" }).classList).toContain("font-bold");
   expect(api.fetchLinkAddress).toHaveBeenCalledWith("acme", "Leads", "l1", "r1");
   expect(vi.mocked(openAddress).mock.calls[0]?.[1].opensTab).toBe(true);
   expect(screen.getByRole("link", { name: "Add Link" }).getAttribute("href")).toBe(

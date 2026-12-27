@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { PicklistMenu } from "@/components/ui/picklist-menu";
+import { StageThumb } from "../stage-thumb";
 import { useStepTrack } from "../use-step-track";
 import type { StageBarLabels, StageBarStage, StageKind } from "./types";
 import "@/components/parts.css";
@@ -17,15 +18,6 @@ export interface StageBarProps {
   onSelectStage: (value: string) => void;
   isDisabled?: boolean;
   defaultOpenMenu?: "won" | "lost";
-}
-
-function TerminalThumb({ kind }: { kind: "won" | "lost" }) {
-  const up = "M2 7h3v7H2zM6 7l3-6c1 0 2 1 2 2v3h3c1 0 2 1 1.7 2l-1 4c-.2.7-.8 1-1.5 1H6z";
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className="stage-bar-thumb">
-      <path d={up} transform={kind === "lost" ? "rotate(180 8 8)" : undefined} />
-    </svg>
-  );
 }
 
 function stageByValue(stages: readonly StageBarStage[], value: string) {
@@ -173,7 +165,7 @@ export function StageBar({
                 aria-label={labels.wonMenu}
                 isDisabled={isDisabled}
               >
-                <TerminalThumb kind="won" />
+                <StageThumb kind="won" className="stage-bar-thumb" />
                 <Icons.filterChevronDown aria-hidden className="stage-bar-terminal-caret" />
               </Button>
             }
@@ -196,7 +188,7 @@ export function StageBar({
                 aria-label={labels.lostMenu}
                 isDisabled={isDisabled}
               >
-                <TerminalThumb kind="lost" />
+                <StageThumb kind="lost" className="stage-bar-thumb" />
                 <Icons.filterChevronDown aria-hidden className="stage-bar-terminal-caret" />
               </Button>
             }

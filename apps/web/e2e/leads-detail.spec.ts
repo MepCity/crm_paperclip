@@ -466,6 +466,14 @@ test.describe("Lead record detail page", () => {
         path: `${scratchDir}/mep-232-leads-detail-1470x835.png`,
       });
     }
+    await expect(rail.locator("[aria-current]")).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Organize Leads Details" })).toHaveCount(0);
+    const addRelated = rail.getByRole("button", { name: "Add Related List" });
+    await addRelated.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(addRelated).toBeFocused();
   });
 
   test("deletes a lead from More Options and returns to the list", async ({ page, pageErrors }) => {

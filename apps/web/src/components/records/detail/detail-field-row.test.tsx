@@ -4,8 +4,10 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
+import { BusinessCard } from "./business-card";
 import { DetailFieldRow, type DetailFieldRowProps } from "./detail-field-row";
 import { InlineEditProvider } from "./inline-edit-context";
 import { RecordCallProvider } from "./record-call-context";
@@ -78,8 +80,12 @@ test.each(["email", "website"] as const)(
       dataType === "email" ? `mailto:${value}` : `https://${value}`,
     );
     expect(screen.queryByRole("button", { name: "Edit Company value" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Edit Company" }));
+    const pencil = screen.getByRole("button", { name: "Edit Company" });
+    expect(pencil.closest("[data-editable-value]")?.contains(screen.getByRole("link"))).toBe(true);
+    await user.click(pencil);
     expect(screen.getByRole("textbox", { name: "Company" })).toBe(document.activeElement);
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Company" }));
   },
 );
 
@@ -216,3 +222,40 @@ test("phone Call keeps the M5 marker without a call provider and is active with 
   );
   expect(view.container.querySelector('[data-later-module="M5"]')).toBeNull();
 });
+
+test.each([true, false])(
+  "both populated phone fields show handsets with Calls create %s",
+  async (create) => {
+    const onCall = vi.fn();
+    const permissions = { modules: { Calls: { create } } } as unknown as ClientPermissions;
+    const { container } = render(
+      <PermissionsProvider permissions={permissions}>
+        <RecordCallProvider value={onCall}>
+          <BusinessCard
+            fields={[
+              {
+                field: field({ apiName: "Phone", label: "Phone", dataType: "phone" }),
+                value: "555-0100",
+              },
+              {
+                field: field({ apiName: "Mobile", label: "Mobile", dataType: "phone" }),
+                value: "555-0101",
+              },
+              {
+                field: field({ apiName: "Other_Phone", label: "Other Phone", dataType: "phone" }),
+                value: null,
+              },
+            ]}
+            format={DEFAULT_FORMAT}
+          />
+        </RecordCallProvider>
+      </PermissionsProvider>,
+    );
+    expect(container.querySelectorAll(".detail-business-handset")).toHaveLength(2);
+    const calls = screen.queryAllByRole("button", { name: "Call" });
+    expect(calls).toHaveLength(create ? 2 : 0);
+    const user = userEvent.setup();
+    for (const call of calls) await user.click(call);
+    expect(onCall).toHaveBeenCalledTimes(create ? 2 : 0);
+  },
+);

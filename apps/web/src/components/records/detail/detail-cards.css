@@ -47,6 +47,32 @@
   gap: 0;
 }
 
+.detail-field-value-wrap[data-editable-value]:is(:hover, :focus-within)::after {
+  position: absolute;
+  inset: calc(-1 * var(--space-1));
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  content: "";
+}
+
+.detail-business-handset {
+  box-sizing: border-box;
+  width: var(--size-detail-business-handset);
+  height: var(--size-detail-business-handset);
+  border-radius: var(--radius-sm);
+  background: var(--color-detail-business-handset-bg);
+  color: var(--color-detail-business-handset);
+}
+
+.detail-business-handset[data-hovered] {
+  background: color-mix(
+    in srgb,
+    var(--color-detail-business-handset) 12%,
+    var(--color-detail-business-handset-bg)
+  );
+}
+
 .detail-business-row {
   display: grid;
   grid-template-columns:
@@ -224,18 +250,6 @@
   position: relative;
 }
 
-.detail-details-card--rail-hidden [data-detail-column="right"] .detail-field-edit,
-.detail-details-card[data-detail-rail="hidden"] [data-detail-column="right"] .detail-field-edit {
-  position: absolute;
-  margin-inline-start: 0;
-  right: calc(
-    var(--size-detail-card-width-rail-hidden) -
-    var(--size-detail-field-pencil-ink-left-rail-hidden) -
-    var(--size-detail-field-pencil-size) -
-    var(--size-detail-card-padding)
-  );
-}
-
 .detail-details-row .detail-field-value .detail-audit-timestamp,
 .detail-details-row-full .detail-field-value .detail-audit-timestamp {
   display: block;
@@ -275,4 +289,61 @@
 
 .detail-details-card--activity .detail-field-label {
   white-space: nowrap;
+}
+
+.record-scroll-top {
+  animation: record-reveal var(--duration-record-scroll-button) ease-out both;
+}
+
+[data-record-empty-entered] {
+  animation: record-reveal var(--duration-record-related-empty) ease-out both;
+}
+
+@keyframes record-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-record-related-highlight] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-record-related-highlight]::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-1));
+  border-radius: var(--radius-sm);
+  background: var(--color-record-related-highlight);
+  pointer-events: none;
+  animation: record-highlight-fade var(--duration-record-related-highlight-fade)
+    var(--duration-record-related-highlight) ease-out forwards;
+  content: "";
+}
+
+@keyframes record-highlight-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+html[data-motion="minimum"] .record-scroll-top,
+html[data-motion="minimum"] [data-record-empty-entered],
+html[data-motion="minimum"] [data-record-related-highlight]::before {
+  animation-name: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-scroll-top,
+  [data-record-empty-entered],
+  [data-record-related-highlight]::before {
+    animation-name: none;
+  }
 }

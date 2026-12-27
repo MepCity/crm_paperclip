@@ -1,11 +1,16 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { RecordPageFrame, type RecordPageFrameProps } from "./record-page-frame";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  delete document.documentElement.dataset.motion;
+});
 
 const entries = [
   { id: "summary", label: "Summary", targetId: "summary-section" },
@@ -27,7 +32,15 @@ function setup(extra: Partial<RecordPageFrameProps> = {}) {
           {
             id: "overview",
             label: "Overview",
-            content: <section id="summary-section">Summary content</section>,
+            content: (
+              <div data-related-cards-container>
+                <section id="summary-section">
+                  <h3>Summary content</h3>
+                  <p data-part="empty">Nothing here</p>
+                  <p data-part="empty">No more items</p>
+                </section>
+              </div>
+            ),
           },
           {
             id: "history",
@@ -121,7 +134,9 @@ test("arrow keys switch the controlled tabs, focus and visible panel", async () 
 
 test("same-tab rail selection scrolls to its target without changing tabs", async () => {
   const { user, scroller, onTabChange, onRelatedSelectionChange } = setup();
-  Object.defineProperty(screen.getByText("Summary content"), "offsetTop", { value: 180 });
+  Object.defineProperty(screen.getByText("Summary content").parentElement, "offsetTop", {
+    value: 180,
+  });
   await user.click(screen.getByRole("link", { name: "Summary" }));
   expect(scroller.scrollTop).toBe(180);
   expect(onTabChange).not.toHaveBeenCalled();
@@ -140,7 +155,7 @@ test("missing targets and unknown tab ids do not select a rail item", async () =
   await user.click(screen.getByRole("link", { name: "Unknown tab" }));
   expect(onTabChange).not.toHaveBeenCalled();
   expect(onRelatedSelectionChange).not.toHaveBeenCalled();
-  expect(screen.getByRole("link", { name: "Summary" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("link", { name: "Summary" }).getAttribute("aria-current")).toBeNull();
 });
 
 test("controlled selection remains with the parent while rail clicks report changes", async () => {
@@ -160,6 +175,8 @@ test("rail actions appear only for the selected entry and invoke their callback"
     })),
   });
   expect(screen.queryByRole("button", { name: "Add History" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add Summary" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Summary" }));
   await user.click(screen.getByRole("button", { name: "Add Summary" }));
   expect(onAction).toHaveBeenCalledOnce();
   await user.click(screen.getByRole("link", { name: "History" }));
@@ -169,13 +186,103 @@ test("rail actions appear only for the selected entry and invoke their callback"
 
 test("scroll-to-top resets the scroller and related selection", async () => {
   const { user, scroller, onRelatedSelectionChange } = setup();
+  document.documentElement.dataset.motion = "minimum";
+  Object.defineProperty(scroller, "clientHeight", { value: 200 });
+  expect(screen.queryByRole("button", { name: "Back to top" })).toBeNull();
+  scroller.scrollTop = 199;
+  fireEvent.scroll(scroller);
   expect(screen.queryByRole("button", { name: "Back to top" })).toBeNull();
   scroller.scrollTop = 200;
   fireEvent.scroll(scroller);
-  const scrollTo = vi.fn();
-  Object.defineProperty(scroller, "scrollTo", { value: scrollTo });
   await user.click(screen.getByRole("button", { name: "Back to top" }));
-  expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+  expect(scroller.scrollTop).toBe(0);
+  fireEvent.scroll(scroller);
   expect(onRelatedSelectionChange).toHaveBeenLastCalledWith("summary");
   expect(screen.queryByRole("button", { name: "Back to top" })).toBeNull();
+});
+
+test("a rail click selects immediately and highlights the heading after the scroll", async () => {
+  vi.useFakeTimers({ toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+  const { user, scroller } = setup();
+  scroller.style.setProperty("--duration-record-scroll", "700ms");
+  Object.defineProperties(scroller, {
+    clientHeight: { value: 300 },
+    scrollHeight: { value: 1200 },
+  });
+  const heading = screen.getByRole("heading", { name: "Summary content" });
+  Object.defineProperty(heading.parentElement, "offsetTop", { value: 600 });
+  heading.style.setProperty("--duration-record-related-highlight", "1500ms");
+  const link = screen.getByRole("link", { name: "Summary" });
+  expect(link.hasAttribute("aria-current")).toBe(false);
+  expect(heading.hasAttribute("data-record-related-highlight")).toBe(false);
+
+  await user.click(link);
+  expect(link.getAttribute("aria-current")).toBe("page");
+  expect(document.activeElement).toBe(link);
+  act(() => vi.advanceTimersByTime(350));
+  expect(scroller.scrollTop).toBeGreaterThan(0);
+  expect(scroller.scrollTop).toBeLessThan(600);
+  expect(heading.hasAttribute("data-record-related-highlight")).toBe(false);
+  act(() => vi.advanceTimersByTime(400));
+  expect(scroller.scrollTop).toBe(600);
+  expect(heading.hasAttribute("data-record-related-highlight")).toBe(true);
+});
+
+test.each(["app", "system"])("rail navigation obeys %s reduced motion", async (preference) => {
+  if (preference === "app") document.documentElement.dataset.motion = "minimum";
+  else vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const { user, scroller } = setup();
+  scroller.style.setProperty("--duration-record-scroll", "700ms");
+  const heading = screen.getByRole("heading", { name: "Summary content" });
+  Object.defineProperty(heading.parentElement, "offsetTop", { value: 400 });
+  await user.click(screen.getByRole("link", { name: "Summary" }));
+  expect(scroller.scrollTop).toBe(400);
+});
+
+test("related empty states animate only on their first entry after scrolling", () => {
+  let intersect: IntersectionObserverCallback | undefined;
+  const observe = vi.fn();
+  const unobserve = vi.fn();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        intersect = callback;
+      }
+      observe = observe;
+      unobserve = unobserve;
+      disconnect = vi.fn();
+    },
+  );
+  const { scroller } = setup();
+  const first = screen.getByText("Nothing here");
+  const later = screen.getByText("No more items");
+  expect(observe).toHaveBeenCalledWith(first);
+  expect(observe).toHaveBeenCalledWith(later);
+  const enter = (target: HTMLElement) => {
+    const bounds = target.getBoundingClientRect();
+    intersect?.(
+      [
+        {
+          target,
+          isIntersecting: true,
+          intersectionRatio: 1,
+          boundingClientRect: bounds,
+          intersectionRect: bounds,
+          rootBounds: scroller.getBoundingClientRect(),
+          time: performance.now(),
+        },
+      ],
+      {} as IntersectionObserver,
+    );
+  };
+  enter(first);
+  expect(first.hasAttribute("data-record-empty-entered")).toBe(false);
+  scroller.scrollTop = 200;
+  enter(later);
+  expect(later.hasAttribute("data-record-empty-entered")).toBe(true);
+  expect(unobserve).toHaveBeenCalledWith(later);
+  delete later.dataset.recordEmptyEntered;
+  enter(later);
+  expect(later.hasAttribute("data-record-empty-entered")).toBe(false);
 });

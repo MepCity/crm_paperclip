@@ -59,9 +59,7 @@ import { useRecordSharing } from "@/components/records/sharing/api";
 import { RecordTags } from "@/components/records/tags/record-tags";
 import { TerritoryCard } from "@/components/records/territories/territory-card";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { toast } from "@/components/ui/toast";
@@ -255,9 +253,6 @@ export function RecordDetailScreen({
   const [statusOverride, setStatusOverride] = useState<string | null | undefined>(undefined);
   const [railVisible, setRailVisible] = useRailVisible(orgSlug);
   const activityLayout = rules.layout === "activity";
-  const [selectedRelatedId, setSelectedRelatedId] = useState<string | undefined>(
-    rules.relatedLists?.[0]?.id,
-  );
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -1055,23 +1050,8 @@ export function RecordDetailScreen({
   );
 
   const railChrome = rules.relatedListRail;
-  const relatedRailHeaderAction = hasRelatedLists ? (
-    <Button
-      variant="icon"
-      size="compact"
-      aria-label={
-        (railChrome?.organizeAriaLabel && recordLabel(railChrome.organizeAriaLabel)) ||
-        t("records.chrome.organizeDetails", { module: t("metadata.modules.Contacts.singular") })
-      }
-      onPress={() => setOrganizeOpen(true)}
-      className="size-6 text-text-muted hover:text-text"
-    >
-      <Icons.list aria-hidden className="size-4" />
-    </Button>
-  ) : undefined;
-
   const relatedRailFooter = hasRelatedLists ? (
-    <div className="pt-2 border-t border-border mt-2 flex flex-col gap-1">
+    <div className="pt-2 mt-2 flex flex-col gap-1">
       <button
         type="button"
         onClick={() => setOrganizeOpen(true)}
@@ -1230,6 +1210,7 @@ export function RecordDetailScreen({
         />
       ) : null}
       <DesignedRecordFrame
+        key={recordId}
         canvas={canvas}
         header={
           <RecordHeader
@@ -1256,7 +1237,7 @@ export function RecordDetailScreen({
                   orgSlug={orgSlug}
                   module={definition.apiName}
                   recordId={recordId}
-                  label={recordLabel("Add Tags")}
+                  label={t("records.actions.addTags")}
                   readOnly={lock.forbids("tags")}
                 />
               ) : undefined
@@ -1377,9 +1358,6 @@ export function RecordDetailScreen({
         }
         relatedListLabel={t("records.detail.relatedList")}
         relatedEntries={relatedEntries}
-        selectedRelatedId={selectedRelatedId}
-        onRelatedSelectionChange={setSelectedRelatedId}
-        relatedRailHeaderAction={relatedRailHeaderAction}
         relatedRailFooter={relatedRailFooter}
         tabRowEnd={
           lastUpdateInTabRow && lastUpdate ? (

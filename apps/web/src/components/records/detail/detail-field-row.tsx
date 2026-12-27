@@ -8,6 +8,7 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
+import { useModulePermission } from "@/lib/access";
 import { isFieldValueEmpty } from "../field-format";
 import { isLiftable, MaskToggle, useRecordMasks } from "../masked-values";
 import { FieldPencil } from "./field-pencil";
@@ -68,17 +69,22 @@ export function DetailFieldRow({
   const adapter = useMetadataDisplayAdapter();
   const inline = useInlineEdit();
   const openCall = useRecordCall();
+  const mayLogCall = useModulePermission("Calls", "create");
   const masks = useRecordMasks();
   const value = (isLiftable(field, stored) ? masks?.value(field.apiName) : undefined) ?? stored;
   const rowId = useId();
   const editable = inline?.eligible(field) ?? false;
   const editing = editable && inline?.activeId === rowId;
+  const valueWrapRef = useRef<HTMLDivElement>(null);
   const valueButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   useLayoutEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
-      valueButton.current?.focus();
+      (
+        valueButton.current ??
+        valueWrapRef.current?.querySelector<HTMLButtonElement>(".detail-field-edit")
+      )?.focus({ preventScroll: true });
     }
   }, [editing]);
   function close() {
@@ -99,7 +105,6 @@ export function DetailFieldRow({
           ? "detail-details-row-full"
           : "detail-details-row";
 
-  const valueWrapRef = useRef<HTMLDivElement>(null);
   const [wrappedValue, setWrappedValue] = useState(false);
   const [wrappedLink, setWrappedLink] = useState(false);
 
@@ -140,6 +145,10 @@ export function DetailFieldRow({
   }, [frame, layout, editing]);
 
   const label = adapter.getNamedLabel(field.label, field.custom);
+  const businessPhone = layout === "business" && field.dataType === "phone";
+  const showHandset = (businessPhone || callAction) && !isFieldValueEmpty(field, value);
+  const handsetClass = `ms-1.5 inline-flex shrink-0 items-center justify-center self-center ${businessPhone ? "detail-business-handset" : "size-4 text-text-muted hover:text-text"}`;
+  const handset = <Icons.phone aria-hidden className="size-3.5" />;
   const shown =
     editing && inline ? (
       <InlineFieldEditor
@@ -158,7 +167,7 @@ export function DetailFieldRow({
         ref={valueButton}
         type="button"
         className="detail-inline-value-button"
-        aria-label={t("recordUi.detail.editValue", { label: field.label })}
+        aria-label={t("recordUi.detail.editValue", { label })}
         onClick={edit}
       >
         <FieldValueView
@@ -186,23 +195,24 @@ export function DetailFieldRow({
           {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
         </span>
       ) : null}
-      {callAction && !isFieldValueEmpty(field, value) ? (
+      {showHandset && mayLogCall ? (
         <Button
           variant="icon"
           size="compact"
           aria-label={t("recordUi.common.call")}
           onPress={openCall ?? undefined}
           laterModule={openCall ? undefined : "M5"}
-          className="ms-1.5 inline-flex shrink-0 size-4 text-text-muted hover:text-text items-center justify-center self-center"
+          className={handsetClass}
         >
-          <Icons.phone aria-hidden className="size-3.5" />
+          {handset}
         </Button>
+      ) : showHandset && businessPhone ? (
+        <span className={handsetClass} aria-hidden="true">
+          {handset}
+        </span>
       ) : null}
       {edit ? (
-        <FieldPencil
-          label={t("recordUi.detail.editField", { label: field.label })}
-          onClick={edit}
-        />
+        <FieldPencil label={t("recordUi.detail.editField", { label })} onClick={edit} />
       ) : null}
     </>
   );
@@ -223,7 +233,11 @@ export function DetailFieldRow({
       data-detail-wrapped-link={wrappedLink ? "true" : undefined}
     >
       <div className="detail-field-label">{label}</div>
-      <div className="detail-field-value-wrap" ref={valueWrapRef}>
+      <div
+        className="detail-field-value-wrap"
+        data-editable-value={edit && !editing ? "" : undefined}
+        ref={valueWrapRef}
+      >
         {shown}
         {extras}
       </div>

@@ -305,7 +305,13 @@ test("owner searches name/email, selects opaque id and invokes the adjacent pick
       ]}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Example" }));
+  const value = screen.getByRole("button", { name: "Example" });
+  const pickerButton = screen.getByRole("button", { name: "Open owner picker" });
+  const frame = pickerButton.closest(".record-choice-shell--owner");
+  expect(frame).not.toBeNull();
+  expect(value.closest(".record-choice-shell--owner")).toBe(frame);
+  expect(pickerButton.querySelectorAll("svg circle")).toHaveLength(2);
+  await user.click(value);
   const search = screen.getByRole("textbox", { name: "Search Users" });
   expect(document.activeElement).toBe(search);
   expect(screen.getByRole("option", { name: /Alex Example/ }).getAttribute("aria-selected")).toBe(
@@ -315,7 +321,7 @@ test("owner searches name/email, selects opaque id and invokes the adjacent pick
   expect(screen.getAllByRole("option")).toHaveLength(1);
   await user.click(screen.getByRole("option", { name: /Robin Example/ }));
   expect(change).toHaveBeenLastCalledWith("b");
-  await user.click(screen.getByRole("button", { name: "Open owner picker" }));
+  await user.click(pickerButton);
   expect(picker).toHaveBeenCalledOnce();
 });
 test.each([

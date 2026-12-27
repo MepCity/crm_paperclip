@@ -107,7 +107,17 @@ export function RecordTags({
   }
   return (
     <div className="mt-1 flex items-center gap-1.5">
-      <Icons.recordTag aria-hidden className="size-3.5 shrink-0 text-text-muted" />
+      <svg
+        aria-hidden="true"
+        className="size-3.5 shrink-0 text-text-muted"
+        viewBox="0 0 16 16"
+        fill="currentColor"
+      >
+        <path
+          fillRule="evenodd"
+          d="M2 2h5a2 2 0 0 1 1.4.6l5 5a2 2 0 0 1 0 2.8l-3 3a2 2 0 0 1-2.8 0l-5-5A2 2 0 0 1 2 7V2Zm3.5 4.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
+        />
+      </svg>
       {readOnly ? null : (
         <PopoverTrigger isOpen={open} onOpenChange={changeOpen}>
           <Button variant="ghost" size="compact">

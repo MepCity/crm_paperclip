@@ -128,20 +128,20 @@ test("record frame matches the header, rail, tab and grouped-menu measurements",
     measurements[`${await nav.getAttribute("aria-label")} icon geometry`] = navGeom;
     measurements[`${await nav.getAttribute("aria-label")} icon ink`] = navInk;
   }
-  // Related-list rail:220 width; pitch32; selected height30, fillEDF0F9; inset12/8.5.
+  // Related-list rail: 220px wide with 30px rows and 32px pitch.
   const rail = frame.locator("[data-record-rail]");
   await expect(rail).toHaveCSS("width", "220px");
   await expect(rail).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const heading = rail.getByRole("heading");
   await expectType(page, heading, "--text-lg", "--font-weight-bold");
   const selected = rail.getByRole("link", { name: "Example Section 1" });
-  const rowBox = await metric("Selected rail row", selected, 196, 30);
+  const rowBox = await metric("First rail row", selected, 196, 30);
   const railBox = await bounds(rail);
   expect(rowBox.x - railBox.x).toBe(12);
   expect(rowBox.y - railBox.y).toBe(38);
   await expect(selected).toHaveCSS("padding-left", "8.5px");
-  await expect(selected).toHaveCSS("background-color", "rgb(237, 240, 249)");
-  await expect(selected).toHaveAttribute("aria-current", "page");
+  await expect(selected).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(rail.locator("[aria-current]")).toHaveCount(0);
   await expectType(page, selected, "--text-md", "--font-weight-normal");
   const second = await bounds(rail.getByRole("link", { name: "Example Section 2" }));
   expect(second.y - rowBox.y).toBe(32);
@@ -229,15 +229,16 @@ test("record frame matches the header, rail, tab and grouped-menu measurements",
   const beforeHeader = await header.boundingBox();
   const beforeTabs = await tabRow.boundingBox();
   await expect(frame.getByRole("button", { name: "Scroll To Top" })).toHaveCount(0);
-  await scroller.evaluate((element) => {
-    element.scrollTop = 250;
+  const scrollDistance = await scroller.evaluate((element) => {
+    element.scrollTop = element.clientHeight;
+    return element.scrollTop;
   });
   const toTop = frame.getByRole("button", { name: "Scroll To Top" });
   await expect(toTop).toBeVisible();
   expect(await header.boundingBox()).toEqual(beforeHeader);
   expect(await tabRow.boundingBox()).toEqual(beforeTabs);
   const afterCard = await bounds(cards.nth(0));
-  expect(firstCard.y - afterCard.y).toBe(250);
+  expect(firstCard.y - afterCard.y).toBe(scrollDistance);
   await toTop.click();
   await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
   await rail.getByRole("link", { name: "Example Section 2" }).click();
@@ -252,7 +253,9 @@ test("record frame matches the header, rail, tab and grouped-menu measurements",
       return Math.abs(card.y - area.y);
     })
     .toBeLessThanOrEqual(1);
-  await frame.getByRole("button", { name: "Scroll To Top" }).click();
+  const headingHighlight = cards.nth(1).getByRole("heading");
+  await expect(headingHighlight).toHaveAttribute("data-record-related-highlight", "");
+  await expect(headingHighlight).not.toHaveAttribute("data-record-related-highlight", "");
   // All four navigation states; absent command/menu states; empty rail.
   for (const state of ["neither", "previous", "next", "both"]) {
     const example = demo.locator(`[data-record-demo="${state}"]`);

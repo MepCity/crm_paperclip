@@ -18,7 +18,6 @@ const headerProps: RecordHeaderProps = {
 
 function RecordDetailDemoInner() {
   const [tab, setTab] = useState("overview");
-  const [related, setRelated] = useState("section-a");
   const [action, setAction] = useState("Ready");
   const [railVisible, setRailVisible] = usePreference(RECORD_DETAIL_RAIL_VISIBLE_KEY, true);
   const commands: RecordHeaderProps["commands"] = [
@@ -65,8 +64,6 @@ function RecordDetailDemoInner() {
             label: `Example Section ${index + 1}`,
             targetId: id,
           }))}
-          selectedRelatedId={related}
-          onRelatedSelectionChange={setRelated}
           tabsLabel="Record views"
           selectedTabId={tab}
           onTabChange={setTab}
