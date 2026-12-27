@@ -208,6 +208,7 @@ export function RecordChoice({
             data-inline-empty={(inline && value === null) || undefined}
             data-invalid={Boolean(errorMessage) || undefined}
             data-required={required || undefined}
+            data-empty={value === null || undefined}
             isDisabled={disabled}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -264,6 +265,7 @@ export function RecordChoice({
               aria-label={t("common.choices", { label })}
               items={filtered}
               selectionMode="single"
+              escapeKeyBehavior="none"
               selectedKeys={selectedId === undefined ? [] : [selectedId]}
               onSelectionChange={(keys) => {
                 const key = keys === "all" ? selectedId : ([...keys][0] ?? selectedId);

@@ -291,7 +291,7 @@ export interface ModuleScreenDefinition {
     /** Right-hand panel of the activities variant (300 px, white). */
     SidePanel?: ComponentType<{ record: RecordData; orgSlug: string }>;
     hasPortrait?: boolean;
-    portraitAppearance?: "tile" | "inline";
+    portraitAppearance?: "tile" | "inline" | "initial";
     recordNavigation?: boolean;
     portraitIcon?: ComponentType<import("react").SVGProps<SVGSVGElement>>;
     headerCommands?: readonly RecordCommand[];

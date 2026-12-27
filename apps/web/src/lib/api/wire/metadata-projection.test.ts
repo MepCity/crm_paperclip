@@ -109,6 +109,49 @@ describe("effective metadata wire projection", () => {
     },
   );
 
+  it.each([
+    ["Products", ["Product_Category", "Unit_Price", "Vendor_Name", "Qty_Ordered", "Qty_in_Stock"]],
+    ["Solutions", ["Product_Name", "Status", "Owner", "No_of_comments", "Solution_Number"]],
+    ["Cases", ["Product_Name", "Status", "Case_Origin", "Owner", "Description"]],
+    ["Campaigns", ["Owner", "Type", "Status", "Actual_Cost"]],
+  ] as const)(
+    "returns the default card for new and existing %s metadata",
+    async (module, names) => {
+      const baseline = present(baselines.find((entry) => entry.apiName === module));
+      const port = new InMemoryCustomizationAdapter([baseline]);
+      const ctx = context();
+      const records = createFixtureRecordService(ctx, {
+        schema: new InMemorySchemaCoordinator(port),
+      });
+      const read = async () =>
+        json(await operations.module.run(deps(records), request(module))).body.modules[0];
+      const expected = names.map((api_name) => ({ api_name }));
+      expect((await read()).business_card_fields).toEqual(expected);
+
+      await port.applyPatch(ctx.orgId, module, 0, {
+        moduleProperties: { singularLabel: "Custom label" },
+      });
+      expect((await read()).business_card_fields).toEqual(expected);
+
+      const field = present(baseline.fields.find(({ apiName }) => apiName === names[1]));
+      await port.applyPatch(ctx.orgId, module, 1, {
+        businessCard: {
+          layoutId: present(baseline.layouts[0]).id,
+          shown: true,
+          fields: [field.id],
+        },
+      });
+      expect(await read()).toMatchObject({
+        business_card_fields: [{ api_name: field.apiName }],
+        show_business_card: true,
+      });
+      expect(await records.getModule(module)).toMatchObject({
+        businessCardFields: [field.apiName],
+        businessCard: { shown: true },
+      });
+    },
+  );
+
   it("keeps attachment fields unchanged and layouts unavailable", async () => {
     const baseline = present(baselines.find((entry) => entry.apiName === "Attachments"));
     expect(baseline.layouts).toEqual([expect.objectContaining({ isDefault: true, sections: [] })]);

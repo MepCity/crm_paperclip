@@ -1,14 +1,7 @@
 import type { ModuleMetadata, RecordData } from "@crm/core/records";
-import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
 
-/** Interim (MEP-758 decides): no business card. */
-export function buildCampaignsBusinessCardFields(
-  _module: ModuleMetadata,
-  _record: RecordData,
-): BusinessCardField[] {
-  return [];
-}
+export { buildMetadataBusinessCardFields as buildCampaignsBusinessCardFields } from "@/components/records/detail/setup/custom-card";
 
 /** Sections come from the service layout; Description Information spans the full width. */
 export function buildCampaignsDetailSections(

@@ -29,6 +29,21 @@ test("header names, absent menu and boundary arrows", () => {
     expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
 });
 
+test("an initial portrait is decorative and yields to the supplied picture", () => {
+  const { container, rerender } = render(<RecordHeader {...base} portraitAppearance="initial" />);
+  expect(container.querySelector("[data-record-portrait]")?.textContent).toBe("E");
+  expect(screen.getByRole("heading", { name: "Example Record - Example Company" })).toBeTruthy();
+  rerender(
+    <RecordHeader
+      {...base}
+      portraitAppearance="initial"
+      renderPortrait={() => <span data-test-picture />}
+    />,
+  );
+  expect(container.querySelector("[data-record-portrait] [data-test-picture]")).toBeTruthy();
+  expect(container.querySelector("[data-record-portrait]")?.textContent).toBe("");
+});
+
 test.each(["previous", "next", "both"])("navigation addresses for %s", (state) => {
   render(
     <RecordHeader

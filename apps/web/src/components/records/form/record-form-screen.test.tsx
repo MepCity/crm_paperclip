@@ -23,7 +23,7 @@ import { leadsFormRules, leadsFormFields as names } from "@/modules/leads/leads-
 import { tasksFormRules } from "@/modules/tasks/tasks-form-rules";
 import { render } from "@/test/render";
 import { FORM_SAVE_GENERIC_ERROR_MESSAGE } from "./form-save-error";
-import { canQuickCreate } from "./quick-create-dialog";
+import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import { type RecordFormConfig, RecordFormScreen } from "./record-form-screen";
 
 import { SelectUserDialog } from "./select-user-dialog";
@@ -33,6 +33,7 @@ function harness(
   record?: RecordData,
   options: Partial<RecordFormConfig> & {
     formMode?: "edit" | "clone";
+    requiredFields?: readonly string[];
     /** The metadata picklists are empty for country/state until the database adapter lands. */
     picklists?: Readonly<Record<string, readonly string[]>>;
   } = {},
@@ -54,7 +55,7 @@ function harness(
     ],
   });
   const navigate = vi.fn();
-  const { formMode, picklists, ...configOptions } = options;
+  const { formMode, picklists, requiredFields, ...configOptions } = options;
   const config: RecordFormConfig = {
     module: "Leads",
     rules: leadsFormRules,
@@ -62,22 +63,20 @@ function harness(
     navigate,
     ...configOptions,
   };
-  if (picklists) {
+  if (picklists || requiredFields) {
     vi.spyOn(service, "getModule").mockImplementation(async (moduleName) => {
       const metadata = await fixture.getModule(moduleName);
       return {
         ...metadata,
         fields: metadata.fields.map((field) => {
-          const values = picklists[field.apiName];
-          return values
-            ? {
-                ...field,
-                picklist: values.map((value) => ({
-                  displayValue: value,
-                  storedValue: value,
-                })),
-              }
-            : field;
+          const values = picklists?.[field.apiName];
+          return {
+            ...field,
+            ...(requiredFields?.includes(field.apiName) ? { required: true } : {}),
+            ...(values
+              ? { picklist: values.map((value) => ({ displayValue: value, storedValue: value })) }
+              : {}),
+          };
         }),
       };
     });
@@ -357,6 +356,88 @@ test("client validation blocks save, shows required messages and focuses Company
   expect(create).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
 });
+
+test("opens the first missing required picklist and restores its focus on Escape", async () => {
+  harness(undefined, {
+    picklists: { Lead_Source: ["Online"] },
+    requiredFields: ["Lead_Source"],
+  });
+  await ready();
+  const user = await required();
+  const trigger = screen.getByRole("button", { name: "Lead Source" });
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("option", { name: "Online" })).toBeTruthy();
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(document.getElementById(`${trigger.id}-error`)?.textContent).toBe(
+    "Lead Source cannot be empty.",
+  );
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(trigger.textContent).toContain("-None-");
+  expect(screen.getByText("Lead Source cannot be empty.")).toBeTruthy();
+});
+
+test("opens a missing required prefix choice inside a composite field", async () => {
+  harness(undefined, { requiredFields: [names.salutation] });
+  await ready();
+  const user = await required();
+  const trigger = screen.getByRole("button", { name: "Salutation" });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("listbox", { name: "Salutation choices" });
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(document.getElementById("record-form-Salutation-error")?.textContent).toBe(
+    "Salutation cannot be empty.",
+  );
+});
+
+test.each(["picklist", "multiselectpicklist"] as const)(
+  "quick create puts focus in the first missing required %s",
+  async (dataType) => {
+    const ctx = {
+      orgId: "quick-create-required",
+      orgSlug: "quick-create-required",
+      orgName: "Quick Create Test",
+      userId: "tester",
+      role: "admin" as const,
+    };
+    const fixture = createFixtureRecordService(ctx);
+    const service = createClientRecordService(fixture, { listUsers: async () => [] });
+    const metadata = await fixture.getModule("Leads");
+    const source = metadata.fields.find((field) => field.apiName === "Lead_Source");
+    if (!source) throw new Error("Missing Lead Source");
+    const onCreated = vi.fn();
+    render(
+      <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+        <QuickCreateDialog
+          module="Leads"
+          metadata={{ ...metadata, fields: [{ ...source, dataType, required: true }] }}
+          nameField="Last_Name"
+          initialName=""
+          onCreated={onCreated}
+          onCancel={() => {}}
+        />
+      </ApiProvider>,
+    );
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "Lead Source" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const name = dataType === "picklist" ? "Lead Source choices" : "Lead Source";
+    await screen.findByRole("listbox", { name });
+    const dialog = screen.getByRole("dialog", {
+      name: dataType === "picklist" ? /Lead Source/ : "Lead Source",
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const descriptions = trigger.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(descriptions.map((id) => document.getElementById(id)?.textContent)).toContain(
+      "Lead Source cannot be empty.",
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(onCreated).not.toHaveBeenCalled();
+  },
+);
 
 test("dirty cancel opens unsaved dialog and Stay Here keeps the form", async () => {
   const { navigate } = harness();

@@ -16,6 +16,7 @@ export interface PrefixInputProps extends Omit<TextFieldProps, "prefix"> {
   prefixLabel: string;
   prefixId?: string;
   prefixDisabled?: boolean;
+  prefixRequired?: boolean;
   prefixErrorMessage?: string;
   prefixValue: string | null;
   onPrefixChange: (value: string | null) => void;
@@ -25,6 +26,7 @@ export function PrefixInput({
   prefixLabel,
   prefixId,
   prefixDisabled,
+  prefixRequired,
   prefixErrorMessage,
   prefixValue,
   onPrefixChange,
@@ -41,6 +43,7 @@ export function PrefixInput({
             id={prefixId}
             label={prefixLabel}
             errorMessage={prefixErrorMessage}
+            required={prefixRequired}
             hideLabel
             prefix
             mutedEmpty

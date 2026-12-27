@@ -68,7 +68,7 @@ export interface RecordHeaderProps {
   tagsContent?: import("react").ReactNode;
   showPortrait?: boolean;
   /** "inline" draws the portrait icon backgroundless at title height; default "tile". */
-  portraitAppearance?: "tile" | "inline";
+  portraitAppearance?: "tile" | "inline" | "initial";
   showRecordNavigation?: boolean;
   /** Static glyph before the title (activities variant). */
   titleGlyph?: import("@/components/ui/icon").Icon;
@@ -115,6 +115,10 @@ export function RecordHeader({
   const recordLabel = useRecordLabel();
   const language = useUiLanguage();
   const inlinePortrait = showPortrait && portraitAppearance === "inline";
+  const initialPortrait = portraitAppearance === "initial";
+  const subtitleClass = initialPortrait
+    ? "text-(length:--text-control) font-normal"
+    : "text-md font-normal";
   const groups = menuGroups.filter((group) => group.items.length > 0);
   const backIcon = <Icons.arrowLeft aria-hidden className="w-4 h-auto" />;
   const accessibleTitle = subtitle ? `${title} - ${subtitle}` : title;
@@ -139,14 +143,20 @@ export function RecordHeader({
           </Button>
         )}
       </div>
-      {showPortrait && portraitAppearance === "tile" ? (
+      {showPortrait && !inlinePortrait ? (
         <div
           data-record-portrait
           aria-hidden
-          className="shrink-0 size-(--size-record-portrait) overflow-hidden rounded-md bg-bg text-avatar"
+          className={`shrink-0 size-(--size-record-portrait) overflow-hidden rounded-md ${
+            initialPortrait ? "bg-(--color-record-initial) text-text-strong" : "bg-bg text-avatar"
+          }`}
         >
           {renderPortrait(
-            PortraitIcon ? (
+            initialPortrait ? (
+              <span className="grid size-full place-items-center text-2xl font-semibold">
+                {Array.from(title.trim())[0]?.toLocaleUpperCase(language)}
+              </span>
+            ) : PortraitIcon ? (
               <PortraitIcon className="h-full w-full" />
             ) : (
               <Icons.recordPortrait className="h-full w-full" />
@@ -202,21 +212,21 @@ export function RecordHeader({
           {subtitle ? (
             <>
               <span
-                className="text-md font-normal mx-(--size-record-title-separator-gap)"
+                className={`${subtitleClass} mx-(--size-record-title-separator-gap)`}
                 aria-hidden
               >
                 -
               </span>
               {subtitleLaterModule ? (
-                <Link href="#" laterModule={subtitleLaterModule} className="text-md font-normal">
+                <Link href="#" laterModule={subtitleLaterModule} className={subtitleClass}>
                   {subtitle}
                 </Link>
               ) : subtitleHref ? (
-                <Link href={subtitleHref} className="text-md font-normal">
+                <Link href={subtitleHref} className={subtitleClass}>
                   {subtitle}
                 </Link>
               ) : (
-                <span className="text-md font-normal">{subtitle}</span>
+                <span className={subtitleClass}>{subtitle}</span>
               )}
             </>
           ) : null}

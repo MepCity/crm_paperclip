@@ -7,7 +7,7 @@ import type {
   ModuleMetadata,
   RecordData,
 } from "@crm/core/records";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -22,6 +22,7 @@ import { activeCurrencies } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { FieldInput } from "./field-input";
+import { focusInvalidField, invalidControlSelector } from "./focus-invalid-field";
 import {
   defaultFormValues,
   formPayload,
@@ -97,6 +98,8 @@ export function QuickCreateDialog({
   const titleId = useId();
   const dependent = useDependentFields(metadata);
   const saving = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusErrors = useRef(false);
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     initialFormValues(offered, {
       ...defaultFormValues(offered, timeZone),
@@ -106,6 +109,13 @@ export function QuickCreateDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   useUnsavedWork(true);
+
+  useEffect(() => {
+    if (!focusErrors.current || Object.keys(errors).length === 0) return;
+    focusErrors.current = false;
+    const control = formRef.current?.querySelector<HTMLElement>(invalidControlSelector);
+    if (control) focusInvalidField(control);
+  }, [errors]);
 
   const entered = Object.fromEntries(
     metadata.fields.flatMap((field) =>
@@ -135,14 +145,17 @@ export function QuickCreateDialog({
       { userId, timeZone },
     );
     for (const [name, message] of Object.entries(broken)) invalid[name] ??= message;
+    const hasErrors = Object.keys(invalid).length > 0;
+    focusErrors.current = hasErrors;
     setErrors(invalid);
     setBanner(null);
-    if (Object.keys(invalid).length) return;
+    if (hasErrors) return;
     saving.current = true;
     try {
       onCreated(await create.mutateAsync(formPayload(fields, values)));
     } catch (error) {
       const byField = formSaveFieldErrors(error) ?? {};
+      focusErrors.current = Object.keys(byField).length > 0;
       setErrors(byField);
       const hidden = Object.entries(byField)
         .filter(([name]) => !fields.some((field) => field.apiName === name))
@@ -168,6 +181,7 @@ export function QuickCreateDialog({
       >
         {/* React submits bubble through portals: this form must not submit the one behind it. */}
         <form
+          ref={formRef}
           noValidate
           className="flex max-h-dvh flex-col gap-4 overflow-y-auto px-8 py-6"
           onSubmit={(event) => {

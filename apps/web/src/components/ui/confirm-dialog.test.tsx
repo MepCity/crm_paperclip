@@ -71,6 +71,30 @@ test("ConfirmDialog focuses the cancel button and closes on Escape", async () =>
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
+test("record deletion uses the question as its title and announces the optional note", () => {
+  const title = "Are you sure you want to delete “Example”";
+  const note = "Note: Related activities and drafts will also be deleted";
+  const dialog = (details?: React.ReactNode) => (
+    <ConfirmDialog
+      appearance="record-delete"
+      isOpen
+      title={`${title}?`}
+      details={details}
+      confirmLabel="Delete"
+      cancelLabel="Cancel"
+      tone="danger"
+      onConfirm={() => {}}
+    />
+  );
+  const { rerender } = render(dialog(<p>{note}</p>));
+  const panel = screen.getByRole("alertdialog", { name: `${title}?` });
+  expect(panel).toHaveAccessibleDescription(note);
+  expect(panel.querySelectorAll("p")).toHaveLength(1);
+  rerender(dialog());
+  expect(panel).toHaveAccessibleDescription("");
+  expect(panel.querySelector("p")).toBeNull();
+});
+
 test("ConfirmDialog disables both buttons while busy", () => {
   render(
     <ConfirmDialog

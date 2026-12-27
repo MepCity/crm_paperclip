@@ -56,7 +56,7 @@ test.describe("CRM modules Turkish localization", () => {
     const saveButton = page.getByRole("button", { name: "Kaydet", exact: true });
     await expect(saveButton).toBeVisible();
     await saveButton.click();
-    await expect(page.getByText(/boş bırakılamaz|zorunludur/i).first()).toBeVisible();
+    await expect(page.getByText(/boş olamaz\./i).first()).toBeVisible();
 
     await expect(page.getByRole("button", { name: "Sayfa Tasarımını Düzenle" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Müşteri Adayı Resmi" })).toBeVisible();

@@ -172,6 +172,7 @@ html[data-mode]
   --color-form-caret: light-dark(#838892, #a3adc2);
   --color-form-input-end: light-dark(#f0f4ff, #2a3142);
   --color-form-portrait-ring: light-dark(#b4b4b4, #6f7a92);
+  --color-record-initial: light-dark(#edf0f4, #303848);
   --color-confirm-dialog-body: light-dark(#434d5e, #c5ccda);
   --color-unsaved-dialog-stay-border: light-dark(#d6d8e8, #566178);
   --color-unsaved-dialog-stay-start: light-dark(#ffffff, #2a3142);
@@ -234,7 +235,7 @@ html[data-mode]
   --color-ribbon-today: light-dark(#fdeccf, #433014);
   --color-ribbon-today-text: light-dark(#92400e, #f7c67c);
   --color-approval-quiet: light-dark(#66758a, #a3adc2);
-  --color-form-error: light-dark(#ff5d5a, #ff8f8f);
+  --color-form-error: light-dark(#c93634, #ff8f8f);
   --color-chat-border: light-dark(#e6e6e6, #3a4356);
   --color-chat-border-hover: light-dark(#d9d9d9, #566178);
   --color-chat-search-border-hover: light-dark(#d0d0d0, #566178);
@@ -687,7 +688,7 @@ html:not([data-mode]) [data-error-color-swatch] {
   color-scheme: light;
 }
 [data-error-color-swatch="standard"] {
-  --color-form-error: light-dark(#ff5d5a, #ff8f8f);
+  --color-form-error: light-dark(#c93634, #ff8f8f);
 }
 html[data-error-color="red"],
 [data-error-color-swatch="red"] {

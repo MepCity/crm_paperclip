@@ -54,10 +54,10 @@ export function CallsCreateControl(props: {
           </Button>
           <Menu>
             <MenuItem id="schedule" onAction={() => setMode("schedule")}>
-              {t("records.calls.schedule")}
+              {t("records.calls.createSchedule")}
             </MenuItem>
             <MenuItem id="log" onAction={() => setMode("log")}>
-              {t("records.calls.log")}
+              {t("records.calls.createLog")}
             </MenuItem>
           </Menu>
         </MenuTrigger>

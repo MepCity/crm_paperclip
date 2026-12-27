@@ -77,7 +77,11 @@ test("deleting a lead removes its linked task from the Tasks list and leaves a d
   );
   await menu.getByRole("menuitem", { name: "Delete" }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog.getByRole("heading", { name: "Delete Lead" })).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", {
+      name: `Are you sure you want to delete “Cascade ${leadSubject}”?`,
+    }),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Delete" }).click();
   await deleteDone;
 

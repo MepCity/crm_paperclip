@@ -11,6 +11,31 @@ test("products business card is empty", () => {
   expect(buildProductsBusinessCardFields(meta, record)).toEqual([]);
 });
 
+test("uses card order, preserves zero and null, and omits restricted fields", () => {
+  const names = ["Product_Category", "Unit_Price", "Vendor_Name", "Qty_Ordered", "Qty_in_Stock"];
+  const fields = names.map((name) =>
+    name === "Vendor_Name"
+      ? productField(name, {
+          views: { view: false, create: false, edit: false, quickCreate: false },
+        })
+      : productField(name),
+  );
+  const meta = { ...productMetadata(fields), businessCardFields: names };
+  const record = productRecord({
+    Product_Category: null,
+    Unit_Price: 30,
+    Vendor_Name: "Restricted",
+    Qty_Ordered: 0,
+  });
+  expect(
+    buildProductsBusinessCardFields(meta, record).map(({ field, value }) => [field.apiName, value]),
+  ).toEqual([
+    ["Product_Category", null],
+    ["Unit_Price", 30],
+    ["Qty_Ordered", 0],
+  ]);
+});
+
 test("products detail sections show the vendor and project layout columns", () => {
   const meta = productMetadata([
     productField("Product_Name", {

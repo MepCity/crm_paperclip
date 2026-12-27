@@ -63,6 +63,7 @@ const expectedIcons = [
   "applications",
   "help",
   "pin",
+  "projectsMark",
   "history",
   "accessibility",
   "spinner",

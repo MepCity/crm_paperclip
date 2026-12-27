@@ -8,6 +8,7 @@ import { DialogOverlay } from "./dialog-overlay";
 
 export interface ConfirmDialogProps {
   title: string;
+  appearance?: "record-delete";
   message?: string;
   confirmLabel: string;
   cancelLabel: string;
@@ -44,6 +45,7 @@ function reportPressError(error: unknown) {
 
 function ConfirmDialogBody({
   title,
+  appearance,
   message,
   confirmLabel,
   cancelLabel,
@@ -67,17 +69,11 @@ function ConfirmDialogBody({
   onPendingChange: (pending: boolean) => void;
 }) {
   const t = useUiTranslations();
-  const cancelRef = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const started = useRef(false);
   const disabled = Boolean(busy) || pending;
   const resolvedCancelVariant = cancelVariant ?? "secondary";
   const resolvedConfirmVariant = confirmVariant ?? (tone === "danger" ? "danger" : "primary");
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => cancelRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, []);
 
   useEffect(() => {
     return () => onPendingChange(false);
@@ -92,17 +88,25 @@ function ConfirmDialogBody({
     <>
       <Heading
         slot="title"
-        className="mb-(--size-confirm-dialog-title-gap) text-2xl font-bold text-text-strong"
+        className={`mb-(--size-confirm-dialog-title-gap) text-text-strong ${
+          appearance === "record-delete" ? "text-base font-semibold" : "text-2xl font-bold"
+        }`}
       >
         {title}
       </Heading>
-      <p
-        id={descriptionId}
-        className="mb-(--size-confirm-dialog-message-actions-gap) text-md font-normal text-confirm-dialog-body"
-      >
-        {message}
-      </p>
-      {details}
+      {appearance === "record-delete" && !message ? (
+        details && <div id={descriptionId}>{details}</div>
+      ) : (
+        <>
+          <p
+            id={descriptionId}
+            className="mb-(--size-confirm-dialog-message-actions-gap) text-md font-normal text-confirm-dialog-body"
+          >
+            {message}
+          </p>
+          {details}
+        </>
+      )}
       {errorMessage ? (
         <p className="mb-3 text-sm text-danger" role="alert">
           {errorMessage}
@@ -110,7 +114,7 @@ function ConfirmDialogBody({
       ) : null}
       <div className="flex justify-end gap-(--size-confirm-dialog-actions-gap)">
         <Button
-          ref={cancelRef}
+          autoFocus
           variant={resolvedCancelVariant}
           size="record"
           className={cancelClassName}
@@ -168,6 +172,7 @@ function ConfirmDialogBody({
 
 export function ConfirmDialog({
   title,
+  appearance,
   message = "",
   confirmLabel,
   cancelLabel,
@@ -195,17 +200,27 @@ export function ConfirmDialog({
     >
       <Modal
         className={[
-          "w-(--size-dialog-width) max-w-full outline-none",
+          appearance === "record-delete"
+            ? "w-(--size-record-delete-dialog-width)"
+            : "w-(--size-dialog-width)",
+          "max-w-full outline-none",
           "rounded-(--radius-create-menu) bg-surface shadow-lg",
           "pt-(--size-confirm-dialog-padding-block-start)",
           "px-(--size-confirm-dialog-padding-inline)",
           "pb-(--size-confirm-dialog-padding-block-end)",
         ].join(" ")}
       >
-        <AriaDialog role="alertdialog" aria-describedby={descriptionId} className="outline-none">
+        <AriaDialog
+          role="alertdialog"
+          aria-describedby={
+            appearance === "record-delete" && !message && !details ? undefined : descriptionId
+          }
+          className="outline-none"
+        >
           {({ close }) => (
             <ConfirmDialogBody
               title={title}
+              appearance={appearance}
               message={message}
               confirmLabel={confirmLabel}
               cancelLabel={cancelLabel}

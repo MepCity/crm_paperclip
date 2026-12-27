@@ -189,7 +189,7 @@ test("draws a white toolbar with a divider between Sort and view icons and darke
   expect(ellipsisIcon?.getAttribute("class")).toContain("text-text-strong");
 });
 
-test("Actions menu uses 32px measured rows inside an 8px-radius popover and reports toolbar usage", async () => {
+test("Actions menu uses 32px measured rows inside the shared menu popover and reports toolbar usage", async () => {
   const user = userEvent.setup();
   const onToolbarUse = vi.fn();
   render(
@@ -203,7 +203,7 @@ test("Actions menu uses 32px measured rows inside an 8px-radius popover and repo
   expect(onToolbarUse).toHaveBeenCalledTimes(1);
   const popover = screen.getByRole("menu").closest('[data-trigger="MenuTrigger"]');
   expect(popover?.className).toContain("w-(--size-popover-actions-width)");
-  expect(popover?.className).toContain("rounded-lg");
+  expect(popover?.className).toContain("crm-menu-popover");
   const item = screen.getByRole("menuitem", { name: "First" });
   expect(item.className).toContain("min-h-(--size-list-menu-row-height)");
   expect(item.className).toContain("rounded-md");

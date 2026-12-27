@@ -503,6 +503,44 @@ it("isolates a published metadata overlay, revision and layout at the real HTTP 
   expect(await ids(a)).toEqual(await ids(a));
 });
 
+it("reads default product card fields across organizations and keeps a saved card local", async () => {
+  const a = await createTestOrganization();
+  const b = await createTestOrganization();
+  const port = fixtureCustomizationPort();
+  const module = "Products";
+  const effective = await port.readEffective(a.ctx.orgId, module);
+  const code = effective.fields.find(({ apiName }) => apiName === "Product_Code");
+  const layout = effective.layouts[0];
+  if (!code || !layout) throw new Error("Missing product metadata");
+  const card = async (actor: Actor) => {
+    const response = await call(operations.module, actor, module);
+    expect(response.status).toBe(200);
+    return (await response.json()).modules[0];
+  };
+  const actorA = { org: a.org, headers: a.admin.headers };
+  const actorB = { org: b.org, headers: b.admin.headers };
+  const defaults = [
+    "Product_Category",
+    "Unit_Price",
+    "Vendor_Name",
+    "Qty_Ordered",
+    "Qty_in_Stock",
+  ].map((api_name) => ({ api_name }));
+  await port.applyPatch(a.ctx.orgId, module, effective.revision, {
+    moduleProperties: { singularLabel: "Custom product" },
+  });
+  expect((await card(actorA)).business_card_fields).toEqual(defaults);
+  expect((await card(actorB)).business_card_fields).toEqual(defaults);
+  await port.applyPatch(a.ctx.orgId, module, effective.revision + 1, {
+    businessCard: { layoutId: layout.id, shown: true, fields: [code.id] },
+  });
+  expect(await card(actorA)).toMatchObject({
+    business_card_fields: [{ api_name: "Product_Code" }],
+    show_business_card: true,
+  });
+  expect((await card(actorB)).business_card_fields).toEqual(defaults);
+});
+
 it("returns only INTERNAL_ERROR for invalid stored metadata on all five reads", async () => {
   const a = await createTestOrganization();
   const actor = { org: a.org, headers: a.admin.headers };

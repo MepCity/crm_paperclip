@@ -1,5 +1,4 @@
 import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/records";
-import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
 import { isUnpaintedDetailField } from "@/lib/records/detail-hidden-fields";
@@ -8,19 +7,7 @@ function visible(field: FieldDefinition, record: RecordData) {
   return field.views.view && Object.hasOwn(record.fields, field.apiName);
 }
 
-/**
- * Builds business card fields in the exact order supplied by service metadata:
- * (Account Owner, Industry, Employees, Annual Revenue, Phone).
- */
-export function buildAccountsBusinessCardFields(
-  module: ModuleMetadata,
-  record: RecordData,
-): BusinessCardField[] {
-  return module.businessCardFields.flatMap((name) => {
-    const field = module.fields.find((candidate) => candidate.apiName === name);
-    return field && visible(field, record) ? [{ field, value: record.fields[name] ?? null }] : [];
-  });
-}
+export { buildMetadataBusinessCardFields as buildAccountsBusinessCardFields } from "@/components/records/detail/setup/custom-card";
 
 /** Formats composite address for Billing and Shipping address fields. */
 export function formatAccountsAddress(record: RecordData, prefix: "Billing" | "Shipping"): string {

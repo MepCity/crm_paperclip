@@ -103,6 +103,7 @@ import {
 } from "./composite-inputs";
 import { DurationInput } from "./duration-input";
 import { FieldInput, moduleSingularLabel, type OwnerOption } from "./field-input";
+import { focusInvalidField, invalidControlSelector } from "./focus-invalid-field";
 import { FormErrorBanner } from "./form-error-banner";
 import { FormGrid } from "./form-grid";
 import {
@@ -723,8 +724,10 @@ function LoadedRecordForm({
               item.id === controlId ||
               item.getAttribute("aria-labelledby") === `${controlId}-label`,
           );
-          control?.focus();
-          break;
+          if (control && !control.matches(":disabled")) {
+            focusInvalidField(control);
+            break;
+          }
         }
         if (
           !Object.keys(errors).some(
@@ -738,11 +741,10 @@ function LoadedRecordForm({
         const inputSelector =
           "input:not(:disabled),textarea:not(:disabled),select:not(:disabled),button:not(:disabled)";
         const control =
-          row.querySelector<HTMLElement>(
-            ":is(input,textarea,select,button)[aria-invalid=true]:not(:disabled)",
-          ) ?? row.querySelector<HTMLElement>(inputSelector);
+          row.querySelector<HTMLElement>(invalidControlSelector) ??
+          row.querySelector<HTMLElement>(inputSelector);
         if (!control) continue;
-        control.focus();
+        focusInvalidField(control);
         break;
       }
     });
@@ -1647,6 +1649,7 @@ function LoadedRecordForm({
           onChange={(next) => change(field.apiName, next || null)}
           prefixId={`record-form-${prefix.apiName}`}
           prefixDisabled={saving || prefix.readOnly || locked}
+          prefixRequired={isRequired(prefix)}
           prefixErrorMessage={errors[prefix.apiName]}
           prefixLabel={prefix.label}
           prefixValue={textValue(values[prefix.apiName]) || null}
@@ -1699,6 +1702,7 @@ function LoadedRecordForm({
               { ...(intent === "edit" ? sourceRecord?.fields : {}), ...values },
             ),
             label,
+            required: isRequired(field),
           }}
           value={isState && emptyCountry ? null : (values[field.apiName] ?? null)}
           onChange={(next) => change(field.apiName, next)}

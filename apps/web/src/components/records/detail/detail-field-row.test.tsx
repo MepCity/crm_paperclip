@@ -233,6 +233,11 @@ test("a details phone without a call action has a decorative handset after the v
   expect(screen.queryByRole("button", { name: "Call" })).toBeNull();
 });
 
+test("an empty summary card leaves no panel on the record", () => {
+  const { container } = render(<BusinessCard fields={[]} format={DEFAULT_FORMAT} />);
+  expect(container.querySelector(".detail-business-card")).toBeNull();
+});
+
 test.each([true, false])(
   "both populated phone fields show handsets with Calls create %s",
   async (create) => {

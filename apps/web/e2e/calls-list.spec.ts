@@ -41,8 +41,8 @@ test("Calls shell entry, single tab, view menu with search, columns and sorting"
     await expect(list.getByRole("columnheader", { name, exact: true })).toBeVisible();
   }
   await list.getByRole("button", { name: "Create Call", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Schedule a call", exact: true })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Log a call", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Schedule a Call", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Log a Call", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // CL-02: view menu

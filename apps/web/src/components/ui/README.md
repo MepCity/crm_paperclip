@@ -608,6 +608,7 @@ what the "no colour constants" rule forbids.
 | `--size-dialog-height` | `770px` | list-views.md › Manage Columns dialog › "770 px high" | from spec |
 | `--size-dialog-padding` | `30px` | list-views.md › Manage Columns dialog › "30 px inner padding" | from spec |
 | `--color-confirm-dialog-body` | `#434d5e` | record-detail.md › Unsaved changes modal › Modal body › color `#434D5E` | from spec |
+| `--size-record-delete-dialog-width` | `690px` | Record delete dialog width | measured |
 | `--size-confirm-dialog-padding-block-start` | `29.5px` | record-detail.md › Unsaved changes modal › "Top padding 29.5 px" | from spec |
 | `--size-confirm-dialog-padding-inline` | `26.5px` | record-detail.md › Unsaved changes modal › "left padding 26.5 px" | from spec |
 | `--size-confirm-dialog-padding-block-end` | `26px` | record-detail.md › Unsaved changes modal › "26 px bottom" | from spec |
@@ -858,6 +859,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-record-rail-toggle-hidden-border` | `#e2e7ee` | record-detail.md › Hidden-rail layout › Rail toggle button › 1 px border | from spec |
 | `--size-record-header-height` | `73px` | record-detail.md › Record header › 123 − 50 | from spec |
 | `--size-record-portrait` | `48px` | record-detail.md › Record header › 48 × 48 portrait | from spec |
+| `--color-record-initial` | `#edf0f4` | Record initial | measured |
 | `--size-record-back-region` | `52px` | record-detail.md › Record header › 372 − 320 portrait offset | from spec |
 | `--size-record-title-gap` | `15px` | record-detail.md › Record header › 435 − 420 title gap | from spec |
 | `--size-record-title-separator-gap` | `6px` | record-detail.md › Record header › hyphen and company ink gaps | from spec |
@@ -1050,7 +1052,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-ribbon-today` | `#fdeccf` | Activity ribbon, today | moved here from a single screen, same value |
 | `--color-ribbon-today-text` | `#92400e` | Activity ribbon, today | moved here from a single screen, same value |
 | `--color-approval-quiet` | `#66758a` | Approval lists, empty text | our own value, 4.5:1 on a panel |
-| `--color-form-error` | `#ff5d5a` | Forms, error text and the border of a refused field | moved here from a single screen, same value |
+| `--color-form-error` | `#c93634` | Forms, error text and the border of a refused field | moved here from a single screen, same value |
 | `--color-chat-border` | `#e6e6e6` | Chat, lines and fields | moved here from a single screen, same value |
 | `--color-chat-border-hover` | `#d9d9d9` | Chat, button under the pointer | moved here from a single screen, same value |
 | `--color-chat-search-border-hover` | `#d0d0d0` | Chat, search button under the pointer | moved here from a single screen, same value |
