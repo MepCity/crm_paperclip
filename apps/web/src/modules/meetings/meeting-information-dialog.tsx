@@ -3,7 +3,7 @@
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
+import { ActivityFormDialog } from "@/components/records/form/activity-form-dialog";
 import { FieldInput } from "@/components/records/form/field-input";
 import {
   buildFormModel,
@@ -18,8 +18,6 @@ import {
 } from "@/components/records/form/form-save-error";
 import { validateRanges, validateRecordForm } from "@/components/records/form/form-validation";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
-import { Button } from "@/components/ui/button";
-import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useModule, useUsers } from "@/lib/api/client/hooks";
@@ -87,7 +85,7 @@ export function MeetingInformationDialog({
   const create = useCreateRecord(MODULE);
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     Owner: currentUserId,
-    ...buildMeetingsFormDefaults(undefined, { timeZone, now }),
+    ...buildMeetingsFormDefaults(undefined, { timeZone, now, t }),
     ...initialValues,
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -203,6 +201,7 @@ export function MeetingInformationDialog({
     requestAnimationFrame(() => {
       const first = bodyRef.current?.querySelector<HTMLElement>("[data-more-details-start]");
       first?.scrollIntoView({ block: "start" });
+      first?.querySelector<HTMLElement>("input, button, textarea")?.focus({ preventScroll: true });
     });
   }
 
@@ -226,103 +225,59 @@ export function MeetingInformationDialog({
   const dayOnly = values.All_day === true;
 
   return (
-    <DialogOverlay
-      isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <ActivityFormDialog
+      meeting
+      title={t("metadata.sections.Meeting Information")}
+      formRef={formRef}
+      bodyRef={bodyRef}
+      more={expanded ? undefined : addMoreDetails}
+      ready={ready}
+      busy={create.isPending}
+      onClose={onClose}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) void save();
       }}
     >
-      <Modal className="flex h-[547px] max-h-screen w-full max-w-[var(--size-meeting-window-width)] flex-col rounded-lg bg-surface shadow-lg outline-none">
-        <AriaDialog
-          aria-label={t("metadata.sections.Meeting Information")}
-          className="flex h-full min-h-0 flex-col outline-none"
-          data-meeting-information-dialog
-        >
-          <Heading slot="title" className="meeting-window__title">
-            {t("metadata.sections.Meeting Information")}
-          </Heading>
-          <form
-            ref={formRef}
-            className="meeting-window__form flex min-h-0 flex-1 flex-col"
-            data-form-variant="activity"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
+      {banner ? <p role="alert">{banner}</p> : null}
+      {ready ? (
+        fields.map((field) => (
+          <div
+            key={field.apiName}
+            data-form-type={field.dataType}
+            data-form-field={field.apiName}
+            data-more-details-start={
+              expanded && field.apiName === extraFields[0]?.apiName ? "" : undefined
+            }
           >
-            <div ref={bodyRef} className="meeting-window__body min-h-0 flex-1 overflow-y-auto">
-              {banner ? <p role="alert">{banner}</p> : null}
-              {ready ? (
-                fields.map((field) => (
-                  <div
-                    key={field.apiName}
-                    data-form-field={field.apiName}
-                    data-more-details-start={
-                      expanded && field.apiName === extraFields[0]?.apiName ? "" : undefined
-                    }
-                  >
-                    <FormRow
-                      label={adapter.getFieldLabel(MODULE, field)}
-                      controlId={`meeting-information-${field.apiName}`}
-                      column="full"
-                      required={field.required}
-                    >
-                      <FieldInput
-                        id={`meeting-information-${field.apiName}`}
-                        hideLabel
-                        variant="activity"
-                        field={dependent.offered(adapter.adaptField(MODULE, field), values)}
-                        value={values[field.apiName] ?? null}
-                        onChange={(next) => change(field.apiName, next)}
-                        errorMessage={errors[field.apiName]}
-                        disabled={create.isPending}
-                        users={ownerOptions}
-                        dateOnly={
-                          dayOnly &&
-                          (field.apiName === "Start_DateTime" || field.apiName === "End_DateTime")
-                        }
-                        participantModules={meetingsFormRules.participantModules?.[field.apiName]}
-                      />
-                    </FormRow>
-                  </div>
-                ))
-              ) : (
-                <p role="status">{t("records.utilities.loading")}</p>
-              )}
-            </div>
-            <footer className="meeting-window__footer flex shrink-0 items-center justify-between">
-              {expanded ? (
-                <span className="h-8" />
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="md"
-                  className="meeting-window__more"
-                  onPress={addMoreDetails}
-                  isDisabled={!ready}
-                >
-                  {t("records.chrome.moreDetails")}
-                </Button>
-              )}
-              <div className="flex gap-2">
-                <Button type="button" variant="secondary" size="md" onPress={onClose}>
-                  {t("common.actions.cancel")}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  isDisabled={!ready || create.isPending}
-                >
-                  {t("common.actions.save")}
-                </Button>
-              </div>
-            </footer>
-          </form>
-        </AriaDialog>
-      </Modal>
-    </DialogOverlay>
+            <FormRow
+              label={adapter.getFieldLabel(MODULE, field)}
+              controlId={`meeting-information-${field.apiName}`}
+              column="full"
+              required={field.required}
+            >
+              <FieldInput
+                id={`meeting-information-${field.apiName}`}
+                hideLabel
+                variant="activity"
+                field={dependent.offered(adapter.adaptField(MODULE, field), values)}
+                value={values[field.apiName] ?? null}
+                onChange={(next) => change(field.apiName, next)}
+                errorMessage={errors[field.apiName]}
+                disabled={create.isPending}
+                users={ownerOptions}
+                dateOnly={
+                  dayOnly &&
+                  (field.apiName === "Start_DateTime" || field.apiName === "End_DateTime")
+                }
+                participantModules={meetingsFormRules.participantModules?.[field.apiName]}
+              />
+            </FormRow>
+          </div>
+        ))
+      ) : (
+        <p role="status">{t("records.utilities.loading")}</p>
+      )}
+    </ActivityFormDialog>
   );
 }

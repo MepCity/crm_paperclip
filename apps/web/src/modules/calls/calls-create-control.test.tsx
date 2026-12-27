@@ -47,7 +47,13 @@ test("opens the Turkish entry menu before a schedule dialog and cancels without 
     ),
   );
   expect(screen.getByRole("button", { name: "Arama türü" })).toHaveProperty("disabled", true);
-  expect(screen.getByRole("textbox", { name: "Arama Başlangıç Zamanı tarih" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Arama Başlangıç Zamanı tarih" })).toHaveProperty(
+    "value",
+    "",
+  );
+  expect(screen.getByRole("button", { name: "Anımsatıcı" }).textContent).toContain("Hiçbiri");
+  expect(screen.getByRole("button", { name: "Daha fazla ayrıntı ekle" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "İptal" }));
   expect(screen.queryByRole("dialog", { name: "Çağrı zamanla" })).toBeNull();
   expect(create).not.toHaveBeenCalled();

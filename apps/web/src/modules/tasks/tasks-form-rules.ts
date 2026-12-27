@@ -9,7 +9,6 @@ export const TASKS_FORM_PRIORITY_DEFAULT = "High";
 
 /** Fields the exported layout carries but the create form never paints (`activities-form.md`). */
 export const TASKS_FORM_OMITTED_FIELDS = [
-  "Send_Notification_Email",
   "Created_By",
   "Modified_By",
   "Created_Time",
@@ -39,30 +38,56 @@ export function buildTasksFormDefaults(metadata?: ModuleMetadata): Record<string
   };
 }
 
-export const tasksFormRules: FormRules = {
-  owner: "Owner",
-  initialFocus: false,
-  textSuggestions: { Subject: ["Email", "Call", "Meeting", "Send Letter", "Product Demo"] },
-  omitted: TASKS_FORM_OMITTED_FIELDS,
-  lookupLabelFields: ["Who_Id", "What_Id"],
-  subduedToggles: ["Recurring_Activity"],
-  defaultValues: buildTasksFormDefaults,
-};
-
-/**
- * Task Information is one column, in the reference order: owner, subject, due date, Who
- * (Contact / Lead), What (Related To), status, priority, reminder, repeat.
- */
 export const TASKS_FORM_INFORMATION_COLUMNS = [
   [
     "Owner",
+    "Send_Notification_Email",
     "Subject",
     "Due_Date",
     "Who_Id",
     "What_Id",
     "Status",
     "Priority",
-    "Remind_At",
     "Recurring_Activity",
+    "Remind_At",
   ],
 ] as const;
+
+const legacyTaskOrder: readonly string[] = [
+  "Owner",
+  "Subject",
+  "Due_Date",
+  "Who_Id",
+  "What_Id",
+  "Status",
+  "Priority",
+  "Send_Notification_Email",
+  "Remind_At",
+  "Recurring_Activity",
+];
+
+function taskLayoutColumns(section: ModuleMetadata["layout"][number]) {
+  const [column] = section.columns;
+  if (section.label !== "Task Information" || section.columns.length !== 1 || !column)
+    return section.columns;
+  const standard = column.filter((name) => legacyTaskOrder.includes(name));
+  const legacy = legacyTaskOrder.filter((name) => column.includes(name));
+  if (standard.some((name, index) => name !== legacy[index])) return section.columns;
+
+  // Reorder the stock fields in their existing slots. Administrator placements stay in place.
+  const order = TASKS_FORM_INFORMATION_COLUMNS[0].filter((name) => standard.includes(name));
+  let next = 0;
+  return [column.map((name) => (legacyTaskOrder.includes(name) ? (order[next++] ?? name) : name))];
+}
+
+export const tasksFormRules: FormRules = {
+  owner: "Owner",
+  initialFocus: false,
+  textSuggestions: { Subject: ["Email", "Call", "Meeting", "Send Letter", "Product Demo"] },
+  omitted: TASKS_FORM_OMITTED_FIELDS,
+  layoutColumns: taskLayoutColumns,
+  fieldLabelKeys: { Who_Id: "recordUi.form.taskName", What_Id: "recordUi.form.taskRelatedTo" },
+  sectionLabelKeys: { "Description Information": "recordUi.form.taskDescription" },
+  subduedToggles: ["Recurring_Activity"],
+  defaultValues: buildTasksFormDefaults,
+};

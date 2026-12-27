@@ -165,8 +165,11 @@ test("Create Task takes the due date as DD.MM.YYYY like the record forms", async
     { wrapper },
   );
   const subject = "Synthetic dated follow-up";
-  await userEvent.type(await screen.findByRole("textbox", { name: /Subject/ }), subject);
-  await userEvent.click(screen.getByRole("button", { name: "Add more details" }));
+  const subjectField = await screen.findByRole("textbox", { name: /Subject/ });
+  const more = screen.getByRole("button", { name: "Add more details" });
+  expect(more.closest("footer")).toContain(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(more);
+  await userEvent.type(subjectField, subject);
   expect(screen.queryByRole("button", { name: "Add more details" })).toBeNull();
   await userEvent.type(screen.getByRole("textbox", { name: /Description/ }), "Synthetic words");
   const due = screen.getByRole("textbox", { name: /Due Date/ }) as HTMLInputElement;

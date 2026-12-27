@@ -4,7 +4,7 @@ import { percentOf } from "@crm/core/records/decimal";
 import { productLineDefaults } from "@crm/core/records/line-items";
 import { priceBookUnitPrice } from "@crm/core/records/price-books";
 import type { TaxDefinition } from "@crm/core/records/tax";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { Icons } from "@/components/ui/icon";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -16,6 +16,7 @@ import { currencySymbol, homeDecimals } from "@/lib/records/record-format";
 import {
   emptyRow,
   type HeaderState,
+  isEmptyLine,
   type LineRow,
   liveTotals,
   MAX_LINE_ITEMS,
@@ -75,10 +76,13 @@ export function LineItemEditor({
   const textOf = (field: string, key: MessageKey) => adapter.getFieldText(module, field, key);
   const service = useOptionalClientRecordService();
   const mayUseBooks = useModulePermission("Price_Books", "view") && Boolean(service?.priceBooksOf);
+  const captionId = useId();
+  const filled = useMemo(() => rows.filter((row) => !isEmptyLine(row)), [rows]);
   const live = useMemo(
-    () => liveTotals(rows, header, format, taxes),
-    [rows, header, format, taxes],
+    () => liveTotals(filled, header, format, taxes),
+    [filled, header, format, taxes],
   );
+  const computedByKey = new Map(filled.map((row, index) => [row.key, live.lines[index]]));
   const latest = useRef(rows);
   useEffect(() => {
     latest.current = rows;
@@ -128,8 +132,6 @@ export function LineItemEditor({
       : undefined;
   const headerDiscountError = errors.Discount ?? errors.Discount_Percentage;
   const rowError = (index: number, field: string) => errors[`[${index}].${field}`];
-  /** A new document starts with an empty row; chosen products take its place. */
-  const filled = rows.filter((row) => row.product || row.description.trim());
   const rowLabel = (key: MessageKey, index: number) =>
     t("recordUi.lineItems.rowField", { field: t(key), n: index + 1 });
 
@@ -191,230 +193,242 @@ export function LineItemEditor({
   );
 
   return (
-    <div className="line-items" data-testid="line-item-editor">
-      <table className="line-items__table" aria-label={title}>
-        <thead>
-          <tr>
-            <th className="line-items__col-handle" aria-hidden />
-            <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
-            <th className="line-items__col-product">{t("records.print.productName")}</th>
-            <th className="line-items__num">{t("records.print.quantity")}</th>
-            <th className="line-items__num">
-              {t("records.print.listPrice")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.convert.amount")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.print.discount")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.print.tax")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.print.total")} {unit}
-            </th>
-            <th className="line-items__col-actions" aria-hidden />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const computed = live.lines[index];
-            return (
-              <tr key={row.key} data-line-row={index}>
-                <td className="line-items__col-handle">
-                  <button
-                    type="button"
-                    className="line-items__reorder"
-                    aria-label={t("recordUi.lineItems.moveUp", { n: index + 1 })}
-                    disabled={disabled || index === 0}
-                    onClick={() => move(index, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="line-items__reorder"
-                    aria-label={t("recordUi.lineItems.moveDown", { n: index + 1 })}
-                    disabled={disabled || index === rows.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    ↓
-                  </button>
-                </td>
-                <td className="line-items__col-serial">{index + 1}</td>
-                <td className="line-items__col-product">
-                  <ProductPicker
-                    label={rowLabel("records.print.productName", index)}
-                    value={row.product}
-                    disabled={disabled}
-                    invalid={Boolean(rowError(index, "Product_Name"))}
-                    onPick={(product) => {
-                      const defaults = productLineDefaults(
-                        product,
-                        { Quantity: parseNumber(row.quantity, format) ?? undefined },
-                        taxes,
-                      );
-                      patch(index, {
-                        product: defaults.Product_Name,
-                        description: defaults.Description ?? "",
-                        listPrice: numberText(defaults.List_Price, format),
-                        quantity: numberText(defaults.Quantity, format),
-                        // Before the list is known the product's own names stand; the rates follow.
-                        taxes:
-                          taxesState === "ready"
-                            ? (defaults.Line_Tax ?? []).map((tax) => tax.name)
-                            : product.Taxable === true
-                              ? [...(product.Tax ?? [])]
-                              : [],
-                        rates: undefined,
-                        priceBook: null,
-                        rule: null,
-                        productRule: null,
-                      });
-                    }}
-                  />
-                  <textarea
-                    className="line-items__input line-items__description"
-                    rows={2}
-                    maxLength={2000}
-                    aria-label={rowLabel("recordUi.lineItems.description", index)}
-                    placeholder={t("recordUi.lineItems.description")}
-                    disabled={disabled}
-                    value={row.description}
-                    onChange={(event) => patch(index, { description: event.target.value })}
-                  />
-                  {row.productRule && <ProductRuleName rule={row.productRule} />}
-                  {rowError(index, "Product_Name") && (
-                    <p className="line-items__error" role="alert">
-                      {rowError(index, "Product_Name")}
-                    </p>
-                  )}
-                </td>
-                <td className="line-items__num">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className="line-items__input line-items__input--num"
-                    aria-label={rowLabel("records.print.quantity", index)}
-                    aria-invalid={Boolean(rowError(index, "Quantity")) || undefined}
-                    disabled={disabled}
-                    value={row.quantity}
-                    onChange={(event) => {
-                      const quantity = event.target.value;
-                      patch(index, { quantity });
-                      if (row.priceBook && row.product)
-                        void reprice(row.key, row.product.id, row.priceBook.id, quantity);
-                    }}
-                  />
-                  {rowError(index, "Quantity") && (
-                    <p className="line-items__error" role="alert">
-                      {rowError(index, "Quantity")}
-                    </p>
-                  )}
-                </td>
-                <td className="line-items__num">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className="line-items__input line-items__input--num"
-                    aria-label={rowLabel("records.print.listPrice", index)}
-                    aria-invalid={Boolean(rowError(index, "List_Price")) || undefined}
-                    disabled={disabled}
-                    readOnly={ruleLocks(row, "List_Price", format)}
-                    title={ruleNote(row, "List_Price")}
-                    value={row.listPrice}
-                    onChange={(event) =>
-                      patch(index, { listPrice: event.target.value, priceBook: null })
-                    }
-                  />
-                  {row.product && mayUseBooks && !ruleLocks(row, "List_Price", format) ? (
-                    <PriceBookPicker
-                      label={rowLabel("commerce.priceBooks.choose", index)}
-                      quantity={parseNumber(row.quantity, format) || 1}
+    <div className="line-items line-items--editor" data-testid="line-item-editor">
+      <h3 className="line-items__caption" id={captionId}>
+        {title}
+      </h3>
+      <div className="line-items__scroll">
+        <table className="line-items__table" aria-labelledby={captionId}>
+          <thead>
+            <tr>
+              <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
+              <th className="line-items__col-product">{t("records.print.productName")}</th>
+              <th className="line-items__num">{t("records.print.quantity")}</th>
+              <th className="line-items__num">
+                {t("records.print.listPrice")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.convert.amount")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.print.discount")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.print.tax")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.print.total")} {unit}
+              </th>
+              <th className="line-items__col-actions" aria-hidden />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const computed = computedByKey.get(row.key);
+              return (
+                <tr key={row.key} data-line-row={index}>
+                  <td className="line-items__col-serial">
+                    <span>{index + 1}</span>
+                    <div className="line-items__reorder-controls">
+                      <button
+                        type="button"
+                        className="line-items__reorder"
+                        aria-label={t("recordUi.lineItems.moveUp", { n: index + 1 })}
+                        disabled={disabled || index === 0}
+                        onClick={() => move(index, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="line-items__reorder"
+                        aria-label={t("recordUi.lineItems.moveDown", { n: index + 1 })}
+                        disabled={disabled || index === rows.length - 1}
+                        onClick={() => move(index, 1)}
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </td>
+                  <td className="line-items__col-product">
+                    <ProductPicker
+                      label={rowLabel("records.print.productName", index)}
+                      value={row.product}
                       disabled={disabled}
-                      load={() => booksOf(row.product?.id ?? "")}
-                      onPick={(book, price) =>
+                      invalid={Boolean(rowError(index, "Product_Name"))}
+                      onSearchText={(productSearch) => patch(index, { productSearch })}
+                      onPick={(product) => {
+                        const defaults = productLineDefaults(
+                          product,
+                          { Quantity: parseNumber(row.quantity, format) ?? undefined },
+                          taxes,
+                        );
                         patch(index, {
-                          listPrice: numberText(price, format),
-                          priceBook: { module: "Price_Books", id: book.id, name: book.name },
-                        })
+                          product: defaults.Product_Name,
+                          productSearch: undefined,
+                          description: defaults.Description ?? "",
+                          listPrice: numberText(defaults.List_Price, format),
+                          quantity: numberText(defaults.Quantity, format),
+                          // Before the list is known the product's own names stand; the rates follow.
+                          taxes:
+                            taxesState === "ready"
+                              ? (defaults.Line_Tax ?? []).map((tax) => tax.name)
+                              : product.Taxable === true
+                                ? [...(product.Tax ?? [])]
+                                : [],
+                          rates: undefined,
+                          priceBook: null,
+                          rule: null,
+                          productRule: null,
+                        });
+                      }}
+                    />
+                    <textarea
+                      className="line-items__input line-items__description"
+                      rows={2}
+                      maxLength={2000}
+                      aria-label={rowLabel("recordUi.lineItems.description", index)}
+                      placeholder={t("recordUi.lineItems.description")}
+                      disabled={disabled}
+                      value={row.description}
+                      onChange={(event) => patch(index, { description: event.target.value })}
+                    />
+                    {row.productRule && <ProductRuleName rule={row.productRule} />}
+                    {rowError(index, "Product_Name") && (
+                      <p className="line-items__error" role="alert">
+                        {rowError(index, "Product_Name")}
+                      </p>
+                    )}
+                  </td>
+                  <td className="line-items__num">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="line-items__input line-items__input--num"
+                      aria-label={rowLabel("records.print.quantity", index)}
+                      aria-invalid={Boolean(rowError(index, "Quantity")) || undefined}
+                      disabled={disabled}
+                      value={row.quantity}
+                      onChange={(event) => {
+                        const quantity = event.target.value;
+                        patch(index, { quantity });
+                        if (row.priceBook && row.product)
+                          void reprice(row.key, row.product.id, row.priceBook.id, quantity);
+                      }}
+                    />
+                    {rowError(index, "Quantity") && (
+                      <p className="line-items__error" role="alert">
+                        {rowError(index, "Quantity")}
+                      </p>
+                    )}
+                  </td>
+                  <td className="line-items__num">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="line-items__input line-items__input--num"
+                      aria-label={rowLabel("records.print.listPrice", index)}
+                      aria-invalid={Boolean(rowError(index, "List_Price")) || undefined}
+                      disabled={disabled}
+                      readOnly={ruleLocks(row, "List_Price", format)}
+                      title={ruleNote(row, "List_Price")}
+                      value={row.listPrice}
+                      onChange={(event) =>
+                        patch(index, { listPrice: event.target.value, priceBook: null })
                       }
                     />
-                  ) : null}
-                  {row.rule?.field === "List_Price" && <RuleName rule={row.rule} />}
-                  {row.priceBook ? (
-                    <p className="line-items__menu-note">{row.priceBook.name}</p>
-                  ) : null}
-                  {rowError(index, "Price_Book_Name") && (
-                    <p className="line-items__error" role="alert">
-                      {rowError(index, "Price_Book_Name")}
-                    </p>
-                  )}
-                  {rowError(index, "List_Price") && (
-                    <p className="line-items__error" role="alert">
-                      {rowError(index, "List_Price")}
-                    </p>
-                  )}
-                </td>
-                <td className="line-items__num line-items__calc">
-                  {formatMoney(computed?.Total ?? null, format)}
-                </td>
-                <td className="line-items__num">
-                  <DiscountPopup
-                    label={rowLabel("records.print.discount", index)}
-                    mode={row.discountMode}
-                    value={row.discountValue}
-                    amount={computed?.Discount ?? null}
-                    disabled={disabled || ruleLocks(row, "Discount", format)}
-                    onChange={(next) =>
-                      patch(index, { discountMode: next.mode, discountValue: next.value })
-                    }
-                  />
-                  {row.rule?.field === "Discount" && <RuleName rule={row.rule} />}
-                  {(rowError(index, "Discount") || rowError(index, "Discount_Percentage")) && (
-                    <p className="line-items__error" role="alert">
-                      {rowError(index, "Discount") ?? rowError(index, "Discount_Percentage")}
-                    </p>
-                  )}
-                </td>
-                <td className="line-items__num">
-                  <TaxPopup
-                    label={rowLabel("records.print.tax", index)}
-                    selected={row.taxes}
-                    taxes={taxes}
-                    state={taxesState}
-                    rates={row.rates}
-                    product={row.product}
-                    amount={computed?.Tax ?? null}
-                    disabled={disabled}
-                    onChange={(taxes) => patch(index, { taxes })}
-                  />
-                  {rowError(index, "Line_Tax") && (
-                    <p className="line-items__error" role="alert">
-                      {rowError(index, "Line_Tax")}
-                    </p>
-                  )}
-                </td>
-                <td className="line-items__num line-items__calc">
-                  {formatMoney(computed?.Net_Total ?? null, format)}
-                </td>
-                <td className="line-items__col-actions">
-                  <button
-                    type="button"
-                    className="line-items__delete"
-                    aria-label={t("recordUi.lineItems.deleteRow", { n: index + 1 })}
-                    disabled={disabled}
-                    onClick={() => onRowsChange(rows.filter((_, i) => i !== index))}
-                  >
-                    <Icons.close aria-hidden className="line-items__delete-icon" />
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                    {row.product && mayUseBooks && !ruleLocks(row, "List_Price", format) ? (
+                      <PriceBookPicker
+                        label={rowLabel("commerce.priceBooks.choose", index)}
+                        quantity={parseNumber(row.quantity, format) || 1}
+                        disabled={disabled}
+                        load={() => booksOf(row.product?.id ?? "")}
+                        onPick={(book, price) =>
+                          patch(index, {
+                            listPrice: numberText(price, format),
+                            priceBook: { module: "Price_Books", id: book.id, name: book.name },
+                          })
+                        }
+                      />
+                    ) : null}
+                    {row.rule?.field === "List_Price" && <RuleName rule={row.rule} />}
+                    {row.priceBook ? (
+                      <p className="line-items__menu-note">{row.priceBook.name}</p>
+                    ) : null}
+                    {rowError(index, "Price_Book_Name") && (
+                      <p className="line-items__error" role="alert">
+                        {rowError(index, "Price_Book_Name")}
+                      </p>
+                    )}
+                    {rowError(index, "List_Price") && (
+                      <p className="line-items__error" role="alert">
+                        {rowError(index, "List_Price")}
+                      </p>
+                    )}
+                  </td>
+                  <td className="line-items__num line-items__calc">
+                    <span className="line-items__amount">
+                      {formatMoney(computed?.Total ?? null, format)}
+                    </span>
+                  </td>
+                  <td className="line-items__num">
+                    <DiscountPopup
+                      label={rowLabel("records.print.discount", index)}
+                      mode={row.discountMode}
+                      value={row.discountValue}
+                      amount={computed?.Discount ?? null}
+                      disabled={disabled || ruleLocks(row, "Discount", format)}
+                      onChange={(next) =>
+                        patch(index, { discountMode: next.mode, discountValue: next.value })
+                      }
+                    />
+                    {row.rule?.field === "Discount" && <RuleName rule={row.rule} />}
+                    {(rowError(index, "Discount") || rowError(index, "Discount_Percentage")) && (
+                      <p className="line-items__error" role="alert">
+                        {rowError(index, "Discount") ?? rowError(index, "Discount_Percentage")}
+                      </p>
+                    )}
+                  </td>
+                  <td className="line-items__num">
+                    <TaxPopup
+                      label={rowLabel("records.print.tax", index)}
+                      selected={row.taxes}
+                      taxes={taxes}
+                      state={taxesState}
+                      rates={row.rates}
+                      product={row.product}
+                      amount={computed?.Tax ?? null}
+                      disabled={disabled}
+                      onChange={(taxes) => patch(index, { taxes })}
+                    />
+                    {rowError(index, "Line_Tax") && (
+                      <p className="line-items__error" role="alert">
+                        {rowError(index, "Line_Tax")}
+                      </p>
+                    )}
+                  </td>
+                  <td className="line-items__num line-items__calc">
+                    <span className="line-items__amount">
+                      {formatMoney(computed?.Net_Total ?? null, format)}
+                    </span>
+                  </td>
+                  <td className="line-items__col-actions">
+                    <button
+                      type="button"
+                      className="line-items__delete"
+                      aria-label={t("recordUi.lineItems.deleteRow", { n: index + 1 })}
+                      disabled={disabled}
+                      onClick={() => onRowsChange(rows.filter((_, i) => i !== index))}
+                    >
+                      <Icons.close aria-hidden className="line-items__delete-icon" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {errors[""] && (
         <p className="line-items__error" role="alert">
           {errors[""]}
@@ -441,6 +455,7 @@ export function LineItemEditor({
                 ...emptyRow(),
                 product: { module: "Products", id, name },
                 description: description ?? "",
+                quantity: numberText(1, format),
                 listPrice: numberText(unitPrice ?? 0, format),
                 taxes: [...names],
               })),
@@ -461,7 +476,9 @@ export function LineItemEditor({
           <dt>
             {textOf("Sub_Total", "records.print.subTotal")} {unit}
           </dt>
-          <dd data-total="sub">{formatMoney(subTotal, format)}</dd>
+          <dd data-total="sub">
+            <span className="line-items__amount">{formatMoney(subTotal, format)}</span>
+          </dd>
         </div>
         {discountFirst ? [discountRow, taxRow] : [taxRow, discountRow]}
         <div>
@@ -490,7 +507,11 @@ export function LineItemEditor({
           <dt>
             {textOf("Grand_Total", "records.print.grandTotal")} {unit}
           </dt>
-          <dd data-total="grand">{formatMoney(totals?.Grand_Total ?? null, format)}</dd>
+          <dd data-total="grand">
+            <span className="line-items__amount">
+              {formatMoney(totals?.Grand_Total ?? null, format)}
+            </span>
+          </dd>
         </div>
       </dl>
     </div>

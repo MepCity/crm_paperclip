@@ -843,53 +843,41 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-detail-inline-save-check-width` | `10px` | record-detail.md › Inline editor › Save button / checkmark width |
 | `--size-detail-inline-save-check-height` | `7.5px` | record-detail.md › Inline editor › Save button / checkmark height |
 | `--size-detail-inline-check-gap` | `6px` | record-detail.md › Inline editor › Checkmark / gap to label |
-| `--size-meeting-window-width` | `500px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-meeting-window-title-inset` | `30px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-meeting-window-title-top` | `24px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-meeting-window-content-inset` | `30px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-meeting-window-content-end` | `52px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-meeting-window-footer-height` | `77px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-meeting-window-footer-inset` | `25px` | activities-form.md → Visual layout — Meeting form (measured) | derived from spec |
-| `--size-activity-form-width` | `548px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-inset` | `12px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-label-width` | `219px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-strip-height` | `63px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-strip-content-offset` | `4.5px` | activities-form.md → Visual layout — Task form (measured); action center y=86 versus band center y=81.5 | derived from spec |
-| `--size-activity-form-strip-inset` | `30px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-first-content-top` | `66px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-first-title-center` | `31px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-row-height` | `27px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-row-gap` | `23px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-rule` | `1px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-required-width` | `25px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-required-height` | `2px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-section-gap` | `52.5px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-section-title-gap` | `26px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-textarea-height` | `37px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-textarea-rule-gap` | `7.5px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-icon` | `16px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-icon-inset` | `5px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-choice-gap` | `21px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-switch-width` | `28px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--size-activity-form-switch-height` | `15px` | activities-form.md → Visual layout — Task form (measured); geometry allocation where CSS boxes are not observed | derived from spec |
-| `--color-activity-form-rule` | `#dcdbee` | activities-form.md → Visual layout — Task form (measured); exact-colour measurement | from spec |
-| `--color-activity-form-required` | `#f27b77` | activities-form.md → Visual layout — Task form (measured); exact-colour measurement | from spec |
-| `--color-activity-form-value` | `#434d5f` | activities-form.md → Visual layout — Task form (measured); exact-colour measurement | from spec |
-| `--color-activity-form-placeholder` | `#8b9ab9` | activities-form.md → Visual layout — Task form (measured); exact-colour measurement | from spec |
-| `--color-activity-form-lookup` | `#aaaaaa` | activities-form.md → Visual layout — Task form (measured); exact-colour measurement | from spec |
-| `--color-activity-form-switch` | `#c8cdd6` | activities-form.md → Visual layout — Task form (measured); exact-colour measurement | from spec |
-| `--color-activity-form-switch-subdued` | `#dee1e6` | activities-form.md → Visual layout — Task form (measured); Repeat off track | from spec |
-| `--size-call-form-width` | `1150px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-box-left` | `202.5px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-box-width` | `531px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-box-height` | `34px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-row-gap` | `21px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-label-width` | `165px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-label-gap` | `19px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--size-call-form-required-width` | `3px` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--color-call-form-border` | `#c5c4d3` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--color-call-form-focus` | `#5464f2` | activities-form.md → Visual layout — Call form (measured) | from spec |
-| `--color-call-form-required` | `#ff5d5a` | activities-form.md → Visual layout — Call form (measured) | from spec |
+| `--radius-activity-form-control` | `4px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-field-start` | `243px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-field-width` | `674px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-strip-height` | `63px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-strip-content-offset` | `4.5px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-strip-inset` | `30px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-switch-width` | `28px` | Activity forms and inventory line items | Form layout |
+| `--size-activity-form-switch-height` | `15px` | Activity forms and inventory line items | Form layout |
+| `--color-activity-form-lookup` | `#69758a` | Activity forms and inventory line items | Form layout |
+| `--color-activity-form-switch` | `#c8cdd6` | Activity forms and inventory line items | Form layout |
+| `--color-activity-form-switch-subdued` | `#dee1e6` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-width` | `622px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-height` | `547px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-field-width` | `390px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-label-width` | `152px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-participant-button` | `24px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-title-inset` | `30px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-title-top` | `24px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-content-inset` | `30px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-content-end` | `12px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-footer-height` | `77px` | Activity forms and inventory line items | Form layout |
+| `--size-meeting-window-footer-inset` | `25px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-box-left` | `var(--size-activity-form-field-start)` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-box-width` | `530px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-time-width` | `76px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-related-height` | `33px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-reminder-height` | `33.5px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-label-width` | `165px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-label-gap` | `19px` | Activity forms and inventory line items | Form layout |
+| `--size-call-form-required-width` | `3px` | Activity forms and inventory line items | Form layout |
+| `--color-call-form-border` | `#c5c4d3` | Activity forms and inventory line items | Form layout |
+| `--color-call-form-focus` | `#5464f2` | Activity forms and inventory line items | Form layout |
+| `--color-call-form-required` | `#ff5d5a` | Activity forms and inventory line items | Form layout |
+| `--radius-line-items-frame` | `8px` | Activity forms and inventory line items | Form layout |
+| `--size-line-items-total-row` | `56px` | Activity forms and inventory line items | Form layout |
 | `--color-chart-1` | `#1f6be8` | Charts | moved here from a single screen, same value |
 | `--color-chart-2` | `#10b981` | Charts | moved here from a single screen, same value |
 | `--color-chart-3` | `#f59e0b` | Charts | moved here from a single screen, same value |

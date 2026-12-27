@@ -406,7 +406,7 @@ function LoadedRecordForm({
   const byName = new Map(fields.map((field) => [field.apiName, field]));
   const ruleDefaults =
     typeof rules.defaultValues === "function"
-      ? rules.defaultValues(metadata, { timeZone: orgFormat.timeZone })
+      ? rules.defaultValues(metadata, { timeZone: orgFormat.timeZone, t })
       : rules.defaultValues;
   const dependent = useDependentFields(metadata);
   const emptyValues = () => {
@@ -687,15 +687,16 @@ function LoadedRecordForm({
         });
       for (const field of sectionFields) {
         const parent = addressParentForField(field, addressRules, parents);
+        const key = rules.fieldLabelKeys?.[field.apiName];
         labels.set(
           field.apiName,
-          rules.labelOverrides?.[field.apiName] ??
+          (key && !field.custom ? t(key) : rules.labelOverrides?.[field.apiName]) ??
             (parent ? addressLabel(field, parent) : field.label),
         );
       }
     }
     return labels;
-  }, [sections, rules, fields]);
+  }, [sections, rules, fields, t]);
 
   useEffect(() => {
     if (saving || !errorFocusPending.current || Object.keys(errors).length === 0) return;
@@ -1459,13 +1460,16 @@ function LoadedRecordForm({
       isPutAway(field.apiName)
     )
       return null;
+    const labelKey = rules.fieldLabelKeys?.[field.apiName];
     const label = part?.caption
       ? textIn(part.caption, language)
-      : adapter.getNamedLabel(
-          rules.labelOverrides?.[field.apiName] ??
-            (parent ? addressLabel(field, parent) : field.label),
-          field.custom,
-        );
+      : labelKey && !field.custom
+        ? t(labelKey)
+        : adapter.getNamedLabel(
+            rules.labelOverrides?.[field.apiName] ??
+              (parent ? addressLabel(field, parent) : field.label),
+            field.custom,
+          );
     const id = `record-form-${field.apiName}`;
     if (subformField && LINE_ITEM_HEADER_FIELDS.includes(field.apiName)) return null;
     if (field.apiName === PRICE_RANGES_FIELD) {
@@ -1712,6 +1716,7 @@ function LoadedRecordForm({
           searchable={
             Boolean(countryRule && field.apiName === countryRule.country) ||
             isState ||
+            (config.module === "Tasks" && lookupTargets.length > 2) ||
             Boolean(rules.searchablePicklists?.includes(field.apiName))
           }
           options={isState && emptyCountry ? [] : undefined}
@@ -1728,6 +1733,11 @@ function LoadedRecordForm({
             rules.allDay?.fields.includes(field.apiName) && values[rules.allDay.flag] === true,
           )}
           dueDate={typeof values.Due_Date === "string" ? values.Due_Date : null}
+          initialTime={
+            intent === "create"
+              ? rules.initialTimes?.[field.apiName]?.(orgFormat.timeZone)
+              : undefined
+          }
           participantModules={rules.participantModules?.[field.apiName]}
           laterModule={rules.laterModuleFields?.[field.apiName]}
           currencyPrefix={
@@ -2078,7 +2088,20 @@ function LoadedRecordForm({
           );
           const sectionFields = placed.flat();
           // The rows of a subform need the whole width, below the other fields.
-          const columns = placed.map((column) => column.filter((field) => !field.subform));
+          const singleColumn = config.variant === "activity" && config.module !== "Calls";
+          const columns = (singleColumn ? [sectionFields] : placed).map((column) =>
+            column.filter((field) => !field.subform),
+          );
+          const stockItemsSection =
+            ["Quoted Items", "Ordered Items", "Purchase Items", "Invoiced Items"].includes(
+              section.label,
+            ) && sectionFields.some(hasProductLines);
+          const sectionLabelKey = stockItemsSection
+            ? "recordUi.form.orderInformation"
+            : rules.sectionLabelKeys?.[section.label];
+          const sectionTitle = sectionLabelKey
+            ? t(sectionLabelKey)
+            : adapter.getLayoutSectionLabel(metadata.apiName, section.label);
           const subforms = sectionFields
             .filter((field) => field.subform)
             .map((field) => row(field, "full"));
@@ -2136,7 +2159,7 @@ function LoadedRecordForm({
             return (
               <FormSection
                 key={section.id ?? index}
-                title={adapter.getLayoutSectionLabel(metadata.apiName, section.label)}
+                title={sectionTitle}
                 layout={mixed ? layout : "single"}
                 headerEnd={
                   groupsInSection.length === 2 ? (
@@ -2198,11 +2221,7 @@ function LoadedRecordForm({
             );
           }
           return (
-            <FormSection
-              key={section.id ?? index}
-              title={adapter.getLayoutSectionLabel(metadata.apiName, section.label)}
-              layout={layout}
-            >
+            <FormSection key={section.id ?? index} title={sectionTitle} layout={layout}>
               {controls()}
               {subforms}
             </FormSection>

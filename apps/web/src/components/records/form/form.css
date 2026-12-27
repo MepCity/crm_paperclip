@@ -58,7 +58,6 @@
 }
 
 .record-form-shell[data-form-layout="call"] .record-form-strip__action--save-new {
-  order: -1;
   width: auto;
   padding-inline: var(--space-4);
 }
@@ -529,129 +528,38 @@
   color: var(--color-form-portrait);
 }
 
-/* activities-form.md → Visual layout — Task form (measured). Opt-in only. */
+.record-form-shell[data-form-variant="activity"],
+.activity-form-window {
+  --radius-form-control: var(--radius-activity-form-control);
+}
+
 .record-form-shell[data-form-variant="activity"] {
-  --record-form-content-width: var(--size-activity-form-width);
-  background: var(--color-surface);
+  --record-form-content-width: 100%;
+  --size-form-label-column-left: calc(
+    var(--size-activity-form-field-start) -
+    var(--size-form-card-inset) -
+    var(--size-form-label-gap)
+  );
+  --size-form-input-full-width: var(--size-activity-form-field-width);
 }
-[data-form-variant="activity"] .record-form-strip {
-  max-width: none;
-  height: var(--size-activity-form-strip-height);
-  padding-inline: var(--size-activity-form-strip-inset);
-}
-[data-form-variant="activity"] .record-form-activity-body {
-  padding-inline: var(--size-activity-form-inset);
-}
-[data-form-variant="activity"] .record-form-card__body {
-  width: var(--size-activity-form-width);
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-}
-[data-form-variant="activity"] .record-form-section:first-child {
-  padding-top: var(--size-activity-form-first-content-top);
-}
-[data-form-variant="activity"] .record-form-section:first-child .record-form-section__title {
-  top: var(--size-activity-form-first-title-center);
-}
-[data-form-variant="activity"]
-  .record-form-section
-  .record-form-section__header
-  .record-form-section__title {
-  color: var(--color-text);
-}
-[data-form-variant="activity"] .record-form-section:not(:first-child) .record-form-section__title {
-  margin-top: var(--size-activity-form-section-gap);
-  margin-bottom: var(--size-activity-form-section-title-gap);
-}
-[data-form-variant="activity"] .record-form-grid {
-  display: block;
-}
-[data-form-variant="activity"] .record-form-column {
+
+.record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"])
+  .record-form-column {
   width: 100%;
-  gap: 0;
 }
-[data-form-variant="activity"] .record-form-row {
-  position: relative;
-  grid-template-columns: var(--size-activity-form-label-width) minmax(0, 1fr);
-  align-items: center;
-  box-sizing: border-box;
-  min-height: var(--size-activity-form-row-height);
+
+.record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"])
+  [data-form-type="textarea"]
+  .record-form-row__control {
   max-width: 100%;
-  border-bottom: var(--size-activity-form-rule) solid var(--color-activity-form-rule);
 }
-[data-form-variant="activity"] [data-form-field] + [data-form-field] {
-  margin-top: var(--size-activity-form-row-gap);
+
+:where(.record-form-shell[data-form-variant="activity"], .activity-form-window)
+  [data-form-field]
+  + [data-form-field] {
+  margin-top: calc(var(--size-form-row-pitch) - var(--size-form-input-height));
 }
-[data-form-variant="activity"] .record-form-row[data-required]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: calc(-1 * var(--size-activity-form-rule));
-  width: var(--size-activity-form-required-width);
-  height: var(--size-activity-form-required-height);
-  background: var(--color-activity-form-required);
-}
-[data-form-variant="activity"]
-  .record-form-row:has([data-focused], [data-focus-visible], [aria-expanded="true"]) {
-  border-bottom-color: var(--color-primary);
-}
-[data-form-variant="activity"] .record-form-row__label {
-  justify-self: start;
-  padding: 0;
-  transform: none;
-  text-align: left;
-}
-[data-form-variant="activity"] .record-form-row__control {
-  grid-column: 2;
-  padding: 0;
-}
-[data-form-variant="activity"] .record-form-row__control .record-control,
-[data-form-variant="activity"] .record-form-row__label .record-choice-trigger {
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-  color: var(--color-activity-form-value);
-}
-[data-form-variant="activity"] .record-form-row__control .record-control::placeholder {
-  color: var(--color-activity-form-placeholder);
-}
-[data-form-variant="activity"] .record-form-row__control .record-choice-trigger,
-[data-form-variant="activity"] .record-form-row__label .record-choice-trigger {
-  width: fit-content;
-  padding-right: var(--size-activity-form-choice-gap);
-}
-[data-form-variant="activity"] .record-form-caret {
-  right: 0;
-}
-[data-form-variant="activity"] .record-input-end {
-  width: var(--size-activity-form-icon);
-  margin-right: var(--size-activity-form-icon-inset);
-  background: transparent;
-  color: var(--color-activity-form-lookup);
-}
-[data-form-variant="activity"] .record-input-end-icon {
-  width: var(--size-activity-form-icon);
-  height: var(--size-activity-form-icon);
-}
-[data-form-variant="activity"] .record-choice-shell--owner .record-choice-trigger {
-  flex: none;
-  padding: 0 var(--size-activity-form-choice-gap) 0 0;
-}
-[data-form-variant="activity"] .record-choice-shell--owner .record-input-end {
-  margin-left: auto;
-}
-[data-form-variant="activity"] [data-form-type="textarea"] .record-form-row {
-  padding-bottom: var(--size-activity-form-textarea-rule-gap);
-}
-[data-form-variant="activity"] .record-textarea {
-  height: var(--size-activity-form-textarea-height);
-  resize: both;
-}
+
 [data-form-variant="activity"] [data-switch-variant="activity"] [data-switch-track] {
   width: var(--size-activity-form-switch-width);
   height: var(--size-activity-form-switch-height);
@@ -661,12 +569,6 @@
 [data-form-variant="activity"] [data-switch-variant="activity"] [data-switch-track][data-selected] {
   background: var(--color-primary);
 }
-
-[data-form-variant="activity"] .record-form-strip__title-row,
-[data-form-variant="activity"] .record-form-strip__actions {
-  transform: translateY(var(--size-activity-form-strip-content-offset));
-}
-
 [data-form-variant="activity"] [data-form-toggle-subdued] [data-switch-track]:not([data-selected]) {
   background: var(--color-activity-form-switch-subdued);
 }
@@ -677,67 +579,148 @@
   column-gap: 8px;
 }
 
-/* activities-form.md → Visual layout — Meeting form (measured): Meeting Information window. */
-.meeting-window__title {
+.activity-form-window {
+  --size-form-label-column-left: var(--size-meeting-window-label-width);
+  --size-form-label-gap: var(--space-4);
+  --size-form-input-full-width: var(--size-meeting-window-field-width);
+}
+.activity-form-window__title {
   margin: 0;
-  padding: var(--size-meeting-window-title-top) var(--size-meeting-window-title-inset) 12px;
+  padding: var(--size-meeting-window-title-top) var(--size-meeting-window-title-inset)
+    var(--space-3);
   color: var(--color-text);
-  font-size: 18px;
-  font-weight: 500;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
 }
-.meeting-window__body {
-  padding: 0 var(--size-meeting-window-content-end) 12px var(--size-meeting-window-content-inset);
+.activity-form-window__body {
+  padding: 0 var(--size-meeting-window-content-end) var(--space-3)
+    var(--size-meeting-window-content-inset);
+  scrollbar-gutter: stable;
 }
-.meeting-window__footer {
+.activity-form-window__footer {
   min-height: var(--size-meeting-window-footer-height);
-  padding: 0 var(--size-meeting-window-footer-inset) 0 var(--size-meeting-window-content-inset);
-  box-shadow: 0 -2px 4px rgb(0 0 0 / 6%);
+  padding: var(--space-2) var(--size-meeting-window-footer-inset) var(--space-2)
+    var(--size-meeting-window-content-inset);
+  border-top: 1px solid var(--color-row-separator);
 }
-.meeting-window__form[data-form-variant="activity"] .record-form-row {
-  grid-template-columns: var(--size-meeting-window-label-width, 167px) minmax(0, 1fr);
+.activity-form-window__footer .activity-form-window__more {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-primary);
 }
 
-/* activities-form.md → Visual layout — Meeting form (measured): From/To on one line, Participants line. */
-[data-form-variant="activity"] .record-form-datetime {
+:where(
+    .activity-form-window,
+    .record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"])
+  )
+  .record-form-datetime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+  & > :first-child:has(+ *) > .record-input-frame {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  & > :nth-child(2) {
+    margin-inline-start: -1px;
+
+    & > .record-input-frame {
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  & > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  & > * > .record-input-frame:focus-within {
+    position: relative;
+    z-index: 1;
+    box-shadow: var(--shadow-form-focus-glow);
+  }
+
+  & > :first-child > .record-input-frame[data-required]:focus-within {
+    box-shadow:
+      inset var(--size-form-required-bar) 0 var(--color-form-required),
+      var(--shadow-form-focus-glow);
+  }
+}
+
+.record-form-participants__bar.record-control {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
+  height: var(--size-form-input-height);
+  padding-inline: var(--space-2);
 }
-[data-form-variant="activity"] .record-form-datetime > :first-child {
-  width: 110px;
-}
-[data-form-variant="activity"] .record-form-datetime > :nth-child(2) {
-  width: 80px;
-}
-[data-form-variant="activity"] .record-form-datetime input::-webkit-calendar-picker-indicator {
-  display: none;
-}
-[data-form-variant="activity"] .record-form-participants__bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-[data-form-variant="activity"] .record-form-participants__bar button {
-  height: auto;
+.record-form-participants__bar.record-control button {
+  height: var(--size-meeting-window-participant-button);
   min-height: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--color-primary);
 }
-.meeting-window__footer .meeting-window__more {
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--color-primary);
+
+@media (max-width: 40rem) {
+  .activity-form-window,
+  .record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"]) {
+    --size-form-label-column-left: min(var(--size-meeting-window-label-width), 27vw);
+    --size-form-label-gap: var(--space-2);
+  }
+
+  .activity-form-window__body,
+  .activity-form-window__title,
+  .activity-form-window__footer {
+    padding-inline: var(--space-3);
+  }
+
+  .activity-form-window__footer {
+    gap: var(--space-2);
+  }
+
+  .record-form-shell[data-form-variant="activity"] .record-form-strip {
+    height: auto;
+    min-height: var(--size-form-strip-height);
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+  }
+}
+
+@media (max-width: 32rem) {
+  :where(
+      .activity-form-window,
+      .record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"])
+    )
+    .record-form-row--full {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .record-form-row__label {
+      justify-self: start;
+      padding: 0 0 var(--space-1);
+      text-align: start;
+      transform: none;
+    }
+
+    & > .record-form-row__control {
+      grid-column: 1;
+    }
+  }
 }
 
 /* activities-form.md → Visual layout — Call form (measured): boxed fields, right-aligned labels. */
-[data-form-layout="call"] {
-  --record-form-content-width: var(--size-call-form-width);
-}
 [data-form-layout="call"] .record-form-card__body {
-  width: var(--size-call-form-width);
+  padding-inline: 0;
+}
+.record-form-shell[data-form-layout="call"] .record-form-strip {
+  min-height: var(--size-activity-form-strip-height);
+  padding-inline: var(--size-activity-form-strip-inset);
+}
+[data-form-layout="call"] .record-form-strip__title-row,
+[data-form-layout="call"] .record-form-strip__actions {
+  transform: translateY(var(--size-activity-form-strip-content-offset));
 }
 [data-form-layout="call"] .record-form-section:first-child {
   padding-top: 85px;
@@ -756,21 +739,18 @@
   display: block;
   position: relative;
   box-sizing: border-box;
-  width: var(--size-call-form-box-width);
+  width: min(var(--size-call-form-box-width), calc(100% - var(--size-call-form-box-left)));
   margin-left: var(--size-call-form-box-left);
-  height: 32px;
-  min-height: 32px;
+  min-height: var(--size-form-action-height);
   border: 1px solid var(--color-call-form-border);
-  border-radius: 4px;
+  border-radius: var(--radius-form-control);
   background: var(--color-surface);
 }
 [data-form-layout="call"] [data-form-field="What_Id"] .record-form-row {
-  height: 33px;
-  min-height: 33px;
+  min-height: var(--size-call-form-related-height);
 }
 [data-form-layout="call"] [data-form-field="Reminder"] .record-form-row {
-  height: 33.5px;
-  min-height: 33.5px;
+  min-height: var(--size-call-form-reminder-height);
 }
 [data-form-layout="call"]
   .record-form-row:has(
@@ -822,9 +802,6 @@
   right: 0;
   left: auto;
 }
-[data-form-layout="call"] .record-form-row[data-required]::after {
-  display: none;
-}
 [data-form-layout="call"] .record-form-row[data-required]::before {
   content: "";
   position: absolute;
@@ -848,6 +825,28 @@
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
+}
+[data-form-layout="call"] .record-form-row__control .record-control,
+[data-form-layout="call"] .record-form-row__label .record-choice-trigger {
+  padding: 0;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+[data-form-layout="call"] .record-form-row__control .record-control {
+  min-height: calc(var(--size-form-action-height) - 2px);
+}
+[data-form-layout="call"] .record-form-row__control .record-control:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+[data-form-layout="call"] .record-form-row__label .record-choice-trigger {
+  padding-inline-end: var(--space-4);
+}
+[data-form-layout="call"] .record-form-row__control .record-form-caret {
+  right: 0;
 }
 [data-form-layout="call"] .record-form-row__control .record-choice-trigger {
   width: 100%;
@@ -911,9 +910,6 @@
 [data-form-layout="call"] [data-form-field] + [data-form-field] {
   margin-top: 23px;
 }
-[data-form-layout="call"] [data-form-field="Who_Id"] + [data-form-field="What_Id"] {
-  margin-top: 37.5px;
-}
 [data-form-layout="call"] [data-form-field="What_Id"] + [data-form-field="Call_Type"] {
   margin-top: 21.5px;
 }
@@ -970,7 +966,7 @@
   width: 210px;
 }
 [data-form-layout="call"] .record-form-datetime > :nth-child(2) {
-  width: 76px;
+  width: var(--size-call-form-time-width);
 }
 [data-form-layout="call"] .record-form-datetime::after {
   content: "";
@@ -982,6 +978,31 @@
   height: 30px;
   background-color: var(--color-switch-quiet);
 }
+@media (max-width: 40rem) {
+  [data-form-layout="call"] {
+    --size-call-form-box-left: 36%;
+    --size-call-form-label-width: 27vw;
+    --size-call-form-label-gap: var(--space-2);
+  }
+
+  .record-form-shell[data-form-layout="call"] .record-form-strip {
+    padding-inline: var(--space-3);
+  }
+
+  [data-form-layout="call"] .record-form-datetime > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-form-layout="call"] .record-form-datetime > :nth-child(2) {
+    flex: none;
+  }
+
+  [data-form-layout="call"] .record-form-datetime::after {
+    display: none;
+  }
+}
+
 .record-form-row__hint {
   height: auto;
   min-height: 0;

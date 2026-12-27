@@ -10,7 +10,7 @@ import { expect, test } from "./support/test";
 const TOLERANCE = 2;
 const screenshotDir = process.env.ACTIVITIES_SCREENSHOT_DIR || process.env.PAPERCLIP_SCRATCH_DIR;
 
-test.use({ viewport: { width: 1470, height: 835 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 1512, height: 812 }, deviceScaleFactor: 2 });
 
 function near(actual: number, expected: number) {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(TOLERANCE);
@@ -33,41 +33,43 @@ async function expectNoFormChrome(scope: Page | Locator) {
   await expect(scope.getByText("Create Form Views :")).toHaveCount(0);
 }
 
-async function expectUnboxedRow(page: Page, field: string, rowX: number, rowWidth: number) {
-  const row = page.locator(`[data-form-field="${field}"] [data-record-form-row]`);
-  const rect = await box(row);
-  near(rect.x, rowX);
-  near(rect.width, rowWidth);
+async function expectBoxedField(scope: Page | Locator, field: string, width: number) {
+  const row = scope.locator(`[data-form-field="${field}"] [data-record-form-row]`);
+  const input = row.locator(".record-control").first();
+  near((await box(input)).width, width);
+  near((await box(input)).height, 34);
   const style = await row.evaluate((element) => {
-    const input = element.querySelector("input, textarea");
-    const cs = getComputedStyle(input as Element);
+    const cs = getComputedStyle(element.querySelector(".record-control") as Element);
     const label = getComputedStyle(element.querySelector("label") as Element);
     return {
       top: cs.borderTopWidth,
       left: cs.borderLeftWidth,
       right: cs.borderRightWidth,
+      radius: cs.borderTopLeftRadius,
       labelAlign: label.textAlign,
+      marker: cs.boxShadow,
     };
   });
-  expect(style).toEqual({ top: "0px", left: "0px", right: "0px", labelAlign: "left" });
+  expect(style).toMatchObject({
+    top: "1px",
+    left: "1px",
+    right: "1px",
+    radius: "4px",
+    labelAlign: "right",
+  });
+  expect(style.marker).toContain("rgb(255, 93, 90)");
+  expect(style.marker).toContain("inset");
+  return input;
 }
 
 async function expectTaskFormVisual(page: Page) {
   await resizeNavigationRailToMaximum(page);
   await expectNoFormChrome(page);
-  // Form column: x=332, width 548 (Task measured, requirement 2).
-  await expectUnboxedRow(page, "Subject", 332, 548);
-  // Required marker: 25 × 2 px red segment under the label (requirement 7).
-  const marker = await page
-    .locator('[data-form-field="Subject"] [data-record-form-row]')
-    .evaluate((row) => {
-      const s = getComputedStyle(row, "::after");
-      return { w: s.width, h: s.height, c: s.backgroundColor };
-    });
-  expect(marker).toEqual({ w: "25px", h: "2px", c: "rgb(242, 123, 119)" });
-  // Value column starts at x=551 (requirement 4).
-  const subject = await box(page.getByRole("combobox", { name: "Subject", exact: true }));
-  near(subject.x, 551);
+  const subject = await box(await expectBoxedField(page, "Subject", 674));
+  const card = await box(page.locator("[data-record-form-card]"));
+  near(subject.x - card.x, 243);
+  const dueDate = await box(page.locator('[data-form-field="Due_Date"] .record-control').first());
+  near(dueDate.y - subject.y, 54);
   // Lookup magnifier icon present on Contact and Account (requirement 8).
   await expect(page.getByRole("button", { name: "Open Contact Name lookup" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Related To lookup" })).toBeVisible();
@@ -116,6 +118,7 @@ test("Task Edit keeps the Create layout", async ({ page }) => {
 });
 
 async function openMeetingDialog(page: Page) {
+  await page.setViewportSize({ width: 1485, height: 812 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleListDefaultPath(org.slug, "Meetings"));
@@ -128,50 +131,20 @@ async function openMeetingDialog(page: Page) {
 test("Meeting Information window matches the measured layout", async ({ page }) => {
   const { dialog } = await openMeetingDialog(page);
   await expectNoFormChrome(dialog);
-  // Modal: x=485, width 500 (Meeting measured, requirement 1).
   const modal = await box(dialog);
-  near(modal.x, 485);
-  near(modal.width, 500);
-  // Rows span 418 px from x=515; values start at x=682.
-  const title = await box(dialog.getByRole("textbox", { name: "Title", exact: true }));
-  near(title.x, 682);
-  const rowLocator = dialog.locator('[data-form-field="Event_Title"] [data-record-form-row]');
-  const row = await box(rowLocator);
-  near(row.x, 515);
-  near(row.width, 418);
-  // Unboxed row and required marker on Title (requirements 5, 6, 7).
-  const titleStyle = await rowLocator.evaluate((el) => {
-    const s = getComputedStyle(el, "::after");
-    const input = el.querySelector("input, textarea");
-    const cs = getComputedStyle(input as Element);
-    const label = getComputedStyle(el.querySelector("label") as Element);
-    return {
-      markerWidth: s.width,
-      markerHeight: s.height,
-      markerColor: s.backgroundColor,
-      borderTop: cs.borderTopWidth,
-      borderLeft: cs.borderLeftWidth,
-      borderRight: cs.borderRightWidth,
-      labelAlign: label.textAlign,
-    };
-  });
-  expect(titleStyle).toEqual({
-    markerWidth: "25px",
-    markerHeight: "2px",
-    markerColor: "rgb(242, 123, 119)",
-    borderTop: "0px",
-    borderLeft: "0px",
-    borderRight: "0px",
-    labelAlign: "left",
-  });
+  near(modal.width, 622);
+  await expectBoxedField(dialog, "Event_Title", 390);
   // All day is a 15 × 15 checkbox, not a switch (requirement 11).
   const check = await box(dialog.getByRole("checkbox", { name: "All day" }));
   near(check.width, 15);
   near(check.height, 15);
-  // Date and time sit on one line, 10 px apart (requirement 10).
-  const date = await box(dialog.getByLabel("From date", { exact: true }));
-  const time = await box(dialog.getByLabel("From time", { exact: true }));
-  near(time.x - (date.x + date.width), 10);
+  // The two halves share a border and span the field width.
+  const dateTime = dialog.locator('[data-form-field="Start_DateTime"] [data-record-form-datetime]');
+  const parts = dateTime.locator(":scope > div > .record-control");
+  const date = await box(parts.first());
+  const time = await box(parts.last());
+  near(time.x - (date.x + date.width), -1);
+  near(time.x + time.width - date.x, 390);
   // Footer actions only: Cancel and Save, no Save and New.
   await expect(dialog.getByRole("button", { name: "Save and New" })).toHaveCount(0);
   await saveVisualScreenshot(page, "our-meeting-dialog.png");
@@ -223,37 +196,37 @@ async function expectCallFormVisual(page: Page) {
   );
   near(heading2.x, 351);
 
-  // 2. Vertical positions: Call From/To y=198 (h 32), Related To y=268, then 55 px steps.
+  // 2. Vertical positions: Call From/To y=198 (h 32), then about 54 px steps.
   const whoRow = await box(page.locator('[data-form-field="Who_Id"] [data-record-form-row]'));
   near(whoRow.y, 198);
   near(whoRow.height, 32);
 
   const whatRow = await box(page.locator('[data-form-field="What_Id"] [data-record-form-row]'));
-  near(whatRow.y, 268);
+  near(whatRow.y, 253);
 
   const typeRow = await box(page.locator('[data-form-field="Call_Type"] [data-record-form-row]'));
-  near(typeRow.y, 322);
+  near(typeRow.y, 308);
 
   const statusRow = await box(
     page.locator('[data-form-field="Outgoing_Call_Status"] [data-record-form-row]'),
   );
-  near(statusRow.y, 377);
+  near(statusRow.y, 363);
 
   const startRow = await box(
     page.locator('[data-form-field="Call_Start_Time"] [data-record-form-row]'),
   );
-  near(startRow.y, 432);
+  near(startRow.y, 418);
 
   const ownerRow = await box(page.locator('[data-form-field="Owner"] [data-record-form-row]'));
-  near(ownerRow.y, 487);
+  near(ownerRow.y, 473);
 
   const subjectRow = await box(page.locator('[data-form-field="Subject"] [data-record-form-row]'));
-  near(subjectRow.y, 542);
+  near(subjectRow.y, 528);
 
   const reminderRow = await box(
     page.locator('[data-form-field="Reminder"] [data-record-form-row]'),
   );
-  near(reminderRow.y, 596);
+  near(reminderRow.y, 582);
 
   const row = page.locator('[data-form-field="Call_Type"] [data-record-form-row]');
   const rowStyle = await row.evaluate((el) => {
@@ -267,10 +240,10 @@ async function expectCallFormVisual(page: Page) {
   // Full perimeter border (not Task's underline) and right-aligned label.
   expect(rowStyle.labelAlign).toBe("right");
   expect(rowStyle.borders.every((w) => w !== "0px")).toBe(true);
-  // Call Type select box: x=534.5, width 531 (±2).
   const rect = await box(row);
-  near(rect.x, 534.5);
-  near(rect.width, 531);
+  const card = await box(page.locator("[data-record-form-card]"));
+  near(rect.x - card.x, 243);
+  near(rect.width, 530);
   // Required bar: 3 px wide vertical segment.
   const bar = await row.evaluate((el) => {
     const s = getComputedStyle(el, "::before");
@@ -284,7 +257,7 @@ async function expectCallFormVisual(page: Page) {
     .evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(band).toBe("rgb(255, 255, 255)");
 
-  // 7. Call Start Time: date 210 px, time 76 px, 9 px gap, divider #C8CDD6 at x=758–759.
+  // 7. Call Start Time: date 210 px, time 76 px, 9 px gap, divider #C8CDD6.
   const dt = page.locator('[data-form-field="Call_Start_Time"] .record-form-datetime');
   const parts = await dt.evaluate((el) =>
     [...el.children].map((c) => c.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width })),
@@ -303,7 +276,7 @@ async function expectCallFormVisual(page: Page) {
       color: s.backgroundColor,
     };
   });
-  near(dtDivider.x, 758);
+  near(dtDivider.x - startRow.x, 223);
   near(dtDivider.w, 1);
   expect(dtDivider.color).toBe("rgb(200, 205, 214)");
 
@@ -316,10 +289,10 @@ async function expectCallFormVisual(page: Page) {
   await expect(page.locator('[data-form-field="What_Id"] input')).toBeVisible();
   await expect(page.locator('[data-form-field="What_Id"] .record-input-end')).toBeVisible();
 
-  // 3. Call From/To selector: Contact arrow x≈506–515.
+  // 3. Call From/To selector ends just before the field box.
   const whoCaret = await box(page.locator('[data-form-field="Who_Id"] .record-form-caret'));
-  expect(whoCaret.x).toBeGreaterThanOrEqual(505);
-  expect(whoCaret.x).toBeLessThanOrEqual(515);
+  expect(whoRow.x - whoCaret.x).toBeGreaterThanOrEqual(19);
+  expect(whoRow.x - whoCaret.x).toBeLessThanOrEqual(30);
 
   // 5 & 6. Lookup and Owner right cells: #F0F4FF fill.
   for (const field of ["Who_Id", "What_Id", "Owner"]) {
@@ -335,6 +308,7 @@ async function expectCallFormVisual(page: Page) {
 }
 
 async function openCallCreate(page: Page) {
+  await page.setViewportSize({ width: 1470, height: 835 });
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleListDefaultPath(org.slug, "Calls"));

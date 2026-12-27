@@ -13,10 +13,6 @@
   height: var(--size-form-input-height);
 }
 
-.module-form-page[data-form-variant="activity"] {
-  padding-inline: 0;
+.module-form-page:has([data-form-layout="call"]) {
   background: var(--color-surface);
-}
-.module-form-page[data-form-variant="activity"] .record-textarea {
-  height: var(--size-activity-form-textarea-height);
 }

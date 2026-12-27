@@ -23,6 +23,7 @@ export interface LineRow {
   id?: string;
   product: { module: string; id: string; name?: string } | null;
   description: string;
+  productSearch?: string;
   quantity: string;
   listPrice: string;
   discountMode: "amount" | "percent";
@@ -77,12 +78,25 @@ export function emptyRow(): LineRow {
     key: newRowKey(),
     product: null,
     description: "",
-    quantity: "1",
+    quantity: "",
     listPrice: "",
     discountMode: "amount",
     discountValue: "",
     taxes: [],
   };
+}
+
+export function isEmptyLine(row: LineRow): boolean {
+  return (
+    !row.id &&
+    !row.product &&
+    !row.productSearch?.trim() &&
+    !row.description.trim() &&
+    !row.quantity.trim() &&
+    !row.listPrice.trim() &&
+    !row.discountValue.trim() &&
+    row.taxes.length === 0
+  );
 }
 
 /** Reads a typed number in the organization's notation; empty is `null`, anything else NaN. */

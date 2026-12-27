@@ -190,11 +190,7 @@ html[data-mode]
   --color-status-terminal-fill: light-dark(#ffecec, #3d2328);
   --color-status-terminal-icon: light-dark(#ff5d5a, #ff8f8f);
   --color-status-check: light-dark(#333333, #dfe3ec);
-  --color-activity-form-rule: light-dark(#dcdbee, #3a4356);
-  --color-activity-form-required: light-dark(#f27b77, #ff8f8c);
-  --color-activity-form-value: light-dark(#434d5f, #c5ccda);
-  --color-activity-form-placeholder: light-dark(#8b9ab9, #8f99ae);
-  --color-activity-form-lookup: light-dark(#aaaaaa, #97a1b6);
+  --color-activity-form-lookup: light-dark(#69758a, #97a1b6);
   --color-activity-form-switch: light-dark(#c8cdd6, #566178);
   --color-activity-form-switch-subdued: light-dark(#dee1e6, #3a4356);
   --color-call-form-border: light-dark(#c5c4d3, #6f7a92);
@@ -246,7 +242,7 @@ html[data-mode]
   --color-chat-ink-strong: light-dark(#222222, #f0f2f7);
   --color-chat-ink: light-dark(#333333, #dfe3ec);
   --color-chat-ink-soft: light-dark(#555555, #b6bfd0);
-  --color-chat-ink-faint: light-dark(#aaaaaa, #97a1b6);
+  --color-chat-ink-faint: light-dark(#69758a, #97a1b6);
   --color-chat-ink-muted: light-dark(#999999, #97a1b6);
   --color-chat-icon: light-dark(#6b7a8c, #a3adc2);
   --color-chat-icon-muted: light-dark(#bbbbbb, #6f7a92);
@@ -648,7 +644,6 @@ html[data-switch-labels] [data-switch-track]:not([data-selected])::after {
 /* How a form marks a field that must be filled in: a line (standard), an asterisk or a word. */
 html[data-mandatory-mark] [data-record-form-shell] {
   --color-form-required: transparent;
-  --color-activity-form-required: transparent;
   --color-call-form-required: transparent;
 }
 html[data-mandatory-mark="asterisk"]

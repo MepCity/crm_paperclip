@@ -103,3 +103,15 @@ it("shows and edits Turkish day periods without changing ISO storage", () => {
   fireEvent.change(time, { target: { value: "12:15 ÖS" } });
   expect(onChange).toHaveBeenLastCalledWith("2026-05-12T09:15:00.000Z");
 });
+
+it("keeps a time-only draft until a date completes it", () => {
+  const onChange = vi.fn();
+  render(
+    <DateTimeInput id="call" label="Start" value={null} initialTime="09:35" onChange={onChange} />,
+  );
+  expect(screen.getByLabelText("Start date")).toHaveProperty("value", "");
+  expect(screen.getByLabelText("Start time")).toHaveProperty("value", "09:35");
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "12.05.2026" } });
+  expect(onChange).toHaveBeenLastCalledWith("2026-05-12T06:35:00.000Z");
+});

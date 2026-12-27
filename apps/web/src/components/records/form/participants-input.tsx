@@ -40,22 +40,21 @@ export function ParticipantsInput({
   const write = (next: readonly ModuleRecordReference[]) => onChange(participantValue(next));
   return (
     <div className="record-form-participants" data-record-form-participants>
-      <div className="record-form-participants__bar">
+      <div className="record-form-participants__bar record-control">
+        <Button
+          type="button"
+          variant="secondary"
+          size="compact"
+          isDisabled={disabled || full}
+          onPress={() => setPickerOpen(true)}
+        >
+          {t("recordUi.form.addParticipants")}
+        </Button>
         <span id={id} className="record-form-participants__value">
           {entries.length === 0
             ? t("records.participants.none")
             : t("records.participants.selected", { count: entries.length })}
         </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="md"
-          isDisabled={disabled || full}
-          aria-label={t("common.actions.add")}
-          onPress={() => setPickerOpen(true)}
-        >
-          {t("records.participants.add")}
-        </Button>
       </div>
       {entries.length > 0 ? (
         <ul

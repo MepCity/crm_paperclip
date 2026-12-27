@@ -931,56 +931,43 @@
   --size-detail-inline-check-gap: 6px;
 }
 
-/* activities-form.md → Visual layout — Task form (measured). Row height/gap
-   allocate the observed 50px separator pitch; CSS row boxes were not observed. */
+/* Activity forms and quick windows. */
 :root {
-  --size-meeting-window-width: 500px;
-  --size-meeting-window-title-inset: 30px;
-  --size-meeting-window-title-top: 24px;
-  --size-meeting-window-content-inset: 30px;
-  --size-meeting-window-content-end: 52px;
-  --size-meeting-window-footer-height: 77px;
-  --size-meeting-window-footer-inset: 25px;
-  --size-activity-form-width: 548px;
-  --size-activity-form-inset: 12px;
-  --size-activity-form-label-width: 219px;
+  --radius-activity-form-control: 4px;
+  --size-activity-form-field-start: 243px;
+  --size-activity-form-field-width: 674px;
   --size-activity-form-strip-height: 63px;
   --size-activity-form-strip-content-offset: 4.5px;
   --size-activity-form-strip-inset: 30px;
-  --size-activity-form-first-content-top: 66px;
-  --size-activity-form-first-title-center: 31px;
-  --size-activity-form-row-height: 27px;
-  --size-activity-form-row-gap: 23px;
-  --size-activity-form-rule: 1px;
-  --size-activity-form-required-width: 25px;
-  --size-activity-form-required-height: 2px;
-  --size-activity-form-section-gap: 52.5px;
-  --size-activity-form-section-title-gap: 26px;
-  --size-activity-form-textarea-height: 37px;
-  --size-activity-form-textarea-rule-gap: 7.5px;
-  --size-activity-form-icon: 16px;
-  --size-activity-form-icon-inset: 5px;
-  --size-activity-form-choice-gap: 21px;
   --size-activity-form-switch-width: 28px;
   --size-activity-form-switch-height: 15px;
-  --color-activity-form-rule: #dcdbee;
-  --color-activity-form-required: #f27b77;
-  --color-activity-form-value: #434d5f;
-  --color-activity-form-placeholder: #8b9ab9;
-  --color-activity-form-lookup: #aaaaaa;
+  --color-activity-form-lookup: #69758a;
   --color-activity-form-switch: #c8cdd6;
   --color-activity-form-switch-subdued: #dee1e6;
-  --size-call-form-width: 1150px;
-  --size-call-form-box-left: 202.5px;
-  --size-call-form-box-width: 531px;
-  --size-call-form-box-height: 34px;
-  --size-call-form-row-gap: 21px;
+  --size-meeting-window-width: 622px;
+  --size-meeting-window-height: 547px;
+  --size-meeting-window-field-width: 390px;
+  --size-meeting-window-label-width: 152px;
+  --size-meeting-window-participant-button: 24px;
+  --size-meeting-window-title-inset: 30px;
+  --size-meeting-window-title-top: 24px;
+  --size-meeting-window-content-inset: 30px;
+  --size-meeting-window-content-end: 12px;
+  --size-meeting-window-footer-height: 77px;
+  --size-meeting-window-footer-inset: 25px;
+  --size-call-form-box-left: var(--size-activity-form-field-start);
+  --size-call-form-box-width: 530px;
+  --size-call-form-time-width: 76px;
+  --size-call-form-related-height: 33px;
+  --size-call-form-reminder-height: 33.5px;
   --size-call-form-label-width: 165px;
   --size-call-form-label-gap: 19px;
   --size-call-form-required-width: 3px;
   --color-call-form-border: #c5c4d3;
   --color-call-form-focus: #5464f2;
   --color-call-form-required: #ff5d5a;
+  --radius-line-items-frame: 8px;
+  --size-line-items-total-row: 56px;
 }
 /* Colours that single screens used to write themselves. They keep their values by day. */
 :root {

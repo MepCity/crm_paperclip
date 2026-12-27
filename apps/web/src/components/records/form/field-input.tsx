@@ -49,6 +49,7 @@ export interface OwnerOption {
 export interface FieldInputProps {
   field: FieldDefinition;
   variant?: "activity";
+  initialTime?: string;
   /** Module selected by a label-side selector; suppresses the input prefix selector. */
   lookupModule?: string;
   /** Suppresses the polymorphic prefix select inside the input (CF-08, Activities Call form). */
@@ -202,6 +203,7 @@ export function FieldInput(props: FieldInputProps) {
 function TypedFieldInput({
   field,
   variant,
+  initialTime,
   lookupModule,
   suppressPolymorphicPrefix,
   value,
@@ -633,6 +635,7 @@ function TypedFieldInput({
                     label={t("recordUi.filters.moduleOf", { label: field.label })}
                     hideLabel
                     prefix
+                    searchable={searchable}
                     value={targetModule}
                     onChange={(next) => {
                       if (!next || next === targetModule) return;
@@ -728,6 +731,7 @@ function TypedFieldInput({
           value={typeof value === "string" ? value : null}
           onChange={onChange}
           dateOnly={dateOnly}
+          initialTime={initialTime}
           required={field.required}
           disabled={common.isDisabled}
           errorMessage={errorMessage}

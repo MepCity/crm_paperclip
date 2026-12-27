@@ -36,11 +36,11 @@ export const MEETINGS_FORM_OMITTED_FIELDS = [
  */
 export function buildMeetingsFormDefaults(
   _metadata: ModuleMetadata | undefined,
-  { timeZone, now }: FormDefaultsContext,
+  { timeZone, now, t }: FormDefaultsContext,
 ): Record<string, FieldValue> {
   const start = nextFullHour(timeZone, now);
   return {
-    Event_Title: MEETINGS_FORM_TITLE_DEFAULT,
+    Event_Title: t?.("recordUi.form.newMeeting") ?? MEETINGS_FORM_TITLE_DEFAULT,
     Meeting_Venue__s: MEETINGS_FORM_VENUE_DEFAULT,
     All_day: false,
     Start_DateTime: start.toISOString(),

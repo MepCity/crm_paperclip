@@ -10,7 +10,7 @@ import { TASKS_LIST_CURRENCY_CODE, tasksListPageConfig } from "./list-config";
 import { buildTasksFilterGroups } from "./list-filters";
 import { closeTaskPatch, isCloseTaskButtonVisible } from "./tasks-closing";
 import { buildTasksBusinessCardFields, buildTasksDetailSections } from "./tasks-detail-sections";
-import { TASKS_FORM_INFORMATION_COLUMNS, tasksFormRules } from "./tasks-form-rules";
+import { tasksFormRules } from "./tasks-form-rules";
 import { tasksRecordHeaderIdentity } from "./tasks-record-header";
 import {
   normalizeTasksEventKind,
@@ -33,7 +33,6 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
   form: {
     variant: "activity",
     rules: tasksFormRules,
-    fallbackColumns: { "Task Information": TASKS_FORM_INFORMATION_COLUMNS },
     inventoryChrome: true,
   },
   detail: {

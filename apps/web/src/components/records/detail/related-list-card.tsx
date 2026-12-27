@@ -20,13 +20,16 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, useModulePermission, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleTab } from "@/lib/crm-paths";
+import { useCurrentUserId } from "@/lib/preferences";
 import { PrintTableTitle, usePrintContent } from "@/lib/records/print-content";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import {
   ACTIVITY_ADD_NEW_ENTRIES,
   type ActivityModule,
   APPOINTMENT_ENTRY,
+  activityPrefillFields,
   openActivityCreate,
 } from "@/modules/activity-add-new";
 import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
@@ -45,6 +48,16 @@ const AssignRecordsDialog = lateWindow<
   ComponentProps<typeof import("./assign-records-dialog").AssignRecordsDialog>
 >(
   async () => (await import("./assign-records-dialog")).AssignRecordsDialog,
+  ({ onClose }) => onClose(),
+);
+
+const MeetingInformationDialog = lateWindow<
+  ComponentProps<
+    typeof import("@/modules/meetings/meeting-information-dialog").MeetingInformationDialog
+  >
+>(
+  async () =>
+    (await import("@/modules/meetings/meeting-information-dialog")).MeetingInformationDialog,
   ({ onClose }) => onClose(),
 );
 
@@ -68,27 +81,60 @@ function ActivityAddNew({
 }) {
   const router = useRouter();
   const adapter = useMetadataDisplayAdapter();
+  const permissions = usePermissions();
+  const currentUserId = useCurrentUserId() ?? "";
+  const [meetingOpen, setMeetingOpen] = useState(false);
   const mayBook = useModulePermission(APPOINTMENTS, "create");
-  const entries =
+  const entries = (
     mayBook && (APPOINTMENT_PARENTS as readonly string[]).includes(module)
       ? [...ACTIVITY_ADD_NEW_ENTRIES, APPOINTMENT_ENTRY]
-      : ACTIVITY_ADD_NEW_ENTRIES;
-  const open = (activity: ActivityModule) =>
+      : ACTIVITY_ADD_NEW_ENTRIES
+  ).filter((entry) =>
+    moduleAllows(
+      permissions,
+      entry.module === "Meetings"
+        ? "Events"
+        : entry.module === "Appointments"
+          ? APPOINTMENTS
+          : entry.module,
+      "create",
+    ),
+  );
+  if (!entries.length) return null;
+  function open(activity: ActivityModule) {
+    if (activity === "Meetings") {
+      setMeetingOpen(true);
+      return;
+    }
     openActivityCreate(orgSlug, activity, module, record, (path) => router.push(path), returnTo);
+  }
   return (
-    <SplitButton
-      label={label}
-      onPress={() => open("Tasks")}
-      items={entries.map((entry) => ({
-        id: `add-new-${entry.module}`,
-        // The tab of appointments has another name than their module.
-        label: adapter.getModuleSingular(
-          entry.module === APPOINTMENT_ENTRY.module ? APPOINTMENTS : entry.module,
-          entry.label,
-        ),
-        onAction: () => open(entry.module),
-      }))}
-    />
+    <>
+      <SplitButton
+        label={label}
+        onPress={() => {
+          const first = entries[0];
+          if (first) open(first.module);
+        }}
+        items={entries.map((entry) => ({
+          id: `add-new-${entry.module}`,
+          label: adapter.getModuleSingular(
+            entry.module === APPOINTMENT_ENTRY.module ? APPOINTMENTS : entry.module,
+            entry.label,
+          ),
+          onAction: () => open(entry.module),
+        }))}
+      />
+      {meetingOpen ? (
+        <MeetingInformationDialog
+          orgSlug={orgSlug}
+          currentUserId={currentUserId}
+          initialValues={activityPrefillFields(module, record)}
+          onClose={() => setMeetingOpen(false)}
+          onCreated={() => setMeetingOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

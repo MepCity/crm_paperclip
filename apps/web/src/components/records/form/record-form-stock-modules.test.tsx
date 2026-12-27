@@ -346,3 +346,39 @@ test("a new product starts with what the organization set, and with no unit it r
   );
   expect(screen.getByRole("button", { name: /Usage Unit/ }).textContent).not.toContain("Box");
 });
+
+test("an empty starter line needs a product but does not create row errors or get saved", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  await product(fixture);
+  const account = await fixture.create("Accounts", { Account_Name: "Order Account" });
+  const navigate = form(service, "Quotes", {
+    Subject: "Pipe order",
+    Account_Name: { module: "Accounts", id: account.id, name: "Order Account" },
+  });
+  await screen.findByRole("heading", { name: "Order Information" });
+  const table = screen.getByRole("table", { name: "Quoted Items" });
+  expect(within(table).getAllByRole("row")).toHaveLength(2);
+  expect(within(table).getByRole("textbox", { name: "Quantity 1" })).toHaveProperty("value", "");
+  const save = screen.getByRole("button", { name: "Save" });
+  await user.click(save);
+  expect(await screen.findByText("Add at least one line item.")).toBeTruthy();
+  expect(within(table).queryByRole("alert")).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Add row" }));
+  await user.type(await field("Quantity 2"), "2");
+  await user.click(save);
+  const productTwo = await field("Product Name 2");
+  expect(productTwo.getAttribute("aria-invalid")).toBe("true");
+  expect((await field("Product Name 1")).getAttribute("aria-invalid")).toBeNull();
+
+  await user.type(productTwo, "zinc");
+  await user.click(await screen.findByRole("button", { name: "Zinc Pipe" }));
+  await user.click(save);
+  await waitFor(() => expect(navigate).toHaveBeenCalled());
+  const id = String(navigate.mock.calls[0]?.[0]).replace("detail:", "");
+  expect((await fixture.get("Quotes", id)).fields.Quoted_Items).toMatchObject([
+    { Quantity: 2, Product_Name: { name: "Zinc Pipe" } },
+  ]);
+});

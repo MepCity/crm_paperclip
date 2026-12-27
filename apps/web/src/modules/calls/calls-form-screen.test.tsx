@@ -1,5 +1,5 @@
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { RecordFormScreen } from "@/components/records/form/record-form-screen";
@@ -78,4 +78,20 @@ test("Inbound switches the form to record mode", async () => {
   await user.type(seconds, "0");
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(screen.getByText(/Call Duration cannot be empty/)).toBeTruthy();
+});
+
+test("new calls show the rounded time without a date and place follow-up before Cancel", async () => {
+  harness();
+  await screen.findByRole("heading", { name: "Create Call" });
+  expect(screen.getByLabelText("Call Start Time date")).toHaveProperty("value", "");
+  const time = screen.getByLabelText<HTMLInputElement>("Call Start Time time");
+  expect(time.value).toMatch(/^\d{2}:[0-5][05]$/);
+  expect(screen.getByRole("button", { name: "Reminder" }).textContent).toContain("None");
+  const actions = document.querySelector<HTMLElement>("[data-record-form-actions]");
+  if (!actions) throw new Error("Missing form actions");
+  expect(
+    within(actions)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Save and Create Follow-up Task", "Cancel", "Save"]);
 });

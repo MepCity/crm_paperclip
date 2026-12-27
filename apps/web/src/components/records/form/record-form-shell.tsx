@@ -53,6 +53,19 @@ export function RecordFormShell({
   const t = useUiTranslations();
   const { formModes } = useDisplay().settings;
   const [mandatoryOnly, setMandatoryOnly] = useState(false);
+  const saveAndNew = (
+    <Button
+      type="button"
+      variant="secondary"
+      size="formAction"
+      data-shortcut="saveAndNew"
+      className="record-form-strip__action record-form-strip__action--save-new"
+      isDisabled={disabled}
+      onPress={onSaveAndNew}
+    >
+      {actionLabels.saveAndNew}
+    </Button>
+  );
   return (
     <div
       className="record-form-shell"
@@ -70,6 +83,7 @@ export function RecordFormShell({
         </div>
         <div className="record-form-strip__actions" data-record-form-actions>
           {extraActions}
+          {layout === "call" && !actions ? saveAndNew : null}
           <Button
             type="button"
             variant="secondary"
@@ -82,17 +96,7 @@ export function RecordFormShell({
           </Button>
           {actions ?? (
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size="formAction"
-                data-shortcut="saveAndNew"
-                className="record-form-strip__action record-form-strip__action--save-new"
-                isDisabled={disabled}
-                onPress={onSaveAndNew}
-              >
-                {actionLabels.saveAndNew}
-              </Button>
+              {layout === "call" ? null : saveAndNew}
               <Button
                 type="button"
                 variant="primary"
@@ -118,10 +122,7 @@ export function RecordFormShell({
         </div>
       ) : null}
       {errorBanner}
-      <div
-        className={variant === "activity" ? "record-form-activity-body" : "record-form-card"}
-        data-record-form-card
-      >
+      <div className="record-form-card" data-record-form-card>
         <form
           className="record-form-card__body"
           aria-label={formAriaLabel}
