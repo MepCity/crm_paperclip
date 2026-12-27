@@ -9,7 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 
 const COLUMNS = 12;
 const ROW_HEIGHT = 120;
-const GAP = 14;
+const GAP = 12;
 const DRAG_TYPE = "application/x-dashboard-component";
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -110,7 +110,7 @@ export function GridFrame<T extends GridItem>({
     <div
       ref={grid}
       className="grid grid-cols-12"
-      style={{ gap: GAP, gridAutoRows: `minmax(${ROW_HEIGHT}px, auto)` }}
+      style={{ gap: "var(--size-card-grid-gap)", gridAutoRows: `minmax(${ROW_HEIGHT}px, auto)` }}
     >
       {items.map((item, index) => {
         const shown = sizing?.id === item.id ? sizing : item;
@@ -129,7 +129,7 @@ export function GridFrame<T extends GridItem>({
                 height: shown.height * ROW_HEIGHT + (shown.height - 1) * GAP,
               } as CSSProperties
             }
-            className={`group/card relative col-span-12 flex min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-border"} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
+            className={`group/card relative col-span-12 flex min-w-0 flex-col rounded-md border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-transparent"} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
             onDragOver={(event) => dragged && event.preventDefault()}
             onDrop={(event) => {
               const from = items.findIndex(
@@ -152,7 +152,7 @@ export function GridFrame<T extends GridItem>({
               onDragEnd={() => setDragged(null)}
             >
               <h2
-                className="truncate text-[length:var(--size-card-title-font)] font-semibold text-text"
+                className="truncate text-[length:var(--size-card-title-font)] font-semibold text-text-strong"
                 title={title}
               >
                 {heading?.(item, title) ?? title}

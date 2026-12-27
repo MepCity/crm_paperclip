@@ -263,10 +263,16 @@ test("month: six weeks, spanning bars, +N more, all-day pick and day moves", asy
   expect(screen.getAllByRole("gridcell", { name: "Events of the week" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: /^Trip,/ })).toHaveLength(1);
   const cell = within(screen.getByRole("gridcell", { name: date }));
-  await user.click(cell.getByRole("button", { name: `2 more events on ${date}` }));
+  const moreButton = cell.getByRole("button", { name: `2 more events on ${date}` });
+  await user.click(moreButton);
   expect(onMoreClick).toHaveBeenCalledWith(date, expect.any(HTMLElement));
-  expect(cell.getByText("+2 more")).toBeTruthy();
+  expect(cell.getByText("2 More")).toBeTruthy();
+  expect(moreButton.className).toContain("calendar-month-more");
+  expect(moreButton.className).toContain("items-center");
+  expect(moreButton.querySelector("svg")).toBeTruthy();
   const trigger = screen.getByRole("button", { name: /^Trip,/ });
+  expect(trigger.className).toContain("calendar-month-item");
+  expect(trigger.style.height).toBe("var(--size-calendar-month-entry-height)");
   trigger.focus();
   await user.keyboard("{Enter}");
   expect(onEventClick).toHaveBeenCalledWith(trip, trigger);
@@ -278,10 +284,13 @@ test("month: six weeks, spanning bars, +N more, all-day pick and day moves", asy
   });
   await user.click(screen.getByRole("button", { name: "Open day 2026-10-23" }));
   expect(onDayClick).toHaveBeenCalledWith("2026-10-23");
-  expect(
-    screen.getByRole("gridcell", { name: "2026-09-28" }).getAttribute("data-outside-month"),
-  ).toBe("true");
+  const outsideCell = screen.getByRole("gridcell", { name: "2026-09-28" });
+  expect(outsideCell.getAttribute("data-outside-month")).toBe("true");
+  expect(outsideCell.className).not.toContain("bg-bg");
   expect(screen.getByRole("gridcell", { name: date }).dataset.today).toBe("true");
+  expect(cell.getByRole("button", { name: `Open day ${date}` }).className).toContain(
+    "calendar-month-today",
+  );
   // Rows are 700 px wide (100 px a day) and 100 px high; the 22nd is row 3, column 3.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,

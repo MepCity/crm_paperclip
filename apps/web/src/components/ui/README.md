@@ -134,7 +134,7 @@ what the "no colour constants" rule forbids.
 | `--duration-switch-knob` | `200ms` | Shared overlays and controls §4, switch knob | from spec |
 | `--duration-record-tab-slide` | `300ms` | Shared overlays and controls §4, selected tab slide | from spec |
 | `--duration-skeleton-shimmer` | `1500ms` | Shared overlays and controls §5, skeleton shimmer | from spec |
-| `--color-skeleton-shimmer` | `light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.1))` | Translucent highlight over the existing placeholder background | assumption |
+| `--color-skeleton-shimmer` | `rgb(255 255 255 / 0.65)` | Translucent highlight over the existing placeholder background | assumption |
 | `--color-bg` | `#eef1f9` | app-shell.md › Main content › Bounds and page surface › "Leads `#EEF1F9`"; list-views.md › Leads content canvas › "pale blue-gray `#EEF1F9`"; Surface and line colors › "Main canvas `#EEF1F9`" | from spec |
 | `--color-surface` | `#ffffff` | app-shell.md › Colour summary › "`#FFFFFF` › Top bar, Home main surface, utility strip, menu, active text approx."; list-views.md › Surface and line colors › "cards `#FFFFFF`"; Records table › "white `#FFFFFF`"; Table footer › "white" | from spec |
 | `--color-text` | `#313949` | app-shell.md › Colour summary › "`#313949` › Page title/menu text approx.; search dimmer source colour"; list-views.md › Text roles › "toolbar labels about 14 px medium `#313949`"; "ordinary cells about 14 px regular `#313949`" | from spec |
@@ -969,6 +969,22 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-calendar-sidebar-max-width` | `356px` | Calendar left panel maximum width (+100 px) | measured |
 | `--size-card-title-font` | `14px` | Dashboard and home page card title font size | measured |
 | `--duration-card-controls` | `150ms` | Dashboard and home page card hover/focus control transition | measured |
+| `--color-calendar-month-entry-bg` | `#eef2f9` | Calendar month view entry pill background | measured |
+| `--size-calendar-month-entry-height` | `18px` | Calendar month view entry single-line height | measured |
+| `--size-calendar-month-day-font` | `13px` | Calendar month view cell day number font size | measured |
+| `--size-calendar-month-time-font` | `10px` | Calendar month view entry right-aligned time font size | measured |
+| `--size-home-logo-width` | `104px` | Home page heading company logo box width | measured |
+| `--size-home-logo-height` | `46px` | Home page heading company logo box height | measured |
+| `--size-home-welcome-font` | `20px` | Home page welcome heading font size | measured |
+| `--size-home-switcher-width` | `200px` | Home page selector control width | measured |
+| `--size-card-grid-gap` | `12px` | Home page and dashboard card grid gap | measured |
+| `--size-card-kpi-font` | `24px` | Home page and dashboard KPI card primary number font size | measured |
+| `--size-card-comparison-row-height` | `72px` | Comparison table row height for the four-row card table | measured |
+| `--color-card-table-stripe` | `#f4f7fd` | Comparison table alternate row tint | measured |
+| `--color-card-table-separator` | `#e2e6f0` | Comparison table vertical and horizontal cell separator | measured |
+| `--size-card-loader-bar-width` | `4px` | Card loading indicator bar width | measured |
+| `--size-card-loader-bar-height` | `18px` | Card loading indicator bar height | measured |
+| `--duration-card-loader` | `900ms` | Card loading indicator bar motion cycle duration | measured |
 
 ### Measured values that carry no token
 

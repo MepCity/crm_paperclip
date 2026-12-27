@@ -194,9 +194,37 @@
 .calendar-notice--success {
   background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
 }
+.calendar-month-grid .calendar-item {
+  border-left: none;
+  background: var(--color-calendar-month-entry-bg);
+  height: var(--size-calendar-month-entry-height);
+  line-height: 1;
+}
+.calendar-month-grid .calendar-item--unavailable {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-hover) 0 6px,
+    var(--color-border) 6px 8px
+  );
+}
+.calendar-month-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 4px;
+  font-size: var(--size-calendar-month-day-font);
+  line-height: 1;
+  border-radius: var(--radius-md);
+}
+[data-outside-month] .calendar-month-day:not(.calendar-month-today) {
+  color: var(--color-text-placeholder);
+}
 .calendar-month-today {
   background: var(--color-primary);
-  color: var(--color-surface);
+  color: var(--color-primary-text);
+  font-weight: var(--font-weight-semibold);
 }
 @media (max-width: 48rem) {
   .calendar-toolbar {

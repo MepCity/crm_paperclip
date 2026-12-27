@@ -23,7 +23,7 @@
   --duration-switch-knob: 200ms;
   --duration-record-tab-slide: 300ms;
   --duration-skeleton-shimmer: 1500ms;
-  --color-skeleton-shimmer: light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.1));
+  --color-skeleton-shimmer: rgb(255 255 255 / 0.65);
 
   /* Page, surfaces and ink */
   --color-bg: #eef1f9;
@@ -375,8 +375,8 @@
   --size-detail-business-label-value-gap: 45.5px;
   --size-detail-business-row-pitch: 44px;
   --size-detail-business-handset: 22px;
-  --color-detail-business-handset: light-dark(#047857, #8be6b1);
-  --color-detail-business-handset-bg: light-dark(#def7e8, #173b2c);
+  --color-detail-business-handset: #047857;
+  --color-detail-business-handset-bg: #def7e8;
   --size-detail-details-label-width: 129px;
   --size-detail-details-label-value-gap: 36.5px;
   --size-detail-details-row-pitch: 44px;
@@ -793,7 +793,7 @@
   --duration-record-related-highlight: 1500ms;
   --duration-record-related-highlight-fade: 250ms;
   --duration-record-related-empty: 800ms;
-  --color-record-related-highlight: light-dark(#fff3bf, #59491e);
+  --color-record-related-highlight: #fff3bf;
   --size-record-demo-height: 560px;
   /* record-detail.md: status ribbon and picklist panels. */
   --color-status-current: #eeeffc;
@@ -1008,4 +1008,20 @@
   --size-calendar-sidebar-max-width: 356px;
   --size-card-title-font: 14px;
   --duration-card-controls: 150ms;
+  --color-calendar-month-entry-bg: #eef2f9;
+  --size-calendar-month-entry-height: 18px;
+  --size-calendar-month-day-font: 13px;
+  --size-calendar-month-time-font: 10px;
+  --size-home-logo-width: 104px;
+  --size-home-logo-height: 46px;
+  --size-home-welcome-font: 20px;
+  --size-home-switcher-width: 200px;
+  --size-card-grid-gap: 12px;
+  --size-card-kpi-font: 24px;
+  --size-card-comparison-row-height: 72px;
+  --color-card-table-stripe: #f4f7fd;
+  --color-card-table-separator: #e2e6f0;
+  --size-card-loader-bar-width: 4px;
+  --size-card-loader-bar-height: 18px;
+  --duration-card-loader: 900ms;
 }

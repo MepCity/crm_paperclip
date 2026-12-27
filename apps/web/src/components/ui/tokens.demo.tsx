@@ -94,6 +94,9 @@ const COLOUR_GROUPS = [
       "--color-choice-border",
       "--color-switch-knob-off",
       "--color-calendar-all-day-label",
+      "--color-calendar-month-entry-bg",
+      "--color-card-table-stripe",
+      "--color-card-table-separator",
       "--color-sticky-yellow",
       "--color-sticky-orange",
       "--color-sticky-pink",
@@ -397,6 +400,18 @@ const SIZE_GROUPS = [
       "--size-calendar-sidebar-max-width",
       "--size-card-title-font",
       "--duration-card-controls",
+      "--size-calendar-month-entry-height",
+      "--size-calendar-month-day-font",
+      "--size-calendar-month-time-font",
+      "--size-home-logo-width",
+      "--size-home-logo-height",
+      "--size-home-welcome-font",
+      "--size-home-switcher-width",
+      "--size-card-grid-gap",
+      "--size-card-kpi-font",
+      "--size-card-comparison-row-height",
+      "--size-card-loader-bar-width",
+      "--size-card-loader-bar-height",
     ],
   },
   {
@@ -1093,6 +1108,7 @@ const MOTION_TOKENS = [
   "--duration-switch-knob",
   "--duration-record-tab-slide",
   "--duration-skeleton-shimmer",
+  "--duration-card-loader",
 ] as const;
 
 const ALL_TOKENS = [

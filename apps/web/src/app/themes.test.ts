@@ -134,10 +134,26 @@ test("every colour has a value for the night", () => {
 const TEXTS: readonly (readonly [string, readonly string[]])[] = [
   [
     "--color-text",
-    ["--color-surface", "--color-bg", "--color-surface-hover", "--color-surface-selected"],
+    [
+      "--color-surface",
+      "--color-bg",
+      "--color-surface-hover",
+      "--color-surface-selected",
+      "--color-calendar-month-entry-bg",
+      "--color-card-table-stripe",
+    ],
   ],
   ["--color-text-strong", ["--color-surface", "--color-surface-active"]],
-  ["--color-text-muted", ["--color-surface", "--color-bg", "--color-surface-muted"]],
+  [
+    "--color-text-muted",
+    [
+      "--color-surface",
+      "--color-bg",
+      "--color-surface-muted",
+      "--color-calendar-month-entry-bg",
+      "--color-card-table-stripe",
+    ],
+  ],
   ["--color-primary", ["--color-surface", "--color-bg"]],
   [
     "--color-primary-text",

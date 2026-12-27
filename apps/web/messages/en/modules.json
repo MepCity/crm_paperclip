@@ -323,7 +323,7 @@
     "noEvents": "No events in this date range.",
     "time": "Time",
     "allDay": "All day",
-    "moreEvents": "+{count} more",
+    "moreEvents": "{count} More",
     "previousView": "Previous {view}",
     "nextView": "Next {view}",
     "calendarSchedule": "Calendar schedule",

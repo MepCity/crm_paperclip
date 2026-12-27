@@ -80,21 +80,29 @@ export function ComparatorView({
     );
   };
   const hidden = (columns: number) => (
-    <td colSpan={columns} className="px-2 text-right text-text-muted">
+    <td
+      colSpan={columns}
+      className="border-l border-(--color-card-table-separator) px-3 text-center align-middle text-text-muted"
+    >
       {t("dashboards.unavailable.line")}
     </td>
   );
 
-  if (style === "classic")
+  if (style === "classic") {
+    const fourRows = result.columns.length === 4;
     return (
-      <div className="h-full overflow-auto">
-        <table className="w-full text-xs">
+      <div className="-mx-4 h-full overflow-auto">
+        <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border text-text-muted">
-              <td />
+            <tr className="border-b border-(--color-card-table-separator) text-text">
+              <td className="px-4 py-2" />
               {result.lines.map((line, row) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
-                <th key={row} scope="col" className="px-2 py-1.5 text-right">
+                <th
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
+                  key={row}
+                  scope="col"
+                  className="border-l border-(--color-card-table-separator) px-3 py-2 text-center font-semibold"
+                >
                   {line.title}
                 </th>
               ))}
@@ -102,19 +110,31 @@ export function ComparatorView({
           </thead>
           <tbody>
             {result.columns.map((column, index) => (
-              <tr key={column.key} className="border-b border-border/40 last:border-b-0">
-                <th scope="row" className="py-1.5 text-left font-normal">
+              <tr
+                key={column.key}
+                className={`border-b border-(--color-card-table-separator) last:border-b-0 even:bg-(--color-card-table-stripe) ${fourRows ? "h-(--size-card-comparison-row-height)" : ""}`}
+              >
+                <th
+                  scope="row"
+                  className="px-4 py-2 text-left align-middle font-normal text-text-muted"
+                >
                   {names[index]}
                 </th>
                 {result.lines.map((line, row) =>
                   line.hidden ? (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
-                    <td key={row} className="px-2 text-right text-text-muted">
+                    <td
+                      // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
+                      key={row}
+                      className="border-l border-(--color-card-table-separator) px-3 text-center align-middle text-text-muted"
+                    >
                       {index === 0 && t("dashboards.unavailable.line")}
                     </td>
                   ) : (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
-                    <td key={row} className="px-2 py-1.5 text-right font-semibold">
+                    <td
+                      // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
+                      key={row}
+                      className="border-l border-(--color-card-table-separator) px-3 py-2 text-center align-middle text-sm font-semibold text-text"
+                    >
                       {number(row, index)}
                     </td>
                   ),
@@ -125,6 +145,7 @@ export function ComparatorView({
         </table>
       </div>
     );
+  }
 
   if (style === "sport")
     return (
@@ -170,14 +191,19 @@ export function ComparatorView({
       </div>
     );
 
+  const fourRows = result.lines.length === 4;
   return (
-    <div className="h-full overflow-auto">
-      <table className="w-full text-xs">
+    <div className="-mx-4 h-full overflow-auto">
+      <table className="w-full border-collapse text-xs">
         <thead>
-          <tr className="border-b border-border">
-            <td />
+          <tr className="border-b border-(--color-card-table-separator)">
+            <td className="px-4 py-2" />
             {result.columns.map((column, index) => (
-              <th key={column.key} scope="col" className="px-2 py-1.5 text-right font-semibold">
+              <th
+                key={column.key}
+                scope="col"
+                className="border-l border-(--color-card-table-separator) px-3 py-2 text-center font-semibold text-text"
+              >
                 {names[index]}
               </th>
             ))}
@@ -185,15 +211,24 @@ export function ComparatorView({
         </thead>
         <tbody>
           {result.lines.map((line, row) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
-            <tr key={row} className="border-b border-border/40 last:border-b-0">
-              <th scope="row" className="py-1.5 text-left font-normal text-text-muted">
+            <tr
+              // biome-ignore lint/suspicious/noArrayIndexKey: two parameters may be alike.
+              key={row}
+              className={`border-b border-(--color-card-table-separator) last:border-b-0 even:bg-(--color-card-table-stripe) ${fourRows ? "h-(--size-card-comparison-row-height)" : ""}`}
+            >
+              <th
+                scope="row"
+                className="px-4 py-2 text-left align-middle font-normal text-text-muted"
+              >
                 {line.title}
               </th>
               {line.hidden
                 ? hidden(result.columns.length)
                 : result.columns.map((column, index) => (
-                    <td key={column.key} className="px-2 py-1.5 text-right font-semibold">
+                    <td
+                      key={column.key}
+                      className="border-l border-(--color-card-table-separator) px-3 py-2 text-center align-middle text-sm font-semibold text-text"
+                    >
                       {number(row, index)}
                       {change(row, index)}
                     </td>

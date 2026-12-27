@@ -323,7 +323,7 @@
     "noEvents": "Bu tarih aralığında etkinlik yok.",
     "time": "Saat",
     "allDay": "Tüm gün",
-    "moreEvents": "+{count} daha",
+    "moreEvents": "{count} Daha fazla",
     "previousView": "Önceki {view}",
     "nextView": "Sonraki {view}",
     "calendarSchedule": "Takvim çizelgesi",

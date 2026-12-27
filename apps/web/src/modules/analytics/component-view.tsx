@@ -8,6 +8,7 @@ import { useFormat } from "@/lib/format-context";
 import type { ExpectedBand } from "./anomaly";
 import {
   BAD,
+  CardLoadingBars,
   colorAt,
   Element,
   EmptyComponent,
@@ -510,14 +511,19 @@ function MonitorTable({
   const presenter = useComponentPresenter(result);
   const display = useMetadataDisplayAdapter();
   const month = (key: string) => periodName(key, result.unit ?? "month", t, display, format);
+  const fourRows = result.lines.length === 4;
   return (
-    <div className="h-full overflow-auto">
-      <table className="w-full text-xs">
+    <div className="-mx-4 h-full overflow-auto">
+      <table className="w-full border-collapse text-xs">
         <thead>
-          <tr className="border-b border-border">
-            <td />
+          <tr className="border-b border-(--color-card-table-separator)">
+            <td className="px-4 py-2" />
             {result.months.map((key) => (
-              <th key={key} scope="col" className="py-1.5 pl-2 text-right font-semibold">
+              <th
+                key={key}
+                scope="col"
+                className="border-l border-(--color-card-table-separator) px-3 py-2 text-center font-semibold text-text"
+              >
                 {month(key)}
               </th>
             ))}
@@ -527,12 +533,21 @@ function MonitorTable({
           {result.lines.map((line, row) => {
             const title = componentTitle(line.title, t);
             return (
-              <tr key={line.title} className="border-b border-border/40 last:border-b-0">
-                <th scope="row" className="py-1.5 text-left font-normal text-text-muted">
+              <tr
+                key={line.title}
+                className={`border-b border-(--color-card-table-separator) last:border-b-0 even:bg-(--color-card-table-stripe) ${fourRows ? "h-(--size-card-comparison-row-height)" : ""}`}
+              >
+                <th
+                  scope="row"
+                  className="px-4 py-2 text-left align-middle font-normal text-text-muted"
+                >
                   {title}
                 </th>
                 {line.hidden && (
-                  <td colSpan={result.months.length} className="pl-2 text-right text-text-muted">
+                  <td
+                    colSpan={result.months.length}
+                    className="border-l border-(--color-card-table-separator) px-3 py-2 text-center align-middle text-text-muted"
+                  >
                     {t("dashboards.unavailable.line")}
                   </td>
                 )}
@@ -540,7 +555,10 @@ function MonitorTable({
                   const key = result.months[index] as string;
                   const text = presenter.amount(line.measure, amount);
                   return (
-                    <td key={key} className="py-1.5 pl-2 text-right font-semibold">
+                    <td
+                      key={key}
+                      className="border-l border-(--color-card-table-separator) px-3 py-2 text-center align-middle text-sm font-semibold text-text"
+                    >
                       <Element
                         href={link?.({ row, group: key }) ?? null}
                         label={t("dashboards.element", {
@@ -736,7 +754,7 @@ function Drawing({
           <Element
             href={link?.({}) ?? null}
             label={t("dashboards.element", { name: title, value: amount(result.amount) })}
-            className="text-3xl font-semibold tracking-tight text-text"
+            className="text-[length:var(--size-card-kpi-font)] font-semibold tracking-tight text-text"
           >
             <span title={amount(result.amount)}>{brief(result.amount)}</span>
           </Element>
@@ -988,12 +1006,7 @@ export function ComponentView({
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const texts = useComponentPresenter(result ?? NOTHING);
-  if (!result)
-    return (
-      <p role="status" className="m-auto text-xs text-text-muted">
-        {t("dashboards.card.loading")}
-      </p>
-    );
+  if (!result) return <CardLoadingBars />;
   if (result.state === "unavailable")
     return (
       <p role="alert" className="m-auto px-3 text-center text-xs text-text-muted">
