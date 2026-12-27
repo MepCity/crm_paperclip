@@ -11,12 +11,16 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import {
+  mailAttachmentPath,
   markMessages,
+  readMessageContent,
   rescheduleMessage,
   shareMessages,
   withdrawMessage,
 } from "@/lib/mail/http-port";
 import { draftsChanged } from "./compose/drafts-port";
+import { browserComposeOrg } from "./compose/http-port";
+import { emailFrameDocument, readFile } from "./email-images";
 import type { EmailAddress, EmailConversation, EmailMessage } from "./inbox/view-model";
 import { ScheduleDialog } from "./schedule-dialog";
 
@@ -85,9 +89,97 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
   );
 }
 
-function MessageContent({ message }: { message: EmailMessage }) {
+type LoadedContent = Awaited<ReturnType<typeof readMessageContent>>;
+export type MessageCompose = (
+  mode: "reply" | "forward",
+  message: EmailMessage,
+  body: string,
+) => void;
+
+function MessageContent({
+  message,
+  selected,
+  onCompose,
+}: {
+  message: EmailMessage;
+  selected: boolean;
+  onCompose?: MessageCompose;
+}) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
+  const [content, setContent] = useState<LoadedContent | null>(null);
+  const [failure, setFailure] = useState(false);
+  const [remote, setRemote] = useState(false);
+  const [inline, setInline] = useState<Record<string, string>>({});
+  const orgSlug = browserComposeOrg();
+  const html = content?.inbound ? content.bodyHtml : undefined;
+
+  useEffect(() => {
+    if (!selected || !message.needsContent) return;
+    let live = true;
+    void readMessageContent(message.id).then(
+      (value) => {
+        if (live) setContent(value);
+      },
+      () => {
+        if (live) setFailure(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [message.id, message.needsContent, selected]);
+
+  useEffect(() => {
+    if (!html || !orgSlug) return;
+    let live = true;
+    const urls: string[] = [];
+    const ids = [
+      ...new Set([...html.matchAll(/src="cid:(inbound-\d+)"/g)].map((match) => match[1])),
+    ];
+    void Promise.all(
+      ids.map(async (id) => {
+        const file = await readFile(
+          orgSlug,
+          mailAttachmentPath(message.id, `${message.id}:${id}`),
+        ).catch(() => null);
+        if (!live || !file || !/^image\/(?:png|jpeg|gif)$/.test(file.type)) return [];
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        return [[id, url]];
+      }),
+    ).then((entries) => {
+      if (live) setInline(Object.fromEntries(entries.flat()));
+    });
+    return () => {
+      live = false;
+      for (const url of urls) URL.revokeObjectURL(url);
+    };
+  }, [html, message.id, orgSlug]);
+
+  async function download(attachment: EmailMessage["attachments"][number]) {
+    if (!orgSlug) return;
+    try {
+      const blob = await readFile(orgSlug, mailAttachmentPath(message.id, attachment.id));
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = attachment.name;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setFailure(true);
+    }
+  }
+
+  const body = content?.body ?? message.body;
+  const frame = html
+    ?.replace(/src="cid:(inbound-\d+)"/g, (_, id: string) =>
+      inline[id] ? `src="${inline[id]}"` : "",
+    )
+    .replace(/<(img) data-blocked-src="([^"]*)"/g, (_, tag: string, url: string) =>
+      remote ? `<${tag} src="${url}" referrerpolicy="no-referrer"` : `<${tag}`,
+    );
   return (
     <div className="space-y-4 px-4 pb-4 text-sm">
       <dl className="space-y-1 break-words text-text-muted">
@@ -112,7 +204,50 @@ function MessageContent({ message }: { message: EmailMessage }) {
           </dd>
         </div>
       </dl>
-      <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body}</p>
+      {failure && <p role="alert">{t("modules.emails.actionFailed")}</p>}
+      {content?.oversized ? (
+        <p>{t("modules.emails.messageOversized")}</p>
+      ) : frame ? (
+        <>
+          {!remote && html?.includes('<img data-blocked-src="') && (
+            <Button size="sm" variant="secondary" onPress={() => setRemote(true)}>
+              {t("modules.emails.showImages")}
+            </Button>
+          )}
+          <iframe
+            className="h-[60vh] min-h-[18rem] w-full border-0"
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            title={t("modules.emails.readingPane")}
+            srcDoc={emailFrameDocument(frame, remote)}
+          />
+        </>
+      ) : (
+        <p className="whitespace-pre-wrap break-words leading-relaxed">
+          {selected && message.needsContent && !content && !failure
+            ? t("modules.emails.loadingMessage")
+            : body}
+        </p>
+      )}
+      {onCompose && (!message.needsContent || content) && (
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() =>
+              onCompose(
+                "reply",
+                content?.replyTo ? { ...message, replyTo: content.replyTo } : message,
+                body,
+              )
+            }
+          >
+            {t("modules.emails.reply")}
+          </Button>
+          <Button size="sm" variant="secondary" onPress={() => onCompose("forward", message, body)}>
+            {t("modules.emails.forward")}
+          </Button>
+        </div>
+      )}
       {message.attachments.length > 0 && (
         <section
           aria-label={t("modules.emails.attachments")}
@@ -128,7 +263,22 @@ function MessageContent({ message }: { message: EmailMessage }) {
                 className="flex items-center gap-2 break-all rounded-md border border-border p-2"
               >
                 <Icons.file aria-hidden className="size-4 shrink-0" />
-                <span>{attachment.name}</span>
+                {attachment.downloadable ? (
+                  <Button size="sm" variant="ghost" onPress={() => void download(attachment)}>
+                    {attachment.name}
+                  </Button>
+                ) : (
+                  <span>{attachment.name}</span>
+                )}
+                {attachment.unavailable && (
+                  <span>
+                    {t(
+                      attachment.tooLarge
+                        ? "modules.emails.attachmentTooLarge"
+                        : "modules.emails.attachmentUnavailable",
+                    )}
+                  </span>
+                )}
                 <span className="text-text-muted">{attachment.sizeLabel}</span>
               </li>
             ))}
@@ -147,15 +297,16 @@ export function ConversationView({
   conversation,
   titleId,
   onChange,
+  onCompose,
   actions = httpActions,
 }: {
   conversation: EmailConversation;
   titleId?: string;
   onChange?: (id: string, change: ConversationChange) => void;
   actions?: MailActions;
+  onCompose?: MessageCompose;
 }) {
   const t = useUiTranslations();
-  const orgFormat = useFormat();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<"reschedule" | "withdraw" | null>(null);
@@ -279,12 +430,11 @@ export function ConversationView({
       <div className="space-y-3">
         {messages.map((message, index) => (
           <div key={message.id} className="rounded-md border border-border">
-            <Disclosure
-              label={`${message.from.name || message.from.address} · ${formatDateTime(message.date, orgFormat)}`}
-              defaultExpanded={index === messages.length - 1}
-            >
-              <MessageContent message={message} />
-            </Disclosure>
+            <ConversationMessage
+              message={message}
+              expanded={index === messages.length - 1}
+              onCompose={!owner && !state ? onCompose : undefined}
+            />
           </div>
         ))}
       </div>
@@ -319,5 +469,27 @@ export function ConversationView({
         />
       ) : null}
     </article>
+  );
+}
+
+function ConversationMessage({
+  message,
+  expanded,
+  onCompose,
+}: {
+  message: EmailMessage;
+  expanded: boolean;
+  onCompose?: MessageCompose;
+}) {
+  const format = useFormat();
+  const [selected, setSelected] = useState(expanded);
+  return (
+    <Disclosure
+      label={`${message.from.name || message.from.address} · ${formatDateTime(message.date, format)}`}
+      isExpanded={selected}
+      onExpandedChange={setSelected}
+    >
+      <MessageContent message={message} selected={selected} onCompose={onCompose} />
+    </Disclosure>
   );
 }

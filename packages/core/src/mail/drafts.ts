@@ -35,11 +35,13 @@ export interface MailDraftAttachment {
 }
 export interface MailDraft extends Omit<MailDraftSummary, "attachmentCount"> {
   cc: string;
+  replyToMessageId?: string;
   bcc: string;
   attachments: MailDraftAttachment[];
 }
 
 const draftSchema = z.object({
+  replyToMessageId: z.string().min(1).max(256).optional(),
   to: z.string().max(RECIPIENTS_MAX).default(""),
   cc: z.string().max(RECIPIENTS_MAX).default(""),
   bcc: z.string().max(RECIPIENTS_MAX).default(""),
@@ -86,6 +88,7 @@ export class MailDraftStore {
           body_html: string;
           record_module: string | null;
           record_id: string | null;
+          reply_to_message_id: string | null;
           updated_at: string;
         }
       | undefined;
@@ -152,6 +155,7 @@ export class MailDraftStore {
         id: row.id,
         to: row.to_text,
         cc: row.cc_text,
+        ...(row.reply_to_message_id ? { replyToMessageId: row.reply_to_message_id } : {}),
         bcc: row.bcc_text,
         subject: row.subject,
         bodyHtml: row.body_html,
@@ -183,10 +187,10 @@ export class MailDraftStore {
     const result = await withOrg(this.ctx, (tx) =>
       tx.execute(sql`
         insert into mail_drafts as d (organization_id, id, owner_user_id, to_text, cc_text,
-          bcc_text, subject, body_html, record_module, record_id)
+          bcc_text, subject, body_html, record_module, record_id, reply_to_message_id)
         values (${this.ctx.orgId}, ${id}, ${this.ctx.userId}, ${text(value.to)}, ${text(value.cc)},
           ${text(value.bcc)}, ${text(value.subject)}, ${body}, ${value.record?.module ?? null},
-          ${value.record?.id ?? null})
+          ${value.record?.id ?? null}, ${value.replyToMessageId ?? null})
         on conflict (organization_id, id) do update set to_text = excluded.to_text,
           cc_text = excluded.cc_text, bcc_text = excluded.bcc_text, subject = excluded.subject,
           body_html = excluded.body_html, updated_at = now()
@@ -208,14 +212,17 @@ export class MailDraftStore {
     await withOrg(this.ctx, async (tx) => {
       await tx.execute(sql`
         insert into mail_drafts (organization_id, id, owner_user_id, to_text, cc_text, bcc_text,
-          subject, body_html, record_module, record_id)
+          subject, body_html, record_module, record_id, reply_to_message_id)
         select ${this.ctx.orgId}, ${id}, ${this.ctx.userId}, ${formatRecipientList(message.to)},
           ${formatRecipientList(message.cc)}, ${formatRecipientList(message.bcc)},
           ${message.subject},
           coalesce((select coalesce(b.body_html, '<div>' || replace(replace(replace(replace(b.body,
               '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), chr(10), '<br>') || '</div>')
             from mail_bodies b where ${of} and mailbox_id = ${message.mailboxId}
-              and ref = ${message.bodyRef}), ''), l.module, l.record_id
+              and ref = ${message.bodyRef}), ''), l.module, l.record_id,
+          (select p.id from mail_messages p where p.organization_id = ${this.ctx.orgId}
+            and p.mailbox_id = ${message.mailboxId} and p.message_id_header = ${message.inReplyTo}
+            and p.folder <> 'draft' order by p.at desc limit 1)
         from (select 1) one left join lateral (select initcap(module) as module, record_id
           from mail_links where ${of} and message_id = ${message.id}
           order by module, record_id limit 1) l on true`);

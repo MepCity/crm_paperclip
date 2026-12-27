@@ -25,6 +25,8 @@ export async function mailTouches(
         JOIN mail_links l ON l.organization_id = m.organization_id AND l.message_id = m.id
        WHERE m.organization_id = ${organizationId}
          AND m.folder <> 'draft' AND NOT l.ambiguous
+         AND (m.gmail_message_id IS NULL OR (m.folder = 'sent' AND m.provider_message_key <> m.id)
+           OR (m.shared_by_owner AND (m.folder = 'sent' OR m.received_for_automation)))
          AND m.at >= ${since.toISOString()}::timestamptz
        GROUP BY coalesce(m.message_id_header, m.id)`),
   );

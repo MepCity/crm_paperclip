@@ -17,16 +17,17 @@ export async function saveGoogleAttempt(
   sessionId: string,
   stateHash: string,
   sealedVerifier: string,
+  receiveEnabled: boolean,
 ) {
   await withOrg(ctx, (tx) =>
     tx.execute(sql`
     INSERT INTO mail_oauth_attempts (organization_id, user_id, session_id,
-      state_hash, sealed_verifier, expires_at)
+      state_hash, sealed_verifier, expires_at, receive_enabled)
     VALUES (${ctx.orgId}, ${ctx.userId}, ${sessionId}, ${stateHash}, ${sealedVerifier},
-      now() + ${GOOGLE_OAUTH_TTL_SECONDS}::integer * interval '1 second')
+      now() + ${GOOGLE_OAUTH_TTL_SECONDS}::integer * interval '1 second', ${receiveEnabled})
     ON CONFLICT (organization_id, user_id) DO UPDATE SET session_id = excluded.session_id,
       state_hash = excluded.state_hash, sealed_verifier = excluded.sealed_verifier,
-      expires_at = excluded.expires_at`),
+      expires_at = excluded.expires_at, receive_enabled = excluded.receive_enabled`),
   );
 }
 
@@ -34,15 +35,20 @@ export async function consumeGoogleAttempt(
   ctx: OrgContext,
   sessionId: string,
   stateHash: string,
-): Promise<string | null> {
+): Promise<{ verifier: string; receiveEnabled: boolean } | null> {
   const { rows } = await withOrg(ctx, (tx) =>
     tx.execute(sql`
     DELETE FROM mail_oauth_attempts
     WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
       AND session_id = ${sessionId} AND state_hash = ${stateHash} AND expires_at > now()
-    RETURNING sealed_verifier`),
+    RETURNING sealed_verifier, receive_enabled`),
   );
-  return rows[0] ? String(rows[0].sealed_verifier) : null;
+  return rows[0]
+    ? {
+        verifier: String(rows[0].sealed_verifier),
+        receiveEnabled: rows[0].receive_enabled === true,
+      }
+    : null;
 }
 
 /** Use the same organization lock as membership removal before installing a grant. */
@@ -105,11 +111,13 @@ async function readFile(blobs: BlobStore, orgId: string, blobId: string, size: n
 export async function loadPostgresSendContent(request: MailSendRequest, blobs: BlobStore) {
   const { organizationId, mailboxId, messageId } = request;
   const repository = createPostgresMailRepository();
-  const { content, rows } = await withOrg(systemOrgContext(organizationId), async (tx) => {
-    const message = await repository.findMessage(organizationId, messageId);
-    if (!message || message.mailboxId !== mailboxId) throw new NotFoundError();
-    const content = (await repository.contents(organizationId, [messageId])).get(messageId);
-    const { rows } = await tx.execute(sql`
+  const { content, rows, providerThreadId, providerAccount } = await withOrg(
+    systemOrgContext(organizationId),
+    async (tx) => {
+      const message = await repository.findMessage(organizationId, messageId);
+      if (!message || message.mailboxId !== mailboxId) throw new NotFoundError();
+      const content = (await repository.contents(organizationId, [messageId])).get(messageId);
+      const { rows } = await tx.execute(sql`
       SELECT a.id, a.name, b.id AS blob_id, b.byte_size, b.media_type, NULL::text AS content_id
       FROM mail_attachments a LEFT JOIN content_blobs b
         ON b.organization_id = a.organization_id AND b.id = a.blob_id AND b.state = 'ready'
@@ -121,8 +129,30 @@ export async function loadPostgresSendContent(request: MailSendRequest, blobs: B
         ON b.organization_id = i.organization_id AND b.id = i.blob_id AND b.state = 'ready'
       WHERE i.organization_id = ${organizationId} AND i.mailbox_id = ${mailboxId}
         AND i.ref = ${message.bodyRef}`);
-    return { content, rows };
-  });
+      const thread =
+        request.message.threadId && request.message.inReplyTo
+          ? await tx.execute(sql`
+        SELECT split_part(t.provider_thread_key, ':', 2) AS provider_id
+        FROM mail_threads t JOIN mail_mailboxes b ON b.organization_id = t.organization_id
+          AND b.id = t.mailbox_id
+        WHERE t.organization_id = ${organizationId}
+          AND t.mailbox_id = ${mailboxId} AND split_part(t.provider_thread_key, ':', 1) = b.receive_account::text
+          AND (t.id = ${request.message.threadId} OR t.receive_thread_id = ${request.message.threadId})
+        ORDER BY (t.provider_thread_key = (SELECT p.gmail_thread_key FROM mail_messages p
+          WHERE p.organization_id = ${organizationId} AND p.mailbox_id = ${mailboxId}
+            AND p.message_id_header = ${request.message.inReplyTo} AND p.folder <> 'draft'
+          ORDER BY p.at DESC LIMIT 1)) DESC NULLS LAST, t.id LIMIT 1`)
+          : null;
+      const account = await tx.execute(sql`SELECT receive_account FROM mail_mailboxes
+      WHERE organization_id = ${organizationId} AND id = ${mailboxId}`);
+      return {
+        content,
+        rows,
+        providerThreadId: thread?.rows[0]?.provider_id as string | undefined,
+        providerAccount: account.rows[0]?.receive_account as string | undefined,
+      };
+    },
+  );
   const inline = new Set(emailImageIds(content?.bodyHtml ?? ""));
   const files = new Map(rows.filter((row) => row.content_id === null).map((row) => [row.id, row]));
   const images = rows.filter((row) => inline.has(String(row.content_id)));
@@ -147,5 +177,7 @@ export async function loadPostgresSendContent(request: MailSendRequest, blobs: B
     text: request.message.bodyRef ? content?.body : undefined,
     html: content?.bodyHtml,
     attachments,
+    ...(providerThreadId ? { providerThreadId } : {}),
+    ...(providerAccount ? { providerAccount } : {}),
   };
 }

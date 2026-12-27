@@ -8,6 +8,7 @@ export interface ExitRuleContext {
   recordModule: CadenceModule;
   recordId: string;
   enrollmentCreatedAt: Date;
+  mailViewerId?: string;
   orgId: string;
   /** The organization's zone, in which a condition on a day is read. */
   timeZone?: string;
@@ -46,6 +47,7 @@ async function hasReplySince(context: ExitRuleContext): Promise<boolean> {
     recordId: context.recordId,
     address: typeof address === "string" ? address : null,
     since: context.enrollmentCreatedAt,
+    viewerId: context.mailViewerId,
   });
 }
 

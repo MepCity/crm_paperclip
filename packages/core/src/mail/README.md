@@ -52,11 +52,9 @@ the connector uses the transport for each HTTP call. Config comes from env names
 `readGmailConfig`; no values are committed. The refresh token is stored only as
 SecretBox ciphertext in a `CredentialStore` under the mailbox's `credentialRef`;
 access tokens stay in memory. A 401 triggers one refresh, then `auth_revoked`;
-429/5xx are `retryable` with `retryAfterSeconds`. Errors carry no provider body.
-The initial window is 30 days of Inbox + Sent; an expired history id falls back
-to it. Attachments within the 20 MiB limit get a provider locator `blobRef`
-(bytes are fetched later); larger ones are `not_stored`. `syncMailbox` is
-replay-safe.
+429, rate-limit 403s and 5xx are `retryable` with `retryAfterSeconds`. Errors carry no provider
+body. Production uses the bounded receive methods. The older connector port remains available
+for the ephemeral worker and its contract tests.
 
 ## MIME (`mime.ts`)
 
@@ -126,3 +124,24 @@ addresses and encrypted, ten-minute authorization attempts consumed in PostgreSQ
 resolves private message bodies and retained blobs before sending through the existing outbox.
 Revoked access marks the current grant as expired. Disconnect deletes credentials and cancels queued
 messages. A lost submission response stays delivery unknown. No receiving job is registered.
+
+## Implementation, stage 2
+
+The PostgreSQL receiver uses a separate queue lane and one active job per mailbox. It records a
+pre-window history cursor, Gmail page token, pending message ids and skip count. Each message
+and its progress commit under the current grant and job lease. A successful job releases its
+lease and either continues the window or waits two minutes. Recovery can recreate a missing job.
+The read budget allows a burst of 900 units and replenishes 1,800 units a minute per Google login.
+Provider Retry-After waits survive restarts and a manual refresh.
+
+The newest 30 days of Inbox and Sent are imported. History applies changes to labels and mailbox
+membership. Recovery from a stale history cursor also checks stored label state. Provider ids are
+scoped to the mailbox and Google address. The CRM keeps its own sent message and recognizes the
+provider copy by id or Message-ID. A reply uses the parent’s provider thread and reply headers.
+
+The receiver stores sanitized HTML and text separately from message metadata. Files over 20 MiB,
+unsupported file types, and content beyond the 25 MiB message budget are listed as unavailable.
+Other files are fetched at first use and run through the existing private blob file policy.
+A retained file remains available after disconnect. A file still at the provider needs the
+original connected grant. Archive and trash hide the message from the personal folders, while
+record links and sharing remain. The receiver keeps hidden metadata so a later restore can use it.

@@ -26,13 +26,14 @@ vi.mock("@crm/core", async (original) => ({
 import { getSession } from "@crm/core";
 import type { MailRepository } from "@crm/core/mail/types";
 import { GET } from "@/app/crm/v2.2/mail/conversations/route";
+import { GET as content } from "@/app/crm/v2.2/mail/messages/[id]/content/route";
 import { keepMailInMemory } from "./memory-state";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
 
 keepMailInMemory();
 
-/** The messages whose text has been read so far. */
+/** The messages whose content or marks were requested so far. */
 function readsOf(repository: MailRepository) {
   const contents = vi.spyOn(repository, "contents");
   return () => contents.mock.calls.flatMap(([, ids]) => ids);
@@ -92,13 +93,23 @@ describe("mail conversation read route", () => {
       messages: [
         {
           id: "message-demo-1",
-          body: "Message content.",
+          body: "",
+          needsContent: true,
           attachments: [{ sizeLabel: "1.2 KB" }],
         },
         { id: "message-demo-2" },
       ],
     });
     expect(JSON.stringify(data)).not.toMatch(/bodyRef|credentialRef|providerMessageKey|bcc/);
+    const id = "message-demo-1";
+    const response = await content(
+      new Request(`http://crm.test/crm/v2.2/mail/messages/${id}/content`, {
+        headers: { "X-CRM-ORG": "example" },
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { body: "Message content." } });
   });
   it.each(["disconnected", "error", "missing"])(
     "is disconnected for %s mailbox",
@@ -250,7 +261,7 @@ describe("long folders and waiting mail", () => {
     expect((await recordRequest("folder=inbox&after=nonsense")).status).toBe(400);
   });
 
-  it("ends a page early when its messages are large, and loses none", async () => {
+  it("lists every row without fetching the large bodies", async () => {
     const { add, repository } = await source();
     for (let index = 0; index < 30; index++) {
       await add(`m-${index}`);
@@ -258,6 +269,7 @@ describe("long folders and waiting mail", () => {
         body: "x".repeat(500_000),
       });
     }
+    const reads = vi.spyOn(repository, "contents");
     const seen: string[] = [];
     let after = "";
     let pages = 0;
@@ -267,7 +279,9 @@ describe("long folders and waiting mail", () => {
       after = next ?? "";
       pages++;
     } while (after);
-    expect(pages).toBeGreaterThan(2);
+    expect(pages).toBe(1);
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads.mock.calls[0]?.[2]).toBe(true);
     expect(seen).toHaveLength(31);
     expect(new Set(seen).size).toBe(31);
   });

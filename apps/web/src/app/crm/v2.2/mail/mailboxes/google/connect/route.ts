@@ -7,7 +7,8 @@ export const POST = apiRoute(
     const headers = { "Cache-Control": "no-store" };
     try {
       const session = await getSession(request.headers);
-      const url = session && (await beginGoogleConnection(ctx, session));
+      const input = (await request.json().catch(() => null)) as { receive?: unknown } | null;
+      const url = session && (await beginGoogleConnection(ctx, session, input?.receive === true));
       if (!url) return Response.json({ code: "unavailable" }, { status: 503, headers });
       return Response.json(
         { data: { url } },

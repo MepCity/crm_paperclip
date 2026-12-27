@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
+import { seedMessageCompose } from "../message-compose";
 import { inboxFixture } from "./fixture";
 import { InboxScreen } from "./inbox-screen";
 import type { EmailFolder } from "./view-model";
@@ -136,4 +137,67 @@ test("shows why queued mail was cancelled after the mailbox was disconnected", (
   expect(screen.getByRole("note").textContent).toContain(
     "The mailbox was disconnected before this email could be sent.",
   );
+});
+
+test("loads the open message on demand and blocks remote images until the reader asks", async () => {
+  const [conversation] = inboxFixture.conversations;
+  const message = conversation?.messages.at(-1);
+  if (!conversation || !message) throw new Error("Missing sample message");
+  const previous = window.location.href;
+  window.history.replaceState(null, "", "/crm/example/tab/Emails");
+  const fetcher = vi.fn().mockImplementation(async (input: string, options: RequestInit) => {
+    if (input.endsWith("/content")) {
+      return Response.json({
+        data: {
+          body: "Text",
+          inbound: true,
+          replyTo: [
+            { name: "", address: "replies@example.test" },
+            { name: "", address: "team@example.test" },
+          ],
+          bodyHtml: '<p>Text</p><img data-blocked-src="https://example.test/pixel">',
+        },
+      });
+    }
+    if (options.method === "PATCH") return new Response(null, { status: 204 });
+    return Response.json({ data: [] });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    render(
+      <InboxScreen
+        model={{
+          connected: true,
+          sync: { lastAt: null },
+          conversations: [{ ...conversation, messages: [{ ...message, needsContent: true }] }],
+        }}
+        folderParam="inbox"
+        messageParam={conversation.id}
+        onNavigate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Fetching emails…")).toBeTruthy();
+    const show = await screen.findByRole("button", { name: "Show images" });
+    const iframe = screen.getByTitle("Reading pane");
+    expect(iframe.getAttribute("sandbox")).toBe("allow-popups allow-popups-to-escape-sandbox");
+    expect(iframe.classList.contains("h-[60vh]")).toBe(true);
+    expect(iframe.classList.contains("min-h-[18rem]")).toBe(true);
+    expect(iframe.getAttribute("srcdoc")).not.toContain("example.test/pixel");
+    fireEvent.click(show);
+    expect(iframe.getAttribute("srcdoc")).toContain('src="https://example.test/pixel"');
+    expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/content"))).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const to = (await screen.findByRole("textbox", { name: "To" })) as HTMLInputElement;
+    expect(to.value).toBe("replies@example.test; team@example.test");
+  } finally {
+    window.history.replaceState(null, "", previous);
+    vi.unstubAllGlobals();
+  }
+});
+
+test("seeds the reply To field from From when there are no Reply-To addresses", async () => {
+  const message = inboxFixture.conversations[0]?.messages[0];
+  if (!message) throw new Error("Missing sample message");
+  const draft = await seedMessageCompose("reply", { ...message, replyTo: [] }, "", "Subject", "");
+  expect(draft.recipient).toEqual({ address: message.from.address });
 });

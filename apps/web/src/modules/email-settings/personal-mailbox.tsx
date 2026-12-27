@@ -32,6 +32,8 @@ export function PersonalMailbox({
   const t = useUiTranslations();
   const router = useRouter();
   const [connecting, setConnecting] = useState(false);
+  const [receiving, setReceiving] = useState(false);
+  const [enabling, setEnabling] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [failed, setFailed] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
@@ -44,12 +46,27 @@ export function PersonalMailbox({
     try {
       const result = (await apiFetch(orgSlug, `${mailboxApi}/google/connect`, {
         method: "POST",
+        body: { receive: true },
       })) as { data?: { url?: string } };
       if (!result.data?.url) throw new Error();
       window.location.assign(result.data.url);
     } catch {
       setFailed(true);
       setConnecting(false);
+    }
+  }
+
+  async function enableReceiving() {
+    setEnabling(true);
+    setFailed(false);
+    try {
+      await apiFetch(orgSlug, `${mailboxApi}/receiving`, { method: "POST" });
+      setReceiving(true);
+      router.refresh();
+    } catch {
+      setFailed(true);
+    } finally {
+      setEnabling(false);
     }
   }
 
@@ -105,6 +122,18 @@ export function PersonalMailbox({
                 <li>{t("modules.emailSettings.googleRecords")}</li>
                 <li>{t("modules.emailSettings.googleSync")}</li>
               </ul>
+            )}
+            <p className="mb-4 text-sm text-text-muted">
+              {t("modules.emailSettings.googleReceiveNotice")}
+            </p>
+            {connected && !mailbox.receiveEnabled && !receiving && (
+              <Button
+                variant="primary"
+                isDisabled={!settings.available || enabling}
+                onPress={enableReceiving}
+              >
+                {t("modules.emailSettings.googleEnableReceiving")}
+              </Button>
             )}
             {action}
           </>

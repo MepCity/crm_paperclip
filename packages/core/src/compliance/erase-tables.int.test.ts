@@ -34,7 +34,7 @@ const NOBODY = list(`
   data_backup_schedules deleted_dashboard_components deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users
   incentive_commissions incentive_entries incentive_history incentive_payments
   inventory_template_favorites invitations login_history macro_runs mail_credentials mail_mailboxes
-  mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships
+  mail_receive_skips mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships
   mcp_call_logs mcp_grants mcp_request_keys mcp_tokens motivator_results partner_company_merges partner_memberships password_reset_links public_rate_limits
   path_finder_daily path_finder_versions record_store_commits record_store_heads report_schedule_runs report_user_state
   sandbox_baseline sandbox_deployments sandbox_users sandboxes signal_preferences

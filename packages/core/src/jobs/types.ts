@@ -92,6 +92,7 @@ export interface JobQueue {
   recoverExpired(limit: number): Promise<number>;
   renew(fence: JobFence, leaseMs: number): Promise<boolean>;
   succeed(fence: JobFence): Promise<boolean>;
+  continueAt?(fence: JobFence, runAt: number): Promise<boolean>;
   fail(fence: JobFence, failure: JobFailure): Promise<boolean>;
   cancel(fence: JobFence): Promise<boolean>;
   /** Final failures whose domain row does not show them yet. Durable queues only. */

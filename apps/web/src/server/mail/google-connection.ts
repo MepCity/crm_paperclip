@@ -14,12 +14,16 @@ import {
 import {
   consumeGoogleAttempt,
   createPostgresCredentialStore,
+  enableMailboxReceiving,
+  enqueueMailboxReceiving,
   loadSecretBoxFromEnv,
+  prepareMailboxReceiving,
   saveGoogleAttempt,
   withCurrentMailMember,
 } from "@crm/core/mail/storage";
 import { mailboxOwnerKey } from "@crm/core/mail/types";
 import { appOrigin } from "@/lib/web-tabs";
+import { receivingWorker } from "./receiving";
 import { mailStates } from "./state";
 
 export const GOOGLE_CALLBACK_PATH = "/api/mail/google/callback";
@@ -66,6 +70,7 @@ export function googleCallbackOrg(headers: Headers) {
 export async function beginGoogleConnection(
   ctx: OrgContext,
   session: { sessionId: string; user: { id: string; email: string } },
+  receiveEnabled = false,
 ) {
   const options = googleMailConfig();
   if (!options || ctx.userId !== session.user.id || ctx.sandboxOf) return null;
@@ -79,7 +84,7 @@ export async function beginGoogleConnection(
     organizationId: ctx.orgId,
     purpose: purpose(session.sessionId, ctx.userId, stateHash),
   });
-  await saveGoogleAttempt(ctx, session.sessionId, stateHash, sealed);
+  await saveGoogleAttempt(ctx, session.sessionId, stateHash, sealed, receiveEnabled);
   return url;
 }
 
@@ -98,21 +103,22 @@ export async function completeGoogleConnection(
   if (!options) return "unavailable";
   try {
     const stateHash = googleStateHash(state);
-    const sealed = await consumeGoogleAttempt(ctx, sessionId, stateHash);
-    if (!sealed) return "invalid";
+    const attempt = await consumeGoogleAttempt(ctx, sessionId, stateHash);
+    if (!attempt) return "invalid";
     if (input.get("error") === "access_denied") return "denied";
     const code = input.get("code");
     if (!code || input.has("error")) return "failed";
-    const verifier = options.secretBox.open(sealed, {
+    const verifier = options.secretBox.open(attempt.verifier, {
       organizationId: ctx.orgId,
       purpose: purpose(sessionId, ctx.userId, stateHash),
     });
-    const { repository } = await mailStates.open(ctx);
+    const { repository, queue } = await mailStates.open(ctx);
     const connector = createGmailConnector({
       ...options,
       credentials: createPostgresCredentialStore(ctx.orgId),
     });
-    return await finishGoogleAuthorization({
+    let scheduled = false;
+    const result = await finishGoogleAuthorization({
       ...options,
       redirectUri: redirectUri(),
       code,
@@ -124,6 +130,7 @@ export async function completeGoogleConnection(
             const id = existing?.id ?? randomUUID();
             const credentialRef = randomUUID();
             if (existing) {
+              await prepareMailboxReceiving(ctx.orgId, id, address);
               await repository.connectMailbox(ctx.orgId, id, address, credentialRef);
             } else {
               await repository.createMailbox({
@@ -142,9 +149,13 @@ export async function completeGoogleConnection(
               { organizationId: ctx.orgId, id, credentialRef },
               refreshToken,
             );
+            if (attempt.receiveEnabled) await enableMailboxReceiving(ctx.orgId, id, ctx.userId);
+            scheduled = await enqueueMailboxReceiving(queue, ctx.orgId, id, ctx.userId, true);
           }),
         ),
     });
+    if (result === "connected" && scheduled) receivingWorker.wake();
+    return result;
   } catch {
     return "failed";
   }

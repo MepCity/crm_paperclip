@@ -44,5 +44,10 @@ export async function ownPersonalMailbox(ctx: OrgContext, email: string) {
   const { repository } = await mailStates.open(ctx);
   const [box] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
   if (!box || box.status === "disconnected") return null;
-  return { id: box.id, address: box.address ?? loginAddress(email) ?? "", status: box.status };
+  return {
+    id: box.id,
+    address: box.address ?? loginAddress(email) ?? "",
+    status: box.status,
+    ...(box.receiveEnabled ? { receiveEnabled: true } : {}),
+  };
 }

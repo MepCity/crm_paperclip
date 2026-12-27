@@ -396,6 +396,23 @@ Disconnect deletes the grant locally, requests revocation and cancels queued sen
 the existing outbox and single test recipient policy. A lost submission response stays unknown.
 Inbound synchronization and calendar remain outside this stage.
 
+## Implementation, stage 2
+
+Migration 0378 adds receive consent, durable Gmail progress and a queue claim lane for receiving.
+Connecting from the personal tab requests consent as part of the OAuth attempt. An existing grant
+keeps receiving disabled until its owner enables it. A pending-job index allows one active job per
+mailbox. Progress commits with each message under the current grant and job lease.
+
+The first pass reads the newest Inbox and Sent messages in a 30-day window, then replays history
+from the cursor captured before that pass. An expired cursor repeats the window and checks the
+labels of stored messages. Gmail labels govern folder membership. Messages continue to follow
+Q8 in the CRM, including mail removed from the provider folders.
+
+Lists read metadata. Opening a message retrieves its body, and opening a file retains a checked
+copy in private storage. The reader keeps remote images blocked until asked for that message.
+Mail imported from before consent and automated replies do not stop cadences. Calendar remains
+outside this stage.
+
 ## Alternatives not chosen now
 
 - Building only a UI against a fake backend: rejected by the board decision.

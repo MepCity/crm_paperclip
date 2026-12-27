@@ -7,10 +7,11 @@ import {
 import type { MappedMessage } from "./port";
 
 export interface GmailPart {
+  partId?: string;
   filename?: string;
   mimeType?: string;
   headers?: { name: string; value: string }[];
-  body?: { attachmentId?: string; size?: number };
+  body?: { attachmentId?: string; size?: number; data?: string };
   parts?: GmailPart[];
 }
 export interface GmailMessage {
@@ -18,6 +19,7 @@ export interface GmailMessage {
   threadId: string;
   labelIds?: string[];
   snippet?: string;
+  sizeEstimate?: number;
   internalDate?: string;
   payload?: GmailPart;
 }
@@ -60,6 +62,7 @@ function collectAttachments(part: GmailPart | undefined, into: GmailPart[]): voi
 }
 
 export function folderOf(labels: readonly string[] | undefined): MailFolder | null {
+  if (labels?.some((label) => ["TRASH", "SPAM", "DRAFT"].includes(label))) return null;
   if (labels?.includes("SENT")) return "sent";
   if (labels?.includes("INBOX")) return "inbox";
   return null;

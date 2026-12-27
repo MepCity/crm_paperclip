@@ -46,13 +46,19 @@ import { incentives } from "@/server/incentives";
 import { macros } from "@/server/macros/service";
 import { macroRunHandler } from "@/server/macros/worker";
 import { mailProvider } from "@/server/mail/provider";
+import {
+  googleReceiveHandler,
+  receivingWorker,
+  recoverGoogleReceiving,
+  shouldRunReceivingWorker,
+} from "@/server/mail/receiving";
 import { mailState } from "@/server/mail/state";
 import { massMails } from "@/server/mass-mail/service";
 import { massMailHandler } from "@/server/mass-mail/worker";
 import { motivator } from "@/server/motivator";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { stickyNotes } from "@/server/sticky-notes";
-import { jobCatalog, jobQueue } from "./queue";
+import { jobCatalog, jobQueue, mailReceiveQueue } from "./queue";
 import { activityAutomation, automationRecords } from "./records";
 import { runEach } from "./recovery";
 import { redistributeRecords } from "./redistribution";
@@ -202,6 +208,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
+    "mail receiving": () => recoverGoogleReceiving(orgId),
     "mass e-mails": () => massMails.recover(orgId),
     macros: () => macros.recover(orgId),
     incentives: () => incentives().follow(orgId),
@@ -250,6 +257,43 @@ export function startAutomation(): Runtime {
     },
   });
   worker.start();
+  let receiving: Worker | undefined;
+  let receivingStopping: Promise<unknown> | undefined;
+  const onReceiveEvent = (event: string) => {
+    if (event !== "ownership_lost") console.error(`mail receiving: ${event}`);
+  };
+  const wakeReceiving = () => {
+    if (stopped || receiving) return;
+    if (receivingStopping) {
+      void receivingStopping.then(wakeReceiving);
+      return;
+    }
+    const handler = googleReceiveHandler();
+    if (!handler) return;
+    receiving = new Worker({
+      queue: mailReceiveQueue,
+      catalog: jobCatalog,
+      workerId: `receive-${process.pid}-${randomUUID().slice(0, 8)}`,
+      concurrency: 4,
+      pollMs: POLL_MS,
+      drainMs: 5_000,
+      handlers: new HandlerRegistry([quietInSandbox(handler)]),
+      onEvent: onReceiveEvent,
+    });
+    receiving.start();
+  };
+  const idleReceiving = async () => {
+    const current = receiving;
+    receiving = undefined;
+    if (!current) return receivingStopping;
+    receivingStopping = current.stop();
+    try {
+      await receivingStopping;
+    } finally {
+      receivingStopping = undefined;
+    }
+  };
+  receivingWorker.wake = wakeReceiving;
 
   let round = 0;
   let stopped = false;
@@ -265,6 +309,11 @@ export function startAutomation(): Runtime {
       console.error("automation: expired copies stayed", error),
     );
     try {
+      if (await shouldRunReceivingWorker()) wakeReceiving();
+      else if (receiving) {
+        await idleReceiving();
+        if (await shouldRunReceivingWorker()) wakeReceiving();
+      }
       for (const orgId of await listOrganizationIds()) {
         if (stopped) return;
         await reconcile(orgId, deep).catch((error: unknown) =>
@@ -286,7 +335,8 @@ export function startAutomation(): Runtime {
       stopped = true;
       clearTimeout(timer);
       getFunctions().stopRunning();
-      await worker.stop();
+      receivingWorker.wake = () => {};
+      await Promise.all([worker.stop(), idleReceiving()]);
       if (shared[runtimeKey] === runtime) shared[runtimeKey] = undefined;
     },
   };

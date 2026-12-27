@@ -14,6 +14,7 @@ import type { RelatedListControlDefinition } from "@/modules/types";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
 import { ConversationMarks, ConversationView } from "../conversation-view";
+import { type MessageDraftSeed, seedMessageCompose } from "../message-compose";
 import { EMAIL_CARD_TABS } from "./fixtures";
 import type { EmailsRecordCardProps, EmailTabKey } from "./types";
 import { loadRecordEmails, useRecordEmails } from "./use-record-emails";
@@ -78,7 +79,7 @@ export function EmailsRecordCard({
   const orgFormat = useFormat();
   const canSend = useModulePermission(parentModule, "sendEmail");
   /** The open compose window: a new message or a stored draft. */
-  const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
+  const [compose, setCompose] = useState<MessageDraftSeed | null>(null);
   const [sent, setSent] = useState("");
   const [activeTab, setActiveTab] = useState<EmailTabKey>(initialTab);
 
@@ -130,9 +131,9 @@ export function EmailsRecordCard({
 
       {compose && (
         <RecordCompose
-          recipient={recipient}
+          {...compose}
+          recipient={compose.recipient === undefined ? recipient : compose.recipient}
           record={parentModule && recordId ? { module: parentModule, id: recordId } : undefined}
-          draftId={compose.draftId}
           onClose={() => setCompose(null)}
           onSent={({ scheduledAt }) => {
             setSent(
@@ -153,7 +154,30 @@ export function EmailsRecordCard({
           onOpenChange={(open) => !open && setOpenId(null)}
         >
           <div className="space-y-4 p-6 text-text">
-            <ConversationView conversation={opened} titleId={titleId} onChange={emails.change} />
+            <ConversationView
+              conversation={opened}
+              titleId={titleId}
+              onChange={emails.change}
+              onCompose={async (mode, message, body) => {
+                setSent("");
+                try {
+                  const seed = await seedMessageCompose(
+                    mode,
+                    message,
+                    body,
+                    opened.subject,
+                    t("modules.emails.quotedFrom", {
+                      sender: message.from.name || message.from.address,
+                      time: formatDateTime(message.date, orgFormat),
+                    }),
+                  );
+                  setOpenId(null);
+                  setCompose(seed);
+                } catch {
+                  setSent(t("modules.emails.actionFailed"));
+                }
+              }}
+            />
             <div className="flex justify-end">
               <Button variant="secondary" onPress={() => setOpenId(null)}>
                 {t("common.actions.close")}

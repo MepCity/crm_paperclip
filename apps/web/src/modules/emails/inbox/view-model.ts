@@ -20,11 +20,21 @@ export type EmailAddress = { name: string; address: string };
 export type EmailMessage = {
   id: string;
   from: EmailAddress;
+  replyTo?: readonly EmailAddress[];
   to: readonly EmailAddress[];
   cc: readonly EmailAddress[];
   date: string;
   body: string;
-  attachments: readonly { id: string; name: string; sizeLabel: string }[];
+  needsContent?: boolean;
+  folder?: "inbox" | "sent" | "draft";
+  attachments: readonly {
+    id: string;
+    name: string;
+    sizeLabel: string;
+    unavailable?: boolean;
+    tooLarge?: boolean;
+    downloadable?: boolean;
+  }[];
 };
 export type EmailConversation = {
   id: string;
@@ -43,6 +53,8 @@ export type EmailConversation = {
 };
 export type InboxViewModel = {
   connected: boolean;
+  accessEnded?: boolean;
+  sync?: { lastAt: string | null };
   conversations: readonly EmailConversation[];
   /** Where the next page starts, if the folder has more. */
   next?: string;

@@ -45,7 +45,7 @@ export function recordRecipient(fields: Readonly<Record<string, unknown>>): Reco
 
 type Props = Pick<
   MailComposeProps,
-  "record" | "draftId" | "initialFiles" | "onClose" | "onSent"
+  "record" | "draftId" | "initialFiles" | "initialMessage" | "onClose" | "onSent"
 > & {
   recipient?: RecordRecipient;
 };

@@ -2,8 +2,9 @@
 
 import { isAppError } from "@crm/core/errors";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UnexpectedApiError } from "@/lib/api/wire/errors";
+import { refreshMailbox } from "@/lib/mail/http-port";
 import type { ConversationChange } from "../conversation-view";
 import { loadInboxHttp } from "./http-loader";
 import { InboxScreen } from "./inbox-screen";
@@ -26,6 +27,14 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
   const params = useSearchParams();
   const folder = emailFolders.find((item) => item.id === params.get("folder"))?.id ?? "inbox";
   const [state, setState] = useState<LoadState | null>(null);
+  const [refreshUntil, setRefreshUntil] = useState<{ lastAt: string | null; until: number } | null>(
+    null,
+  );
+  const opened = useRef(false);
+
+  useEffect(() => {
+    if (load === loadInboxHttp) void refreshMailbox().catch(() => {});
+  }, [load]);
 
   useEffect(() => {
     let live = true;
@@ -38,7 +47,13 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
     async function fetchFolder() {
       try {
         const model = await load(folder);
-        if (live) setState({ folder, load, status: "ready", model });
+        if (live) {
+          setState({ folder, load, status: "ready", model });
+          if (!opened.current && model.sync) {
+            opened.current = true;
+            setRefreshUntil({ lastAt: model.sync.lastAt, until: Date.now() + 30_000 });
+          }
+        }
       } catch (error) {
         const denied =
           (isAppError(error) && error.code === "forbidden") ||
@@ -54,9 +69,14 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
   }, [folder, load]);
 
   /** The folder again, without the loading state: what is shown stays until the answer is there. */
-  async function refresh() {
+  async function refresh(enqueue = false) {
     if (state?.status !== "ready") return;
     const shown = state;
+    if (enqueue) {
+      await refreshMailbox().catch(() => {});
+      if (shown.model.sync)
+        setRefreshUntil({ lastAt: shown.model.sync.lastAt, until: Date.now() + 30_000 });
+    }
     const model = await load(shown.folder).catch(() => null);
     if (model)
       setState((now) =>
@@ -113,6 +133,36 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
     }
   }
 
+  const loadingInitial = state?.status === "ready" && state.model.sync?.lastAt === null;
+  const waitingForRefresh = Boolean(
+    refreshUntil && state?.model.sync && state.model.sync.lastAt === refreshUntil.lastAt,
+  );
+  useEffect(() => {
+    if (!loadingInitial && !waitingForRefresh) return;
+    let live = true;
+    const timer = setInterval(() => {
+      if (!loadingInitial && refreshUntil && Date.now() >= refreshUntil.until) {
+        setRefreshUntil(null);
+        return;
+      }
+      void load(folder).then(
+        (model) => {
+          if (!live) return;
+          setState((now) =>
+            now?.folder === folder && now.load === load && now.status === "ready"
+              ? { ...now, model }
+              : now,
+          );
+        },
+        () => {},
+      );
+    }, 5000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [loadingInitial, waitingForRefresh, refreshUntil, folder, load]);
+
   const status = state?.folder === folder && state.load === load ? state.status : "loading";
   return (
     <InboxScreen
@@ -122,6 +172,7 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
       onLoadMore={() => void loadMore()}
       onChange={change}
       onSent={() => void refresh()}
+      onRefresh={() => void refresh(true)}
       folderParam={params.get("folder")}
       messageParam={params.get("message")}
       onNavigate={(folder, messageId) => {

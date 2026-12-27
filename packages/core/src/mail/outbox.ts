@@ -13,10 +13,12 @@ import {
   type JobQueue,
 } from "../jobs";
 import { isOptedOut, isRestricted, recordRestrictions } from "../records/restrictions";
+import { parseDomain } from "../security/domain-model";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
+import { replyHeaders } from "./reply";
 import { createMailService, type MailServiceOptions } from "./service";
 import { mailSyncJobDefinition } from "./sync";
 import {
@@ -74,7 +76,12 @@ export interface MailSendRequest {
   messageId: string;
   /** Stable intent key (the outbox id): use it as the provider idempotency key if supported. */
   idempotencyKey: string;
-  message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef">;
+  message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef"> & {
+    messageIdHeader?: string;
+    inReplyTo?: string;
+    references?: string[];
+    threadId?: string;
+  };
   attachments: readonly OutboundAttachment[];
 }
 /** Provider certainly did not send. `reason` must be a safe public code; `cause` is never stored. */
@@ -85,7 +92,12 @@ export type MailRejected = {
   cause?: unknown;
 };
 export type MailSendResult =
-  | { status: "accepted"; providerMessageId: string; senderAddress?: string }
+  | {
+      status: "accepted";
+      providerMessageId: string;
+      senderAddress?: string;
+      providerThreadKey?: string;
+    }
   | MailRejected
   | { status: "unknown" };
 /** Trusted provider port; createGmailMailSender provides the Gmail adapter. */
@@ -126,6 +138,7 @@ export const composeMailSchema = z
     summary: z.string().max(2000).default(""),
     /** Private content-store reference to the body. */
     bodyRef: z.string().min(1).max(256).nullable().default(null),
+    replyToMessageId: z.string().min(1).max(256).optional(),
     attachments: z
       .array(
         z
@@ -249,6 +262,18 @@ export function createMailOutbox(
     record: MailRecordRef | undefined,
   ): Promise<OutboxItem> {
     const outboxId = body.idempotencyKey;
+    const parent = body.replyToMessageId
+      ? await repo.findMessage(ctx.orgId, body.replyToMessageId)
+      : null;
+    if (
+      body.replyToMessageId &&
+      (!parent ||
+        parent.organizationId !== ctx.orgId ||
+        parent.mailboxId !== body.mailboxId ||
+        parent.folder === "draft")
+    )
+      throw new NotFoundError();
+    const headers = parent ? replyHeaders(parent) : { inReplyTo: null, references: [] };
     const existing = await repo.findOutboxItem(ctx.orgId, outboxId);
     if (existing && existing.mailboxId !== body.mailboxId) {
       throw new ConflictError("This idempotency key was used for another mailbox.");
@@ -262,6 +287,7 @@ export function createMailOutbox(
       subject: body.subject,
       summary: body.summary,
       bodyRef: body.bodyRef,
+      inReplyTo: headers.inReplyTo,
       scheduledAt: body.scheduledAt ? Date.parse(body.scheduledAt) : null,
       attachments: body.attachments.map((a) => [a.id, a.name, a.size, a.contentType, a.blobRef]),
     });
@@ -283,6 +309,7 @@ export function createMailOutbox(
         subject: stored?.subject,
         summary: stored?.summary,
         bodyRef: stored?.bodyRef,
+        inReplyTo: stored?.inReplyTo,
         scheduledAt: existing.scheduledAt ? Date.parse(existing.scheduledAt) : null,
         attachments: files,
       });
@@ -291,15 +318,16 @@ export function createMailOutbox(
       }
       draftId = existing.messageId;
     } else {
+      const domain = body.from.address.slice(body.from.address.lastIndexOf("@") + 1).toLowerCase();
+      const messageIdDomain = parseDomain(domain) === domain ? domain : "crm.local";
       const draft = await repo.upsertMessage({
         organizationId: ctx.orgId,
         id: `${outboxId}-draft`,
         mailboxId: body.mailboxId,
-        threadId: null,
+        threadId: parent?.threadId ?? null,
         providerMessageKey: `outbox:${outboxId}`,
-        messageIdHeader: null,
-        inReplyTo: null,
-        references: [],
+        messageIdHeader: `<${createHash("sha256").update(`${ctx.orgId}:${outboxId}`).digest("hex")}@${messageIdDomain}>`,
+        ...headers,
         subject: body.subject,
         from: [body.from],
         to: body.to,
@@ -569,11 +597,22 @@ export function createMailSendHandler(options: OutboxOptions) {
     const sent = await repo.transaction(c.organizationId, item.id, async () => {
       // Another worker may have taken this one for dead meanwhile. It is gone if it was erased.
       if (!(await move(c, item.id, ["sending", "unknown"], "sent", null))) return null;
-      const { senderAddress } = delivery;
+      const { senderAddress, providerThreadKey } = delivery;
+      const threadId =
+        draft.threadId ?? (providerThreadKey ? `${draft.mailboxId}:${providerThreadKey}` : null);
+      if (threadId && providerThreadKey && !draft.threadId) {
+        await repo.putThread({
+          organizationId: c.organizationId,
+          mailboxId: draft.mailboxId,
+          id: threadId,
+          providerThreadKey,
+          source: "provider",
+        });
+      }
       const copy = await repo.upsertMessage({
         ...draft,
         id: `${item.id}-sent`,
-        threadId: null,
+        threadId,
         providerMessageKey: delivery.providerMessageId,
         from: senderAddress
           ? draft.from.map((from, index) =>
@@ -675,6 +714,9 @@ export function createMailSendHandler(options: OutboxOptions) {
           bcc: draft.bcc,
           summary: draft.summary,
           bodyRef: draft.bodyRef,
+          ...(draft.messageIdHeader ? { messageIdHeader: draft.messageIdHeader } : {}),
+          ...(draft.inReplyTo ? { inReplyTo: draft.inReplyTo, references: draft.references } : {}),
+          ...(draft.threadId ? { threadId: draft.threadId } : {}),
         },
         attachments,
       };

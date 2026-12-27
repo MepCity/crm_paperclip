@@ -5,6 +5,7 @@ import {
   type ConversationPage,
   DELIVERY_UNKNOWN,
   MAILBOX_DISCONNECTED,
+  MAX_INBOUND_ATTACHMENT_BYTES,
   type MailParticipant,
   type MailRecordModule,
   OPTED_OUT,
@@ -37,10 +38,8 @@ const mailRecordNames = Object.keys(recordModules) as MailRecordName[];
 export const isMailRecordName = (name: string | undefined): name is MailRecordName =>
   mailRecordNames.some((known) => known === name);
 
-/** A page ends with this many conversations, or once their text is larger than this. */
+/** A page contains only conversation metadata. */
 const PAGE_SIZE = 50;
-const PAGE_BYTES = 4_000_000;
-const READ_AT_ONCE = 10;
 
 async function mailSource(ctx: OrgContext): Promise<MailServiceOptions> {
   const { repository } = await mailStates.open(ctx);
@@ -159,60 +158,90 @@ export async function listMailConversations(
   const owners = others.length ? await repository.owners(ctx.orgId, [...new Set(others)]) : null;
 
   const data: EmailConversation[] = [];
-  let bytes = 0;
-  let next = found.next;
-  for (let start = 0; start < found.conversations.length; start += READ_AT_ONCE) {
-    if (bytes > PAGE_BYTES) {
-      next = found.conversations[start - 1]?.place ?? null;
-      break;
-    }
-    const groups = found.conversations.slice(start, start + READ_AT_ONCE);
-    const ids = groups.flatMap(({ messages }) => messages.map(({ id }) => id));
-    const contents = await repository.contents(ctx.orgId, ids);
-    const files = await repository.attachments(ctx.orgId, ids);
-    for (const { mailboxId, messages } of groups) {
-      const last = messages.at(-1);
-      if (!last) continue;
-      const mail = waiting.get(last.id);
-      const own = mine.has(mailboxId);
-      const owner = owners?.get(mailboxId);
-      const marked = (mark: "unread" | "starred") =>
-        own && messages.some(({ id }) => contents.get(id)?.[mark]);
-      data.push({
-        id: scope === "scheduled" ? last.id : (last.threadId ?? last.id),
-        folder: scope === "scheduled" ? scope : last.folder === "draft" ? "drafts" : last.folder,
-        subject: last.subject,
-        snippet: last.summary,
-        unread: marked("unread"),
-        ...(marked("starred") ? { starred: true } : {}),
-        ...(own
-          ? { shared: messages.every(({ sharedByOwner }) => sharedByOwner) }
-          : { owner: { name: owner?.name ?? "", former: owner?.former ?? true } }),
-        ...(mail ? { state: stateOf(mail.item) } : {}),
-        messages: messages.map((row) => {
-          const sender = row.from[0];
-          if (!sender) throw new Error("Mail message is missing its sender.");
-          const body = contents.get(row.id)?.body ?? "";
-          bytes += body.length;
-          return {
-            id: row.id,
-            from: address(sender),
-            to: row.to.map(address),
-            cc: row.cc.map(address),
-            date: waiting.get(row.id)?.at ?? row.sentAt ?? row.receivedAt ?? "1970-01-01T00:00:00Z",
-            body,
-            attachments: files
-              .filter((file) => file.organizationId === ctx.orgId && file.messageId === row.id)
-              .map(({ id, name, size }) => ({ id, name, sizeLabel: sizeLabel(size) })),
-          };
-        }),
-      });
-    }
+  const ids = found.conversations.flatMap(({ messages }) => messages.map(({ id }) => id));
+  const [contents, files] = await Promise.all([
+    repository.contents(ctx.orgId, ids, true),
+    repository.attachments(ctx.orgId, ids),
+  ]);
+  type ListAttachment = EmailConversation["messages"][number]["attachments"][number];
+  const filesByMessage = new Map<string, ListAttachment[]>();
+  for (const file of files) {
+    if (file.organizationId !== ctx.orgId) continue;
+    const list = filesByMessage.get(file.messageId) ?? [];
+    list.push({
+      id: file.id,
+      name: file.name,
+      sizeLabel: sizeLabel(file.size),
+      ...(file.storage === "not_stored"
+        ? {
+            unavailable: true,
+            tooLarge:
+              file.size > MAX_INBOUND_ATTACHMENT_BYTES ||
+              contents.get(file.messageId)?.oversized === true,
+          }
+        : { downloadable: true }),
+    });
+    filesByMessage.set(file.messageId, list);
   }
+  for (const { mailboxId, messages } of found.conversations) {
+    const last =
+      scope === "inbox" || scope === "sent"
+        ? (messages.findLast(({ folder }) => folder === scope) ?? messages.at(-1))
+        : messages.at(-1);
+    if (!last) continue;
+    const mail = waiting.get(last.id);
+    const own = mine.has(mailboxId);
+    const owner = owners?.get(mailboxId);
+    const marked = (mark: "unread" | "starred") =>
+      own && messages.some(({ id }) => contents.get(id)?.[mark]);
+    data.push({
+      id: scope === "scheduled" ? last.id : (last.threadId ?? last.id),
+      folder: typeof scope === "string" ? scope : last.folder === "draft" ? "drafts" : last.folder,
+      subject: last.subject,
+      snippet: last.summary,
+      unread: marked("unread"),
+      ...(marked("starred") ? { starred: true } : {}),
+      ...(own
+        ? { shared: messages.every(({ sharedByOwner }) => sharedByOwner) }
+        : { owner: { name: owner?.name ?? "", former: owner?.former ?? true } }),
+      ...(mail ? { state: stateOf(mail.item) } : {}),
+      messages: messages.map((row) => {
+        const sender = row.from[0];
+        if (!sender) throw new Error("Mail message is missing its sender.");
+        return {
+          id: row.id,
+          from: address(sender),
+          to: row.to.map(address),
+          cc: row.cc.map(address),
+          date: waiting.get(row.id)?.at ?? row.sentAt ?? row.receivedAt ?? "1970-01-01T00:00:00Z",
+          body: "",
+          needsContent: Boolean(row.bodyRef),
+          folder: row.folder,
+          attachments: filesByMessage.get(row.id) ?? [],
+        };
+      }),
+    });
+  }
+  const box = boxes[0];
   return {
     connected,
+    ...(!target && box && box.status !== "connected" ? { accessEnded: true } : {}),
+    ...(!target && box?.receiveEnabled && connected ? { sync: { lastAt: box.lastSyncAt } } : {}),
     data,
-    ...(next === null ? {} : { next }),
+    ...(found.next === null ? {} : { next: found.next }),
     ...(found.total === null || found.total === data.length ? {} : { total: found.total }),
+  };
+}
+
+export async function readMailContent(ctx: OrgContext, id: string) {
+  const source = await mailReadSource.create(ctx);
+  const message = await createMailService(ctx, source).getMessage(id);
+  const content = (await source.repository.contents(ctx.orgId, [message.id])).get(message.id);
+  return {
+    body: content?.body ?? "",
+    bodyHtml: content?.bodyHtml,
+    ...(message.replyTo ? { replyTo: message.replyTo.map(address) } : {}),
+    inbound: content?.inbound,
+    oversized: content?.oversized,
   };
 }

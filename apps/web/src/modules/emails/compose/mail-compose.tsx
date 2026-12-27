@@ -77,6 +77,7 @@ export interface MailComposeProps {
   /** Reads the font new messages are written in; organization routes use the HTTP default. */
   font?: () => Promise<MailFont>;
   initialTo?: string;
+  initialMessage?: { subject: string; bodyHtml: string; replyToMessageId?: string };
   /** Attached as soon as the window opens; the message then is a draft. */
   initialFiles?: readonly File[];
   /** The record the message is about: its values fill templates and its card lists the draft. */
@@ -143,6 +144,7 @@ function ComposeWindow({
   signatures: readSignatures,
   font: readFont,
   initialTo = "",
+  initialMessage,
   initialFiles,
   record,
   draft,
@@ -170,8 +172,11 @@ function ComposeWindow({
     to: draft?.to ?? initialTo,
     cc: draft?.cc ?? "",
     bcc: draft?.bcc ?? "",
-    subject: draft?.subject ?? "",
-    bodyHtml: draft?.bodyHtml ?? "",
+    subject: draft?.subject ?? initialMessage?.subject ?? "",
+    bodyHtml: draft?.bodyHtml ?? initialMessage?.bodyHtml ?? "",
+    ...((draft?.replyToMessageId ?? initialMessage?.replyToMessageId)
+      ? { replyToMessageId: draft?.replyToMessageId ?? initialMessage?.replyToMessageId }
+      : {}),
     record: about,
   }));
   const latest = useRef(content);
@@ -324,6 +329,9 @@ function ComposeWindow({
         blobRef: `draft:${id}:${file.id}`,
       })),
       ...(about ? { record: about } : {}),
+      ...(latest.current.replyToMessageId
+        ? { replyToMessageId: latest.current.replyToMessageId }
+        : {}),
       ...(plan.current ? { scheduledAt: plan.current } : {}),
       ...(separately.current ? { separately: true } : {}),
     };

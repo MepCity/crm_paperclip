@@ -3,6 +3,7 @@ export interface HttpRequest {
   url: string;
   headers: Record<string, string>;
   body?: string;
+  maxResponseBytes?: number;
   /** Transports must honor cancellation; a failed send may already be accepted. */
   signal?: AbortSignal;
 }
@@ -53,10 +54,18 @@ export function gmailEndpoint(endpoint: string, env: Env): string {
 const googleHttpOrigins = new Set(
   [gmailEndpoints.token, gmailEndpoints.api].map((url) => new URL(url).origin),
 );
+const TRANSPORT_FAILURE = "Google mail transport failed.";
+
+export class GmailResponseTooLarge extends Error {
+  constructor() {
+    super(TRANSPORT_FAILURE);
+  }
+}
+
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
 export function createGmailHttpTransport(env: Env, fetcher: typeof fetch = fetch): HttpTransport {
-  return async ({ url, signal, ...request }) => {
+  return async ({ url, signal, maxResponseBytes = MAX_RESPONSE_BYTES, ...request }) => {
     try {
       const target = new URL(url);
       if (!googleHttpOrigins.has(target.origin) || target.username || target.password) {
@@ -78,9 +87,9 @@ export function createGmailHttpTransport(env: Env, fetcher: typeof fetch = fetch
             const { value, done } = await reader.read();
             if (done) break;
             size += value.byteLength;
-            if (size > MAX_RESPONSE_BYTES) {
+            if (size > maxResponseBytes) {
               await reader.cancel();
-              throw new Error();
+              throw new GmailResponseTooLarge();
             }
             chunks.push(value);
           }
@@ -93,8 +102,9 @@ export function createGmailHttpTransport(env: Env, fetcher: typeof fetch = fetch
         headers: Object.fromEntries(response.headers),
         body: Buffer.concat(chunks, size).toString("utf8"),
       };
-    } catch {
-      throw new Error("Google mail transport failed.");
+    } catch (error) {
+      if (error instanceof GmailResponseTooLarge) throw error;
+      throw new Error(TRANSPORT_FAILURE);
     }
   };
 }

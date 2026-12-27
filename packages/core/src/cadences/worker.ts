@@ -290,6 +290,7 @@ export async function executeCadenceStep(
         recordModule: enrollment.recordModule as CadenceModule,
         recordId: enrollment.recordId,
         enrollmentCreatedAt: enrollment.createdAt,
+        mailViewerId: enrollment.enrolledBy,
         recordService,
         mailRepository: params.deps?.mailRepository,
       });

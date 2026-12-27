@@ -32,6 +32,7 @@ export const mailboxAccountSchema = z
     address: mailboxAddressSchema.nullable().default(null),
     credentialRef: id.nullable(),
     lastSyncAt: instant.nullable(),
+    receiveEnabled: z.boolean().optional(),
     /** A safe public reason, never a raw provider error or secret. */
     lastError: z.string().nullable(),
     syncWindowDays: z.number().int().positive().default(30),
@@ -59,6 +60,7 @@ export const mailParticipantSchema = z
   })
   .strict();
 export type MailParticipant = z.infer<typeof mailParticipantSchema>;
+export const MAX_REPLY_TO_ADDRESSES = 10;
 export const mailMessageSchema = z
   .object({
     organizationId: id,
@@ -71,6 +73,7 @@ export const mailMessageSchema = z
     references: z.array(z.string()),
     subject: z.string(),
     from: z.array(mailParticipantSchema).min(1),
+    replyTo: z.array(mailParticipantSchema).min(1).max(MAX_REPLY_TO_ADDRESSES).optional(),
     to: z.array(mailParticipantSchema),
     cc: z.array(mailParticipantSchema),
     bcc: z.array(mailParticipantSchema),
@@ -184,7 +187,10 @@ export interface MailMarks {
   unread: boolean;
   starred: boolean;
 }
-export interface MailContent extends MailBody, MailMarks {}
+export interface MailContent extends MailBody, MailMarks {
+  inbound?: boolean;
+  oversized?: boolean;
+}
 /** Whose mailbox it is. `name` is null when the person cannot be found any more. */
 export interface MailOwner {
   userId: string;
@@ -288,7 +294,7 @@ export interface MailRepository {
   /** An inbox message since then that is linked to the record or comes from the address. */
   hasReply(
     organizationId: string,
-    from: MailRecordRef & { address: string | null; since: Date },
+    from: MailRecordRef & { address: string | null; since: Date; viewerId?: string },
   ): Promise<boolean>;
   setShared(organizationId: string, messageId: string, shared: boolean): Promise<void>;
   /** All of these messages or, if one is missing, none. */
@@ -303,6 +309,7 @@ export interface MailRepository {
   contents(
     organizationId: string,
     messageIds: readonly string[],
+    metadataOnly?: boolean,
   ): Promise<Map<string, MailContent>>;
 
   putAttachment(input: MailAttachmentMeta): Promise<MailAttachmentMeta>;

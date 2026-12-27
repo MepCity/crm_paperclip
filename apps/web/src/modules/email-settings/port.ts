@@ -43,6 +43,11 @@ export const googleConnectionResults = [
 
 export type PersonalMailboxSettings = {
   available: boolean;
-  mailbox: { id: string; address: string; status: "connected" | "error" } | null;
+  mailbox: {
+    id: string;
+    address: string;
+    status: "connected" | "error";
+    receiveEnabled?: boolean;
+  } | null;
   result?: (typeof googleConnectionResults)[number];
 };

@@ -18,6 +18,7 @@ import {
   ConversationView,
   type MailActions,
 } from "../conversation-view";
+import { type MessageDraftSeed, seedMessageCompose } from "../message-compose";
 import {
   type EmailFolder,
   emailFolders,
@@ -35,6 +36,7 @@ export function InboxScreen({
   onLoadMore,
   onChange,
   onSent,
+  onRefresh,
   actions,
 }: {
   model: InboxViewModel;
@@ -48,13 +50,14 @@ export function InboxScreen({
   onChange?: (id: string, change: ConversationChange) => void;
   /** A message was sent or planned from here. */
   onSent?: () => void;
+  onRefresh?: () => void;
   actions?: MailActions;
 }) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const [deniedDismissed, setDeniedDismissed] = useState(false);
   /** The open compose window: a new message or a stored draft. */
-  const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
+  const [compose, setCompose] = useState<MessageDraftSeed | null>(null);
   const [sent, setSent] = useState("");
   const drafts = useDrafts();
 
@@ -120,10 +123,27 @@ export function InboxScreen({
           {t("modules.emails.compose")}
         </Button>
         {sent && <p role="status">{sent}</p>}
+        {onRefresh && (
+          <Button variant="secondary" onPress={onRefresh} isDisabled={Boolean(loadState)}>
+            {t("modules.emails.refresh")}
+          </Button>
+        )}
       </div>
+      {model.accessEnded && (
+        <p className="px-3 pt-3 text-sm text-text-muted">
+          {t("modules.emails.accessEnded")} <MailboxSettingsLink orgSlug={browserComposeOrg()} />
+        </p>
+      )}
+      {model.sync && (
+        <p role="status" className="px-3 pt-3 text-sm text-text-muted">
+          {model.sync.lastAt
+            ? t("modules.emails.lastSynced", { time: formatDateTime(model.sync.lastAt, orgFormat) })
+            : t("modules.emails.fetching")}
+        </p>
+      )}
       {compose && (
         <RecordCompose
-          draftId={compose.draftId}
+          {...compose}
           onClose={() => setCompose(null)}
           onSent={({ scheduledAt }) => {
             setSent(
@@ -269,6 +289,25 @@ export function InboxScreen({
               conversation={selected}
               onChange={onChange}
               actions={actions}
+              onCompose={async (mode, message, body) => {
+                setSent("");
+                try {
+                  setCompose(
+                    await seedMessageCompose(
+                      mode,
+                      message,
+                      body,
+                      selected.subject,
+                      t("modules.emails.quotedFrom", {
+                        sender: message.from.name || message.from.address,
+                        time: formatDateTime(message.date, orgFormat),
+                      }),
+                    ),
+                  );
+                } catch {
+                  setSent(t("modules.emails.actionFailed"));
+                }
+              }}
             />
           ) : (
             <EmptyState

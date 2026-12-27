@@ -2,6 +2,7 @@ import { ValidationError } from "@crm/core/errors";
 import { type ApiFetchFn, apiFetch } from "@/lib/api/client/fetch";
 import { UnexpectedApiError } from "@/lib/api/wire/errors";
 import {
+  type EmailAddress,
   type EmailConversation,
   type EmailFolder,
   emailFolders,
@@ -10,6 +11,8 @@ import {
 
 export type MailConversationsResponse = {
   connected: boolean;
+  accessEnded?: boolean;
+  sync?: { lastAt: string | null };
   data: EmailConversation[];
   /** `after` of the next page, if there is one. */
   next?: string;
@@ -19,7 +22,7 @@ export type MailConversationsResponse = {
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const string = (v: unknown): v is string => typeof v === "string";
-const address = (v: unknown) => record(v) && string(v.name) && string(v.address);
+const address = (v: unknown): v is EmailAddress => record(v) && string(v.name) && string(v.address);
 const attachment = (v: unknown) =>
   record(v) && string(v.id) && string(v.name) && string(v.sizeLabel);
 const list = (v: unknown, guard: (v: unknown) => boolean) => Array.isArray(v) && v.every(guard);
@@ -82,13 +85,16 @@ function readResponse(body: unknown, folder?: EmailFolder): MailConversationsRes
     !Array.isArray(body.data) ||
     !body.data.every(conversation) ||
     (folder !== undefined && body.data.some((row) => row.folder !== folder)) ||
-    (!body.connected && body.data.length > 0) ||
     (body.next !== undefined && !string(body.next)) ||
     (body.total !== undefined && !Number.isInteger(body.total))
   )
     throw new Error("Malformed mail response");
   return {
     connected: body.connected,
+    ...(body.accessEnded === true ? { accessEnded: true } : {}),
+    ...(record(body.sync) && (body.sync.lastAt === null || string(body.sync.lastAt))
+      ? { sync: { lastAt: body.sync.lastAt } }
+      : {}),
     data: body.data,
     ...(body.next === undefined ? {} : { next: body.next as string }),
     ...(body.total === undefined ? {} : { total: body.total as number }),
@@ -179,4 +185,24 @@ export function createHttpMailPort(
     fetchRecordConversations: (module: MailRecordModule, recordId: string) =>
       fetchRecordConversations(module, recordId, fetcher),
   };
+}
+
+export async function readMessageContent(id: string) {
+  const result = await browserFetch(`${messagePath(id)}/content`);
+  const data = record(result) ? result.data : null;
+  if (!record(data) || !string(data.body)) throw new Error("Malformed mail content");
+  return {
+    body: data.body,
+    bodyHtml: string(data.bodyHtml) ? data.bodyHtml : undefined,
+    replyTo: Array.isArray(data.replyTo) && data.replyTo.every(address) ? data.replyTo : undefined,
+    inbound: data.inbound === true,
+    oversized: data.oversized === true,
+  };
+}
+
+export const mailAttachmentPath = (messageId: string, attachmentId: string) =>
+  `${messagePath(messageId)}/attachments/${encodeURIComponent(attachmentId)}`;
+
+export async function refreshMailbox() {
+  await browserFetch("/crm/v2.2/mail/mailboxes/receiving", { method: "PATCH" });
 }

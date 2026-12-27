@@ -9,8 +9,10 @@ import {
   type MailConnector,
   type MappedMessage,
 } from "./port";
+import { type GmailRead, gmailReceiving } from "./receive";
 import {
   type GmailConfig,
+  GmailResponseTooLarge,
   gmailEndpoints,
   type HttpRequest,
   type HttpResponse,
@@ -59,6 +61,7 @@ export interface GmailConnectorOptions {
   secretBox: SecretBox;
   credentials: CredentialStore;
   now?: () => number;
+  chargeRead?: (mailbox: ConnectorMailbox, units: number) => Promise<void>;
 }
 
 const retryAfter = (res: HttpResponse, nowMs: number): number | null => {
@@ -68,7 +71,7 @@ const retryAfter = (res: HttpResponse, nowMs: number): number | null => {
   if (Number.isFinite(n)) return n >= 0 ? n : null;
   const date = Date.parse(raw);
   if (Number.isNaN(date)) return null;
-  return Math.max(0, Math.floor((date - nowMs) / 1000));
+  return Math.max(0, Math.ceil((date - nowMs) / 1000));
 };
 
 const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
@@ -98,7 +101,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
   storeRefreshToken(mailbox: ConnectorMailbox, refreshToken: string): Promise<void>;
   /** Gets what `sendRaw` needs from elsewhere, before the message is given to the provider. */
   authorize(mailbox: ConnectorMailbox, signal?: AbortSignal): Promise<void>;
-} {
+} & ReturnType<typeof gmailReceiving> {
   const { config, transport, secretBox, credentials } = options;
   const now = options.now ?? Date.now;
   /** Access tokens live in memory only, keyed by credentialRef. */
@@ -110,9 +113,12 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
   async function send(req: HttpRequest): Promise<HttpResponse> {
     try {
       return await transport(req);
-    } catch {
+    } catch (error) {
       // Transport errors may embed request details; surface a safe class only.
       if (req.url === `${API}/messages/send`) throw new GmailDeliveryUnknownError();
+      if (req.maxResponseBytes !== undefined && error instanceof GmailResponseTooLarge) {
+        throw new ConnectorError("permanent");
+      }
       throw new ConnectorError("retryable");
     }
   }
@@ -176,12 +182,15 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     url: string,
     json?: unknown,
     signal?: AbortSignal,
+    read?: { units: number; maxResponseBytes?: number },
   ): Promise<unknown> {
     const isDelivery = url === `${API}/messages/send`;
     let bearer = await token(m, signal);
     for (let attempt = 0; attempt < 2; attempt++) {
       if (signal?.aborted) throw new ConnectorError("retryable");
+      if (read) await options.chargeRead?.(m, read.units);
       const res = await send({
+        maxResponseBytes: read?.maxResponseBytes,
         ...(signal ? { signal } : {}),
         method,
         url,
@@ -230,7 +239,11 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     return ids;
   };
 
+  const read: GmailRead = (m, path, units, signal, maxResponseBytes) =>
+    call(m, "GET", `${API}/${path}`, undefined, signal, { units, maxResponseBytes });
+
   return {
+    ...gmailReceiving(read),
     async storeRefreshToken(m, refreshToken) {
       dead.delete(m.credentialRef);
       revoked.delete(m.credentialRef);
@@ -303,13 +316,23 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
       await token(m, signal);
     },
 
-    async sendRaw(m, rawMime, signal) {
+    async sendRaw(m, rawMime, signal, threadId) {
       const raw = Buffer.from(rawMime, "utf8").toString("base64url");
-      const data = (await call(m, "POST", `${API}/messages/send`, { raw }, signal)) as {
+      const data = (await call(
+        m,
+        "POST",
+        `${API}/messages/send`,
+        { raw, ...(threadId ? { threadId } : {}) },
+        signal,
+      )) as {
         id?: string;
+        threadId?: string;
       };
       if (typeof data?.id !== "string" || !data.id) throw new GmailDeliveryUnknownError();
-      return { providerMessageKey: data.id };
+      return {
+        providerMessageKey: data.id,
+        ...(data.threadId ? { providerThreadKey: data.threadId } : {}),
+      };
     },
 
     async revoke(m) {

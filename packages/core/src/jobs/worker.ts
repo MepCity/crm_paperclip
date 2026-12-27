@@ -32,7 +32,7 @@ export interface JobHandler {
   version: number;
   /** Recheck resource tenant, connection generation and current authorization. */
   isCurrent(context: HandlerContext): Promise<boolean>;
-  run(context: HandlerContext): Promise<void>;
+  run(context: HandlerContext): Promise<void> | Promise<{ runAt: number } | undefined>;
   /** Shows a final failure on the domain row. Must be idempotent; repeated until it succeeds. */
   onFailed?(job: Job): Promise<void>;
 }
@@ -281,8 +281,14 @@ export class Worker {
         await this.options.queue.fail(owned, { code: "transient", retryable: true });
         return;
       }
-      await handler.run(context);
-      if (canWrite() && !(await this.options.queue.succeed(owned))) lose();
+      const continuation = await handler.run(context);
+      if (canWrite()) {
+        const queue = this.options.queue;
+        const saved = continuation
+          ? await queue.continueAt?.(owned, continuation.runAt)
+          : await queue.succeed(owned);
+        if (!saved) lose();
+      }
     } catch (error) {
       const database = databaseFailureCode(error);
       if (database) this.event("job_deferred", `${job.kind} ${job.id} database ${database}`);

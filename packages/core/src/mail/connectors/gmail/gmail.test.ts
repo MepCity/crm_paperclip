@@ -7,6 +7,8 @@ import {
   createGmailConnector,
   createInMemoryCredentialStore,
   type GmailConfig,
+  GmailDeliveryUnknownError,
+  GmailResponseTooLarge,
   type HttpRequest,
   type HttpResponse,
   mapGmailMessage,
@@ -246,6 +248,18 @@ describe("gmail connector", () => {
     expect(JSON.parse(calls[1]?.body ?? "{}").raw).toBe(
       Buffer.from("Subject: a\r\n\r\nb").toString("base64url"),
     );
+  });
+
+  it("leaves delivery unknown when the send response exceeds the transport limit", async () => {
+    const { connector, calls } = setup((req) => {
+      if (req.url.includes("/token")) return json(200, { access_token: ACCESS });
+      throw new GmailResponseTooLarge();
+    });
+    await connector.storeRefreshToken(mb, SECRET);
+    await expect(connector.sendRaw(mb, "Subject: a\r\n\r\nb")).rejects.toBeInstanceOf(
+      GmailDeliveryUnknownError,
+    );
+    expect(calls.filter((call) => call.url.endsWith("/messages/send"))).toHaveLength(1);
   });
 
   it.each([

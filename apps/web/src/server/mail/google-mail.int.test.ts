@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { getSession, handleAuthRequest, removeMember, withOrg } from "@crm/core";
-import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE } from "@crm/core/mail/gmail";
+import { fence, type HandlerContext } from "@crm/core/jobs";
+import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE, type GmailMessage } from "@crm/core/mail/gmail";
 import { createMailSendHandler, mailSendJobDefinition } from "@crm/core/mail/outbox";
-import { createPostgresCredentialStore } from "@crm/core/mail/storage";
+import { chargeMailboxReceive, createPostgresCredentialStore } from "@crm/core/mail/storage";
+import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import {
   addAccessTestMember,
   createTestOrganization,
@@ -10,17 +12,26 @@ import {
   runDueJobs,
 } from "@crm/core/testing";
 import { closeDb, createDb, sql } from "@crm/db";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { GET as callback } from "@/app/api/mail/google/callback/route";
 import EmailConfigurationTabPage from "@/app/crm/[orgSlug]/settings/email-configuration/[tab]/page";
 import { DELETE as disconnect } from "@/app/crm/v2.2/mail/mailboxes/[id]/route";
 import { POST as connect } from "@/app/crm/v2.2/mail/mailboxes/google/connect/route";
 import { GET as list } from "@/app/crm/v2.2/mail/mailboxes/route";
+import { GET as attachment } from "@/app/crm/v2.2/mail/messages/[id]/attachments/[attachmentId]/route";
 import { POST as compose } from "@/app/crm/v2.2/mail/messages/route";
-import { jobCatalog, jobQueue } from "@/server/automation/queue";
+import { getRecordService } from "@/lib/records";
+import { jobCatalog, jobQueue, mailReceiveQueue } from "@/server/automation/queue";
 import { getDraftStore } from "./drafts";
 import { mailProvider } from "./provider";
-import { listMailConversations } from "./service";
+import {
+  googleReceiveHandler,
+  requestGoogleReceiving,
+  shouldRunReceivingWorker,
+} from "./receiving";
+import { listMailConversations, readMailContent } from "./service";
 import { mailState } from "./state";
 import { sendWorkflowMail } from "./workflow";
 
@@ -53,14 +64,30 @@ const storedCredentials = (ctx: Parameters<typeof withOrg>[0], id: string) =>
   );
 
 function fakeGoogle() {
-  const calls = { verifier: "", sends: [] as string[], revoked: [] as string[] };
+  const calls = {
+    verifier: "",
+    sends: [] as string[],
+    revoked: [] as string[],
+    threads: [] as (string | undefined)[],
+    full: [] as string[],
+    minimal: [] as string[],
+  };
   const grant = {
     scope: bothScopes,
     refresh: refresh as string | undefined,
     address: account,
     revokeAccess: false,
     lostAnswer: false,
+    sendId: "accepted-message",
     beforeProfile: async () => {},
+  };
+  const inbound = {
+    head: "100",
+    messages: new Map<string, GmailMessage>(),
+    history: [] as string[],
+    historyExpired: false,
+    limit: 0,
+    beforeFull: async (_id: string) => {},
   };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
@@ -90,20 +117,79 @@ function fakeGoogle() {
       case "/gmail/v1/users/me/profile":
         expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${access}`);
         await grant.beforeProfile();
-        return Response.json({ emailAddress: grant.address, extra: providerBody });
+        return Response.json({
+          emailAddress: grant.address,
+          historyId: inbound.head,
+          extra: providerBody,
+        });
       case "/gmail/v1/users/me/messages/send": {
         expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${access}`);
-        const { raw } = JSON.parse(String(init?.body)) as { raw: string };
+        const { raw, threadId } = JSON.parse(String(init?.body)) as {
+          raw: string;
+          threadId?: string;
+        };
+        calls.threads.push(threadId);
         calls.sends.push(Buffer.from(raw, "base64url").toString("utf8"));
         if (grant.lostAnswer) throw new Error(`${providerBody} ${access}`);
-        return Response.json({ id: "accepted-message", extra: providerBody });
+        return Response.json({ id: grant.sendId, extra: providerBody });
       }
-      default:
-        throw new Error("Unexpected Google endpoint");
+      case "/gmail/v1/users/me/messages": {
+        const window = [...inbound.messages.values()].filter(
+          (m) =>
+            m.labelIds?.some((label) => label === "INBOX" || label === "SENT") &&
+            !m.labelIds?.some((label) => ["SPAM", "TRASH", "DRAFT"].includes(label)),
+        );
+        const start = Number(url.searchParams.get("pageToken") ?? 0);
+        const messages = window.slice(start, start + 12).map(({ id }) => ({ id }));
+        return Response.json({
+          messages,
+          nextPageToken: window.length > start + 12 ? String(start + 12) : undefined,
+        });
+      }
+      case "/gmail/v1/users/me/history":
+        if (inbound.historyExpired) {
+          inbound.historyExpired = false;
+          return Response.json({ private: providerBody }, { status: 404 });
+        }
+        return Response.json({
+          historyId: inbound.head,
+          history: [{ messages: inbound.history.map((id) => ({ id })) }],
+        });
+      default: {
+        const match = /\/messages\/([^/]+)(?:\/attachments\/([^/]+))?$/.exec(url.pathname);
+        if (!match) throw new Error("Unexpected Google endpoint");
+        if (inbound.limit)
+          return Response.json(
+            {
+              private: providerBody,
+              ...(inbound.limit === 403
+                ? { error: { errors: [{ reason: "userRateLimitExceeded" }] } }
+                : {}),
+            },
+            {
+              status: inbound.limit,
+              headers: { "retry-after": "11" },
+            },
+          );
+        if (match[2] === "small") {
+          return Response.json({ data: Buffer.from("%PDF-1.7\n").toString("base64url") });
+        }
+        const id = match[1] ?? "";
+        const minimal = url.searchParams.get("format") === "minimal";
+        if (minimal) calls.minimal.push(id);
+        const message = inbound.messages.get(id);
+        if (!message) return Response.json({}, { status: 404 });
+        if (minimal) {
+          return Response.json({ id: message.id, labelIds: message.labelIds });
+        }
+        calls.full.push(message.id);
+        await inbound.beforeFull(message.id);
+        return Response.json(message);
+      }
     }
   });
   vi.stubGlobal("fetch", fetcher);
-  return { calls, grant, fetcher };
+  return { calls, grant, fetcher, inbound };
 }
 
 beforeEach(() => {
@@ -129,11 +215,12 @@ function headers(actor: Actor, slug: string, requestOrigin = origin) {
   return result;
 }
 
-async function begin(actor: Actor, slug: string) {
+async function begin(actor: Actor, slug: string, receive = true) {
   const response = await connect(
     new Request(`${origin}${base}/mailboxes/google/connect`, {
       method: "POST",
       headers: headers(actor, slug),
+      body: JSON.stringify({ receive }),
     }),
     {},
   );
@@ -606,4 +693,469 @@ it("puts workflow e-mail through the same connected mailbox and recipient guard"
   expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
   expect(google.calls.sends).toHaveLength(1);
   expect(google.calls.sends[0]).toContain(`From: ${account}`);
+});
+
+const inboundMail = (
+  id: string,
+  options: Partial<GmailMessage> = {},
+  extra: Record<string, string> = {},
+): GmailMessage => ({
+  id,
+  threadId: `thread-${id}`,
+  labelIds: ["INBOX", "UNREAD"],
+  internalDate: String(Date.now() + 100),
+  payload: {
+    headers: Object.entries({
+      From: allowed,
+      To: account,
+      Subject: `Message ${id}`,
+      "Message-ID": `<${id}@example.test>`,
+      ...extra,
+    }).map(([name, value]) => ({ name, value })),
+    parts: [
+      {
+        mimeType: "text/html",
+        body: {
+          size: 90,
+          data: Buffer.from(
+            '<b>Text</b><script>bad()</script><img src="https://example.test/pixel">',
+          ).toString("base64url"),
+        },
+      },
+      {
+        mimeType: "application/pdf",
+        filename: "Small.pdf",
+        body: { size: 9, attachmentId: "small" },
+      },
+      {
+        mimeType: "application/pdf",
+        filename: "Large.pdf",
+        body: { size: 21 * 1024 ** 2, attachmentId: "large" },
+      },
+    ],
+  },
+  ...options,
+});
+
+const readProgress = async (ctx: Parameters<typeof withOrg>[0]) =>
+  withOrg(
+    ctx,
+    async (tx) =>
+      (
+        await tx.execute(sql`
+    SELECT receive_progress, receive_skipped, receive_retry_at, receive_account, receive_enabled, status
+    FROM mail_mailboxes WHERE organization_id = ${ctx.orgId} AND owner_user_id = ${ctx.userId}`)
+      ).rows[0],
+  );
+
+async function receivePiece(ctx: Parameters<typeof withOrg>[0], workerId = "receive-test") {
+  const claims = await mailReceiveQueue.claim({
+    workerId,
+    leaseMs: 60000,
+    limit: 100,
+    maxRunningPerOrganization: 100,
+  });
+  const owned = claims.find((job) => job.organizationId === ctx.orgId);
+  for (const other of claims) {
+    if (other !== owned) await mailReceiveQueue.continueAt(fence(other), other.runAt);
+  }
+  if (!owned) throw new Error("Expected a queued receive piece");
+  const handler = googleReceiveHandler();
+  if (!handler) throw new Error("Expected a configured receive handler");
+  const context: HandlerContext = {
+    organizationId: owned.organizationId,
+    job: owned,
+    fence: fence(owned),
+    signal: new AbortController().signal,
+    checkpoint: async () => {},
+  };
+  const next = await handler.run(context);
+  if (next) await mailReceiveQueue.continueAt(context.fence, next.runAt);
+  else await mailReceiveQueue.succeed(context.fence);
+  return next;
+}
+
+async function releaseProviderQuota(address: string) {
+  const db = createDb(process.env.DATABASE_URL ?? "");
+  try {
+    await db.execute(sql`DELETE FROM mail_google_read_quota
+      WHERE mailbox_key = sha256(convert_to(${address}, 'UTF8'))`);
+  } finally {
+    await closeDb(db);
+  }
+}
+
+async function makeReceiveDue(ctx: Parameters<typeof withOrg>[0]) {
+  await withOrg(ctx, async (tx) => {
+    await tx.execute(sql`UPDATE mail_mailboxes SET receive_retry_at = NULL
+      WHERE organization_id = ${ctx.orgId}`);
+    await tx.execute(sql`UPDATE jobs SET run_at = now() - interval '1 second'
+      WHERE organization_id = ${ctx.orgId} AND kind = 'mail_sync' AND status = 'queued'`);
+  });
+}
+
+it("resumes a first window after restart, catches arrivals, skips corrupt mail and replays a history reset", async () => {
+  const { calls, inbound, grant } = fakeGoogle();
+  const { ctx, admin } = await createTestOrganization();
+  grant.address = "window@example.test";
+  for (let i = 15; i > 0; i--) inbound.messages.set(String(i), inboundMail(String(i)));
+  inbound.messages.set("broken", { ...inboundMail("broken"), payload: undefined });
+  await connectMailbox(admin, ctx.orgSlug);
+  expect((await readProgress(ctx))?.receive_enabled).toBe(true);
+  expect(await shouldRunReceivingWorker()).toBe(true);
+  await receivePiece(ctx);
+  expect(calls.full).toEqual(["15", "14", "13", "12", "11", "10", "9", "8"]);
+  expect(calls.minimal).toEqual([]);
+  expect((await readProgress(ctx))?.receive_progress).toMatchObject({
+    cursor: "100",
+    ids: ["7", "6", "5", "4"],
+  });
+  // Rebuild the connector and worker identity between the pieces. Arrivals are in history.
+  inbound.messages.set("arrived", inboundMail("arrived"));
+  inbound.history = ["arrived"];
+  inbound.head = "101";
+  await releaseProviderQuota(grant.address);
+  await receivePiece(ctx, "restarted");
+  await receivePiece(ctx, "restarted");
+  await receivePiece(ctx, "restarted");
+  expect((await readProgress(ctx))?.receive_progress).toEqual({ cursor: "101" });
+  expect(Number((await readProgress(ctx))?.receive_skipped)).toBe(1);
+  expect((await listMailConversations(ctx, "inbox")).data).toHaveLength(16);
+  expect(calls.full.filter((id) => id === "15")).toHaveLength(1);
+
+  inbound.historyExpired = true;
+  inbound.messages.delete("12");
+  inbound.head = "102";
+  await releaseProviderQuota(grant.address);
+  await makeReceiveDue(ctx);
+  for (let i = 0; i < 9; i++) {
+    if ((await readProgress(ctx))?.receive_progress && i > 0) {
+      const progress = (await readProgress(ctx))?.receive_progress;
+      if (JSON.stringify(progress) === JSON.stringify({ cursor: "102" })) break;
+    }
+    await receivePiece(ctx);
+  }
+  expect((await listMailConversations(ctx, "inbox")).data).toHaveLength(15);
+  expect(calls.full.filter((id) => id === "15")).toHaveLength(1);
+});
+
+it("keeps private links, bodies and files behind the message boundary and discovers a later record", async () => {
+  // The database links a record written later, so the records must really be stored.
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  const db = createDb(url.toString());
+  const stored = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => stored,
+      demoRecords: false,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+  onTestFinished(async () => {
+    installRecordPersistence(undefined);
+    await closeDb(db);
+  });
+  const { inbound, grant } = fakeGoogle();
+  grant.address = "privacy@example.test";
+  const { ctx, admin } = await createTestOrganization();
+  const owner = await addAccessTestMember(ctx);
+  const colleague = await addAccessTestMember(ctx);
+  inbound.messages.set(
+    "private",
+    inboundMail("private", {}, { "Reply-To": "replies@example.test, team@example.test" }),
+  );
+  await connectMailbox(owner, ctx.orgSlug);
+  await receivePiece(owner.ctx);
+  const page = await listMailConversations(owner.ctx, "inbox");
+  const message = page.data[0]?.messages[0];
+  if (!message) throw new Error("Missing received message");
+  expect(message.body).toBe("");
+  const content = await readMailContent(owner.ctx, message.id);
+  expect(content.bodyHtml).toBe('<b>Text</b><img data-blocked-src="https://example.test/pixel">');
+  expect(content.replyTo).toEqual([
+    { name: "", address: "replies@example.test" },
+    { name: "", address: "team@example.test" },
+  ]);
+  const records = getRecordService(owner.ctx);
+  const record = await records.create("Leads", {
+    Last_Name: "Example",
+    Company: "Example",
+    Email: allowed,
+  });
+  await records.sharing.save("Leads", record.id, {
+    type: "private",
+    revision: null,
+    members: [{ kind: "user", id: colleague.user.id, level: "read", related: false }],
+  });
+  const scope = { module: "Leads" as const, recordId: record.id };
+  expect(await repository.links(ctx.orgId, [message.id])).toMatchObject([{ recordId: record.id }]);
+  expect((await listMailConversations(owner.ctx, scope)).data).toHaveLength(1);
+  expect((await listMailConversations(ctx, scope)).data).toEqual([]);
+  expect((await listMailConversations(colleague.ctx, scope)).data).toEqual([]);
+  await expect(readMailContent(colleague.ctx, message.id)).rejects.toMatchObject({
+    code: "not_found",
+  });
+  await expect(readMailContent(ctx, message.id)).rejects.toMatchObject({ code: "not_found" });
+
+  const files = message.attachments;
+  expect(files).toMatchObject([
+    { name: "Small.pdf", downloadable: true },
+    { name: "Large.pdf", unavailable: true },
+  ]);
+  const download = (actor: Actor, attachmentId: string) =>
+    attachment(
+      new Request(
+        `${origin}${base}/messages/${encodeURIComponent(message.id)}/attachments/${encodeURIComponent(attachmentId)}`,
+        { headers: headers(actor, ctx.orgSlug) },
+      ),
+      { params: Promise.resolve({ id: message.id, attachmentId }) },
+    );
+  expect((await download(admin, files[0]?.id ?? "")).status).toBe(404);
+  expect((await download(owner, files[1]?.id ?? "")).status).toBe(404);
+  const file = await download(owner, files[0]?.id ?? "");
+  expect(file.status).toBe(200);
+  expect(file.headers.get("content-disposition")).toMatch(/^attachment/);
+  expect(await file.text()).toBe("%PDF-1.7\n");
+  await repository.setShared(ctx.orgId, message.id, true);
+  expect((await listMailConversations(ctx, scope)).data).toHaveLength(1);
+  expect((await listMailConversations(colleague.ctx, scope)).data).toHaveLength(1);
+  expect((await download(admin, files[0]?.id ?? "")).status).toBe(200);
+  await repository.setShared(ctx.orgId, message.id, false);
+  expect((await listMailConversations(ctx, scope)).data).toEqual([]);
+  expect((await download(admin, files[0]?.id ?? "")).status).toBe(404);
+});
+
+it("persists rate-limit waits, honors consent and expires a revoked grant", async () => {
+  const { inbound, grant, calls } = fakeGoogle();
+  grant.address = "backoff@example.test";
+  const { ctx, admin } = await createTestOrganization();
+  const pending = await begin(admin, ctx.orgSlug, false);
+  expectResult(
+    await finish(admin, pending.cookie, { state: pending.state, code }),
+    ctx.orgSlug,
+    "connected",
+  );
+  expect((await readProgress(ctx))?.receive_enabled).toBe(false);
+  await requestGoogleReceiving(ctx);
+  const queued = () =>
+    withOrg(
+      ctx,
+      async (tx) =>
+        (
+          await tx.execute(sql`
+    SELECT id, run_at FROM jobs WHERE organization_id = ${ctx.orgId} AND kind = 'mail_sync'
+      AND status IN ('queued', 'running')`)
+        ).rows,
+    );
+  expect(await queued()).toHaveLength(0);
+  vi.stubEnv("GMAIL_OAUTH_CLIENT_ID", undefined);
+  await requestGoogleReceiving(ctx, true);
+  expect(await queued()).toHaveLength(0);
+  vi.stubEnv("GMAIL_OAUTH_CLIENT_ID", "test-client");
+  await Promise.all([
+    requestGoogleReceiving(ctx, true),
+    requestGoogleReceiving(ctx, true),
+    requestGoogleReceiving(ctx),
+    requestGoogleReceiving(ctx),
+  ]);
+  expect(await queued()).toHaveLength(1);
+  inbound.messages.set("limited", inboundMail("limited"));
+  inbound.limit = 429;
+  const before = Date.now();
+  await receivePiece(ctx);
+  expect(Date.parse(String((await queued())[0]?.run_at))).toBeGreaterThanOrEqual(before + 11_000);
+  await requestGoogleReceiving(ctx);
+  expect(Date.parse(String((await queued())[0]?.run_at))).toBeGreaterThanOrEqual(before + 11_000);
+  expect(calls.full).toEqual([]);
+
+  inbound.limit = 403;
+  await makeReceiveDue(ctx);
+  await receivePiece(ctx);
+  expect((await readProgress(ctx))?.receive_retry_at).toBeTruthy();
+  await makeReceiveDue(ctx);
+  grant.revokeAccess = true;
+  await receivePiece(ctx);
+  expect((await readProgress(ctx))?.status).toBe("error");
+  expect(await queued()).toHaveLength(0);
+});
+
+it("keeps the CRM Sent copy, joins replies and sends them back using the Gmail thread", async () => {
+  const { calls, grant, inbound } = fakeGoogle();
+  grant.address = "threading@example.test";
+  const { ctx, admin } = await createTestOrganization();
+  await connectMailbox(admin, ctx.orgSlug);
+  const [box] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!box) throw new Error("Expected a mailbox");
+  const own = await queueMail(admin, ctx.orgSlug, box.id);
+  await work(ctx.orgId);
+  const stored = await repository.findMessage(ctx.orgId, `${own.key}-sent`);
+  if (!stored?.messageIdHeader) throw new Error("Expected a Message-ID");
+  expect(stored.messageIdHeader).toMatch(/@example\.test>$/);
+  expect(calls.sends[0]?.replace(/\r\n[ \t]+/g, " ")).toContain(
+    `Message-ID: ${stored.messageIdHeader}`,
+  );
+  const providerHeader = "<provider-replaced@example.test>";
+  inbound.messages.set(
+    "accepted-message",
+    inboundMail(
+      "accepted-message",
+      { labelIds: ["SENT"], threadId: "gmail-thread" },
+      { From: grant.address, To: allowed, "Message-ID": providerHeader },
+    ),
+  );
+  inbound.messages.set(
+    "answer",
+    inboundMail(
+      "answer",
+      { threadId: "gmail-thread" },
+      { "In-Reply-To": providerHeader, References: providerHeader },
+    ),
+  );
+  inbound.messages.set(
+    "external-sent",
+    inboundMail("external-sent", { labelIds: ["SENT"] }, { From: grant.address, To: allowed }),
+  );
+  await receivePiece(ctx);
+  const sent = await listMailConversations(ctx, "sent");
+  expect(sent.data).toHaveLength(2);
+  const joined = sent.data.find((row) => row.messages.some((message) => message.id === stored.id));
+  expect(joined?.messages.map((message) => message.folder).sort()).toEqual(["inbox", "sent"]);
+  const inbox = await listMailConversations(ctx, "inbox");
+  const answer = inbox.data
+    .find((row) => row.id === joined?.id)
+    ?.messages.find(({ folder }) => folder === "inbox");
+  if (!answer) throw new Error("Expected a reply in the same conversation");
+  grant.sendId = "reply-sent";
+  await queueMail(admin, ctx.orgSlug, box.id, { replyToMessageId: answer.id });
+  await work(ctx.orgId);
+  expect(calls.threads.at(-1)).toBe("gmail-thread");
+  expect(calls.sends.at(-1)).toContain("In-Reply-To: <answer@example.test>");
+  expect(calls.sends.at(-1)?.replace(/\r\n[ \t]+/g, " ")).toContain(
+    `References: ${providerHeader} <answer@example.test>`,
+  );
+});
+
+it("rejects a second worker, fences disconnect during a fetch and resets for another address", async () => {
+  const { grant, inbound, calls } = fakeGoogle();
+  grant.address = "fence-one@example.test";
+  const { ctx } = await createTestOrganization();
+  const member = await addAccessTestMember(ctx);
+  await connectMailbox(member, ctx.orgSlug);
+  const [box] = await repository.mailboxesOf(ctx.orgId, member.user.id);
+  if (!box) throw new Error("Expected a mailbox");
+  const firstAccount = (await readProgress(member.ctx))?.receive_account;
+  inbound.messages.set("interrupted", inboundMail("interrupted"));
+  inbound.beforeFull = async () => {
+    await requestGoogleReceiving(member.ctx);
+    const competing = await mailReceiveQueue.claim({
+      workerId: "another-worker",
+      limit: 100,
+      leaseMs: 60_000,
+    });
+    expect(competing.some((job) => job.organizationId === ctx.orgId)).toBe(false);
+    for (const other of competing) await mailReceiveQueue.continueAt(fence(other), other.runAt);
+    expect((await disconnectAs(member, ctx.orgSlug, box.id)).status).toBe(204);
+  };
+  await receivePiece(member.ctx);
+  expect((await listMailConversations(member.ctx, "inbox")).data).toEqual([]);
+  inbound.beforeFull = async () => {};
+  await connectMailbox(member, ctx.orgSlug);
+  expect((await readProgress(member.ctx))?.receive_account).toBe(firstAccount);
+  await receivePiece(member.ctx);
+  expect((await listMailConversations(member.ctx, "inbox")).data).toHaveLength(1);
+
+  grant.address = "fence-two@example.test";
+  await connectMailbox(member, ctx.orgSlug);
+  expect((await readProgress(member.ctx))?.receive_account).not.toBe(firstAccount);
+  expect((await readProgress(member.ctx))?.receive_progress).toBeNull();
+  await receivePiece(member.ctx);
+  expect((await listMailConversations(member.ctx, "inbox")).data).toHaveLength(2);
+  expect(calls.full).toEqual(["interrupted", "interrupted", "interrupted"]);
+  await removeMember(ctx, { userId: member.user.id });
+  expect((await listMailConversations(ctx, "inbox")).data).toEqual([]);
+  expect(await storedCredentials(ctx, box.id)).toBe(0);
+});
+
+it("isolates reused Gmail ids and rejects pending work in a sandbox", async () => {
+  const { inbound, grant } = fakeGoogle();
+  const left = await createTestOrganization();
+  const right = await createTestOrganization();
+  grant.address = "tenant-left@example.test";
+  await connectMailbox(left.admin, left.ctx.orgSlug);
+  grant.address = "tenant-right@example.test";
+  await connectMailbox(right.admin, right.ctx.orgSlug);
+  const [leftBox] = await repository.mailboxesOf(left.ctx.orgId, left.ctx.userId);
+  const [rightBox] = await repository.mailboxesOf(right.ctx.orgId, right.ctx.userId);
+  if (!leftBox?.credentialRef || !rightBox?.credentialRef) throw new Error("Expected both grants");
+  const foreignCharge = await withOrg(right.ctx, (tx) =>
+    tx.execute(sql`
+      SELECT charge_google_mail_read(
+        ${left.ctx.orgId}, ${leftBox.id}, ${leftBox.credentialRef}, 60
+      ) AS charged`),
+  );
+  expect(foreignCharge.rows).toEqual([{ charged: false }]);
+  inbound.messages.set("overlap", inboundMail("overlap", {}, { Subject: "Left" }));
+  await receivePiece(left.ctx);
+  inbound.messages.set("overlap", inboundMail("overlap", {}, { Subject: "Right" }));
+  await receivePiece(right.ctx);
+  expect((await listMailConversations(left.ctx, "inbox")).data[0]?.subject).toBe("Left");
+  expect((await listMailConversations(right.ctx, "inbox")).data[0]?.subject).toBe("Right");
+
+  await withOrg(right.ctx, async (tx) => {
+    await tx.execute(
+      sql`UPDATE organizations SET sandbox_of = ${left.ctx.orgId} WHERE id = ${right.ctx.orgId}`,
+    );
+    await tx.execute(
+      sql`DELETE FROM jobs WHERE organization_id = ${right.ctx.orgId} AND kind = 'mail_sync'`,
+    );
+  });
+  await expect(
+    chargeMailboxReceive(
+      { organizationId: right.ctx.orgId, id: rightBox.id, credentialRef: rightBox.credentialRef },
+      60,
+    ),
+  ).rejects.toMatchObject({ code: "retryable" });
+  await requestGoogleReceiving(right.ctx);
+  const { rows } = await withOrg(right.ctx, (tx) =>
+    tx.execute(sql`
+    SELECT id FROM jobs WHERE organization_id = ${right.ctx.orgId} AND kind = 'mail_sync'`),
+  );
+  expect(rows).toEqual([]);
+});
+
+it("preserves CRM marks across replay and follows later Gmail mark and inbox changes", async () => {
+  const { calls, grant, inbound } = fakeGoogle();
+  grant.address = "marks@example.test";
+  const { ctx, admin } = await createTestOrganization();
+  const message = inboundMail("marks");
+  inbound.messages.set("marks", message);
+  await connectMailbox(admin, ctx.orgSlug);
+  await receivePiece(ctx);
+  const page = () => listMailConversations(ctx, "inbox");
+  const id = (await page()).data[0]?.messages[0]?.id;
+  if (!id) throw new Error("Expected a received message");
+  await repository.setMarks(ctx.orgId, [id], { unread: false, starred: true });
+  inbound.history = ["marks"];
+  inbound.head = "101";
+  await receivePiece(ctx);
+  expect((await page()).data[0]).toMatchObject({ unread: false, starred: true });
+
+  inbound.messages.set("marks", { ...message, labelIds: ["INBOX", "STARRED"] });
+  await makeReceiveDue(ctx);
+  await receivePiece(ctx);
+  inbound.messages.set("marks", { ...message, labelIds: ["INBOX", "UNREAD"] });
+  await makeReceiveDue(ctx);
+  await receivePiece(ctx);
+  expect((await page()).data[0]?.unread).toBe(true);
+  expect((await page()).data[0]?.starred).toBeUndefined();
+
+  inbound.messages.set("marks", { ...message, labelIds: ["TRASH"] });
+  await makeReceiveDue(ctx);
+  await receivePiece(ctx);
+  expect((await page()).data).toEqual([]);
+  expect(await repository.findMessage(ctx.orgId, id)).toBeDefined();
+  expect(calls.full).toEqual(["marks"]);
+  expect(calls.minimal).toEqual(["marks", "marks", "marks", "marks"]);
 });

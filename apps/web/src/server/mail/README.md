@@ -7,7 +7,7 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 | Method | Path | Request | Response `data` |
 | --- | --- | --- | --- |
 | GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]` |
-| POST | `/crm/v2.2/mail/mailboxes/google/connect` | None | `{ url }` |
+| POST | `/crm/v2.2/mail/mailboxes/google/connect` | Optional `{ receive: true }` after showing the notice | `{ url }` |
 | DELETE | `/crm/v2.2/mail/mailboxes/{id}` | None, owner only | 204 |
 | POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, replacing `bodyRef` with required plain-text `body`; optional `bodyHtml` keeps the design | `{ id, status, scheduledAt }` |
 | PATCH | `/crm/v2.2/mail/messages` | `{ ids, unread?, starred? }`, at least one mark; all or none | `{ ids, unread?, starred? }` |
@@ -149,3 +149,27 @@ Every member can open the personal Email tab. The remaining settings still requi
 Membership removal deletes credentials through the existing mail cleanup. A user who still owns
 a mailbox cannot be permanently deleted, so business mail is never lost with the account.
 Organization deletion also cascades to its credentials. Stage 1 registers no receiving job.
+
+## Implementation, stage 2
+
+The personal tab displays the receive window and privacy notice before authorization. The
+authorization attempt carries the member's receive choice. For an existing grant, POST
+`/crm/v2.2/mail/mailboxes/receiving` enables receiving. PATCH on the same path requests an
+earlier run without changing consent or bypassing provider backoff. The Emails page also
+requests a run. Those paths only touch the database.
+
+The list route returns metadata for at most 50 conversations. It includes the mailbox's last
+successful sync time and an access-ended indicator where applicable. Body content is read on
+demand from GET `/crm/v2.2/mail/messages/{id}/content`. Files are downloaded from GET
+`/crm/v2.2/mail/messages/{id}/attachments/{attachmentId}`. Both routes use the same
+owner-or-shared-and-readable-record checks. The attachment response is private and uses
+Content-Disposition attachment. Inbound HTML uses a sandboxed frame and remote images are
+opened only after consent for that message.
+
+For a large personal folder, PostgreSQL can use the partial folder index to read
+organization, mailbox, folder, conversation and timestamp without reading message bodies.
+The query groups those index entries, counts groups on the first page and orders by the
+latest message. A cursor carries the last group's timestamp and tie-breakers. The metadata
+of the selected threads and their attachments is then read in batches, with thread and
+record-link indexes for joined results. Grouping still reads the matching folder's index
+entries, including beyond 50,000 messages.

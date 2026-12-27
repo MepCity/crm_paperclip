@@ -11,6 +11,7 @@ export type DraftContent = {
   subject: string;
   bodyHtml: string;
   record: RecordRef | null;
+  replyToMessageId?: string;
 };
 export type MailDraft = DraftContent & {
   id: string;

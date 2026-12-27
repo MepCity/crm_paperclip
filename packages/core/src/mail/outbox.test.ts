@@ -103,17 +103,34 @@ describe("mail outbox compose", () => {
 
   it("stores the connected mailbox address instead of the supplied From address", async () => {
     const s = await setup();
-    await s.repository.connectMailbox("org-a", "box-org-a-owner", "mailbox@example.test", "grant");
+    const mailboxId = "box-org-a-owner";
+    await s.repository.connectMailbox("org-a", mailboxId, "mailbox@Sending.Example.Test", "grant");
     const item = await s.outbox.compose(s.mail());
     expect(await s.repository.findMessage("org-a", item.messageId)).toMatchObject({
-      from: [{ address: "mailbox@example.test" }],
+      from: [{ address: "mailbox@Sending.Example.Test" }],
+      messageIdHeader: expect.stringMatching(/^<[a-f0-9]{64}@sending\.example\.test>$/),
+    });
+  });
+
+  it("uses the fallback Message-ID domain for a sender domain with an overlong label", async () => {
+    const s = await setup();
+    const item = await s.outbox.compose(
+      s.mail({ from: { address: `sender@${"a".repeat(64)}.example.test` } }),
+    );
+    expect(await s.repository.findMessage("org-a", item.messageId)).toMatchObject({
+      messageIdHeader: expect.stringMatching(/^<[a-f0-9]{64}@crm\.local>$/),
     });
   });
 
   it("writes the outbox item and one job; duplicate compose does not enqueue twice", async () => {
     const s = await setup();
     const a = await s.outbox.compose(s.mail());
+    const draft = await s.repository.findMessage("org-a", a.messageId);
     const b = await s.outbox.compose(s.mail());
+    expect(draft?.messageIdHeader).toMatch(/@example\.test>$/);
+    expect((await s.repository.findMessage("org-a", b.messageId))?.messageIdHeader).toBe(
+      draft?.messageIdHeader,
+    );
     expect(b.id).toBe(a.id);
     expect(a.status).toBe("queued");
     const jobs = await s.queue.claim({ workerId: "w", limit: 10, leaseMs: 1000 });

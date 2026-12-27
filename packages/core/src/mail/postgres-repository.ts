@@ -74,6 +74,7 @@ const mailboxOf = (row: Row): MailboxAccount => ({
   address: orNull(row.address),
   credentialRef: orNull(row.credential_ref),
   lastSyncAt: iso(row.last_sync_at),
+  ...(row.receive_enabled === true ? { receiveEnabled: true } : {}),
   lastError: orNull(row.last_error),
   syncWindowDays: Number(row.sync_window_days),
   folders: row.folders as MailboxAccount["folders"],
@@ -102,6 +103,7 @@ const messageOf = (row: Row): MailMessage => ({
   references: row.reference_ids as string[],
   subject: String(row.subject),
   from: people(row.from_list),
+  ...(row.reply_to_list == null ? {} : { replyTo: people(row.reply_to_list) }),
   to: people(row.to_list),
   cc: people(row.cc_list),
   bcc: people(row.bcc_list),
@@ -187,10 +189,10 @@ export function createPostgresMailRepository(): MailRepository {
       const [stored] = await written(
         row.organizationId,
         sql`INSERT INTO mail_mailboxes (organization_id, id, owner_user_id, provider, status,
-            address, credential_ref, last_sync_at, last_error, sync_window_days, folders)
+            address, credential_ref, last_sync_at, last_error, sync_window_days, folders, receive_enabled)
           VALUES (${row.organizationId}, ${row.id}, ${row.ownerUserId}, ${row.provider},
             ${row.status}, ${row.address}, ${row.credentialRef}, ${row.lastSyncAt}, ${row.lastError},
-            ${row.syncWindowDays}, ${textArray(row.folders)})
+            ${row.syncWindowDays}, ${textArray(row.folders)}, ${row.receiveEnabled ?? false})
           RETURNING *`,
         "A personal mailbox already exists.",
       );
@@ -322,12 +324,13 @@ export function createPostgresMailRepository(): MailRepository {
         sql`INSERT INTO mail_messages (organization_id, id, mailbox_id, thread_id,
             provider_message_key, message_id_header, in_reply_to, reference_ids, subject, from_list,
             to_list, cc_list, bcc_list, from_addresses, sent_at, received_at, folder, summary,
-            body_ref)
+            body_ref, reply_to_list)
           SELECT ${row.organizationId}, ${row.id}, b.id, ${row.threadId}, ${row.providerMessageKey},
             ${row.messageIdHeader}, ${row.inReplyTo}, ${json(row.references)}, ${row.subject},
             ${json(row.from)}, ${json(row.to)}, ${json(row.cc)}, ${json(row.bcc)},
             ${textArray(addresses)}, ${row.sentAt}::timestamptz, ${row.receivedAt}::timestamptz,
-            ${row.folder}, ${row.summary}, ${row.bodyRef}
+            ${row.folder}, ${row.summary}, ${row.bodyRef},
+            ${row.replyTo ? json(row.replyTo) : sql`NULL`}
           FROM mail_mailboxes b
           WHERE b.organization_id = ${row.organizationId} AND b.id = ${row.mailboxId}
             AND (${row.threadId}::text IS NULL OR EXISTS (SELECT FROM mail_threads t
@@ -364,12 +367,12 @@ export function createPostgresMailRepository(): MailRepository {
           ? sql`
             SELECT ${columns}, m.at FROM mail_messages m
               WHERE m.organization_id = ${organizationId} AND m.folder = ${scope.folder}
-                AND m.mailbox_id IN ${own}
+                AND m.mailbox_id IN ${own} AND NOT m.gmail_hidden
             ${
               readable.length
                 ? sql`UNION ALL SELECT ${columns}, m.at FROM mail_messages m
                   WHERE m.organization_id = ${organizationId} AND m.folder = ${scope.folder}
-                    AND m.shared_by_owner AND m.mailbox_id NOT IN ${own}
+                    AND m.shared_by_owner AND NOT m.gmail_hidden AND m.mailbox_id NOT IN ${own}
                     AND EXISTS (SELECT FROM mail_links l WHERE l.organization_id = ${organizationId}
                       AND l.message_id = m.id AND (l.module, l.record_id) IN ${refsOf(readable)})`
                 : sql``
@@ -402,13 +405,26 @@ export function createPostgresMailRepository(): MailRepository {
             }
             ORDER BY latest DESC, conversation COLLATE "C", mailbox_id COLLATE "C"
             LIMIT ${limit + 1}
+          ), page_rows AS (
+            SELECT p.*, i.id, i.at FROM page p
+            JOIN included i ON i.mailbox_id = p.mailbox_id AND i.conversation = p.conversation
+            ${
+              "folder" in scope
+                ? sql`UNION ALL
+              SELECT p.*, other.id, other.at FROM page p JOIN mail_messages other
+                ON other.thread_id = substring(p.conversation from 3)
+              WHERE p.conversation LIKE 't:%' AND p.mailbox_id IN ${own}
+                AND other.organization_id = ${organizationId} AND other.mailbox_id = p.mailbox_id
+                AND other.folder <> 'draft' AND other.folder <> ${scope.folder}
+                AND NOT other.gmail_hidden`
+                : sql``
+            }
           )
           SELECT m.*, p.total, ${moment(sql`p.latest`)} AS latest
-          FROM page p
-          JOIN included i ON i.mailbox_id = p.mailbox_id AND i.conversation = p.conversation
-          JOIN mail_messages m ON m.organization_id = ${organizationId} AND m.id = i.id
+          FROM page_rows p
+          JOIN mail_messages m ON m.organization_id = ${organizationId} AND m.id = p.id
           ORDER BY p.latest DESC, p.conversation COLLATE "C", p.mailbox_id COLLATE "C",
-            i.at, m.id COLLATE "C"`,
+            p.at, m.id COLLATE "C"`,
       );
       const groups = new Map<string, MailConversation>();
       for (const row of rows) {
@@ -440,27 +456,33 @@ export function createPostgresMailRepository(): MailRepository {
           JOIN mail_mailboxes b ON b.organization_id = m.organization_id AND b.id = m.mailbox_id
           JOIN mail_links l ON l.organization_id = m.organization_id AND l.message_id = m.id
           WHERE m.organization_id = ${organizationId} AND m.folder = ${folder}
-            AND m.shared_by_owner AND b.owner_user_id::text <> ${viewerId}`,
+            AND m.shared_by_owner AND NOT m.gmail_hidden AND b.owner_user_id::text <> ${viewerId}`,
       );
       return rows.map((row) => ({
         module: row.module as MailRecordRef["module"],
         recordId: String(row.record_id),
       }));
     },
-    async hasReply(organizationId, { module, recordId, address, since }) {
+    async hasReply(organizationId, { module, recordId, address, since, viewerId }) {
+      const own = viewerId
+        ? sql`(m.gmail_message_id IS NULL OR EXISTS (SELECT FROM mail_mailboxes b
+        WHERE b.organization_id = m.organization_id AND b.id = m.mailbox_id
+          AND b.owner_user_id::text = ${viewerId}))`
+        : sql`true`;
       const late = sql`m.organization_id = ${organizationId} AND m.folder = 'inbox'
+        AND m.received_for_automation
         AND (m.received_at IS NULL OR m.received_at >= ${since.toISOString()}::timestamptz)`;
       const [row] = await rowsOf(
         organizationId,
         sql`SELECT EXISTS (SELECT FROM mail_links l JOIN mail_messages m
             ON m.organization_id = l.organization_id AND m.id = l.message_id
             WHERE l.organization_id = ${organizationId} AND l.module = ${module}
-              AND l.record_id = ${recordId} AND ${late})
+              AND l.record_id = ${recordId} AND ${late} AND (m.shared_by_owner OR ${own}))
           OR ${
             address === null
               ? sql`false`
               : sql`EXISTS (SELECT FROM mail_messages m
-                WHERE m.from_addresses @> ${textArray([normalizeMailAddress(address)])} AND ${late})`
+                WHERE m.from_addresses @> ${textArray([normalizeMailAddress(address)])} AND ${late} AND ${own})`
           } AS found`,
       );
       return row?.found === true;
@@ -514,12 +536,17 @@ export function createPostgresMailRepository(): MailRepository {
           ON CONFLICT DO NOTHING`);
       });
     },
-    async contents(organizationId, messageIds) {
+    async contents(organizationId, messageIds, metadataOnly = false) {
       const rows = await rowsOf(
         organizationId,
-        sql`SELECT m.id, m.unread, m.starred, b.body, b.body_html FROM mail_messages m
-          LEFT JOIN mail_bodies b ON b.organization_id = m.organization_id
-            AND b.mailbox_id = m.mailbox_id AND b.ref = m.body_ref
+        sql`SELECT m.id, m.unread, m.starred, m.gmail_oversized, m.gmail_message_id IS NOT NULL AS inbound
+          ${metadataOnly ? sql`` : sql`, b.body, b.body_html`} FROM mail_messages m
+          ${
+            metadataOnly
+              ? sql``
+              : sql`LEFT JOIN mail_bodies b ON b.organization_id = m.organization_id
+            AND b.mailbox_id = m.mailbox_id AND b.ref = m.body_ref`
+          }
           WHERE m.organization_id = ${organizationId} AND m.id IN ${texts(messageIds)}`,
       );
       return new Map(
@@ -527,7 +554,9 @@ export function createPostgresMailRepository(): MailRepository {
           String(row.id),
           {
             body: String(row.body ?? ""),
-            ...(row.body_html === null ? {} : { bodyHtml: String(row.body_html) }),
+            ...(typeof row.body_html === "string" ? { bodyHtml: row.body_html } : {}),
+            ...(row.inbound === true ? { inbound: true } : {}),
+            ...(row.gmail_oversized === true ? { oversized: true } : {}),
             unread: row.unread === true,
             starred: row.starred === true,
           },
@@ -767,16 +796,22 @@ export async function forgetInMail(
   const holds = (text: SQL) => sql`strpos(lower(${text}), ${email.toLowerCase()}) > 0`;
   const { rows } = await tx.execute(sql`
     WITH found AS (
-      SELECT m.id, m.mailbox_id, m.body_ref FROM mail_messages m
+      SELECT m.id, m.mailbox_id, m.body_ref, m.gmail_account, m.gmail_message_id FROM mail_messages m
       WHERE m.organization_id = ${orgId} AND (
         EXISTS (SELECT FROM mail_links l WHERE l.organization_id = ${orgId}
           AND l.message_id = m.id AND (l.module, l.record_id) IN
             (SELECT x->>'module', x->>'recordId' FROM jsonb_array_elements(${refs}::jsonb) AS x))
         OR (${email} <> '' AND (
-          ${holds(sql`concat_ws(' ', m.subject, m.summary, m.from_list, m.to_list, m.cc_list, m.bcc_list)`)}
+          ${holds(sql`concat_ws(' ', m.subject, m.summary, m.from_list, m.to_list, m.cc_list, m.bcc_list, m.reply_to_list)`)}
           OR EXISTS (SELECT FROM mail_bodies b WHERE b.organization_id = ${orgId}
             AND b.mailbox_id = m.mailbox_id AND b.ref = m.body_ref
             AND ${holds(sql`concat_ws(' ', b.body, b.body_html)`)}))))
+    ), kept_away AS (
+      -- A later synchronization must not bring the erased message back.
+      INSERT INTO mail_receive_skips (organization_id, mailbox_id, account, message_key)
+      SELECT ${orgId}::uuid, mailbox_id, gmail_account, gmail_message_id FROM found
+        WHERE gmail_message_id IS NOT NULL AND gmail_account IS NOT NULL
+      ON CONFLICT DO NOTHING
     ), messages AS (
       DELETE FROM mail_messages m USING found f
       WHERE m.organization_id = ${orgId} AND m.id = f.id

@@ -75,6 +75,7 @@ export class PostgresJobQueue implements JobQueue {
     private readonly catalog: JobCatalog,
     private readonly clock?: () => number,
     private readonly random: () => number = Math.random,
+    private readonly mailLane?: boolean,
   ) {}
 
   private at(): SQL {
@@ -155,7 +156,7 @@ export class PostgresJobQueue implements JobQueue {
     positiveInteger(input.leaseMs, 300000);
     const perOrganization = positiveInteger(input.maxRunningPerOrganization ?? 2);
     const result = await getDb().execute(
-      sql`select * from jobs_claim(${input.workerId}, ${input.limit}, ${input.leaseMs}, ${perOrganization}, ${this.clockArgument()}::timestamptz)`,
+      sql`select * from jobs_claim(${input.workerId}, ${input.limit}, ${input.leaseMs}, ${perOrganization}, ${this.clockArgument()}::timestamptz${this.mailLane === undefined ? sql`` : sql`, ${this.mailLane}`})`,
     );
     return result.rows.map(mapRaw).sort((a, b) => a.runAt - b.runAt || a.id.localeCompare(b.id));
   }
@@ -235,6 +236,19 @@ export class PostgresJobQueue implements JobQueue {
       lastErrorAt: this.at(),
     }));
   }
+  continueAt(fence: JobFence, runAt: number): Promise<boolean> {
+    return this.change(fence, () => ({
+      status: "queued",
+      attempts: 0,
+      runAt: new Date(runAt),
+      lockedBy: null,
+      leaseToken: null,
+      leaseExpiresAt: null,
+      lastErrorCode: null,
+      lastErrorAt: null,
+    }));
+  }
+
   fail(fence: JobFence, input: JobFailure): Promise<boolean> {
     const failure = safeFailure(new JobExecutionError(input));
     return this.change(fence, (row) => {

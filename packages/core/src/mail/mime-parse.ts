@@ -1,4 +1,5 @@
 import { decodeEncodedWords } from "./encoded-words";
+import { decodeFormatFlowed } from "./format-flowed";
 
 export class MimeParseError extends Error {
   constructor(message: string) {
@@ -42,7 +43,7 @@ function binaryToBytes(bin: string): Uint8Array {
   return out;
 }
 
-function decodeBytes(bytes: Uint8Array, charset: string | undefined): string {
+export function decodeBytes(bytes: Uint8Array, charset: string | undefined): string {
   const label = (charset ?? "utf-8").trim().toLowerCase();
   const mapped =
     label === "us-ascii" || label === "ascii"
@@ -81,9 +82,9 @@ function parseHeaders(head: string): Map<string, string[]> {
   return headers;
 }
 
-type HeaderParams = { value: string; params: Map<string, string> };
+export type HeaderParams = { value: string; params: Map<string, string> };
 
-function parseHeaderParams(raw: string | undefined): HeaderParams {
+export function parseHeaderParams(raw: string | undefined): HeaderParams {
   const params = new Map<string, string>();
   if (!raw) return { value: "", params };
   const segments: string[] = [];
@@ -256,7 +257,7 @@ function walk(
 
   if (!isAttachment && !filename) {
     if (type === "text/plain" && result.text === undefined) {
-      result.text = decodeBytes(bytes, ct.params.get("charset"));
+      result.text = decodeMimeText(bytes, headers.get("content-type")?.[0]);
       return;
     }
     if (type === "text/html" && result.html === undefined) {
@@ -274,4 +275,12 @@ function walk(
     size: bytes.length,
     content: bytes,
   });
+}
+
+export function decodeMimeText(bytes: Uint8Array, contentType: string | undefined): string {
+  const { params } = parseHeaderParams(contentType);
+  const text = decodeBytes(bytes, params.get("charset"));
+  return params.get("format")?.toLowerCase() === "flowed"
+    ? decodeFormatFlowed(text, { delSp: params.get("delsp")?.toLowerCase() === "yes" })
+    : text;
 }

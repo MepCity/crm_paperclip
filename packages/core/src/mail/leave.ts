@@ -21,13 +21,15 @@ export async function leaveMail(tx: Transaction, orgId: string, userId: string):
   );
   const box = await tx.execute(sql`
     UPDATE mail_mailboxes SET status = 'disconnected', last_error = ${MEMBER_REMOVED},
-      credential_ref = NULL
+      credential_ref = NULL, receive_progress = NULL, last_sync_at = NULL,
+      receive_since = NULL, receive_retry_at = NULL, receive_failures = 0
     WHERE organization_id = ${orgId} AND owner_user_id = ${userId} RETURNING id`);
   const id = box.rows[0]?.id;
   if (id === undefined) return { cancelled: 0, files: [] };
   const inBox = sql`organization_id = ${orgId} AND mailbox_id = ${id}`;
   await tx.execute(sql`DELETE FROM mail_credentials WHERE ${inBox}`);
   await tx.execute(sql`DELETE FROM mail_sync_states WHERE ${inBox}`);
+  await tx.execute(sql`DELETE FROM mail_receive_skips WHERE ${inBox}`);
   const cancelled = await tx.execute(sql`
     UPDATE mail_outbox SET status = 'cancelled', last_error = ${MEMBER_REMOVED}
     WHERE ${inBox} AND status = 'queued' RETURNING id`);
@@ -57,7 +59,7 @@ export async function leaveMail(tx: Transaction, orgId: string, userId: string):
   await tx.execute(sql`
     DELETE FROM mail_threads t WHERE t.organization_id = ${orgId} AND t.mailbox_id = ${id}
       AND NOT EXISTS (SELECT FROM mail_messages m
-        WHERE m.organization_id = ${orgId} AND m.thread_id = t.id)`);
+        WHERE m.organization_id = ${orgId} AND (m.thread_id = t.id OR m.thread_id = t.receive_thread_id))`);
   await tx.execute(sql`
     DELETE FROM mail_mailboxes b WHERE b.organization_id = ${orgId} AND b.id = ${id}
       AND NOT EXISTS (SELECT FROM mail_messages m

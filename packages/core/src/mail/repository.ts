@@ -248,12 +248,15 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
       const place = key(organizationId, mailboxId, ref);
       if (!bodies.has(place)) bodies.set(place, structuredClone(body));
     },
-    async contents(organizationId, messageIds) {
+    async contents(organizationId, messageIds, metadataOnly = false) {
       const wanted = new Set(messageIds);
       const found = new Map<string, MailContent>();
       for (const row of (await this.read(organizationId)).messages) {
         if (row.organizationId !== organizationId || !wanted.has(row.id)) continue;
-        const body = row.bodyRef && bodies.get(key(organizationId, row.mailboxId, row.bodyRef));
+        const body =
+          !metadataOnly &&
+          row.bodyRef &&
+          bodies.get(key(organizationId, row.mailboxId, row.bodyRef));
         found.set(row.id, {
           ...(body ? structuredClone(body) : { body: "" }),
           ...(marks.get(key(organizationId, row.id)) ?? NO_MARKS),

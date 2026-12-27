@@ -55,7 +55,11 @@ export async function framedEmail(html: string, images: EmailImages): Promise<st
     await Promise.all(ids.map(async (id) => [id, await images.url(id).catch(() => "")] as const)),
   );
   const body = clean.replace(STORED, (_, id: string) => `<img src="${loaded.get(id) ?? ""}"`);
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'"><style>body{margin:0;padding:16px;font:13px Verdana,Arial,sans-serif;color:#222;overflow-wrap:break-word}img{max-width:100%}</style></head><body>${body}</body></html>`;
+  return emailFrameDocument(body);
+}
+
+export function emailFrameDocument(body: string, remote = false): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data: ${remote ? "http: https:" : ""}; style-src 'unsafe-inline'"><style>body{margin:0;padding:16px;font:13px Verdana,Arial,sans-serif;color:#222;overflow-wrap:break-word}img{max-width:100%}</style></head><body>${body}</body></html>`;
 }
 
 export async function readFile(orgSlug: string, path: string): Promise<Blob> {

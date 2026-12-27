@@ -55,7 +55,8 @@ export interface MailConnector {
     mailbox: ConnectorMailbox,
     rawMime: string,
     signal?: AbortSignal,
-  ): Promise<{ providerMessageKey: string }>;
+    threadId?: string,
+  ): Promise<{ providerMessageKey: string; providerThreadKey?: string }>;
   revoke(mailbox: ConnectorMailbox): Promise<void>;
   /** Deletes the stored secret and drops cached tokens; later calls throw `disconnected`. */
   disconnect(mailbox: ConnectorMailbox): Promise<void>;

@@ -17,6 +17,8 @@ export interface GmailMailSenderOptions {
     text?: string;
     html?: string;
     attachments: MimeAttachment[];
+    providerThreadId?: string;
+    providerAccount?: string;
   }>;
   recipientGuard(recipients: readonly MailParticipant[]): void;
 }
@@ -82,6 +84,9 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
           html: content.html,
           attachments: content.attachments,
           unsubscribeUrl: linked.url,
+          messageId: request.message.messageIdHeader ?? undefined,
+          inReplyTo: request.message.inReplyTo ?? undefined,
+          references: request.message.references,
         });
         raw = submissionMime(raw, request.message.bcc, mailbox.address);
       } catch {
@@ -100,8 +105,21 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
         async send() {
           if (signal?.aborted) return rejected("send_cancelled", true);
           try {
-            const sent = await options.connector.sendRaw(mailbox, raw, signal);
-            return { status: "accepted", providerMessageId: sent.providerMessageKey };
+            const sent = await options.connector.sendRaw(
+              mailbox,
+              raw,
+              signal,
+              content.providerThreadId,
+            );
+            const providerThreadKey =
+              sent.providerThreadKey && content.providerAccount
+                ? `${content.providerAccount}:${sent.providerThreadKey}`
+                : undefined;
+            return {
+              status: "accepted",
+              providerMessageId: sent.providerMessageKey,
+              ...(providerThreadKey ? { providerThreadKey } : {}),
+            };
           } catch (error) {
             return error instanceof ConnectorError ? refused(error) : { status: "unknown" };
           }

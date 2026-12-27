@@ -162,6 +162,7 @@ export const mailboxTableContracts: readonly TableContract[] = [
   "mail_attachments",
   "mail_links",
   "mail_outbox",
+  "mail_receive_skips",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Unsubscribe links, addresses that want no mail, and mail to many records (ADR 0051). */
