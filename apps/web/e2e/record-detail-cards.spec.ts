@@ -42,7 +42,8 @@ const DETAILS_PENCIL_ABOVE_LABEL_CAP = 1.5;
 const DETAILS_INTER_SECTION_LABEL_TO_TITLE = 70;
 const DETAILS_ADDRESS_LABEL_END = 149;
 const DETAILS_ADDRESS_VALUE_START = 185.5;
-const DETAILS_DESCRIPTION_LABEL_END = 188;
+// Measured again on 2026-12-28: this label ends in the same column as the others.
+const DETAILS_DESCRIPTION_LABEL_END = DETAILS_LABEL_END_LEFT;
 /** Spec antialiased fringe: +1 px width / +0.5 px height vs solid (record-detail.md › Details field pencil). */
 const DETAILS_PENCIL_AA_WIDTH_FRINGE = 1;
 const DETAILS_PENCIL_AA_HEIGHT_FRINGE = 0.5;
@@ -362,7 +363,7 @@ test.describe("record detail cards visual layout", () => {
     const descriptionLabel = descriptionRow.getByText("Description", { exact: true });
     const descriptionInk = await textSolidInkBand(descriptionLabel);
     const descriptionLabelEnd = descriptionInk.left + descriptionInk.width - (detailsBox?.x ?? 0);
-    expectWithin1(descriptionInk.left - (detailsBox?.x ?? 0), 115.5);
+    expectWithin1(descriptionInk.left - (detailsBox?.x ?? 0), DETAILS_DESCRIPTION_LABEL_END - 72.5);
     expectWithin1(descriptionInk.width, 72.5);
     expectWithin1(descriptionLabelEnd, DETAILS_DESCRIPTION_LABEL_END);
 
