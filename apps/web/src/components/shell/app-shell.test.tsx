@@ -188,7 +188,8 @@ test("calendar page keeps the product logo on top of the narrow left menu", () =
   page.path = "/crm/acme/calendar";
   mount();
   const rail = screen.getByRole("complementary", { name: "Navigation rail" });
-  expect(rail.className).toContain("w-20");
+  expect(rail.className).toContain("w-(--size-calendar-rail-width)");
+  expect(screen.getByRole("heading", { name: "Calendar", level: 1 }).className).toBe("sr-only");
   const logo = within(rail).getByRole("link", { name: "Arslanlı CRM" });
   expect(logo.getAttribute("href")).toBe("/crm/acme");
 });

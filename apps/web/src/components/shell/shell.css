@@ -2,12 +2,46 @@
   stroke-width: var(--stroke-rail-icon);
 }
 
+.shell-calendar-rail {
+  --color-rail-surface: var(--color-calendar-panel);
+  --color-rail-surface-raised: var(--color-calendar-panel-hover);
+  --color-rail-item-active: var(--color-calendar-panel-active);
+  --color-rail-text: var(--color-calendar-panel-text);
+  --color-rail-icon: var(--color-calendar-panel-outside);
+}
+
 .shell-rail-expanded {
   width: clamp(
     var(--size-rail-width),
     var(--shell-rail-current-width, var(--shell-rail-initial-width, var(--size-rail-width))),
     var(--size-rail-width-max)
   );
+}
+
+@media (min-width: 64rem) {
+  .shell-calendar-frame {
+    display: grid;
+    grid-template: auto var(--size-topbar-height) minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .shell-calendar-frame > section:first-child {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .shell-calendar-frame > header {
+    grid-area: 2 / 2;
+    z-index: 1;
+  }
+  .shell-calendar-frame > main {
+    grid-area: 2 / 1 / -1 / -1;
+    display: grid;
+    grid-template: subgrid / subgrid;
+    overflow: visible;
+  }
+  .shell-calendar-frame:not(:has(.calendar-screen))::before {
+    content: "";
+    grid-area: 2 / 1 / -1;
+    width: var(--size-calendar-sidebar-width);
+    background: var(--color-calendar-panel);
+  }
 }
 
 @media (min-width: 48rem) {

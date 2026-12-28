@@ -1206,16 +1206,62 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-setup-card-icon-gap` | `10px` | Settings home gap between card title icon and text | measured |
 | `--size-setup-link-font` | `14px` | Settings home card link font size | measured |
 | `--size-setup-link-pitch` | `31px` | Settings home card link row pitch | measured |
-| `--size-calendar-heading-row-height` | `40px` | Calendar toolbar and date strip row height | measured |
-| `--size-calendar-day-header-height` | `45px` | Calendar day header row height | measured |
-| `--size-calendar-sidebar-width` | `256px` | Calendar left panel default width | measured |
-| `--size-calendar-sidebar-max-width` | `356px` | Calendar left panel maximum width (+100 px) | measured |
+| `--size-calendar-rail-width` | `65px` | Calendar rail width | measured |
+| `--size-calendar-heading-row-height` | `58px` | Calendar toolbar row height | measured |
+| `--size-calendar-date-row-height` | `44px` | Calendar date strip row height | measured |
+| `--size-calendar-date-title-font` | `18px` | Calendar date title font | measured |
+| `--size-calendar-day-header-height` | `48px` | Calendar day header row height | measured |
+| `--size-calendar-sidebar-width` | `260px` | Calendar left panel default width | measured |
+| `--size-calendar-sidebar-max-width` | `360px` | Calendar left panel maximum width (+100 px) | measured |
 | `--size-card-title-font` | `14px` | Dashboard and home page card title font size | measured |
 | `--duration-card-controls` | `150ms` | Dashboard and home page card hover/focus control transition | measured |
-| `--color-calendar-month-entry-bg` | `#eef2f9` | Calendar month view entry pill background | measured |
-| `--size-calendar-month-entry-height` | `18px` | Calendar month view entry single-line height | measured |
-| `--size-calendar-month-day-font` | `13px` | Calendar month view cell day number font size | measured |
-| `--size-calendar-month-time-font` | `10px` | Calendar month view entry right-aligned time font size | measured |
+| `--color-calendar-panel` | `#223458` | Calendar panel | measured |
+| `--color-calendar-panel-border` | `#8794ae` | Calendar panel border | measured |
+| `--color-calendar-panel-hover` | `#374d7f` | Calendar panel hover | measured |
+| `--color-calendar-panel-active` | `#31446f` | Calendar panel active | measured |
+| `--color-calendar-panel-text` | `#fff` | Calendar panel text | measured |
+| `--color-calendar-panel-outside` | `#aab6cf` | Calendar panel outside | measured |
+| `--color-calendar-panel-weekend` | `#ffb0b0` | Calendar panel weekend | measured |
+| `--color-calendar-panel-weekend-outside` | `#d49ba5` | Calendar panel weekend outside | measured |
+| `--color-calendar-view-active` | `#eeedff` | Calendar view active | measured |
+| `--color-calendar-grid-shadow` | `#dbe4f9` | Calendar grid shadow | measured |
+| `--color-calendar-month-entry-bg` | `#eef1fb` | Calendar month view entry background | measured |
+| `--color-calendar-action-bg` | `#eef3ff` | Calendar action bg | measured |
+| `--color-calendar-action-text` | `#394dc7` | Calendar action text | measured |
+| `--color-calendar-overdue-bg` | `#fff0f2` | Calendar overdue bg | measured |
+| `--color-calendar-working-hours` | `#8670dc` | Calendar working hours | measured |
+| `--size-calendar-sidebar-inset` | `10px` | Calendar sidebar inset | measured |
+| `--size-calendar-panel-heading-font` | `17px` | Calendar panel heading font | measured |
+| `--size-calendar-panel-control` | `32px` | Calendar panel control | measured |
+| `--size-calendar-navigation-button` | `30px` | Calendar navigation button | measured |
+| `--size-calendar-mini-title-font` | `15px` | Calendar mini title font | measured |
+| `--size-calendar-mini-row` | `35px` | Calendar mini row | measured |
+| `--size-calendar-mini-day` | `34px` | Calendar mini day | measured |
+| `--size-calendar-mini-underline` | `14px` | Calendar mini underline | measured |
+| `--size-calendar-toolbar-inset` | `20px` | Calendar toolbar inset | measured |
+| `--size-calendar-view-width` | `238px` | Calendar view width | measured |
+| `--size-calendar-view-height` | `36px` | Calendar view height | measured |
+| `--size-calendar-month-row` | `140px` | Calendar month row | measured |
+| `--size-calendar-month-row-min` | `110px` | Calendar month row min | measured |
+| `--size-calendar-month-number-top` | `10px` | Calendar month number top | measured |
+| `--size-calendar-month-number-inset` | `16px` | Calendar month number inset | measured |
+| `--size-calendar-month-day-offset` | `32px` | Calendar month day offset | measured |
+| `--size-calendar-month-entry-height` | `24px` | Calendar month view entry single-line height | measured |
+| `--size-calendar-month-entry-gap` | `2px` | Calendar month entry gap | measured |
+| `--radius-calendar-month-entry` | `3px` | Calendar month entry | measured |
+| `--size-calendar-month-day-font` | `14px` | Calendar month view cell day number font size | measured |
+| `--size-calendar-month-time-font` | `12px` | Calendar month view entry right-aligned time font size | measured |
+| `--size-calendar-month-more-width` | `84px` | Calendar month more width | measured |
+| `--size-calendar-time-column` | `100px` | Calendar time column | measured |
+| `--size-calendar-hour-height` | `74px` | Calendar hour height | measured |
+| `--size-calendar-hour-font` | `13px` | Calendar hour font | measured |
+| `--size-calendar-hour-tick` | `6px` | Calendar hour tick | measured |
+| `--size-calendar-working-bar` | `4px` | Calendar working bar | measured |
+| `--size-calendar-week-overdue-row` | `34px` | Calendar week overdue row | measured |
+| `--size-calendar-overdue-chip` | `26px` | Calendar overdue chip | measured |
+| `--size-calendar-all-day-tab-width` | `60px` | Calendar all day tab width | measured |
+| `--size-calendar-all-day-tab-height` | `12px` | Calendar all day tab height | measured |
+| `--size-calendar-all-day-tab-font` | `10px` | Calendar all day tab font | measured |
 | `--size-home-logo-width` | `104px` | Home page heading company logo box width | measured |
 | `--size-home-logo-height` | `46px` | Home page heading company logo box height | measured |
 | `--size-home-welcome-font` | `20px` | Home page welcome heading font size | measured |

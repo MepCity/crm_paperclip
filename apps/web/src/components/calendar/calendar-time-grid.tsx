@@ -2,7 +2,7 @@
 /** biome-ignore-all lint/a11y/useFocusableInteractive: rows, headers and cells are reached through the buttons they contain. */
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { dateOrdinal, slotTime, type WallDateTime, wallMinute, weekDays } from "./calendar-date";
 import {
@@ -10,12 +10,12 @@ import {
   type CalendarSelection,
   CLICK_MINUTES,
   layoutDayBars,
-  offHours,
   SNAP_MINUTES,
   shiftWall,
   snapMinute,
   type WorkingHours,
   wallAt,
+  weekdayOf,
 } from "./calendar-interactions";
 import { type CalendarEvent, layoutTimedEvents } from "./layout-timed-events";
 import { useGridPointer } from "./use-grid-pointer";
@@ -49,8 +49,11 @@ export interface CalendarTimeGridProps extends CalendarGridEventProps {
   workingHours?: WorkingHours;
   hourHeight?: number;
   dayLabel?: (date: string) => string;
+  dayNote?: (date: string) => string | undefined;
   timeLabel?: (minute: number) => string;
   allDayLabel?: string;
+  /** A summary over the day column, or over today's column in a week. */
+  overdue?: ReactNode;
   /** Only timed items that may change length get a resize handle. */
   canResize?: (event: CalendarEvent) => boolean;
   /** Minute the schedule scrolls to when it opens. */
@@ -82,6 +85,7 @@ type Gesture = Action & { x: number; y: number; moved: boolean };
 const DAY_MINUTES = 1440;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const HALF_HOURS = Array.from({ length: 48 }, (_, index) => index * 30);
+const QUARTERS = Array.from({ length: 96 }, (_, index) => index / 4);
 
 /** The full hour a click at `minute` after midnight of `day` falls in. */
 function hourOf(day: string, minute: number): CalendarSelection {
@@ -97,10 +101,12 @@ export function CalendarTimeGrid({
   now,
   nowLabel,
   workingHours,
-  hourHeight = 48,
+  hourHeight: customHourHeight,
   dayLabel,
+  dayNote,
   timeLabel,
   allDayLabel,
+  overdue,
   canResize,
   scrollToMinute,
   renderEvent,
@@ -116,6 +122,8 @@ export function CalendarTimeGrid({
   const days = view === "day" ? [date] : weekDays(date, weekStartsOn);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
+  const [measuredHourHeight, setMeasuredHourHeight] = useState(74);
+  const hourHeight = customHourHeight ?? measuredHourHeight;
   const height = 24 * hourHeight;
 
   /** The column under `x` (nearest at the edges) and the minute under `y`; null before layout. */
@@ -179,11 +187,19 @@ export function CalendarTimeGrid({
   });
   const gesture = pointer.action;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box || customHourHeight !== undefined) return;
+    const value = Number.parseFloat(
+      getComputedStyle(box).getPropertyValue("--size-calendar-hour-height"),
+    );
+    if (value > 0) setMeasuredHourHeight(value);
+  }, [customHourHeight]);
+  useLayoutEffect(() => {
     const box = scroller.current;
     if (!box || scrollToMinute === undefined) return;
-    box.scrollTop = Math.max(0, (scrollToMinute / DAY_MINUTES) * height - hourHeight);
-  }, [scrollToMinute, height, hourHeight]);
+    box.scrollTop = Math.max(0, (scrollToMinute / DAY_MINUTES) * height);
+  }, [scrollToMinute, height]);
 
   // A dragged item is drawn where it would land; the others stay where they are.
   const dragging = gesture?.type === "drag" && gesture.moved ? gesture : null;
@@ -217,7 +233,12 @@ export function CalendarTimeGrid({
 
   const label = (event: CalendarEvent) =>
     eventLabel?.(event) ??
-    `${event.title}, ${event.start} to ${event.end}${event.allDay ? ", all day" : ""}`;
+    t("modules.calendar.gridEventLabel", {
+      title: event.title,
+      start: event.start,
+      end: event.end,
+      allDay: event.allDay ? "yes" : "no",
+    });
   const startDrag = (
     mode: "move" | "resize" | "days",
     event: CalendarEvent,
@@ -254,7 +275,15 @@ export function CalendarTimeGrid({
     gesture?.type === "select-days"
       ? [Math.min(gesture.day, gesture.toDay), Math.max(gesture.day, gesture.toDay)]
       : null;
-  const template = `4.5rem repeat(${days.length}, minmax(0, 1fr))`;
+  const template = `var(--size-calendar-time-column) repeat(${days.length}, minmax(0, 1fr))`;
+  const overdueColumn = view === "day" ? 2 : nowColumn + 2;
+  const workingBand =
+    workingHours &&
+    days.some(
+      (day) => workingHours.days.includes(weekdayOf(day)) && !workingHours.daysOff?.has(day),
+    )
+      ? workingHours
+      : null;
 
   return (
     <div
@@ -264,37 +293,81 @@ export function CalendarTimeGrid({
         { date },
       )}
       className="calendar-time-grid select-none bg-surface text-text"
+      data-view={view}
     >
+      {view === "week" && (
+        <div
+          role="row"
+          className="calendar-day-header calendar-time-heading grid border-b border-border"
+          style={{ gridTemplateColumns: template }}
+        >
+          <span role="columnheader" className="sr-only">
+            {t("modules.calendar.time")}
+          </span>
+          {days.map((day, index) => (
+            <span
+              role="columnheader"
+              key={day}
+              className="grid min-w-0 place-items-center border-l border-border"
+              style={{ gridColumn: index + 2 }}
+            >
+              <button
+                type="button"
+                data-weekend={[0, 6].includes(weekdayOf(day)) || undefined}
+                data-today={index === nowColumn || undefined}
+                className="calendar-weekday max-w-full truncate rounded px-2 py-1 text-sm hover:bg-bg"
+                onClick={() => onDayClick?.(day)}
+                aria-label={t("modules.calendar.openDay", { day })}
+                title={dayNote?.(day)}
+              >
+                {dayLabel?.(day) ?? day}
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <div
         role="row"
-        className="calendar-day-header grid items-center border-b border-border"
+        className="calendar-time-heading calendar-overdue-row grid"
         style={{ gridTemplateColumns: template }}
       >
-        <span role="columnheader" className="p-1 text-xs text-text-muted">
-          {t("modules.calendar.time")}
-        </span>
-        {days.map((day) => (
-          <span role="columnheader" key={day} className="border-l border-border p-1 text-center">
+        {view === "day" && (
+          <span role="columnheader" className="sr-only">
+            {t("modules.calendar.time")}
+          </span>
+        )}
+        <div role="rowheader" className="relative">
+          {view === "day" && (
             <button
               type="button"
-              data-weekend={[0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()) || undefined}
-              className="calendar-weekday rounded px-2 py-1 text-sm hover:bg-bg"
-              onClick={() => onDayClick?.(day)}
-              aria-label={t("modules.calendar.openDay", { day })}
+              className="sr-only focus:not-sr-only focus:absolute focus:z-10"
+              aria-label={t("modules.calendar.openDay", { day: date })}
+              title={dayNote?.(date)}
+              onClick={() => onDayClick?.(date)}
             >
-              {dayLabel?.(day) ?? day}
+              {dayLabel?.(date) ?? date}
             </button>
+          )}
+          <span className="calendar-all-day-label">
+            {allDayLabel ?? t("modules.calendar.allDay")}
           </span>
-        ))}
+        </div>
+        {overdue && overdueColumn > 1 && (
+          <div
+            role="gridcell"
+            className="calendar-overdue-cell"
+            style={{ gridColumn: overdueColumn }}
+          >
+            {overdue}
+          </div>
+        )}
       </div>
       <div
         role="row"
-        className="grid border-b border-border"
+        className="calendar-all-day grid border-b border-border"
         style={{ gridTemplateColumns: template }}
       >
-        <span role="rowheader" className="calendar-all-day-label p-1 text-xs font-semibold">
-          {allDayLabel ?? t("modules.calendar.allDay")}
-        </span>
+        <span role="rowheader" aria-label={t("modules.calendar.allDay")} />
         <div className="calendar-all-day-row" style={{ gridColumn: `2 / span ${days.length}` }}>
           <div className="relative" style={{ height: `${Math.max(1, lanes) * 1.5 + 0.5}rem` }}>
             <div
@@ -327,10 +400,12 @@ export function CalendarTimeGrid({
                 >
                   <button
                     type="button"
-                    className="sr-only"
+                    className="sr-only focus:not-sr-only"
                     aria-label={t("modules.calendar.createAllDayOn", { day })}
                     onClick={() => onSelect?.({ allDay: true, startDay: day, endDay: day })}
-                  />
+                  >
+                    +
+                  </button>
                 </div>
               ))}
             </div>
@@ -367,21 +442,40 @@ export function CalendarTimeGrid({
           </div>
         </div>
       </div>
-      <div ref={scroller} className="calendar-time-scroll overflow-y-auto">
+      <div ref={scroller} className="calendar-time-scroll">
         <div role="row" className="relative grid" style={{ gridTemplateColumns: template, height }}>
-          <div role="rowheader" className="relative text-xs text-text-muted">
+          <div role="rowheader" className="calendar-hour-gutter relative text-text-muted">
             {HOURS.map((hour) => (
               <span
                 key={hour}
-                className="absolute right-1 -translate-y-1/2"
-                style={{ top: hour === 0 ? "0.5rem" : hour * hourHeight }}
+                className="calendar-hour-label absolute"
+                style={{ top: hour * hourHeight }}
               >
                 {timeLabel?.(hour * 60) ?? slotTime(date, hour * 60).slice(11)}
               </span>
             ))}
+            {QUARTERS.map((hour) => (
+              <span
+                key={hour}
+                aria-hidden
+                className="calendar-hour-tick"
+                style={{ top: hour * hourHeight }}
+              />
+            ))}
+            {workingBand && (
+              <span
+                aria-hidden
+                data-working-hours
+                className="calendar-working-hours"
+                style={{
+                  top: (workingBand.start / 60) * hourHeight,
+                  height: ((workingBand.end - workingBand.start) / 60) * hourHeight,
+                }}
+              />
+            )}
             {nowMinute >= 0 && nowLabel && (
               <span
-                className="calendar-now-label absolute right-1 z-30 -translate-y-1/2 rounded px-1 text-danger-text"
+                className="calendar-now-label absolute right-0 z-30 -translate-y-1/2 rounded px-1 text-danger-text"
                 style={{ top: (nowMinute / DAY_MINUTES) * height }}
               >
                 {nowLabel}
@@ -417,18 +511,6 @@ export function CalendarTimeGrid({
                     aria-hidden
                     className="pointer-events-none absolute inset-x-0 border-t border-border"
                     style={{ top: hour * hourHeight }}
-                  />
-                ))}
-                {offHours(day, workingHours).map(([from, to]) => (
-                  <span
-                    key={from}
-                    aria-hidden
-                    data-off-hours
-                    className="calendar-off-hours pointer-events-none absolute inset-x-0"
-                    style={{
-                      top: (from / DAY_MINUTES) * height,
-                      height: ((to - from) / DAY_MINUTES) * height,
-                    }}
                   />
                 ))}
                 {HALF_HOURS.map((minute) => {

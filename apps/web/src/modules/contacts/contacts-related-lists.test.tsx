@@ -343,16 +343,16 @@ describe("RecordPageFrame with Contacts rail", () => {
     // Opening the record leaves the rail unselected. Selecting Notes reveals its action.
     const notesLink = within(rail).getByRole("link", { name: "Notes" });
     const notesRow = notesLink.closest("div[class*='flex items-center']");
-    expect(notesRow?.querySelector("button")).toBeNull();
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
     await user.click(notesLink);
     const notesAddBtn = notesRow?.querySelector("button");
     expect(notesAddBtn).not.toBeNull();
     expect(notesAddBtn?.getAttribute("data-later-module")).toBeNull();
 
-    // Reporting Contacts is NOT initially selected, so its plus button is not rendered
+    // Reporting Contacts is NOT initially selected, so its plus button waits for the pointer
     const reportingLink = within(rail).getByRole("link", { name: "Reporting Contacts" });
     const reportingRow = reportingLink.closest("div[class*='flex items-center']");
-    expect(reportingRow?.querySelector("button")).toBeNull();
+    expect(reportingRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     // Select Reporting Contacts by clicking its link
     await user.click(reportingLink);
@@ -367,8 +367,8 @@ describe("RecordPageFrame with Contacts rail", () => {
       expect(onAddReporting).toHaveBeenCalledTimes(1);
     }
 
-    // Notes is now no longer selected, so its plus button is gone
-    expect(notesRow?.querySelector("button")).toBeNull();
+    // Notes is now no longer selected, so its plus button hides again
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     // D-14 (MEP-415): the Deals rail link is live, so selecting it triggers the callback
     onSelect.mockClear();
@@ -488,7 +488,7 @@ describe("RecordPageFrame with Contacts rail", () => {
     const notesRow = within(rail)
       .getByRole("link", { name: "Notes" })
       .closest("div[class*='flex items-center']");
-    expect(notesRow?.querySelector("button")).toBeNull();
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     // 2. Scroll to Invoices -> D-83 appears with laterModule P2
     scrollToCard("related-list-invoices");
@@ -499,7 +499,7 @@ describe("RecordPageFrame with Contacts rail", () => {
     const invoicesAddBtn = invoicesRow?.querySelector("button");
     expect(invoicesAddBtn).not.toBeNull();
     expect(invoicesAddBtn?.getAttribute("data-later-module")).toBe("P2");
-    expect(casesRow?.querySelector("button")).toBeNull();
+    expect(casesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     // 3. Scroll to Closed Activities -> Closed Activities is selected, no plus button
     scrollToCard("related-list-closed-activities");
@@ -509,7 +509,7 @@ describe("RecordPageFrame with Contacts rail", () => {
     const closedRow = closedLink.closest("div[class*='flex items-center']") ?? closedLink;
     expect(closedRow.querySelector("button")).toBeNull();
     expect(closedRow.querySelector("span[class*='rounded-full']")).toBeNull();
-    expect(invoicesRow?.querySelector("button")).toBeNull();
+    expect(invoicesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     // 4. Scroll to Notes -> D-53 appears with laterModule M6
     scrollToCard("related-list-notes");

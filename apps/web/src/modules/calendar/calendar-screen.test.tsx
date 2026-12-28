@@ -150,6 +150,28 @@ test("switches views, navigates dates, keeps them in the address and returns to 
   expect(window.location.search).toBe(`?view=month&date=${today}&calendar=all`);
 });
 
+test("keeps the mini month and an empty grid mounted while activities load", async () => {
+  let finish!: (value: { records: []; moreRecords: boolean }) => void;
+  list.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const { container } = mount({ view: "month", date: "2026-08-01" });
+  const grid = container.querySelector(".calendar-month-grid");
+  expect(grid?.closest("[inert]")).toBeTruthy();
+  expect(grid?.querySelectorAll(".calendar-month-row")).toHaveLength(6);
+  expect(grid?.querySelector(".calendar-item")).toBeNull();
+  expect(screen.getByRole("status").className).toBe("sr-only");
+  expect(screen.getByRole("status").textContent).toBe("Loading calendar…");
+  const sidebar = within(screen.getByRole("complementary", { name: "Calendars" }));
+  expect(sidebar.getAllByRole("button", { name: /^Select date/ })).toHaveLength(42);
+
+  await act(async () => finish({ records: [], moreRecords: false }));
+  await waitFor(() => expect(grid?.closest("[inert]")).toBeNull());
+  expect(container.querySelector(".calendar-month-grid")).toBe(grid);
+});
+
 test("the sign before the date opens months in the month view and days in the others", async () => {
   data({});
   const user = userEvent.setup();
@@ -575,22 +597,22 @@ test("resizes the calendar left panel with keyboard and pointer, remembers width
   await screen.findByRole("grid", { name: "week calendar 2026-01-31" });
   const sidebar = screen.getByRole("complementary", { name: "Calendars" });
   const separator = within(sidebar).getByRole("separator", { name: "Resize calendar panel" });
-  expect(separator.getAttribute("aria-valuemin")).toBe("256");
-  expect(separator.getAttribute("aria-valuemax")).toBe("356");
-  expect(separator.getAttribute("aria-valuenow")).toBe("256");
+  expect(separator.getAttribute("aria-valuemin")).toBe("260");
+  expect(separator.getAttribute("aria-valuemax")).toBe("360");
+  expect(separator.getAttribute("aria-valuenow")).toBe("260");
   expect(separator.className).toContain("calendar-sidebar-resize");
 
-  // Keyboard resize + clamp at +100px (356px)
+  // Keyboard resize + clamp at +100px (360px)
   separator.focus();
   await user.keyboard("{ArrowRight}{ArrowRight}");
-  expect(separator.getAttribute("aria-valuenow")).toBe("296");
-  expect(sidebar.style.getPropertyValue("--calendar-sidebar-width")).toBe("296px");
+  expect(separator.getAttribute("aria-valuenow")).toBe("300");
+  expect(sidebar.style.getPropertyValue("--calendar-sidebar-width")).toBe("300px");
 
-  // Pointer drag beyond max clamps to 356px
+  // Pointer drag beyond max clamps to 360px
   fireEvent.pointerDown(separator, { button: 0, clientX: 296, pointerId: 1 });
   fireEvent.pointerMove(separator, { clientX: 500, pointerId: 1 });
   fireEvent.pointerUp(separator, { clientX: 500, pointerId: 1 });
-  expect(separator.getAttribute("aria-valuenow")).toBe("356");
+  expect(separator.getAttribute("aria-valuenow")).toBe("360");
 
   // Remembered in browser storage across remounts
   view.unmount();
@@ -615,11 +637,11 @@ test("resizes the calendar left panel with keyboard and pointer, remembers width
     </PreferenceProvider>,
   );
   const restored = await screen.findByRole("separator", { name: "Resize calendar panel" });
-  expect(restored.getAttribute("aria-valuenow")).toBe("356");
+  expect(restored.getAttribute("aria-valuenow")).toBe("360");
 
   // Double-click resets to default
   fireEvent.doubleClick(restored);
-  expect(restored.getAttribute("aria-valuenow")).toBe("256");
+  expect(restored.getAttribute("aria-valuenow")).toBe("260");
 
   // Panel icon hides and shows the left panel
   await user.click(screen.getByRole("button", { name: "Hide calendar panel" }));
@@ -627,11 +649,11 @@ test("resizes the calendar left panel with keyboard and pointer, remembers width
   await user.click(screen.getByRole("button", { name: "Show calendar panel" }));
   expect(screen.getByRole("complementary", { name: "Calendars" })).toBeTruthy();
 
-  // Day header row carries the 45px header class
+  // Day header row carries the 48px header class
   expect(document.querySelector(".calendar-day-header")).toBeTruthy();
 });
 
-test("month view draws 18px entries with right-aligned clock time, Turkish more link, hides Today when current and hides overdue strip", async () => {
+test("month view draws 24px entries with right-aligned clock time, Turkish more link, hides Today when current and hides overdue strip", async () => {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(
     new Date(),
   );
@@ -695,12 +717,15 @@ test("month view draws 18px entries with right-aligned clock time, Turkish more 
     </LanguageProvider>,
   );
 
-  // Month view renders single-line 18px entries with icon, truncated title and right-aligned time.
+  // Month view renders single-line 24px entries with icon, truncated title and right-aligned time.
   const entry = await screen.findByRole("button", { name: /Customer review/ });
   expect(entry.className).toContain("calendar-month-item");
   expect(entry.style.height).toBe("var(--size-calendar-month-entry-height)");
   expect(entry.querySelector("svg")).toBeTruthy();
   expect(within(entry).getByText("05:00 ÖS").className).toContain("ml-auto");
+  const miniToday = screen.getByRole("button", { name: `${today} tarihini seç` });
+  expect(miniToday.getAttribute("data-has-events")).toBe("true");
+  expect(miniToday.getAttribute("aria-current")).toBe("date");
 
   // 3 visible entries + centred blue "2 Daha fazla" with chevron under it.
   const more = screen.getByRole("button", { name: /2 etkinlik daha/ });
@@ -739,4 +764,56 @@ test("month view draws 18px entries with right-aligned clock time, Turkish more 
   await user.click(views.getByRole("button", { name: "Gün" }));
   expect(await screen.findByRole("button", { name: "Süresi Geçmiş Etkinlikler (1)" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Bugün" })).toBeNull();
+});
+
+test("places the Turkish overdue chip under today in a week and uses a bar in day view", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-28T11:15:00Z"));
+  data(
+    {},
+    {
+      Tasks: Array.from({ length: 51 }, (_, index) => ({
+        Subject: `Late task ${index}`,
+        Due_Date: "2026-12-27",
+        Status: "Not Started",
+      })),
+    },
+  );
+  const user = userEvent.setup();
+  const { container } = render(
+    <LanguageProvider language="tr">
+      <FormatProvider format={{ ...DEFAULT_FORMAT, language: "tr", locale: "tr-TR", clock: 12 }}>
+        <QueryClientProvider client={new QueryClient()}>
+          <CalendarScreen
+            orgSlug="acme"
+            userId="user-a"
+            initialLocation={{
+              view: "week",
+              date: "2026-12-28",
+              mine: true,
+              kinds: ["task"],
+            }}
+            initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
+          />
+        </QueryClientProvider>
+      </FormatProvider>
+    </LanguageProvider>,
+  );
+  const label = "Süresi Geçmiş Etkinlikler (50+)";
+  const chip = await screen.findByRole("button", { name: label });
+  expect((chip.parentElement as HTMLElement).style.gridColumn).toBe("2");
+  expect(chip.querySelector("[aria-hidden]")?.textContent).toBe("!");
+  const todayHeader = screen.getByText("PTS 28");
+  expect(todayHeader.getAttribute("data-today")).toBe("true");
+  expect(todayHeader.parentElement?.style.gridColumn).toBe(chip.parentElement?.style.gridColumn);
+  expect(title()).toBe("28 Ara 2026 – 03 Oca 2027");
+  expect(screen.getByText("08:00 ÖÖ")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Önceki hafta" }));
+  expect(screen.queryByRole("button", { name: label })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Sonraki hafta" }));
+  await user.click(screen.getByRole("button", { name: "Gün" }));
+  const bar = await screen.findByRole("button", { name: label });
+  expect(bar.querySelector("[aria-hidden]")).toBeNull();
+  expect(container.querySelector(".calendar-day-header")).toBeNull();
+  expect(title()).toBe("28 Ara 2026 Pazartesi");
 });

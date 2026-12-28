@@ -241,7 +241,7 @@ function Shell({
             }}
             suppressHydrationWarning
             style={rail.style}
-            className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute top-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : isFolded ? "w-16" : "shell-rail-expanded"} max-w-full shrink-0 flex-col bg-rail-surface md:relative md:inset-auto`}
+            className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute top-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "shell-calendar-rail w-(--size-calendar-rail-width)" : isFolded ? "w-16" : "shell-rail-expanded"} max-w-full shrink-0 flex-col bg-rail-surface md:relative md:inset-auto`}
           >
             {isFolded && (
               <div className="flex h-(--size-topbar-height) w-16 shrink-0 items-center justify-center">
@@ -304,7 +304,10 @@ function Shell({
               </div>
             )}
             {isCalendar ? (
-              <nav aria-label={t("shell.navigation")} className="flex flex-col gap-3 py-4">
+              <nav
+                aria-label={t("shell.navigation")}
+                className="flex flex-col overflow-y-auto pt-1"
+              >
                 {navConfig.links
                   .filter((link) => isNavLinkAllowed(link, permissions))
                   .map((link) => (
@@ -312,7 +315,7 @@ function Shell({
                       key={link.id}
                       href={link.href(orgSlug)}
                       variant="rail"
-                      className="h-20 flex-col justify-center gap-2 px-1 text-xs"
+                      className="h-16 shrink-0 flex-col justify-center gap-1 px-0! text-center text-xs! whitespace-nowrap"
                     >
                       <link.icon
                         aria-hidden
@@ -336,7 +339,9 @@ function Shell({
               />
             )}
           </aside>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            className={`flex min-w-0 flex-1 flex-col ${isCalendar ? "shell-calendar-frame" : ""}`}
+          >
             {sandbox && <SandboxStrip {...sandbox} />}
             <header
               className={`relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset) ${framedSettings ? "md:ml-(--size-settings-nav-width)" : ""}`}
@@ -371,10 +376,12 @@ function Shell({
                 )}
                 <h1
                   className={
-                    framedSettings ? "sr-only" : "truncate text-xl font-semibold text-text"
+                    framedSettings || isCalendar
+                      ? "sr-only"
+                      : "truncate text-xl font-semibold text-text"
                   }
                 >
-                  {title ?? t("shell.loading")}
+                  {isCalendar ? t("shell.calendar") : (title ?? t("shell.loading"))}
                 </h1>
                 <div ref={titleSlot.set} className="flex min-w-0 items-center gap-1 empty:hidden" />
               </div>

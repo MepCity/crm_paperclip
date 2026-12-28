@@ -263,9 +263,9 @@ describe("RecordPageFrame with Deals rail metadata", () => {
     const notesRow = within(rail)
       .getByRole("link", { name: "Notes" })
       .closest("div[class*='flex items-center']");
-    expect(notesRow?.querySelector("button")).toBeNull();
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
     await user.click(within(rail).getByRole("link", { name: "Notes" }));
-    expect(notesRow?.querySelector("button")).not.toBeNull();
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(false);
 
     const competitorsLink = within(rail).getByRole("link", { name: "Competitors" });
     expect(competitorsLink.getAttribute("data-later-module")).toBe("P3");

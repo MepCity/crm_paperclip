@@ -335,10 +335,10 @@ describe("RecordPageFrame with Accounts rail metadata", () => {
     const notesRow = within(rail)
       .getByRole("link", { name: "Notes" })
       .closest("div[class*='flex items-center']");
-    expect(notesRow?.querySelector("button")).toBeNull();
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     await user.click(within(rail).getByRole("link", { name: "Notes" }));
-    expect(notesRow?.querySelector("button")).not.toBeNull();
+    expect(notesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(false);
     expect(notesRow?.querySelector("button")?.getAttribute("data-later-module")).toBeNull();
 
     const dealsLink = within(rail).getByRole("link", { name: "Deals" });
