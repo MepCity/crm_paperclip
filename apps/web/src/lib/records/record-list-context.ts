@@ -1,4 +1,5 @@
 import type { ModuleApiName, RecordId } from "@crm/core/records";
+import { moduleListDefaultPath, moduleTabPath, withSearchParams } from "@/lib/crm-paths";
 
 /** List navigation context written by the list page and read on record detail (session lifetime). */
 export type RecordListContext = {
@@ -62,6 +63,20 @@ export function writeRecordListContext(orgSlug: string, context: RecordListConte
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("mep:record-list-context", { detail: { storageKey } }));
   }
+}
+
+/** Restores the list address after following a native link before its list hydrated. */
+export function referringRecordListHref(orgSlug: string, module: ModuleApiName): string | null {
+  if (typeof document === "undefined" || !URL.canParse(document.referrer)) return null;
+  const referringList = new URL(document.referrer);
+  if (referringList.origin !== window.location.origin) return null;
+  const path = referringList.pathname;
+  const customPrefix = `${moduleTabPath(orgSlug, module, "custom-view")}/`;
+  const customList =
+    path.startsWith(customPrefix) && /^[^/]+\/list$/.test(path.slice(customPrefix.length));
+  if (path !== moduleListDefaultPath(orgSlug, module) && !customList) return null;
+  referringList.searchParams.sort();
+  return withSearchParams(path, referringList.searchParams);
 }
 
 /** Drops one record id from stored list navigation context after a successful delete. */

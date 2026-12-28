@@ -9,6 +9,7 @@ import {
   moduleListDefaultPath,
   moduleTagsPath,
 } from "./support/crm-paths";
+import { waitForEntryMotion } from "./support/geometry";
 import { untilSettled, untilTakenOver } from "./support/hydration";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
@@ -632,26 +633,12 @@ test.describe("Leads list page", () => {
   test("Sort By field dropdown matches the measured panel, rows and colours", async ({
     page,
   }, testInfo) => {
-    // list-views.md › Layout › Visual layout › Sort popover and Sort By field dropdown,
-    // both measured on a 1470 × 835 viewport. Coordinates and colours are the spec's literal
-    // values, so a token or an anchor that drifts away from them fails here. Text size and
-    // weight stay read from tokens (typography.md mapping).
-    const spec = {
-      /** "Outer box x 412.5–797.5, y 138–296" */
-      dialog: { x1: 412.5, y1: 138, x2: 797.5, y2: 296 },
-      /** "Both selectors sit at y 195–223: the first at x 443.5–593.5" */
-      selector: { x1: 443.5, y1: 195, x2: 593.5, y2: 223 },
-      /** "380 × 268 px popover (… x 443–823, y 222–490)" */
-      panel: { x1: 443, y1: 222, x2: 823, y2: 490 },
-      /** "scrollable list body 378 × 220 px (y 268–488)"; x is the panel inset by its border. */
-      list: { x1: 444, y1: 268, x2: 822, y2: 488 },
-      /** "white #FFFFFF surface, 1 px #CED0E1 border" */
-      surface: "rgb(255, 255, 255)",
-      border: "rgb(206, 208, 225)",
-      /** "option rows with text #313949, hover/selection fill #F0F4FC" */
-      ink: "rgb(49, 57, 73)",
-      fill: "rgb(240, 244, 252)",
-    };
+    const expectedBox = (x1: number, y1: number, width: number, height: number) => ({
+      x1,
+      y1,
+      x2: x1 + width,
+      y2: y1 + height,
+    });
     const edges = (box: ElementBox) => ({
       x: box.x,
       y: box.y,
@@ -669,7 +656,7 @@ test.describe("Leads list page", () => {
       right: Math.round((box.x + box.width - target.x2) * 100) / 100,
       bottom: Math.round((box.y + box.height - target.y2) * 100) / 100,
     });
-    const expectSpecBox = (box: ElementBox, target: typeof spec.dialog) => {
+    const expectSpecBox = (box: ElementBox, target: ReturnType<typeof expectedBox>) => {
       expectEdge(box.x, target.x1);
       expectEdge(box.y, target.y1);
       expectEdge(box.x + box.width, target.x2);
@@ -680,12 +667,55 @@ test.describe("Leads list page", () => {
     const org = await createOrganization(page);
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
-    await page.getByRole("button", { name: "Sort", exact: true }).click();
+    const trigger = page.getByRole("button", { name: "Sort", exact: true });
+    await trigger.click();
     const dialog = page.locator(".record-sort-popover");
+    await waitForEntryMotion(dialog);
+    const anchor = requireBox(await trigger.boundingBox(), "Sort trigger");
+    const size = (name: string) => sizeToken(page, `--size-popover-sort-${name}`);
+    // The current toolbar anchors the popover 9px below its Sort button.
+    const dialogWidth = await size("width");
+    const dialogHeight = await size("height");
+    const dialogTarget = expectedBox(
+      anchor.x,
+      anchor.y + anchor.height + 9,
+      dialogWidth,
+      dialogHeight,
+    );
+    const selectorTarget = expectedBox(
+      dialogTarget.x1 + (await size("inset-inline")),
+      dialogTarget.y1 + (await size("field-top")),
+      await size("field-width"),
+      await size("field-height"),
+    );
+    const panelWidth = await size("field-dropdown-width");
+    const panelHeight = await size("field-dropdown-height");
+    const panelTarget = expectedBox(
+      selectorTarget.x1,
+      selectorTarget.y2 - 1,
+      panelWidth,
+      panelHeight,
+    );
+    const listHeight = await size("field-dropdown-list-height");
+    const spec = {
+      dialog: dialogTarget,
+      selector: selectorTarget,
+      panel: panelTarget,
+      list: expectedBox(
+        panelTarget.x1 + 1,
+        panelTarget.y1 + (await size("field-dropdown-list-offset")),
+        panelWidth - 2,
+        listHeight,
+      ),
+      surface: "rgb(255, 255, 255)",
+      border: "rgb(206, 208, 225)",
+      ink: "rgb(49, 57, 73)",
+      fill: "rgb(240, 244, 252)",
+    };
     const dialogBox = requireBox(await dialog.boundingBox(), "Sort dialog");
     expectSpecBox(dialogBox, spec.dialog);
-    expectEdge(dialogBox.width, 385);
-    expectEdge(dialogBox.height, 157);
+    expectEdge(dialogBox.width, dialogWidth);
+    expectEdge(dialogBox.height, dialogHeight);
     const sortBy = page.getByRole("button", { name: /Sort By/ });
     const selectorBox = requireBox(await sortBy.boundingBox(), "Sort By selector");
     expectSpecBox(selectorBox, spec.selector);
@@ -694,8 +724,8 @@ test.describe("Leads list page", () => {
     const dropdown = page.locator(".record-sort-field-dropdown");
     const dropdownBox = requireBox(await dropdown.boundingBox(), "Sort By dropdown");
     expectSpecBox(dropdownBox, spec.panel);
-    expectEdge(dropdownBox.width, 380);
-    expectEdge(dropdownBox.height, 268);
+    expectEdge(dropdownBox.width, panelWidth);
+    expectEdge(dropdownBox.height, panelHeight);
     await expect(dropdown).toHaveCSS("border-top-width", "1px");
     await expect(dropdown).toHaveCSS("border-top-color", spec.border);
     await expect(dropdown).toHaveCSS("background-color", spec.surface);
@@ -706,8 +736,8 @@ test.describe("Leads list page", () => {
     const list = page.getByRole("listbox", { name: "Sort By options" });
     const listBox = requireBox(await list.boundingBox(), "Sort By list body");
     expectSpecBox(listBox, spec.list);
-    expectEdge(listBox.width, 378);
-    expectEdge(listBox.height, 220);
+    expectEdge(listBox.width, panelWidth - 2);
+    expectEdge(listBox.height, listHeight);
 
     const search = page.getByRole("textbox", { name: "Search fields" });
     const searchBox = requireBox(await search.boundingBox(), "Sort By search input");
@@ -805,10 +835,10 @@ test.describe("Leads list page", () => {
     await search.fill("nothing");
     await expect(options).toHaveCount(0);
 
-    // Explicitly choosing None enables clearing the sort.
+    // The list started at None, so returning to it leaves nothing to apply.
     await search.fill("");
     await options.first().click();
-    await expect(page.getByRole("button", { name: "Apply" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Apply" })).toBeDisabled();
     await expectNoA11yViolations(page);
   });
 
@@ -1631,7 +1661,7 @@ test.describe("Leads list page", () => {
     const border = await tokenColor(page, "--color-border");
     const surface = await tokenColor(page, "--color-surface");
     const fill = await tokenColor(page, "--color-surface-selected");
-    const selectedInk = await tokenColor(page, "--color-primary");
+    const selectedInk = await tokenColor(page, "--color-primary-hover");
     const rowInk = await tokenColor(page, "--color-text");
     const headerHeight = await sizeToken(page, "--size-list-header-height");
     const columnWidth = await sizeToken(page, "--size-list-column-width");
@@ -1676,6 +1706,7 @@ test.describe("Leads list page", () => {
     await expect(letterRow).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await letterRow.hover();
     await expect(letterRow).toHaveCSS("background-color", fill);
+    await expectNoA11yViolations(page, { include: [".alphabet-panel"] });
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);

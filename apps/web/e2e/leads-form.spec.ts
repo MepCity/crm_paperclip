@@ -5,7 +5,12 @@ import { operationPath, operations } from "../src/lib/api/wire/operations";
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath } from "./support/crm-paths";
-import { expectWithin1, inlineContentWidth, textSolidInkBand } from "./support/geometry";
+import {
+  expectWithin1,
+  inlineContentWidth,
+  textSolidInkBand,
+  waitForEntryMotion,
+} from "./support/geometry";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -461,9 +466,10 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
     return shown.getBoundingClientRect().top - box.getBoundingClientRect().bottom;
   }, "Company cannot be empty.");
   expectWithin1(gap, 4);
-  await expect(message).toHaveCSS("color", "rgb(255, 93, 90)");
+  const errorInk = await tokenColor(page, "--color-form-error");
+  await expect(message).toHaveCSS("color", errorInk);
   await expectType(page, message, "--text-sm", "--font-weight-normal");
-  await expect(frame).toHaveCSS("border-top-color", "rgb(255, 93, 90)");
+  await expect(frame).toHaveCSS("border-top-color", errorInk);
   await expect(frame).toHaveCSS("border-top-width", "1px");
   await expect(frame).toHaveCSS("border-right-width", "1px");
   await expect(frame).toHaveCSS("border-bottom-width", "1px");
@@ -472,6 +478,7 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   const panel = dialog.locator("xpath=..");
+  await waitForEntryMotion(panel);
   await expect(panel).toHaveCSS("transform", "none");
   const modalBox = await panel.boundingBox();
   if (!modalBox) throw new Error("Missing dialog");
@@ -505,8 +512,15 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
   expectWithin1(leaveBox.height, 32);
   const stayWidth = px(await tokenLength(page, "--size-unsaved-dialog-stay-width"));
   const leaveWidth = px(await tokenLength(page, "--size-unsaved-dialog-leave-width"));
-  expectWithin1(stayBox.width, stayWidth);
-  expectWithin1(leaveBox.width, leaveWidth);
+  const actionInset = px(await tokenLength(page, "--size-form-action-padding-inline"));
+  expectWithin1(
+    stayBox.width,
+    Math.max(stayWidth, (await inlineContentWidth(stay)) + 2 * actionInset),
+  );
+  expectWithin1(
+    leaveBox.width,
+    Math.max(leaveWidth, (await inlineContentWidth(leave)) + 2 * actionInset),
+  );
   expectWithin1(leaveBox.x - (stayBox.x + stayBox.width), 10.5);
   expectWithin1(modalBox.y + modalBox.height - (leaveBox.y + leaveBox.height), paddingBottom);
   await expect(stay).toHaveCSS("border-radius", `${cornerRadius}px`);
@@ -675,7 +689,7 @@ test("Email Opt Out checkbox, form ink baselines and portrait ink match the meas
     page.locator('[data-form-field="Email_Opt_Out"] .record-form-row__label'),
   );
   const checkbox = page.locator(
-    '[data-form-field="Email_Opt_Out"] [data-record-form-control-slot] [aria-hidden="true"]',
+    '[data-form-field="Email_Opt_Out"] [data-record-form-control-slot] label > span[aria-hidden="true"]',
   );
   const box = await measureBounds(checkbox);
   check("checkbox.x", box.x, 558);

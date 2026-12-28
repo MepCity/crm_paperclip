@@ -38,6 +38,7 @@ import {
   type CSSProperties,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -854,7 +855,8 @@ function ModuleListScreenLoaded({
     return withSearchParams(listBasePath, params);
   }, [listBasePath, searchState, requestedPresentation, presentation, openSplit]);
 
-  useEffect(() => {
+  // The server can render navigable rows before the client has hydrated this list.
+  useLayoutEffect(() => {
     const pageData = list.data;
     if (!listQuery || !pageData || !listHrefForContext || list.isPlaceholderData) return;
     writeRecordListContext(orgSlug, {

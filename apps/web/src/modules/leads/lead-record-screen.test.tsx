@@ -119,9 +119,24 @@ afterEach(() => {
   sessionStorage.clear();
   navigation.push.mockReset();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("LeadRecordScreen", () => {
+  it("links back to the referring list when it opened before list context was stored", async () => {
+    const service = createService();
+    const { records } = await service.list("Leads", { viewId: "all-leads", page: 2, perPage: 10 });
+    const record = records[0];
+    if (!record) throw new Error("Expected a record on page two.");
+    const listPath = paths.defaultList(ctx.orgSlug, "Leads");
+    vi.spyOn(document, "referrer", "get").mockReturnValue(
+      `${window.location.origin}${listPath}?per_page=10&page=2`,
+    );
+    renderScreen(service, record.id);
+    const back = await screen.findByRole("link", { name: "Back" });
+    expect(back.getAttribute("href")).toBe(`${listPath}?page=2&per_page=10`);
+  });
+
   it("renders header, business card, and detail rows", async () => {
     const service = createService();
     const views = await service.listViews("Leads");
@@ -455,9 +470,7 @@ describe("LeadRecordScreen", () => {
       `Are you sure you want to delete “${record.fields.Full_Name}”?`,
     );
     expect(
-      within(dialog).getByText(
-        "Note: related records will also be deleted: Activities, Notes, Attachments, Campaign Members.",
-      ),
+      within(dialog).getByText("Note: Related activities and drafts will also be deleted"),
     ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => {

@@ -2,6 +2,7 @@ import { serializeXlsx, XLSX_MIME } from "@crm/core/transfer/xlsx";
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
+import { waitForEntryMotion } from "./support/geometry";
 import { money } from "./support/line-items";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -238,6 +239,7 @@ test.describe("CSV import and export", () => {
     await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Export Leads" }).click();
     const dialog = page.getByRole("dialog", { name: "Export Leads" });
+    await waitForEntryMotion(dialog);
     await dialog.getByRole("radio", { name: "Choose fields" }).check({ force: true });
     await dialog.getByRole("checkbox", { name: "Company", exact: true }).check({ force: true });
     await dialog.getByRole("button", { name: "Export", exact: true }).click();

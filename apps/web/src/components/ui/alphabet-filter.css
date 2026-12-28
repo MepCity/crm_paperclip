@@ -76,7 +76,7 @@
    or marker glyph observed", so the selection is the fill plus the text colour only. */
 .alphabet-option[data-selected] {
   background: var(--color-surface-selected);
-  color: var(--color-primary);
+  color: var(--color-primary-hover);
 }
 
 .alphabet-option[data-focus-visible] {

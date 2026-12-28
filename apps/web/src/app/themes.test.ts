@@ -155,6 +155,7 @@ const TEXTS: readonly (readonly [string, readonly string[]])[] = [
     ],
   ],
   ["--color-primary", ["--color-surface", "--color-bg"]],
+  ["--color-primary-hover", ["--color-surface-selected", "--color-list-row-hover-activities"]],
   [
     "--color-primary-text",
     ["--color-primary", "--color-primary-gradient-start", "--color-primary-gradient-end"],
@@ -232,6 +233,23 @@ describe("contrast", () => {
     expect(
       contrast(colour("--color-approval-quiet", 0), colour("--color-surface", 0)),
     ).toBeGreaterThanOrEqual(4.5);
+  });
+  test("hovered record links and the selected alphabet option stay readable in the default palette", () => {
+    for (const side of [0, 1] as const) {
+      for (const [file, ground] of [
+        ["../components/records/list/module-list-page.css", "--color-surface-selected"],
+        ["../components/ui/alphabet-filter.css", "--color-surface-selected"],
+        ["../components/records/list/module-list-page.css", "--color-list-row-hover-activities"],
+      ] as const) {
+        const selector = file.includes("alphabet")
+          ? ".alphabet-option[data-selected]"
+          : '[data-part="row"]:hover a:not(.activity-ribbon)';
+        const ruleBody = read(file).split(`${selector} {`)[1]?.split("}")[0];
+        const ink = ruleBody?.match(/\bcolor: var\((--[a-z-]+)\);/)?.[1];
+        expect(ink).toBeDefined();
+        expect(contrast(colour(ink ?? "", side), colour(ground, side))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
   test("frames of fields and the focus ring reach 3:1 at night", () => {
     for (const name of ["--color-control-border", "--color-focus-ring"])

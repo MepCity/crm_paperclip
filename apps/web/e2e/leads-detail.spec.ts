@@ -190,9 +190,9 @@ test.describe("Lead record detail page", () => {
     const back = page.locator("[data-record-header]").getByRole("link", { name: "Back" });
     const listPath = moduleListDefaultPath(org.slug, LEADS_MODULE);
     const listParams = { page: "2", per_page: "10" };
+    await expect(back).toHaveAttribute("href", `${listPath}?page=2&per_page=10`);
     const backHref = await back.getAttribute("href");
     if (!backHref) throw new Error("Expected Back link href.");
-    expect(backHref).toBe(`${listPath}?page=2&per_page=10`);
     expectListAddress(backHref, page.url(), listPath, listParams);
     await Promise.all([page.waitForURL(/\/tab\/Leads\/list/), back.click()]);
     expectListAddress(page.url(), page.url(), listPath, listParams);

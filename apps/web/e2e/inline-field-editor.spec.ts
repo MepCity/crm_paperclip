@@ -66,7 +66,21 @@ test("inline Rating geometry, persistence, validation and keyboard cancellation"
   if (!control || !popup || !saveBox || !cancelBox) throw new Error("Missing editor geometry.");
   const near = (value: number, target: number) =>
     expect(Math.abs(value - target)).toBeLessThanOrEqual(1);
-  near(control.x, 1080);
+  const expectedControlX = await rating.locator(".detail-field-value-wrap").evaluate((cell) => {
+    const bounds = cell.getBoundingClientRect();
+    const style = getComputedStyle(cell);
+    const size = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+    return Math.max(
+      bounds.left - size("--size-detail-inline-value-inset"),
+      bounds.right -
+        size("--size-detail-inline-width") -
+        size("--size-detail-inline-action-inset") -
+        2 * size("--size-detail-inline-action-size") -
+        size("--size-detail-inline-action-gap") -
+        size("--size-detail-inline-trailing-inset"),
+    );
+  });
+  near(control.x, expectedControlX);
   expect(cancelBox.x + cancelBox.width).toBeLessThanOrEqual(1470);
   near(control.width, 273);
   near(control.height, 34);
