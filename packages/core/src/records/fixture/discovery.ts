@@ -92,21 +92,28 @@ function normalizeRelevanceKey(key: string): string {
  * Scores a stored record against `text` using the same Turkish/accent folding as search:
  * 4 = exact name match, 3 = name starts with text, 2 = word in name starts with text,
  * 1 = name contains text, 0 = match in another field (or hidden/empty name).
+ * For lookups, 5 = exact name including accents and internal spaces.
  * Reuses the per-row WeakMap key cache so scoring 100k matched rows avoids re-folding strings.
  */
 export function searchRelevanceScorer(
   nameField: string | undefined,
   text: string,
+  { preferExactName = false } = {},
 ): (record: RecordData) => number {
   const needle = normalizeRelevanceKey(searchKey(text));
   if (!nameField || !needle) return () => 0;
   const nameKeyOf = storedSearchKeys([nameField]);
+  const exactKey = preferExactName ? foldCase(text.trim()) : undefined;
   return (record) => {
     const raw = nameKeyOf(record);
     if (!raw) return 0;
     const nameKey = normalizeRelevanceKey(raw);
     if (!nameKey) return 0;
-    if (nameKey === needle) return 4;
+    if (nameKey === needle)
+      return exactKey !== undefined &&
+        foldCase(searchableText(record.fields[nameField]).trim()) === exactKey
+        ? 5
+        : 4;
     if (nameKey.startsWith(needle)) return 3;
     if (hasWordStart(nameKey, needle)) return 2;
     if (nameKey.includes(needle)) return 1;

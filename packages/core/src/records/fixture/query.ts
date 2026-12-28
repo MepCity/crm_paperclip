@@ -8,7 +8,7 @@ import {
   wallClockAsUtc,
   zonedDay,
 } from "../../format";
-import { compareText, containsText, foldCase, sameText, searchKey } from "../../text";
+import { compareText, containsText, foldCase, hasWordStart, sameText, searchKey } from "../../text";
 import { isAllDayValue, storedInstant } from "../activities";
 import { commentsText, isCommentList } from "../comments";
 import type {
@@ -876,15 +876,20 @@ export function matches(
   }
 }
 
-/** The list search box: the typed text anywhere in one of the fields, with or without accents. */
+/** The typed text anywhere in a field, or each typed word at the start of any field's words. */
 export function listSearchMatcher(
   search: string | undefined,
   fields: readonly string[] = ["Full_Name", "Company", "Email", "Phone"],
 ): ((record: RecordData) => boolean) | undefined {
   const needle = searchKey(search?.trim() ?? "");
   if (!needle) return undefined;
+  const words = needle.match(/[\p{L}\p{N}]+/gu) ?? [];
   const keyOf = storedSearchKeys(fields);
-  return (record) => keyOf(record).includes(needle);
+  if (words.length === 0 || words[0] === needle) return (record) => keyOf(record).includes(needle);
+  return (record) => {
+    const key = keyOf(record);
+    return key.includes(needle) || words.every((word) => hasWordStart(key, word));
+  };
 }
 
 function compareDecimal(left: string, right: string): number {

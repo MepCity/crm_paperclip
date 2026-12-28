@@ -59,7 +59,7 @@ export function findsText(value: string, needle: string): boolean {
 /** The words of a global search, as search keys. Punctuation around a word does not count. */
 export function searchTerms(text: string): string[] {
   const words = searchKey(text).split(/\s+/).filter(Boolean);
-  const bare = words.map((word) => word.replace(/^[,;:"'()]+|[,;:"'()]+$/g, "")).filter(Boolean);
+  const bare = words.map((word) => word.replace(/^[.,;:"'()]+|[.,;:"'()]+$/g, "")).filter(Boolean);
   return [...new Set(bare.length ? bare : words)];
 }
 

@@ -188,6 +188,34 @@ describe("inventory text filters", () => {
   });
 });
 
+describe("list search", () => {
+  it.each([
+    ["SAN. VE TIC.", "san ve tic", true],
+    ["SANAYI VE TICARET", "san ve tic", true],
+    ["San.ve Tic.", "san ve tic", true],
+    ["MAKINA VE SAN.", "san makina", true],
+    ["San ve Tic", "san. ve tic", true],
+    ["SANAYI VE TICARET", "san bulunmaz", false],
+    ["TASARIM Makina", "asar makina", false],
+    ["ŞİŞE İMALATI", "imal sise", true],
+    ["+90 555 1122334", "2233", true],
+    ["sales.office@example.test", "sales.office@example.test", true],
+    ["sales.office@example.test", "exam off", true],
+    ["sales.office@example.test", "lice.test", false],
+    ["SAN. VE TIC.", ".", true],
+    ["SAN VE TIC", ".", false],
+  ])("matches %j against %j as %s", (stored, typed, expected) => {
+    expect(listSearchMatcher(typed, ["Company"])?.(record("Company", stored))).toBe(expected);
+  });
+
+  it("allows word prefixes in different searchable fields", () => {
+    const row = { id: "1", fields: { Company: "Metal Sanayi", Email: "sales@example.test" } };
+    expect(listSearchMatcher("exam san", ["Company", "Email"])?.(row)).toBe(true);
+    expect(listSearchMatcher("exam san", ["Company"])?.(row)).toBe(false);
+    expect(listSearchMatcher("metal missing", ["Company", "Email"])?.(row)).toBe(false);
+  });
+});
+
 describe("Turkish and English text rules", () => {
   const cities = ["İstanbul", "ILGAZ", "INFO"] as const;
   it.each([

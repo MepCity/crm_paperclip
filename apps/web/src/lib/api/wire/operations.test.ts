@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { CustomizationService } from "@crm/core/customization";
 import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
-import { subformRows } from "@crm/core/records";
+import { SEARCH_RELEVANCE_SORT_FIELD, subformRows } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -145,6 +145,33 @@ describe("wire operations", () => {
     expect(noFields).toHaveProperty("Company");
     expect(noFields).not.toHaveProperty("Annual_Revenue");
   });
+
+  it("uses the same word matching for list and count and ranks exact names on request", async () => {
+    const { id } = await deps.records.create("Accounts", { Account_Name: "İmalat Sanayi" });
+    for (let index = 0; index < 12; index++)
+      await deps.records.create("Accounts", { Account_Name: `Imalat Şanayi ${index}` });
+    const request = {
+      params: { module: "Accounts" },
+      query: { cvid: "all-accounts", per_page: "10" },
+      body: { search: "san. ima" },
+    };
+    const ordinary = json(await operations.bulk.run(deps, request));
+    expect(ordinary.body.data).toHaveLength(10);
+    expect(ordinary.body.data.some((row: { id: string }) => row.id === id)).toBe(false);
+    expect(await operations.count.run(deps, request)).toEqual({ status: 200, body: { count: 13 } });
+
+    const ranked = json(
+      await operations.bulk.run(deps, {
+        ...request,
+        query: { ...request.query, sort_by: SEARCH_RELEVANCE_SORT_FIELD, sort_order: "desc" },
+        body: { search: "imalat sanayi" },
+      }),
+    );
+    expect(ranked.body.data).toHaveLength(10);
+    expect(ranked.body.data[0].id).toBe(id);
+    expect(ranked.body.info.more_records).toBe(true);
+  });
+
   it("reports the port's applied sort with and without request sort", async () => {
     const body = {
       filters: { field: { api_name: "Company" }, comparator: "equal", value: "Sorting Test" },

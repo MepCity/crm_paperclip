@@ -82,6 +82,64 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AccountRecordScreen with real RecordDetailScreen", () => {
+  it("shares the paged attachment total with the rail and keeps successful files in a partial upload", async () => {
+    const user = userEvent.setup();
+    const files = Array.from({ length: 26 }, (_, index) => `file-${index}.pdf`);
+    const endpoint = "/crm/v2.2/Accounts/500000000000000000/Attachments";
+    const attachmentRequests = vi.fn(async (address: string, init?: RequestInit) => {
+      if (!address.startsWith(endpoint)) throw new Error("Unexpected request");
+      if (init?.method === "POST") {
+        const upload = (init.body as FormData).get("file") as File;
+        if (upload.name === "rejected.txt") return new Response(null, { status: 415 });
+        files.unshift(upload.name);
+        return Response.json({}, { status: 201 });
+      }
+      const isFirst = address.includes("page=1&");
+      return Response.json({
+        data: (isFirst ? files.slice(0, 20) : files.slice(20)).map((name) => ({
+          id: name,
+          File_Name: name,
+          Size: 20,
+          $type: "file",
+          Created_Time: "2026-10-01T00:00:00Z",
+          Created_By: null,
+        })),
+        info: { total: files.length, more_records: isFirst },
+      });
+    });
+    vi.stubGlobal("fetch", attachmentRequests);
+    try {
+      renderScreen(createService(), "500000000000000000");
+      const card = await screen.findByRole("region", { name: "Attachments" });
+      const rail = screen.getByRole("navigation", { name: "Related List" });
+      const railBadge = (total: string) => {
+        const item = within(rail).getByRole("link", { name: "Attachments" }).parentElement;
+        if (!item) throw new Error("Missing attachment rail item");
+        return within(item).getByText(total);
+      };
+      expect(await within(card).findByText("26")).toBeTruthy();
+      expect(railBadge("26")).toBeTruthy();
+      expect(within(card).getAllByRole("row")).toHaveLength(21);
+      expect(
+        attachmentRequests.mock.calls.filter(([address]) => address.startsWith(endpoint)),
+      ).toHaveLength(1);
+
+      const picker = card.querySelector<HTMLInputElement>("input[type='file']");
+      if (!picker) throw new Error("Missing attachment input");
+      await user.upload(picker, [
+        new File(["accepted"], "accepted.pdf", { type: "application/pdf" }),
+        new File(["rejected"], "rejected.txt", { type: "text/plain" }),
+      ]);
+      expect(await within(card).findByRole("button", { name: "accepted.pdf" })).toBeTruthy();
+      const failedRow = within(card).getByRole("row", { name: /rejected.txt/ });
+      expect(within(failedRow).getByRole("alert")).toBeTruthy();
+      expect(within(card).getByText("27")).toBeTruthy();
+      expect(railBadge("27")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps Member Accounts rail link and Add action active without data-later-module", async () => {
     const user = userEvent.setup();
     const service = createService();

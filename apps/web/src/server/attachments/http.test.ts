@@ -285,7 +285,13 @@ describe("Attachments HTTP handlers", () => {
         const response = await call(deps, params, { query: `?page=${page}&per_page=1` });
         expect(response.status).toBe(200);
         const body = await response.json();
-        expect(body.info).toEqual({ page, per_page: 1, count: 1, more_records: page === 1 });
+        expect(body.info).toEqual({
+          page,
+          per_page: 1,
+          count: 1,
+          total: 2,
+          more_records: page === 1,
+        });
         pages.push(body.data[0].id);
       }
       expect(pages.sort()).toEqual([attachmentId, linkId].sort());
@@ -344,7 +350,7 @@ describe("Attachments HTTP handlers", () => {
     const listed = await call(deps, { module: "Leads", recordId: id });
     expect(listed.status).toBe(200);
     const body = await listed.json();
-    expect(body.info).toEqual({ page: 1, per_page: 20, count: 1, more_records: false });
+    expect(body.info).toEqual({ page: 1, per_page: 20, count: 1, total: 1, more_records: false });
     expect(body.data[0]).toMatchObject({
       id: attachmentId,
       File_Name: "report.pdf",
@@ -582,7 +588,7 @@ describe("Attachments HTTP handlers", () => {
     );
     expect(page1.status).toBe(200);
     const body1 = await page1.json();
-    expect(body1.info).toEqual({ page: 1, per_page: 1, count: 1, more_records: true });
+    expect(body1.info).toEqual({ page: 1, per_page: 1, count: 1, total: 2, more_records: true });
     expect(body1.data.length).toBe(1);
 
     const page2 = await call(
@@ -592,7 +598,7 @@ describe("Attachments HTTP handlers", () => {
     );
     expect(page2.status).toBe(200);
     const body2 = await page2.json();
-    expect(body2.info).toEqual({ page: 2, per_page: 1, count: 1, more_records: false });
+    expect(body2.info).toEqual({ page: 2, per_page: 1, count: 1, total: 2, more_records: false });
 
     const page3 = await call(
       deps,
@@ -600,6 +606,39 @@ describe("Attachments HTTP handlers", () => {
       { query: "?page=3&per_page=1" },
     );
     expect(page3.status).toBe(204);
+  });
+
+  it("returns the ready total for the requested parent with the first page of 20", async () => {
+    const deps = setup();
+    const id = await lead(deps);
+    const other = await lead(deps);
+    const foreign = setup();
+    const foreignId = await lead(foreign);
+    for (let index = 0; index < 26; index++)
+      await post(deps, id, form({ attachmentUrl: `https://example.test/doc/${index}` }));
+    await post(deps, other, form({ attachmentUrl: "https://example.test/other" }));
+    await post(foreign, foreignId, form({ attachmentUrl: "https://example.test/foreign" }));
+    await deps.records.create("Attachments", {
+      File_Name: "pending.pdf",
+      Size: "10",
+      Parent_Id: { module: "Leads", id },
+      $type: "file",
+    });
+
+    const count = vi.spyOn(deps.records, "count");
+    const list = vi.spyOn(deps.records, "list");
+    const parent = { module: "Leads", recordId: id };
+    const first = await (await call(deps, parent)).json();
+    expect(first.data).toHaveLength(20);
+    expect(first.info).toMatchObject({ count: 20, total: 26, more_records: true });
+    expect(list).toHaveBeenCalledExactlyOnceWith(
+      "Attachments",
+      expect.objectContaining({ perPage: 20, page: 1 }),
+    );
+    expect(count).toHaveBeenCalledOnce();
+    const second = await (await call(deps, parent, { query: "?page=2" })).json();
+    expect(second.data).toHaveLength(6);
+    expect(second.info).toMatchObject({ count: 6, total: 26, more_records: false });
   });
 
   it("rejects per_page above the cap with INVALID_DATA", async () => {
@@ -639,6 +678,7 @@ describe("Attachments HTTP handlers", () => {
       return { records: all.slice(from, from + perPage), moreRecords: from + perPage < total };
     }) as never;
     deps.lifecycle.isReady = () => true;
+    vi.spyOn(deps.records, "count").mockResolvedValue(total);
     const run = async (query: string) => {
       calls = 0;
       seen.length = 0;
@@ -680,7 +720,7 @@ describe("Attachments HTTP handlers", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data).toEqual([]);
-    expect(body.info).toEqual({ page: 1, per_page: 2, count: 0, more_records: true });
+    expect(body.info).toEqual({ page: 1, per_page: 2, count: 0, total: 0, more_records: true });
   });
 
   it("accepts every supported parent module", async () => {

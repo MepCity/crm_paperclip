@@ -53,6 +53,7 @@ export function AttachmentsCardContainer({
       <AttachmentsCard
         targetId={targetId}
         rows={attachments.rows}
+        total={attachments.total}
         loading={attachments.loading}
         error={attachments.error}
         uploading={attachments.uploading}

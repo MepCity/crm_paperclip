@@ -7,6 +7,7 @@ import {
   putFieldPermissions,
   updateProfile,
 } from "@crm/core/access";
+import { SEARCH_RELEVANCE_SORT_FIELD } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -264,6 +265,84 @@ describe("access security probe (MEP-1468)", () => {
       );
       expect(get.status).toBe(404);
     }
+  });
+
+  it("ranks visible list search matches without using hidden fields as word prefixes", async () => {
+    const query = {
+      ...lead().query,
+      sort_by: SEARCH_RELEVANCE_SORT_FIELD,
+      sort_order: "desc",
+      per_page: "10",
+    };
+    const visible = await call("bulk", rep, "POST", "/crm/v2.2/Leads/bulk", {
+      ...lead(),
+      query,
+      body: { search: "visible probe." },
+    });
+    expect(visible.status).toBe(200);
+    expect(JSON.parse(visible.text).data.map(({ id }: { id: string }) => id)).toEqual(
+      expect.arrayContaining([ids.rep, ids.repSecond]),
+    );
+    expectNoLeak(visible, "ranked list");
+
+    const body = { search: `probe ${HIDDEN}` };
+    const hidden = await call("bulk", rep, "POST", "/crm/v2.2/Leads/bulk", {
+      ...lead(),
+      query,
+      body,
+    });
+    expect(hidden.status).toBe(204);
+    const count = await call("count", rep, "POST", "/crm/v2.2/Leads/actions/count", {
+      ...lead(),
+      body,
+    });
+    expect(count.status).toBe(200);
+    expect(JSON.parse(count.text)).toEqual({ count: 0 });
+  });
+
+  it("returns the ready attachment total only for the parent the reader can see", async () => {
+    const records = getRecordService(org.ctx, { automation: false });
+    for (const [recordId, name] of [
+      [ids.rep, "brief"],
+      [ids.rep, "plan"],
+      [ids.admin, INVISIBLE],
+    ] as const) {
+      const url = `https://example.test/${name}`;
+      await records.create("Attachments", {
+        File_Name: url,
+        Size: "0",
+        Parent_Id: { module: "Leads", id: recordId },
+        $type: "link",
+        $link_url: url,
+      });
+    }
+    await records.create("Attachments", {
+      File_Name: "pending.pdf",
+      Size: "10",
+      Parent_Id: { module: "Leads", id: ids.rep },
+      $type: "file",
+    });
+    const visible = await call(
+      "attachments",
+      rep,
+      "GET",
+      `/crm/v2.2/Leads/${ids.rep}/Attachments`,
+      {
+        ...lead("Leads", ids.rep),
+        query: { per_page: "1" },
+      },
+    );
+    expect(visible.status).toBe(200);
+    expect(JSON.parse(visible.text).info).toMatchObject({ count: 1, total: 2, more_records: true });
+    expectNoLeak(visible, "attachment list");
+    const hidden = await call(
+      "attachments",
+      rep,
+      "GET",
+      `/crm/v2.2/Leads/${ids.admin}/Attachments`,
+      lead("Leads", ids.admin),
+    );
+    expect(hidden.status).toBe(404);
   });
 
   it("hidden fields are refused in filters, grouping and duplicate scans", async () => {
