@@ -272,7 +272,7 @@ test("representative pages fit at 390 px", async ({ page }) => {
     },
     ...["Tasks", "Meetings", "Calls"].map((module) => ({
       path: `${moduleListDefaultPath(slug, module)}?presentation=table`,
-      ready: page.locator(".module-list-page [data-list-toolbar]"),
+      ready: page.locator('.module-list-page [data-list-toolbar="true"]'),
     })),
     {
       path: `${root}/tab/Projects`,
