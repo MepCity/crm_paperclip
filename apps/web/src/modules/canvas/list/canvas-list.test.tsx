@@ -88,8 +88,15 @@ it.each(["custom", "tile", "table"] as const)(
     expect(screen.getByText("ada@example.test")).toBeTruthy();
     // The rule hides the address of the second record only.
     expect(document.querySelectorAll('[data-label="top"]')).toHaveLength(1);
-    if (style === "table")
-      expect(screen.getByRole("columnheader", { name: "Lead Name" })).toBeTruthy();
+    if (style === "table") {
+      const header = screen.getByRole("columnheader", { name: "Lead Name" });
+      const table = screen.getByRole("table", { name: "Leads" });
+      expect(header.hasAttribute("data-list-open-column")).toBe(true);
+      expect(table.hasAttribute("data-phone-column-order")).toBe(true);
+      expect(
+        table.querySelectorAll('tbody [data-list-open-column] a[href^="/lead/"]'),
+      ).toHaveLength(records.length);
+    }
     fireEvent.click(screen.getByRole("checkbox", { name: /Grace Hopper/ }));
     expect(onSelect).toHaveBeenCalledWith(["1", "2"]);
   },

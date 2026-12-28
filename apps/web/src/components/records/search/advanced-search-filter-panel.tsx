@@ -175,7 +175,7 @@ export function AdvancedSearchFilterPanel({
   return (
     <aside
       aria-label={t("recordUi.search.filterPanel")}
-      className="w-72 shrink-0 rounded-md border border-panel-border bg-surface p-4 flex flex-col gap-4 text-text"
+      className="w-72 shrink-0 max-md:w-full rounded-md border border-panel-border bg-surface p-4 flex flex-col gap-4 text-text"
     >
       {/* Modules Section */}
       <div>

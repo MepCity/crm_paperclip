@@ -176,3 +176,37 @@
     flex-basis: 100%;
   }
 }
+
+@media screen and (width < 48rem) {
+  .canvas-presentation-toolbar,
+  .canvas-presentation-filters {
+    min-width: 0;
+  }
+
+  .canvas-presentation-filters label {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .canvas-table-list[data-phone-column-order] :is(th, td) {
+    width: 11rem;
+    min-width: 11rem;
+    flex: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .canvas-table-list[data-phone-column-order] [data-list-open-column] {
+    --canvas-phone-primary-width: 11rem;
+  }
+
+  .canvas-table-list[data-phone-column-order] :is(th, td)[data-sticky] {
+    position: relative;
+    inset-inline-start: auto;
+  }
+
+  .canvas-table-list[data-phone-column-order] .canvas-check {
+    width: 2.5rem;
+    min-width: 2.5rem;
+  }
+}

@@ -21,8 +21,11 @@ import type {
   RecordData,
   RelatedModuleFilter,
   SavedListFilter,
+  SettingsChange,
   SortSpec,
   SystemFiltersValue,
+  ViewListSettings,
+  ViewTab,
   ViewUserStateChange,
 } from "@crm/core/records";
 import { MAX_SAVED_FILTERS } from "@crm/core/records";
@@ -171,7 +174,13 @@ import {
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { forgetStoredPreferences, useCurrentUserId, usePreference } from "@/lib/preferences";
+import {
+  forgetStoredPreferences,
+  isPhoneLayout,
+  PHONE_LAYOUT,
+  useCurrentUserId,
+  usePreference,
+} from "@/lib/preferences";
 import {
   type AppliedListFilter,
   hasPanelFilter,
@@ -410,11 +419,42 @@ function ModuleListScreenLoaded({
   const searchParams = useSearchParams();
   // Leads too: the reference's Records Per Page shows 30 (research/specs/list-views.md, A4-13).
   const { settings, change: changeSettings } = useListSettings(config.module, viewId);
+  const [phoneViewSettings, setPhoneViewSettings] = useState<
+    Record<string, SettingsChange<ViewListSettings>>
+  >({});
+  const [phoneDropdown, setPhoneDropdown] = useState<boolean>();
+  const [phonePerPage, setPhonePerPage] = useState<ListPerPage>();
+  const [phoneSorts, setPhoneSorts] = useState<Record<string, SortSpec | null>>({});
+  const [phoneTabs, setPhoneTabs] = useState<Record<string, { tab: ViewTab; tabAt: string }>>({});
+  useEffect(() => {
+    const media = window.matchMedia?.(PHONE_LAYOUT);
+    const clearPhoneLayout = (event: MediaQueryListEvent) => {
+      if (event.matches) return;
+      setPhoneViewSettings({});
+      setPhoneDropdown(undefined);
+      setPhonePerPage(undefined);
+      setPhoneSorts({});
+      setPhoneTabs({});
+      setPhoneFilterOpen(false);
+    };
+    media?.addEventListener?.("change", clearPhoneLayout);
+    return () => media?.removeEventListener?.("change", clearPhoneLayout);
+  }, []);
+  function changeViewLayout(patch: SettingsChange<ViewListSettings>) {
+    if (isPhoneLayout()) {
+      setPhoneViewSettings((current) => ({
+        ...current,
+        [viewId]: { ...current[viewId], ...patch },
+      }));
+    } else changeSettings.ofView(patch);
+  }
+  const layout = { ...settings, ...phoneViewSettings[viewId] };
+
   // Counts at once, before the settings of the account show it.
   const [pickedPerPage, setPickedPerPage] = useState<number | null>(null);
-  const storedPerPage = pickedPerPage ?? settings.perPage ?? LIST_PER_PAGE_DEFAULT;
-  const columnWidths = columnWidthsOf(settings, changeSettings.ofView);
-  const wrapText = settings.wrapText ?? true;
+  const storedPerPage = phonePerPage ?? pickedPerPage ?? settings.perPage ?? LIST_PER_PAGE_DEFAULT;
+  const columnWidths = columnWidthsOf({ widths: layout.widths ?? undefined }, changeViewLayout);
+  const wrapText = layout.wrapText ?? true;
   // The address reaches the screen after the stored size does. Until then the screen keeps the
   // size it had, or it would load the page being left in the new size.
   const [leftAddress, setLeftAddress] = useState<{ params: string; perPage: number } | null>(null);
@@ -429,10 +469,16 @@ function ModuleListScreenLoaded({
   const viewSummary = viewsQuery.data?.find((item) => item.id === viewId);
   const viewFixed = isFixedView(viewSummary);
   // The order a person chose stays with the view until they take it off.
-  const userSort = viewFixed ? null : viewSummary?.userSort;
+  const userSort = viewFixed
+    ? null
+    : viewId in phoneSorts
+      ? phoneSorts[viewId]
+      : viewSummary?.userSort;
   const savedSort = userSort ? `${userSort.field}:${userSort.order}` : "";
   const keepSort = (sort: SortSpec | null) => {
-    if (!viewFixed) changeViewState?.(viewId, { sort });
+    if (viewFixed) return;
+    if (isPhoneLayout()) setPhoneSorts((current) => ({ ...current, [viewId]: sort }));
+    else changeViewState?.(viewId, { sort });
   };
   const searchState = useMemo(
     () => withSavedSort(parseListSearchParams(searchParams, shownPerPage), savedSort),
@@ -449,6 +495,7 @@ function ModuleListScreenLoaded({
   const hasSplitViews = useHasSplitViews(config.module);
   const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
   const filterOpen = settings.filterOpen ?? true;
+  const [phoneFilterOpen, setPhoneFilterOpen] = useState(false);
   const [filterAnimated, setFilterAnimated] = useState(false);
   const [refreshVisible, setRefreshVisible] = useState(false);
   const revealRefresh = () => setRefreshVisible(true);
@@ -543,11 +590,16 @@ function ModuleListScreenLoaded({
   const viewQuery = useView(config.module, viewId);
   const users = useUsers();
   const view = viewQuery.data;
-  const tabs = viewTabs(viewsQuery.data ?? [], config.pinnedViews);
+  const tabs = viewTabs(
+    (viewsQuery.data ?? []).map((item) => ({ ...item, ...phoneTabs[item.id] })),
+    config.pinnedViews,
+  );
   const browserUserId = useCurrentUserId();
   // The view a person last had open is the one the module opens with next time.
   // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the list opens
   useEffect(() => {
+    // Opening a view on a phone must not change the view the wide list opens next time.
+    if (isPhoneLayout()) return;
     const views = viewsQuery.data ?? [];
     const opened = tabs.pinned.includes(viewId) || tabs.open.includes(viewId);
     const scope = browserUserId ? { orgSlug, userId: browserUserId } : null;
@@ -590,9 +642,9 @@ function ModuleListScreenLoaded({
   /** The one record a row menu acts on; null: the ticked ones. */
   const [rowTarget, setRowTarget] = useState<string | null>(null);
   // The person's own column choice for this view, as comma-separated field names.
-  const savedColumns = settings.columns;
+  const savedColumns = layout.columns ?? undefined;
   const setSavedColumns = (columns: readonly string[]) =>
-    changeSettings.ofView({ columns: columns.length ? columns : null });
+    changeViewLayout({ columns: columns.length ? columns : null });
   const shownViews = (viewsQuery.data ?? [])
     .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
     .sort((a, b) => a.name.localeCompare(b.name, adapter.language));
@@ -603,7 +655,12 @@ function ModuleListScreenLoaded({
     views: shownViews,
     manage: permissions?.tools.manageViews ?? true,
     tabs,
-    onTab: (id, tab) => changeViewState?.(id, { tab }),
+    onTab: (id, tab) => {
+      if (isPhoneLayout()) {
+        const tabAt = new Date().toISOString();
+        setPhoneTabs((current) => ({ ...current, [id]: { tab, tabAt } }));
+      } else changeViewState?.(id, { tab });
+    },
     editable: presentation === "table",
     onOpen: openView,
   });
@@ -939,8 +996,11 @@ function ModuleListScreenLoaded({
     const shown = searchParams.toString();
     const leaving = new URLSearchParams(window.location.search).toString() !== shown;
     setLeftAddress(leaving ? { params: shown, perPage: storedPerPage } : null);
-    setPickedPerPage(next);
-    changeSettings.ofModule({ perPage: next });
+    if (isPhoneLayout()) setPhonePerPage(next);
+    else {
+      setPickedPerPage(next);
+      changeSettings.ofModule({ perPage: next });
+    }
   }
 
   /**
@@ -1097,7 +1157,8 @@ function ModuleListScreenLoaded({
     const params = searchParamsFromListState(searchState);
     params.set("presentation", next);
     setSelectedIds([]);
-    if (next !== settings.presentation) changeSettings.ofModule({ presentation: next });
+    if (!isPhoneLayout() && next !== settings.presentation)
+      changeSettings.ofModule({ presentation: next });
     listCanvas.save(canvasId);
     openAddress(params);
   }
@@ -1300,7 +1361,7 @@ function ModuleListScreenLoaded({
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
 
   const pinnedColumns = columns.flatMap(({ apiName }) =>
-    settings.fixed?.includes(apiName) ? [apiName] : [],
+    layout.fixed?.includes(apiName) ? [apiName] : [],
   );
   const filterableFields = new Set(
     filterGroups.flatMap((group) =>
@@ -1383,7 +1444,7 @@ function ModuleListScreenLoaded({
       perPage={searchState.perPage}
       onPerPageChange={changePerPage}
       wrapText={wrapText}
-      onWrapTextChange={(wrap) => changeSettings.ofView({ wrapText: wrap })}
+      onWrapTextChange={(wrap) => changeViewLayout({ wrapText: wrap })}
     />
   );
   /** What a board or split view needs to read the records of the list by itself. */
@@ -1744,13 +1805,16 @@ function ModuleListScreenLoaded({
         onMenuOpen={revealRefresh}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
-        asDropdown={viewSummary?.asDropdown}
+        asDropdown={phoneDropdown ?? viewSummary?.asDropdown}
         onAsDropdown={
           changeModuleViews
-            ? (asDropdown) =>
-                void changeModuleViews({ asDropdown }).catch(() =>
-                  toast({ variant: "danger", title: t("recordUi.common.updateFailed") }),
-                )
+            ? (asDropdown) => {
+                if (isPhoneLayout()) setPhoneDropdown(asDropdown);
+                else
+                  void changeModuleViews({ asDropdown }).catch(() =>
+                    toast({ variant: "danger", title: t("recordUi.common.updateFailed") }),
+                  );
+              }
             : undefined
         }
         {...viewActions.actions}
@@ -1801,6 +1865,14 @@ function ModuleListScreenLoaded({
           actionsMenuWidth={config.actionsMenuWidth}
           presentation={presentation}
           onPresentationChange={(next) => void choosePresentation(next)}
+          phoneFilter={{
+            open: phoneFilterOpen,
+            onChange: (open) => {
+              setFilterSelection(appliedItemIds());
+              if (open) setPanelSeed((seed) => seed + 1);
+              setPhoneFilterOpen(open);
+            },
+          }}
           filterOpen={filterOpen}
           onFilterChange={(open) => {
             setFilterSelection(appliedItemIds());
@@ -2122,10 +2194,11 @@ function ModuleListScreenLoaded({
       <div
         className="module-list-body"
         data-filter-open={filterOpen ? "true" : "false"}
+        data-phone-filter-open={phoneFilterOpen ? "true" : "false"}
         data-filter-animated={filterAnimated && filterWidthDraft === null ? "true" : undefined}
         style={{ "--filter-panel-width": `${filterWidth}px` } as CSSProperties}
       >
-        {filterOpen ? (
+        {filterOpen || phoneFilterOpen ? (
           <FilterPanel
             key={`${viewId}:${panelSeed}`}
             timeZone={orgFormat.timeZone}
@@ -2262,7 +2335,7 @@ function ModuleListScreenLoaded({
                 const fixed = pinnedColumns.includes(name)
                   ? pinnedColumns.filter((other) => other !== name)
                   : [...pinnedColumns, name];
-                changeSettings.ofView({ fixed: fixed.length ? fixed : null });
+                changeViewLayout({ fixed: fixed.length ? fixed : null });
               }}
               onHideColumn={
                 viewFixed
@@ -2276,7 +2349,10 @@ function ModuleListScreenLoaded({
               filterableFields={filterableFields}
               onFilterColumn={(name) => {
                 setFilterSelection([...new Set([...appliedItemIds(), name])]);
-                setFilterOpen(true);
+                if (isPhoneLayout()) {
+                  if (!phoneFilterOpen) setPanelSeed((seed) => seed + 1);
+                  setPhoneFilterOpen(true);
+                } else setFilterOpen(true);
               }}
               badgeColumn={
                 (config.badgeColumn ?? true) ||

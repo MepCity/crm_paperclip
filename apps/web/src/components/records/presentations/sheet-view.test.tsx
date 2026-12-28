@@ -13,7 +13,12 @@ import { SheetView } from "./sheet-view";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 afterEach(cleanup);
 
-async function setup(org: string, access?: RecordAccess, more: string[] = []) {
+async function setup(
+  org: string,
+  access?: RecordAccess,
+  more: string[] = [],
+  order = ["Vendor_Name", "Phone", "Created_Time"],
+) {
   const ctx = {
     orgId: `sheet-${org}`,
     orgSlug: "sheet",
@@ -24,7 +29,7 @@ async function setup(org: string, access?: RecordAccess, more: string[] = []) {
   const fixture = createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] });
   const service = createClientRecordService(fixture, { listUsers: async () => [] });
   const metadata = await fixture.getModule("Vendors");
-  const columns = ["Vendor_Name", "Phone", "Created_Time", ...more].map((name) => {
+  const columns = [...order, ...more].map((name) => {
     const field = metadata.fields.find((item) => item.apiName === name);
     if (!field) throw new Error(`Vendors needs ${name}`);
     return field;
@@ -83,6 +88,25 @@ test("arrow keys walk the cells and Enter edits and saves one of them", async ()
     expect((await fixture.get("Vendors", vendor.id)).fields.Phone).toBe("555 10 20"),
   );
   await waitFor(() => expect(document.activeElement).toBe(phone));
+});
+
+test("phone arrow keys follow the name column placed in front of saved columns", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  try {
+    await setup("phone-order", undefined, [], ["Phone", "Vendor_Name", "Created_Time"]);
+    const [phone, name, created] = screen.getAllByRole("gridcell");
+    expect(name?.hasAttribute("data-list-open-column")).toBe(true);
+    name?.focus();
+    const user = userEvent.setup();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(phone);
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(created);
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(document.activeElement).toBe(name);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("a field the record page does not edit stays closed and Escape leaves the stored value", async () => {

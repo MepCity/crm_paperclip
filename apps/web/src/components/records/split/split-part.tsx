@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: The phone layout uses flex rows, which can otherwise lose table semantics.
 "use client";
 
 import type { Criteria, FieldDefinition, ListQuery, ModuleApiName } from "@crm/core/records";
@@ -195,10 +196,20 @@ export function SplitPartTable({
                 {t("records.split.loadFailed")}
               </p>
             ) : (
-              <table aria-label={title} className="w-full border-collapse text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-surface">
-                  <tr>
-                    <th scope="col" className="w-8 border-b border-panel-border px-3 py-2">
+              <table
+                role="table"
+                data-phone-column-order
+                aria-label={title}
+                className="w-full border-collapse text-left text-sm"
+              >
+                <thead role="rowgroup" className="sticky top-0 z-10 bg-surface">
+                  <tr role="row">
+                    <th
+                      role="columnheader"
+                      scope="col"
+                      data-list-leading
+                      className="w-8 max-md:w-12 max-md:shrink-0 border-b border-panel-border px-3 py-2"
+                    >
                       <Checkbox
                         hideLabel
                         label={t("records.split.selectPart", { name: title })}
@@ -214,17 +225,23 @@ export function SplitPartTable({
                       <th
                         key={field.apiName}
                         scope="col"
-                        className="whitespace-nowrap border-b border-panel-border px-3 py-2 font-semibold"
+                        role="columnheader"
+                        data-list-open-column={field.apiName === link || undefined}
+                        className="whitespace-nowrap max-md:w-48 max-md:shrink-0 max-md:overflow-hidden max-md:text-ellipsis border-b border-panel-border px-3 py-2 font-semibold"
                       >
                         {field.label}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {records.map((record) => (
-                    <tr key={record.id} className="border-b border-row-separator">
-                      <td className="px-3 py-2 align-top">
+                    <tr key={record.id} role="row" className="border-b border-row-separator">
+                      <td
+                        role="cell"
+                        data-list-leading
+                        className="px-3 py-2 align-top max-md:w-12 max-md:shrink-0"
+                      >
                         <Checkbox
                           hideLabel
                           label={t("records.list.selectRow", {
@@ -241,7 +258,12 @@ export function SplitPartTable({
                         />
                       </td>
                       {columns.map((field) => (
-                        <td key={field.apiName} className="min-w-32 px-3 py-2 align-top">
+                        <td
+                          key={field.apiName}
+                          role="cell"
+                          data-list-open-column={field.apiName === link || undefined}
+                          className="min-w-32 px-3 py-2 align-top max-md:w-48 max-md:shrink-0 max-md:wrap-anywhere"
+                        >
                           <CellValue
                             field={field}
                             value={record.fields[field.apiName] ?? null}

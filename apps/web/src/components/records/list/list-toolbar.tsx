@@ -23,6 +23,7 @@ export interface ListToolbarProps {
   onPresentationChange?: (presentation: ListPresentation) => void;
   filterOpen: boolean;
   onFilterChange: (open: boolean) => void;
+  phoneFilter?: { open: boolean; onChange: (open: boolean) => void };
   /** The panel restricts the list: the filter button is marked and this takes the filter off. */
   onFilterClear?: () => void;
   saveFilter?: ReactNode;
@@ -53,6 +54,7 @@ export function ListToolbar({
   onPresentationChange,
   filterOpen,
   onFilterChange,
+  phoneFilter,
   onFilterClear,
   saveFilter,
   onRefresh,
@@ -71,29 +73,42 @@ export function ListToolbar({
 }: ListToolbarProps) {
   const t = useUiTranslations();
   const notAvailable = t("records.bulk.notAvailable");
+  const filterToggle = (
+    open: boolean,
+    onChange: (open: boolean) => void,
+    layout?: "wide" | "phone",
+  ) => (
+    <Button
+      variant="ghost"
+      size="listFilter"
+      aria-pressed={open}
+      data-filter-toggle={layout}
+      onPress={() => {
+        onToolbarUse?.();
+        onChange(!open);
+      }}
+      className="gap-(--size-list-filter-toggle-icon-gap) rounded-(--radius-list-toolbar-tile)! aria-pressed:bg-(--color-surface-active)"
+    >
+      <Icons.filterToggle
+        aria-hidden="true"
+        className="h-(--size-list-filter-toggle-icon-height) w-(--size-list-filter-toggle-icon-width) shrink-0 text-(--color-list-filter-toggle-icon)"
+      />
+      {t("records.list.filter")}
+      {onFilterClear ? <AppliedDot /> : null}
+    </Button>
+  );
   return (
     <div
       className="flex h-(--size-list-toolbar-height) items-center justify-between gap-3 bg-surface"
       data-list-toolbar
     >
       <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="listFilter"
-          aria-pressed={filterOpen}
-          onPress={() => {
-            onToolbarUse?.();
-            onFilterChange(!filterOpen);
-          }}
-          className="gap-(--size-list-filter-toggle-icon-gap) rounded-(--radius-list-toolbar-tile)! aria-pressed:bg-(--color-surface-active)"
-        >
-          <Icons.filterToggle
-            aria-hidden="true"
-            className="h-(--size-list-filter-toggle-icon-height) w-(--size-list-filter-toggle-icon-width) shrink-0 text-(--color-list-filter-toggle-icon)"
-          />
-          {t("records.list.filter")}
-          {onFilterClear ? <AppliedDot /> : null}
-        </Button>
+        {filterToggle(filterOpen, onFilterChange, phoneFilter ? "wide" : undefined)}
+        {phoneFilter && (
+          <span hidden data-phone-filter-control>
+            {filterToggle(phoneFilter.open, phoneFilter.onChange, "phone")}
+          </span>
+        )}
         {onFilterClear ? (
           <ClearButton label={t("records.filter.clearApplied")} onPress={onFilterClear} />
         ) : null}

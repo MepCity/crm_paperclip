@@ -189,7 +189,7 @@ export function ReportResultScreen({
           </Button>
           <h1 className="truncate text-xl font-semibold">{name}</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-md:flex-wrap">
           <Button
             variant="icon"
             aria-label={t("modules.reports.refreshReport")}

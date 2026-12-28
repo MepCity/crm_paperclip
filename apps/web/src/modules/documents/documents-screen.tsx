@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -15,6 +15,7 @@ import { usePermissions } from "@/lib/access/permissions";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { createHttpDocumentsPort } from "@/lib/documents/http-port";
 import { useFormat } from "@/lib/format-context";
+import { isPhoneLayout } from "@/lib/preferences";
 import { saveBlob } from "@/lib/save-blob";
 import { DetailsPanel } from "./details-panel";
 import { MoveDialog, NameDialog, PreviewDialog, ShareDialog } from "./document-dialogs";
@@ -39,6 +40,7 @@ import { DOCUMENT_SEARCH } from "./port";
 import { UploadList } from "./upload-list";
 import { useFolderParam } from "./use-folder-param";
 import { useUploads } from "./use-uploads";
+import "./documents.css";
 
 const TRASH = "trash";
 const SEARCH_DELAY_MS = 300;
@@ -180,6 +182,10 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   const [query, setQuery] = useState("");
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(false);
+  const treeId = useId();
+  const treeToggle = useRef<HTMLButtonElement>(null);
+  const detailsToggle = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -276,6 +282,10 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   }, [listKey]);
 
   function go(id: string) {
+    if (treeOpen) {
+      setTreeOpen(false);
+      treeToggle.current?.focus({ preventScroll: true });
+    }
     setSearchText("");
     setQuery("");
     openFolder(id);
@@ -337,6 +347,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   }
 
   function details(id: string) {
+    setTreeOpen(false);
     setDetailsId(id);
     setShowDetails(true);
   }
@@ -459,6 +470,9 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
       data-documents
     >
       <aside
+        id={treeId}
+        data-document-tree
+        data-open={treeOpen || undefined}
         aria-label={t("modules.documents.folders")}
         className="flex w-64 shrink-0 flex-col rounded-lg border border-border bg-surface px-3 py-3"
       >
@@ -529,7 +543,10 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
         </button>
       </aside>
 
-      <div className="flex min-w-0 flex-1 rounded-lg border border-border bg-surface">
+      <div
+        data-document-browser
+        className="flex min-w-0 flex-1 rounded-lg border border-border bg-surface"
+      >
         <main
           className={`flex min-w-0 flex-1 flex-col ${dragging && canAdd ? "ring-2 ring-inset ring-focus-ring" : ""}`}
           onDragOver={(event) => {
@@ -589,7 +606,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                 </span>
               ))}
             </nav>
-            <div className="flex shrink-0 items-center gap-1">
+            <div data-document-toolbar className="flex shrink-0 items-center gap-1">
               {canAdd ? (
                 <>
                   <Button
@@ -688,7 +705,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             <div
               role="toolbar"
               aria-label={t("modules.documents.selectionActions")}
-              className="flex items-center gap-3 border-b border-border bg-[var(--color-surface-selected)] px-4 py-2 text-sm"
+              className="flex items-center gap-3 border-b border-border bg-[var(--color-surface-selected)] px-4 py-2 text-sm max-md:flex-wrap"
             >
               <span>{t("modules.documents.selectedCount", { count: chosen.length })}</span>
               {inTrash ? (
@@ -737,7 +754,10 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
           ) : null}
 
           {isEmpty || error ? null : (
-            <div className="flex items-center border-b border-border py-2 pl-4 pr-6 text-sm text-text-muted">
+            <div
+              data-document-columns
+              className="flex items-center border-b border-border py-2 pl-4 pr-6 text-sm text-text-muted"
+            >
               <span className="w-12">
                 <Checkbox
                   label={t("modules.documents.selectAll")}
@@ -750,7 +770,9 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
               </span>
               {header("name", "modules.documents.name", "flex-1")}
               {extraColumns.includes("createdAt") ? (
-                <span className="w-40 font-semibold">{t("modules.documents.created")}</span>
+                <span data-document-created className="w-40 font-semibold">
+                  {t("modules.documents.created")}
+                </span>
               ) : null}
               {header("modifiedAt", "modules.documents.lastModified", "w-48")}
               <ChoiceMenu
@@ -822,10 +844,13 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                   />
                   <div className="min-w-0 max-w-full">
                     {inTrash ? (
-                      <span className="font-semibold [overflow-wrap:anywhere]">{nameOf(row)}</span>
+                      <span data-document-name className="font-semibold [overflow-wrap:anywhere]">
+                        {nameOf(row)}
+                      </span>
                     ) : (
                       <button
                         type="button"
+                        data-document-name
                         className="max-w-full text-left font-semibold text-primary [overflow-wrap:anywhere]"
                         onClick={() => open(row)}
                       >
@@ -840,10 +865,12 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                   </div>
                 </div>
                 {!thumbnails && extraColumns.includes("createdAt") ? (
-                  <div className="w-40 text-sm text-text-muted">{formatTime(row.createdAt)}</div>
+                  <div data-document-created className="w-40 text-sm text-text-muted">
+                    {formatTime(row.createdAt)}
+                  </div>
                 ) : null}
                 {!thumbnails ? (
-                  <div className="w-48 text-sm text-text-muted">
+                  <div data-document-modified className="w-48 text-sm text-text-muted">
                     {t("modules.documents.modifiedBy", {
                       date: dateFormat.format(new Date(row.modifiedAt)),
                       user: row.modifiedBy,
@@ -891,20 +918,42 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             onNewVersion={(item, file) => queue.start([file], { versionOf: item.id })}
             onDownloadVersion={(item, version) => void download(item, version.id)}
             onRestored={refresh}
-            onClose={() => setShowDetails(false)}
+            onClose={() => {
+              setShowDetails(false);
+              if (isPhoneLayout()) detailsToggle.current?.focus({ preventScroll: true });
+            }}
           />
         ) : null}
 
         <aside
+          data-document-tools
           aria-label={t("modules.documents.sideStrip")}
           className="flex w-16 shrink-0 flex-col items-center gap-4 border-l border-border py-3 text-xs"
         >
+          <span hidden data-document-tree-control>
+            <button
+              ref={treeToggle}
+              type="button"
+              aria-expanded={treeOpen}
+              aria-controls={treeId}
+              className="flex flex-col items-center gap-1 rounded p-1 text-text-muted"
+              onClick={() => {
+                if (!treeOpen) setShowDetails(false);
+                setTreeOpen((open) => !open);
+              }}
+            >
+              <Icons.folder className="size-4" aria-hidden="true" />
+              {t("modules.documents.folders")}
+            </button>
+          </span>
           <button
+            ref={detailsToggle}
             type="button"
             aria-pressed={showDetails}
             disabled={inTrash}
             className={`flex flex-col items-center gap-1 rounded p-1 disabled:opacity-50 ${showDetails ? "text-primary" : "text-text-muted"}`}
             onClick={() => {
+              setTreeOpen(false);
               setDetailsId(chosen.length === 1 ? (chosen[0]?.id ?? null) : null);
               setShowDetails((on) => !on);
             }}

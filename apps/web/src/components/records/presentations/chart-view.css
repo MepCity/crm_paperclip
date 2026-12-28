@@ -128,3 +128,10 @@
 .list-chart-drawing {
   --summary-column-color: var(--color-chart-1);
 }
+
+@media screen and (width < 48rem) {
+  .list-chart-tools {
+    flex-wrap: wrap;
+    margin-inline-start: 0;
+  }
+}

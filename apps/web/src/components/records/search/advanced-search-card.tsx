@@ -73,7 +73,7 @@ export function AdvancedSearchCard({
       className="mb-4 shrink-0 overflow-hidden rounded-md border border-panel-border bg-surface shadow-xs"
     >
       {/* Card Header */}
-      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5 max-md:flex-wrap max-md:gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-base font-semibold text-text">{moduleLabel}</h3>
           <span
@@ -158,7 +158,7 @@ export function AdvancedSearchCard({
                       record={record}
                       label={t("recordUi.search.rowActions")}
                       recordHref={moduleRecordPath(orgSlug, tabName, record.id)}
-                      className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-surface-hover hover:text-text"
+                      className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 max-md:opacity-100 hover:bg-surface-hover hover:text-text"
                     />
                   ) : null}
                 </td>

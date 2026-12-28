@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: The phone layout uses flex rows, which can otherwise lose table semantics.
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
@@ -33,6 +34,7 @@ import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { recordAllows, useModulePermission } from "@/lib/access";
 import { useModule, useUpdateRecord } from "@/lib/api/client/hooks";
+import { isPhoneLayout } from "@/lib/preferences";
 import { recordFormat } from "@/lib/records/record-format";
 
 export interface SheetViewProps {
@@ -133,14 +135,21 @@ export function SheetView({
       if (!activeElement || activeElement === document.body) focusCell(cell);
     });
   }
+  const nameColumn = columns.findIndex((field) => field.apiName === linkField);
   function onKeyDown(event: KeyboardEvent, cell: Cell, edit: (() => void) | undefined) {
     if (event.target !== event.currentTarget) return;
     const step = STEPS[event.key];
     if (step) {
       event.preventDefault();
+      const order = columns.map((_, index) => index);
+      if (step[1] && nameColumn > 0 && isPhoneLayout()) {
+        order.splice(nameColumn, 1);
+        order.unshift(nameColumn);
+      }
+      const next = Math.min(Math.max(order.indexOf(cell.column) + step[1], 0), columns.length - 1);
       focusCell({
         row: Math.min(Math.max(cell.row + step[0], 0), records.length - 1),
-        column: Math.min(Math.max(cell.column + step[1], 0), columns.length - 1),
+        column: order[next] ?? cell.column,
       });
     } else if (edit && (event.key === "Enter" || event.key === "F2")) {
       event.preventDefault();
@@ -158,15 +167,16 @@ export function SheetView({
           ref={grid}
           // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a table with cells to edit is an ARIA grid
           role="grid"
+          data-phone-column-order
           aria-label={label}
           className="sheet-grid w-max min-w-full border-separate border-spacing-0 text-md text-text"
         >
-          <thead>
-            <tr>
-              <th scope="col" data-part="badge" className="sheet-badge">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" data-part="badge" className="sheet-badge">
                 <span className="sr-only">{t("recordUi.list.badges")}</span>
               </th>
-              <th scope="col" className="sheet-selection">
+              <th role="columnheader" scope="col" data-list-leading className="sheet-selection">
                 <div className="flex justify-end">
                   <Checkbox
                     hideLabel
@@ -179,22 +189,28 @@ export function SheetView({
                 </div>
               </th>
               {columns.map((field) => (
-                <th key={field.apiName} scope="col" className="sheet-field text-left font-semibold">
+                <th
+                  key={field.apiName}
+                  role="columnheader"
+                  scope="col"
+                  data-list-open-column={field.apiName === linkField || undefined}
+                  className="sheet-field text-left font-semibold"
+                >
                   {field.apiName === linkField ? linkFieldLabel : field.label}
                 </th>
               ))}
               {settings ? (
-                <th scope="col" className="sticky right-0 w-10 px-1">
+                <th role="columnheader" scope="col" className="sticky right-0 w-10 px-1">
                   <span className="sr-only">{t("modules.workqueue.settings")}</span>
                   {settings}
                 </th>
               ) : null}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {records.map((record, row) => (
-              <tr key={record.id} className="group/row">
-                <td data-part="badge" className="sheet-badge">
+              <tr key={record.id} role="row" className="group/row">
+                <td role="cell" data-part="badge" className="sheet-badge">
                   <ListActivityBadge
                     summary={activitySummaries?.[record.id]}
                     format={format}
@@ -202,7 +218,12 @@ export function SheetView({
                     quickAction
                   />
                 </td>
-                <th scope="row" className="sheet-selection font-normal">
+                <th
+                  role="rowheader"
+                  scope="row"
+                  data-list-leading
+                  className="sheet-selection font-normal"
+                >
                   <span className="flex items-center justify-end gap-1">
                     <span
                       data-part="row-tools"
@@ -260,6 +281,7 @@ export function SheetView({
                       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a cell of the ARIA grid
                       role="gridcell"
                       aria-readonly={!canEdit}
+                      data-list-open-column={field.apiName === linkField || undefined}
                       data-sheet-cell={`${row}:${column}`}
                       tabIndex={row === current.row && column === current.column ? 0 : -1}
                       title={open ? undefined : hint}

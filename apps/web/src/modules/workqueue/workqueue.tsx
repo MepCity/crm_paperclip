@@ -24,7 +24,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { usePreference } from "@/lib/preferences";
+import { isPhoneLayout, useListLayoutPreference } from "@/lib/preferences";
 import { recordFormat } from "@/lib/records/record-format";
 import { moduleEntry } from "@/modules/directory";
 import "./workqueue.css";
@@ -180,7 +180,7 @@ export function Workqueue({
   const [specificDate, setSpecificDate] = useState(
     typeof period === "string" ? today : period.date,
   );
-  const [storedWidthsRaw, setStoredWidthsRaw] = usePreference(
+  const [storedWidthsRaw, setStoredWidthsRaw] = useListLayoutPreference(
     `workqueue-column-widths:${view.id}:${selected}`,
     "{}",
   );
@@ -231,13 +231,13 @@ export function Workqueue({
     const target = layout.views.find((item) => item.id === id);
     const first = target && id !== HOME_QUEUE_VIEW ? queueRows(target)[0]?.id : undefined;
     const next = queue ?? first ?? "tasks";
-    rememberQueue(orgSlug, id, next);
+    if (!isPhoneLayout()) rememberQueue(orgSlug, id, next);
     const address = workqueueHref(base, { view: id, queue: next, period: periodParam });
     go(address);
   }
   function select(id: string) {
     setSelected(id);
-    rememberQueue(orgSlug, view.id, id);
+    if (!isPhoneLayout()) rememberQueue(orgSlug, view.id, id);
     const address = href(id);
     // A queue already loaded on page 1 only changes the address, unless the answer for another
     // queue is still on its way: that one would bring its own address and queue back.
@@ -273,7 +273,7 @@ export function Workqueue({
       <span id={unavailableDescId} hidden>
         {t("modules.workqueue.unavailableSrOnly")}
       </span>
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
+      <div className="workqueue-body flex min-h-0 flex-1 gap-4 p-4">
         <aside
           aria-label={t("modules.workqueue.workqueue")}
           className="workqueue-rail w-72 shrink-0 overflow-auto rounded-md border border-panel-border bg-surface p-4"
@@ -473,7 +473,7 @@ export function Workqueue({
                   {notice}
                 </p>
               )}
-              <div className="min-h-0 flex-1 overflow-auto">
+              <div className="workqueue-table-scroll min-h-0 flex-1 overflow-auto">
                 <table
                   data-resized={hasCustomWidths ? "true" : undefined}
                   className={`${hasCustomWidths ? "w-max min-w-full" : "w-full"} border-collapse text-left text-md`}
@@ -644,7 +644,7 @@ export function Workqueue({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-8 p-8">
+        <div className="flex items-center gap-8 p-8 max-md:flex-wrap max-md:gap-3 max-md:p-4">
           <div>
             <h2 id={welcomeTitleId} className="mb-3 text-xl font-semibold">
               {t("modules.workqueue.welcomeTitle")}

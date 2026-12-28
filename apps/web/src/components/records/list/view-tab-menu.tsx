@@ -48,7 +48,7 @@ export function ViewTabMenu({
         className={
           inline
             ? undefined
-            : "absolute inset-y-0 right-0 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/tab:opacity-100"
+            : "absolute inset-y-0 right-0 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/tab:opacity-100 max-md:static max-md:opacity-100"
         }
       >
         {inline ? (

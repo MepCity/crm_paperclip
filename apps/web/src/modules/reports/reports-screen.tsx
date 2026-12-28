@@ -355,8 +355,8 @@ export function ReportsScreen({
           />
         )}
         {managing && <ManageFoldersPanel folders={layout} onClose={() => setManaging(false)} />}
-        <div className="flex items-center gap-4">
-          <div className="w-60 rounded-md border border-control-border bg-surface px-2">
+        <div className="flex items-center gap-4 max-md:max-w-full max-md:flex-wrap">
+          <div className="w-60 max-md:max-w-full rounded-md border border-control-border bg-surface px-2">
             <TextField
               label={searchLabel}
               placeholder={searchLabel}
@@ -401,7 +401,7 @@ export function ReportsScreen({
         </div>
       ) : (
         <div className="flex flex-1 flex-col overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full table-fixed border-collapse text-left">
+          <table className="w-full table-fixed border-collapse text-left max-md:min-w-[42rem]">
             <colgroup>
               <col className="w-24" />
               <col className="w-[29%]" />

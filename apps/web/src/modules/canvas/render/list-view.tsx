@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: The phone layout uses flex rows, which can otherwise lose table semantics.
 "use client";
 
 import type { CanvasDefinition, CanvasPart, PartOf } from "@crm/core/canvas/model";
@@ -27,6 +28,8 @@ export interface CanvasListProps {
   selectAll?: ReactNode;
   /** The heading of a column that has none of its own. */
   columnLabel: (column: PartOf<"column">) => string;
+  /** The field that opens a record, when this list is displayed outside the editor. */
+  openField?: string;
   editing?: boolean;
   /** Whole rows somebody has chosen. */
   isSelected?: (id: string) => boolean;
@@ -83,6 +86,7 @@ function TableList({
   select,
   selectAll,
   columnLabel,
+  openField,
   editing,
   isSelected,
   hover,
@@ -92,14 +96,25 @@ function TableList({
     const part = definition.nodes[id];
     return part?.type === "column" && (editing || !part.hidden) ? [part] : [];
   });
+  const primary = openField
+    ? columns.find((column) => firstField(definition.nodes, column, openField))
+    : undefined;
   const place = (column: PartOf<"column">): CSSProperties => {
     const { width, ...rest } = column.style ?? {};
     return {
       ...cssOf(rest),
       ...(width
         ? {
-            width: `${width.value}${width.unit}`,
-            minWidth: width.unit === "px" ? width.value : undefined,
+            width:
+              column === primary
+                ? `var(--canvas-phone-primary-width, ${width.value}${width.unit})`
+                : `${width.value}${width.unit}`,
+            minWidth:
+              width.unit === "px"
+                ? column === primary
+                  ? `var(--canvas-phone-primary-width, ${width.value}px)`
+                  : width.value
+                : undefined,
           }
         : {}),
     };
@@ -107,17 +122,25 @@ function TableList({
   return (
     <div className="canvas-table-scroll" data-canvas-list="table">
       <table
+        role="table"
+        data-phone-column-order={primary ? true : undefined}
         aria-label={label}
         className="canvas-table-list"
         style={{ ...hover, ...cssOf(definition.page.style), padding: undefined }}
       >
-        <thead>
-          <tr>
-            {select ? <th className="canvas-check">{selectAll}</th> : null}
+        <thead role="rowgroup">
+          <tr role="row">
+            {select ? (
+              <th scope="col" role="columnheader" data-list-leading className="canvas-check">
+                {selectAll}
+              </th>
+            ) : null}
             {columns.map((column) => (
               <th
                 key={column.id}
                 scope="col"
+                role="columnheader"
+                data-list-open-column={column === primary || undefined}
                 data-sticky={column.sticky}
                 style={{ ...place(column), ...cssOf(column.titleStyle) }}
               >
@@ -126,19 +149,26 @@ function TableList({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row) => {
             const shown = shownRules(definition as CanvasDefinition, row.state);
             return (
               <tr
                 key={row.id}
+                role="row"
                 className="canvas-row"
                 data-selected={isSelected?.(row.id) || undefined}
               >
-                {select ? <td className="canvas-check">{select(row)}</td> : null}
+                {select ? (
+                  <td role="cell" data-list-leading className="canvas-check">
+                    {select(row)}
+                  </td>
+                ) : null}
                 {columns.map((column) => (
                   <td
                     key={column.id}
+                    role="cell"
+                    data-list-open-column={column === primary || undefined}
                     data-part={column.id}
                     data-part-hidden={(column.hidden && !shown.has(column.id)) || undefined}
                     data-sticky={column.sticky}
@@ -174,15 +204,17 @@ function TableList({
   );
 }
 
-/** The first field in a column gives it its heading. */
+/** Finds the first field in a column, or a particular field when one is given. */
 export function firstField(
   nodes: Readonly<Record<string, CanvasPart | { type: "sealed" }>>,
   column: PartOf<"column">,
+  match?: string,
 ): string | null {
   const look = (ids: readonly string[]): string | null => {
     for (const id of ids) {
       const part = nodes[id];
-      if (part?.type === "field") return part.field;
+      if (part?.type === "field" && (match === undefined || match === part.field))
+        return part.field;
       const found = part && "children" in part ? look(part.children) : null;
       if (found) return found;
     }
