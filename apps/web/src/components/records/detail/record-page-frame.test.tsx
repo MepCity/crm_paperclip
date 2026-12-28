@@ -258,6 +258,44 @@ test("a rail click selects immediately and highlights the heading after the scro
   expect(heading.hasAttribute("data-record-related-highlight")).toBe(true);
 });
 
+test("a card reached from the rail stays in place while the cards above it still grow", async () => {
+  let grow = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        grow = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        grow = () => {};
+      }
+    },
+  );
+  const { user, scroller } = setup();
+  Object.defineProperties(scroller, {
+    clientHeight: { value: 300 },
+    scrollHeight: { value: 2000 },
+  });
+  const card = screen.getByRole("heading", { name: "Summary content" }).parentElement;
+  let top = 600;
+  Object.defineProperty(card, "offsetTop", { get: () => top });
+
+  await user.click(screen.getByRole("link", { name: "Summary" }));
+  expect(scroller.scrollTop).toBe(600);
+  top = 900;
+  act(() => grow());
+  expect(scroller.scrollTop).toBe(900);
+
+  // A person who scrolls on is left alone.
+  fireEvent.wheel(scroller);
+  scroller.scrollTop = 200;
+  top = 1100;
+  act(() => grow());
+  expect(scroller.scrollTop).toBe(200);
+});
+
 test("visible-card tracking resumes after a rail scroll without another input event", async () => {
   vi.useFakeTimers({ toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"] });
   const { user, scroller, onRelatedSelectionChange } = setup({

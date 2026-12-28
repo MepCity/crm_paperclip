@@ -188,13 +188,15 @@ export function RecordPageFrame({
       cancelScroll.current?.();
       clearHighlight.current?.();
       programmaticScroll.current = "moving";
-      const view = scroller.getBoundingClientRect();
-      const top = view.height
-        ? scroller.scrollTop + target.getBoundingClientRect().top - view.top
-        : target.offsetTop;
-      cancelScroll.current = scrollRecord(scroller, top, () => {
+      const topOf = () => {
+        const view = scroller.getBoundingClientRect();
+        return view.height
+          ? scroller.scrollTop + target.getBoundingClientRect().top - view.top
+          : target.offsetTop;
+      };
+      cancelScroll.current = scrollRecord(scroller, topOf, (arrival) => {
         programmaticScroll.current = scroller.scrollTop;
-        clearHighlight.current = highlightRelatedHeading(target);
+        if (arrival) clearHighlight.current = highlightRelatedHeading(target);
       });
       setUncontrolledSelectedId(entry.id);
       onRelatedSelectionChange?.(entry.id);
@@ -480,9 +482,13 @@ export function RecordPageFrame({
             clearHighlight.current?.();
             programmaticScroll.current = "moving";
             scroller.focus({ preventScroll: true });
-            cancelScroll.current = scrollRecord(scroller, 0, () => {
-              programmaticScroll.current = scroller.scrollTop;
-            });
+            cancelScroll.current = scrollRecord(
+              scroller,
+              () => 0,
+              () => {
+                programmaticScroll.current = scroller.scrollTop;
+              },
+            );
             const first = relatedEntries[0];
             if (first) {
               setUncontrolledSelectedId(first.id);

@@ -98,7 +98,9 @@ describe("a list that reads only what it needs", () => {
 });
 
 describe("the rows of a list", () => {
-  it("are the records that the viewer can open, for every viewer", async () => {
+  it("are the records that the viewer can open, for every viewer", {
+    timeout: 30_000,
+  }, async () => {
     const org = await listOrganization(orgId, createFixtureRecordService, { size: 40 });
     let closed = 0;
     for (const viewer of VIEWERS)

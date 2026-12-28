@@ -10,31 +10,64 @@ function duration(element: Element, token: string) {
   return (Number.parseFloat(value) || 0) * (value.endsWith("ms") ? 1 : 1000);
 }
 
-export function scrollRecord(scroller: HTMLElement, top: number, onArrival?: () => void) {
+/** How long a card stays in place while the cards above it still load and grow. */
+const FOLLOW_MS = 10_000;
+
+/**
+ * Scroll to `topOf()`, asked again on the way and for a while after the arrival, because the cards
+ * above the target may still grow. `onSettled` runs after each move of its own; only the first one
+ * is the arrival. The returned function stops everything.
+ */
+export function scrollRecord(
+  scroller: HTMLElement,
+  topOf: () => number,
+  onSettled: (arrival: boolean) => void,
+) {
   const time = duration(scroller, "--duration-record-scroll");
+  const end = () => Math.max(0, Math.min(topOf(), scroller.scrollHeight - scroller.clientHeight));
+  let frame = 0;
+  let timeout = 0;
+  let growth: ResizeObserver | undefined;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    window.clearTimeout(timeout);
+    growth?.disconnect();
+  };
+  function arrive() {
+    onSettled(true);
+    if (typeof ResizeObserver === "undefined") return;
+    growth = new ResizeObserver(() => {
+      const top = end();
+      if (Math.abs(top - scroller.scrollTop) < 1) return;
+      scroller.scrollTop = top;
+      onSettled(false);
+    });
+    for (const child of scroller.children) growth.observe(child);
+    timeout = window.setTimeout(stop, FOLLOW_MS);
+  }
+
   if (!recordMotionAllowed() || time === 0) {
-    scroller.scrollTop = top;
-    onArrival?.();
-    return;
+    scroller.scrollTop = topOf();
+    arrive();
+    return stop;
   }
 
   const start = scroller.scrollTop;
-  const end = Math.max(0, Math.min(top, scroller.scrollHeight - scroller.clientHeight));
-  if (start === end) {
-    onArrival?.();
-    return;
+  if (start === end()) {
+    arrive();
+    return stop;
   }
 
   const started = performance.now();
-  let frame = requestAnimationFrame(step);
+  frame = requestAnimationFrame(step);
   function step(now: number) {
     const progress = recordMotionAllowed() ? Math.max(0, Math.min(1, (now - started) / time)) : 1;
     const eased = progress * progress * (3 - 2 * progress);
-    scroller.scrollTop = start + (end - start) * eased;
+    scroller.scrollTop = start + (end() - start) * eased;
     if (progress < 1) frame = requestAnimationFrame(step);
-    else onArrival?.();
+    else arrive();
   }
-  return () => cancelAnimationFrame(frame);
+  return stop;
 }
 
 export function highlightRelatedHeading(target: HTMLElement) {
