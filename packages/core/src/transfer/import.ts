@@ -756,6 +756,8 @@ async function convert(
     if (moduleHint && !modules.includes(moduleHint))
       throw new RowError("invalid_value", "$se_module");
     let candidates: { module: string; id: string }[] = [];
+    const exact: typeof candidates = [];
+    let incomplete = false;
     let unreadable = false;
     for (const module of modules) {
       if (moduleHint && module !== moduleHint) continue;
@@ -773,7 +775,9 @@ async function convert(
         ids = [];
       }
       if (ids.length) {
-        candidates.push(...ids.map((record) => ({ module, id: record.id })));
+        const found = ids.map((record) => ({ module, id: record.id }));
+        candidates.push(...found);
+        exact.push(...found);
         continue;
       }
       if (idOnly) continue;
@@ -785,15 +789,25 @@ async function convert(
       const name = metadata && nameFieldOf(metadata);
       if (name) {
         try {
-          let found = await matching(records, module, name.apiName, raw);
-          if (!found.length) found = await fuzzyByName(records, module, name.apiName, raw);
-          candidates.push(...found.map((record) => ({ module, id: record.id })));
+          const found = await matching(records, module, name.apiName, raw);
+          const matches = found.length
+            ? found
+            : await fuzzyByName(records, module, name.apiName, raw);
+          if (matches === null) {
+            incomplete = true;
+            continue;
+          }
+          const references = matches.map((record) => ({ module, id: record.id }));
+          candidates.push(...references);
+          if (found.length) exact.push(...references);
         } catch (error) {
           if (!activityReference || !isAppError(error) || error.code !== "forbidden") throw error;
           unreadable = true;
         }
       }
     }
+    // A truncated module could contain another approximate match for the same name.
+    if (incomplete) candidates = exact;
     if (candidates.length > 1 && narrow) {
       const narrowed = await narrow(candidates);
       if (narrowed.length) candidates = narrowed;
@@ -839,7 +853,7 @@ async function dependentReference(
         candidates.set(found.id, found);
     }
     if (!candidates.size && name?.views.view && !name.masked)
-      for (const found of await fuzzyByName(records, module, name.apiName, raw))
+      for (const found of (await fuzzyByName(records, module, name.apiName, raw)) ?? [])
         candidates.set(found.id, found);
     if (candidates.size > 1) throw new RowError("multiple_matches", field.apiName);
     const found = candidates.keys().next().value;
@@ -940,7 +954,8 @@ export async function dependentParentIds(
   return ids;
 }
 
-const nameIndexes = new WeakMap<RecordService, Map<string, Map<string, RecordData[]>>>();
+type NameIndex = Map<string, RecordData[]>;
+const nameIndexes = new WeakMap<RecordService, Map<string, NameIndex | null>>();
 const NAME_INDEX_PAGES = 60;
 /** Name match ignoring case, diacritics, spacing and a leading salutation (Bay, Mr., ...). */
 async function fuzzyByName(
@@ -948,15 +963,15 @@ async function fuzzyByName(
   module: string,
   nameField: string,
   raw: string,
-): Promise<readonly RecordData[]> {
+): Promise<readonly RecordData[] | null> {
   const wanted = normalizeKey(stripSalutation(raw));
   if (!wanted) return [];
   // One bounded read of the module per import run; names are compared locally.
-  const perService = nameIndexes.get(records) ?? new Map<string, Map<string, RecordData[]>>();
+  const perService = nameIndexes.get(records) ?? new Map<string, NameIndex | null>();
   nameIndexes.set(records, perService);
   const key = `${module}:${nameField}`;
   let index = perService.get(key);
-  if (!index) {
+  if (index === undefined) {
     index = new Map();
     const { view: views } = definitionOf(records, module);
     const view = await views;
@@ -975,10 +990,16 @@ async function fuzzyByName(
         if (same) same.push(record);
         else index.set(name, [record]);
       }
-      if (!result.moreRecords || !result.records.length) break;
+      if (!result.moreRecords) break;
+      if (page === NAME_INDEX_PAGES || !result.records.length) {
+        // A partial index cannot prove that a normalized name identifies one record.
+        index = null;
+        break;
+      }
     }
     perService.set(key, index);
   }
+  if (index === null) return null;
   const known = index.get(wanted) ?? [];
   // The names were read once; in a later part of the import somebody may have deleted one.
   const there: RecordData[] = [];

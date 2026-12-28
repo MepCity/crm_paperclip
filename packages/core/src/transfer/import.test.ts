@@ -626,6 +626,67 @@ describe("importRows", () => {
     rows: [],
   });
 
+  it.each([false, true])(
+    "only uses a complete approximate name index (truncated: %s)",
+    async (truncated) => {
+      const store = createFixtureRecordService({ ...ctx, orgId: randomUUID() });
+      const exact = await store.create("Accounts", { Account_Name: "North Supply" });
+      const duplicate = truncated
+        ? await store.create("Accounts", { Account_Name: "NorthSupply" })
+        : undefined;
+      const blank = { id: "other", fields: { Account_Name: "Other" } };
+      const list = store.list.bind(store);
+      let finishScan!: () => void;
+      const lastPage = new Promise<void>((resolve) => {
+        finishScan = resolve;
+      });
+      let reachedLimit!: () => void;
+      const reachedLastPage = new Promise<void>((resolve) => {
+        reachedLimit = resolve;
+      });
+      const pages: number[] = [];
+      vi.spyOn(store, "list").mockImplementation(async (module, query) => {
+        if (module !== "Accounts" || query.filters) return list(module, query);
+        pages.push(query.page);
+        if (query.page === 60) {
+          reachedLimit();
+          await lastPage;
+        }
+        return {
+          page: query.page,
+          perPage: query.perPage,
+          sort: { field: "id", order: "asc" },
+          moreRecords: query.page < (truncated ? 61 : 60),
+          records:
+            query.page === 1 ? [exact] : query.page === 61 && duplicate ? [duplicate] : [blank],
+        };
+      });
+      const create = vi.spyOn(store, "create");
+      const headers = ["Last_Name", "Account_Name"];
+      const file = upload(headers, [
+        ["Approximate", "Ms. North Supply"],
+        ["Exact", "North Supply"],
+      ]);
+      const config = settings({ mapping: headers.map((field, column) => ({ field, column })) });
+      const metadata = await store.getModule("Contacts");
+      const job = newJob();
+      const task = importRows(ctx, store, deps, file, config, metadata, null, job);
+      await Promise.race([reachedLastPage, task]);
+      expect(create).not.toHaveBeenCalled();
+      finishScan();
+      await task;
+
+      expect(pages).toHaveLength(60);
+      expect(job.rows).toEqual(
+        truncated ? [{ row: 2, outcome: "warning", code: "not_found", field: "Account_Name" }] : [],
+      );
+      expect(create.mock.calls.map(([, fields]) => fields.Account_Name)).toEqual([
+        truncated ? undefined : { module: "Accounts", id: exact.id },
+        { module: "Accounts", id: exact.id },
+      ]);
+    },
+  );
+
   it.each([
     ["Quotes", "Quote_Number"],
     ["Sales_Orders", "SO_Number"],
