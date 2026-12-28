@@ -631,6 +631,7 @@ what the "no colour constants" rule forbids.
 | `--size-form-required-bar` | `3px` | record-detail.md › Lead Information rows › Required left bar | from spec |
 | `--size-form-option-height` | `32px` | record-detail.md › Country panel / Standard picklist › row pitch | from spec |
 | `--size-form-list-padding` | `6px` | record-detail.md › Standard picklist › padding above and below | from spec |
+| `--size-form-picklist-height` | `224px` | Form picklist height | measured |
 | `--size-form-country-height` | `270px` | record-detail.md › Country panel › panel height | from spec |
 | `--size-form-owner-height` | `179px` | record-detail.md › Owner dropdown › panel height | from spec |
 | `--size-choice-viewport-inset` | `12px` | Overlay collision boundary | interim viewport safety inset; not reference-measured |

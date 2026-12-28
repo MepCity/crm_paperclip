@@ -1443,6 +1443,7 @@ const SIZE_GROUPS = [
       "--size-calendar-all-day-tab-width",
       "--size-calendar-all-day-tab-height",
       "--size-calendar-all-day-tab-font",
+      "--size-form-picklist-height",
       "--tracking-form-cancel-tr",
       "--leading-settings-body",
     ],
