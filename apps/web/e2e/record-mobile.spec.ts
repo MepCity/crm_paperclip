@@ -170,7 +170,7 @@ test("a phone list keeps its controls in view and closes the drawer after naviga
   await expect(page.locator("#main-content")).toBeFocused();
 
   await page.goto(`${moduleListDefaultPath(slug, "Leads")}?presentation=sheet`);
-  await expect(page.locator(".sheet-grid tbody [data-list-open-column] a").first()).toBeInViewport({
+  await expect(page.locator(".sheet-grid tbody [data-list-open-column]").first()).toBeInViewport({
     ratio: 1,
   });
   await expectPageToFit(page);

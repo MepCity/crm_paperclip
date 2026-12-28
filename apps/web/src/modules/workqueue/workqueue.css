@@ -215,6 +215,8 @@
   }
 
   .workqueue-table-scroll {
+    /* Holds the visually hidden header text, which would widen the page otherwise. */
+    position: relative;
     min-width: 0;
   }
 
