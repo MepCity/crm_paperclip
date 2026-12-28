@@ -258,10 +258,12 @@ test("keyboard navigation reveals a lookup result inside the list", async () => 
   const list = await screen.findByRole("listbox");
   const [, second] = within(list).getAllByRole("option");
   if (!second) throw new Error("Expected a second lookup result");
-  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 32));
+  const rows = second.parentElement;
+  if (!rows) throw new Error("Expected the scrolling rows");
+  vi.spyOn(rows, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 32));
   vi.spyOn(second, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 32, 300, 32));
   await user.keyboard("{ArrowDown}");
-  expect(list.scrollTop).toBe(32);
+  expect(rows.scrollTop).toBe(32);
   expect(document.documentElement.scrollTop).toBe(0);
   expect(entry().getAttribute("aria-activedescendant")).toBe(second.id);
 });

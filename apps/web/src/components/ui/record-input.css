@@ -341,6 +341,20 @@
 .lookup-field-panel .record-choice-row[data-focused] {
   background: var(--color-surface-selected);
 }
+.lookup-field-panel .record-choice-list {
+  max-height: var(--size-form-picklist-height);
+}
+.lookup-field-panel .record-choice-row {
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+.lookup-field-panel .record-choice-row > .text-text-muted {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lookup-field-panel .lookup-create-row {
   color: var(--color-primary);
   cursor: pointer;
