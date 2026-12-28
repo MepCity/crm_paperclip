@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { ReportingContactsCardBody } from "./reporting-contacts-card-body";
 
-const { listCalls } = vi.hoisted(() => ({
+const { listCalls, views } = vi.hoisted(() => ({
   listCalls: [] as Array<{ query: ListQuery; enabled: boolean }>,
+  views: vi.fn<() => { data?: { id: string; isDefault: boolean }[]; isLoading?: boolean }>(() => ({
+    data: [{ id: "contacts-default-view", isDefault: true }],
+  })),
 }));
 
 vi.mock("@/lib/api/client/hooks", () => ({
@@ -27,10 +30,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
     },
     isLoading: false,
   }),
-  useViews: () => ({
-    data: [{ id: "contacts-default-view", isDefault: true }],
-    isLoading: false,
-  }),
+  useViews: views,
   useRecordList: (_module: string, query: ListQuery, options?: { enabled?: boolean }) => {
     const enabled = options?.enabled ?? Boolean(query.viewId);
     listCalls.push({ query, enabled });
@@ -54,6 +54,23 @@ function managerRecord(id: string, fullName?: string): RecordData {
 }
 
 describe("ReportingContactsCardBody", () => {
+  it("shows loading until the views answer can enable the list", () => {
+    views.mockReturnValueOnce({ isLoading: true });
+    const body = () => (
+      <ReportingContactsCardBody
+        managerRecord={managerRecord("manager")}
+        orgSlug="org"
+        recordPath={() => "#"}
+      />
+    );
+    const { rerender } = render(body());
+    expect(screen.getByText("Loading...")).toBeTruthy();
+    expect(screen.queryByText("No records found")).toBeNull();
+    expect(listCalls.some((call) => call.enabled)).toBe(false);
+    rerender(body());
+    expect(screen.getByText("No records found")).toBeTruthy();
+  });
+
   it("filters direct reports by manager record id, not Full_Name", () => {
     render(
       <ReportingContactsCardBody

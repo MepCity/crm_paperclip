@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { OrgContext } from "@crm/core";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "@crm/core/access";
+import { ForbiddenError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ParentActivitiesCardBody } from "@/components/records/detail/parent-activities-card-body";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import type { ClientRecordService } from "@/lib/api/client/http-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -140,4 +142,70 @@ it("shows a restricted reader no note of a contact they cannot read", async () =
 it("counts the activities of the account's deals", async () => {
   const badges = renderHook(() => useParentActivityBadges("Accounts", accountId), { wrapper });
   await waitFor(() => expect(badges.result.current.openActivities).toBe(1));
+});
+
+it("requests each roll-up once, after its children have answered", async () => {
+  let releaseDeals!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    releaseDeals = resolve;
+  });
+  const list = service.list.bind(service);
+  const requests = vi.spyOn(service, "list").mockImplementation(async (module, query) => {
+    if (module === "Deals") await waiting;
+    return list(module, query);
+  });
+  const account = await service.get("Accounts", accountId);
+  render(
+    <ApiProvider orgSlug="org" service={service}>
+      <NotesCardBody parentModule="Accounts" parentRecord={account} recordPath={() => "#"} />
+      <ParentActivitiesCardBody
+        parentModule="Accounts"
+        parentRecord={account}
+        variant="open"
+        recordPath={() => "#"}
+      />
+    </ApiProvider>,
+  );
+  await waitFor(() =>
+    expect(requests.mock.calls.some(([module]) => module === "Deals")).toBe(true),
+  );
+  const count = (module: string) => requests.mock.calls.filter(([name]) => name === module).length;
+  expect(screen.getAllByText("Loading...")).toHaveLength(2);
+  expect(screen.queryByText("No records found")).toBeNull();
+  expect(count("Notes")).toBe(0);
+  expect(count("Tasks")).toBe(0);
+
+  await act(async () => releaseDeals());
+  expect(await screen.findByText("written on the lead")).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Call back" })).toBeTruthy();
+  expect(count("Notes")).toBe(1);
+  expect(count("Tasks")).toBe(1);
+  expect(count("Deals")).toBe(1);
+});
+
+it("shows a child request failure and still lets the reader ask for account notes only", async () => {
+  let rejectDeals!: (error: Error) => void;
+  const waiting = new Promise<never>((_, reject) => {
+    rejectDeals = reject;
+  });
+  const list = service.list.bind(service);
+  const requests = vi
+    .spyOn(service, "list")
+    .mockImplementation((module, query) => (module === "Deals" ? waiting : list(module, query)));
+  await service.create("Notes", {
+    Parent_Id: { module: "Accounts", id: accountId },
+    Note_Content: "written on the account",
+  });
+  await card();
+  await waitFor(() =>
+    expect(requests.mock.calls.some(([module]) => module === "Deals")).toBe(true),
+  );
+  expect(screen.getByText("Loading...")).toBeTruthy();
+  await act(async () => rejectDeals(new ForbiddenError()));
+  expect(await screen.findByText("Unable to load records.")).toBeTruthy();
+  expect(requests.mock.calls.some(([module]) => module === "Notes")).toBe(false);
+
+  await choose(userEvent.setup(), "Only Accounts");
+  expect(await screen.findByText("written on the account")).toBeTruthy();
+  expect(screen.queryByText("written on the lead")).toBeNull();
 });

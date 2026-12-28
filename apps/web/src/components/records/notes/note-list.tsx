@@ -37,6 +37,7 @@ export interface NoteListProps {
   editingId?: string | null;
   renderEditor?: (id: string) => ReactNode;
   footer?: ReactNode;
+  status?: ReactNode;
 }
 
 const sortOptions = [
@@ -54,6 +55,7 @@ export function NoteList({
   editingId,
   renderEditor,
   footer,
+  status,
 }: NoteListProps) {
   const copy = useUtilityLabel();
   return (
@@ -80,16 +82,20 @@ export function NoteList({
           </Select>
         )}
       </div>
-      <ul>
-        {sortNotes(items, sort).map((item) =>
-          editingId === item.id && renderEditor ? (
-            <li key={item.id}>{renderEditor(item.id)}</li>
-          ) : (
-            <NoteRow key={item.id} item={item} onEdit={onEdit} onDelete={onDelete} />
-          ),
-        )}
-      </ul>
-      {footer}
+      {status ?? (
+        <>
+          <ul>
+            {sortNotes(items, sort).map((item) =>
+              editingId === item.id && renderEditor ? (
+                <li key={item.id}>{renderEditor(item.id)}</li>
+              ) : (
+                <NoteRow key={item.id} item={item} onEdit={onEdit} onDelete={onDelete} />
+              ),
+            )}
+          </ul>
+          {footer}
+        </>
+      )}
     </div>
   );
 }

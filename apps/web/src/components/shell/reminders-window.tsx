@@ -44,6 +44,7 @@ export function RemindersWindow({
   const format = useFormat();
   const adapter = useMetadataDisplayAdapter();
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [choice, setChoice] = useState<"auto" | "open" | "closed">("auto");
   const [motion, setMotion] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -51,17 +52,27 @@ export function RemindersWindow({
   const [busy, setBusy] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const loading = useRef(0);
+  const fetching = useRef(false);
   const id = useId();
   const sessionKey = `crm:reminders:closed:${orgSlug}:${userId}`;
   const open = choice === "open" || (choice === "auto" && items.length > 0);
 
   const load = useCallback(async () => {
+    if (fetching.current) return;
+    fetching.current = true;
     const request = ++loading.current;
     try {
       const page = (await apiFetch(orgSlug, DUE, { background: true })) as NotificationPage | null;
-      if (request === loading.current) setItems(page?.items ?? []);
+      if (request === loading.current) {
+        setItems(page?.items ?? []);
+        setLoadState("ready");
+      }
     } catch {
-      // The window keeps what it showed; the next poll tries again.
+      // After a first answer the window keeps what it showed; the next poll tries again.
+      if (request === loading.current)
+        setLoadState((state) => (state === "ready" ? state : "error"));
+    } finally {
+      if (request === loading.current) fetching.current = false;
     }
   }, [orgSlug]);
 
@@ -77,6 +88,7 @@ export function RemindersWindow({
     }, POLL_MS);
     return () => {
       ++loading.current;
+      fetching.current = false;
       clearInterval(timer);
     };
   }, [load, sessionKey]);
@@ -123,6 +135,7 @@ export function RemindersWindow({
       }),
     );
     ++loading.current;
+    fetching.current = false;
     setItems((current) => current.filter((entry) => !done.has(entry.id)));
     setPicked((current) => new Set([...current].filter((id) => !done.has(id))));
     setBusy(false);
@@ -145,6 +158,7 @@ export function RemindersWindow({
     timeZone: "UTC",
   });
   const badge = items.length > 33 ? "33+" : items.length;
+  const countKnown = loadState === "ready" || items.length > 0;
 
   return (
     <>
@@ -196,7 +210,8 @@ export function RemindersWindow({
             <h2 className="text-md font-semibold">{t("shell.remindersWindow.title")}</h2>
             <span
               data-testid="reminders-count"
-              className="shell-reminders-count rounded-full px-2 text-sm font-semibold"
+              aria-hidden={!countKnown || undefined}
+              className={`shell-reminders-count rounded-full px-2 text-sm font-semibold ${countKnown ? "" : "invisible"}`}
             >
               {items.length}
             </span>
@@ -216,7 +231,17 @@ export function RemindersWindow({
                 {t("shell.remindersWindow.dismissFailed")}
               </p>
             )}
-            {items.length === 0 && (
+            {loadState === "error" && (
+              <p role="alert" className="px-3 py-2 text-sm text-danger">
+                {t("recordUi.detail.loadRecordsFailed")}
+              </p>
+            )}
+            {loadState === "loading" && (
+              <p role="status" className="px-3 py-4 text-md text-text-muted">
+                {t("records.utilities.loading")}
+              </p>
+            )}
+            {loadState === "ready" && items.length === 0 && (
               <p className="px-3 py-4 text-md text-text-muted">
                 {t("shell.remindersWindow.empty")}
               </p>

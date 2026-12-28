@@ -29,14 +29,14 @@ export function ParentActivitiesCardBody({
   const printing = usePrintContent();
   const activities = useParentActivities(parentModule, parentRecord.id, recordPath);
   const [view] = useActivityView(variant);
+  if (activities.isError) return <RelatedRecordsListError />;
   if (activities.isLoading) {
     return (
-      <div data-part="empty" className="py-8 text-center text-md text-text-empty">
+      <div role="status" data-part="empty" className="py-8 text-center text-md text-text-empty">
         <UiText k="records.utilities.loading" />
       </div>
     );
   }
-  if (activities.isError) return <RelatedRecordsListError />;
   const categories = variant === "open" ? activities.open : activities.closed;
   if (view === "chronological")
     return <ChronologicalActivities variant={variant} categories={categories} />;

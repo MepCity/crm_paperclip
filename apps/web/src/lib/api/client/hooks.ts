@@ -33,6 +33,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useNameTranslations, useUiLanguage } from "@/i18n/client-provider";
 import { withTranslatedModule } from "@/i18n/name-translations";
+import { useModulePermission } from "@/lib/access";
 import { usePrintContent } from "@/lib/records/print-content";
 import { readDefaultViewId } from "./default-view";
 import type { ModuleSettings, OrgMember, ViewSummary } from "./http-record-service";
@@ -415,13 +416,12 @@ export function useAllRecordPages(
 /** The contract caps a criteria value list at this many entries. */
 const ACCOUNT_CHILD_LIMIT = 499;
 
-/** References of an account's contacts or deals; empty until loaded and without an account. */
-export function useAccountChildren(
-  module: "Contacts" | "Deals",
-  accountId: string | null,
-): readonly ModuleRecordReference[] {
+/** References of an account's contacts or deals. */
+export function useAccountChildren(module: "Contacts" | "Deals", accountId: string | null) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
+  const readable = useModulePermission(module, "view");
+  const enabled = accountId !== null && readable;
   const filters = { field: "Account_Name", comparator: "equal", value: accountId ?? "" } as const;
   const children = useQuery({
     queryKey: [
@@ -441,9 +441,13 @@ export function useAccountChildren(
       }
       return found.slice(0, ACCOUNT_CHILD_LIMIT);
     },
-    enabled: accountId !== null,
+    enabled,
   });
-  return children.data ?? NO_REFERENCES;
+  return {
+    data: enabled ? children.data : NO_REFERENCES,
+    isLoading: enabled && children.isPending,
+    isError: enabled && children.isError,
+  };
 }
 const NO_REFERENCES: readonly ModuleRecordReference[] = [];
 

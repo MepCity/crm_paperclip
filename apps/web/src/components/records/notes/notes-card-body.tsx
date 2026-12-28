@@ -115,7 +115,7 @@ function NotesPageLoader({
   const lastKeyRef = useRef<string>("");
 
   useEffect(() => {
-    if (list.data) {
+    if (list.data && !list.isPlaceholderData) {
       const records = (list.data.records ?? []) as readonly RecordData[];
       const moreRecords = Boolean(list.data.moreRecords);
       const key = JSON.stringify({ records, moreRecords });
@@ -124,7 +124,7 @@ function NotesPageLoader({
         onLoaded(page, { records, moreRecords });
       }
     }
-  }, [page, list.data, onLoaded]);
+  }, [page, list.data, list.isPlaceholderData, onLoaded]);
 
   return null;
 }
@@ -143,11 +143,25 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
   // An account also lists the notes of its contacts and deals until the reader narrows it.
   const [scope, setScope] = useState<NoteScope>("all");
   const rollUpFrom = parentModule === "Accounts" && scope === "all" ? parentRecord.id : null;
-  const contacts = useAccountChildren("Contacts", rollUpFrom);
-  const deals = useAccountChildren("Deals", rollUpFrom);
+  const {
+    data: contacts,
+    isLoading: contactsLoading,
+    isError: contactsError,
+  } = useAccountChildren("Contacts", rollUpFrom);
+  const {
+    data: deals,
+    isLoading: dealsLoading,
+    isError: dealsError,
+  } = useAccountChildren("Deals", rollUpFrom);
+  const ready =
+    viewId !== null &&
+    contacts !== undefined &&
+    deals !== undefined &&
+    !contactsError &&
+    !dealsError;
   const parents = useMemo(
     () =>
-      rollUpFrom === null
+      rollUpFrom === null || contacts === undefined || deals === undefined
         ? []
         : [
             ...contacts.map((child) => ({ child, title: "Contacts" as const })),
@@ -167,13 +181,19 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     () => ({ viewId: viewId ?? "pending", page: 1, perPage: PAGE_SIZE, filters }),
     [viewId, filters],
   );
-  const list = useRecordList("Notes", query, { enabled: viewId !== null });
+  const list = useRecordList("Notes", query, { enabled: ready });
   const create = useCreateRecord("Notes");
   const update = useUpdateRecord("Notes");
   const remove = useDeleteRecords("Notes");
 
   const [pageCount, setPageCount] = useState(1);
   const [extraPages, setExtraPages] = useState<Map<number, PageResult>>(new Map());
+  const [pagingQuery, setPagingQuery] = useState(query);
+  if (pagingQuery !== query) {
+    setPagingQuery(query);
+    setPageCount(1);
+    setExtraPages(new Map());
+  }
 
   const handlePageLoaded = useCallback((page: number, res: PageResult) => {
     setExtraPages((prev) => {
@@ -182,13 +202,6 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
       return next;
     });
   }, []);
-
-  useEffect(() => {
-    if (filters && (parentRecord.id || viewId)) {
-      setPageCount(1);
-      setExtraPages(new Map());
-    }
-  }, [parentRecord.id, viewId, filters]);
 
   const [sort, setSort] = useState<NoteSortOrder>("recentLast");
   const [composing, setComposing] = useState(false);
@@ -330,19 +343,25 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     }
   };
 
-  if (views.isLoading || (viewId !== null && list.isLoading)) {
-    return (
-      <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        {copy("Loading...")}
-      </div>
-    );
-  }
-  if (views.isError || list.isError) return <RelatedRecordsListError />;
+  const loadFailed = views.isError || contactsError || dealsError || (ready && list.isError);
+  const loading =
+    views.isLoading ||
+    contactsLoading ||
+    dealsLoading ||
+    (ready && (list.isLoading || list.isPlaceholderData));
+  const status = loadFailed ? (
+    <RelatedRecordsListError />
+  ) : loading ? (
+    <div role="status" data-part="empty" className="py-8 text-center text-md text-text-empty">
+      {copy("Loading...")}
+    </div>
+  ) : undefined;
 
   const editing = editingId ? records.find((r) => r.id === editingId) : undefined;
   return (
     <div className="flex flex-col gap-3 py-4" data-testid="notes-card-body">
-      {viewId !== null &&
+      {ready &&
+        !status &&
         Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => i + 2).map((page) => (
           <NotesPageLoader
             key={page}
@@ -354,6 +373,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         ))}
       <NoteList
         items={items}
+        status={status}
         sort={sort}
         onSortChange={setSort}
         scope={parentModule === "Accounts" ? { value: scope, onChange: setScope } : undefined}

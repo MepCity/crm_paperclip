@@ -73,16 +73,16 @@ export function ReportingContactsCardBody({
     [moduleQuery.data?.fields],
   );
 
-  if (list.isLoading || moduleQuery.isLoading) {
+  if (list.isError || moduleQuery.isError || viewsQuery.isError) {
+    return <RelatedRecordsListError />;
+  }
+
+  if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading) {
     return (
-      <div data-part="empty" className="py-8 text-center text-md text-text-empty">
+      <div role="status" data-part="empty" className="py-8 text-center text-md text-text-empty">
         <UiText k="records.utilities.loading" />
       </div>
     );
-  }
-
-  if (list.isError || moduleQuery.isError || viewsQuery.isError) {
-    return <RelatedRecordsListError />;
   }
 
   if (rows.length === 0 && page === 1) {
