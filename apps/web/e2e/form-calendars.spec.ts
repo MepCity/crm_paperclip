@@ -1,5 +1,6 @@
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath } from "./support/crm-paths";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -26,7 +27,8 @@ for (const form of forms) {
     if (form.module === "Meetings") {
       await page.goto(moduleListDefaultPath(org.slug, form.module));
       await page.getByRole("button", { name: "Create Meeting", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Meeting Information" })).toBeVisible();
+      // The window takes the focus once it stands still.
+      await waitForMotion(page.getByRole("dialog", { name: "Meeting Information" }));
     } else {
       await page.goto(moduleCreatePath(org.slug, form.module));
       await expect(
