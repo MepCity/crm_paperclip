@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -70,6 +71,7 @@ test("a long field option leaves the filter's remove control on the same line", 
   await page.getByRole("tab", { name: "Filters" }).click();
   await page.getByRole("button", { name: "Edit Filters" }).click();
   const dialog = page.getByRole("dialog", { name: "Add Filter" });
+  await waitForMotion(dialog);
   const field = dialog.getByRole("combobox", { name: "Field 1" });
   await field.selectOption("Account_Name");
   await lengthenUnselectedOption(field);

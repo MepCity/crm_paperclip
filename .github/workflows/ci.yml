@@ -156,6 +156,9 @@ jobs:
         env:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+      - name: Show the page of each failed test
+        if: failure()
+        run: find apps/web/test-results -name error-context.md -print -exec head -c 20000 {} \;
       - name: Record cache result
         if: always()
         run: |
@@ -212,6 +215,9 @@ jobs:
         env:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+      - name: Show the page of each failed test
+        if: failure()
+        run: find apps/web/test-results -name error-context.md -print -exec head -c 20000 {} \;
       - name: Record cache result
         if: always()
         run: |
