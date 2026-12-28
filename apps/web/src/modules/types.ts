@@ -84,6 +84,7 @@ export interface RelatedListRailChromeDefinition {
 export interface RelatedListBodyContext {
   record?: RecordData;
   module?: ModuleApiName;
+  parentMetadata?: ModuleMetadata & { revision?: string };
   orgSlug: string;
   recordPath: (module: ModuleApiName, recordId: RecordId) => string;
   /** Opens another page, such as the form of a new record of the list. */
@@ -91,6 +92,8 @@ export interface RelatedListBodyContext {
 }
 
 export interface RelatedListDefinition {
+  /** Listed module for a card made by a lookup. Standard cards use the shared catalogue. */
+  columnModule?: ModuleApiName;
   /**
    * The reference record page has no such list: it is offered only on a record that has entries
    * (or, for ad attribution, once the organization has campaigns to attribute to).

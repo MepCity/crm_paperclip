@@ -1,4 +1,5 @@
 import type { ModuleMetadata } from "@crm/core/records";
+import { linkedRelatedListId } from "@crm/core/records/related-list-ids";
 import { moduleEntry } from "@/modules/directory";
 import { linkedFieldList } from "@/modules/linked-records-list";
 import type { RelatedListDefinition } from "@/modules/types";
@@ -32,6 +33,7 @@ export function metadataRelatedLists(
         list,
         own.length + index,
         moduleEntry(list.module)?.list.linkField ?? "id",
+        metadata.linkedListDefaultColumns?.[linkedRelatedListId(list.module, list.field)],
       ),
     ),
     ...history

@@ -358,6 +358,9 @@
     "totalRecords": "Toplam Kayıtlar: {count}"
   },
   "relatedList": {
+    "columnsStale": "Bu sırada liste değişti. Güncel sütunları görmek için pencereyi kapatıp yeniden açın.",
+    "columnChooser": "Listeyi Özelleştirme Açılır Penceresini Göster",
+    "columnTitle": "İlgili Liste Sütunları",
     "customize": "Özelleştir",
     "expand": "Genişlet",
     "addContact": "Kişi Ekle",

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
 import { MAX_FIELD_IMAGES } from "../records/files";
+import { RELATED_LIST_COLUMN_LIMIT } from "../records/related-list-ids";
 import { ROLLUP_FUNCTIONS } from "../records/rollup";
 import { MAX_SUBFORM_ROWS, SUBFORM_COLUMN_TYPES } from "../records/subform";
 import { RULE_OCCASIONS } from "../records/validation-rules";
@@ -309,6 +310,17 @@ export const baselineSchema = z.strictObject({
   capabilities: z.record(id, z.boolean()),
   engineCapabilities: z.record(id, z.boolean()),
 });
+export const relatedListIdSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,159}$/);
+export const relatedListColumnSelectionSchema = z.strictObject({
+  module: id.max(100),
+  fields: z
+    .array(id)
+    .min(1)
+    .max(RELATED_LIST_COLUMN_LIMIT)
+    .refine((fields) => new Set(fields).size === fields.length),
+});
+const relatedListColumnsSchema = z.record(relatedListIdSchema, relatedListColumnSelectionSchema);
+
 export const patchSchema = z.strictObject({
   moduleProperties: z
     .strictObject({ singularLabel: id.optional(), pluralLabel: id.optional() })
@@ -330,6 +342,7 @@ export const patchSchema = z.strictObject({
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
   businessCard: businessCardSchema.optional(),
+  relatedListColumns: relatedListColumnsSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
   fieldDependencies: z.array(fieldDependencySchema).optional(),
@@ -352,6 +365,7 @@ export const snapshotSchema = z.strictObject({
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
   businessCard: businessCardSchema.optional(),
+  relatedListColumns: relatedListColumnsSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
   fieldDependencies: z.array(fieldDependencySchema).optional(),

@@ -1,9 +1,10 @@
-import type { ModuleApiName } from "@crm/core/records";
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { type CrmTranslate, englishCrm } from "./leads/crm-i18n";
 import type { ModuleScreenDefinition, RelatedListDefinition } from "./types";
+
+export { LIST_LINKS } from "./related-list-catalogue";
 
 /**
  * What the record page of each module offers, as measured on the reference CRM: the rows of the
@@ -338,38 +339,6 @@ export const MADE_RECORD_PAGE: RecordPage = {
 
 export const recordPageOf = (module: string): RecordPage =>
   RECORD_PAGES[module] ?? MADE_RECORD_PAGE;
-
-/**
- * Lists of records that name the open one in a lookup field: the module and the field. Their
- * Assign button gives existing records to it and New starts one that names it already.
- */
-export const LIST_LINKS: Readonly<
-  Record<string, Readonly<Record<string, readonly [module: ModuleApiName, field: string]>>>
-> = {
-  Contacts: {
-    cases: ["Cases", "Related_To"],
-    quotes: ["Quotes", "Contact_Name"],
-    "sales-orders": ["Sales_Orders", "Contact_Name"],
-    "purchase-orders": ["Purchase_Orders", "Contact_Name"],
-    invoices: ["Invoices", "Contact_Name"],
-  },
-  Accounts: { "sales-orders": ["Sales_Orders", "Account_Name"] },
-  Deals: {
-    quotes: ["Quotes", "Deal_Name"],
-    "sales-orders": ["Sales_Orders", "Deal_Name"],
-    cases: ["Cases", "Deal_Name"],
-    invoices: ["Invoices", "Deal_Name__s"],
-  },
-  Campaigns: { deals: ["Deals", "Campaign_Source"] },
-  Products: { cases: ["Cases", "Product_Name"], solutions: ["Solutions", "Product_Name"] },
-  Quotes: { "sales-orders": ["Sales_Orders", "Quote_Name"] },
-  Sales_Orders: { invoices: ["Invoices", "Sales_Order"] },
-  Vendors: {
-    products: ["Products", "Vendor_Name"],
-    "purchase-orders": ["Purchase_Orders", "Vendor_Name"],
-    contacts: ["Contacts", "Vendor_Name"],
-  },
-};
 
 const GROUPS = ["primary", "print", "setup"] as const;
 

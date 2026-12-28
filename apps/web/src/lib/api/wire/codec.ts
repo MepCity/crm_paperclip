@@ -561,6 +561,10 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
       ? { picklist_history_lists: metadata.picklistHistoryLists }
       : {}),
     ...(metadata.linkedLists?.length ? { linked_lists: metadata.linkedLists } : {}),
+    ...(metadata.linkedListDefaultColumns
+      ? { linked_list_default_columns: metadata.linkedListDefaultColumns }
+      : {}),
+    ...(metadata.relatedListColumns ? { related_list_columns: metadata.relatedListColumns } : {}),
   };
 }
 type LayoutMetadata = ModuleMetadata & { layoutId?: string };
@@ -672,6 +676,10 @@ export function decodeModule(
       ? { picklistHistoryLists: module.picklist_history_lists }
       : {}),
     ...(module.linked_lists?.length ? { linkedLists: module.linked_lists } : {}),
+    ...(module.linked_list_default_columns
+      ? { linkedListDefaultColumns: module.linked_list_default_columns }
+      : {}),
+    ...(module.related_list_columns ? { relatedListColumns: module.related_list_columns } : {}),
     apiName: module.api_name,
     singularLabel: module.singular_label,
     pluralLabel: module.plural_label,

@@ -1,4 +1,10 @@
-import type { Criteria, FieldDataType, FieldDefinition, ListView } from "../records/contract";
+import type {
+  Criteria,
+  FieldDataType,
+  FieldDefinition,
+  ListView,
+  RelatedListColumns,
+} from "../records/contract";
 import type { RuleOccasion } from "../records/validation-rules";
 
 export type CustomizationRevision = number;
@@ -165,6 +171,7 @@ export interface CustomizationSnapshot {
   views?: readonly SavedViewDefinition[];
   /** Omitted until somebody customizes the card. */
   businessCard?: BusinessCardDefinition;
+  relatedListColumns?: RelatedListColumns;
   /** Leads only. */
   conversionMapping?: ConversionMapping;
   validationRules?: readonly ValidationRuleDefinition[];
@@ -179,6 +186,7 @@ export type ReplacedValues = Readonly<Record<string, Readonly<Record<string, str
 
 export interface CustomizationPatch {
   businessCard?: BusinessCardDefinition;
+  relatedListColumns?: RelatedListColumns;
   conversionMapping?: ConversionMapping;
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   retireFields?: readonly string[];
@@ -215,6 +223,7 @@ export interface EffectiveModuleDefinition {
   conversionMapping?: ConversionMapping;
   /** Absent while the card is the built-in one; without fields that were deleted since. */
   businessCard?: BusinessCardDefinition;
+  relatedListColumns?: RelatedListColumns;
   /** Inactive rules included; empty without any. */
   validationRules: readonly ValidationRuleDefinition[];
   layoutRules: readonly LayoutRuleDefinition[];

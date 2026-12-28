@@ -23,6 +23,7 @@ const routes = [
   [operations.deleteValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
 ] as const;
 const viewRoutes = [
+  [operations.module, () => import("@/app/crm/v2.2/settings/modules/[module]/route")],
   [operations.validationRules, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
   [operations.views, () => import("@/app/crm/v9/settings/custom_views/route")],
   [operations.view, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
@@ -646,6 +647,32 @@ describe("customization HTTP authorization and publication", () => {
       { carried: [{ id: one, settings: { columns: null } }] },
     ])
       expect((await all(wrong)).status).toBe(400);
+  });
+
+  it("reads saved related list columns from parent metadata in their own organization", async () => {
+    const module = "Accounts";
+    const expectedRevision = (await getRecordService(a.ctx).getModuleProjection(module)).revision;
+    const command = {
+      type: "relatedList.columns",
+      listId: "contacts",
+      module: "Contacts",
+      fields: ["Full_Name", "Email"],
+    };
+    const body = { expectedRevision, command };
+    expect(
+      (await call(operations.patchLayout, body, { module, headers: member.headers })).status,
+    ).toBe(403);
+    expect((await call(operations.patchLayout, body, { module })).status).toBe(200);
+    const read = await call(operations.module, {}, { module });
+    expect((await read.json()).modules[0].related_list_columns).toEqual({
+      contacts: { module: "Contacts", fields: ["Full_Name", "Email"] },
+    });
+    const foreign = await call(
+      operations.module,
+      {},
+      { module, headers: b.admin.headers, org: b.org.slug },
+    );
+    expect((await foreign.json()).modules[0]).not.toHaveProperty("related_list_columns");
   });
 
   it("applies a validation rule to the records of its own organization only", async () => {

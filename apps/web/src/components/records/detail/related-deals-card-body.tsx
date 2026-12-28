@@ -21,6 +21,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
+import { useRelatedListColumns } from "./related-list-columns";
 
 const LIST_PAGE_SIZE = 100;
 
@@ -64,9 +65,11 @@ export function RelatedDealsCardBody({
     [defaultViewId, filter, page],
   );
   const list = useRecordList("Deals", listQuery, { enabled: defaultViewId !== null });
-  const fieldsByName = useMemo(
-    () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
-    [moduleQuery.data?.fields],
+  const { columns, withColumnControl } = useRelatedListColumns(
+    moduleQuery.data,
+    defaultView.data?.columns ?? [],
+    undefined,
+    !viewsQuery.isLoading && !defaultView.isLoading,
   );
   const ownerNames = useUserNames();
   const rows = list.data?.records ?? [];
@@ -78,10 +81,10 @@ export function RelatedDealsCardBody({
     defaultView.isLoading ||
     usersQuery.isLoading
   ) {
-    return (
+    return withColumnControl(
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         <UiText k="records.utilities.loading" />
-      </div>
+      </div>,
     );
   }
 
@@ -92,22 +95,18 @@ export function RelatedDealsCardBody({
     defaultView.isError ||
     usersQuery.isError
   ) {
-    return <RelatedRecordsListError />;
+    return withColumnControl(<RelatedRecordsListError />);
   }
 
   if (rows.length === 0 && page === 1) {
-    return (
+    return withColumnControl(
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {t("records.chrome.noRecords")}
-      </div>
+      </div>,
     );
   }
 
-  const columns = (defaultView.data?.columns ?? [])
-    .map((apiName) => fieldsByName.get(apiName))
-    .filter((field): field is NonNullable<typeof field> => field !== undefined);
-
-  return (
+  return withColumnControl(
     <div className="overflow-x-auto">
       <table className="w-full text-md">
         <thead>
@@ -154,6 +153,6 @@ export function RelatedDealsCardBody({
         </tbody>
       </table>
       <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
-    </div>
+    </div>,
   );
 }

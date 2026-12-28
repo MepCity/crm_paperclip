@@ -102,6 +102,7 @@ export const customizationOperations = {
     "layout.patch",
     "layout.save",
     "businessCard.save",
+    "relatedList.columns",
   ]),
   patchConversion: mutation("PATCH", "/crm/v2.2/settings/conversion_mapping", ["conversion.patch"]),
 };

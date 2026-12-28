@@ -478,6 +478,8 @@
      the 9 px pad, one 18 px line and the 9 px pad again; the pitch adds the 1 px
      separator. Footer height is the band between its two 1 px lines. */
   --size-list-header-height: 37px;
+  --size-related-list-column-popover: 310px;
+  --size-related-list-column-options: 280px;
   --size-list-header-border: 2px;
   --size-list-header-rule: 23.5px;
   --size-list-header-rule-offset: 6px;

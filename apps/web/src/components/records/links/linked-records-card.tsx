@@ -3,6 +3,7 @@
 import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { useRelatedListColumns } from "@/components/records/detail/related-list-columns";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
 import { SelectRecordDialog } from "@/components/records/form/record-picker";
@@ -37,6 +38,7 @@ export interface LinkedRecordsCardProps {
   list?: string;
   /** Field with the name of a record, for modules without columns of their own here. */
   nameField?: string;
+  lookup?: { field: string; defaultView: readonly string[] | undefined };
   title: string;
   targetId: string;
   recordPath: (id: RecordId) => string;
@@ -48,6 +50,7 @@ export function LinkedRecordsCard({
   related,
   list = related,
   nameField = "id",
+  lookup,
   title: rawTitle,
   targetId,
   recordPath,
@@ -82,14 +85,16 @@ export function LinkedRecordsCard({
   const owned = list === related && holder === module;
   const canChange = !printing && mayEditHolder && (!owned || recordAllows(record.$access, "edit"));
 
-  const fields = metadata.data
-    ? new Map(adapter.adaptModule(metadata.data).fields.map((field) => [field.apiName, field]))
-    : null;
-  const columns = columnNames.flatMap((name) => fields?.get(name) ?? []);
+  const { columns, control, controlSpace } = useRelatedListColumns(
+    metadata.data && adapter.adaptModule(metadata.data),
+    columnNames,
+    lookup,
+  );
   const rows = links.data?.records ?? [];
   const total = links.data?.total ?? 0;
+  const nameColumn = lookup ? nameField : columnNames[0];
   const nameOf = (row: RecordData) => {
-    const value = row.fields[columnNames[0] ?? "id"];
+    const value = row.fields[nameColumn ?? "id"];
     return typeof value === "string" && value ? value : row.id;
   };
   // The last row of a page can be removed here or by somebody else.
@@ -116,7 +121,7 @@ export function LinkedRecordsCard({
     >
       <div className="flex min-h-(--size-list-header-height) items-center justify-between gap-3 border-b border-panel-border py-2">
         <h3 className="text-md font-bold text-text-strong">{title}</h3>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
           {!printing && (total > LINKS_PAGE_SIZE || search) ? (
             <TextField
               label={t("records.links.search", { title })}
@@ -141,11 +146,14 @@ export function LinkedRecordsCard({
               {addLabel}
             </Button>
           ) : null}
+          {controlSpace ? (
+            <div className="size-(--size-list-view-icon) shrink-0">{control}</div>
+          ) : null}
         </div>
       </div>
       {links.isError || metadata.isError ? (
         <RelatedRecordsListError />
-      ) : links.isPending || !fields ? (
+      ) : links.isPending || !metadata.data ? (
         <div data-part="empty" className="py-8 text-md text-text-empty">
           {t("records.links.loading")}
         </div>
@@ -176,9 +184,9 @@ export function LinkedRecordsCard({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-panel-border last:border-b-0">
-                  {columns.map((field, index) => (
+                  {columns.map((field) => (
                     <td key={field.apiName} className="whitespace-nowrap px-2 py-2 text-text">
-                      {index === 0 ? (
+                      {field.apiName === nameColumn ? (
                         <Link
                           href={recordPath(row.id)}
                           variant="body"
@@ -243,7 +251,7 @@ export function LinkedRecordsCard({
       {adding ? (
         <SelectRecordDialog
           module={related}
-          nameField={columnNames[0]}
+          nameField={nameColumn}
           excludedIds={rows.map((row) => row.id)}
           selection="multiple"
           title={addLabel}

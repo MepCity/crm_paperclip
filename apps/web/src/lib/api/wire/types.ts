@@ -3,6 +3,8 @@ import type {
   FieldDataType,
   FieldDefinition,
   FieldValue,
+  LinkedList,
+  RelatedListColumns,
   RollupFunction,
   SavedListFilter,
   SortSpec,
@@ -90,8 +92,10 @@ export type WireModule = {
   business_card_fields: readonly { api_name: string }[];
   /** Only for a customized card. */
   show_business_card?: boolean;
+  related_list_columns?: RelatedListColumns;
   /** Lists that multi-select lookups of other modules add to a record page. */
-  linked_lists?: readonly { module: string; field: string; label: string }[];
+  linked_lists?: readonly LinkedList[];
+  linked_list_default_columns?: Readonly<Record<string, readonly string[]>>;
   picklist_history?: import("@crm/core/records").ModuleMetadata["picklistHistory"];
   picklist_history_lists?: import("@crm/core/records").ModuleMetadata["picklistHistoryLists"];
 };

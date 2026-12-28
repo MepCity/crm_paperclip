@@ -764,6 +764,7 @@ export function RecordDetailScreen({
   );
   const relatedContext = {
     orgSlug,
+    parentMetadata: moduleQuery.data,
     record,
     module: moduleApiName,
     recordPath: (targetModule: ModuleApiName, id: RecordId) =>

@@ -38,7 +38,7 @@ export function customizationChange(
 ): Pick<SettingChange, "action" | "targetId" | "targetName"> | null {
   const command = (body as { command?: Record<string, unknown> } | null)?.command;
   if (typeof command?.type !== "string") return null;
-  const id = command.fieldId ?? command.ruleId;
+  const id = command.fieldId ?? command.ruleId ?? command.listId;
   const known = typeof id === "string" ? id : null;
   const action = actionOf(command.type, command.active, known !== null);
   // A created field or rule is the one that was not there before.

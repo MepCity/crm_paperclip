@@ -269,7 +269,12 @@ function reportPresenter(
   t: (key: MessageKey, values?: MessageValues) => string,
   display: MetadataDisplayAdapter,
   format: FormatOptions,
+  forExport = false,
 ) {
+  const displayField = (field: FieldDefinition): FieldDefinition =>
+    forExport && field.dataType === "double" && field.formula
+      ? { ...field, formula: undefined }
+      : field;
   const relations = result.relations ?? [];
   /** The module a field belongs to, and the field under its own name there. */
   const locate = (field: FieldDefinition) => {
@@ -304,7 +309,7 @@ function reportPresenter(
     if (field.apiName === "Participants" && Array.isArray(value))
       return value.length ? String(value.length) : "";
     const shown = formatFieldValue(
-      display.adaptField(module, field),
+      display.adaptField(module, displayField(field)),
       value,
       result.ownerNames,
       format,
@@ -380,7 +385,11 @@ function reportPresenter(
           : item.field.dataType === "currency" && result.currency
             ? formatCurrency(value, result.currency, format)
             : (valueText(
-                { ...item.field, dataType: "double" },
+                {
+                  ...displayField(item.field),
+                  dataType: "double",
+                  ...(item.field.dataType !== "double" ? { formula: undefined } : {}),
+                },
                 Number(value.toFixed(2)),
                 {},
                 format,
@@ -390,18 +399,23 @@ function reportPresenter(
   };
   return presenter;
 }
-export function createReportPresenter(...args: Parameters<typeof reportPresenter>) {
-  const [, t, display, format] = args;
-  return {
-    ...reportPresenter(...args),
-    forPart: (part: ReportResult) => reportPresenter(part, t, display, format),
-  };
+export function createReportPresenter(
+  result: Parameters<typeof reportPresenter>[0],
+  t: Parameters<typeof reportPresenter>[1],
+  display: MetadataDisplayAdapter,
+  format: FormatOptions,
+) {
+  const presenter = (forExport: boolean) => ({
+    ...reportPresenter(result, t, display, format, forExport),
+    forPart: (part: ReportResult) => reportPresenter(part, t, display, format, forExport),
+  });
+  return { ...presenter(false), forExport: () => presenter(true) };
 }
 export type ReportPresenter = ReturnType<typeof createReportPresenter>;
 
 export function joinedBands(
   parts: NonNullable<ReportResult["joined"]>["parts"],
-  presenter: ReportPresenter,
+  presenter: Pick<ReportPresenter, "forPart" | "bandLabel">,
 ) {
   return parts.flatMap((part, index) => {
     if (!part) return [];
@@ -450,7 +464,7 @@ function typedReportCell(
 function joinedExportRows(
   result: ReportResult,
   joined: NonNullable<ReportResult["joined"]>,
-  presenter: ReportPresenter,
+  presenter: ReturnType<ReportPresenter["forExport"]>,
   layout: ExportLayout,
   words: { recordCount: string; subtotal: string; total: string },
 ): XlsxRow[] {
@@ -546,10 +560,11 @@ function joinedExportRows(
 /** Typed cells of the file; CSV writes the same cells as text. */
 export function exportRows(
   result: ReportResult,
-  presenter: ReportPresenter,
+  display: ReportPresenter,
   layout: ExportLayout,
   words: { recordCount: string; subtotal: string; total: string },
 ): XlsxRow[] {
+  const presenter = display.forExport();
   if (result.joined) return joinedExportRows(result, result.joined, presenter, layout, words);
   const columns = result.columns.map(presenter.columnLabel);
   const recordCounts = result.aggregates.filter(({ field }) => recordCountModule(field.apiName));

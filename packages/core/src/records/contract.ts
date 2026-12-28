@@ -280,6 +280,13 @@ export interface LayoutSection {
   fields: readonly string[];
 }
 
+export interface RelatedListColumnSelection {
+  module: ModuleApiName;
+  fields: readonly string[];
+}
+
+export type RelatedListColumns = Readonly<Record<string, RelatedListColumnSelection>>;
+
 export interface ModuleMetadata {
   apiName: ModuleApiName;
   singularLabel: string;
@@ -295,6 +302,8 @@ export interface ModuleMetadata {
   layoutRules?: readonly LayoutRule[];
   /** Lists that multi-select lookups of other modules add to a record page; absent without any. */
   linkedLists?: readonly LinkedList[];
+  linkedListDefaultColumns?: Readonly<Record<string, readonly string[]>>;
+  relatedListColumns?: RelatedListColumns;
   picklistHistoryLists?: readonly PicklistHistoryList[];
   /** Columns and parent for a history module, in their related-list order. */
   picklistHistory?: {

@@ -940,6 +940,7 @@ export function resolveEffectiveModule(
       : views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
+    ...(overlay.relatedListColumns ? { relatedListColumns: overlay.relatedListColumns } : {}),
     ...(overlay.businessCard
       ? {
           businessCard: {

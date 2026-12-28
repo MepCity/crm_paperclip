@@ -279,13 +279,6 @@ export function createAccountsRelatedLists(
           onAction: handlers.onContactsEdit,
         },
         {
-          id: "table-plus-contacts",
-          label: t("crm.related.customize"),
-          type: "icon-button",
-          moduleKey: "M11",
-          icon: Icons.tablePlus,
-        },
-        {
           id: "expand-contacts",
           label: t("crm.related.expand"),
           type: "icon-button",

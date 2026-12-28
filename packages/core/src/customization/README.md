@@ -175,6 +175,13 @@ arranges and deletes them. Their snapshot starts with their names, so renaming, 
 rules work as for any other module. `customLookups` lists the added lookup fields of the
 organization; every one gives the module it points to a related list.
 
+## Related list columns
+
+`relatedList.columns` uses the parent module’s current revision and the layout customization
+permission. The parent snapshot stores the ordered selection by list ID. A selection needs the
+listed module’s name field and can contain up to 50 distinct active fields. Module metadata
+carries the saved columns, filtered for the reader. Older snapshots inherit the list defaults.
+
 ## Storage
 
 Snapshots and their audit entries (who, which command, which targets, when; never values) are part

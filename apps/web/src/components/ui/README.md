@@ -510,6 +510,8 @@ what the "no colour constants" rule forbids.
 | `--size-list-filter-toggle-icon-gap` | `9.5px` | list-views.md › Filter toggle, panel open › gap from the funnel "solid glyph ink" right edge to "Text label" left edge | derived from spec |
 | `--radius-list-toolbar-tile` | `3.5px` | list-views.md › Filter toggle, panel open › "corner radius" (3.5–4 px); the View type switcher selected tile uses the same range. Kept at the low end | from spec |
 | `--size-list-header-height` | `37px` | list-views.md › Table header and rows › "Header 37 px high: 35 px white plus a 2 px `#DCDBEE` bottom border". The 37 px box includes that border | from spec |
+| `--size-related-list-column-popover` | `310px` | Related list column popover | measured |
+| `--size-related-list-column-options` | `280px` | Related list column options | measured |
 | `--size-list-header-border` | `2px` | list-views.md › Table header and rows › "2 px `#DCDBEE` bottom border" | from spec |
 | `--size-list-header-rule` | `23.5px` | list-views.md › Table header and rows › "23.5 px tall" | from spec |
 | `--size-list-header-rule-offset` | `6px` | list-views.md › Table header and rows › "starting 6 px below the header's top edge" | from spec |

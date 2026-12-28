@@ -74,8 +74,8 @@ function useTranslatedModule<Module extends ModuleMetadata>() {
 export function useModule(module: ModuleApiName, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
-  const select = useTranslatedModule<ModuleMetadata>();
-  return useQuery<ModuleMetadata>({
+  const select = useTranslatedModule<ModuleMetadata & { revision?: string }>();
+  return useQuery<ModuleMetadata & { revision?: string }>({
     queryKey: apiKeys.module(orgSlug, module),
     queryFn: () => service.getModule(module),
     refetchOnMount: usePageRefetchOnMount(),

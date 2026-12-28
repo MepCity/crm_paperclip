@@ -83,6 +83,19 @@ The 35-entry metadata inventory has 30 `visible=true` entries. The rendered rail
 
 Notes, attachment, email, social, and activity internals belong to their later modules. These cards' shell and empty states remain part of the record page. The blocked related-record-count request may explain Connected Records' persistent `Loading...`; do not treat that as proof that the list is empty.
 
+For related lists that show module records in a table, members with layout customization
+permission have a table-plus button after the card actions. It opens a 310 px popover aligned
+with the button’s right edge at the 1485 × 812 reference viewport. Search takes focus on opening.
+Shown columns come first, followed by the other readable fields. The first row is the selected
+name field, marked with a red asterisk. Save keeps the selection for the organization and appends
+new columns. Cancel and Escape discard the draft and return focus to the button. Lookup-created
+lists start with the name field and up to four readable columns from the listed module’s default
+view, excluding the lookup and modification time. If no other default column qualifies, use the
+name, owner and modification time. Standard lists keep their existing defaults.
+
+Decimal formula results use the reader’s number separators, with the field’s decimal precision
+and no trailing zero padding. Typed integers and decimals continue to display without grouping.
+
 ### Visual layout
 
 **Measured from screenshot** at a 1470 × 835 CSS px viewport (2940 × 1670 capture; 2 image px per CSS px). Coordinates identify visible edges unless stated otherwise. Typography uses the cap/x-height matching method of `research/specs/typography.md`; the proposed project font is not a claim about the reference font. Where a size, weight or cap/x value in this file differs from the measured row in `research/specs/typography.md` › List and detail text roles, the measured row wins. Shared shell geometry is in `research/specs/app-shell.md`. Values described as not measurable are tracked in Open questions.

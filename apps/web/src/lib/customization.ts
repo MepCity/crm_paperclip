@@ -12,6 +12,8 @@ import { type MessageKey, translator } from "@/i18n/catalogs";
 import { layoutSectionLabel } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
 import { resolveLanguage } from "@/i18n/resolve-language";
+import { moduleEntry } from "@/modules/directory";
+import { standardRelatedListModule } from "@/modules/related-list-catalogue";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
 import { personLanguage } from "@/server/personal-settings/language";
 import { shownTranslations } from "@/server/translations/shown-names";
@@ -60,6 +62,10 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
             layoutSectionLabel(names, module, name, language, t).trim().toLocaleLowerCase(language);
         }),
       );
+    },
+    {
+      standardModule: standardRelatedListModule,
+      nameField: (module) => moduleEntry(module)?.list.linkField,
     },
   );
 }

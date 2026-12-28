@@ -39,4 +39,11 @@ describe("customizationChange", () => {
     });
     expect(customizationChange(null, before, before)).toBeNull();
   });
+
+  it("identifies the related list when its columns change", () => {
+    expect(run({ type: "relatedList.columns", listId: "related-records" })).toMatchObject({
+      action: "updated",
+      targetId: "related-records",
+    });
+  });
 });

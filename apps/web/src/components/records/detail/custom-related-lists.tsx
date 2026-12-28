@@ -1,6 +1,7 @@
 "use client";
 
 import type { FieldValue, RecordData } from "@crm/core/records";
+import { lookupRelatedListId } from "@crm/core/records/related-list-ids";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -36,7 +37,7 @@ export function useCustomRelatedLists(
       if (!child) return [];
       const plural = display.getModulePlural(module, child.pluralLabel);
       const several = incoming.filter((other) => other.module === module).length > 1;
-      const id = `custom-${module}-${field}`;
+      const id = lookupRelatedListId(module, field);
       const { linkField } = child.list;
       const open = () => {
         if (!record) return;
@@ -50,6 +51,7 @@ export function useCustomRelatedLists(
       return [
         {
           id,
+          columnModule: module,
           title: several ? `${plural} (${label})` : plural,
           moduleKey: "P3",
           order: FIRST_ORDER + index,
@@ -71,7 +73,7 @@ export function useCustomRelatedLists(
             opened ? (
               <RelatedCasesCardBody
                 module={module}
-                columns={[linkField, "Owner", "Modified_Time"]}
+                lookupDefault
                 titleField={linkField}
                 managerRecord={opened}
                 filterField={field}

@@ -184,6 +184,7 @@ import {
   shareViewOf,
 } from "../record-shares";
 import type { RecycleBinService } from "../recycle-bin";
+import { linkedRelatedListId, lookupRelatedListId } from "../related-list-ids";
 import {
   relatedFilterRelations,
   relatedFilterRowsOf,
@@ -785,6 +786,7 @@ function effectiveBundle(
           effective.fields.some((candidate) => candidate.apiName === field),
         ),
       ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
+      ...(effective.relatedListColumns ? { relatedListColumns: effective.relatedListColumns } : {}),
       fields,
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
@@ -1493,6 +1495,53 @@ export function createFixtureRecordService(
     const history = historyDefinition(module);
     if ((history && !activeHistory(module)) || (acc && !acc.knows(module)))
       throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+  };
+  const relatedColumnsFor = <T extends ModuleMetadata>(
+    metadata: T,
+    access: RecordAccessChecker | undefined,
+  ): T => {
+    const { relatedListColumns } = metadata;
+    if (!relatedListColumns) return metadata;
+    return {
+      ...metadata,
+      relatedListColumns: Object.fromEntries(
+        Object.entries(relatedListColumns).flatMap(([listId, { module, fields }]) => {
+          if (!hasModule(state.made, module) || (access && !access.can(module, "view"))) return [];
+          const absent = access?.absentFields(module);
+          const bundle = bundleFor(module);
+          const hidden = access?.hiddenFields(module);
+          if (
+            listId.startsWith("custom-") &&
+            !bundle.added.some(
+              (field) =>
+                lookupRelatedListId(module, field.apiName) === listId &&
+                !hidden?.has(field.apiName),
+            )
+          )
+            return [];
+          if (
+            listId.startsWith("linked-") &&
+            !bundle.metadata.fields.some(
+              (field) =>
+                isMultiLookup(field) &&
+                linkedRelatedListId(module, field.apiName) === listId &&
+                !hidden?.has(field.apiName),
+            )
+          )
+            return [];
+          const fieldsForReader = access
+            ? withKnownTargets(bundle.metadata.fields, (target) => access.knows(target))
+            : bundle.metadata.fields;
+          const active = new Set(fieldsForReader.map((field) => field.apiName));
+          return [
+            [
+              listId,
+              { module, fields: fields.filter((name) => active.has(name) && !absent?.has(name)) },
+            ],
+          ];
+        }),
+      ),
+    };
   };
   const knownTargets = <T extends { fields: readonly FieldDefinition[] }>(
     acc: RecordAccessChecker,
@@ -6105,14 +6154,24 @@ export function createFixtureRecordService(
       const acc = await accessFor();
       assertKnown(acc, module);
       const lists = linkedLists.of(module, acc);
+      const linkedListDefaultColumns = Object.fromEntries(
+        lists.map(({ module: listed, field }) => {
+          const view = systemViews(listed, acc).find(({ isDefault }) => isDefault);
+          const readable = view && (acc ? viewAs(view, listed, acc) : view);
+          return [linkedRelatedListId(listed, field), readable?.columns ?? []];
+        }),
+      );
       const picklistHistoryLists = historyLists(module, stored.fields, acc);
-      const projection = {
-        ...stored,
-        displayNameField,
-        ...(taxes ? { fields: offerTaxes(stored.fields, taxes) } : {}),
-        ...(lists.length ? { linkedLists: lists } : {}),
-        ...(picklistHistoryLists.length ? { picklistHistoryLists } : {}),
-      };
+      const projection = relatedColumnsFor(
+        {
+          ...stored,
+          displayNameField,
+          ...(taxes ? { fields: offerTaxes(stored.fields, taxes) } : {}),
+          ...(lists.length ? { linkedLists: lists, linkedListDefaultColumns } : {}),
+          ...(picklistHistoryLists.length ? { picklistHistoryLists } : {}),
+        },
+        acc,
+      );
       const views = await service.listViews(module);
       if (!acc) return { ...projection, views };
       return {
@@ -6125,7 +6184,7 @@ export function createFixtureRecordService(
       const acc = await accessFor();
       assertKnown(acc, module);
       if (historyDefinition(module)) assertModuleView(acc, module);
-      const raw = bundleFor(module).metadata;
+      const raw = relatedColumnsFor(bundleFor(module).metadata, acc);
       const picklistHistoryLists = historyLists(module, raw.fields, acc);
       const metadata = picklistHistoryLists.length ? { ...raw, picklistHistoryLists } : raw;
       if (!acc && options?.sharedMetadata) {

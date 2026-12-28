@@ -15,8 +15,10 @@ import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
+import { useRelatedListColumns } from "./related-list-columns";
 
 const LIST_PAGE_SIZE = 100;
+const REPORTING_COLUMNS = ["Full_Name", "Account_Name", "Email", "Phone"];
 
 export interface ReportingContactsCardBodyProps {
   managerRecord: RecordData;
@@ -60,60 +62,40 @@ export function ReportingContactsCardBody({
     [defaultViewId, reportingFilter, listReady, page],
   );
   const list = useRecordList("Contacts", listQuery, { enabled: listReady });
-  const columnApiNames = useMemo(() => {
-    const fromView = ["Full_Name", "Account_Name", "Email", "Phone"];
-    const withoutName = fromView.filter((name) => name !== "Full_Name");
-    return { name: "Full_Name", extras: withoutName.slice(0, 3) };
-  }, []);
-
+  const { columns, withColumnControl } = useRelatedListColumns(moduleQuery.data, REPORTING_COLUMNS);
   const rows = useMemo(() => list.data?.records ?? [], [list.data]);
 
-  const fieldsByName = useMemo(
-    () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
-    [moduleQuery.data?.fields],
-  );
-
   if (list.isError || moduleQuery.isError || viewsQuery.isError) {
-    return <RelatedRecordsListError />;
+    return withColumnControl(<RelatedRecordsListError />);
   }
 
   if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading) {
-    return (
+    return withColumnControl(
       <div role="status" data-part="empty" className="py-8 text-center text-md text-text-empty">
         <UiText k="records.utilities.loading" />
-      </div>
+      </div>,
     );
   }
 
   if (rows.length === 0 && page === 1) {
-    return (
+    return withColumnControl(
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {recordLabel("No records found")}
-      </div>
+      </div>,
     );
   }
 
-  const nameField = fieldsByName.get(columnApiNames.name);
-  const extraFields = columnApiNames.extras
-    .map((apiName: string) => fieldsByName.get(apiName))
-    .filter((field): field is NonNullable<typeof field> => field !== undefined);
-
-  return (
+  return withColumnControl(
     <div className="overflow-x-auto">
       <table className="w-full text-md">
         <thead>
-          <PrintedRelatedHeading columns={extraFields.length + 1} />
+          <PrintedRelatedHeading columns={columns.length} />
           <tr className="border-b border-panel-border text-left text-text-muted">
-            <th className="px-4 py-2 font-semibold">
-              {nameField?.apiName === "Full_Name"
-                ? t("records.print.contactName")
-                : nameField
-                  ? adapter.getFieldLabel("Contacts", nameField)
-                  : t("records.utilities.name")}
-            </th>
-            {extraFields.map((field) => (
+            {columns.map((field) => (
               <th key={field.apiName} className="px-4 py-2 font-semibold">
-                {field.label}
+                {field.apiName === "Full_Name"
+                  ? t("records.print.contactName")
+                  : adapter.getFieldLabel("Contacts", field)}
               </th>
             ))}
           </tr>
@@ -121,30 +103,34 @@ export function ReportingContactsCardBody({
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-b border-panel-border last:border-b-0">
-              <td className="px-4 py-2">
-                <Link
-                  href={recordPath(row.id)}
-                  variant="body"
-                  className="text-primary hover:underline"
-                >
-                  {typeof row.fields.Full_Name === "string" ? row.fields.Full_Name : row.id}
-                </Link>
-              </td>
-              {extraFields.map((field) => (
-                <td key={field.apiName} className="px-4 py-2 text-text">
-                  <FieldValueView
-                    field={field}
-                    value={row.fields[field.apiName] ?? null}
-                    ownerNames={ownerNames}
-                    format={recordFormat(orgFormat, row.fields)}
-                  />
-                </td>
-              ))}
+              {columns.map((field) => {
+                const value = row.fields[field.apiName] ?? null;
+                return (
+                  <td key={field.apiName} className="px-4 py-2 text-text">
+                    {field.apiName === "Full_Name" ? (
+                      <Link
+                        href={recordPath(row.id)}
+                        variant="body"
+                        className="text-primary hover:underline"
+                      >
+                        {typeof value === "string" ? value : row.id}
+                      </Link>
+                    ) : (
+                      <FieldValueView
+                        field={field}
+                        value={value}
+                        ownerNames={ownerNames}
+                        format={recordFormat(orgFormat, row.fields)}
+                      />
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
       </table>
       <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
-    </div>
+    </div>,
   );
 }

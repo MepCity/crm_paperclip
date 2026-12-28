@@ -19,7 +19,13 @@ import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { type RecordAccess, recordAllows, useModulePermission, usePermissions } from "@/lib/access";
+import {
+  configuresModule,
+  type RecordAccess,
+  recordAllows,
+  useModulePermission,
+  usePermissions,
+} from "@/lib/access";
 import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleTab } from "@/lib/crm-paths";
 import { useCurrentUserId } from "@/lib/preferences";
@@ -34,7 +40,7 @@ import {
 } from "@/modules/activity-add-new";
 import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { moduleEntry } from "@/modules/directory";
-import { LIST_LINKS } from "@/modules/record-page-table";
+import { LIST_LINKS, standardRelatedListModule } from "@/modules/related-list-catalogue";
 import type {
   RelatedListBodyContext,
   RelatedListControlDefinition,
@@ -42,6 +48,7 @@ import type {
 } from "@/modules/types";
 import { ActivityCardControls } from "./activity-card-view";
 import { createsActivities } from "./record-call-context";
+import { RelatedListColumnContext } from "./related-list-columns";
 
 // Loaded on use: the window reads the module registry, whose definitions hold these cards.
 const AssignRecordsDialog = lateWindow<
@@ -165,6 +172,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   const adapter = useMetadataDisplayAdapter();
   const placed = usePlacedButtons();
   const [assigning, setAssigning] = useState(false);
+  const [columnAnchor, setColumnAnchor] = useState<HTMLDivElement | null>(null);
   const laterReason = useLaterModuleReason();
   const recordLabel = (label: string) => {
     const key = Object.hasOwn(CONTROL_LABELS, label) ? CONTROL_LABELS[label] : undefined;
@@ -192,6 +200,24 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
 
   const [activeSubtab, setActiveSubtab] = useState(subtabs?.[0]?.id ?? "");
   const displayTitle = adapter.getRelatedListTitle(id, title);
+  const metadata = context?.parentMetadata;
+  const columnModule =
+    metadata && (definition.columnModule ?? standardRelatedListModule(metadata.apiName, id));
+  const columnScope =
+    metadata && context?.record && columnModule
+      ? {
+          orgSlug: context.orgSlug,
+          metadata,
+          listId: id,
+          module: columnModule,
+          anchor: columnAnchor,
+          canSave:
+            !printing &&
+            Boolean(metadata.revision) &&
+            configuresModule(permissions, metadata.apiName) &&
+            moduleAllows(permissions, columnModule, "view"),
+        }
+      : null;
   const customCard = definition.renderCard?.({
     orgSlug: "",
     recordPath: () => "#",
@@ -367,15 +393,18 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     />
   ) : null;
 
-  if (printing && customCard != null) return customCard;
   if (customCard != null)
-    return customButtons ? (
-      <div className="flex flex-col gap-2">
-        <div className="flex gap-2">{customButtons}</div>
-        {customCard}
-      </div>
-    ) : (
-      customCard
+    return (
+      <RelatedListColumnContext.Provider value={columnScope}>
+        {customButtons && !printing ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">{customButtons}</div>
+            {customCard}
+          </div>
+        ) : (
+          customCard
+        )}
+      </RelatedListColumnContext.Provider>
     );
 
   return (
@@ -392,9 +421,12 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
           {/* Beside the title: some lists draw their own controls into the right corner. */}
           {customButtons}
         </div>
-        {!printing && (rightControls.length > 0 || activities) && (
-          <div className="flex items-center gap-2">
+        {!printing && (rightControls.length > 0 || activities || columnScope?.canSave) && (
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {rightControls.map((ctrl) => renderControl(ctrl))}
+            {columnScope?.canSave ? (
+              <div ref={setColumnAnchor} className="size-(--size-list-view-icon) shrink-0" />
+            ) : null}
             {activities && context?.record && context.module ? (
               <ActivityCardControls
                 variant={activities}
@@ -410,7 +442,9 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
 
       {customBody != null ? (
         <PrintTableTitle.Provider value={printing ? displayTitle : undefined}>
-          {customBody}
+          <RelatedListColumnContext.Provider value={columnScope}>
+            {customBody}
+          </RelatedListColumnContext.Provider>
         </PrintTableTitle.Provider>
       ) : tableColumns &&
         tableColumns.length > 0 &&

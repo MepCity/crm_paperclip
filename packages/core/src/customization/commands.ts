@@ -10,6 +10,8 @@ import {
   layoutRuleSchema,
   layoutSchema,
   propertiesSchema,
+  relatedListColumnSelectionSchema,
+  relatedListIdSchema,
   validationRuleSchema,
 } from "./schema";
 
@@ -120,6 +122,10 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     restore: z.array(id).optional(),
   }),
   z.strictObject({ type: z.literal("businessCard.save"), card: businessCardSchema }),
+  relatedListColumnSelectionSchema.extend({
+    type: z.literal("relatedList.columns"),
+    listId: relatedListIdSchema,
+  }),
   z.strictObject({ type: z.literal("conversion.patch"), mapping: conversionMappingSchema }),
   z.strictObject({
     type: z.literal("validationRule.save"),

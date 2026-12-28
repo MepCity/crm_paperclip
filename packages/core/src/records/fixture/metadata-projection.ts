@@ -589,6 +589,7 @@ export async function readFixtureModuleProjection(
           fields.some((field) => field.apiName === name),
         ),
       ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
+      ...(effective.relatedListColumns ? { relatedListColumns: effective.relatedListColumns } : {}),
       fields,
       layoutId: layout.id,
       revision: `${effective.baselineVersion}:${effective.revision}`,

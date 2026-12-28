@@ -220,6 +220,8 @@ function moduleItems(
     fieldDependencies,
     // The lists are items of their own; the rest counts the changes.
     views: _views,
+    // Related list columns belong to the organization that saved them.
+    relatedListColumns: _relatedListColumns,
     revision: _revision,
     baselineVersion: _baselineVersion,
     ...unknown

@@ -3,6 +3,7 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatNumber,
   formatNumberInput,
   formatNumericDate,
   formatNumericDateTime,
@@ -105,7 +106,11 @@ export function valueText(
     return formatCurrency(value, options?.currencyCode ?? amountCurrencyCode(format), format);
   }
 
-  // Integers and decimals carry no group sign in the reference; money always does.
+  if (field.dataType === "double" && field.formula && !field.percent && typeof value === "number") {
+    return formatNumber(value, { ...format, maximumFractionDigits: field.decimalPlaces ?? 2 });
+  }
+
+  // Typed integers and decimals carry no group sign.
   if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number") {
     const number = formatNumberInput(value, format);
     if (!field.percent) return number;

@@ -317,6 +317,7 @@ function RecordPrintRelatedLists({ orgSlug, module, record, definition }: Printe
       context={{
         orgSlug,
         module: module.apiName,
+        parentMetadata: module,
         record,
         recordPath: (target, id) => moduleRecordPath(orgSlug, moduleTab(target), id),
       }}

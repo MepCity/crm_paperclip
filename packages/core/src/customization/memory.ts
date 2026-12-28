@@ -684,6 +684,9 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         ? { conversionMapping: patch.conversionMapping }
         : {}),
       ...(patch.businessCard !== undefined ? { businessCard: patch.businessCard } : {}),
+      ...(patch.relatedListColumns
+        ? { relatedListColumns: { ...previous.relatedListColumns, ...patch.relatedListColumns } }
+        : {}),
       ...(patch.validationRules !== undefined ? { validationRules: patch.validationRules } : {}),
       ...(patch.layoutRules !== undefined ? { layoutRules: patch.layoutRules } : {}),
       ...(patch.fieldDependencies !== undefined

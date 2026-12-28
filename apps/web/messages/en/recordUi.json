@@ -358,6 +358,9 @@
     "totalRecords": "Total Records: {count}"
   },
   "relatedList": {
+    "columnsStale": "The list changed. Close and reopen the column chooser to review the latest columns.",
+    "columnChooser": "Show List Customization Popover",
+    "columnTitle": "Related List Columns",
     "customize": "Customize",
     "expand": "Expand",
     "addContact": "Add Contact",
