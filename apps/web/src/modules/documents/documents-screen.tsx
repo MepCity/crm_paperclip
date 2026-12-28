@@ -15,7 +15,6 @@ import { usePermissions } from "@/lib/access/permissions";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { createHttpDocumentsPort } from "@/lib/documents/http-port";
 import { useFormat } from "@/lib/format-context";
-import { isPhoneLayout } from "@/lib/preferences";
 import { saveBlob } from "@/lib/save-blob";
 import { DetailsPanel } from "./details-panel";
 import { MoveDialog, NameDialog, PreviewDialog, ShareDialog } from "./document-dialogs";
@@ -920,7 +919,8 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             onRestored={refresh}
             onClose={() => {
               setShowDetails(false);
-              if (isPhoneLayout()) detailsToggle.current?.focus({ preventScroll: true });
+              if (window.matchMedia?.("(width < 48rem)").matches)
+                detailsToggle.current?.focus({ preventScroll: true });
             }}
           />
         ) : null}

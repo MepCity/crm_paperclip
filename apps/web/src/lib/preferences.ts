@@ -79,14 +79,6 @@ function safeSetItem(storageKey: string, value: PreferenceValue): void {
 }
 
 const memoryValues = new Map<string, PreferenceValue>();
-const phoneListValues = new Map<string, string>();
-let phoneLayoutListener: (() => void) | undefined;
-export const PHONE_LAYOUT = "(width < 48rem)";
-
-/** Use in event handlers when a change must stay in the phone layout. */
-export function isPhoneLayout() {
-  return window.matchMedia?.(PHONE_LAYOUT).matches === true;
-}
 /** Keys read from storage with no valid persisted value (per-consumer defaults apply). */
 const storageReadWithoutValue = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
@@ -170,9 +162,6 @@ export function forgetStoredPreferences(scope: PreferenceScope, keys: readonly s
 /** Clears in-memory preference state between tests. */
 export function resetPreferenceStoreForTests(): void {
   memoryValues.clear();
-  phoneListValues.clear();
-  phoneLayoutListener?.();
-  phoneLayoutListener = undefined;
   storageReadWithoutValue.clear();
   listeners.clear();
 }
@@ -232,50 +221,6 @@ export function usePreference<T extends PreferenceValue>(
   );
 
   return [value, setValue];
-}
-
-/** List layout changes made on a phone are shared by readers until the wide layout returns. */
-export function useListLayoutPreference(
-  key: string,
-  defaultValue: string,
-): readonly [value: string, setValue: (next: PreferenceUpdate<string>) => void] {
-  const scope = useContext(PreferenceContext);
-  const storageKey = buildStorageKey(scope, key);
-  const [wide, setWide] = usePreference(key, defaultValue);
-  const subscribeToStore = useCallback(
-    (onStoreChange: () => void) => subscribe(storageKey, onStoreChange),
-    [storageKey],
-  );
-  const phone = useSyncExternalStore(
-    subscribeToStore,
-    () => phoneListValues.get(storageKey),
-    () => undefined,
-  );
-
-  function setValue(update: PreferenceUpdate<string>) {
-    const layout = window.matchMedia?.(PHONE_LAYOUT);
-    if (!layout?.matches) {
-      setWide(update);
-      return;
-    }
-    if (!phoneLayoutListener) {
-      const clear = () => {
-        const keys = [...phoneListValues.keys()];
-        phoneListValues.clear();
-        phoneLayoutListener?.();
-        phoneLayoutListener = undefined;
-        for (const key of keys) notify(key);
-      };
-      layout.addEventListener?.("change", clear);
-      phoneLayoutListener = () => layout.removeEventListener?.("change", clear);
-    }
-
-    const current = phoneListValues.get(storageKey) ?? wide;
-    phoneListValues.set(storageKey, typeof update === "function" ? update(current) : update);
-    notify(storageKey);
-  }
-
-  return [phone ?? wide, setValue];
 }
 
 /** The signed-in user of the surrounding preference scope, or null outside the app shell. */

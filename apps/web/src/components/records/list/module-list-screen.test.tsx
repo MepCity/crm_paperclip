@@ -187,7 +187,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("toggles the phone filter without writing the wide preference", async () => {
+it("keeps the phone filter local and saves a phone page-size choice", async () => {
   keptSettings.module = { filterOpen: false };
   const service = keepingSettings(
     createClientRecordService(createFixtureRecordService(ctx), { listUsers: async () => [] }),
@@ -212,6 +212,17 @@ it("toggles the phone filter without writing the wide preference", async () => {
   expect(screen.queryByRole("region", { name: "Filter Leads by" })).toBeNull();
   expect(body.getAttribute("data-filter-open")).toBe("false");
   expect(save).not.toHaveBeenCalled();
+
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(width < 48rem)" }));
+  try {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "View Settings" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Records Per Page 30" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "20" }));
+    await waitFor(() => expect(keptSettings.module).toEqual({ filterOpen: false, perPage: 20 }));
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 function letterControl() {

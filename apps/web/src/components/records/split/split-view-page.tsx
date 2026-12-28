@@ -6,7 +6,6 @@ import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useToolPermission } from "@/lib/access";
 import { useListSettings, useModule, useView } from "@/lib/api/client/hooks";
-import { isPhoneLayout } from "@/lib/preferences";
 import { useViewPage, type ViewPageProps } from "../views/use-view-page";
 import { SplitViewEditor } from "./split-view-editor";
 import { SPLIT_PARAM, useSplitViews } from "./use-split-views";
@@ -46,7 +45,7 @@ export function SplitViewPage({
         const saved = await save(input, view);
         await settle();
         remember(saved.id);
-        if (!isPhoneLayout()) changeSettings.ofModule({ presentation: "split" });
+        changeSettings.ofModule({ presentation: "split" });
         const params = new URLSearchParams({ presentation: "split", [SPLIT_PARAM]: saved.id });
         router.push(`${listHref}?${params}`);
       }}
