@@ -1,5 +1,10 @@
-import { type LinkedList, linkedListName, type ModuleApiName } from "@crm/core/records";
-import { linkedRelatedListId } from "@crm/core/records/related-list-ids";
+import {
+  type LinkedList,
+  linkedListName,
+  type ModuleApiName,
+  type ModuleMetadata,
+} from "@crm/core/records";
+import { linkedRelatedColumnKey, linkedRelatedListId } from "@crm/core/records/related-list-ids";
 import { createElement } from "react";
 import { LinkedRecordsCard } from "@/components/records/links/linked-records-card";
 import type { RelatedListDefinition } from "./types";
@@ -40,10 +45,11 @@ export function linkedFieldList(
   order: number,
   /** Field with the name of the listed records. */
   nameField: string,
-  defaultViewColumns?: readonly string[],
+  defaultViewColumns?: ModuleMetadata["linkedListDefaultColumns"],
 ): RelatedListDefinition {
   const list = linkedListName(related, field);
   const id = linkedRelatedListId(related, field);
+  const columnKey = linkedRelatedColumnKey(related, field);
   return {
     id,
     title: label,
@@ -54,11 +60,12 @@ export function linkedFieldList(
     linkedModule: related,
     linkedList: list,
     columnModule: related,
+    columnKey,
     renderCard: ({ record, recordPath, definition }) =>
       record
         ? createElement(LinkedRecordsCard, {
             ...{ module, related, list, nameField, record },
-            lookup: { field, defaultView: defaultViewColumns },
+            lookup: { field, defaultView: defaultViewColumns?.[columnKey] },
             title: definition.title,
             targetId: definition.targetId,
             recordPath: (recordId) => recordPath(related, recordId),

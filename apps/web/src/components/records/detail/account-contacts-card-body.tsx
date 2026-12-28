@@ -59,7 +59,7 @@ export function AccountContactsCardBody({
     [defaultViewId, filter, page],
   );
   const list = useRecordList("Contacts", listQuery, { enabled: defaultViewId !== null });
-  const { columns, withColumnControl } = useRelatedListColumns(
+  const { columns, linkById, withColumnControl } = useRelatedListColumns(
     moduleQuery.data,
     CONTACTS_TABLE_FIELDS,
   );
@@ -105,7 +105,7 @@ export function AccountContactsCardBody({
             <tr key={row.id} className="border-b border-panel-border last:border-b-0">
               {columns.map((field) => {
                 const value = row.fields[field.apiName] ?? null;
-                if (field.apiName === "Full_Name") {
+                if (linkById || field.apiName === "Full_Name") {
                   return (
                     <td key={field.apiName} className="px-2 py-2">
                       <Link
@@ -113,7 +113,7 @@ export function AccountContactsCardBody({
                         variant="body"
                         className="text-primary hover:underline"
                       >
-                        {typeof value === "string" ? value : row.id}
+                        {!linkById && typeof value === "string" ? value : row.id}
                       </Link>
                     </td>
                   );

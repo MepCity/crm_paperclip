@@ -10,7 +10,7 @@ import {
 import { isRestrictedId } from "@crm/core/records/restricted";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { valueText } from "@/lib/records/value-text";
+import { type ValueTextOptions, valueText } from "@/lib/records/value-text";
 import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 
 export const EMPTY_FIELD_DISPLAY = "—";
@@ -49,19 +49,13 @@ export function formatFieldValue(
   value: FieldValue,
   ownerNames: Readonly<Record<string, string>>,
   format: FormatOptions,
-  options?: {
+  options?: ValueTextOptions & {
     href?: string;
     auditTimestamp?: string | null;
     multiline?: boolean;
     /** Detail rows link website values; list cells keep them as plain text. */
     linkWebsite?: boolean;
-    /** ISO 4217 code; when omitted, currency values use plain number formatting. */
-    currencyCode?: string;
     orgSlug?: string;
-    /** Activities list cells: zero-padded `dd.mm.yyyy` dates and 12-hour times. */
-    numericDates?: boolean;
-    /** A datetime shows only its day, the same one in every zone (all-day events). */
-    dateOnly?: boolean;
   },
 ): FieldFormattedValue {
   if (value === null || value === "") return { kind: "empty" };

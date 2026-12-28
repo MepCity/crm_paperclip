@@ -1,10 +1,15 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: formula field tokens are source text
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "../access";
 import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection";
-import { linkedRelatedListId, lookupRelatedListId } from "../records/related-list-ids";
+import {
+  linkedRelatedColumnKey,
+  linkedRelatedListId,
+  lookupRelatedListId,
+} from "../records/related-list-ids";
 import type { CustomizationCommand } from "./commands";
 import { InMemorySchemaCoordinator, schemaRevision } from "./coordinator";
 import { InMemoryCustomizationAdapter } from "./memory";
@@ -141,7 +146,7 @@ it("validates a lookup-made list and omits a field retired after saving", async 
 });
 
 it("uses the same list identity and default-view columns for a multi-select lookup", async () => {
-  const { records, execute } = setup();
+  const { ctx, metadata, records, execute } = setup();
   await execute("Contacts", {
     type: "field.create",
     field: {
@@ -155,11 +160,20 @@ it("uses the same list identity and default-view columns for a multi-select look
       lookup: { module: "Accounts" },
     },
   });
-  const listId = linkedRelatedListId("Contacts", "Related_Groups");
+  const listId = linkedRelatedColumnKey("Contacts", "Related_Groups");
+  const legacy = linkedRelatedListId("Contacts", "Related_Groups");
+  await metadata.applyPatch(ctx.orgId, "Accounts", 0, {
+    relatedListColumns: { [legacy]: { module: "Contacts", fields: ["Full_Name", "Phone"] } },
+  });
   const projection = await records.getModuleProjection("Accounts");
   const view = (await records.listViews("Contacts")).find(({ isDefault }) => isDefault);
   expect(projection.linkedListDefaultColumns?.[listId]).toEqual(view?.columns);
-  await execute("Accounts", { ...columns, listId, fields: [...columns.fields] });
+  expect(projection.relatedListColumns?.[listId]?.fields).toEqual(["Full_Name", "Phone"]);
+  await execute("Accounts", {
+    ...columns,
+    listId: legacy,
+    fields: [...columns.fields],
+  });
   expect(
     (await records.getModuleProjection("Accounts")).relatedListColumns?.[listId]?.fields,
   ).toEqual(columns.fields);
@@ -167,7 +181,23 @@ it("uses the same list identity and default-view columns for a multi-select look
 
 it("projects field permissions without removing hidden selections from the organization", async () => {
   const { ctx, metadata, revision, execute, records, catalog } = setup();
-  await execute("Accounts", { ...columns, fields: [...columns.fields] });
+  await execute("Contacts", {
+    type: "field.create",
+    field: { ...fieldBase, apiName: "Private_Value", label: "Private Value", dataType: "double" },
+  });
+  await execute("Contacts", {
+    type: "field.create",
+    field: {
+      ...fieldBase,
+      apiName: "Computed_Value",
+      label: "Computed Value",
+      dataType: "double",
+      readOnly: true,
+      massUpdate: false,
+      formula: { expression: "${Private_Value} + 1", blank: "empty" },
+    },
+  });
+  await execute("Accounts", { ...columns, fields: [...columns.fields, "Computed_Value"] });
   const profile = standardPermissions();
   const data: AccessData = {
     orgId: ctx.orgId,
@@ -176,7 +206,11 @@ it("projects field permissions without removing hidden selections from the organ
     groupMembers: [],
     defaults: [],
     rules: [],
-    fieldRows: [{ module: "Contacts", field: "Email", access: "hidden" }],
+    fieldRows: ["Email", "Private_Value"].map((field) => ({
+      module: "Contacts",
+      field,
+      access: "hidden",
+    })),
     profile: {
       id: "profile",
       kind: "standard",
@@ -204,6 +238,16 @@ it("projects field permissions without removing hidden selections from the organ
     undefined,
     catalog,
   ).prepare();
+  await expect(
+    customize.execute(
+      "Accounts",
+      {
+        expectedRevision: revision("Accounts"),
+        command: { ...columns, fields: ["Full_Name", "Computed_Value"] },
+      },
+      ["relatedList.columns"],
+    ),
+  ).rejects.toBeInstanceOf(ValidationError);
   await customize.execute(
     "Accounts",
     {
@@ -217,5 +261,42 @@ it("projects field permissions without removing hidden selections from the organ
   );
   expect(
     (await records.getModuleProjection("Accounts")).relatedListColumns?.contacts?.fields,
-  ).toEqual(["Full_Name", "Email", "Phone"]);
+  ).toEqual(["Full_Name", "Email", "Computed_Value", "Phone"]);
+});
+
+it("keeps separate saved columns for case-distinct linked lookups", async () => {
+  const { ctx, metadata, records, execute } = setup();
+  const first = linkedRelatedColumnKey("Contacts", "Groups");
+  const second = linkedRelatedColumnKey("Contacts", "groups");
+  for (const apiName of ["Groups", "groups"]) {
+    await execute("Contacts", {
+      type: "field.create",
+      field: {
+        ...fieldBase,
+        apiName,
+        label: apiName,
+        dataType: "multiselectlookup",
+        acceptsJsonArray: true,
+        massUpdate: false,
+        relatedLabel: apiName,
+        lookup: { module: "Accounts" },
+      },
+    });
+  }
+  expect(linkedRelatedListId("Contacts", "Groups")).toBe(linkedRelatedListId("Contacts", "groups"));
+  const legacy = linkedRelatedListId("Contacts", "Groups");
+  await metadata.applyPatch(ctx.orgId, "Accounts", 0, {
+    relatedListColumns: { [legacy]: { module: "Contacts", fields: ["Full_Name", "Mobile"] } },
+  });
+  expect((await records.getModuleProjection("Accounts")).relatedListColumns).toEqual({});
+  await expect(
+    execute("Accounts", { ...columns, listId: legacy, fields: [...columns.fields] }),
+  ).rejects.toBeInstanceOf(ValidationError);
+  await execute("Accounts", { ...columns, listId: first, fields: ["Full_Name", "Email"] });
+  await execute("Accounts", { ...columns, listId: second, fields: ["Full_Name", "Phone"] });
+  expect((await records.getModuleProjection("Accounts")).relatedListColumns).toEqual({
+    [first]: { module: "Contacts", fields: ["Full_Name", "Email"] },
+    [second]: { module: "Contacts", fields: ["Full_Name", "Phone"] },
+  });
+  expect(metadata.auditEntries(ctx.orgId, "Accounts").at(-1)?.targetIds).toEqual([]);
 });

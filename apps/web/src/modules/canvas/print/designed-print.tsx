@@ -220,6 +220,7 @@ function PrintedRecord({
             list,
             index,
             moduleEntry(list.module)?.list.linkField ?? "id",
+            module.linkedListDefaultColumns,
           ),
         ),
       ].filter((list) => requested.has(list.id) && !layout.hidden.includes(list.id)),
@@ -318,6 +319,7 @@ function PrintedRecord({
                   context={{
                     orgSlug,
                     record,
+                    parentMetadata: module,
                     module: module.apiName,
                     recordPath: (target, id) => moduleRecordPath(orgSlug, moduleTab(target), id),
                   }}

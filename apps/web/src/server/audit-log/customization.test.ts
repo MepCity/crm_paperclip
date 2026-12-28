@@ -40,10 +40,16 @@ describe("customizationChange", () => {
     expect(customizationChange(null, before, before)).toBeNull();
   });
 
-  it("identifies the related list when its columns change", () => {
-    expect(run({ type: "relatedList.columns", listId: "related-records" })).toMatchObject({
+  it.each([
+    "related-records",
+    "custom-CustomModule7-Secret_Link",
+    "linked-custommodule7-secret_link",
+    "linked-field-CustomModule7-Secret_Link",
+  ])("records a column change without a list target (%s)", (listId) => {
+    expect(run({ type: "relatedList.columns", listId })).toEqual({
       action: "updated",
-      targetId: "related-records",
+      targetId: undefined,
+      targetName: null,
     });
   });
 });

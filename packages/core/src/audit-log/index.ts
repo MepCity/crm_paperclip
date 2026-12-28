@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { closedModules } from "../access/team-setup";
 import { type RecordAuditEvent, recordAuditEvents } from "../records/fixture/audit-events";
+import { isLookupRelatedListKey } from "../records/related-list-ids";
 import { type OrgContext, userNameMap, withOrg } from "../tenancy";
 import { requireSecurityAccess } from "./guard";
 import {
@@ -52,17 +53,23 @@ async function settingEntries(
             : sql``
         }
       ORDER BY occurred_at DESC, id::text COLLATE "C" DESC LIMIT ${limit + 1}`);
-    return rows.map((row) => ({
-      id: String(row.id),
-      occurredAt: new Date(row.occurred_at as string).toISOString(),
-      actorId: String(row.actor_id),
-      area: AUDIT_AREAS.find((known) => known === row.area) ?? null,
-      action: row.action as AuditAction,
-      module: row.module as string | null,
-      targetId: row.target_id as string | null,
-      targetName: row.target_name as string | null,
-      open: false,
-    }));
+    return rows.map((row) => {
+      const id = row.target_id as string | null;
+      // Earlier column saves included lookup identities in settings audit entries.
+      const privateTarget =
+        row.area === "modules_fields" && id !== null && isLookupRelatedListKey(id);
+      return {
+        id: String(row.id),
+        occurredAt: new Date(row.occurred_at as string).toISOString(),
+        actorId: String(row.actor_id),
+        area: AUDIT_AREAS.find((known) => known === row.area) ?? null,
+        action: row.action as AuditAction,
+        module: row.module as string | null,
+        targetId: privateTarget ? null : id,
+        targetName: privateTarget ? null : (row.target_name as string | null),
+        open: false,
+      };
+    });
   });
 }
 

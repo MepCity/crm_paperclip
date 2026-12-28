@@ -451,3 +451,61 @@ it("rejects a layout draft opened before an address API name changed", async () 
       .map(({ operation }) => operation),
   ).toEqual(["layout.save", "field.patch"]);
 });
+
+it.each(["linked-field-Contacts-Groups", "linked-contacts-groups"])(
+  "rewrites saved related list fields and moves renamed lookup keys (%s)",
+  async (linkedId) => {
+    const { ctx, records, port, run, fieldId } = setup();
+    await addTestFields(ctx, "Contacts", [
+      measure,
+      {
+        ...fieldBase,
+        apiName: "Related_Lead",
+        label: "Related lead",
+        dataType: "lookup",
+        lookup: { module: "Leads" },
+      },
+      {
+        ...fieldBase,
+        apiName: "Groups",
+        label: "Groups",
+        dataType: "multiselectlookup",
+        massUpdate: false,
+        acceptsJsonArray: true,
+        relatedLabel: "Groups",
+        lookup: { module: "Accounts" },
+      },
+    ]);
+    const columns = { module: "Contacts", fields: ["Full_Name", "Measure"] };
+    for (const [parent, listId] of [
+      ["Leads", "custom-Contacts-Related_Lead"],
+      ["Accounts", linkedId],
+    ] as const) {
+      await port.applyPatch(ctx.orgId, parent, 0, { relatedListColumns: { [listId]: columns } });
+    }
+    const before = (await records.getModuleProjection("Accounts")).revision;
+    await run("Contacts", {
+      type: "field.rename",
+      fieldId: await fieldId("Contacts", "Measure"),
+      apiName: "Measured_Value",
+    });
+    expect((await records.getModuleProjection("Accounts")).revision).not.toBe(before);
+    await run("Contacts", {
+      type: "field.rename",
+      fieldId: await fieldId("Contacts", "Related_Lead"),
+      apiName: "Other_Lead",
+    });
+    await run("Contacts", {
+      type: "field.rename",
+      fieldId: await fieldId("Contacts", "Groups"),
+      apiName: "Teams",
+    });
+    const renamed = { module: "Contacts", fields: ["Full_Name", "Measured_Value"] };
+    expect((await records.getModuleProjection("Leads")).relatedListColumns).toEqual({
+      "custom-Contacts-Other_Lead": renamed,
+    });
+    expect((await records.getModuleProjection("Accounts")).relatedListColumns).toEqual({
+      "linked-field-Contacts-Teams": renamed,
+    });
+  },
+);

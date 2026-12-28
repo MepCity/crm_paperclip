@@ -42,6 +42,22 @@ describe("audit log", () => {
   const entries = async (query: AuditQuery = {}, ctx = org.ctx) =>
     (await listAudit(ctx, query)).entries;
 
+  it("redacts lookup-derived target IDs from older settings audit entries", async () => {
+    await recordSettingChanges(org.ctx, [
+      {
+        area: "modules_fields",
+        action: "updated",
+        module: "Accounts",
+        targetId: "custom-CustomModule7-Secret_Link",
+      },
+    ]);
+    expect((await entries({ entity: "setting:modules_fields", limit: 1 }))[0]).toMatchObject({
+      module: "Accounts",
+      action: "updated",
+      targetId: null,
+    });
+  });
+
   it("notes a changed setting once it is stored, and a deletion under the old name", async () => {
     const { roles } = await (
       await listRoles(settings("GET", "roles"), { params: Promise.resolve({}) })

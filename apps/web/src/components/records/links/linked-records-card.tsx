@@ -85,11 +85,12 @@ export function LinkedRecordsCard({
   const owned = list === related && holder === module;
   const canChange = !printing && mayEditHolder && (!owned || recordAllows(record.$access, "edit"));
 
-  const { columns, control, controlSpace } = useRelatedListColumns(
-    metadata.data && adapter.adaptModule(metadata.data),
+  const { columns, linkById, control, controlSpace } = useRelatedListColumns(
+    metadata.data,
     columnNames,
     lookup,
   );
+  const displayColumns = columns.map((field) => adapter.adaptField(related, field));
   const rows = links.data?.records ?? [];
   const total = links.data?.total ?? 0;
   const nameColumn = lookup ? nameField : columnNames[0];
@@ -171,7 +172,7 @@ export function LinkedRecordsCard({
                 </tr>
               ) : null}
               <tr className="border-b border-panel-border">
-                {columns.map((field) => (
+                {displayColumns.map((field) => (
                   <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">
                     {field.label}
                   </th>
@@ -184,15 +185,15 @@ export function LinkedRecordsCard({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-panel-border last:border-b-0">
-                  {columns.map((field) => (
+                  {displayColumns.map((field) => (
                     <td key={field.apiName} className="whitespace-nowrap px-2 py-2 text-text">
-                      {field.apiName === nameColumn ? (
+                      {linkById || field.apiName === nameColumn ? (
                         <Link
                           href={recordPath(row.id)}
                           variant="body"
                           className="text-primary hover:underline"
                         >
-                          {nameOf(row)}
+                          {linkById ? row.id : nameOf(row)}
                         </Link>
                       ) : (
                         <FieldValueView

@@ -1,6 +1,10 @@
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
+import type { FieldDefinition } from "@crm/core/records";
 import { expect, it } from "vitest";
+import { translator } from "@/i18n/catalogs";
+import { createMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { changeOf } from "./comparator-view";
+import { dashboardRows } from "./export";
 import { base } from "./fixtures";
 import { isEmptyResult, measureSlots, shortNumber } from "./labels";
 import { readRecordsRequest, recordsPath } from "./paths";
@@ -58,4 +62,43 @@ it("says 0 for a number without a comparison, and nothing for one without either
     } as Parameters<typeof isEmptyResult>[1]);
   expect([empty("kpi", null), empty("kpi", 0), empty("kpi", 3)]).toEqual([false, true, false]);
   expect([empty("target", null), empty("column", null)]).toEqual([true, true]);
+});
+
+it("keeps decimal formula groups ungrouped in dashboard exports", () => {
+  const field: FieldDefinition = {
+    apiName: "Calculated_Value",
+    label: "Calculated Value",
+    dataType: "double",
+    required: false,
+    readOnly: true,
+    unique: false,
+    massUpdate: false,
+    views: { view: true, create: false, edit: false, quickCreate: false },
+    formula: { expression: "81250", blank: "zero" },
+  };
+  const t = translator("en");
+  const rows = dashboardRows(
+    [base],
+    [
+      {
+        id: base.id,
+        state: "ready",
+        module: "Contacts",
+        measure: { function: "count", field: null },
+        grouping: { field, unit: null },
+        points: [{ key: "81250", value: 81250, amount: 1, count: 1 }],
+        count: 1,
+        amount: 1,
+        rest: null,
+        previous: null,
+        range: null,
+        currency: null,
+        ownerNames: {},
+      },
+    ],
+    t,
+    createMetadataDisplayAdapter(t, "en"),
+    { locale: "en-US", timeZone: "UTC" },
+  );
+  expect(rows[1]?.cells.slice(3, 5)).toEqual(["81250", 1]);
 });

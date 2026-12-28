@@ -78,7 +78,7 @@ import {
   memberIdsOf,
   SERVICES,
 } from "../booking";
-import { formulasOf, hiddenWithFormulas, withFormulas } from "../calculated";
+import { formulasOf, withFormulas } from "../calculated";
 import { validateCampaignFilter } from "../campaigns";
 import { isCommentList } from "../comments";
 import type {
@@ -111,6 +111,7 @@ import type {
 import {
   FUNCTION_RECORD_PAGE_SIZE,
   isCalculated,
+  lookupTargetModules,
   MAX_SELECTED_RECORDS,
   RECORD_PAGE_SIZES,
   SEARCH_RELEVANCE_SORT_FIELD,
@@ -133,6 +134,7 @@ import { DEAL_TEAM_FIELD, DEAL_TEAM_FIELD_ID, DEAL_TEAM_MODULE } from "../deal-t
 import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES, isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import { settleDependencies } from "../field-dependencies";
+import { addressFieldsOf, concealedFields } from "../field-visibility";
 import { isFileField, isImageField, type RecordFile, recordFiles } from "../files";
 import { heavyRead } from "../heavy-reads";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
@@ -184,7 +186,11 @@ import {
   shareViewOf,
 } from "../record-shares";
 import type { RecycleBinService } from "../recycle-bin";
-import { linkedRelatedListId, lookupRelatedListId } from "../related-list-ids";
+import {
+  linkedRelatedColumnKey,
+  linkedRelatedColumnKeys,
+  lookupRelatedListId,
+} from "../related-list-ids";
 import {
   relatedFilterRelations,
   relatedFilterRowsOf,
@@ -194,7 +200,7 @@ import {
 import { RESTRICTED_NAME } from "../restricted";
 import { restrictedName } from "../restricted-name";
 import { recordRestrictions } from "../restrictions";
-import { rollupFields, rollupSource, rollupValue } from "../rollup";
+import { rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
@@ -1514,28 +1520,35 @@ export function createFixtureRecordService(
             listId.startsWith("custom-") &&
             !bundle.added.some(
               (field) =>
+                field.dataType === "lookup" &&
                 lookupRelatedListId(module, field.apiName) === listId &&
+                lookupTargetModules(field).includes(metadata.apiName) &&
                 !hidden?.has(field.apiName),
             )
           )
             return [];
-          if (
-            listId.startsWith("linked-") &&
-            !bundle.metadata.fields.some(
-              (field) =>
-                isMultiLookup(field) &&
-                linkedRelatedListId(module, field.apiName) === listId &&
-                !hidden?.has(field.apiName),
+          let key = listId;
+          if (listId.startsWith("linked-")) {
+            const link = linkedRelatedColumnKeys(
+              metadata.apiName,
+              module,
+              bundle.metadata.fields,
+            ).find(({ key, legacy }) => key === listId || legacy === listId);
+            if (
+              !link ||
+              hidden?.has(link.field) ||
+              (link.key !== listId && relatedListColumns[link.key]?.module === module)
             )
-          )
-            return [];
+              return [];
+            key = link.key;
+          }
           const fieldsForReader = access
             ? withKnownTargets(bundle.metadata.fields, (target) => access.knows(target))
             : bundle.metadata.fields;
           const active = new Set(fieldsForReader.map((field) => field.apiName));
           return [
             [
-              listId,
+              key,
               { module, fields: fields.filter((name) => active.has(name) && !absent?.has(name)) },
             ],
           ];
@@ -1695,35 +1708,10 @@ export function createFixtureRecordService(
       hiddenTarget,
       mode,
     );
-  /** The hidden fields of a module and the calculated ones that would tell something of them. */
-  const concealed = (
-    module: string,
-    hiddenOf: (module: string) => ReadonlySet<string>,
-    canView: (module: string) => boolean,
-  ): ReadonlySet<string> => {
-    const hidden = hiddenOf(module);
-    if (!registered(module)) return hidden;
-    const { fields } = bundleFor(module).metadata;
-    const rollups = fields.filter(({ rollup }) => {
-      if (!rollup) return false;
-      if (rollup.subform) return hidden.has(rollup.field);
-      if (!canView(rollup.module)) return true;
-      const children = bundleFor(rollup.module).metadata.fields;
-      const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
-      return rollupFields(rollup).some((name) => unseen.has(name));
-    });
-    // The rows of the team tell the owner and, with a percentage and its amount, the deal amount.
-    const team =
-      module === DEAL_TEAM_MODULE && (hidden.has("Amount") || hidden.has("Owner"))
-        ? fields.filter(({ apiName }) => apiName === DEAL_TEAM_FIELD)
-        : [];
-    const telling = [...rollups, ...team];
-    return hiddenWithFormulas(
-      telling.length ? new Set([...hidden, ...telling.map((field) => field.apiName)]) : hidden,
-      fields,
-      module,
-    );
-  };
+  const fieldsForAccess = (module: string) =>
+    registered(module) ? bundleFor(module).metadata.fields : undefined;
+  const concealed = concealedFields(fieldsForAccess);
+  const addressFields = addressFieldsOf(fieldsForAccess);
   /** The rules of the organization for one member, with what else a record may give them. */
   const checkerOf = (
     snapshot: AccessSnapshot,
@@ -1742,13 +1730,7 @@ export function createFixtureRecordService(
           grantedByProject(snapshot.userId, record, shared?.own.level),
           shared?.level(record[0], record[1]) ?? "none",
         ),
-      (module, parent) =>
-        registered(module) &&
-        bundleFor(module).metadata.fields.some(
-          (field) => field.apiName === parent && isAddress(field),
-        )
-          ? addressPartNames(parent)
-          : [],
+      addressFields,
       (module) => {
         if (module !== "DealHistory") return historyOf(module);
         const { parent, followed } = stageHistoryDetails(bundleFor("Deals").metadata.fields);
@@ -6158,7 +6140,7 @@ export function createFixtureRecordService(
         lists.map(({ module: listed, field }) => {
           const view = systemViews(listed, acc).find(({ isDefault }) => isDefault);
           const readable = view && (acc ? viewAs(view, listed, acc) : view);
-          return [linkedRelatedListId(listed, field), readable?.columns ?? []];
+          return [linkedRelatedColumnKey(listed, field), readable?.columns ?? []];
         }),
       );
       const picklistHistoryLists = historyLists(module, stored.fields, acc);

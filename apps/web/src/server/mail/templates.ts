@@ -196,7 +196,7 @@ export async function recordTexts(
             value,
             people,
             format,
-            { dateOnly: isAllDayValue(record, field.apiName) },
+            { dateOnly: isAllDayValue(record, field.apiName), groupFormulaDecimals: false },
           );
     texts.set(field.apiName, shown ?? "");
   }

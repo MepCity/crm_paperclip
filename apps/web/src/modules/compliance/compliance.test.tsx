@@ -4,17 +4,19 @@ import {
   NO_HEALTH,
   NOT_RESTRICTED,
 } from "@crm/core/compliance/model";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { ComplianceScreen } from "./compliance-screen";
+import { useHandover } from "./handover";
 import { PrivacySection } from "./privacy-section";
 import type { Overview, Privacy } from "./types";
 
-const { router, actions } = vi.hoisted(() => ({
+const { router, actions, saveBlob } = vi.hoisted(() => ({
+  saveBlob: vi.fn(),
   router: { push: vi.fn(), refresh: vi.fn() },
   actions: {
     saveSettings: vi.fn(),
@@ -34,6 +36,7 @@ const { router, actions } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./actions", () => actions);
+vi.mock("@/lib/save-blob", () => ({ saveBlob }));
 
 const on: ComplianceSettings = { ...NO_COMPLIANCE, enabled: true, modules: ["Leads"], revision: 1 };
 const field = (apiName: string, label: string) => ({ apiName, label, dataType: "text" }) as never;
@@ -315,4 +318,37 @@ describe("the section on a record", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/list"));
   });
+});
+
+it("downloads decimal formula values in the original ungrouped CSV format", async () => {
+  actions.readPerson.mockResolvedValue({
+    ok: true,
+    value: [
+      {
+        module: "Leads",
+        fields: [
+          {
+            apiName: "Computed",
+            label: "Computed",
+            dataType: "double",
+            formula: { expression: "81250", blank: "zero" },
+          },
+        ],
+        values: { Computed: 81250 },
+      },
+    ],
+  });
+  const { result } = renderHook(() => useHandover("acme", {}));
+  await act(async () => {
+    await result.current("Leads", "record", "export");
+  });
+  expect(saveBlob).toHaveBeenCalledOnce();
+  const file = saveBlob.mock.calls[0]?.[0] as Blob;
+  const contents = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
+  expect(contents.trimEnd().endsWith(",Computed,81250")).toBe(true);
 });

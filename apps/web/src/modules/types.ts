@@ -94,6 +94,8 @@ export interface RelatedListBodyContext {
 export interface RelatedListDefinition {
   /** Listed module for a card made by a lookup. Standard cards use the shared catalogue. */
   columnModule?: ModuleApiName;
+  /** Storage key when the screen ID is shared with a case-distinct lookup. */
+  columnKey?: string;
   /**
    * The reference record page has no such list: it is offered only on a record that has entries
    * (or, for ad attribution, once the organization has campaigns to attribute to).

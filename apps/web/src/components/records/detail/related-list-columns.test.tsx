@@ -31,10 +31,26 @@ import { FieldValueView } from "./field-value";
 import { RelatedListCard } from "./related-list-card";
 import { lookupRelatedColumns } from "./related-list-columns";
 
+const optionLabels = vi.hoisted(() => vi.fn());
+vi.mock("@/i18n/metadata-adapter", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/i18n/metadata-adapter")>();
+  return {
+    ...original,
+    useMetadataDisplayAdapter: () => {
+      const adapter = original.useMetadataDisplayAdapter();
+      const labels: typeof adapter.getFieldLabel = (module, field) => {
+        if (typeof field !== "string" && field.apiName === "Projected_Total") optionLabels();
+        return adapter.getFieldLabel(module, field);
+      };
+      return { ...adapter, getFieldLabel: labels };
+    },
+  };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  optionLabels.mockClear();
 });
 
 function required<T>(value: T | undefined): T {
@@ -65,7 +81,19 @@ function Harness({ record }: { record: RecordData }) {
   );
 }
 
-async function show({ canCustomize = true, lookup = false, retired = false } = {}) {
+async function show({
+  canCustomize = true,
+  lookup = false,
+  retired = false,
+  nameOnly = false,
+  hidden = [],
+}: {
+  canCustomize?: boolean;
+  lookup?: boolean;
+  retired?: boolean;
+  nameOnly?: boolean;
+  hidden?: string[];
+} = {}) {
   const ctx = {
     orgId: randomUUID(),
     orgSlug: "related-columns",
@@ -74,9 +102,8 @@ async function show({ canCustomize = true, lookup = false, retired = false } = {
     role: "admin" as const,
   };
   const metadata = new InMemoryCustomizationAdapter(fixtureMetadataBaselines());
-  const records = createFixtureRecordService(ctx, {
-    schema: new InMemorySchemaCoordinator(metadata),
-  });
+  const schema = new InMemorySchemaCoordinator(metadata);
+  const records = createFixtureRecordService(ctx, { schema });
   const customization = new CustomizationService(
     ctx,
     metadata,
@@ -142,6 +169,13 @@ async function show({ canCustomize = true, lookup = false, retired = false } = {
     if (!fieldId) throw new Error("Missing formula");
     await execute("Contacts", { type: "field.retire", fieldId });
   }
+  if (nameOnly)
+    await execute("Accounts", {
+      type: "relatedList.columns",
+      listId: "contacts",
+      module: "Contacts",
+      fields: ["Full_Name"],
+    });
   const parent = await records.create("Accounts", { Account_Name: "Example" });
   const ref = { module: "Accounts", id: parent.id };
   const child = await records.create("Contacts", {
@@ -163,30 +197,31 @@ async function show({ canCustomize = true, lookup = false, retired = false } = {
     return Response.json(result.body, { status: result.status });
   });
   vi.stubGlobal("fetch", fetch);
-  const service = createClientRecordService(records, { listUsers: async () => [] });
-  const permissions = toClientPermissions(
-    buildAccessSnapshot({
-      orgId: ctx.orgId,
-      userId: ctx.userId,
-      version: 1,
-      groupMembers: [],
-      defaults: [],
-      rules: [],
-      fieldRows: [],
-      profile: {
-        id: "profile",
-        kind: canCustomize ? "administrator" : "standard",
-        permissions: standardPermissions(),
-      },
-      roles: [{ id: "role", name: "Role", parentRoleId: null, shareWithPeers: false }],
-      members: [{ userId: ctx.userId, roleId: "role", profileId: "profile" }],
-    }),
-    ["Accounts", "Contacts"],
-  );
+  const snapshot = buildAccessSnapshot({
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+    version: 1,
+    groupMembers: [],
+    defaults: [],
+    rules: [],
+    fieldRows: hidden.map((field) => ({ module: "Contacts", field, access: "hidden" })),
+    profile: {
+      id: "profile",
+      kind: canCustomize ? "administrator" : "standard",
+      permissions: standardPermissions(),
+    },
+    roles: [{ id: "role", name: "Role", parentRoleId: null, shareWithPeers: false }],
+    members: [{ userId: ctx.userId, roleId: "role", profileId: "profile" }],
+  });
+  const permissions = toClientPermissions(snapshot, ["Accounts", "Contacts"]);
+  const reader = hidden.length
+    ? createFixtureRecordService(ctx, { schema, access: async () => snapshot })
+    : records;
+  const service = createClientRecordService(reader, { listUsers: async () => [] });
   render(
     <ApiProvider
       orgSlug={ctx.orgSlug}
-      service={{ ...service, getModule: records.getModuleProjection }}
+      service={{ ...service, getModule: reader.getModuleProjection }}
     >
       <PermissionsProvider permissions={permissions}>
         <MadeModulesProvider modules={[]} lookups={metadata.customLookups(ctx.orgId)}>
@@ -195,7 +230,8 @@ async function show({ canCustomize = true, lookup = false, retired = false } = {
       </PermissionsProvider>
     </ApiProvider>,
   );
-  await screen.findByRole("link", { name: "Sample" });
+  if (hidden.length) await screen.findByRole("table");
+  else await screen.findByRole("link", { name: "Sample" });
   return { fetch, records, child };
 }
 
@@ -235,6 +271,33 @@ it("opens with search focused, orders shown fields first and saves the new field
   ).toBe("Projected_Total");
   expect(fetch).toHaveBeenCalledOnce();
   await waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+
+it("waits until the chooser opens to translate columns that are not shown", async () => {
+  await show();
+  expect(optionLabels).not.toHaveBeenCalled();
+  await userEvent.setup().click(screen.getByRole("button", { name: title }));
+  expect(await screen.findByRole("checkbox", { name: "Projected Total" })).toBeDefined();
+  expect(optionLabels).toHaveBeenCalled();
+});
+
+it("uses readable default columns when the only saved column is hidden", async () => {
+  await show({ nameOnly: true, canCustomize: false, hidden: ["Full_Name"] });
+  expect(headers()).toContain("Email");
+  expect(screen.getByText("sample@example.test")).toBeDefined();
+  expect(screen.queryByText("Sample")).toBeNull();
+});
+
+it("links the record by ID when all saved and default columns are hidden", async () => {
+  const { child } = await show({
+    nameOnly: true,
+    canCustomize: false,
+    hidden: ["Full_Name", "Email", "Phone", "Mobile", "Fax", "Owner"],
+  });
+  expect(screen.getByRole("link", { name: child.id }).getAttribute("href")).toBe(
+    `/records/${child.id}`,
+  );
+  expect(screen.queryByText("Sample")).toBeNull();
 });
 
 it("discards a draft on Escape or Cancel and restores focus", async () => {

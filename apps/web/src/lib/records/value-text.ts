@@ -27,17 +27,23 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import { translator } from "@/i18n/catalogs";
 import { amountCurrencyCode } from "./record-format";
 
+export interface ValueTextOptions {
+  currencyCode?: string;
+  /** Activities list cells use zero-padded dates and 12-hour times. */
+  numericDates?: boolean;
+  /** An all-day value shows the same day in every time zone. */
+  dateOnly?: boolean;
+  /** File exports and merge fields keep the original decimal text. */
+  groupFormulaDecimals?: boolean;
+}
+
 /** The text of a value as lists and reports show it; null when it is empty. */
 export function valueText(
   field: FieldDefinition,
   value: FieldValue,
   ownerNames: Readonly<Record<string, string>>,
   format: FormatOptions,
-  options?: {
-    currencyCode?: string;
-    numericDates?: boolean;
-    dateOnly?: boolean;
-  },
+  options?: ValueTextOptions,
 ): string | null {
   if (value === null || value === "") return null;
   if (field.masked && isMaskText(value)) return value;
@@ -106,7 +112,13 @@ export function valueText(
     return formatCurrency(value, options?.currencyCode ?? amountCurrencyCode(format), format);
   }
 
-  if (field.dataType === "double" && field.formula && !field.percent && typeof value === "number") {
+  if (
+    options?.groupFormulaDecimals !== false &&
+    field.dataType === "double" &&
+    field.formula &&
+    !field.percent &&
+    typeof value === "number"
+  ) {
     return formatNumber(value, { ...format, maximumFractionDigits: field.decimalPlaces ?? 2 });
   }
 

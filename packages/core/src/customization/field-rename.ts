@@ -1,5 +1,11 @@
+import { type FieldDefinition, lookupTargetModules } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { renameFormulaFields } from "../records/formula/parse";
+import {
+  linkedRelatedColumnKey,
+  linkedRelatedColumnKeys,
+  lookupRelatedListId,
+} from "../records/related-list-ids";
 import { renameCriteria } from "../records/validation-rules";
 import type { CustomizationSnapshot, FieldProperties } from "./types";
 
@@ -17,11 +23,36 @@ export const nameAfter =
   (name: string) =>
     names.get(name) ?? name;
 
+export function renamedRelatedListKeys(
+  parent: string,
+  module: string,
+  field: FieldDefinition,
+  apiName: string,
+  fields: readonly FieldDefinition[],
+) {
+  if (field.dataType === "lookup" && lookupTargetModules(field).includes(parent))
+    return {
+      before: [lookupRelatedListId(module, field.apiName)],
+      after: lookupRelatedListId(module, apiName),
+    };
+  if (field.dataType === "multiselectlookup") {
+    const link = linkedRelatedColumnKeys(parent, module, fields).find(
+      (one) => one.field === field.apiName,
+    );
+    if (link)
+      return {
+        before: link.legacy ? [link.key, link.legacy] : [link.key],
+        after: linkedRelatedColumnKey(module, apiName),
+      };
+  }
+}
+
 /** Layouts, business cards, validation/layout rules and dependencies already use stable IDs. */
 export function renamedDefinition(
   snapshot: CustomizationSnapshot,
   owner: string,
   rename: FieldRename,
+  listKeys?: ReturnType<typeof renamedRelatedListKeys>,
 ): CustomizationSnapshot {
   const { module, names, fieldIds } = rename;
   const prefix = `${module}.`;
@@ -86,10 +117,27 @@ export function renamedDefinition(
       mapping = next;
     }
   }
+  let columns = snapshot.relatedListColumns;
+  if (columns) {
+    const next = { ...columns };
+    for (const [id, selection] of Object.entries(columns))
+      if (selection.module === module && selection.fields.some((field) => names.has(field)))
+        next[id] = { ...selection, fields: selection.fields.map(name) };
+    if (listKeys) {
+      const prior = listKeys.before.find((id) => next[id]?.module === module);
+      const selection = prior ? next[prior] : undefined;
+      if (selection) {
+        for (const id of listKeys.before) if (next[id]?.module === module) delete next[id];
+        next[listKeys.after] = selection;
+      }
+    }
+    if (Object.entries(next).some(([id, selection]) => columns?.[id] !== selection)) columns = next;
+  }
   if (
     fields.every((field, i) => field === snapshot.fields[i]) &&
     patches.every(([id, properties]) => properties === snapshot.fieldPatches[id]) &&
-    mapping === snapshot.conversionMapping
+    mapping === snapshot.conversionMapping &&
+    columns === snapshot.relatedListColumns
   )
     return snapshot;
   return {
@@ -97,6 +145,7 @@ export function renamedDefinition(
     fields,
     fieldPatches: Object.fromEntries(patches),
     ...(mapping ? { conversionMapping: mapping } : {}),
+    ...(columns ? { relatedListColumns: columns } : {}),
     revision: snapshot.revision + 1,
   };
 }

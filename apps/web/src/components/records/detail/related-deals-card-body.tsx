@@ -65,7 +65,7 @@ export function RelatedDealsCardBody({
     [defaultViewId, filter, page],
   );
   const list = useRecordList("Deals", listQuery, { enabled: defaultViewId !== null });
-  const { columns, withColumnControl } = useRelatedListColumns(
+  const { columns, linkById, withColumnControl } = useRelatedListColumns(
     moduleQuery.data,
     defaultView.data?.columns ?? [],
     undefined,
@@ -124,7 +124,7 @@ export function RelatedDealsCardBody({
             <tr key={row.id} className="border-b border-panel-border last:border-b-0">
               {columns.map((field) => {
                 const value = row.fields[field.apiName] ?? null;
-                if (field.apiName === "Deal_Name") {
+                if (linkById || field.apiName === "Deal_Name") {
                   return (
                     <td key={field.apiName} className="px-2 py-2">
                       <Link
@@ -132,7 +132,7 @@ export function RelatedDealsCardBody({
                         variant="body"
                         className="text-primary hover:underline"
                       >
-                        {typeof value === "string" ? value : row.id}
+                        {!linkById && typeof value === "string" ? value : row.id}
                       </Link>
                     </td>
                   );

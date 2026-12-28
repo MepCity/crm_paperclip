@@ -208,7 +208,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
       ? {
           orgSlug: context.orgSlug,
           metadata,
-          listId: id,
+          listId: definition.columnKey ?? id,
           module: columnModule,
           anchor: columnAnchor,
           canSave:

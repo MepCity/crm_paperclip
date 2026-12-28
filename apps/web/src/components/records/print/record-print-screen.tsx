@@ -312,7 +312,7 @@ function RecordPrintRelatedLists({ orgSlug, module, record, definition }: Printe
   });
   return applyRelatedListLayout(allowed, layout).map((list) => (
     <RelatedListCard
-      key={list.id}
+      key={list.columnKey ?? list.id}
       definition={list}
       context={{
         orgSlug,

@@ -65,7 +65,7 @@ export function RelatedInvoicesCardBody({
     [defaultViewId, filter, page],
   );
   const list = useRecordList("Invoices", listQuery, { enabled: defaultViewId !== null });
-  const { columns, withColumnControl } = useRelatedListColumns(
+  const { columns, linkById, withColumnControl } = useRelatedListColumns(
     moduleQuery.data,
     columnsProp ?? INVOICES_CARD_COLUMNS,
   );
@@ -110,7 +110,7 @@ export function RelatedInvoicesCardBody({
             <tr key={row.id} className="border-b border-panel-border last:border-b-0">
               {columns.map((field) => {
                 const value = row.fields[field.apiName] ?? null;
-                if (field.apiName === "Subject") {
+                if (linkById || field.apiName === "Subject") {
                   return (
                     <td key={field.apiName} className="px-2 py-2">
                       <Link
@@ -118,7 +118,7 @@ export function RelatedInvoicesCardBody({
                         variant="body"
                         className="text-primary hover:underline"
                       >
-                        {typeof value === "string" ? value : row.id}
+                        {!linkById && typeof value === "string" ? value : row.id}
                       </Link>
                     </td>
                   );

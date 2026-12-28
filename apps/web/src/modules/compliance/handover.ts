@@ -18,7 +18,9 @@ export function useHandover(orgSlug: string, users: Readonly<Record<string, stri
   const format = useFormat();
   const text = (module: string, field: FieldDefinition, value: FieldValue): string => {
     if (typeof value === "string" && field.dataType === "ownerlookup") return users[value] ?? value;
-    const shown = formatFieldValue(display.adaptField(module, field), value, users, format);
+    const shown = formatFieldValue(display.adaptField(module, field), value, users, format, {
+      groupFormulaDecimals: false,
+    });
     if (shown.kind === "empty") return "";
     if (shown.kind === "link") return shown.link.text;
     return shown.kind === "audit" ? shown.name : shown.text;

@@ -4,7 +4,7 @@ import type { FieldDefinition, ModuleMetadata } from "@crm/core/records";
 import { RELATED_LIST_COLUMN_LIMIT } from "@crm/core/records/related-list-ids";
 import { searchKey } from "@crm/core/text";
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,18 +51,36 @@ export function useRelatedListColumns(
   ready = true,
 ) {
   const scope = useContext(RelatedListColumnContext);
-  const adapter = useMetadataDisplayAdapter();
+  const t = useUiTranslations();
   const module = metadata?.apiName ?? "";
   const nameField = moduleEntry(module)?.list.linkField;
-  const active = new Map(metadata?.fields.map((field) => [field.apiName, field]));
+  const fields = metadata?.fields;
+  const active = useMemo(() => new Map(fields?.map((field) => [field.apiName, field])), [fields]);
   const saved = scope?.metadata.relatedListColumns?.[scope.listId];
-  const names =
-    saved?.module === module
-      ? saved.fields
-      : nameField && lookup
-        ? lookupRelatedColumns(nameField, lookup.defaultView ?? [], lookup.field, active)
-        : defaults;
-  const columns = names.flatMap((name) => active.get(name) ?? []);
+  const byName = (names: readonly string[]) => names.flatMap((name) => active.get(name) ?? []);
+  const chosen = saved?.module === module ? byName(saved.fields) : [];
+  const readable = chosen.length
+    ? chosen
+    : byName(
+        nameField && lookup
+          ? lookupRelatedColumns(nameField, lookup.defaultView ?? [], lookup.field, active)
+          : defaults,
+      );
+  const linkById = !!metadata && readable.length === 0;
+  const columns: readonly FieldDefinition[] = linkById
+    ? [
+        {
+          apiName: "id",
+          label: t("records.utilities.name"),
+          dataType: "text",
+          required: false,
+          readOnly: true,
+          unique: false,
+          massUpdate: false,
+          views: { view: true, create: false, edit: false, quickCreate: false },
+        },
+      ]
+    : readable;
   const revision = scope?.metadata.revision;
   const control =
     ready &&
@@ -75,15 +93,13 @@ export function useRelatedListColumns(
         scope={scope}
         revision={revision}
         nameField={nameField}
-        fields={[...active.values()].map((field) => ({
-          id: field.apiName,
-          label: adapter.getFieldLabel(module, field),
-        }))}
-        current={columns.map((field) => field.apiName)}
+        fields={active}
+        current={readable}
       />
     ) : null;
   return {
     columns,
+    linkById,
     control,
     controlSpace: scope?.canSave ?? false,
     withColumnControl: (body: ReactNode) => (
@@ -93,11 +109,6 @@ export function useRelatedListColumns(
       </>
     ),
   };
-}
-
-interface ColumnField {
-  id: string;
-  label: string;
 }
 
 function RelatedListColumnChooser({
@@ -110,8 +121,8 @@ function RelatedListColumnChooser({
   scope: ColumnScope;
   revision: string;
   nameField: string;
-  fields: readonly ColumnField[];
-  current: readonly string[];
+  fields: ReadonlyMap<string, FieldDefinition>;
+  current: readonly FieldDefinition[];
 }) {
   const t = useUiTranslations();
   const [open, setOpen] = useState(false);
@@ -157,15 +168,17 @@ function ColumnDraft({
   scope: ColumnScope;
   revision: string;
   nameField: string;
-  fields: readonly ColumnField[];
-  current: readonly string[];
+  fields: ReadonlyMap<string, FieldDefinition>;
+  current: readonly FieldDefinition[];
   onClose: () => void;
 }) {
   const t = useUiTranslations();
   const queryClient = useQueryClient();
   const records = useOptionalClientRecordService();
   const [expectedRevision] = useState(revision);
-  const [initial] = useState(() => [...new Set([nameField, ...current])]);
+  const [initial] = useState(() => [
+    ...new Set([nameField, ...current.map(({ apiName }) => apiName)]),
+  ]);
   const [selected, setSelected] = useState(initial);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -173,12 +186,22 @@ function ColumnDraft({
   const [rejectedRevision, setRejectedRevision] = useState(false);
   const stale = rejectedRevision || expectedRevision !== revision;
   const changed =
-    selected.length !== current.length || selected.some((field, index) => field !== current[index]);
+    selected.length !== current.length ||
+    selected.some((field, index) => field !== current[index]?.apiName);
+  const adapter = useMetadataDisplayAdapter();
+  const module = scope.module;
+  const options = useMemo(
+    () =>
+      [...new Set([...initial, ...fields.keys()])].flatMap((id) => {
+        const field = fields.get(id);
+        if (!field) return [];
+        const label = adapter.getFieldLabel(module, field);
+        return [{ id, label, searchLabel: searchKey(label) }];
+      }),
+    [adapter, fields, initial, module],
+  );
   const wanted = searchKey(search.trim());
-  const byId = new Map(fields.map((field) => [field.id, field]));
-  const shown = [...new Set([...initial, ...byId.keys()])]
-    .flatMap((id) => byId.get(id) ?? [])
-    .filter((field) => searchKey(field.label).includes(wanted));
+  const shown = options.filter((field) => field.searchLabel.includes(wanted));
   const searchLabel = t("common.actions.search");
 
   async function save() {

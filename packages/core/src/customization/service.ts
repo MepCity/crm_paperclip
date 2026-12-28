@@ -12,16 +12,16 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { createRecordAccessChecker } from "../records/access-policy";
 import { isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
-import { lookupTargetModules, type PicklistOption } from "../records/contract";
+import type { PicklistOption } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
+import { addressFieldsOf, concealedFields } from "../records/field-visibility";
 import type { ModuleNamePair } from "../records/made-modules";
-import { isMultiLookup } from "../records/multi-lookup";
 import { isPicklistHistoryModule } from "../records/picklist-history";
 import { STAGE_FIELD_ID } from "../records/pipelines";
 import {
-  linkedRelatedListId,
+  linkedRelatedColumnKeys,
   lookupRelatedListId,
   RELATED_LIST_COLUMN_LIMIT,
 } from "../records/related-list-ids";
@@ -616,17 +616,15 @@ export class CustomizationService {
       case "layout.patch":
         break;
       case "relatedList.columns": {
-        const { listId, module: listed } = command;
-        const previous = current.relatedListColumns?.[listId];
+        const { module: listed } = command;
         guard = () => {
-          const fields = this.relatedListFields(
+          const { key, fields } = this.relatedListFields(
             module,
             command,
-            previous?.module === listed ? previous.fields : [],
+            current.relatedListColumns,
           );
-          patch.relatedListColumns = { [listId]: { module: listed, fields } };
+          patch.relatedListColumns = { [key]: { module: listed, fields } };
         };
-        targetIds.push(listId);
         break;
       }
       case "businessCard.save": {
@@ -728,10 +726,25 @@ export class CustomizationService {
   private relatedListFields(
     parent: string,
     { listId, module, fields }: Extract<CustomizationCommand, { type: "relatedList.columns" }>,
-    previous: readonly string[],
-  ): readonly string[] {
+    saved: EffectiveModuleDefinition["relatedListColumns"],
+  ) {
     const { orgId } = this.context;
-    const access = this.snapshot && createRecordAccessChecker(this.snapshot);
+    const fieldsOf = (name: string) =>
+      this.metadata.organizationHas(orgId, name)
+        ? this.metadata.readEffectiveSync(orgId, name).fields
+        : undefined;
+    const access =
+      this.snapshot &&
+      createRecordAccessChecker(
+        this.snapshot,
+        undefined,
+        concealedFields(fieldsOf),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        addressFieldsOf(fieldsOf),
+      );
     const name = this.relatedListCatalog?.nameField(module);
     if (
       !name ||
@@ -741,6 +754,11 @@ export class CustomizationService {
       invalid("Unknown related list.");
     const source = this.metadata.readEffectiveSync(orgId, module);
     const hidden = access?.hiddenFields(module);
+    const linked = listId.startsWith("linked-")
+      ? linkedRelatedColumnKeys(parent, module, source.fields).find(
+          ({ key, legacy, field }) => (key === listId || legacy === listId) && !hidden?.has(field),
+        )
+      : undefined;
     const known =
       this.relatedListCatalog?.standardModule(parent, listId) === module ||
       this.metadata
@@ -752,25 +770,22 @@ export class CustomizationService {
             lookup.targets.includes(parent) &&
             !hidden?.has(lookup.field),
         ) ||
-      source.fields.some(
-        (field) =>
-          isMultiLookup(field) &&
-          linkedRelatedListId(module, field.apiName) === listId &&
-          lookupTargetModules(field).includes(parent) &&
-          !hidden?.has(field.apiName),
-      );
+      linked !== undefined;
     if (!known) invalid("Unknown related list.");
+    const key = linked?.key ?? listId;
+    const previous = saved?.[key] ?? (linked?.legacy ? saved?.[linked.legacy] : undefined);
     const active = new Set(source.fields.map((field) => field.apiName));
     const absent = access?.absentFields(module);
     if (fields[0] !== name || fields.some((field) => !active.has(field) || absent?.has(field)))
       invalid("Choose active related list fields with the name field first.");
     // A person who can set up the page may still be unable to see some saved columns.
     const selected = [...fields];
-    previous.forEach((field, index) => {
-      if (active.has(field) && absent?.has(field)) selected.splice(Math.max(1, index), 0, field);
-    });
+    if (previous?.module === module)
+      previous.fields.forEach((field, index) => {
+        if (active.has(field) && absent?.has(field)) selected.splice(Math.max(1, index), 0, field);
+      });
     if (selected.length > RELATED_LIST_COLUMN_LIMIT) invalid("Too many related list columns.");
-    return selected;
+    return { key, fields: selected };
   }
 
   private assertSetCapacity(changes: readonly (readonly [string, number, string])[]) {

@@ -121,8 +121,10 @@ export function createComponentPresenter(
   t: Translate,
   display: MetadataDisplayAdapter,
   format: FormatOptions,
+  { forExport = false }: { forExport?: boolean } = {},
 ) {
-  const presenter = createReportPresenter(result, t, display, format);
+  const report = createReportPresenter(result, t, display, format);
+  const presenter = forExport ? report.forExport() : report;
   const amount = (measure: MeasureInfo, value: number | null) =>
     value === null
       ? EMPTY_FIELD_DISPLAY

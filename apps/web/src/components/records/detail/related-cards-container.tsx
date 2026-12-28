@@ -19,7 +19,11 @@ export function RelatedCardsContainer({
   return (
     <div data-related-cards-container className="flex flex-col gap-3">
       {relatedLists.map((definition) => (
-        <RelatedListCard key={definition.id} definition={definition} context={context} />
+        <RelatedListCard
+          key={definition.columnKey ?? definition.id}
+          definition={definition}
+          context={context}
+        />
       ))}
       <RecordPageFooter {...footer} />
     </div>

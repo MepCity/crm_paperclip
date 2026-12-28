@@ -75,7 +75,7 @@ export function dashboardRows(
       continue;
     }
     if (result.state === "conversion") {
-      const presenter = createComponentPresenter(result, t, display, format);
+      const presenter = createComponentPresenter(result, t, display, format, { forExport: true });
       for (const [index, name] of result.stages.entries()) {
         const stage = componentTitle(name, t);
         for (const row of result.grouping ? result.rows : [])
@@ -96,7 +96,7 @@ export function dashboardRows(
       continue;
     }
     if (result.state === "stage") {
-      const presenter = createComponentPresenter(result, t, display, format);
+      const presenter = createComponentPresenter(result, t, display, format, { forExport: true });
       const { summary, field } = result;
       const add = (measured: string, group: string | null, value: number, bold = false) =>
         rows.push({ cells: [title, period, measured, group, value], bold });
@@ -113,7 +113,7 @@ export function dashboardRows(
       continue;
     }
     if (result.state === "cohort") {
-      const presenter = createComponentPresenter(result, t, display, format);
+      const presenter = createComponentPresenter(result, t, display, format, { forExport: true });
       const measured = measure(result.module, result.measure);
       for (const row of result.rows) {
         const name = presenter.group(result.grouping, row);
@@ -161,7 +161,7 @@ export function dashboardRows(
           .join(" / ")
       : measure(result.module, result.measure);
     if (grouping) {
-      const presenter = createComponentPresenter(result, t, display, format);
+      const presenter = createComponentPresenter(result, t, display, format, { forExport: true });
       for (const [index, point] of result.points.entries())
         rows.push({
           cells: [

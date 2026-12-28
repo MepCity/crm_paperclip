@@ -55,7 +55,7 @@ export function CampaignChildCampaignsCardBody({
     [defaultViewId, filter, page],
   );
   const list = useRecordList("Campaigns", listQuery, { enabled: Boolean(defaultViewId) });
-  const { columns, withColumnControl } = useRelatedListColumns(
+  const { columns, linkById, withColumnControl } = useRelatedListColumns(
     moduleQuery.data,
     CHILD_CAMPAIGN_COLUMNS,
   );
@@ -101,7 +101,7 @@ export function CampaignChildCampaignsCardBody({
             <tr key={row.id} className="border-b border-panel-border last:border-b-0">
               {columns.map((field) => {
                 const value = row.fields[field.apiName] ?? null;
-                if (field.apiName === "Campaign_Name") {
+                if (linkById || field.apiName === "Campaign_Name") {
                   return (
                     <td key={field.apiName} className="px-2 py-2">
                       <Link
@@ -109,7 +109,7 @@ export function CampaignChildCampaignsCardBody({
                         variant="body"
                         className="text-primary hover:underline"
                       >
-                        {typeof value === "string" ? value : row.id}
+                        {!linkById && typeof value === "string" ? value : row.id}
                       </Link>
                     </td>
                   );

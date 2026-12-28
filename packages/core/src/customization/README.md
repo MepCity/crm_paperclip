@@ -178,9 +178,12 @@ organization; every one gives the module it points to a related list.
 ## Related list columns
 
 `relatedList.columns` uses the parent module’s current revision and the layout customization
-permission. The parent snapshot stores the ordered selection by list ID. A selection needs the
-listed module’s name field and can contain up to 50 distinct active fields. Module metadata
-carries the saved columns, filtered for the reader. Older snapshots inherit the list defaults.
+permission. The parent snapshot stores the ordered selection by list key. Multi-select lookup
+keys preserve the field’s API name and case, independently of the screen ID used by layouts.
+An older lower-case key is read when it identifies one lookup on the parent. A selection needs
+the listed module’s name field and can contain up to 50 distinct active fields. Module metadata
+carries the saved columns, filtered for the reader. If none are readable, the table uses
+readable default columns or a record-ID link. Column changes are audited on the parent module.
 
 ## Storage
 

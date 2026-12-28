@@ -62,7 +62,10 @@ export function ReportingContactsCardBody({
     [defaultViewId, reportingFilter, listReady, page],
   );
   const list = useRecordList("Contacts", listQuery, { enabled: listReady });
-  const { columns, withColumnControl } = useRelatedListColumns(moduleQuery.data, REPORTING_COLUMNS);
+  const { columns, linkById, withColumnControl } = useRelatedListColumns(
+    moduleQuery.data,
+    REPORTING_COLUMNS,
+  );
   const rows = useMemo(() => list.data?.records ?? [], [list.data]);
 
   if (list.isError || moduleQuery.isError || viewsQuery.isError) {
@@ -107,13 +110,13 @@ export function ReportingContactsCardBody({
                 const value = row.fields[field.apiName] ?? null;
                 return (
                   <td key={field.apiName} className="px-4 py-2 text-text">
-                    {field.apiName === "Full_Name" ? (
+                    {linkById || field.apiName === "Full_Name" ? (
                       <Link
                         href={recordPath(row.id)}
                         variant="body"
                         className="text-primary hover:underline"
                       >
-                        {typeof value === "string" ? value : row.id}
+                        {!linkById && typeof value === "string" ? value : row.id}
                       </Link>
                     ) : (
                       <FieldValueView

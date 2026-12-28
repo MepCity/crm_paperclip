@@ -18,7 +18,7 @@ import { isReservedFieldName } from "../records/reserved-names";
 import { subformColumns } from "../records/subform";
 import { addressPartsOf } from "./address-fields";
 import { fieldApiNameSchema } from "./commands";
-import { type FieldRename, renamedDefinition } from "./field-rename";
+import { type FieldRename, renamedDefinition, renamedRelatedListKeys } from "./field-rename";
 import { type GlobalSet, type GlobalSets, noneOf } from "./global-sets";
 import { refusal } from "./refusals";
 import {
@@ -556,7 +556,10 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       const stored = new Map(this.storage.modules(orgId));
       const definitions = new Map<string, EffectiveModuleDefinition>();
       for (const [owner, entry] of stored) {
-        const candidate = renamedDefinition(entry.snapshot, owner, rename);
+        const listKeys = entry.snapshot.relatedListColumns
+          ? renamedRelatedListKeys(owner, module, field, apiName, before.fields)
+          : undefined;
+        const candidate = renamedDefinition(entry.snapshot, owner, rename, listKeys);
         if (candidate === entry.snapshot) continue;
         if (this.organizationHas(orgId, owner)) {
           const effective = resolveEffectiveModule(

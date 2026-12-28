@@ -1,7 +1,10 @@
-import type { ModuleMetadata, RecordData } from "@crm/core/records";
+import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/records";
+import { linkedRelatedColumnKey } from "@crm/core/records/related-list-ids";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { metadataRelatedLists } from "@/components/records/detail/metadata-related-lists";
+import { RelatedCardsContainer } from "@/components/records/detail/related-cards-container";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { LinkedRecordsCard } from "./linked-records-card";
@@ -124,4 +127,62 @@ test("shows the list that a field of another module makes", async () => {
     method: "DELETE",
     body: { ids: ["p-0"] },
   });
+});
+
+test("renders independent saved selections for linked lookups sharing a screen ID", async () => {
+  const listed = {
+    ...products,
+    fields: [
+      ...products.fields,
+      ...(["Product_Code", "Description"].map((apiName) => ({
+        ...products.fields[0],
+        apiName,
+        label: apiName,
+        dataType: "text",
+      })) as FieldDefinition[]),
+    ],
+  };
+  const parent = {
+    ...products,
+    apiName: "Contacts",
+    linkedLists: [
+      { module: "Products", field: "Groups", label: "First group" },
+      { module: "Products", field: "groups", label: "Second group" },
+    ],
+    relatedListColumns: {
+      [linkedRelatedColumnKey("Products", "Groups")]: {
+        module: "Products",
+        fields: ["Product_Name", "Product_Code"],
+      },
+      [linkedRelatedColumnKey("Products", "groups")]: {
+        module: "Products",
+        fields: ["Product_Name", "Description"],
+      },
+    },
+  };
+  const definitions = metadataRelatedLists("Contacts", [], parent);
+  expect(definitions.map(({ id }) => id)).toEqual([
+    "linked-products-groups",
+    "linked-products-groups",
+  ]);
+  render(
+    <ApiProvider orgSlug="org" service={{ ...service, getModule: async () => listed }}>
+      <RelatedCardsContainer
+        relatedLists={definitions}
+        context={{
+          orgSlug: "org",
+          module: "Contacts",
+          parentMetadata: parent,
+          record: { id: "c-1", fields: {} },
+          recordPath: (_, id) => `/product/${id}`,
+        }}
+      />
+    </ApiProvider>,
+  );
+  const first = within(screen.getByRole("region", { name: "First group" }));
+  const second = within(screen.getByRole("region", { name: "Second group" }));
+  const headers = async (card: typeof first) =>
+    (await card.findAllByRole("columnheader")).map((header) => header.textContent);
+  expect(await headers(first)).toEqual(["Product Name", "Product_Code", "Actions"]);
+  expect(await headers(second)).toEqual(["Product Name", "Description", "Actions"]);
 });

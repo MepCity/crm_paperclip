@@ -271,10 +271,6 @@ function reportPresenter(
   format: FormatOptions,
   forExport = false,
 ) {
-  const displayField = (field: FieldDefinition): FieldDefinition =>
-    forExport && field.dataType === "double" && field.formula
-      ? { ...field, formula: undefined }
-      : field;
   const relations = result.relations ?? [];
   /** The module a field belongs to, and the field under its own name there. */
   const locate = (field: FieldDefinition) => {
@@ -309,12 +305,13 @@ function reportPresenter(
     if (field.apiName === "Participants" && Array.isArray(value))
       return value.length ? String(value.length) : "";
     const shown = formatFieldValue(
-      display.adaptField(module, displayField(field)),
+      display.adaptField(module, field),
       value,
       result.ownerNames,
       format,
       {
         dateOnly: isDay(value),
+        groupFormulaDecimals: !forExport,
         ...(currency || result.currency
           ? { currencyCode: currency ?? result.currency ?? undefined }
           : {}),
@@ -385,14 +382,11 @@ function reportPresenter(
           : item.field.dataType === "currency" && result.currency
             ? formatCurrency(value, result.currency, format)
             : (valueText(
-                {
-                  ...displayField(item.field),
-                  dataType: "double",
-                  ...(item.field.dataType !== "double" ? { formula: undefined } : {}),
-                },
+                { ...item.field, dataType: "double" },
                 Number(value.toFixed(2)),
                 {},
                 format,
+                { groupFormulaDecimals: !forExport && item.field.dataType === "double" },
               ) ?? ""),
     cell,
     groupLabel,
