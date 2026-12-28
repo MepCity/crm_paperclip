@@ -18,7 +18,7 @@ import {
   consumeRecordCreatePrefill,
   readRecordCreatePrefill,
 } from "@/lib/records/record-create-prefill";
-import { readRecordListContext } from "@/lib/records/record-list-context";
+import { readRecordListContext, referringRecordListHref } from "@/lib/records/record-list-context";
 import type { WizardUse } from "@/server/wizard-use";
 import { moduleEntry } from "./directory";
 import type { ModuleScreenDefinition } from "./types";
@@ -139,7 +139,9 @@ export function ModuleFormClient({
           navigate: (path) => {
             const destination =
               !recordId && !cloneSourceId && !returnTo && path === defaultCancel
-                ? (readRecordListContext(orgSlug, moduleApiName)?.listHref ?? path)
+                ? (readRecordListContext(orgSlug, moduleApiName)?.listHref ??
+                  referringRecordListHref(orgSlug, moduleApiName) ??
+                  path)
                 : path;
             router.push(destination);
           },

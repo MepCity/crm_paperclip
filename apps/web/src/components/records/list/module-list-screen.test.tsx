@@ -3,14 +3,14 @@ import type { ListSettings } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { Profiler, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { NO_LIST_FILTER, readListFilter, writeListFilter } from "@/lib/records/list-filter-state";
-import { recordListContextKey } from "@/lib/records/record-list-context";
+import { readRecordListContext, recordListContextKey } from "@/lib/records/record-list-context";
 import { accountsListPageConfig } from "@/modules/accounts/list-config";
 import { contactsListPageConfig } from "@/modules/contacts/list-config";
 import { dealsListPageConfig } from "@/modules/deals/list-config";
@@ -1135,6 +1135,27 @@ describe("ModuleListScreen", () => {
     expect(parsed.viewId).toBe("all-leads");
     expect(parsed.recordIds.length).toBeGreaterThan(0);
     expect(parsed.listHref).toContain("/tab/Leads/list");
+  });
+
+  it("remembers the paginated address in the commit that exposes navigation links", async () => {
+    navigation.params = new URLSearchParams("per_page=10&page=2");
+    const records = createFixtureRecordService(ctx);
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    let hrefAtFirstCommit: string | undefined;
+    const readAtFirstCommit = () => {
+      if (!screen.queryByRole("link", { name: "Create Lead" })) return;
+      if (hrefAtFirstCommit === undefined) {
+        hrefAtFirstCommit = readRecordListContext(ctx.orgSlug, "Leads")?.listHref ?? "";
+      }
+    };
+    render(
+      <Profiler id="paginated-list" onRender={readAtFirstCommit}>
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
+      </Profiler>,
+      { wrapper: wrapper(service) },
+    );
+    await screen.findByRole("link", { name: "Create Lead" });
+    expect(hrefAtFirstCommit).toBe(`/crm/${ctx.orgSlug}/tab/Leads/list?page=2&per_page=10`);
   });
 
   it("shows the selection bar and restores the toolbar after Clear", async () => {

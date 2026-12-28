@@ -94,7 +94,7 @@
 }
 
 [data-part="row"]:hover a:not(.activity-ribbon) {
-  color: var(--color-primary);
+  color: var(--color-primary-hover);
 }
 
 .module-list-board-toolbar {
@@ -120,7 +120,7 @@
   justify-content: center;
 }
 
-/* Row 31: hovered rows get the measured `#F5F7FC` fill and a `#5464F2` link. */
+/* Row 31: hovered activity rows use a lighter fill. */
 .module-list-page[data-list-variant="activities"] [data-part="row"]:hover > td {
   background-color: var(--color-list-row-hover-activities);
 }

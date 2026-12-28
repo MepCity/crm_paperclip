@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
+import { waitForEntryMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -37,6 +38,7 @@ async function openDedupPanel(page: Page, module: string) {
   await page.getByRole("menuitem", { name: `Deduplicate ${module}` }).click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByRole("heading", { name: "Select Field" })).toBeVisible();
+  await waitForEntryMotion(panel);
   return panel;
 }
 

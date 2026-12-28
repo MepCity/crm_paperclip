@@ -97,6 +97,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import {
   type RecordListContext,
   readRecordListContext,
+  referringRecordListHref,
   removeRecordFromListContext,
   subscribeRecordListContext,
 } from "@/lib/records/record-list-context";
@@ -485,7 +486,10 @@ export function RecordDetailScreen({
 
   const orderedIds =
     listContext?.recordIds ?? fallbackList.data?.records.map((row) => row.id) ?? [];
-  const backHref = listContext?.listHref ?? paths.defaultList(orgSlug, definition.tab);
+  const backHref =
+    listContext?.listHref ??
+    (listContext === null ? referringRecordListHref(orgSlug, moduleApiName) : null) ??
+    paths.defaultList(orgSlug, definition.tab);
 
   const { previousId, nextId } = recordNeighborsOnPage(orderedIds, recordId);
 

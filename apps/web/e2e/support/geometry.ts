@@ -19,6 +19,26 @@ export async function waitForMotion(locator: Locator) {
   });
 }
 
+/** Wait for the panel and its positioning ancestors to finish moving. */
+export async function waitForEntryMotion(locator: Locator) {
+  await locator.waitFor({ state: "visible" });
+  await locator.evaluate(async (element) => {
+    const motion = element.getAnimations();
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      motion.push(...parent.getAnimations());
+    }
+    await Promise.allSettled(
+      motion
+        .filter(
+          (animation) =>
+            (animation.pending || animation.playState === "running") &&
+            Number.isFinite(animation.effect?.getComputedTiming().endTime),
+        )
+        .map((animation) => animation.finished),
+    );
+  });
+}
+
 export async function inlineContentWidth(locator: Locator) {
   return locator.evaluate((element) => {
     const range = document.createRange();

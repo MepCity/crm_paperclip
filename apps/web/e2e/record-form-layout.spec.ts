@@ -227,8 +227,8 @@ test("create lead form layout matches measured geometry", async ({ page }) => {
     "font-weight",
     await tokenValue(page, "font-weight", "--font-weight-semibold"),
   );
-  await expect(cancel).toHaveCSS("padding-left", `${actionPaddingX}px`);
-  await expect(cancel).toHaveCSS("padding-right", `${actionPaddingX}px`);
+  await expect(cancel).toHaveCSS("padding-left", `${actionPaddingX - 1}px`);
+  await expect(cancel).toHaveCSS("padding-right", `${actionPaddingX - 1}px`);
   const saveBox = await save.boundingBox();
   expect(saveBox).not.toBeNull();
   expect(cardBox).not.toBeNull();

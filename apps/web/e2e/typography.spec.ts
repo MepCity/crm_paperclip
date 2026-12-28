@@ -73,7 +73,12 @@ test("list sort popover and menus use measured dialog and menu text roles", asyn
     "--text-sm",
     "--font-weight-normal",
   );
-  await popover.getByRole("button", { name: /Order/ }).click();
+  const order = popover.getByRole("button", { name: /Order/ });
+  await expect(order).toBeDisabled();
+  await popover.getByRole("button", { name: /Sort By/ }).click();
+  await page.getByRole("option", { name: "Company", exact: true }).click();
+  await expect(order).toBeEnabled();
+  await order.click();
   await expectType(
     page,
     page.getByRole("option", { name: "Ascending", exact: true }),

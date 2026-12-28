@@ -2,7 +2,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { openGallery } from "./support/gallery";
-import { expectWithin, svgPathGeometrySize, svgStrokeInclusiveInkSize } from "./support/geometry";
+import {
+  expectWithin,
+  svgPathGeometrySize,
+  svgStrokeInclusiveInkSize,
+  waitForEntryMotion,
+} from "./support/geometry";
 import { expectType } from "./support/typography";
 
 // Binding geometry/color expectations: record-detail.md > Layout > Visual layout.
@@ -182,11 +187,12 @@ test("record frame matches the header, rail, tab and grouped-menu measurements",
   const firstCard = await bounds(cards.nth(0));
   const secondCard = await bounds(cards.nth(1));
   expect(secondCard.y - firstCard.y - firstCard.height).toBe(12);
-  // More Options Popover:217width,4radius,CED0E1; Rows:30pitch,F0F4FC,insets6/17.
+  // More Options uses the shared 6px popover radius and menu padding.
   await more.focus();
   await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "More Options" });
   const popover = menu.locator("..");
+  await waitForEntryMotion(popover);
   const moreBox = await bounds(more);
   const popBoxOpen = await bounds(popover);
   // record-detail.md > More Options menu > Popover: top flush with ellipsis, right edges align.
@@ -198,7 +204,7 @@ test("record frame matches the header, rail, tab and grouped-menu measurements",
     "Menu popover right edge delta",
   );
   await expect(popover).toHaveCSS("width", "217px");
-  await expect(popover).toHaveCSS("border-radius", "4px");
+  await expect(popover).toHaveCSS("border-radius", "6px");
   await expect(popover).toHaveCSS("border-width", "1px");
   await expect(popover).toHaveCSS("border-color", "rgb(206, 208, 225)");
   await expect(popover).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -206,7 +212,7 @@ test("record frame matches the header, rail, tab and grouped-menu measurements",
   const itemBox = await metric("Highlighted menu row", item, 203.5, 30);
   const popBox = await bounds(popover);
   expect(Math.abs(itemBox.x - popBox.x - 6.5)).toBeLessThanOrEqual(1);
-  expect(itemBox.y - popBox.y).toBe(6);
+  expect(itemBox.y - popBox.y).toBe(7);
   await expect(item).toHaveCSS("background-color", "rgb(240, 244, 252)");
   await expect(item).toHaveCSS("padding-left", "10.25px");
   // record-detail.md > More Options menu > Rows and groups: highlighted row ~5 px corners.

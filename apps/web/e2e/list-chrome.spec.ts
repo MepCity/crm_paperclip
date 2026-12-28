@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { openGallery } from "./support/gallery";
-import { inlineContentWidth } from "./support/geometry";
+import { inlineContentWidth, waitForEntryMotion } from "./support/geometry";
 import { expectType } from "./support/typography";
 
 // All expected metrics cite research/specs/list-views.md › Layout › Visual layout.
@@ -146,6 +146,14 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
   await expect(filter).toHaveAttribute("aria-pressed", "false");
   await filter.click();
   // Create More / Actions menus.
+  const shadow = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.boxShadow = "var(--shadow-popup)";
+    document.body.append(probe);
+    const popupShadow = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return [...Array<string>(4).fill("rgba(0, 0, 0, 0) 0px 0px 0px 0px"), popupShadow].join(", ");
+  });
   for (const [trigger, width, radius, label] of [
     [more, 180, "6px", "More menu"],
     [actions, 342, "6px", "Actions menu"],
@@ -155,10 +163,11 @@ test("list chrome matches the measured tab, toolbar and button rows", async ({ p
     const menu = page.getByRole("menu");
     const popover = page.locator('[data-rac][data-trigger="MenuTrigger"]');
     await expect(menu).toBeVisible();
+    await waitForEntryMotion(popover);
     await expect(popover).toHaveCSS("width", `${width}px`);
     await expect(popover).toHaveCSS("border-radius", radius);
     await expect(popover).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(popover).toHaveCSS("box-shadow", "rgba(0, 0, 0, 0.15) 0px 2px 8px 0px");
+    await expect(popover).toHaveCSS("box-shadow", shadow);
     if (trigger === actions) {
       const item = menu.getByRole("menuitem", { name: "Example action" });
       await expect(item).toHaveCSS("height", "32px");

@@ -40,7 +40,10 @@ test.describe("Find and merge duplicates", () => {
     await expect(firstCriterion.locator(".merge-criterion-number")).toHaveCSS("width", "30px");
     await expect(firstCriterion.getByRole("button").nth(0)).toHaveCSS("width", "200px");
     await expect(firstCriterion.getByRole("button").nth(1)).toHaveCSS("width", "150px");
-    await expect(firstCriterion.getByRole("textbox")).toHaveCSS("width", "370px");
+    const value = firstCriterion.getByRole("textbox");
+    await expect(value.locator("..")).toHaveCSS("width", "370px");
+    // The grid sizes the outer control, which includes two 1px borders.
+    await expect(value).toHaveCSS("width", "368px");
 
     // Filter by Last Name contains "Contact" so multiple records match
     const valueInputs = page.getByRole("textbox", { name: "Value field" });
