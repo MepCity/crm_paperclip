@@ -2,6 +2,84 @@ import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
+test("module settings share a tab line and the measured subtab introductions", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 771 });
+  await signUpNewUser(page);
+  const { slug } = await createOrganization(page);
+  const base = `/crm/${slug}/settings`;
+  const card = page.locator(".settings-card");
+  const tabs = card.locator("[data-settings-tabs]");
+
+  for (const [path, name] of [
+    ["modules", "Modules"],
+    ["web-tabs", "Web Tab"],
+    ["global-sets", "Global Sets"],
+    ["field-masking", "Field Masking"],
+    ["team-selling", "Team Selling"],
+  ] as const) {
+    await page.goto(`${base}/${path}`);
+    const heading = card.getByRole("heading", { name, exact: true });
+    await expect(heading).toHaveCSS("font-size", "18px");
+    await expect(heading).toHaveCSS("font-weight", "600");
+    const [tabBox, headingBox] = await Promise.all([tabs.boundingBox(), heading.boundingBox()]);
+    if (!tabBox || !headingBox) throw new Error("Expected tabs and a heading");
+    expect(headingBox.y - tabBox.y - tabBox.height).toBe(26);
+
+    if (path === "team-selling") {
+      const drawing = card.locator('svg[viewBox="0 0 350 230"]');
+      await expect(drawing).toHaveCSS("width", "350px");
+      await expect(drawing).toHaveCSS("height", "230px");
+      const copy = drawing.locator("xpath=following-sibling::p[1]");
+      await expect(copy).toHaveCSS("max-width", "610px");
+      const start = card.getByRole("button", { name: "Get Started" });
+      const [copyBox, startBox] = await Promise.all([copy.boundingBox(), start.boundingBox()]);
+      if (!copyBox || !startBox) throw new Error("Expected team selling introduction");
+      expect(startBox.y - copyBox.y - copyBox.height).toBe(20);
+      continue;
+    }
+
+    const intro = heading.locator("xpath=../following-sibling::p[1]");
+    await expect(intro).toHaveCSS("font-size", "14px");
+    const introBox = await intro.boundingBox();
+    if (!introBox) throw new Error("Expected a description");
+    expect(introBox.y - headingBox.y - headingBox.height).toBe(8);
+    if (path === "web-tabs") {
+      await expect(intro).toHaveCSS("max-width", "880px");
+      await expect(card.getByRole("table").locator("..")).toHaveCSS("height", "48px");
+      await expect(card.getByRole("table").locator("..")).toHaveCSS("border-radius", "6px");
+      await expect(card.getByRole("row")).toHaveText("No Records Found");
+    }
+    if (path === "global-sets") {
+      const field = card.getByRole("searchbox");
+      await expect(field).toHaveCSS("width", "218px");
+      await expect(field).toHaveCSS("height", "34px");
+      await expect(card.getByRole("columnheader")).toHaveText([
+        "Global Set Name",
+        "Used In",
+        "Created By:",
+        "Modified By:",
+      ]);
+      const searchBox = await field.boundingBox();
+      if (!searchBox) throw new Error("Expected the global set search");
+      expect(searchBox.y - introBox.y - introBox.height).toBe(20);
+    }
+    if (path === "field-masking") {
+      const toggle = card.getByRole("switch", { name: "Field Masking" });
+      await expect(toggle).toHaveCSS("width", "30px");
+      await expect(toggle).toHaveCSS("height", "18px");
+      await toggle.press("Space");
+      await expect(toggle).toHaveAttribute("aria-checked", "true");
+      const footer = card.locator("footer");
+      await expect(footer).toHaveCSS("border-top-width", "1px");
+      const [cardBox, footerBox] = await Promise.all([card.boundingBox(), footer.boundingBox()]);
+      if (!cardBox || !footerBox) throw new Error("Expected a card footer");
+      expect(cardBox.y + cardBox.height - footerBox.y - footerBox.height).toBe(1);
+      await footer.getByRole("button", { name: "Cancel" }).click();
+      await expect(toggle).toHaveAttribute("aria-checked", "false");
+    }
+  }
+});
+
 test("settings list headers and toolbars share the card geometry", async ({ page }) => {
   await page.setViewportSize({ width: 1485, height: 812 });
   await signUpNewUser(page);

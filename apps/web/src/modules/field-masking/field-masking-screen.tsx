@@ -21,6 +21,7 @@ import { controlClass } from "@/components/records/criteria/control-class";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { StatusSwitch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -33,6 +34,7 @@ import { accessName } from "@/i18n/access-names";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { ModuleSubtabIntro } from "@/modules/settings-modules/module-subtab-intro";
 import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { type MaskingAnswer, type MaskingProblem, saveFieldMasking } from "./actions";
 
@@ -179,18 +181,22 @@ export function FieldMaskingScreen({
   return (
     <section
       aria-label={text("title")}
-      className="space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs"
+      className="field-masking-settings flex min-h-0 flex-1 flex-col [&>:is(nav,header)]:shrink-0 [--size-switch-width:var(--size-masking-switch-width)] [--size-switch-height:var(--size-masking-switch-height)]"
     >
       <ModuleTabs orgSlug={orgSlug} current="field-masking" />
-      <p className="max-w-3xl text-md text-text-muted">{text("intro")}</p>
-      <Checkbox
-        label={text("enabled")}
-        isSelected={draft.enabled}
-        onChange={(enabled) => change({ enabled })}
+      <ModuleSubtabIntro
+        title={text("title")}
+        description={text("intro")}
+        action={
+          <StatusSwitch
+            aria-label={text("title")}
+            isSelected={draft.enabled}
+            onClick={() => change({ enabled: !draft.enabled })}
+          />
+        }
       />
-
       {draft.enabled && (
-        <>
+        <div className="min-h-0 flex-1 space-y-6 pb-(--space-module-subtab-controls) md:overflow-y-auto">
           <div className="space-y-3">
             <h3 className="font-semibold text-text">{text("fields")}</h3>
             <div className="flex flex-wrap items-end gap-4">
@@ -305,10 +311,10 @@ export function FieldMaskingScreen({
               ))}
             </ul>
           </div>
-        </>
+        </div>
       )}
 
-      <div className="sticky bottom-0 space-y-3 border-t border-border bg-surface py-4">
+      <footer className="-mx-(--size-settings-content-inset) mt-auto -mb-(--size-settings-page-inset) shrink-0 space-y-3 border-t border-border bg-surface px-(--size-settings-content-inset) py-4">
         {problems ? (
           <div role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
             {Object.keys(problems.fields).length
@@ -331,7 +337,7 @@ export function FieldMaskingScreen({
             {text("saved")}
           </p>
         ) : null}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button isDisabled={!changed} isPending={pending} onPress={() => void save()}>
             {t("common.actions.save")}
           </Button>
@@ -346,7 +352,7 @@ export function FieldMaskingScreen({
             {text("undo")}
           </Button>
         </div>
-      </div>
+      </footer>
     </section>
   );
 }

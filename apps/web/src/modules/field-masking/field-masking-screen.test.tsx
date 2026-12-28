@@ -50,7 +50,7 @@ describe("the settings of field masks", () => {
     }));
     const user = show();
     expect(screen.queryByLabelText("Add a field")).toBeNull();
-    await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
+    await user.click(screen.getByRole("switch", { name: "Field Masking" }));
     expect(screen.getByText("No field of this module is masked.")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Add a field"), "Phone");
     const table = within(screen.getByRole("table"));
@@ -86,7 +86,7 @@ describe("the settings of field masks", () => {
       fields: { "Leads.Annual_Revenue": [{ text: "A layout rule uses it." }] },
     });
     const user = show();
-    await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
+    await user.click(screen.getByRole("switch", { name: "Field Masking" }));
     await user.selectOptions(screen.getByLabelText("Add a field"), "Annual_Revenue");
     // A number has only one mask.
     expect(
@@ -99,7 +99,7 @@ describe("the settings of field masks", () => {
     expect(alert.textContent).toBe("Leads, Annual Revenue: A layout rule uses it.");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).toBeNull();
-    await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
+    await user.click(screen.getByRole("switch", { name: "Field Masking" }));
     expect((screen.getByLabelText("API") as HTMLSelectElement).value).toBe("permission");
   });
 
@@ -143,7 +143,7 @@ describe("the settings of field masks", () => {
       </LanguageProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getAllByRole("checkbox")[0] as HTMLElement);
+    await user.click(screen.getByRole("switch"));
     await user.click(screen.getByRole("button", { name: language === "en" ? "Save" : "Kaydet" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(sentence);
@@ -153,9 +153,14 @@ describe("the settings of field masks", () => {
 
   it("speaks Turkish", async () => {
     const user = show(NO_MASKING, "tr");
-    await user.click(screen.getByRole("checkbox", { name: "Aşağıdaki alanları maskele" }));
+    const toggle = screen.getByRole("switch", { name: "Alan Maskeleme" });
+    expect(screen.getByRole("heading", { name: "Alan Maskeleme" })).toBeTruthy();
+    toggle.focus();
+    await user.keyboard(" ");
     expect(screen.getByText("Bu modülde maskeli alan yok.")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "Aşağıdaki alanları maskele" })).toBeTruthy();
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "İptal" }));
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByText(/settings\.fieldMasking/)).toBeNull();
   });
 });

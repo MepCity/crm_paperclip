@@ -259,6 +259,18 @@
   --size-settings-page-inset: 30px;
   --size-settings-tab-row: 42px;
   --size-settings-tab-marker: 3px;
+  --space-module-subtab-top: 26px;
+  --space-module-subtab-controls: 20px;
+  --text-module-subtab-title: 18px;
+  --size-web-tabs-copy: 880px;
+  --size-web-tabs-empty-row: 48px;
+  --size-global-set-usage: 250px;
+  --size-global-set-avatar: 32px;
+  --size-masking-switch-width: var(--size-switch-width);
+  --size-masking-switch-height: var(--size-switch-height);
+  --size-team-selling-illustration-width: 350px;
+  --size-team-selling-illustration-height: 230px;
+  --size-team-selling-copy: 610px;
   --size-settings-table-row: 40px;
   --size-settings-modules-row: 52px;
   --size-settings-switch-width: 28px;
@@ -494,7 +506,8 @@
   --size-list-chart-control: 30px;
   --size-list-chart-choice: 136px;
   --size-list-chart-interval: 72px;
-  --size-list-chart-date: 116px;
+  --size-list-chart-date: 148px;
+  --size-list-chart-date-fluid: 15.45cqi;
   --size-split-editor-label: 130px;
   --size-split-editor-field: 390px;
   --size-split-editor-control: 34px;

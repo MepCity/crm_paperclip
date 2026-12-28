@@ -317,6 +317,18 @@ what the "no colour constants" rule forbids.
 | `--size-settings-page-inset` | `30px` | Settings layout and navigation › settings page inset | existing value |
 | `--size-settings-tab-row` | `42px` | Settings layout and navigation › settings tab row | existing value |
 | `--size-settings-tab-marker` | `3px` | Settings layout and navigation › settings tab marker | existing value |
+| `--space-module-subtab-top` | `26px` | Module subtab top | measured |
+| `--space-module-subtab-controls` | `20px` | Module subtab controls | measured |
+| `--text-module-subtab-title` | `18px` | Module subtab title | measured |
+| `--size-web-tabs-copy` | `880px` | Web tabs copy | measured |
+| `--size-web-tabs-empty-row` | `48px` | Web tabs empty row | measured |
+| `--size-global-set-usage` | `250px` | Global set usage | measured |
+| `--size-global-set-avatar` | `32px` | Global set avatar | measured |
+| `--size-masking-switch-width` | `var(--size-switch-width)` | Masking switch width | measured |
+| `--size-masking-switch-height` | `var(--size-switch-height)` | Masking switch height | measured |
+| `--size-team-selling-illustration-width` | `350px` | Team selling illustration width | measured |
+| `--size-team-selling-illustration-height` | `230px` | Team selling illustration height | measured |
+| `--size-team-selling-copy` | `610px` | Team selling copy | measured |
 | `--size-settings-table-row` | `40px` | Settings layout and navigation › settings table row | existing value |
 | `--size-settings-modules-row` | `52px` | Settings modules row | measured |
 | `--size-settings-switch-width` | `28px` | Settings switch width | measured |
@@ -526,7 +538,8 @@ what the "no colour constants" rule forbids.
 | `--size-list-chart-control` | `30px` | List chart control | measured |
 | `--size-list-chart-choice` | `136px` | List chart choice | measured |
 | `--size-list-chart-interval` | `72px` | List chart interval | measured |
-| `--size-list-chart-date` | `116px` | List chart date | measured |
+| `--size-list-chart-date` | `148px` | List chart date | measured |
+| `--size-list-chart-date-fluid` | `15.45cqi` | List chart date fluid | measured |
 | `--size-split-editor-label` | `130px` | Split editor label | measured |
 | `--size-split-editor-field` | `390px` | Split editor field | measured |
 | `--size-split-editor-control` | `34px` | Split editor control | measured |

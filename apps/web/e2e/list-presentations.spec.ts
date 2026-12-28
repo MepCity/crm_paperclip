@@ -41,6 +41,21 @@ test("a list keeps its presentation through a reload and the way back from a rec
   expect(Math.abs((groupBounds?.y ?? 0) - (periodBounds?.y ?? 0))).toBeLessThan(2);
   await expect(chart.getByRole("button", { name: "Add a grouping" })).toHaveCSS("width", "18px");
 
+  const date = chart.getByRole("combobox", { name: "Date for the period", exact: true });
+  await chart.evaluate((element) => {
+    element.style.width = "960px";
+  });
+  for (const control of [date, period]) {
+    expect((await control.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(130);
+  }
+  await chart.evaluate((element) => {
+    element.style.width = "720px";
+  });
+  for (const control of [date, period]) {
+    expect((await control.boundingBox())?.width ?? 0).toBeLessThan(130);
+    await expect(control).toHaveCSS("text-overflow", "ellipsis");
+  }
+
   await tile("Timeline").click();
   await expect(page.getByRole("region", { name: "Campaigns timeline" })).toBeVisible();
 
@@ -73,7 +88,16 @@ test("the presentation menu opens prepared views and moves the split control", a
   const org = await createOrganization(page);
   const sample = await page.request.post("/crm/v2.2/Leads", {
     headers: { "X-CRM-ORG": org.slug, Origin: new URL(page.url()).origin },
-    data: { data: [{ Last_Name: "Tile sample", Company: "Example Company" }] },
+    data: {
+      data: [
+        {
+          Last_Name: "Tile sample",
+          Company: "Example Company",
+          Designation: "Regional Operations Coordinator",
+          Lead_Source: "Advertisement",
+        },
+      ],
+    },
   });
   expect(sample.ok()).toBe(true);
   const leads = moduleListDefaultPath(org.slug, "Leads");
@@ -107,4 +131,24 @@ test("the presentation menu opens prepared views and moves the split control", a
   await expect(viewTypes.getByRole("button").nth(5)).toHaveAccessibleName("Table View");
   await page.reload();
   await expect(viewTypes.getByRole("button").nth(5)).toHaveAccessibleName("Table View");
+
+  await design.selectOption({ label: "Leads - Custom List View" });
+  const custom = page.locator('[data-prepared-list="custom"]');
+  const title = custom.locator('.canvas-field[data-field="Designation"]');
+  const company = custom.locator('.canvas-field[data-field="Company"]');
+  const source = custom.locator('.canvas-field[data-field="Lead_Source"]');
+  await custom.evaluate((element) => {
+    element.style.width = "410px";
+  });
+  for (const field of [title, source]) {
+    const label = field.locator(".canvas-field-label");
+    const value = field.locator(".canvas-field-value");
+    await expect(label).toHaveCSS("white-space", "nowrap");
+    const [labelBox, valueBox] = await Promise.all([label.boundingBox(), value.boundingBox()]);
+    if (!labelBox || !valueBox) throw new Error("Expected a labelled field");
+    expect(valueBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width);
+  }
+  const [titleBox, companyBox] = await Promise.all([title.boundingBox(), company.boundingBox()]);
+  if (!titleBox || !companyBox) throw new Error("Expected a title and company");
+  expect(companyBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
 });

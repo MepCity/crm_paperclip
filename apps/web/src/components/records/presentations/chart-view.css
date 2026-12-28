@@ -1,3 +1,7 @@
+.list-chart {
+  container-type: inline-size;
+}
+
 .list-chart-toolbar,
 .list-chart-tools,
 .list-chart-choice,
@@ -74,7 +78,9 @@
 }
 
 .list-chart-dates select {
-  width: var(--size-list-chart-date);
+  width: min(var(--size-list-chart-date), var(--size-list-chart-date-fluid));
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .list-chart-dates > span > select {
@@ -94,6 +100,7 @@
 }
 
 .list-chart-dates [data-part="edit-period"] {
+  flex: none;
   height: var(--size-list-chart-control);
   padding-inline: var(--space-1);
   border: 1px solid var(--color-control-border);

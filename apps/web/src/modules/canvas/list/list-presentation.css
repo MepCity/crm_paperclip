@@ -60,9 +60,16 @@
   gap: var(--space-1);
 }
 
-[data-prepared-list="custom"] .canvas-field[data-label="left"] > .canvas-field-label {
+[data-prepared-list="custom"] .canvas-field[data-label="left"] {
   flex: none;
-  width: auto;
+  width: max-content;
+  max-width: 100%;
+}
+
+[data-prepared-list="custom"] .canvas-field[data-label="left"] > .canvas-field-label {
+  width: max-content;
+  max-width: none;
+  overflow-wrap: normal;
   white-space: nowrap;
 }
 

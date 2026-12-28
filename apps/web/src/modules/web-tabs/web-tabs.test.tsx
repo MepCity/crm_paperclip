@@ -131,6 +131,19 @@ describe("web tab editor", () => {
 });
 
 describe("web tab list", () => {
+  it("shows the localized empty row and still opens the create page", async () => {
+    render(
+      <LanguageProvider language="tr">
+        <WebTabList orgSlug="acme" tabs={[]} profiles={[]} members={[]} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Web Sekmesi" })).toBeTruthy();
+    expect(screen.getAllByRole("row")).toHaveLength(1);
+    expect(screen.getByText("Kayıt Listelenmedi")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Yeni Sekme" }));
+    expect(push).toHaveBeenCalledWith("/crm/acme/settings/web-tabs/create");
+  });
+
   it("asks before it deletes", async () => {
     deleteWebTab.mockResolvedValue({ status: "success" });
     render(
@@ -138,7 +151,9 @@ describe("web tab list", () => {
         <WebTabList orgSlug="acme" tabs={[tab("1", "Site")]} profiles={[]} members={[]} />
       </LanguageProvider>,
     );
-    expect(screen.getByText("1 / 25 sekme")).toBeTruthy();
+    expect(
+      screen.getByText("Her biri benzersiz adlı, en fazla 25 sekme oluşturabilirsiniz."),
+    ).toBeTruthy();
     expect(screen.getByText("Yalnızca yöneticiler")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Site sekmesini sil" }));
     expect(deleteWebTab).not.toHaveBeenCalled();

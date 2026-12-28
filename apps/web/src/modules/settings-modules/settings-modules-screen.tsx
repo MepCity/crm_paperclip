@@ -37,6 +37,7 @@ import { moduleEntry } from "@/modules/directory";
 import { CreateModuleDialog } from "./create-module-dialog";
 import { TEAM_MODULE_TABS } from "./fields-model";
 import { MadeModuleActions, MadeModuleStatus } from "./made-module-actions";
+import { ModuleSubtabIntro } from "./module-subtab-intro";
 import { ModuleTabs } from "./module-tabs";
 import type { ModuleSummary } from "./port";
 import { RenameModuleDialog } from "./rename-module-dialog";
@@ -109,7 +110,11 @@ export function SettingsModulesScreen({
       <div className="px-6">
         <ModuleTabs orgSlug={orgSlug} current="modules" />
       </div>
-      <div className="p-6">
+      <ModuleSubtabIntro
+        title={t("setup.pages.modules")}
+        description={t("teamModules.list.intro")}
+      />
+      <div className="p-6 pt-0">
         <div className="mb-4 flex flex-wrap items-center gap-4">
           <SettingsListSearch
             label={copy("Search modules")}

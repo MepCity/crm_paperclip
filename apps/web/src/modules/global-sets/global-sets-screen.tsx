@@ -5,10 +5,10 @@ import { formatDateTime } from "@crm/core/format";
 import type { GlobalSetRow } from "@crm/core/records/global-set-service";
 import { compareText, findsText } from "@crm/core/text";
 import { useRouter } from "next/navigation";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Link as DialogLink } from "react-aria-components";
 import { SettingsListSearch } from "@/components/settings/list-search";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
 import {
   Table,
@@ -18,13 +18,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { ModuleSubtabIntro } from "@/modules/settings-modules/module-subtab-intro";
 import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
-import { useChange } from "../settings-pipelines/parts";
-import { deleteGlobalSet } from "./actions";
 import { SetDialog } from "./set-dialog";
 import { shownName } from "./set-draft";
 
@@ -61,10 +61,14 @@ export function GlobalSetsScreen({
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
-  const { busy, error, run, clear } = useChange();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ id?: string; title: string } | null>(null);
-  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const editorTrigger = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (editing) return;
+    editorTrigger.current?.focus();
+    editorTrigger.current = null;
+  }, [editing]);
 
   const all = entries(sets)
     .map((set) => ({
@@ -77,48 +81,76 @@ export function GlobalSetsScreen({
   const rows = all.filter(
     ({ shown, name }) => findsText(shown, query.trim()) || findsText(name, query.trim()),
   );
-  const change = (user: string | undefined, time: string | undefined) =>
-    user && time
-      ? text("by", { name: members[user] ?? "–", time: formatDateTime(time, format) })
-      : "–";
+  const audit = (user: string | undefined, time: string | undefined) => {
+    const name = user ? members[user] : undefined;
+    if (!name && !time) return "-";
+    return (
+      <div className="flex items-center gap-2 py-1">
+        <UserAvatarPlaceholder size="var(--size-global-set-avatar)" />
+        <div>
+          <span>{name || "-"}</span>
+          <span className="block text-sm text-text-muted">
+            {time ? formatDateTime(time, format) : "-"}
+          </span>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <section
       aria-label={text("title")}
-      className="space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
+      className="rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
       <ModuleTabs orgSlug={orgSlug} current="global-sets" />
-      <p className="text-md text-text-muted">{text("intro")}</p>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <ModuleSubtabIntro title={text("title")} description={text("intro")} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <SettingsListSearch
           label={text("search")}
+          placeholder={t("common.actions.search")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Button size="settings" onPress={() => setEditing({ title: text("create") })}>
+        <Button
+          size="settings"
+          onPress={({ target }) => {
+            if (target instanceof HTMLElement) editorTrigger.current = target;
+            setEditing({ title: text("create") });
+          }}
+        >
           {text("create")}
         </Button>
       </div>
       <Table>
         <TableHeader>
           <TableRow>
-            {["name", "usedIn", "createdBy", "modifiedBy", "actions"].map((column) => (
-              <TableHead key={column}>{text(column)}</TableHead>
-            ))}
+            <TableHead>{text("name")}</TableHead>
+            <TableHead className="w-(--size-global-set-usage)">{text("usedIn")}</TableHead>
+            <TableHead>{text("createdBy")}</TableHead>
+            <TableHead>{text("modifiedBy")}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={5} emptyMessage={text(all.length ? "noMatch" : "empty")}>
+        <TableBody columnCount={4} emptyMessage={text(all.length ? "noMatch" : "empty")}>
           {rows.map((set) => (
             <TableRow key={set.id}>
               <TableCell>
-                <span className="font-semibold">{set.shown}</span>
+                <DialogLink
+                  className="cursor-pointer rounded-sm text-primary data-hovered:underline focus-visible:outline-focus-ring"
+                  render={(props) => <span {...props} aria-haspopup="dialog" />}
+                  onPress={({ target }) => {
+                    if (target instanceof HTMLElement) editorTrigger.current = target;
+                    setEditing({ id: set.id, title: text("edit", { name: set.shown }) });
+                  }}
+                >
+                  {set.shown}
+                </DialogLink>
                 {set.description ? (
                   <span className="block break-words text-sm text-text-muted">
                     {set.description}
                   </span>
                 ) : null}
               </TableCell>
-              <TableCell>
+              <TableCell className="wrap-anywhere">
                 {set.usedIn.length
                   ? set.usedIn.map(({ module, label, fields }, index) => (
                       <Fragment key={module}>
@@ -142,38 +174,8 @@ export function GlobalSetsScreen({
                     ))
                   : "-"}
               </TableCell>
-              <TableCell>{change(set.createdBy, set.createdTime)}</TableCell>
-              <TableCell>{change(set.modifiedBy, set.modifiedTime)}</TableCell>
-              <TableCell>
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={text("editSet", { name: set.shown })}
-                    onPress={() =>
-                      setEditing({ id: set.id, title: text("edit", { name: set.shown }) })
-                    }
-                  >
-                    {t("common.actions.edit")}
-                  </Button>
-                  {set.ready ? null : (
-                    <span title={set.usedIn.length ? text("inUse") : undefined}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        isDisabled={set.usedIn.length > 0}
-                        aria-label={text("deleteSet", { name: set.shown })}
-                        onPress={() => {
-                          clear();
-                          setDeleting(set);
-                        }}
-                      >
-                        {t("common.actions.delete")}
-                      </Button>
-                    </span>
-                  )}
-                </div>
-              </TableCell>
+              <TableCell>{audit(set.createdBy, set.createdTime)}</TableCell>
+              <TableCell>{audit(set.modifiedBy, set.modifiedTime)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -188,26 +190,6 @@ export function GlobalSetsScreen({
             router.refresh();
           }}
           onClose={() => setEditing(null)}
-        />
-      ) : null}
-      {deleting ? (
-        <ConfirmDialog
-          tone="danger"
-          isOpen
-          onOpenChange={(open) => {
-            if (!open) setDeleting(null);
-          }}
-          title={text("deleteTitle", { name: deleting.name })}
-          message={text("deleteMessage")}
-          confirmLabel={text("deleteConfirm")}
-          cancelLabel={t("common.actions.cancel")}
-          busy={busy}
-          errorMessage={error}
-          onConfirm={async () => {
-            if (!(await run(() => deleteGlobalSet(orgSlug, deleting.id, deleting.name)))) return;
-            setDeleting(null);
-            router.refresh();
-          }}
         />
       ) : null}
     </section>

@@ -343,6 +343,7 @@ const TEXT_TOKENS = [
   "--text-settings-api-total",
   "--text-settings-webforms-start",
   "--text-settings-connections-group",
+  "--text-module-subtab-title",
 ] as const;
 
 const WEIGHT_TOKENS = [
@@ -1238,6 +1239,8 @@ const SIZE_GROUPS = [
       "--space-4",
       "--space-6",
       "--space-8",
+      "--space-module-subtab-top",
+      "--space-module-subtab-controls",
       "--size-tooltip-slide",
       "--size-task-title",
       "--size-import-upload-width",
@@ -1384,6 +1387,16 @@ const SIZE_GROUPS = [
       "--size-settings-variable-action-gap",
       "--size-settings-assignment-heading-gap",
       "--size-settings-assignment-icon-gap",
+      "--size-web-tabs-copy",
+      "--size-web-tabs-empty-row",
+      "--size-global-set-usage",
+      "--size-global-set-avatar",
+      "--size-masking-switch-width",
+      "--size-masking-switch-height",
+      "--size-team-selling-illustration-width",
+      "--size-team-selling-illustration-height",
+      "--size-team-selling-copy",
+      "--size-list-chart-date-fluid",
       "--tracking-form-cancel-tr",
       "--leading-settings-body",
     ],

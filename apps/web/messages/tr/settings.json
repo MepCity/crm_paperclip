@@ -1093,7 +1093,7 @@
   "layoutStatus": "{name} yerleşimi durumu",
   "globalSets": {
     "title": "Genel Ayarlar",
-    "intro": "Genel ayarlar, birden çok modülün seçim listelerinin ortak kullanabildiği değer listeleridir.",
+    "intro": "Genel Ayarlar, modüller genelinde birden çok seçim listesi alanı ile ilişkili özel seçim listesi değerleri ayarıdır.",
     "create": "Genel Ayar Oluştur",
     "edit": "{name} ayarını düzenle",
     "search": "Genel ayarlarda ara",
@@ -1101,8 +1101,8 @@
     "noMatch": "Aramanızla eşleşen genel ayar yok.",
     "name": "Genel Ayar Adı",
     "usedIn": "İçinde Kullanılan",
-    "createdBy": "Oluşturan",
-    "modifiedBy": "Değiştiren",
+    "createdBy": "Oluşturan:",
+    "modifiedBy": "Değiştiren:",
     "actions": "İşlemler",
     "by": "{name}, {time}",
     "names": {

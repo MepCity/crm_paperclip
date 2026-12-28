@@ -165,7 +165,7 @@ export function ChartView({
   return (
     <section
       aria-label={t("records.chart.label", { module: label })}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
+      className="list-chart flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
     >
       <div className="list-chart-toolbar border-b border-panel-border text-md">
         <Choice

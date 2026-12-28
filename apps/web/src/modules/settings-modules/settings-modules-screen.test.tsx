@@ -63,6 +63,10 @@ describe("SettingsModulesScreen", () => {
 
   it("lists the stock modules under their translated names, each with its editor", () => {
     render(<LanguageProvider language="tr">{list}</LanguageProvider>);
+    expect(screen.getByRole("heading", { name: "Modüller" })).toBeTruthy();
+    expect(
+      screen.getByText("Kuruluş ve ekip modüllerinizi, alanlarını ve düzenlerini yönetin."),
+    ).toBeTruthy();
     for (const [name, module] of [
       ["Satış Siparişleri", "Sales_Orders"],
       ["Satın Alma Siparişleri", "Purchase_Orders"],

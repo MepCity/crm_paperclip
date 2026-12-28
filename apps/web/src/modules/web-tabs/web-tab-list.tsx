@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import {
   Table,
@@ -21,6 +22,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { moduleTabPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { ModuleSubtabIntro } from "@/modules/settings-modules/module-subtab-intro";
 import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { deleteWebTab } from "./actions";
 
@@ -67,34 +69,47 @@ export function WebTabList({
   return (
     <section
       aria-label={t("webTabs.title")}
-      className="space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
+      className="rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
       <ModuleTabs orgSlug={orgSlug} current="web-tabs" />
-      <div className="flex flex-wrap items-center gap-4">
-        <p className="grow text-md text-text-muted">
-          {t("webTabs.intro", { max: WEB_TAB_LIMITS.tabs })}
-        </p>
+      <ModuleSubtabIntro
+        title={t("webTabs.heading")}
+        description={t("webTabs.intro")}
+        descriptionClassName="max-w-(--size-web-tabs-copy)"
+      />
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-4">
         <span className="text-sm text-text-muted">
-          {t("webTabs.count", { count: tabs.length, max: WEB_TAB_LIMITS.tabs })}
+          {t("webTabs.limit", { max: WEB_TAB_LIMITS.tabs })}
         </span>
-        <Button isDisabled={full} onPress={() => router.push(`${base}/create`)}>
+        <Button size="settings" isDisabled={full} onPress={() => router.push(`${base}/create`)}>
+          <Icons.plus aria-hidden className="me-1 size-4" />
           {t("webTabs.new")}
         </Button>
       </div>
       {full && (
-        <p className="text-sm text-text-muted">{t("webTabs.full", { max: WEB_TAB_LIMITS.tabs })}</p>
+        <p className="mb-4 text-sm text-text-muted">
+          {t("webTabs.full", { max: WEB_TAB_LIMITS.tabs })}
+        </p>
       )}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("webTabs.name")}</TableHead>
-            <TableHead>{t("webTabs.link")}</TableHead>
-            <TableHead>{t("webTabs.folder")}</TableHead>
-            <TableHead>{t("webTabs.access")}</TableHead>
-            <TableHead>{t("webTabs.modified")}</TableHead>
-            <TableHead>{t("webTabs.actions")}</TableHead>
-          </TableRow>
-        </TableHeader>
+      <Table
+        className={
+          tabs.length === 0
+            ? "h-(--size-web-tabs-empty-row) rounded-md border border-border [&>table]:h-full [&_td]:p-0 [&_td]:text-(length:--text-settings-body)"
+            : undefined
+        }
+      >
+        {tabs.length > 0 && (
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("webTabs.name")}</TableHead>
+              <TableHead>{t("webTabs.link")}</TableHead>
+              <TableHead>{t("webTabs.folder")}</TableHead>
+              <TableHead>{t("webTabs.access")}</TableHead>
+              <TableHead>{t("webTabs.modified")}</TableHead>
+              <TableHead>{t("webTabs.actions")}</TableHead>
+            </TableRow>
+          </TableHeader>
+        )}
         <TableBody columnCount={6} emptyMessage={t("webTabs.empty")}>
           {tabs.map((tab) => (
             <TableRow key={tab.id}>

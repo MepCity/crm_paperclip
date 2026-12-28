@@ -16,8 +16,10 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { Problems } from "@/modules/scoring-rules/problems";
+import { ModuleSubtabIntro } from "@/modules/settings-modules/module-subtab-intro";
 import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { saveTeamSelling, switchTeamSelling } from "./actions";
+import { TeamSellingIllustration } from "./team-selling-illustration";
 
 const panel = "space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs";
 const EXAMPLES = ["manager", "engineer", "specialist"] as const;
@@ -35,10 +37,8 @@ interface RoleDraft {
 /** The setup of team selling and deal splits, below the tabs of Modules and Fields. */
 export function TeamSellingScreen(props: Parameters<typeof TeamSelling>[0]) {
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-surface px-6 shadow-xs">
-        <ModuleTabs orgSlug={props.orgSlug} current="team-selling" />
-      </div>
+    <div className="rounded-lg border border-border bg-surface p-6 shadow-xs">
+      <ModuleTabs orgSlug={props.orgSlug} current="team-selling" />
       <TeamSelling {...props} />
     </div>
   );
@@ -60,21 +60,31 @@ function TeamSelling({
   const [saved, setSaved] = useState<number | null>(null);
   if (!settings && !started)
     return (
-      <section aria-label={t("dealTeams.title")} className={`${panel} py-16 text-center`}>
-        <h2 className="text-xl font-semibold text-text">{t("dealTeams.emptyTitle")}</h2>
-        <p className="mx-auto max-w-2xl text-md text-text-muted">{t("dealTeams.emptyText")}</p>
-        <Button onPress={() => setStarted(true)}>{t("dealTeams.start")}</Button>
+      <section aria-label={t("dealTeams.title")}>
+        <ModuleSubtabIntro title={t("dealTeams.emptyTitle")} />
+        <div className="flex flex-col items-center text-center">
+          <TeamSellingIllustration />
+          <p className="mt-2 max-w-(--size-team-selling-copy) text-(length:--text-settings-body) leading-(--leading-settings-body) text-text">
+            {t("dealTeams.emptyText")}
+          </p>
+          <Button className="mt-(--space-module-subtab-controls)" onPress={() => setStarted(true)}>
+            {t("dealTeams.start")}
+          </Button>
+        </div>
       </section>
     );
   // A saved change starts the form again from what is stored.
   return (
-    <SetupForm
-      key={settings?.revision ?? 0}
-      {...{ orgSlug, settings, layouts }}
-      isSaved={saved !== null && saved !== (settings?.revision ?? 0)}
-      onSaved={() => setSaved(settings?.revision ?? 0)}
-      onCancel={settings ? undefined : () => setStarted(false)}
-    />
+    <>
+      <ModuleSubtabIntro title={t("dealTeams.emptyTitle")} />
+      <SetupForm
+        key={settings?.revision ?? 0}
+        {...{ orgSlug, settings, layouts }}
+        isSaved={saved !== null && saved !== (settings?.revision ?? 0)}
+        onSaved={() => setSaved(settings?.revision ?? 0)}
+        onCancel={settings ? undefined : () => setStarted(false)}
+      />
+    </>
   );
 }
 
