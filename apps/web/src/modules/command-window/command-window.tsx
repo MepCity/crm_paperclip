@@ -64,6 +64,8 @@ export function CommandWindowTool({
   const [state, setState] = useState(NOTHING);
   const panelOpening = usePanelOpening();
   const [view, setView] = useState<"closed" | "commands" | "keys">("closed");
+  // Reopened while it still fades out, the window starts empty as at any other opening.
+  const [opening, setOpening] = useState(0);
   const returnTo = useRef<HTMLElement | null>(null);
   const trigger = usePanelReturnFocus(view !== "closed", returnTo);
   const { run, question } = useCommandRunner(orgSlug, userId);
@@ -94,6 +96,7 @@ export function CommandWindowTool({
     if (view === "closed") {
       const active = document.activeElement;
       returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      setOpening((count) => count + 1);
     }
     panelOpening();
     setView("commands");
@@ -152,6 +155,7 @@ export function CommandWindowTool({
             ) : (
               <ApiProvider orgSlug={orgSlug}>
                 <CommandsView
+                  key={opening}
                   orgSlug={orgSlug}
                   config={config}
                   state={state}
