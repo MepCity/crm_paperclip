@@ -1,4 +1,5 @@
 {
+  "manageAccessDenied": "Kullanıcıları, rolleri ve profilleri yönetme izniniz yok.",
   "locale": "Lokalizasyon Bilgisi",
   "language": "Dil",
   "editLocale": "Lokalizasyon bilgisini düzenle",

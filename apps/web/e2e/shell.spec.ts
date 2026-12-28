@@ -74,6 +74,37 @@ test("Home, settings, user identity and sign out work inside the shell", async (
   await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
 
+test("Turkish footer labels fit within the utility strip at 1485 by 812", async ({ page }) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
+  const language = await page.request.put("/api/personal-settings/language", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { language: "tr" },
+  });
+  expect(language.ok()).toBe(true);
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  const footer = page.getByRole("contentinfo");
+  for (const label of ["İşaretlemelerim", "Sohbetler", "Kişiler", "Yardım"]) {
+    const text = footer.getByRole("button", { name: label, exact: true }).getByText(label, {
+      exact: true,
+    });
+    await expect(text).toBeVisible();
+    expect(
+      await text.evaluate((span) => {
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        const textBounds = range.getBoundingClientRect();
+        const footerBounds = span.closest("footer")?.getBoundingClientRect();
+        return Boolean(
+          footerBounds &&
+            textBounds.top >= footerBounds.top &&
+            textBounds.bottom <= Math.min(footerBounds.bottom, window.innerHeight),
+        );
+      }),
+    ).toBe(true);
+  }
+});
+
 test("Solutions and Cases open as ungrouped rows with exactly one current row", async ({
   page,
 }) => {

@@ -1,4 +1,5 @@
 {
+  "manageAccessDenied": "You do not have permission to manage users, roles and profiles.",
   "locale": "Locale Information",
   "language": "Language",
   "editLocale": "Edit locale information",

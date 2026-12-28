@@ -546,12 +546,20 @@ export function invalidateModuleLists(
   recordId?: RecordId,
 ) {
   void queryClient.invalidateQueries({ queryKey: apiKeys.timelines(orgSlug) });
+  invalidateModuleListQueries(queryClient, orgSlug, module);
+  if (recordId)
+    void queryClient.invalidateQueries({ queryKey: apiKeys.record(orgSlug, module, recordId) });
+}
+
+function invalidateModuleListQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  orgSlug: string,
+  module: ModuleApiName,
+) {
   void queryClient.invalidateQueries({ queryKey: listQueriesPrefix(orgSlug, module) });
   void queryClient.invalidateQueries({ queryKey: countQueriesPrefix(orgSlug, module) });
   void queryClient.invalidateQueries({ queryKey: summarizeQueriesPrefix(orgSlug, module) });
   invalidatePicklistHistory(queryClient, orgSlug, module);
-  if (recordId)
-    void queryClient.invalidateQueries({ queryKey: apiKeys.record(orgSlug, module, recordId) });
 }
 
 /** Re-requests open list and count queries for a module; does not reload module metadata. */
@@ -603,13 +611,39 @@ export function useDeleteRecords(module: ModuleApiName) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (ids: readonly RecordId[]) => service.delete(module, ids),
-    onSuccess: (_result, ids) => {
-      invalidateModuleLists(queryClient, orgSlug, module);
-      for (const id of ids) {
-        void queryClient.invalidateQueries({ queryKey: apiKeys.record(orgSlug, module, id) });
-      }
-    },
+    onSuccess: (_result, ids) => refreshAfterRecordDeletion(queryClient, orgSlug, module, ids),
   });
+}
+
+export function refreshAfterRecordDeletion(
+  queryClient: ReturnType<typeof useQueryClient>,
+  orgSlug: string,
+  module: ModuleApiName,
+  ids: readonly RecordId[],
+) {
+  const timelines = apiKeys.timelines(orgSlug);
+  const links = apiKeys.links(orgSlug);
+  for (const id of ids) {
+    for (const queryKey of [
+      apiKeys.record(orgSlug, module, id),
+      [...timelines, module, id],
+      [...links, module, id],
+    ]) {
+      // The detail page can still be mounted. Let a later visit ask the server what happened.
+      void queryClient.cancelQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+      queryClient.removeQueries({ queryKey, type: "inactive" });
+    }
+  }
+  const deleted = new Set(ids);
+  for (const queryKey of [timelines, links]) {
+    void queryClient.invalidateQueries({
+      queryKey,
+      predicate: ({ queryKey: [, , , ownerModule, ownerId] }) =>
+        ownerModule !== module || typeof ownerId !== "string" || !deleted.has(ownerId),
+    });
+  }
+  invalidateModuleListQueries(queryClient, orgSlug, module);
 }
 
 /** What deleting these records would take along; asked anew every time a confirmation opens. */

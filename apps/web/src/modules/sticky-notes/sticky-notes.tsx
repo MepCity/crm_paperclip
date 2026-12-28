@@ -224,7 +224,8 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
               ))}
               <Button
                 variant="primary"
-                className="fixed right-6 size-12 min-w-0 rounded-full! p-0"
+                size="compact"
+                className="fixed right-6 size-12 min-w-0 rounded-full!"
                 style={{ bottom: window.innerHeight - room.height + 24, zIndex: pile.length + 1 }}
                 aria-label={t("stickyNotes.create")}
                 isDisabled={notes === null}

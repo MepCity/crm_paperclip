@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import type { NoteListItem } from "./note-list";
 import { NoteRow } from "./note-row";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -77,6 +80,17 @@ describe("NoteRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onDelete).not.toHaveBeenCalled();
     expect(screen.queryByText("Delete Note")).toBeNull();
+  });
+
+  it("labels the note actions in Turkish", () => {
+    render(
+      <LanguageProvider language="tr">
+        <NoteRow item={baseItem} onEdit={vi.fn()} onDelete={vi.fn()} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Notu düzenle" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Notu Sil" }));
+    expect(screen.getByRole("alertdialog", { name: "Notu Sil" })).toBeTruthy();
   });
 
   it("handles async onDelete resolution properly", async () => {

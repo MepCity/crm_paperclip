@@ -132,8 +132,8 @@ export function WebformEmbedDialog({
               </div>
               <Button
                 variant="ghost"
-                size="sm"
-                className="size-8 p-0"
+                size="compact"
+                className="size-8"
                 onClick={() => onOpenChange(false)}
               >
                 <Icons.close className="size-4" />

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { moduleScreens, resolveModuleScreen } from "../registry";
 import { dealsScreenDefinition } from "./definition";
+import { dealRecord } from "./test-metadata";
 
 test("exports a complete Deals module screen definition", () => {
   expect(dealsScreenDefinition).toMatchObject({
@@ -13,7 +14,15 @@ test("exports a complete Deals module screen definition", () => {
   });
   expect(dealsScreenDefinition.detail.hasPortrait).toBe(false);
   expect(dealsScreenDefinition.detail.recordNavigation).toBe(false);
-  expect(dealsScreenDefinition.detail.headerCurrency).toBe(true);
+  expect(
+    dealsScreenDefinition.detail.header(dealRecord({ Amount: 50 }), {
+      format: {
+        locale: "en-US",
+        timeZone: "UTC",
+        homeCurrency: "EUR",
+      },
+    }).subtitle,
+  ).toBe("€50.00");
   expect(dealsScreenDefinition.detail.statusRibbon).toBeUndefined();
   expect(dealsScreenDefinition.detail.headerCommands).toEqual([
     { id: "send-email", label: "Send Email", variant: "primary" },

@@ -10,6 +10,10 @@ test("Home opens the components at once", async ({ page, pageErrors }) => {
   await expect(page.getByTestId("home-canvas")).toBeVisible();
   await expect(page.getByTestId("home-onboarding")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Home page: Manager's Home" })).toBeVisible();
+  const more = page.getByRole("button", { name: "More options", exact: true });
+  await expect(more).toHaveCSS("width", "32px");
+  await expect(more).toHaveCSS("height", "32px");
+  await expect(more.locator("svg")).toHaveCSS("width", "16px");
   await expect(page.getByText("Last 4 Quarters Performance Overview").first()).toBeVisible();
   assertNoPageErrors(pageErrors);
 });

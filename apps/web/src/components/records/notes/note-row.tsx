@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { useFormat } from "@/lib/format-context";
 import type { NoteListItem } from "./note-list";
@@ -19,6 +20,7 @@ export interface NoteRowProps {
 }
 
 export function NoteRow({ item, onEdit, onDelete }: NoteRowProps) {
+  const t = useUiTranslations();
   const copy = useUtilityLabel();
   const orgFormat = useFormat();
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -63,7 +65,7 @@ export function NoteRow({ item, onEdit, onDelete }: NoteRowProps) {
             <Button
               variant="icon"
               size="sm"
-              aria-label={copy("Edit note")}
+              aria-label={t("records.utilities.editNote")}
               onPress={() => onEdit(item.id)}
             >
               <Pencil aria-hidden="true" className="h-4 w-4" />
@@ -73,7 +75,7 @@ export function NoteRow({ item, onEdit, onDelete }: NoteRowProps) {
             <Button
               variant="icon"
               size="sm"
-              aria-label={copy("Delete note")}
+              aria-label={t("records.utilities.deleteNoteAction")}
               onPress={() => setConfirming(true)}
             >
               <Trash2 aria-hidden="true" className="h-4 w-4" />

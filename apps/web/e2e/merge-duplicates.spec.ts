@@ -1,6 +1,7 @@
 import { signUpNewUser } from "./support/auth";
-import { moduleListDefaultPath } from "./support/crm-paths";
+import { moduleListDefaultPath, moduleRecordPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
+import { createRecord } from "./support/records";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
 const CONTACTS_TAB = "Contacts";
@@ -108,5 +109,54 @@ test.describe("Find and merge duplicates", () => {
     await page.getByRole("menuitem", { name: "Find and Merge Duplicates" }).click();
     await expect(page.getByRole("heading", { name: "Find and Merge Duplicates" })).toBeVisible();
     ignoreFailedResponses(pageErrors, [400]);
+  });
+
+  test("wraps a 100-character unbroken value inside its comparison cell", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 812 });
+    await signUpNewUser(page);
+    const { slug } = await createOrganization(page);
+    const lastName = "Wrap comparison";
+    const longValue = "W".repeat(100);
+    const recordId = await createRecord(page, slug, CONTACTS_TAB, {
+      Last_Name: lastName,
+      Description: longValue,
+    });
+    await createRecord(page, slug, CONTACTS_TAB, { First_Name: "Duplicate", Last_Name: lastName });
+
+    await page.goto(moduleRecordPath(slug, CONTACTS_TAB, recordId));
+    await page.getByRole("button", { name: "More Options" }).click();
+    await page.getByRole("menuitem", { name: "Find and Merge Duplicates" }).click();
+    const criteria = page.getByRole("textbox", { name: "Value field" });
+    await expect(criteria.nth(1)).toHaveValue(lastName);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const matches = page.getByRole("table", { name: "Matching records" });
+    await matches
+      .getByRole("row")
+      .filter({ hasText: `Duplicate ${lastName}` })
+      .locator("label")
+      .click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+
+    const cell = page.getByRole("cell").filter({ hasText: longValue });
+    await expect(cell).toBeVisible();
+    await expect
+      .poll(() =>
+        cell.evaluate((element, value) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.textContent !== value) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const lines = [...range.getClientRects()];
+            const bounds = element.getBoundingClientRect();
+            return (
+              lines.length > 1 &&
+              lines.every((line) => line.left >= bounds.left && line.right <= bounds.right)
+            );
+          }
+          return false;
+        }, longValue),
+      )
+      .toBe(true);
   });
 });

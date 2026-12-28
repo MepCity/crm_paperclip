@@ -188,6 +188,40 @@ describe("line item views", () => {
     expect(screen.getByRole("textbox", { name: "Description 1" })).toHaveProperty("value", "First");
   });
 
+  it("uses the home currency's symbol placement on the order total", () => {
+    const format = {
+      ...DOTTED,
+      currencies: {
+        TRY: {
+          symbol: "TL",
+          prefixSymbol: false,
+          decimalPlaces: 2,
+          exchangeRate: 1,
+          isActive: true,
+        },
+      },
+    };
+    const row = {
+      ...emptyRow(),
+      product: { module: "Products", id: "p", name: "Widget" },
+      listPrice: "10",
+      quantity: "3",
+    };
+    const { container } = render(
+      <FormatProvider format={format}>
+        <LineItemEditor
+          title="Quoted Items"
+          rows={[row]}
+          header={EMPTY_HEADER}
+          taxes={[]}
+          onRowsChange={() => {}}
+          onHeaderChange={() => {}}
+        />
+      </FormatProvider>,
+    );
+    expect(container.querySelector('[data-total="order"]')?.textContent).toBe("30,00 TL");
+  });
+
   it("shows the Turkish labels and keeps renamed fields", () => {
     render(
       <LanguageProvider language="tr">

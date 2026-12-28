@@ -185,6 +185,15 @@ test("administrator manages profiles, roles, groups and sharing", async ({
     await rep.goto(`${base}/profiles`);
     await expect(rep.getByText("Access denied")).toBeVisible();
     await expect(rep.getByRole("link", { name: "Profiles", exact: true })).toHaveCount(0);
+    const language = await rep.request.put("/api/personal-settings/language", {
+      headers: { Origin: new URL(rep.url()).origin },
+      data: { language: "tr" },
+    });
+    expect(language.ok()).toBe(true);
+    await rep.reload();
+    await expect(
+      rep.getByRole("alert").getByRole("heading", { name: "Erişim reddedildi" }),
+    ).toBeVisible();
   } finally {
     await repContext.close();
   }
