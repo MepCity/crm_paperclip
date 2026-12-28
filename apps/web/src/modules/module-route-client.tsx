@@ -5,6 +5,7 @@ import { type ReactNode, Suspense, use } from "react";
 import { ListSkeleton } from "@/components/records/list/list-skeleton";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { PageHydration } from "@/lib/api/client/page-hydration";
 import { ConvertedLeadGate } from "./leads/converted-lead-gate";
 
@@ -137,12 +138,10 @@ function Permitted({
   children: ReactNode;
 }) {
   const permissions = usePermissions();
-  const flags = permissions?.modules[module];
   if (
     permissions &&
-    flags &&
-    (!flags.view ||
-      !flags[routePermission[kind]] ||
+    (!moduleAllows(permissions, module, "view") ||
+      !moduleAllows(permissions, module, routePermission[kind]) ||
       (kind === "tags" && !permissions.tools.tags) ||
       (makesViews.has(kind) && !permissions.tools.manageViews))
   )

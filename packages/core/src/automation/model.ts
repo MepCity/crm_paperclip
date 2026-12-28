@@ -144,12 +144,21 @@ export const recipientSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.enum(["user", "role", "group"]), id }),
 ]);
 
+export const TASK_DUE_DAYS_MIN = -365;
+export const TASK_DUE_DAYS_MAX = 365;
+export const taskDueDaysSchema = z
+  .number()
+  .int()
+  .min(TASK_DUE_DAYS_MIN)
+  .max(TASK_DUE_DAYS_MAX)
+  .nullable();
+
 export const actionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("field_update"), field: fieldName, value: fieldUpdateValueSchema }),
   z.object({
     kind: z.literal("create_task"),
     subject: text(255),
-    dueInDays: z.number().int().min(-365).max(365).nullable(),
+    dueInDays: taskDueDaysSchema,
     /** What `dueInDays` counts; days when absent. */
     dueUnit: z.enum(["days", "business_days", "months"]).optional(),
     /** A reminder this many days before the due date, at a time of the organization. */

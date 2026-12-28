@@ -1,10 +1,11 @@
 "use client";
 
-import type {
-  AutomationRun,
-  RuleTrigger,
-  ScheduledActions,
-  StoredWorkflowRule,
+import {
+  type AutomationRun,
+  type RuleTrigger,
+  type ScheduledActions,
+  type StoredWorkflowRule,
+  taskDueDaysSchema,
 } from "@crm/core/automation/model";
 import { useState } from "react";
 import { isDayField } from "@/components/records/criteria/criteria-draft";
@@ -163,13 +164,23 @@ export function WorkflowEditor({
       head={head}
       onHead={setHead}
       draft={[trigger, branches]}
-      onSave={() =>
-        saveWorkflowRule(
+      onSave={async () => {
+        const input = branches.map(branchInput);
+        const invalidDueDate = input.some(({ actions, scheduled }) =>
+          [...actions, ...scheduled.flatMap((schedule) => schedule.actions)].some(
+            (action) =>
+              action.kind === "create_task" &&
+              !taskDueDaysSchema.safeParse(action.dueInDays).success,
+          ),
+        );
+        if (invalidDueDate)
+          return { ok: false, code: "invalid", fields: { dueInDays: ["task_due_days"] } };
+        return saveWorkflowRule(
           orgSlug,
-          { module: choices.module, ...head, trigger, branches: branches.map(branchInput) },
+          { module: choices.module, ...head, trigger, branches: input },
           rule && { id: rule.id, revision: rule.revision },
-        )
-      }
+        );
+      }}
     >
       <section aria-label={t("automation.when.title")} className={cardClass}>
         <h3 className="text-lg font-semibold text-text">{t("automation.when.title")}</h3>

@@ -12,7 +12,7 @@ import {
 } from "../errors";
 import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
-import { type OrgContext, withOrg } from "../tenancy";
+import { type OrgContext, pendingInvitation, withOrg } from "../tenancy";
 import { userNameFor } from "../tenancy/personal-settings";
 import type { Transaction } from "../tenancy/types";
 import { compareText } from "../text";
@@ -82,7 +82,10 @@ export type ProfileSummary = {
   createdByName: string | null;
   modifiedByName: string | null;
 };
-export type ProfileDetail = ProfileSummary & { permissions: ProfilePermissions };
+export type ProfileDetail = ProfileSummary & {
+  permissions: ProfilePermissions;
+  hasPendingInvitations: boolean;
+};
 export type RoleNode = {
   id: string;
   name: string;
@@ -195,6 +198,25 @@ async function profileCounts(tx: Transaction, orgId: string): Promise<Map<string
   return new Map(rows.map((r) => [r.id, r.total]));
 }
 
+const pendingForProfile = (orgId: string, profileId: string) =>
+  and(
+    eq(schema.invitations.organizationId, orgId),
+    eq(schema.invitations.profileId, profileId),
+    pendingInvitation(new Date()),
+  );
+
+async function hasPendingInvitations(
+  tx: Transaction,
+  where: ReturnType<typeof pendingForProfile>,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: schema.invitations.id })
+    .from(schema.invitations)
+    .where(where)
+    .limit(1);
+  return rows.length > 0;
+}
+
 function toProfile(
   row: typeof schema.accessProfiles.$inferSelect,
   counts: Map<string, number>,
@@ -258,6 +280,7 @@ export async function getProfile(ctx: OrgContext, id: string): Promise<ProfileDe
         await userNames(tx, [row.createdBy, row.modifiedBy]),
       ),
       permissions: parseStoredPermissions(row.permissions, row.kind),
+      hasPendingInvitations: await hasPendingInvitations(tx, pendingForProfile(ctx.orgId, row.id)),
     };
   });
 }
@@ -305,6 +328,7 @@ export async function cloneProfile(
     return {
       ...toProfile(row, new Map()),
       permissions: parseStoredPermissions(row.permissions, row.kind),
+      hasPendingInvitations: false,
     };
   });
 }
@@ -375,6 +399,10 @@ export async function updateProfile(
     return {
       ...toProfile(updated, await profileCounts(tx, ctx.orgId)),
       permissions: parseStoredPermissions(updated.permissions, updated.kind),
+      hasPendingInvitations: await hasPendingInvitations(
+        tx,
+        pendingForProfile(ctx.orgId, updated.id),
+      ),
     };
   });
 }
@@ -392,22 +420,22 @@ export async function deleteProfile(
     if (row.kind !== "custom") throw new ConflictError("System profiles cannot be deleted.");
     assertProfileWithin(actor, state, row.id);
     const users = (await profileCounts(tx, ctx.orgId)).get(row.id) ?? 0;
-    const [inviteRow] = await tx
-      .select({ total: count() })
-      .from(schema.invitations)
-      .where(
-        and(
-          eq(schema.invitations.organizationId, ctx.orgId),
-          eq(schema.invitations.profileId, row.id),
-        ),
-      );
-    const inUse = users > 0 || (inviteRow?.total ?? 0) > 0;
+    const invitations = pendingForProfile(ctx.orgId, row.id);
+    const inUse = users > 0 || (await hasPendingInvitations(tx, invitations));
     if (inUse) {
       if (!values.replacementProfileId) {
-        throw new ValidationError({ replacementProfileId: ["Choose a replacement profile."] });
+        throw new ValidationError({
+          replacementProfileId: [
+            errorText("chooseReplacementProfile", "Choose a replacement profile."),
+          ],
+        });
       }
       if (values.replacementProfileId === row.id) {
-        throw new ValidationError({ replacementProfileId: ["Choose a different profile."] });
+        throw new ValidationError({
+          replacementProfileId: [
+            errorText("chooseDifferentProfile", "Choose a different profile."),
+          ],
+        });
       }
       const replacement = await loadProfile(tx, ctx.orgId, values.replacementProfileId);
       const legacy = replacement.kind === "administrator" ? "admin" : "member";
@@ -423,13 +451,9 @@ export async function deleteProfile(
       await tx
         .update(schema.invitations)
         .set({ profileId: replacement.id, role: legacy })
-        .where(
-          and(
-            eq(schema.invitations.organizationId, ctx.orgId),
-            eq(schema.invitations.profileId, row.id),
-          ),
-        );
+        .where(invitations);
     }
+    // The foreign key clears the profile on invitations that are no longer pending.
     await tx
       .delete(schema.accessProfiles)
       .where(

@@ -147,7 +147,7 @@ export async function organizationSystemContext(orgId: string, userId = ""): Pro
 }
 
 const missingOrg = () => new NotFoundError();
-const pending = (now: Date) =>
+export const pendingInvitation = (now: Date) =>
   and(
     isNull(schema.invitations.acceptedAt),
     isNull(schema.invitations.revokedAt),
@@ -900,7 +900,7 @@ export async function createInvitation(
           and(
             eq(schema.invitations.organizationId, ctx.orgId),
             eq(schema.invitations.email, values.email),
-            pending(now),
+            pendingInvitation(now),
           ),
         );
       let legacyRole: OrgRole = values.role;
@@ -958,7 +958,7 @@ export async function listInvitations(ctx: OrgContext): Promise<Invitation[]> {
     const rows = await tx
       .select(invitationColumns)
       .from(schema.invitations)
-      .where(and(eq(schema.invitations.organizationId, ctx.orgId), pending(new Date())))
+      .where(and(eq(schema.invitations.organizationId, ctx.orgId), pendingInvitation(new Date())))
       .orderBy(schema.invitations.createdAt, schema.invitations.id);
     return rows.map(toInvitation);
   });
@@ -978,7 +978,7 @@ export async function revokeInvitation(
         and(
           eq(schema.invitations.organizationId, ctx.orgId),
           eq(schema.invitations.id, invitationId),
-          pending(new Date()),
+          pendingInvitation(new Date()),
         ),
       )
       .returning({ id: schema.invitations.id });

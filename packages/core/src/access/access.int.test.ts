@@ -231,6 +231,63 @@ describe("profiles", () => {
     expect(row?.role).toBe("member");
   });
 
+  it("requires a replacement only for invitations that can still be accepted", async () => {
+    const s = await setup();
+    const clone = await admin.cloneProfile(s.ctx, {
+      sourceProfileId: s.standardId,
+      name: "Invites",
+    });
+    const invite = async (status: string) =>
+      (
+        await createInvitation(s.ctx, {
+          email: `${status}-${clone.id}@example.test`,
+          role: "member",
+          profileId: clone.id,
+        })
+      ).invitation.id;
+    const update = (id: string, values: Partial<typeof schema.invitations.$inferInsert>) =>
+      getDb().update(schema.invitations).set(values).where(eq(schema.invitations.id, id));
+    const accepted = await invite("accepted");
+    const revoked = await invite("revoked");
+    const expired = await invite("expired");
+    await update(accepted, { acceptedAt: new Date() });
+    await update(revoked, { revokedAt: new Date() });
+    await update(expired, { expiresAt: new Date(0) });
+    expect(await admin.getProfile(s.ctx, clone.id)).toMatchObject({
+      memberCount: 0,
+      hasPendingInvitations: false,
+    });
+    await admin.deleteProfile(s.ctx, { profileId: clone.id });
+    for (const id of [accepted, revoked, expired]) {
+      expect(
+        await first(getDb().select().from(schema.invitations).where(eq(schema.invitations.id, id))),
+      ).toMatchObject({ profileId: null });
+    }
+
+    const another = await admin.cloneProfile(s.ctx, {
+      sourceProfileId: s.standardId,
+      name: "Pending",
+    });
+    const { invitation } = await createInvitation(s.ctx, {
+      email: `pending-${another.id}@example.test`,
+      role: "member",
+      profileId: another.id,
+    });
+    expect(await admin.getProfile(s.ctx, another.id)).toMatchObject({
+      memberCount: 0,
+      hasPendingInvitations: true,
+    });
+    await expect(admin.deleteProfile(s.ctx, { profileId: another.id })).rejects.toMatchObject({
+      fieldErrors: { replacementProfileId: ["Choose a replacement profile."] },
+    });
+    await admin.deleteProfile(s.ctx, { profileId: another.id, replacementProfileId: s.standardId });
+    expect(
+      await first(
+        getDb().select().from(schema.invitations).where(eq(schema.invitations.id, invitation.id)),
+      ),
+    ).toMatchObject({ profileId: s.standardId });
+  });
+
   it("field permissions: put, get, replace, required and system field rules, administrator fixed", async () => {
     const s = await setup();
     const clone = await admin.cloneProfile(s.ctx, { sourceProfileId: s.standardId, name: "F" });

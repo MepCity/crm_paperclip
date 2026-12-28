@@ -1,6 +1,6 @@
 import type { ProfileSummary, RoleNode } from "@crm/core/access";
 import { standardPermissions } from "@crm/core/access/catalogue";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -42,7 +42,11 @@ const standard: ProfileSummary = {
 
 const api = {
   listProfiles: vi.fn(async () => [standard]),
-  getProfile: vi.fn(async () => ({ ...standard, permissions: standardPermissions() })),
+  getProfile: vi.fn(async () => ({
+    ...standard,
+    hasPendingInvitations: false,
+    permissions: standardPermissions(),
+  })),
   listRoles: vi.fn(async () => roles),
   listGroups: vi.fn(async () => []),
   getModuleDefaults: vi.fn(async () => [{ module: "Leads", level: "public_read" }]),
@@ -105,6 +109,23 @@ test("profile permissions render in Turkish", async () => {
   expect(screen.getByRole("switch", { name: "Müşteri Adayları" })).toBeTruthy();
   expect(screen.getByRole("switch", { name: "Toplu Güncelle" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Kullanıcıları Görüntüle (2)" })).toBeTruthy();
+});
+
+test("offers a replacement for a profile used only by a pending invitation", async () => {
+  api.getProfile.mockResolvedValueOnce({
+    ...standard,
+    id: "p-custom",
+    name: "Support",
+    kind: "custom",
+    memberCount: 0,
+    hasPendingInvitations: true,
+    permissions: standardPermissions(),
+  });
+  tr(<ProfileDetailScreen orgSlug="acme" profileId="p-custom" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Sil" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Profili sil" }));
+  await userEvent.click(dialog.getByRole("button", { name: /Yerine geçecek profil/ }));
+  expect(await screen.findByRole("option", { name: "Standart" })).toBeTruthy();
 });
 
 test("field permissions render in Turkish", async () => {

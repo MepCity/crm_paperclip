@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { closedModules } from "../access/team-setup";
 import { loadedStore, openRecordStore } from "../records/fixture/open-store";
 import { historyDefinitions } from "../records/fixture/picklist-history";
+import { isPicklistHistoryModule } from "../records/picklist-history";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 
@@ -96,13 +97,13 @@ async function readData(tx: Transaction, orgId: string): Promise<StorageReport["
   for (const row of rows as Row[]) {
     const use = useOf(row);
     const deleted = row.kind === "deleted_record";
-    if (!deleted && row.kind !== "record") {
+    const name = String(row.module);
+    if ((!deleted && row.kind !== "record") || (deleted && isPicklistHistoryModule(name))) {
       add(other, use);
       continue;
     }
     add(total, use);
     if (deleted) add(bin, use);
-    const name = String(row.module);
     const module = modules.get(name) ?? { module: name, ...none(), bin: none(), owners: [] };
     modules.set(name, module);
     add(module, use);

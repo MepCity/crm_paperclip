@@ -96,6 +96,42 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it("shows a due-days field error and saves only a whole number in the allowed range", async () => {
+  const user = userEvent.setup();
+  render(
+    <WorkflowEditor
+      orgSlug="acme"
+      choices={choices}
+      start={{ name: "Follow up", description: "" }}
+    />,
+  );
+  await user.selectOptions(screen.getByLabelText("Instant actions: + Add action"), "create_task");
+  await user.type(screen.getByLabelText("Subject"), "Follow up");
+  const days = screen.getByRole("textbox", { name: "Due date: days after the rule runs" });
+  const save = screen.getByRole("button", { name: "Save" });
+  for (const value of ["letters", "1.5", "366", "-366"]) {
+    await user.clear(days);
+    await user.type(days, value);
+    await user.click(save);
+    expect(days.getAttribute("aria-invalid")).toBe("true");
+    const message = document.getElementById(days.getAttribute("aria-describedby") ?? "");
+    expect(message?.textContent).toBe("Enter a whole number from -365 to 365.");
+    expect(actions.saveWorkflowRule).not.toHaveBeenCalled();
+  }
+  await user.clear(days);
+  await user.type(days, "365");
+  await user.click(save);
+  expect(actions.saveWorkflowRule).toHaveBeenCalledWith(
+    "acme",
+    expect.objectContaining({
+      branches: [
+        expect.objectContaining({ actions: [expect.objectContaining({ dueInDays: 365 })] }),
+      ],
+    }),
+    undefined,
+  );
+});
+
 it("builds a rule by clicking and sends exactly what was entered", async () => {
   const user = userEvent.setup();
   render(

@@ -178,6 +178,7 @@
     "deleteProfileTitle": "Profili sil",
     "deleteProfile": "Profili sil",
     "deleteMembers": "{count} kullanıcı bu profile sahip. Taşınacakları profili seçin.",
+    "deletePendingInvitations": "Bekleyen davetler bu profili kullanıyor. Taşınacakları profili seçin.",
     "replacement": "Yerine geçecek profil",
     "willDelete": "Bu profil silinecek.",
     "systemAdministrator": "Bu, sistem tanımlı bir profildir ve değiştirilemez. Düzenlenebilir bir profil oluşturmak için bu profili kopyalayın.",

@@ -126,6 +126,7 @@ describe("audit log", () => {
   it("keeps the name of a record that was deleted for good", async () => {
     const records = getRecordService(org.ctx);
     const { id } = await records.create("Leads", { Last_Name: "Purged", Company: "Audit" });
+    await records.update("Leads", id, { Company: "Updated before purge" });
     await records.delete("Leads", [id]);
     const bin = getRecycleBinService(org.ctx);
     const { entries: deleted } = await bin.list({ page: 1, perPage: 30 });
@@ -134,6 +135,16 @@ describe("audit log", () => {
     expect((await entries({ action: "purged" })).map((e) => [e.module, e.targetName])).toEqual([
       ["Leads", "Purged"],
     ]);
+    expect(
+      (await entries({ entity: "record:Leads" })).filter(({ targetId }) => targetId === id),
+    ).toMatchObject([
+      { action: "deleted", targetName: "Purged", open: false },
+      { action: "updated", targetName: "Purged", open: false },
+      { action: "created", targetName: "Purged", open: false },
+    ]);
+    expect(
+      (await entries({ entity: "record:Leads", action: "updated", limit: 1 }))[0],
+    ).toMatchObject({ targetId: id, targetName: "Purged", open: false });
   });
 
   it("removes the export files that may hold a record deleted for good", async () => {

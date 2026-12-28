@@ -11,6 +11,8 @@ import type {
   SharingRuleDetail,
   SubjectKind,
 } from "@crm/core/access";
+import { ValidationError } from "@crm/core/errors";
+import { decodeError } from "@/lib/api/wire/errors";
 
 /** A failed settings call; `code` is the wire code (`permission_denied`, `DUPLICATE_DATA`, …). */
 export class AccessApiError extends Error {
@@ -52,14 +54,14 @@ export function createAccessClient(orgSlug: string) {
     const json = (await res.json().catch(() => ({}))) as {
       code?: string;
       message?: string;
-      details?: Record<string, string[]>;
     };
     if (!res.ok) {
+      const failure = decodeError(res.status, json);
       throw new AccessApiError(
         json.message ?? "The change could not be saved.",
         res.status,
         json.code ?? "error",
-        json.details ?? {},
+        failure instanceof ValidationError ? failure.fieldErrors : {},
       );
     }
     return json as T;

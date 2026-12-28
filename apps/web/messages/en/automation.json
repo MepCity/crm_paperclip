@@ -136,6 +136,7 @@
   "value": "Value",
   "subject": "Subject",
   "dueIn": "Due date: days after the rule runs",
+  "taskDueDaysInvalid": "Enter a whole number from {min} to {max}.",
   "dueUnit": "Due date unit",
   "priority": "Priority",
   "taskStatus": "Task status",

@@ -108,7 +108,7 @@ export function SetupScreen({
               data-zcqa="setup_search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-8 text-sm text-text placeholder:text-text-muted shadow-xs transition-colors focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue"
+              className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-8 text-sm text-text placeholder:text-text-muted shadow-xs transition-colors focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button

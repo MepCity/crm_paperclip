@@ -136,6 +136,7 @@
   "value": "Değer",
   "subject": "Konu",
   "dueIn": "Bitiş tarihi: kural çalıştıktan kaç gün sonra",
+  "taskDueDaysInvalid": "{min} ile {max} arasında bir tam sayı girin.",
   "dueUnit": "Bitiş tarihi birimi",
   "priority": "Öncelik",
   "taskStatus": "Görev durumu",

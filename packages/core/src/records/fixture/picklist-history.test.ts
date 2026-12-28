@@ -16,7 +16,12 @@ import { exportRecords } from "../../transfer/export";
 import { importMetadata } from "../../transfer/import";
 import { createTransferService, DEFAULT_TRANSFER_LIMITS } from "../../transfer/service";
 import { createFixtureRecordService } from ".";
+import { AbmService } from "./abm-service";
+import { recordAuditEvents } from "./audit-events";
+import { allFields } from "./counting";
 import { fixtureCustomizationPort } from "./metadata-projection";
+import { loadedStore } from "./open-store";
+import { SegmentationService } from "./segmentation-service";
 
 const picklist = {
   ...fieldBase,
@@ -82,6 +87,50 @@ async function setup() {
 }
 
 describe("picklist history", () => {
+  it("omits internal stage history from the record audit when a deal is deleted", async () => {
+    const { ctx, service } = await setup();
+    const account = await service.create("Accounts", { Account_Name: "Example" });
+    const deal = await service.create("Deals", {
+      Deal_Name: "Example",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+    });
+    await service.delete("Deals", [deal.id]);
+    const audit = await recordAuditEvents(ctx, {
+      action: "deleted",
+      module: null,
+      actorId: null,
+      from: null,
+      before: null,
+      after: null,
+      limit: 20,
+    });
+    expect(audit.map(({ module, targetId }) => [module, targetId])).toEqual([["Deals", deal.id]]);
+  });
+
+  it("offers segmentation and account marketing choices with stored history rows", async () => {
+    const { ctx, service, configure, list } = await setup();
+    await configure(true);
+    const lead = await service.create("Leads", row);
+    await service.update("Leads", lead.id, { Resolution: "closed" });
+    expect(await list(lead.id)).toHaveLength(2);
+    const store = loadedStore(ctx.orgId);
+    if (!store) throw new Error("Store missing");
+    expect(store.modules.has(name)).toBe(true);
+    const fields = allFields(store, ctx.orgId);
+    expect(fields.has(name)).toBe(false);
+    expect(fields.has("DealHistory")).toBe(false);
+    const segments = await new SegmentationService(ctx).choices();
+    expect(segments.find(({ module }) => module === "Accounts")?.sources).toEqual(
+      expect.arrayContaining([expect.objectContaining({ module: "Deals" })]),
+    );
+    const { accounts } = await new AbmService(ctx).choices();
+    expect(accounts.find(({ module }) => module === "Accounts")?.deals).toEqual(
+      expect.arrayContaining([expect.objectContaining({ module: "Deals" })]),
+    );
+  });
+
   it("takes post-write snapshots and records only changed values, including clearing the field", async () => {
     const { service, configure, list, at } = await setup();
     const old = await service.create("Leads", row);

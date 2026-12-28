@@ -190,6 +190,8 @@
     "recordLocked": "Henüz onaylanmamış kayıt güncellenemez",
     "recordLockedForApproval": "Onay beklenirken bu kayıt kilitlidir.",
     "checkFields": "İşaretli alanları kontrol edin.",
+    "chooseReplacementProfile": "Bir yedek profil seçin.",
+    "chooseDifferentProfile": "Farklı bir profil seçin.",
     "schemaStale": "Şema değişti. Yeniden denemeden önce sayfayı yenileyin.",
     "recordLockedDelete": "Henüz onaylanmamış kayıt silinemez",
     "relatedLocked": "Birlikte silinecek ilişkili kayıt \"{name}\" kilitli.",

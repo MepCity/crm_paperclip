@@ -1,6 +1,7 @@
 import type { OrgContext } from "@crm/core";
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import type { DehydratedState } from "@tanstack/react-query";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -13,6 +14,8 @@ import { shownModuleNames } from "@/i18n/name-translations";
 import { requestLanguage } from "@/i18n/request";
 import { forOwnScreen } from "@/lib/access/channel";
 import { requireOwnModule } from "@/lib/access/own-module";
+import { assertPageRead } from "@/lib/api/page-record-service";
+import { operations } from "@/lib/api/wire/operations";
 import {
   moduleListCustomPath,
   moduleTabPath,
@@ -73,6 +76,14 @@ export async function ownModulePlural(
 
 export async function modulePageMetadata({ params }: RouteProps) {
   const { definition, context: org } = await requireModulePage(await params);
+  if (isMadeModule(definition.apiName)) {
+    try {
+      await assertPageRead(org, operations.bulk, { module: definition.apiName });
+    } catch (error) {
+      if (error instanceof ForbiddenError) return titleMetadata("common.accessDeniedTitle")();
+      throw error;
+    }
+  }
   const own = await ownModulePlural(org, definition.apiName);
   if (own) return { title: own };
   return titleMetadata(moduleTitleKey(definition.apiName), definition.pageTitle)();
@@ -186,17 +197,15 @@ export async function renderModuleRoute(
   if (viewId && !readAhead)
     await requireExisting(() => getRecordService(context).getView(module.apiName, viewId));
   return (
-    <>
+    <ModuleRouteClient
+      module={module.apiName}
+      kind={kind}
+      orgSlug={route.orgSlug}
+      recordId={recordId}
+      hydration={state ? { state, renderedAt: Date.now() } : undefined}
+    >
       <PageTitle title={module.pageTitle} />
-      <ModuleRouteClient
-        module={module.apiName}
-        kind={kind}
-        orgSlug={route.orgSlug}
-        recordId={recordId}
-        hydration={state ? { state, renderedAt: Date.now() } : undefined}
-      >
-        {await draw(page)}
-      </ModuleRouteClient>
-    </>
+      {await draw(page)}
+    </ModuleRouteClient>
   );
 }
