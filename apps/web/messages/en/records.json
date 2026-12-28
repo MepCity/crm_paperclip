@@ -975,6 +975,7 @@
     }
   },
   "repeat": {
+    "wholeNumber": "Enter a whole number between 1 and {max}.",
     "frequency": "Repeats",
     "frequencies": {
       "DAILY": "Daily",

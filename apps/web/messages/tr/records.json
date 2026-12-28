@@ -975,6 +975,7 @@
     }
   },
   "repeat": {
+    "wholeNumber": "1 ile {max} arasında bir tam sayı girin.",
     "frequency": "Yineleme",
     "frequencies": {
       "DAILY": "Günlük",

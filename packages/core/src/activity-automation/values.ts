@@ -28,6 +28,7 @@ export const DEFAULT_REMINDER_TIME = "09:00";
 export const REMINDER_ACTIONS = ["POPUP", "EMAIL", "EMAILANDPOPUP"] as const;
 export const REMINDER_FREQUENCIES = ["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const;
 export const REPEAT_FREQUENCIES = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const;
+export const REPEAT_NUMBER_LIMITS = { INTERVAL: 99, COUNT: 999, BYMONTHDAY: 31 } as const;
 export type RepeatFrequency = (typeof REPEAT_FREQUENCIES)[number];
 
 const text = (value: unknown, key: string): string | null => {
@@ -59,7 +60,7 @@ export function parseAlarm(value: unknown, allowUnfinished = false): Alarm | nul
   const trigger =
     allowUnfinished && rawTrigger === "DATE-TIME:"
       ? ({ kind: "at", instant: "" } as const)
-      : parseTrigger(rawTrigger, map.get("TIME"));
+      : parseTrigger(rawTrigger, map.get("TIME"), allowUnfinished);
   if (!trigger) return null;
   return {
     trigger,
@@ -72,32 +73,33 @@ export function parseAlarm(value: unknown, allowUnfinished = false): Alarm | nul
   };
 }
 
-function parseTrigger(raw: string, time: string | undefined): ReminderTrigger | null {
+function parseTrigger(
+  raw: string,
+  time: string | undefined,
+  allowUnfinished: boolean,
+): ReminderTrigger | null {
   const fixed = /^DATE-TIME:(.+)$/i.exec(raw)?.[1];
   if (fixed) {
     const instant = new Date(fixed);
     return Number.isNaN(instant.getTime()) ? null : { kind: "at", instant: instant.toISOString() };
   }
   const match = /^-?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/i.exec(raw);
-  if (!match) return null;
+  if (!match?.slice(1).some((part) => part !== undefined)) return null;
   const [weeks, days, hours, minutes] = match.slice(1).map((item) => Number(item ?? 0)) as [
     number,
     number,
     number,
     number,
   ];
-  if (time !== undefined || (days + weeks > 0 && hours + minutes === 0 && !raw.includes("T")))
-    return {
-      kind: "days",
-      days: weeks * 7 + days,
-      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(time ?? "") ? (time as string) : DEFAULT_REMINDER_TIME,
-    };
-  return { kind: "minutes", minutes: ((weeks * 7 + days) * 24 + hours) * 60 + minutes };
-}
-
-/** A reminder at a chosen date whose date is not complete yet. Forms refuse to save it. */
-export function isUnfinishedAlarm(value: unknown): boolean {
-  return /TRIGGER=DATE-TIME:/.test(text(value, "ALARM") ?? "") && parseAlarm(value) === null;
+  const wholeDays = weeks * 7 + days;
+  const totalMinutes = (wholeDays * 24 + hours) * 60 + minutes;
+  if (!Number.isSafeInteger(totalMinutes)) return null;
+  if (time !== undefined || (wholeDays > 0 && hours + minutes === 0 && !raw.includes("T"))) {
+    if (time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+      return allowUnfinished ? { kind: "days", days: wholeDays, time: "" } : null;
+    return { kind: "days", days: wholeDays, time: time ?? DEFAULT_REMINDER_TIME };
+  }
+  return { kind: "minutes", minutes: totalMinutes };
 }
 
 export function alarmValue(alarm: Alarm): { ALARM: string } {
@@ -138,30 +140,46 @@ export function repeatSeries(value: unknown): string | null {
   return text(value, "series");
 }
 
-export function parseRepeat(value: unknown): Repeat | null {
+export function repeatNumber(raw: string, max: number): number | null {
+  const value = Number(raw);
+  return /^\d+$/.test(raw.trim()) && value >= 1 && value <= max ? value : null;
+}
+
+/** The editor keeps invalid number drafts until they are corrected or the repeat is turned off. */
+export function parseRepeat(value: unknown, allowUnfinished = false): Repeat | null {
   const rule = repeatRule(value);
   if (!rule) return null;
   const map = parts(rule);
   const frequency = REPEAT_FREQUENCIES.find((item) => item === map.get("FREQ")?.toUpperCase());
   if (!frequency) return null;
-  const count = Number(map.get("COUNT"));
+  const numberOf = (key: keyof typeof REPEAT_NUMBER_LIMITS) => {
+    const raw = map.get(key);
+    if (raw === undefined) return undefined;
+    if (key === "BYMONTHDAY" && raw === "-1") return -1;
+    const number = key === "BYMONTHDAY" ? raw.replace(/^\+/, "") : raw;
+    return repeatNumber(number, REPEAT_NUMBER_LIMITS[key]) ?? Number.NaN;
+  };
+  const interval = numberOf("INTERVAL") ?? 1;
+  const count = numberOf("COUNT");
+  const day = numberOf("BYMONTHDAY");
+  if (!allowUnfinished && [interval, count, day].some(Number.isNaN)) return null;
   const until = /^(\d{4})(\d{2})(\d{2})/.exec(map.get("UNTIL") ?? "");
   const days = (map.get("BYDAY") ?? "").toUpperCase().split(",").filter(Boolean);
   return {
     frequency,
-    interval: Math.max(1, Number(map.get("INTERVAL")) || 1),
+    interval,
     weekdays: frequency === "WEEKLY" ? days : [],
     monthly:
       frequency !== "MONTHLY"
         ? null
         : days[0]
           ? { kind: "weekday", value: days[0] }
-          : map.has("BYMONTHDAY")
-            ? { kind: "day", day: Number(map.get("BYMONTHDAY")) }
+          : day !== undefined
+            ? { kind: "day", day }
             : null,
     end: until
       ? { kind: "until", date: `${until[1]}-${until[2]}-${until[3]}` }
-      : count > 0
+      : count !== undefined
         ? { kind: "count", count }
         : { kind: "never" },
   };

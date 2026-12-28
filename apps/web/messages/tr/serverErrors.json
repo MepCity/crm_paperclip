@@ -82,6 +82,8 @@
     "valueTooLong": "Değer çok uzun.",
     "listedOption": "Listeden bir seçenek seçin.",
     "invalidFieldType": "Geçersiz alan türü.",
+    "invalidRepeatRule": "Geçerli bir yineleme kuralı girin.",
+    "invalidActivityReminder": "Geçerli bir hatırlatma girin.",
     "sourceTimeFormat": "UTC tarih ve saatini YYYY-MM-DDTHH:mm:ssZ biçiminde girin.",
     "subformFixedRows": "Bu listenin satırları sabittir.",
     "validActivityFilter": "Geçerli bir aktivite filtresi seçin.",
