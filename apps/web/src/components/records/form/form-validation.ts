@@ -1,4 +1,4 @@
-import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
+import { parseAlarm, parseRepeat, repeatRule } from "@crm/core/activity-automation/values";
 import { numberTooLarge } from "@crm/core/errors";
 import { isRecordInstant, numberExceedsLimits, parseNumberInput } from "@crm/core/format";
 import { enteredField, isMaskText } from "@crm/core/masking/model";
@@ -124,7 +124,17 @@ function validateField(
     if (typeof normalized !== "string" || !isRecordInstant(normalized)) return texts.format(label);
   }
 
-  if (field.dataType === "ALARM" && isUnfinishedAlarm(value)) return texts.format(label);
+  if (typeof normalized === "object") {
+    if (field.dataType === "ALARM" && "ALARM" in normalized && !parseAlarm(normalized))
+      return texts.format(label);
+    if (
+      field.dataType === "RRULE" &&
+      "RRULE" in normalized &&
+      !parseRepeat(normalized) &&
+      JSON.stringify(normalized) !== JSON.stringify(saved)
+    )
+      return texts.format(label);
+  }
 
   // A numeric input hands over the typed text while it is not a number the field accepts.
   if (

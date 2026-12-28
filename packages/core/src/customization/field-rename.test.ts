@@ -1,13 +1,19 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: formula field tokens are source text
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { DEFAULT_PAGE, type TemplateDefinition } from "../inventory-templates/model";
+import {
+  DEFAULT_PAGE,
+  linkSource,
+  type TemplateDefinition,
+  templateDefinitionSchema,
+} from "../inventory-templates/model";
 import { mergeToken } from "../mail/merge";
 import {
   ADDRESS_PART_ORDER,
   addressPartName,
   addressPartNames,
   MAX_ADDRESS_API_NAME,
+  MAX_FIELD_API_NAME,
 } from "../records/address-fields";
 import type { Criteria, RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -93,6 +99,68 @@ it("renames date presentations in field blocks, HTML and tables without changing
   ).toMatchObject({
     text: `${mergeToken("Contacts__Company", "Appointment:date")}|${mergeToken(owner, "Appointment:date")}`,
   });
+});
+
+it("keeps template definitions valid after renaming a field or lookup to the API name limit", () => {
+  const owner = "Contacts";
+  const oldName = "Account_Name";
+  const nextName = "A".repeat(MAX_FIELD_API_NAME);
+  const look = { align: "left", background: "", space: "none" } as const;
+  const definition: TemplateDefinition = {
+    kind: "design",
+    page: DEFAULT_PAGE,
+    headerOn: "all",
+    footerOn: "all",
+    header: [],
+    body: [
+      {
+        ...look,
+        id: "own",
+        type: "field",
+        field: `${owner}.${oldName}`,
+        label: "none",
+        text: "",
+        keepEmpty: true,
+      },
+      {
+        ...look,
+        id: "link",
+        type: "field",
+        field: `${linkSource(owner, oldName)}.Created_Time:date`,
+        label: "none",
+        text: "",
+        keepEmpty: true,
+      },
+    ],
+    footer: [],
+  };
+  const renamed = renamedTemplate(
+    definition,
+    owner,
+    {
+      module: owner,
+      fieldIds: new Set(),
+      names: new Map([[oldName, nextName]]),
+    },
+    new Map([[linkSource(owner, oldName), "Accounts"]]),
+  );
+  expect(templateDefinitionSchema.parse(renamed)).toMatchObject({
+    body: [
+      { field: `${owner}.${nextName}` },
+      { field: `${linkSource(owner, nextName)}.Created_Time:date` },
+    ],
+  });
+  const tooLong = renamedTemplate(
+    definition,
+    owner,
+    {
+      module: owner,
+      fieldIds: new Set(),
+      names: new Map([[oldName, `${nextName}B`]]),
+    },
+    new Map(),
+  );
+  expect(templateDefinitionSchema.safeParse(tooLong).success).toBe(false);
 });
 
 function setup(schema?: InMemorySchemaCoordinator) {

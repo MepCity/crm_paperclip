@@ -1,3 +1,4 @@
+import { parseAlarm, parseRepeat } from "../../activity-automation/values";
 import {
   type ErrorText,
   errorText,
@@ -263,6 +264,12 @@ export function validateValueRules(
       errors[field.apiName] = [errorText("invalidPhone", "Enter a valid phone number.")];
     if (field.dataType === "website" && typeof value === "string" && !isValidWebsite(value))
       errors[field.apiName] = [errorText("invalidWebsite", "Enter a valid web address.")];
+    if (typeof value === "object") {
+      if (field.dataType === "RRULE" && "RRULE" in value && !parseRepeat(value))
+        errors[field.apiName] = [errorText("invalidRepeatRule", "Enter a valid repeat rule.")];
+      if (field.dataType === "ALARM" && "ALARM" in value && !parseAlarm(value))
+        errors[field.apiName] = [errorText("invalidActivityReminder", "Enter a valid reminder.")];
+    }
     const range = coordinateRange(field.apiName);
     if (range !== undefined && typeof value === "number" && Math.abs(value) > range)
       errors[field.apiName] = [

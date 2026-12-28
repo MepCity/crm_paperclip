@@ -20,7 +20,15 @@ afterEach(() => {
   DOCUMENT_SEARCH.shown = false;
   cleanup();
   clearToasts();
+  vi.unstubAllGlobals();
 });
+
+const phoneLayout = () =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(width < 48rem)",
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
 
 const show = (folder?: string, given = port) => {
   if (folder) window.history.replaceState(null, "", `/?folder=${folder}`);
@@ -54,12 +62,12 @@ describe("DocumentsScreen", () => {
   });
 
   it("closes the phone folder tree on navigation and when details open", async () => {
-    const { container } = show();
-    const control = container.querySelector("[data-document-tree-control] button");
-    if (!control) throw new Error("Missing phone folder control");
-    const tree = screen.getByRole("complementary", { name: "Folders" });
+    phoneLayout();
+    show();
+    const control = screen.getByRole("button", { name: "Folders" });
     expect(control.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(control);
+    const tree = screen.getByRole("complementary", { name: "Folders" });
     expect(tree.hasAttribute("data-open")).toBe(true);
     fireEvent.click(await within(tree).findByRole("button", { name: "Projects" }));
     expect(control.getAttribute("aria-expanded")).toBe("false");
@@ -70,6 +78,30 @@ describe("DocumentsScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(await screen.findByRole("region", { name: "Details" })).toBeTruthy();
     expect(control.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("puts the phone tools before the list and moves focus in and out of the folder tree", async () => {
+    phoneLayout();
+    const user = userEvent.setup();
+    show();
+    await within(list()).findByRole("button", { name: "Workspace Files" });
+    const folders = screen.getByRole("button", { name: "Folders" });
+    const details = screen.getByRole("button", { name: "Details" });
+    for (const control of [folders, details])
+      expect(
+        control.compareDocumentPosition(list()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    await user.tab();
+    expect(document.activeElement).toBe(folders);
+    await user.tab();
+    expect(document.activeElement).toBe(details);
+
+    await user.click(folders);
+    const tree = screen.getByRole("complementary", { name: "Folders" });
+    expect(tree.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(folders.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(folders);
   });
 
   it("opens a team folder newest first and sorts by the header and the menu", async () => {

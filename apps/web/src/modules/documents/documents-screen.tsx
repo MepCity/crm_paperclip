@@ -1,7 +1,16 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { type DragEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -42,7 +51,14 @@ import { useUploads } from "./use-uploads";
 import "./documents.css";
 
 const TRASH = "trash";
+const PHONE_WIDTH = "(width < 48rem)";
 const SEARCH_DELAY_MS = 300;
+
+function subscribePhoneWidth(onChange: () => void) {
+  const media = window.matchMedia?.(PHONE_WIDTH);
+  media?.addEventListener("change", onChange);
+  return () => media?.removeEventListener("change", onChange);
+}
 const SORTS = [
   "name-asc",
   "name-desc",
@@ -145,6 +161,11 @@ function ChoiceMenu<T extends string>({
 
 export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; orgSlug?: string }) {
   const t = useUiTranslations();
+  const phone = useSyncExternalStore(
+    subscribePhoneWidth,
+    () => window.matchMedia?.(PHONE_WIDTH).matches ?? false,
+    () => false,
+  );
   const nameOf = useDocumentName();
   const orgFormat = useFormat();
   const canCreateTeamFolder = usePermissions()?.features.documents.createTeamFolder ?? true;
@@ -183,6 +204,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   const [showDetails, setShowDetails] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
   const treeId = useId();
+  const treeRef = useRef<HTMLElement>(null);
   const treeToggle = useRef<HTMLButtonElement>(null);
   const detailsToggle = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -195,6 +217,15 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   const inTrash = currentId === TRASH;
   const searching = query !== "";
   const listKey = searching ? `search:${query}` : `folder:${currentId}`;
+
+  useEffect(() => {
+    if (!phone || !treeOpen) return;
+    const tree = treeRef.current;
+    const entry =
+      tree?.querySelector<HTMLButtonElement>('[aria-current="true"]') ??
+      tree?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    entry?.focus();
+  }, [phone, treeOpen]);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(searchText.trim()), SEARCH_DELAY_MS);
@@ -280,11 +311,13 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
     setDetailsId(null);
   }, [listKey]);
 
+  function closeTree() {
+    setTreeOpen(false);
+    treeToggle.current?.focus({ preventScroll: true });
+  }
+
   function go(id: string) {
-    if (treeOpen) {
-      setTreeOpen(false);
-      treeToggle.current?.focus({ preventScroll: true });
-    }
+    if (treeOpen) closeTree();
     setSearchText("");
     setQuery("");
     openFolder(id);
@@ -463,89 +496,172 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   // The panel says the same about one item and needs the room.
   const extraColumns = panelId === null ? columns : [];
 
+  const folderTree = (
+    <aside
+      id={treeId}
+      ref={treeRef}
+      hidden={phone && !treeOpen}
+      data-document-tree
+      data-open={treeOpen || undefined}
+      aria-label={t("modules.documents.folders")}
+      className="flex w-64 shrink-0 flex-col rounded-lg border border-border bg-surface px-3 py-3"
+      onKeyDown={(event) => {
+        if (phone && treeOpen && !event.defaultPrevented && event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          closeTree();
+        }
+      }}
+    >
+      {DOCUMENT_SEARCH.shown ? (
+        <div className="mb-2">
+          <TextField
+            label={t("modules.documents.search")}
+            variant="filter-search"
+            size="fill"
+            type="search"
+            placeholder={t("modules.documents.search")}
+            value={searchText}
+            onChange={setSearchText}
+          />
+        </div>
+      ) : null}
+      {own.map((folder) => (
+        <FolderRow
+          key={folder.id}
+          name={nameOf(folder)}
+          selected={!searching && currentId === folder.id}
+          onSelect={() => go(folder.id)}
+        />
+      ))}
+      <div className="mt-3 flex items-center justify-between px-1 text-xs font-semibold uppercase text-primary">
+        <span>{t("modules.documents.teamFolders")}</span>
+        {canCreateTeamFolder ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("modules.documents.addTeamFolder")}
+            className={iconButton}
+            onPress={() => setDialog({ kind: "folder", parentId: null })}
+          >
+            <CirclePlus />
+          </Button>
+        ) : null}
+      </div>
+      {team.map((folder) => (
+        <FolderRow
+          key={folder.id}
+          name={folder.name}
+          locked={folder.locked}
+          selected={!searching && crumbs[0]?.id === folder.id && !inTrash}
+          onSelect={() => go(folder.id)}
+        />
+      ))}
+      {folders !== null && team.length === 0 ? (
+        <p className="px-2 py-1.5 text-sm text-text-muted">
+          {t("modules.documents.noTeamFolders")}
+        </p>
+      ) : null}
+      <div className="mt-3 border-t border-border pt-3">
+        <FolderRow
+          name={t("modules.documents.trash")}
+          selected={!searching && inTrash}
+          onSelect={() => go(TRASH)}
+        />
+      </div>
+      {/* External file-service link: destination not observed, disabled for now. */}
+      <button
+        type="button"
+        disabled
+        className="mt-auto flex items-center justify-between rounded border border-border px-2 py-2 text-left text-sm text-text-muted"
+      >
+        {t("modules.documents.openExternalFileService")}
+        <Icons.arrowLeft className="size-4 rotate-135" aria-hidden="true" />
+      </button>
+    </aside>
+  );
+  const detailsPanel =
+    panelId !== null ? (
+      <DetailsPanel
+        port={port}
+        id={panelId}
+        revision={revision}
+        formatTime={formatTime}
+        formatBytes={formatBytes}
+        onNewVersion={(item, file) => queue.start([file], { versionOf: item.id })}
+        onDownloadVersion={(item, version) => void download(item, version.id)}
+        onRestored={refresh}
+        onClose={() => {
+          setShowDetails(false);
+          if (phone) detailsToggle.current?.focus({ preventScroll: true });
+        }}
+      />
+    ) : null;
+  const tools = (
+    <aside
+      data-document-tools
+      aria-label={t("modules.documents.sideStrip")}
+      className="flex w-16 shrink-0 flex-col items-center gap-4 border-l border-border py-3 text-xs"
+    >
+      <span hidden={!phone} data-document-tree-control>
+        <button
+          ref={treeToggle}
+          type="button"
+          aria-expanded={treeOpen}
+          aria-controls={treeId}
+          className="flex flex-col items-center gap-1 rounded p-1 text-text-muted"
+          onClick={() => {
+            if (treeOpen) closeTree();
+            else {
+              setShowDetails(false);
+              setTreeOpen(true);
+            }
+          }}
+        >
+          <Icons.folder className="size-4" aria-hidden="true" />
+          {t("modules.documents.folders")}
+        </button>
+      </span>
+      <button
+        ref={detailsToggle}
+        type="button"
+        aria-pressed={showDetails}
+        disabled={inTrash}
+        className={`flex flex-col items-center gap-1 rounded p-1 disabled:opacity-50 ${showDetails ? "text-primary" : "text-text-muted"}`}
+        onClick={() => {
+          setTreeOpen(false);
+          setDetailsId(chosen.length === 1 ? (chosen[0]?.id ?? null) : null);
+          setShowDetails((on) => !on);
+        }}
+      >
+        <Icons.info className="size-4" aria-hidden="true" />
+        {t("modules.documents.details")}
+      </button>
+      {/* The assistant needs an outside service, which there is none of yet. */}
+      <button
+        type="button"
+        disabled
+        className="flex flex-col items-center gap-1 p-1 text-text-muted opacity-50"
+      >
+        <Icons.sparkles className="size-4" aria-hidden="true" />
+        {t("modules.documents.assistant")}
+      </button>
+    </aside>
+  );
+
   return (
     <div
       className="flex min-h-[calc(100vh-var(--size-topbar,3.5rem))] gap-3 bg-bg p-3"
       data-documents
     >
-      <aside
-        id={treeId}
-        data-document-tree
-        data-open={treeOpen || undefined}
-        aria-label={t("modules.documents.folders")}
-        className="flex w-64 shrink-0 flex-col rounded-lg border border-border bg-surface px-3 py-3"
-      >
-        {DOCUMENT_SEARCH.shown ? (
-          <div className="mb-2">
-            <TextField
-              label={t("modules.documents.search")}
-              variant="filter-search"
-              size="fill"
-              type="search"
-              placeholder={t("modules.documents.search")}
-              value={searchText}
-              onChange={setSearchText}
-            />
-          </div>
-        ) : null}
-        {own.map((folder) => (
-          <FolderRow
-            key={folder.id}
-            name={nameOf(folder)}
-            selected={!searching && currentId === folder.id}
-            onSelect={() => go(folder.id)}
-          />
-        ))}
-        <div className="mt-3 flex items-center justify-between px-1 text-xs font-semibold uppercase text-primary">
-          <span>{t("modules.documents.teamFolders")}</span>
-          {canCreateTeamFolder ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t("modules.documents.addTeamFolder")}
-              className={iconButton}
-              onPress={() => setDialog({ kind: "folder", parentId: null })}
-            >
-              <CirclePlus />
-            </Button>
-          ) : null}
-        </div>
-        {team.map((folder) => (
-          <FolderRow
-            key={folder.id}
-            name={folder.name}
-            locked={folder.locked}
-            selected={!searching && crumbs[0]?.id === folder.id && !inTrash}
-            onSelect={() => go(folder.id)}
-          />
-        ))}
-        {folders !== null && team.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-text-muted">
-            {t("modules.documents.noTeamFolders")}
-          </p>
-        ) : null}
-        <div className="mt-3 border-t border-border pt-3">
-          <FolderRow
-            name={t("modules.documents.trash")}
-            selected={!searching && inTrash}
-            onSelect={() => go(TRASH)}
-          />
-        </div>
-        {/* External file-service link: destination not observed, disabled for now. */}
-        <button
-          type="button"
-          disabled
-          className="mt-auto flex items-center justify-between rounded border border-border px-2 py-2 text-left text-sm text-text-muted"
-        >
-          {t("modules.documents.openExternalFileService")}
-          <Icons.arrowLeft className="size-4 rotate-135" aria-hidden="true" />
-        </button>
-      </aside>
-
+      {!phone && folderTree}
       <div
         data-document-browser
         className="flex min-w-0 flex-1 rounded-lg border border-border bg-surface"
       >
+        {phone && tools}
+        {phone && folderTree}
+        {phone && detailsPanel}
         <main
           className={`flex min-w-0 flex-1 flex-col ${dragging && canAdd ? "ring-2 ring-inset ring-focus-ring" : ""}`}
           onDragOver={(event) => {
@@ -906,71 +1022,8 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             ))}
           </ul>
         </main>
-
-        {panelId !== null ? (
-          <DetailsPanel
-            port={port}
-            id={panelId}
-            revision={revision}
-            formatTime={formatTime}
-            formatBytes={formatBytes}
-            onNewVersion={(item, file) => queue.start([file], { versionOf: item.id })}
-            onDownloadVersion={(item, version) => void download(item, version.id)}
-            onRestored={refresh}
-            onClose={() => {
-              setShowDetails(false);
-              if (window.matchMedia?.("(width < 48rem)").matches)
-                detailsToggle.current?.focus({ preventScroll: true });
-            }}
-          />
-        ) : null}
-
-        <aside
-          data-document-tools
-          aria-label={t("modules.documents.sideStrip")}
-          className="flex w-16 shrink-0 flex-col items-center gap-4 border-l border-border py-3 text-xs"
-        >
-          <span hidden data-document-tree-control>
-            <button
-              ref={treeToggle}
-              type="button"
-              aria-expanded={treeOpen}
-              aria-controls={treeId}
-              className="flex flex-col items-center gap-1 rounded p-1 text-text-muted"
-              onClick={() => {
-                if (!treeOpen) setShowDetails(false);
-                setTreeOpen((open) => !open);
-              }}
-            >
-              <Icons.folder className="size-4" aria-hidden="true" />
-              {t("modules.documents.folders")}
-            </button>
-          </span>
-          <button
-            ref={detailsToggle}
-            type="button"
-            aria-pressed={showDetails}
-            disabled={inTrash}
-            className={`flex flex-col items-center gap-1 rounded p-1 disabled:opacity-50 ${showDetails ? "text-primary" : "text-text-muted"}`}
-            onClick={() => {
-              setTreeOpen(false);
-              setDetailsId(chosen.length === 1 ? (chosen[0]?.id ?? null) : null);
-              setShowDetails((on) => !on);
-            }}
-          >
-            <Icons.info className="size-4" aria-hidden="true" />
-            {t("modules.documents.details")}
-          </button>
-          {/* The assistant needs an outside service, which there is none of yet. */}
-          <button
-            type="button"
-            disabled
-            className="flex flex-col items-center gap-1 p-1 text-text-muted opacity-50"
-          >
-            <Icons.sparkles className="size-4" aria-hidden="true" />
-            {t("modules.documents.assistant")}
-          </button>
-        </aside>
+        {!phone && detailsPanel}
+        {!phone && tools}
       </div>
 
       {dialog?.kind === "folder" ? (

@@ -3,7 +3,9 @@
 import {
   parseRepeat,
   REPEAT_FREQUENCIES,
+  REPEAT_NUMBER_LIMITS,
   type Repeat,
+  repeatNumber,
   repeatValue,
 } from "@crm/core/activity-automation/values";
 import { zonedDay } from "@crm/core/format";
@@ -28,7 +30,7 @@ const DEFAULT_REPEAT: Repeat = {
 };
 const NTH = ["1", "2", "3", "4", "-1"] as const;
 
-/** A whole number from 1; what is typed stays visible until the field is left. */
+/** An invalid draft stays visible and makes the form's repeat rule unsavable. */
 function CountInput({
   id,
   label,
@@ -44,20 +46,25 @@ function CountInput({
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
+  const t = useUiTranslations();
   const [draft, setDraft] = useState<string | null>(null);
+  const invalid = repeatNumber(String(value), max) === null;
   return (
     <TextField
       id={id}
       label={label}
       inputMode="numeric"
-      value={draft ?? String(value)}
+      value={draft ?? (Number.isNaN(value) ? "" : String(value))}
       isDisabled={disabled}
+      isInvalid={invalid}
+      errorMessage={invalid ? t("records.repeat.wholeNumber", { max }) : undefined}
       onChange={(next) => {
         setDraft(next);
-        const count = /^\d+$/.test(next.trim()) ? Number(next) : 0;
-        if (count >= 1 && count <= max) onChange(count);
+        onChange(repeatNumber(next, max) ?? Number.NaN);
       }}
-      onBlur={() => setDraft(null)}
+      onBlur={() => {
+        if (!invalid) setDraft(null);
+      }}
     />
   );
 }
@@ -71,10 +78,12 @@ export function RepeatInput({
   value,
   onChange,
   disabled,
+  errorMessage,
 }: ActivityFieldInputProps) {
   const t = useUiTranslations();
   const on = typeof value === "object" && value !== null;
-  const repeat = parseRepeat(value) ?? DEFAULT_REPEAT;
+  const draft = parseRepeat(value, true);
+  const repeat = draft ?? DEFAULT_REPEAT;
   const { end, monthly } = repeat;
   const { timeZone } = useFormat();
   const mask = useDateMask();
@@ -122,7 +131,7 @@ export function RepeatInput({
             id={`${id}-interval`}
             label={t(`records.repeat.interval.${repeat.frequency}`)}
             value={repeat.interval}
-            max={99}
+            max={REPEAT_NUMBER_LIMITS.INTERVAL}
             disabled={disabled}
             onChange={(interval) => write({ interval })}
           />
@@ -175,12 +184,12 @@ export function RepeatInput({
                   })
                 }
               />
-              {monthly?.kind === "day" && monthly.day > 0 ? (
+              {monthly?.kind === "day" && monthly.day !== -1 ? (
                 <CountInput
                   id={`${id}-day`}
                   label={t("records.repeat.monthly.day")}
                   value={monthly.day}
-                  max={31}
+                  max={REPEAT_NUMBER_LIMITS.BYMONTHDAY}
                   disabled={disabled}
                   onChange={(day) => write({ monthly: { kind: "day", day } })}
                 />
@@ -240,7 +249,7 @@ export function RepeatInput({
               id={`${id}-count`}
               label={t("records.repeat.countLabel")}
               value={end.count}
-              max={999}
+              max={REPEAT_NUMBER_LIMITS.COUNT}
               disabled={disabled}
               onChange={(count) => write({ end: { kind: "count", count } })}
             />
@@ -267,6 +276,9 @@ export function RepeatInput({
             />
           ) : null}
         </>
+      ) : null}
+      {errorMessage && (!draft || parseRepeat(value)) ? (
+        <p className="record-form-validation-error">{errorMessage}</p>
       ) : null}
     </div>
   );

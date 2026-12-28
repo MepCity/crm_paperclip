@@ -82,6 +82,8 @@
     "valueTooLong": "Value is too long.",
     "listedOption": "Choose a listed option.",
     "invalidFieldType": "Invalid field type.",
+    "invalidRepeatRule": "Enter a valid repeat rule.",
+    "invalidActivityReminder": "Enter a valid reminder.",
     "sourceTimeFormat": "Enter a UTC date and time as YYYY-MM-DDTHH:mm:ssZ.",
     "subformFixedRows": "The rows of this list are fixed.",
     "validActivityFilter": "Choose a valid activity filter.",

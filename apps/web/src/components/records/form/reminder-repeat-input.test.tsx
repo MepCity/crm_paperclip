@@ -70,8 +70,8 @@ describe("ReminderInput", () => {
     const time = screen.getByRole("textbox", { name: "Time" });
     await user.clear(time);
     await user.type(time, "14:3");
-    // An unfinished time changes nothing yet.
-    expect(last()).toEqual({ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P2D;TIME=09:00" });
+    // Keep the unfinished time in the form so that validation can refuse the save.
+    expect(last()).toEqual({ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P2D;TIME=" });
     await user.type(time, "0");
     await choose("Repeat reminder", "Every day");
     await choose("Notify by", "Email");

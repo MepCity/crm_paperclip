@@ -140,6 +140,105 @@ test("Repeat stays editable despite its subdued off appearance", async () => {
   ).toBe(true);
 });
 
+test("invalid repeat and reminder numbers prevent saving on the form and at the service", async () => {
+  const { service, navigate } = harness();
+  const create = vi.spyOn(service, "create");
+  const user = userEvent.setup();
+  const subject = await screen.findByRole("combobox", { name: "Subject" });
+  await user.type(subject, "Recurring task");
+  await user.type(screen.getByRole("textbox", { name: "Due Date" }), "26.01.2027");
+  await user.click(screen.getByRole("switch", { name: "Repeat" }));
+  const interval = screen.getByRole<HTMLInputElement>("textbox", { name: "Every how many days" });
+  const save = screen.getByRole("button", { name: "Save" });
+  const enter = async (input: HTMLInputElement, value: string) => {
+    await user.clear(input);
+    if (value) await user.type(input, value);
+  };
+  const invalidIntervals = ["-2", "0", "1.5", "", "100"];
+  for (const value of invalidIntervals) {
+    await enter(interval, value);
+    await user.click(save);
+    expect(interval.value).toBe(value);
+    expect(interval.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Enter a whole number between 1 and 99.")).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  }
+  await enter(interval, "2");
+  await user.click(screen.getByRole("button", { name: /^Ends/ }));
+  await user.click(screen.getByRole("option", { name: "After a number of times" }));
+  const count = screen.getByRole<HTMLInputElement>("textbox", { name: "Number of times" });
+  await enter(count, "0");
+  await user.click(save);
+  expect(count.value).toBe("0");
+  expect(screen.getByText("Enter a whole number between 1 and 999.")).toBeTruthy();
+  expect(create).not.toHaveBeenCalled();
+  await enter(count, "3");
+
+  await user.click(screen.getByRole("switch", { name: "Reminder" }));
+  await user.click(screen.getByRole("button", { name: /^Remind\b/ }));
+  await user.click(screen.getByRole("option", { name: "2 days before" }));
+  const time = screen.getByRole<HTMLInputElement>("textbox", { name: "Time" });
+  await enter(time, "25:00");
+  await user.click(save);
+  expect(time.value).toBe("25:00");
+  expect(time.getAttribute("aria-invalid")).toBe("true");
+  expect(create).not.toHaveBeenCalled();
+  await enter(time, "14:30");
+  await user.click(save);
+  await waitFor(() => expect(navigate).toHaveBeenCalled());
+  expect(create.mock.calls[0]?.[1]).toMatchObject({
+    Recurring_Activity: { RRULE: "FREQ=DAILY;INTERVAL=2;COUNT=3" },
+    Remind_At: { ALARM: expect.stringContaining("TRIGGER=-P2D;TIME=14:30") },
+  });
+
+  for (const value of invalidIntervals) {
+    await expect(
+      service.create("Tasks", {
+        Subject: "Invalid repeat",
+        Due_Date: "2027-01-26",
+        Recurring_Activity: { RRULE: `FREQ=DAILY;INTERVAL=${value}` },
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: { Recurring_Activity: ["Enter a valid repeat rule."] },
+    });
+  }
+  await expect(
+    service.create("Tasks", {
+      Subject: "Invalid count",
+      Due_Date: "2027-01-26",
+      Recurring_Activity: { RRULE: "FREQ=DAILY;INTERVAL=2;COUNT=0" },
+    }),
+  ).rejects.toMatchObject({ fieldErrors: { Recurring_Activity: ["Enter a valid repeat rule."] } });
+  await expect(
+    service.create("Tasks", {
+      Subject: "Invalid reminder",
+      Due_Date: "2027-01-26",
+      Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P2D;TIME=25:00" },
+    }),
+  ).rejects.toMatchObject({ fieldErrors: { Remind_At: ["Enter a valid reminder."] } });
+});
+
+test("save focuses the required subject without opening suggestions", async () => {
+  const { service } = harness();
+  const create = vi.spyOn(service, "create");
+  const user = userEvent.setup();
+  const subject = await screen.findByRole("combobox", { name: "Subject" });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Subject cannot be empty.")).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(subject));
+  expect(subject.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(create).not.toHaveBeenCalled();
+
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("option", { name: "Meeting" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await user.click(subject);
+  expect(screen.getByRole("option", { name: "Meeting" })).toBeTruthy();
+  await user.keyboard("{Escape}mee");
+  expect(screen.getByRole("option", { name: "Meeting" })).toBeTruthy();
+});
+
 test("the Turkish form shows the requested order and writes the email checkbox", async () => {
   const { service, navigate } = harness(undefined, "tr");
   await screen.findByRole("heading", { name: "Görev Bilgileri" });

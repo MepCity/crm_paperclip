@@ -32,7 +32,7 @@ export function SuggestionField({
     <ComboBox
       {...props}
       allowsCustomValue
-      menuTrigger="focus"
+      menuTrigger="input"
       selectedKey={null}
       inputValue={value ?? ""}
       onInputChange={onChange}
@@ -68,6 +68,10 @@ function SuggestionInput({ maxLength }: { maxLength?: number }) {
     <Input
       className="record-control"
       maxLength={maxLength}
+      onFocus={({ currentTarget }) => {
+        if (!currentTarget.readOnly && !currentTarget.hasAttribute("data-validation-focus"))
+          state?.open(null, "manual");
+      }}
       onClick={() => state?.open(null, "manual")}
     />
   );

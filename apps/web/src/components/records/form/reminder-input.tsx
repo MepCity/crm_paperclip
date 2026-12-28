@@ -134,6 +134,12 @@ export function ReminderInput({
               value={time}
               disabled={disabled}
               onChange={(next) => write({ trigger: { kind: "days", days, time: next } })}
+              onInvalid={() => write({ trigger: { kind: "days", days, time: "" } })}
+              errorMessage={
+                time === ""
+                  ? t("recordUi.validation.invalidValue", { field: t("records.reminder.time") })
+                  : undefined
+              }
             />
           )}
           {undated && alarm.frequency === "NONE" ? null : (

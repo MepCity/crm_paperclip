@@ -1,9 +1,14 @@
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
+
 /** Merge fields of email templates: `${Module.Field}`. Pure; also used by the browser editor. */
 const MERGE_FIELD = /\$\{([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)\}/g;
 
 /** A presentation suffix that readers of the email grammar leave as literal text. */
 export const DATE_ONLY_SUFFIX = ":date";
-export const DOCUMENT_FIELD_PATH = /^[A-Za-z]\w{0,99}\.[A-Za-z]\w{0,99}(?::date)?$/;
+const apiName = `[A-Za-z]\\w{0,${MAX_FIELD_API_NAME - 1}}`;
+export const DOCUMENT_FIELD_PATH = new RegExp(
+  `^${apiName}(?:__${apiName})?\\.${apiName}(?::date)?$`,
+);
 export const DOCUMENT_MERGE_FIELD = /\$\{([A-Za-z]\w*)\.([A-Za-z]\w*(?::date)?)\}/g;
 
 export const mergeToken = (module: string, field: string) => `\${${module}.${field}}`;

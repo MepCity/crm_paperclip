@@ -410,12 +410,14 @@ class Workbook {
     ) {
       const digits = decimalNotation(source, look === "percent" ? 2 : 0);
       const number = Number(digits);
-      if (!losesNumericDigits(digits, number) && !Number.isInteger(number)) {
+      if (losesNumericDigits(digits, number)) return [digits, NUMBER_CELL];
+      if (!Number.isInteger(number)) {
         const clean = Number(number.toPrecision(15));
         // Keep the existing removal of calculation noise beyond the supported decimal places.
-        if (clean.toFixed(9) === number.toFixed(9)) return [plainNumber(clean), NUMBER_CELL];
+        if (clean.toFixed(9) === number.toFixed(9))
+          return [decimalNotation(String(clean)), NUMBER_CELL];
       }
-      return [digits, NUMBER_CELL];
+      return [decimalNotation(String(number)), NUMBER_CELL];
     }
     const number = Number(source);
     return Number.isFinite(number) ? cellOfNumber(number, look, this.from1904) : ["", TEXT_CELL];

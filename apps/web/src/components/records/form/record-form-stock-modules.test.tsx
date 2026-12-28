@@ -28,6 +28,7 @@ function form(
   service: ReturnType<typeof services>["service"],
   module: string,
   createPrefill?: RecordInput,
+  recordId?: string,
 ) {
   const definition = resolveModuleScreenByApiName(module);
   if (!definition) throw new Error(`Missing screen of ${module}`);
@@ -35,6 +36,7 @@ function form(
   render(
     <ApiProvider orgSlug="stock-form" service={service}>
       <RecordFormScreen
+        recordId={recordId}
         config={{
           module,
           rules: definition.form.rules,
@@ -381,4 +383,51 @@ test("an empty starter line needs a product but does not create row errors or ge
   expect((await fixture.get("Quotes", id)).fields.Quoted_Items).toMatchObject([
     { Quantity: 2, Product_Name: { name: "Zinc Pipe" } },
   ]);
+});
+
+test("a previously stored large line value does not block a change to the document", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  const account = await fixture.create("Accounts", { Account_Name: "Order Account" });
+  const productId = await product(fixture);
+  const quote = await fixture.create("Quotes", {
+    Subject: "Pipe order",
+    Account_Name: { module: "Accounts", id: account.id },
+    Quoted_Items: [
+      { Product_Name: { module: "Products", id: productId }, Quantity: 1, List_Price: 30 },
+    ],
+  });
+  const previous = "1000000000000000100";
+  // Simulate a line saved before the number checks while keeping the normal write path.
+  const read = service.get;
+  vi.spyOn(service, "get").mockImplementation(async (module, id) => {
+    const record = await read(module, id);
+    if (module !== "Quotes" || id !== quote.id) return record;
+    const lines = record.fields.Quoted_Items as RecordInput[];
+    return {
+      ...record,
+      fields: {
+        ...record.fields,
+        Quoted_Items: lines.map((line) => ({ ...line, List_Price: Number(previous) })),
+      },
+    };
+  });
+  const update = vi.spyOn(service, "update");
+  const navigate = form(service, "Quotes", undefined, quote.id);
+  const price = await field("List Price 1");
+  expect(price.value).toBe(previous);
+  const subject = await field("Subject");
+  await user.type(subject, " updated");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalled(), { timeout: 3000 });
+  expect(update.mock.calls[0]?.[2]).toEqual({ Subject: "Pipe order updated" });
+
+  cleanup();
+  form(service, "Quotes", undefined, quote.id);
+  const changed = await field("List Price 1");
+  await user.clear(changed);
+  await user.type(changed, "1000000000000000300");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(changed.getAttribute("aria-invalid")).toBe("true");
+  expect(update).toHaveBeenCalledTimes(1);
 });

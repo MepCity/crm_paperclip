@@ -180,10 +180,10 @@ export function ProductPicker({
           }}
           onBlur={leave}
           onKeyDown={(event) => {
-            if (event.key === "Escape" && open) {
+            if (event.key === "Escape" && (open || editing)) {
               event.preventDefault();
               event.stopPropagation();
-              setUnmatched(value ? "" : text.trim());
+              if (open) setUnmatched(value ? "" : text.trim());
               setOpen(false);
               setEditing(false);
             } else if (!open || optionCount === 0) return;
