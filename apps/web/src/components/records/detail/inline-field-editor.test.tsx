@@ -364,7 +364,11 @@ test.each(["choose", "blur", "Enter"])(
         answer = resolve;
       }),
     );
-    const service = { list, listViews: async () => [{ id: "all", isDefault: true }] };
+    const service = {
+      list,
+      listViews: async () => [{ id: "all", isDefault: true }],
+      getModule: async () => ({ fields: [], sections: [] }),
+    };
     const save = vi.fn().mockResolvedValue(undefined);
     render(
       <ApiProvider orgSlug="org" service={service as unknown as ClientRecordService}>
