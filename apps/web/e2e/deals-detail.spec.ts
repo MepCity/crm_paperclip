@@ -169,16 +169,33 @@ test.describe("Deals record detail", () => {
     await expect(page).toHaveURL(moduleRecordClonePath(org.slug, DEALS_TAB, DELETE_DEAL_ID));
     await page.goBack();
     await header.getByRole("button", { name: "More Options" }).click();
-    const deleteDone = page.waitForResponse(
-      (response) =>
+    const recordApi = `/crm/v2.2/Deals/${DELETE_DEAL_ID}`;
+    const teamApi = `/crm/v2.1/Deals/${DELETE_DEAL_ID}/Deal_Team`;
+    const readsAfterDelete: string[] = [];
+    let deleted = false;
+    const deleteDone = page.waitForResponse((response) => {
+      deleted =
         response.request().method() === "DELETE" &&
-        response.url().includes(`/crm/v2.2/Deals/${DELETE_DEAL_ID}`) &&
-        response.ok(),
-    );
+        new URL(response.url()).pathname === recordApi &&
+        response.ok();
+      return deleted;
+    });
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (deleted && request.method() === "GET" && (path === recordApi || path === teamApi)) {
+        readsAfterDelete.push(path);
+      }
+    });
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await deleteDone;
     await expect(page.locator("[data-record-board], table[aria-label='Records']")).toBeVisible();
+    expect(readsAfterDelete).toEqual([]);
+    expect(
+      pageErrors.filter((error) => error.includes(recordApi) || error.includes(teamApi)),
+    ).toEqual([]);
+    await page.goBack();
+    await expect(page.getByText(/has been deleted/)).toBeVisible();
     ignoreFailedResponses(pageErrors, [400, 404]);
   });
 

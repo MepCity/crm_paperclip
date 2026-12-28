@@ -1,7 +1,7 @@
 import { NotFoundError } from "@crm/core/errors";
 import type { ListQuery, RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ import {
   useRecord,
   useRecordCount,
   useRecordList,
+  useRecordSummary,
   useRefreshModuleListData,
   useSaveKanbanView,
   useUpdateRecord,
@@ -275,7 +276,7 @@ describe("record hooks", () => {
     expect(usersSpy).not.toHaveBeenCalled();
   });
 
-  it.each(["massUpdate", "changeOwner", "delete"] as const)(
+  it.each(["massUpdate", "changeOwner"] as const)(
     "invalidates lists, counts and each selected record after %s",
     async (action) => {
       const service = createService();
@@ -297,7 +298,6 @@ describe("record hooks", () => {
           second: useRecord("Leads", ids[1] as string),
           mass: useMassUpdate("Leads"),
           owner: useChangeOwner("Leads"),
-          remove: useDeleteRecords("Leads"),
         }),
         { wrapper: wrapper(service) },
       );
@@ -314,9 +314,7 @@ describe("record hooks", () => {
       get.mockClear();
       if (action === "massUpdate")
         await result.current.mass.mutateAsync({ ids, input: { Company: "Hook Changed" } });
-      else if (action === "changeOwner")
-        await result.current.owner.mutateAsync({ ids, ownerId: ctx.userId });
-      else await result.current.remove.mutateAsync(ids);
+      else await result.current.owner.mutateAsync({ ids, ownerId: ctx.userId });
       await waitFor(() => {
         expect(list).toHaveBeenCalled();
         expect(count).toHaveBeenCalled();
@@ -324,10 +322,66 @@ describe("record hooks", () => {
       });
       if (action === "massUpdate")
         await waitFor(() => expect(result.current.first.data?.fields.Company).toBe("Hook Changed"));
-      if (action === "delete")
-        await waitFor(() => expect(result.current.first.error).toBeInstanceOf(NotFoundError));
     },
   );
+
+  it("refreshes lists, counts, totals and surviving related lists without reading deleted records", async () => {
+    const service = createService();
+    const deleted = await service.create("Leads", { Last_Name: "To remove", Company: "Sample" });
+    const second = await service.create("Leads", { Last_Name: "Also remove", Company: "Sample" });
+    const query = { viewId: "all-leads", page: 1, perPage: 10 };
+    const get = vi.spyOn(service, "get");
+    const readChild = vi.fn(async () => []);
+    const readSurvivingLinks = vi.fn(async () => []);
+    const { result, rerender } = renderHook(
+      ({ detailOpen }) => {
+        const list = useRecordList("Leads", query);
+        const count = useRecordCount("Leads", { viewId: query.viewId });
+        const summary = useRecordSummary("Leads", { viewId: query.viewId, groupBy: "Lead_Status" });
+        const record = useRecord("Leads", detailOpen ? deleted.id : "");
+        const secondRecord = useRecord("Leads", detailOpen ? second.id : "");
+        const child = useQuery({
+          queryKey: [...apiKeys.record(ctx.orgSlug, "Leads", deleted.id), "child"],
+          queryFn: readChild,
+          enabled: detailOpen,
+        });
+        const related = useQuery({
+          queryKey: [...apiKeys.links(ctx.orgSlug), "Campaigns", "campaign", "Leads"],
+          queryFn: readSurvivingLinks,
+        });
+        const remove = useDeleteRecords("Leads");
+        return { list, count, summary, record, secondRecord, child, related, remove };
+      },
+      { wrapper: wrapper(service), initialProps: { detailOpen: true } },
+    );
+    await waitFor(() => {
+      const { list, count, summary, record, secondRecord, child, related } = result.current;
+      expect(
+        [list, count, summary, record, secondRecord, child, related].every((q) => q.isSuccess),
+      ).toBe(true);
+    });
+    const countBefore = result.current.count.data ?? 0;
+    const summaryBefore = result.current.summary.data;
+    await act(() => result.current.remove.mutateAsync([deleted.id, second.id]));
+    await waitFor(() => {
+      expect(result.current.count.data).toBe(countBefore - 2);
+      expect(result.current.list.data?.records.some(({ id }) => id === deleted.id)).toBe(false);
+      expect(result.current.summary.data).not.toEqual(summaryBefore);
+      expect(readSurvivingLinks).toHaveBeenCalledTimes(2);
+    });
+    expect(get.mock.calls).toEqual([
+      ["Leads", deleted.id],
+      ["Leads", second.id],
+    ]);
+    expect(readChild).toHaveBeenCalledTimes(1);
+
+    rerender({ detailOpen: false });
+    rerender({ detailOpen: true });
+    await waitFor(() => {
+      expect(result.current.record.error).toBeInstanceOf(NotFoundError);
+      expect(result.current.secondRecord.error).toBeInstanceOf(NotFoundError);
+    });
+  });
 
   it("surfaces NotFoundError on the record query", async () => {
     const service = createService();

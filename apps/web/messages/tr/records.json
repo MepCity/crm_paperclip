@@ -487,6 +487,7 @@
     "addNote": "Not Ekle",
     "editNote": "Notu düzenle",
     "deleteNote": "Notu Sil",
+    "deleteNoteAction": "Notu Sil",
     "areYouSureYouWantToDeleteThisNote": "Bu notu silmek istediğinizden emin misiniz?",
     "showLess": "Daha Az Göster",
     "showMore": "Daha fazla göster",

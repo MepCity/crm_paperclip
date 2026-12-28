@@ -1,7 +1,6 @@
 import type { FormatOptions } from "@crm/core/format";
 import type {
   ConversionTarget,
-  CurrencyDefinition,
   FieldDefinition,
   FieldValue,
   ModuleApiName,
@@ -233,13 +232,10 @@ export interface ModuleScreenDefinition {
     recordPickerChrome?: "observed";
   };
   detail: {
-    headerCurrency?: boolean;
     header: (
       record: RecordData,
       context?: {
         orgSlug?: string;
-        currency?: CurrencyDefinition;
-        currencySymbol?: string;
         format?: FormatOptions;
       },
     ) => {

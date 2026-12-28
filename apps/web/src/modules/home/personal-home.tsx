@@ -160,8 +160,8 @@ function HomeMenu({
       <MenuTrigger>
         <Button
           variant="recordSelector"
-          size="record"
-          className="w-(--size-button-ellipsis-height) px-0 data-hovered:bg-surface-hover data-pressed:bg-surface-pressed"
+          size="compact"
+          className="size-(--size-button-ellipsis-height) data-hovered:bg-surface-hover data-pressed:bg-surface-pressed"
           aria-label={t("homePages.more")}
         >
           <Icons.ellipsis className="size-4" aria-hidden />

@@ -2,6 +2,7 @@ import { getAccessSnapshot } from "@crm/core/access";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
+import { getUiTranslations } from "@/i18n/request";
 import { requireOrgContext } from "@/lib/session";
 
 /** True when the viewer may manage access settings (`admin.userManagement`). */
@@ -20,9 +21,10 @@ export async function requireAccessManager(orgSlug: string) {
 /** Server-side gate of the access settings pages: a denied page instead of the screen. */
 export async function AccessPage({ orgSlug, children }: { orgSlug: string; children: ReactNode }) {
   if (!(await canManageAccess(orgSlug))) {
+    const t = await getUiTranslations();
     return (
-      <Alert variant="danger" title="Access denied">
-        You do not have permission to manage users, roles and profiles.
+      <Alert variant="danger" title={t("common.accessDeniedTitle")}>
+        {t("settings.manageAccessDenied")}
       </Alert>
     );
   }

@@ -37,6 +37,26 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(
     dialog.getByText("Welcome to Workqueue, your single place to manage all your work across CRM"),
   ).toBeVisible();
+  const illustration = dialog.getByText("Today & Overdue", { exact: true }).locator("..");
+  for (const width of [2048, 600]) {
+    await page.setViewportSize({ width, height: 1163 });
+    await expect
+      .poll(() =>
+        illustration.evaluate((panel) => {
+          const art = panel.getBoundingClientRect();
+          const box = panel.parentElement?.getBoundingClientRect();
+          return Boolean(
+            box &&
+              art.top >= box.top &&
+              art.bottom <= box.bottom &&
+              art.left >= box.left &&
+              art.right <= box.right,
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await page.setViewportSize({ width: 2048, height: 1163 });
   const getStarted = page.getByRole("button", { name: "Get Started", exact: true });
   await expect(getStarted).toBeFocused();
   await page.keyboard.press("Tab");

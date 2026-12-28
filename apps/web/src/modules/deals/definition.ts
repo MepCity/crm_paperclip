@@ -59,7 +59,6 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
   detail: {
     ...dealsDetailTexts(englishCrm),
     header: dealsRecordHeaderIdentity,
-    headerCurrency: true,
     hasPortrait: false,
     recordNavigation: false,
     recordCommands: dealProjectCommands,

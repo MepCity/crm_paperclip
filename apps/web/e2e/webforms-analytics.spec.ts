@@ -72,6 +72,8 @@ test.describe("webforms embed codes, analytics, and record usage", () => {
 
     // Verify embed dialog opened
     await expect(page.getByTestId("embed-snippet-script")).toBeVisible();
+    const embedHeading = page.getByRole("heading", { name: /^Embed Codes:/ });
+    await expect(embedHeading.locator("../..").locator("button > svg")).toHaveCSS("width", "16px");
     const scriptCode = await page.getByTestId("embed-snippet-script").textContent();
     expect(scriptCode).toContain("<script");
     expect(scriptCode).toContain("/f/");

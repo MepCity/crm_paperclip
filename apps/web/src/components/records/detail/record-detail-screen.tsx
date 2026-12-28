@@ -72,10 +72,10 @@ import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import { moduleAllows } from "@/lib/access/module-allows";
 import {
+  refreshAfterRecordDeletion,
   useConversionTargets,
   useConvertDocument,
   useDeleteRecords,
-  useHomeCurrency,
   useModule,
   useRecord,
   useRecordList,
@@ -304,7 +304,6 @@ export function RecordDetailScreen({
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
   const followGroup = useFollowMenuGroup(orgSlug, definition.apiName, recordId);
-  const homeCurrencyQuery = useHomeCurrency({ enabled: Boolean(rules.headerCurrency) });
   const viewsQuery = useViews(moduleApiName, { enabled: viewsQueryEnabled });
 
   const fallbackViewId = useMemo(() => {
@@ -512,8 +511,6 @@ export function RecordDetailScreen({
     titleSuffix,
   } = rules.header(record, {
     orgSlug,
-    currency: homeCurrencyQuery.data,
-    currencySymbol: homeCurrencyQuery.data?.symbol,
     format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(
@@ -597,7 +594,7 @@ export function RecordDetailScreen({
     try {
       if (scope === "later") {
         await deleteSeriesFromHere(orgSlug, moduleApiName, recordId);
-        refreshModuleLists();
+        refreshAfterRecordDeletion(queryClient, orgSlug, moduleApiName, [recordId]);
       } else await deleteRecords.mutateAsync([recordId]);
       removeRecordFromListContext(orgSlug, moduleApiName, recordId);
       setDeleteOpen(false);

@@ -14,8 +14,6 @@ import { apiKeys } from "@/lib/api/client/query-keys";
 
 export const LINKS_PAGE_SIZE = 10;
 
-const linksKey = (orgSlug: string) => [...apiKeys.root(orgSlug), "links"] as const;
-
 function linksPath(module: string, recordId: string, related: string) {
   return `/crm/v2.2/${[module, recordId, "links", related].map(encodeURIComponent).join("/")}`;
 }
@@ -31,7 +29,7 @@ function linksQuery(
   const params = new URLSearchParams({ page: String(page), per_page: String(LINKS_PAGE_SIZE) });
   if (search) params.set("search", search);
   return {
-    queryKey: [...linksKey(orgSlug), module, recordId, related, page, search],
+    queryKey: [...apiKeys.links(orgSlug), module, recordId, related, page, search],
     queryFn: async () =>
       (await apiFetch(
         orgSlug,
@@ -101,7 +99,7 @@ const connectionsPath = (module: string, recordId: string) =>
 export function useConnections(module: ModuleApiName, recordId: RecordId, page: number) {
   const orgSlug = useOrgSlug();
   return useQuery({
-    queryKey: [...linksKey(orgSlug), module, recordId, "connected", page],
+    queryKey: [...apiKeys.links(orgSlug), module, recordId, "connected", page],
     enabled: isConnectedModule(module),
     // The rail asks for the count and the card, drawn a moment later, for the same page.
     staleTime: 5_000,
@@ -123,7 +121,7 @@ export function useChangeConnections(module: ModuleApiName, recordId: RecordId) 
     // Also after a failure: the other record may have been deleted meanwhile.
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: linksKey(orgSlug) }),
+        queryClient.invalidateQueries({ queryKey: apiKeys.links(orgSlug) }),
         queryClient.invalidateQueries({ queryKey: apiKeys.timelines(orgSlug) }),
       ]),
   });
@@ -142,7 +140,7 @@ export function useChangeRecordLinks(
     // Also after a failure: the other record may have been deleted meanwhile.
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: linksKey(orgSlug) }),
+        queryClient.invalidateQueries({ queryKey: apiKeys.links(orgSlug) }),
         queryClient.invalidateQueries({ queryKey: apiKeys.timelines(orgSlug) }),
       ]),
   });

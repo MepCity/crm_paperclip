@@ -29,7 +29,7 @@ import {
 } from "./line-item-model";
 import "@/components/parts.css";
 import { AddGuided } from "./add-guided";
-import { formatMoney } from "./money";
+import { formatMoney, formatOrderTotal } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";
 import { PriceBookPicker } from "./price-book-picker";
 import { ProductPicker } from "./product-picker";
@@ -584,9 +584,7 @@ export function LineItemEditor({
       <div className="line-items__order-total">
         {t("recordUi.lineItems.orderTotal")}
         <strong data-total="order">
-          {totals
-            ? `${currency} ${totals.Grand_Total === 0 ? "0" : formatMoney(totals.Grand_Total, format)}`
-            : ""}
+          {totals ? formatOrderTotal(totals.Grand_Total, format) : ""}
         </strong>
       </div>
     </div>

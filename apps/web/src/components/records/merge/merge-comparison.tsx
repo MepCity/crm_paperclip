@@ -90,7 +90,7 @@ export function MergeComparison({
                           onChange={() => onMasterChange(record.id)}
                           aria-label={t("recordTools.merge.recordNumber", { index: index + 1 })}
                         />
-                        <span>{title}</span>
+                        <span className="min-w-0 wrap-anywhere">{title}</span>
                       </label>
                       <Link
                         href="#select-all"
@@ -125,11 +125,12 @@ export function MergeComparison({
                         key={record.id}
                         className="border-l border-row-separator px-4 py-2 align-top"
                       >
-                        <div className="flex items-start gap-2">
+                        <div className="flex items-start gap-2 wrap-anywhere">
                           {selectable ? (
                             <input
                               type="radio"
                               name={`merge-field-${field.apiName}`}
+                              className="shrink-0"
                               checked={checked}
                               onChange={() => onFieldChoiceChange(field.apiName, record.id)}
                               aria-label={t("recordTools.merge.valueChoice", {

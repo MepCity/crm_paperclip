@@ -607,10 +607,10 @@ export function Workqueue({
         aria-labelledby={welcomeTitleId}
         panelClassName="w-full! max-w-3xl max-h-full overflow-auto rounded-b-xl!"
       >
-        <div className="flex h-80 items-center gap-8 overflow-hidden bg-linear-to-br from-primary-subtle to-bg p-8">
+        <div className="flex min-h-80 flex-col items-stretch gap-8 bg-linear-to-br from-primary-subtle to-bg p-8 sm:flex-row sm:items-center sm:p-12">
           <div
             aria-hidden="true"
-            className="flex-1 -rotate-12 rounded-lg border border-panel-border bg-surface p-5 shadow-lg"
+            className="min-w-0 flex-1 rounded-lg border border-panel-border bg-surface p-5 shadow-lg sm:-rotate-12"
           >
             <div className="mb-3 font-semibold">{t("modules.workqueue.myOpenActivity")}</div>
             <div className="mb-3 rounded border border-border px-3 py-2 text-sm">

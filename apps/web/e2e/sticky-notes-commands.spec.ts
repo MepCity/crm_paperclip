@@ -13,7 +13,9 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Leads`);
   await page.getByRole("button", { name: "Sticky Notes" }).click();
-  await page.getByRole("button", { name: "Create New Sticky Note" }).click();
+  const create = page.getByRole("button", { name: "Create New Sticky Note" });
+  await expect(create.locator("svg")).toHaveCSS("width", "20px");
+  await create.click();
   const text = page.getByRole("textbox", { name: "Text of the note" });
   await expect(text).toBeFocused();
   await page.keyboard.type("Call Şükrü");
