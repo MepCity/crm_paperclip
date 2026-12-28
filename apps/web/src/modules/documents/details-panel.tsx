@@ -113,6 +113,7 @@ export function DetailsPanel({
 
   return (
     <section
+      data-document-details
       aria-label={t("modules.documents.details")}
       className="flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-border p-4 text-sm"
     >

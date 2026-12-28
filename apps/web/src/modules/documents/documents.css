@@ -1,0 +1,97 @@
+@layer base {
+  @media screen and (width < 48rem) {
+    [data-document-tree-control][hidden] {
+      /* biome-ignore lint/complexity/noImportantStyles: Tailwind hides the control outside phone layouts. */
+      display: block !important;
+    }
+  }
+}
+
+@media screen and (width < 48rem) {
+  [data-documents] {
+    position: relative;
+    display: block;
+    min-height: 100%;
+    padding: var(--space-2);
+  }
+
+  [data-document-browser] {
+    flex-direction: column;
+  }
+
+  [data-document-tools] {
+    order: -1;
+    width: auto;
+    flex-direction: row;
+    padding: var(--space-2);
+    border-left: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  [data-document-tree],
+  [data-document-details] {
+    position: absolute;
+    z-index: 3;
+    inset-block-start: 3.5rem;
+    max-width: calc(100% - 2 * var(--space-2));
+    max-height: 65dvh;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-popup);
+  }
+
+  [data-document-tree] {
+    inset-inline-start: var(--space-2);
+  }
+
+  [data-document-tree]:not([data-open]) {
+    display: none;
+  }
+
+  [data-document-details] {
+    inset-inline-end: var(--space-2);
+  }
+
+  [data-document-browser] :is(header, nav, [data-document-toolbar]) {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  [data-document-columns],
+  [data-document-browser] :is([data-view="list"], [data-view="compact"]) > li {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) 6.5rem 2rem;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+
+  [data-document-columns] > *,
+  [data-document-browser] :is([data-view="list"], [data-view="compact"]) > li > * {
+    width: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-document-columns] > :last-child,
+  [data-document-browser] :is([data-view="list"], [data-view="compact"]) > li > :last-child {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  [data-document-created] {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+
+  [data-document-name] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}

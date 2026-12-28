@@ -183,7 +183,7 @@ function SingleReportTable({
             grandTotal={grandTotal}
           />
         ) : (
-          <table className="w-full border-collapse text-left">
+          <table className="w-full border-collapse text-left max-md:[&_th]:min-w-28">
             <thead>
               <tr className="border-b border-border bg-bg">
                 {levels.map((grouping) => (

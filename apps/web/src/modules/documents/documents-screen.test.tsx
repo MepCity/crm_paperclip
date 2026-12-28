@@ -53,6 +53,25 @@ describe("DocumentsScreen", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zia" }).disabled).toBe(true);
   });
 
+  it("closes the phone folder tree on navigation and when details open", async () => {
+    const { container } = show();
+    const control = container.querySelector("[data-document-tree-control] button");
+    if (!control) throw new Error("Missing phone folder control");
+    const tree = screen.getByRole("complementary", { name: "Folders" });
+    expect(control.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(control);
+    expect(tree.hasAttribute("data-open")).toBe(true);
+    fireEvent.click(await within(tree).findByRole("button", { name: "Projects" }));
+    expect(control.getAttribute("aria-expanded")).toBe("false");
+    expect(tree.hasAttribute("data-open")).toBe(false);
+    await within(list()).findByRole("button", { name: "Contracts" });
+
+    fireEvent.click(control);
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(await screen.findByRole("region", { name: "Details" })).toBeTruthy();
+    expect(control.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("opens a team folder newest first and sorts by the header and the menu", async () => {
     const user = userEvent.setup();
     show();

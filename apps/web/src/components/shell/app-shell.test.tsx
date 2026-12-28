@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
@@ -51,6 +51,26 @@ test("lays out rail, top bar and main content area", () => {
   expect(rail.contains(main)).toBe(false);
   expect(banner.contains(main)).toBe(false);
 });
+
+test.each([false, true])(
+  "selecting a module uses the appropriate rail at wide=%s",
+  async (wide) => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: wide, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    mount();
+    if (!wide) await userEvent.click(screen.getByRole("button", { name: "Show Menu" }));
+
+    const rail = screen.getByRole("complementary", { name: "Navigation rail" });
+    const home = within(rail).getByRole("link", { name: "Home" });
+    home.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    fireEvent.click(home);
+
+    expect(rail.classList.contains("hidden")).toBe(!wide);
+    expect(document.activeElement === screen.getByRole("main")).toBe(!wide);
+  },
+);
 
 test("top bar holds settings link scoped to the org and the user menu", () => {
   mount();

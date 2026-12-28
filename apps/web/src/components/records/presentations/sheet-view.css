@@ -98,3 +98,16 @@
     display: none;
   }
 }
+
+@media screen and (width < 48rem) {
+  .sheet-grid[data-phone-column-order] :is(th, td) {
+    position: relative;
+    inset-inline: auto;
+    align-content: center;
+  }
+
+  .sheet-grid [data-part="row-tools"],
+  .sheet-grid [data-part="row-tick"] {
+    opacity: 1;
+  }
+}

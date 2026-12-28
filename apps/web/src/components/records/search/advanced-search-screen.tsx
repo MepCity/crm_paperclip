@@ -391,7 +391,7 @@ export function AdvancedSearchScreen({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg overflow-y-auto">
+    <div data-advanced-search className="fixed inset-0 z-40 flex flex-col bg-bg overflow-y-auto">
       {/* Prefetch metadata & views for all registered modules */}
       {registeredModules
         .filter((mod) => mod !== "Notes")
@@ -399,13 +399,13 @@ export function AdvancedSearchScreen({
           <ModulePrefetcher key={mod} module={mod} />
         ))}
 
-      <header className="flex h-14 shrink-0 items-center gap-6 border-b border-border bg-surface px-6">
+      <header className="flex h-14 shrink-0 items-center gap-6 border-b border-border bg-surface px-6 max-md:gap-2 max-md:px-2">
         <h1 className="text-lg font-bold tracking-tight text-text-strong">
           {t("records.chrome.search")}
         </h1>
 
         {/* S-19: Advanced Query Field */}
-        <div className="flex max-w-xl flex-1 items-center">
+        <div className="flex max-w-xl flex-1 items-center max-md:min-w-0">
           <input
             type="text"
             aria-label={t("records.list.searchRecords")}
@@ -435,7 +435,7 @@ export function AdvancedSearchScreen({
       </header>
 
       {/* Sub-bar: Funnel & Sort */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-6">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-6 max-md:h-auto max-md:min-h-12 max-md:flex-wrap max-md:gap-2 max-md:p-2">
         <div className="flex items-center gap-3">
           {/* S-21: Funnel Icon Button */}
           <button
@@ -474,7 +474,7 @@ export function AdvancedSearchScreen({
       </div>
 
       {/* Main Content Area */}
-      <main className="flex min-h-0 flex-1 gap-6 p-6">
+      <main className="flex min-h-0 flex-1 gap-6 p-6 max-md:flex-col max-md:gap-2 max-md:p-2">
         {/* Left Filter Panel */}
         {isFilterPanelOpen && (
           <AdvancedSearchFilterPanel

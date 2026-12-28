@@ -2,7 +2,7 @@
 
 import type { KanbanView, ModuleApiName } from "@crm/core/records";
 import { useKanbanViews } from "@/lib/api/client/hooks";
-import { usePreference } from "@/lib/preferences";
+import { useListLayoutPreference } from "@/lib/preferences";
 
 /** The saved Kanban view a module's board shows: the person's last choice, else the first one. */
 export function useSelectedKanbanView(module: ModuleApiName): {
@@ -13,7 +13,7 @@ export function useSelectedKanbanView(module: ModuleApiName): {
   select: (id: string) => void;
 } {
   const query = useKanbanViews(module);
-  const [id, select] = usePreference(`kanban.view.${module}`, "");
+  const [id, select] = useListLayoutPreference(`kanban.view.${module}`, "");
   const views = query.data ?? [];
   return {
     views,

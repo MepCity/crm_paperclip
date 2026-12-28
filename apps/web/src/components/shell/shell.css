@@ -434,3 +434,42 @@
     animation: none;
   }
 }
+
+@layer base {
+  @media screen and (width < 48rem) {
+    [data-phone-calendar-rail-close][hidden] {
+      /* biome-ignore lint/complexity/noImportantStyles: Tailwind hides the control outside phone layouts. */
+      display: block !important;
+    }
+  }
+}
+
+@media screen and (width < 48rem) {
+  [data-shell-topbar] {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding-inline: var(--space-2);
+  }
+
+  [data-shell-topbar] > div:first-child,
+  [data-shell-topbar-tools] {
+    min-height: var(--size-topbar-control-pitch);
+    flex-basis: 100%;
+  }
+
+  [data-shell-topbar-tools] {
+    justify-content: space-between;
+  }
+
+  [data-shell-topbar] :has(> [data-view-dropdown]) {
+    flex-shrink: 0;
+    max-width: 65%;
+  }
+
+  [data-phone-calendar-rail-close] {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-end: 0;
+  }
+}

@@ -187,6 +187,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("toggles the phone filter without writing the wide preference", async () => {
+  keptSettings.module = { filterOpen: false };
+  const service = keepingSettings(
+    createClientRecordService(createFixtureRecordService(ctx), { listUsers: async () => [] }),
+  );
+  const save = vi.spyOn(service, "changeModuleViews");
+  const { container } = render(
+    <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />,
+    { wrapper: wrapper(service) },
+  );
+  await screen.findByRole("table", { name: "Records" });
+  const body = container.querySelector(".module-list-body");
+  const phoneToggle = container.querySelector('[data-filter-toggle="phone"]');
+  if (!body || !phoneToggle) throw new Error("Missing phone filter controls");
+
+  expect(body.getAttribute("data-phone-filter-open")).toBe("false");
+  expect(screen.queryByRole("region", { name: "Filter Leads by" })).toBeNull();
+  fireEvent.click(phoneToggle);
+  expect(phoneToggle.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("region", { name: "Filter Leads by" })).toBeTruthy();
+  fireEvent.click(phoneToggle);
+  expect(phoneToggle.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByRole("region", { name: "Filter Leads by" })).toBeNull();
+  expect(body.getAttribute("data-filter-open")).toBe("false");
+  expect(save).not.toHaveBeenCalled();
+});
+
 function letterControl() {
   return screen.getByRole("button", { name: "Filter by first letter" });
 }

@@ -547,3 +547,10 @@
     display: none;
   }
 }
+
+@media screen and (width < 48rem) {
+  .calendar-date-strip,
+  .calendar-toolbar-end {
+    flex-wrap: wrap;
+  }
+}

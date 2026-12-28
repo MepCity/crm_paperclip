@@ -182,3 +182,24 @@
     color: var(--color-primary-hover);
   }
 }
+
+@media screen and (width < 48rem) {
+  .record-board-toolbar,
+  .record-board-heading {
+    flex-wrap: wrap;
+  }
+
+  .record-board-scroll {
+    max-height: none;
+  }
+
+  .record-board-column:not([data-collapsed]) {
+    flex-basis: min(18.75rem, 84vw);
+    min-height: 0;
+  }
+
+  .record-board-heading {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

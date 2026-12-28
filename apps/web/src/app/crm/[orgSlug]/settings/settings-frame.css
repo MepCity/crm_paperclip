@@ -350,6 +350,10 @@ html[data-motion="minimum"] .settings-page .animate-spin {
     --size-settings-content-inset: var(--size-settings-page-inset);
   }
 
+  .settings-page :is(div, section):has(> table:only-child > thead) > table > thead th {
+    min-width: 7rem;
+  }
+
   .settings-page > .settings-module-frame {
     flex-direction: column;
   }

@@ -146,7 +146,7 @@ export function ForecastsScreen({
             onChange={(archived) => go({ archived })}
           />
         )}
-        <span className="ml-auto flex gap-3">
+        <span className="ml-auto flex gap-3 max-md:flex-wrap">
           {administrator && (
             <Button variant="secondary" onPress={() => setConfiguring(true)}>
               {t("forecasts.configure")}
@@ -179,7 +179,7 @@ export function ForecastsScreen({
               <p className="px-3 pb-2 text-sm text-text-muted">
                 {t(`forecasts.measure.${first.measure}`)} · {labels.unit(first.unit)}
               </p>
-              <table className="w-full border-collapse text-md">
+              <table className="w-full border-collapse text-md max-md:[&_th]:min-w-28">
                 <thead className="border-b border-border text-sm text-text-muted">
                   <tr>
                     <th className="px-3 py-2 text-left font-normal">{t("forecasts.period")}</th>

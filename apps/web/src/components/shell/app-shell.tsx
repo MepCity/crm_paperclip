@@ -175,6 +175,7 @@ function Shell({
   const showControl = useRef<HTMLButtonElement>(null);
   const hideControl = useRef<HTMLButtonElement>(null);
   const focusRailToggle = useRef(false);
+  const focusPage = useRef(false);
 
   // Compute initials for the chat panel header avatar
   const initials =
@@ -200,6 +201,10 @@ function Shell({
     if (task) setRailMotion(false);
   }, [task]);
   useLayoutEffect(() => {
+    if (focusPage.current) {
+      focusPage.current = false;
+      mainContent.current?.focus({ preventScroll: true });
+    }
     if (!focusRailToggle.current) return;
     focusRailToggle.current = false;
     (railVisible ? hideControl : showControl).current?.focus();
@@ -210,6 +215,12 @@ function Shell({
     setRailMotion(isWide && !isCalendar);
     setRailVisible(visible);
   }
+  function closePhoneDrawer() {
+    if (isWide || !railVisible) return;
+    focusPage.current = true;
+    setRailVisible(false);
+  }
+
   return (
     <PageTitleContext.Provider value={setTitle}>
       <PageTitleSlotContext.Provider value={titleSlot}>
@@ -234,6 +245,19 @@ function Shell({
               RAIL_WIDTH_PREFERENCE,
             )}
             data-rail-motion={(railMotion && !task) || undefined}
+            onClickCapture={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              const link = event.target instanceof Element && event.target.closest("a[href]");
+              if (link && event.currentTarget.contains(link) && !link.getAttribute("target"))
+                closePhoneDrawer();
+            }}
             onTransitionEnd={(event) => {
               if (event.target === event.currentTarget && event.propertyName === "width") {
                 setRailMotion(false);
@@ -293,7 +317,7 @@ function Shell({
               </Button>
             </div>
             {isCalendar && (
-              <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center">
+              <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center max-md:relative">
                 <Link
                   href={`/crm/${orgSlug}`}
                   aria-label={APP_NAME}
@@ -301,6 +325,19 @@ function Shell({
                 >
                   <AppMark app={workspace} large />
                 </Link>
+                <span hidden data-phone-calendar-rail-close>
+                  <Button
+                    ref={hideControl}
+                    variant="railIcon"
+                    size="compact"
+                    aria-label={t("shell.hideMenu")}
+                    aria-controls="navigation-rail"
+                    aria-expanded={true}
+                    onPress={() => toggleRail(false)}
+                  >
+                    <Icons.hideMenu className="size-4" aria-hidden />
+                  </Button>
+                </span>
               </div>
             )}
             {isCalendar ? (
@@ -344,6 +381,7 @@ function Shell({
           >
             {sandbox && <SandboxStrip {...sandbox} />}
             <header
+              data-shell-topbar
               className={`relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset) ${framedSettings ? "md:ml-(--size-settings-nav-width)" : ""}`}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -385,7 +423,10 @@ function Shell({
                 </h1>
                 <div ref={titleSlot.set} className="flex min-w-0 items-center gap-1 empty:hidden" />
               </div>
-              <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
+              <div
+                data-shell-topbar-tools
+                className="flex shrink-0 items-center gap-(--size-topbar-control-gap)"
+              >
                 <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />
                 <Hint text={t("shell.createNew")}>
                   <CreateRecordsMenu orgSlug={orgSlug} />

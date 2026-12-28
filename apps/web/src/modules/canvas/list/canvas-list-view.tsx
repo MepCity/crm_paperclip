@@ -185,6 +185,7 @@ export function CanvasListView({
                     />
                   )
             }
+            openField={openField}
             columnLabel={(column) =>
               byName.get(firstField(definition.nodes, column) ?? "")?.label ?? ""
             }

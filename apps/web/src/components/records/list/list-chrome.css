@@ -131,3 +131,108 @@
 .record-sort-field-list [data-selected]:not([data-selected="false"]) {
   background-color: var(--color-surface-selected);
 }
+
+@layer base {
+  @media screen and (width < 48rem) {
+    [data-phone-filter-control][hidden] {
+      /* biome-ignore lint/complexity/noImportantStyles: Tailwind hides the control outside phone layouts. */
+      display: inline-flex !important;
+    }
+  }
+}
+
+@media screen and (width < 48rem) {
+  .crm-menu-popover,
+  .record-sort-popover {
+    max-width: calc(100vw - 2 * var(--space-2));
+  }
+
+  [data-view-dropdown] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-record-table] {
+    --size-list-checkbox-inset: var(--space-1);
+  }
+
+  [data-phone-column-order],
+  [data-phone-column-order] :is(thead, tbody) {
+    display: block;
+  }
+
+  [data-phone-column-order] {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  [data-phone-column-order] thead {
+    position: sticky;
+    z-index: 25;
+    top: 0;
+    background: var(--color-surface);
+  }
+
+  [data-phone-column-order] tr {
+    display: flex;
+    reading-flow: flex-visual;
+  }
+
+  [data-phone-column-order] :is(th, td) {
+    position: relative;
+    left: auto;
+  }
+
+  [data-phone-column-order] :is([data-part="leading"], [data-list-leading]) {
+    order: -2;
+  }
+
+  [data-phone-column-order] [data-list-open-column] {
+    order: -1;
+  }
+
+  [data-record-table] [data-list-open-column] {
+    width: clamp(9rem, var(--record-column-width, 46vw), 11rem);
+    min-width: 9rem;
+    max-width: 11rem;
+  }
+
+  [data-record-table] [data-list-open-column] [data-part="value"] {
+    overflow-wrap: anywhere;
+  }
+
+  [data-record-table] [data-part="leading"] {
+    width: 6rem;
+    min-width: 6rem;
+    max-width: 6rem;
+  }
+
+  [data-record-table] [data-part="leading"] + [data-part="leading"] {
+    width: 2rem;
+    min-width: 2rem;
+    max-width: 2rem;
+  }
+
+  [data-record-table] tbody [data-part="leading"] > div {
+    opacity: 1;
+  }
+
+  [data-record-table] [data-part="column-options"],
+  [data-record-table] [data-name-column] [data-part="alphabet"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  fieldset[data-part="footer"] {
+    height: auto;
+    min-height: var(--size-list-footer-height);
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-1) var(--space-2);
+  }
+
+  fieldset[data-part="footer"] [data-part="previous"],
+  fieldset[data-part="footer"] [data-part="next"] {
+    margin-inline: var(--space-2);
+  }
+}

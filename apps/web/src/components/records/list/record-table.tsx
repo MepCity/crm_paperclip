@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: The phone layout uses flex rows, which can otherwise lose table semantics.
 "use client";
 
 import type { FormatOptions } from "@crm/core/format";
@@ -116,8 +117,8 @@ const halfLeading = [
 ].join(" ");
 
 const dataColumn = [
-  "box-border w-(--size-list-column-width) min-w-(--size-list-column-width)",
-  "max-w-(--size-list-column-width) bg-surface p-0",
+  "box-border w-[var(--record-column-width,var(--size-list-column-width))] min-w-[var(--record-column-width,var(--size-list-column-width))]",
+  "max-w-[var(--record-column-width,var(--size-list-column-width))] bg-surface p-0",
 ].join(" ");
 
 const badgeColumnClass = [
@@ -210,12 +211,14 @@ export function RecordTable({
     ].join(" + ")})`;
   const columnStyle = (field: string): CSSProperties | undefined => {
     const width = widthOf(field);
-    const size = width === undefined ? {} : { width, minWidth: width, maxWidth: width };
-    const pinned = pinnedColumns.includes(field) ? { left: pinnedLeft(field) } : {};
-    return { ...size, ...pinned };
+    const size = width === undefined ? {} : { "--record-column-width": `${width}px` };
+    const pinned = pinnedColumns.includes(field)
+      ? { "--record-column-start": pinnedLeft(field) }
+      : {};
+    return { ...size, ...pinned } as CSSProperties;
   };
   const pinnedClass = (field: string, layer: string) =>
-    pinnedColumns.includes(field) ? `sticky ${layer}` : "";
+    pinnedColumns.includes(field) ? `sticky left-(--record-column-start) ${layer}` : "";
   const canEdit = useModulePermission(module, "edit");
   const hasRowButtons = usePlacedButtons().at("row").length > 0;
   const toolsFor = (record: RecordData & { $access?: RecordAccess }) =>
@@ -251,6 +254,7 @@ export function RecordTable({
   return (
     <div
       data-part="card"
+      data-record-table
       className="relative flex max-h-full min-h-0 max-w-full flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
     >
       <section
@@ -265,22 +269,27 @@ export function RecordTable({
         {/* Separate borders keep the 2px header rule inside each cell box. */}
         <table
           className="w-max min-w-full border-separate border-spacing-0"
+          role="table"
+          data-phone-column-order
           aria-label={t("records.transfer.exportColRecords")}
         >
-          <thead>
-            <tr data-part="header">
+          <thead role="rowgroup">
+            <tr role="row" data-part="header">
               <td
+                role="cell"
                 data-part="leading"
                 className={`${halfLeading} ${headerBox} sticky left-0 z-30`}
               />
               {empty ? (
                 <td
+                  role="cell"
                   data-part="leading"
                   className={`${halfLeading} ${headerBox} sticky left-[calc(var(--size-list-leading-pair-width)/2)] z-30`}
                 />
               ) : (
                 <th
                   scope="col"
+                  role="columnheader"
                   data-part="leading"
                   className={`${halfLeading} ${headerBox} sticky left-[calc(var(--size-list-leading-pair-width)/2)] z-30`}
                 >
@@ -297,6 +306,7 @@ export function RecordTable({
               {empty || !badgeColumn ? null : (
                 <th
                   scope="col"
+                  role="columnheader"
                   data-part="badge"
                   className={`${badgeColumnClass} ${headerBox} sticky left-(--size-list-leading-pair-width) z-30`}
                 >
@@ -311,6 +321,8 @@ export function RecordTable({
                 return (
                   <th
                     key={field.apiName}
+                    role="columnheader"
+                    data-list-open-column={field.apiName === openField || undefined}
                     scope="col"
                     data-part="column"
                     data-name-column={isLinkField || undefined}
@@ -371,10 +383,11 @@ export function RecordTable({
             </tr>
           </thead>
           {empty ? null : (
-            <tbody>
+            <tbody role="rowgroup">
               {records.map((record) => (
                 <tr
                   key={record.id}
+                  role="row"
                   data-part="row"
                   className={
                     laterInventory
@@ -385,6 +398,7 @@ export function RecordTable({
                   }
                 >
                   <td
+                    role="cell"
                     data-part="leading"
                     className={`${halfLeading} ${bodyBox} sticky left-0 z-10 group-hover/row:bg-surface-selected`}
                   >
@@ -458,6 +472,7 @@ export function RecordTable({
                     ) : null}
                   </td>
                   <td
+                    role="cell"
                     data-part="leading"
                     className={`${halfLeading} ${bodyBox} sticky left-[calc(var(--size-list-leading-pair-width)/2)] z-10 group-hover/row:bg-surface-selected`}
                   >
@@ -471,6 +486,7 @@ export function RecordTable({
                   </td>
                   {badgeColumn ? (
                     <td
+                      role="cell"
                       data-part="badge"
                       className={`${badgeColumnClass} ${bodyBox} sticky left-(--size-list-leading-pair-width) z-10 group-hover/row:bg-surface-selected`}
                     >
@@ -485,6 +501,8 @@ export function RecordTable({
                   {columns.map((field) => (
                     <td
                       key={field.apiName}
+                      role="cell"
+                      data-list-open-column={field.apiName === openField || undefined}
                       data-part="column"
                       style={columnStyle(field.apiName)}
                       className={`${dataColumn} ${bodyBox} ${pinnedClass(field.apiName, "z-10")} group-hover/row:bg-surface-selected`}

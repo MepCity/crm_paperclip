@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { KanbanView } from "@crm/core/records";
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSelectedKanbanView } from "./kanban-selection";
 
 const mockViews: KanbanView[] = [
@@ -38,6 +38,25 @@ vi.mock("@/lib/api/client/hooks", () => ({
 describe("useSelectedKanbanView", () => {
   beforeEach(() => {
     queryData = mockViews;
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shares a phone choice without replacing the wide one", () => {
+    const media = new EventTarget();
+    const layout = Object.assign(media, { matches: false });
+    vi.stubGlobal("matchMedia", () => layout);
+    const toolbar = renderHook(() => useSelectedKanbanView("Contacts"));
+    const board = renderHook(() => useSelectedKanbanView("Contacts"));
+
+    act(() => toolbar.result.current.select("view-closing"));
+    layout.matches = true;
+    act(() => toolbar.result.current.select("view-pipeline"));
+    expect(board.result.current.view).toBe(mockViews[0]);
+
+    layout.matches = false;
+    act(() => media.dispatchEvent(new Event("change")));
+    expect(board.result.current.view).toBe(mockViews[1]);
   });
 
   it("starts with the first view and shares a choice between its readers", () => {
