@@ -39,6 +39,28 @@ const service = (ctx: OrgContext) =>
 const lead = (name: string, more = {}) => ({ Last_Name: name, Company: "C", ...more }) as never;
 
 describe("storage", () => {
+  it("counts a deleted deal without counting its internal stage history in the bin", async () => {
+    await install(false);
+    const { ctx } = await createTestOrganization();
+    const records = service(ctx);
+    const account = await records.create("Accounts", { Account_Name: "Example" });
+    const deal = await records.create("Deals", {
+      Deal_Name: "Example",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+    });
+    expect((await readStorage(ctx)).data.modules).toEqual(
+      expect.arrayContaining([expect.objectContaining({ module: "DealHistory", count: 1 })]),
+    );
+    await records.delete("Deals", [deal.id]);
+    expect((await readStorage(ctx)).data.bin.count).toBe(1);
+    const bin = await records.recycleBin.list({ page: 1, perPage: 10 });
+    expect(bin.entries.map(({ module, recordId }) => [module, recordId])).toEqual([
+      ["Deals", deal.id],
+    ]);
+  });
+
   it("follows deletes and the recycle bin, by module and by owner", async () => {
     await install(false);
     const { ctx } = await createTestOrganization();

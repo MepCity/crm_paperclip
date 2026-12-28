@@ -4,6 +4,9 @@ import {
   type ActionItem,
   isRuleWritable,
   type RuleAction,
+  TASK_DUE_DAYS_MAX,
+  TASK_DUE_DAYS_MIN,
+  taskDueDaysSchema,
   taskParentField,
 } from "@crm/core/automation/model";
 import { useParams } from "next/navigation";
@@ -192,6 +195,16 @@ export function ActionFields({
           <WholeNumber
             label={dueLabel ?? t("automation.dueIn")}
             value={action.dueInDays}
+            min={TASK_DUE_DAYS_MIN}
+            max={TASK_DUE_DAYS_MAX}
+            errorMessage={
+              taskDueDaysSchema.safeParse(action.dueInDays).success
+                ? undefined
+                : t("automation.taskDueDaysInvalid", {
+                    min: TASK_DUE_DAYS_MIN,
+                    max: TASK_DUE_DAYS_MAX,
+                  })
+            }
             onChange={(dueInDays) => onChange({ ...action, dueInDays })}
           />
           <Choice

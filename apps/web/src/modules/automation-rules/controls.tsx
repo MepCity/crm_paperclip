@@ -1,5 +1,6 @@
 "use client";
 
+import { TASK_DUE_DAYS_MAX, TASK_DUE_DAYS_MIN } from "@crm/core/automation/model";
 import type { ReactNode } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { DecimalInput } from "@/components/ui/decimal-field";
@@ -59,12 +60,16 @@ export function WholeNumber({
   onChange,
   hideLabel,
   min,
+  max,
+  errorMessage,
 }: {
   label: string;
   value: number | null;
   onChange: (value: number | null) => void;
   hideLabel?: boolean;
   min?: number;
+  max?: number;
+  errorMessage?: string;
 }) {
   const input = (
     <DecimalInput
@@ -73,6 +78,8 @@ export function WholeNumber({
       className={`${controlClass} w-24`}
       maximumFractionDigits={0}
       minValue={min}
+      maxValue={max}
+      errorMessage={errorMessage}
       value={value}
       onChange={(next) => onChange(typeof next === "string" ? Number.NaN : next)}
     />
@@ -156,13 +163,19 @@ export function Problem({
             {problems.map(([path, codes]) => {
               const code = codes[0] ?? "invalid";
               const known = PROBLEMS.find((name) => name === code);
-              const sentence = t(
-                known
-                  ? `automation.problem.${known}`
-                  : code.startsWith("pattern_")
-                    ? "automation.problem.pattern"
-                    : "automation.problem.invalid",
-              );
+              const sentence =
+                code === "task_due_days"
+                  ? t("automation.taskDueDaysInvalid", {
+                      min: TASK_DUE_DAYS_MIN,
+                      max: TASK_DUE_DAYS_MAX,
+                    })
+                  : t(
+                      known
+                        ? `automation.problem.${known}`
+                        : code.startsWith("pattern_")
+                          ? "automation.problem.pattern"
+                          : "automation.problem.invalid",
+                    );
               const where = place(t, path);
               return <li key={path}>{where ? `${where}: ${sentence}` : sentence}</li>;
             })}

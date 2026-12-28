@@ -1,8 +1,12 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { PageTitle, PageTitleContext } from "@/components/shell/page-title";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { PermissionsProvider } from "@/lib/access";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // Reads the lead; covered with real records in leads/lead-convert-choices.test.tsx.
 vi.mock("./leads/converted-lead-gate", () => ({
@@ -67,3 +71,25 @@ test("only the pages of one lead ask where a converted lead went", () => {
   show("detail");
   expect(screen.queryByTestId("lead-gate")).toBeNull();
 });
+
+test.each([{}, { CustomModule4: { view: false } }])(
+  "a denied custom module uses the neutral Turkish title",
+  (modules) => {
+    const title = vi.fn();
+    const permissions = { modules, tools };
+    render(
+      <LanguageProvider language="tr">
+        <PageTitleContext.Provider value={title}>
+          <PermissionsProvider permissions={permissions as never}>
+            <ModuleRouteClient module="CustomModule4" kind="list" orgSlug="org">
+              <PageTitle title="CustomModule4s" />
+            </ModuleRouteClient>
+          </PermissionsProvider>
+        </PageTitleContext.Provider>
+      </LanguageProvider>,
+    );
+    const denied = screen.getByRole("heading", { level: 1 });
+    expect(title.mock.calls).toEqual([[denied.textContent]]);
+    expect(denied.textContent).toBe("Erişim reddedildi");
+  },
+);

@@ -6,6 +6,7 @@ import {
   type AutomationModule,
   type InlineAction,
   type RuleAction,
+  taskDueDaysSchema,
   taskParentField,
 } from "@crm/core/automation/model";
 import { useEffect, useState } from "react";
@@ -162,6 +163,11 @@ export function ActionDialog({
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
+          if (
+            action.kind === "create_task" &&
+            !taskDueDaysSchema.safeParse(action.dueInDays).success
+          )
+            return;
           void submit(() =>
             saveAction(
               orgSlug,

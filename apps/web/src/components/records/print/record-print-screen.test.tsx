@@ -150,5 +150,7 @@ test.each(getModuleScreens())("translates the print headings in $apiName", async
     }
     if (list.id === "connected-records")
       expect(within(paper).getByRole("heading", { name: "Bağlı Kayıtlar" })).toBeDefined();
+    if (list.subtabRowEndControl?.id === "sent-mail-source")
+      expect(within(paper).getByRole("button", { name: "Gönderilen" })).toBeDefined();
   }
 });

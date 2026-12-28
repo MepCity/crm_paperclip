@@ -190,6 +190,8 @@
     "recordLocked": "Cannot update record that is not approved yet",
     "recordLockedForApproval": "This record is locked while an approval is pending.",
     "checkFields": "Check the highlighted fields.",
+    "chooseReplacementProfile": "Choose a replacement profile.",
+    "chooseDifferentProfile": "Choose a different profile.",
     "schemaStale": "The schema changed. Refresh metadata before retrying.",
     "recordLockedDelete": "cannot delete record that is not approved yet",
     "relatedLocked": "The related record \"{name}\" is locked and would be deleted too.",

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { CustomizationField } from "../../customization/types";
-import { NotFoundError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import type { FieldDefinition, RecordData } from "../contract";
 import { SYSTEM_FIELD_PREFIX } from "../currencies";
+import { isPicklistHistoryModule } from "../picklist-history";
 import { isStored } from "../scoring";
 import {
   MEASURES,
@@ -159,19 +159,16 @@ export const moduleFields = (
   return metadata.readEffectiveSync(orgId, module).fields;
 };
 
-/** The fields of every module this version has. */
+/** The fields of every module that can be configured for counting. */
 export function allFields(
   store: FixtureStore,
   orgId: string,
 ): ReadonlyMap<string, readonly FieldDefinition[]> {
   const modules = new Map<string, readonly FieldDefinition[]>();
+  const { metadata } = store.schema ?? fixtureSchemaCoordinator();
   for (const name of store.modules.keys()) {
-    try {
-      modules.set(name, moduleFields(store, orgId, name));
-    } catch (error) {
-      // Rows of a module this version lacks stay in the store.
-      if (!(error instanceof NotFoundError)) throw error;
-    }
+    if (isPicklistHistoryModule(name) || !metadata.organizationHas(orgId, name)) continue;
+    modules.set(name, moduleFields(store, orgId, name));
   }
   return modules;
 }

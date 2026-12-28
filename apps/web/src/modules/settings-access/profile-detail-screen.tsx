@@ -692,10 +692,12 @@ function ProfileBody({
                 {({ close }) => (
                   <div className="flex flex-col gap-4">
                     {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-                    {profile.memberCount > 0 ? (
+                    {profile.memberCount > 0 || profile.hasPendingInvitations ? (
                       <>
                         <p className="text-sm text-text">
-                          {t("access.profiles.deleteMembers", { count: profile.memberCount })}
+                          {profile.memberCount > 0
+                            ? t("access.profiles.deleteMembers", { count: profile.memberCount })
+                            : t("access.profiles.deletePendingInvitations")}
                         </p>
                         <Select
                           label={t("access.profiles.replacement")}

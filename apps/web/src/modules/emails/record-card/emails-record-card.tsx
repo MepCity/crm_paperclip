@@ -8,6 +8,7 @@ import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useRecordLabel } from "@/i18n/record-labels";
 import { useModulePermission } from "@/lib/access/permissions";
 import { useFormat } from "@/lib/format-context";
 import type { RelatedListControlDefinition } from "@/modules/types";
@@ -19,7 +20,7 @@ import { EMAIL_CARD_TABS } from "./fixtures";
 import type { EmailsRecordCardProps, EmailTabKey } from "./types";
 import { loadRecordEmails, useRecordEmails } from "./use-record-emails";
 
-function renderSubtabRowEndControl(ctrl: RelatedListControlDefinition) {
+function renderSubtabRowEndControl(ctrl: RelatedListControlDefinition, label: string) {
   const laterMod = resolveLaterModule(ctrl.moduleKey);
   if (ctrl.type === "select") {
     return (
@@ -30,7 +31,7 @@ function renderSubtabRowEndControl(ctrl: RelatedListControlDefinition) {
         laterModule={laterMod}
         onPress={ctrl.onAction}
       >
-        <span>{ctrl.label}</span>
+        <span>{label}</span>
         <Icons.chevronDown aria-hidden className="size-3 text-(--color-form-caret)" />
       </Button>
     );
@@ -43,7 +44,7 @@ function renderSubtabRowEndControl(ctrl: RelatedListControlDefinition) {
       laterModule={laterMod}
       onPress={ctrl.onAction}
     >
-      <span data-related-action-label>{ctrl.label}</span>
+      <span data-related-action-label>{label}</span>
     </Button>
   );
 }
@@ -76,6 +77,7 @@ export function EmailsRecordCard({
   loader,
 }: EmailsRecordCardProps) {
   const t = useUiTranslations();
+  const recordLabel = useRecordLabel();
   const orgFormat = useFormat();
   const canSend = useModulePermission(parentModule, "sendEmail");
   /** The open compose window: a new message or a stored draft. */
@@ -223,7 +225,12 @@ export function EmailsRecordCard({
             })}
           </div>
           {subtabRowEndControl ? (
-            <div className="pb-2 shrink-0">{renderSubtabRowEndControl(subtabRowEndControl)}</div>
+            <div className="pb-2 shrink-0">
+              {renderSubtabRowEndControl(
+                subtabRowEndControl,
+                recordLabel(subtabRowEndControl.label),
+              )}
+            </div>
           ) : null}
         </div>
 

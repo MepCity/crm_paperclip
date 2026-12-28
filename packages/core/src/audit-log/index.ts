@@ -23,8 +23,8 @@ async function settingEntries(
   area: string | null,
   after: Position | null,
   limit: number,
+  closed: readonly string[],
 ): Promise<Omit<AuditEntry, "actorName">[]> {
-  const closed = [...(await closedModules(ctx))];
   return withOrg(ctx, async (tx) => {
     const { rows } = await tx.execute(sql`
       WITH closed AS (SELECT jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb) AS module)
@@ -73,6 +73,42 @@ async function settingEntries(
   });
 }
 
+async function namePurgedRecords(
+  ctx: OrgContext,
+  entries: AuditEntry[],
+  closed: ReadonlySet<string>,
+) {
+  const missing = entries.filter(
+    (entry) =>
+      entry.area === null &&
+      !entry.open &&
+      entry.targetName === null &&
+      entry.module !== null &&
+      entry.targetId !== null &&
+      !closed.has(entry.module),
+  );
+  if (!missing.length) return;
+  // A filtered page can show a record's changes without showing its purge entry.
+  const keys = missing.map(({ module, targetId }) => ({ module, target_id: targetId }));
+  const { rows } = await withOrg(ctx, (tx) =>
+    tx.execute(sql`
+    SELECT DISTINCT ON (purge.module, purge.target_id) purge.module, purge.target_id, purge.target_name
+    FROM audit_log purge
+    JOIN jsonb_to_recordset(${JSON.stringify(keys)}::jsonb) AS wanted(module text, target_id text)
+      ON wanted.module = purge.module AND wanted.target_id = purge.target_id
+    WHERE purge.organization_id = ${ctx.orgId} AND purge.area = 'recycle_bin'
+      AND purge.action = 'purged' AND purge.target_name IS NOT NULL
+    ORDER BY purge.module, purge.target_id, purge.occurred_at DESC, purge.id DESC`),
+  );
+  const key = (module: unknown, id: unknown) => JSON.stringify([module, id]);
+  const names = new Map(
+    rows.map((row) => [key(row.module, row.target_id), String(row.target_name)]),
+  );
+  for (const entry of missing) {
+    entry.targetName = names.get(key(entry.module, entry.targetId)) ?? null;
+  }
+}
+
 /**
  * Changes of settings and records in one list, newest first. Only the Administrator profile sees
  * every record, so any other viewer gets the changes of settings alone.
@@ -85,10 +121,11 @@ export async function listAudit(
   const limit = pageLimit(query.limit);
   const after = decodeCursor(query.cursor);
   const [kind, name = ""] = (query.entity ?? "").split(":");
+  const closed = await closedModules(ctx);
   const [settings, records, names] = await Promise.all([
     kind === "record"
       ? []
-      : settingEntries(ctx, query, kind === "setting" ? name : null, after, limit),
+      : settingEntries(ctx, query, kind === "setting" ? name : null, after, limit, [...closed]),
     kind === "setting" || !administrator
       ? ([] as RecordAuditEvent[])
       : recordAuditEvents(ctx, {
@@ -110,5 +147,7 @@ export async function listAudit(
       actorName: names.get(entry.actorId) ?? actorName,
     })),
   ].sort((a, b) => newestFirst({ at: a.occurredAt, id: a.id }, { at: b.occurredAt, id: b.id }));
-  return toPage(entries, limit);
+  const page = toPage(entries, limit);
+  if (administrator) await namePurgedRecords(ctx, page.entries, closed);
+  return page;
 }

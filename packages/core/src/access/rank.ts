@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   ConflictError,
   errorText,
@@ -9,7 +9,7 @@ import {
 } from "../errors";
 import { TERRITORY_MODULES } from "../records/territories";
 import { comparableRules } from "../security/effective";
-import { withOrg } from "../tenancy";
+import { pendingInvitation, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type ProfilePermissions, parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot, can, maxLevel, recordLevel } from "./evaluate";
@@ -85,14 +85,7 @@ export async function loadAccessState(tx: Transaction, orgId: string): Promise<A
   const invitations = await tx
     .select()
     .from(schema.invitations)
-    .where(
-      and(
-        eq(schema.invitations.organizationId, orgId),
-        isNull(schema.invitations.acceptedAt),
-        isNull(schema.invitations.revokedAt),
-        gt(schema.invitations.expiresAt, new Date()),
-      ),
-    );
+    .where(and(eq(schema.invitations.organizationId, orgId), pendingInvitation(new Date())));
   const groupMembers = await tx
     .select()
     .from(schema.accessGroupMembers)

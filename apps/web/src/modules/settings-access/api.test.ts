@@ -1,4 +1,7 @@
+import { errorText as message, ValidationError } from "@crm/core/errors";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorLocalizer } from "@/lib/api/error-language";
+import { encodeError } from "@/lib/api/wire/errors";
 import { AccessApiError, createAccessClient } from "./api";
 import { errorText } from "./shared";
 
@@ -26,12 +29,20 @@ describe("access client", () => {
   it("treats 204 as success and maps errors with details", async () => {
     respond(204);
     await expect(createAccessClient("acme").deleteGroup("g1")).resolves.toBeNull();
-    respond(400, { code: "INVALID_DATA", message: "Invalid", details: { name: ["Name taken."] } });
+    const { status, body } = encodeError(
+      new ValidationError({
+        replacementProfileId: [
+          message("chooseReplacementProfile", "Choose a replacement profile."),
+        ],
+      }),
+      errorLocalizer("tr"),
+    );
+    respond(status, body);
     const error = await createAccessClient("acme")
       .deleteProfile("p", "r")
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AccessApiError);
-    expect(errorText(error)).toBe("Invalid Name taken.");
+    expect(errorText(error)).toBe("İşaretli alanları kontrol edin. Bir yedek profil seçin.");
   });
 
   it("explains a denied profile", () => {

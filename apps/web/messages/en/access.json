@@ -178,6 +178,7 @@
     "deleteProfileTitle": "Delete profile",
     "deleteProfile": "Delete profile",
     "deleteMembers": "{count} user(s) have this profile. Choose the profile they move to.",
+    "deletePendingInvitations": "Pending invitations use this profile. Choose the profile they move to.",
     "replacement": "Replacement profile",
     "willDelete": "This profile will be deleted.",
     "systemAdministrator": "This is a system-defined profile and cannot be changed. Clone it to create an editable profile.",

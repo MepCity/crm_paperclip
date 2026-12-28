@@ -163,6 +163,7 @@ export interface DecimalInputProps
     Omit<ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "type" | "min" | "max"> {
   /** Names the field in the error text. */
   label: string;
+  errorMessage?: string;
 }
 
 /** The same entry as a bare input, for editors that lay out their own label. */
@@ -175,6 +176,7 @@ export function DecimalInput({
   maxValue,
   label,
   required,
+  errorMessage,
   ...props
 }: DecimalInputProps) {
   const t = useUiTranslations();
@@ -187,7 +189,10 @@ export function DecimalInput({
     minValue,
     maxValue,
   });
-  const wrong = entry.wrong || (Boolean(required) && entry.touched && entry.text.trim() === "");
+  const wrong =
+    Boolean(errorMessage) ||
+    entry.wrong ||
+    (Boolean(required) && entry.touched && entry.text.trim() === "");
   return (
     <>
       <input
@@ -203,9 +208,10 @@ export function DecimalInput({
       />
       {wrong && (
         <span id={errorId} role="alert" className="text-xs text-danger">
-          {entry.tooLarge
-            ? t("serverErrors.messages.numberTooLarge")
-            : t("records.form.fieldInvalid", { field: label })}
+          {errorMessage ??
+            (entry.tooLarge
+              ? t("serverErrors.messages.numberTooLarge")
+              : t("records.form.fieldInvalid", { field: label }))}
         </span>
       )}
     </>

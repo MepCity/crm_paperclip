@@ -4,7 +4,7 @@ import { getTransferService } from "@/lib/api/transfer-route";
 import { noteSettings } from "./record";
 
 /**
- * Deletes for good and notes every record by the name it had; nothing keeps that name afterwards.
+ * Deletes for good and notes every record by the name it had.
  * `ids` null means the whole recycle bin. Export files that may still hold the records go as well.
  */
 export async function notingPurge(
@@ -19,11 +19,11 @@ export async function notingPurge(
   const gone = before.filter((record) => !left.has(record.id));
   await noteSettings(
     ctx,
-    ...gone.map(({ module, id, name }) => ({
+    ...gone.map(({ module, recordId, name }) => ({
       area: "recycle_bin" as const,
       action: "purged" as const,
       module,
-      targetId: id,
+      targetId: recordId,
       targetName: name,
     })),
   );

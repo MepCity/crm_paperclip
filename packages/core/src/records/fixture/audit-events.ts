@@ -2,6 +2,7 @@ import type { AuditAction } from "../../audit-log/model";
 import { newestFirst, type Position } from "../../audit-log/page";
 import type { OrgContext } from "../../tenancy/types";
 import type { HistoryEventKind } from "../history";
+import { isPicklistHistoryModule } from "../picklist-history";
 import { bundleOf } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 
@@ -65,6 +66,7 @@ export async function recordAuditEvents(
     const action = ACTIONS[event.kind];
     if (!action || (query.action && action !== query.action)) continue;
     const { module, recordId } = event.stream;
+    if (isPicklistHistoryModule(module)) continue;
     if (query.module && module !== query.module) continue;
     if (query.actorId && event.actor.id !== query.actorId) continue;
     if ((from && event.occurredAt < from) || (before && event.occurredAt >= before)) continue;
@@ -95,10 +97,15 @@ export async function recordAuditEvents(
 export async function deletedRecordNames(
   ctx: OrgContext,
   ids: readonly string[] | null,
-): Promise<{ module: string; id: string; name: string }[]> {
+): Promise<{ module: string; id: string; recordId: string; name: string }[]> {
   await openRecordStore(ctx);
   const deletions = readyStore(ctx, () => new Date())?.deletions;
   if (!deletions) return [];
   const chosen = ids ? ids.flatMap((id) => deletions.get(id) ?? []) : [...deletions.values()];
-  return chosen.map(({ entry }) => ({ module: entry.module, id: entry.id, name: entry.name }));
+  return chosen.map(({ entry: { module, id, recordId, name } }) => ({
+    module,
+    id,
+    recordId,
+    name,
+  }));
 }
