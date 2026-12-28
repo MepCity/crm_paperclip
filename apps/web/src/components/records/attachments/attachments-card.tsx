@@ -7,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { safeAttachmentUrl } from "@/lib/attachments/safe-url";
 import { type AttachSource, AttachSourceMenu } from "./attach-source-menu";
+import type { UploadState } from "./use-attachments";
 
 export type { AttachSource };
 
@@ -25,7 +26,7 @@ export interface AttachmentsCardProps {
   total?: number;
   loading?: boolean;
   error?: string | null;
-  uploading?: { name: string; progress: number; error?: string }[];
+  uploading?: UploadState[];
   onAttach: (source: AttachSource) => void;
   onFilesSelected: (files: File[]) => void;
   onDownload: (row: AttachmentRow) => void;
@@ -70,7 +71,9 @@ export function AttachmentsCard({
     onAttach(source);
   }
 
-  const isEmpty = rows.length === 0 && uploading.length === 0;
+  const visibleRows = loading || error ? [] : rows;
+  const showMore = !loading && !error && hasMore;
+  const isEmpty = visibleRows.length === 0 && uploading.length === 0;
 
   return (
     <section
@@ -117,13 +120,14 @@ export function AttachmentsCard({
         <div role="alert" className="py-8 text-center text-md text-danger">
           {error}
         </div>
-      ) : isEmpty ? (
+      ) : isEmpty && !showMore ? (
         <div data-part="empty" className="py-8 text-center text-md text-text-empty">
           {t("records.chrome.noAttachment")}
         </div>
-      ) : (
+      ) : null}
+      {!isEmpty || showMore ? (
         <div className="overflow-x-auto py-2">
-          <table className="w-full text-left text-md">
+          <table hidden={isEmpty} className="w-full text-left text-md">
             <thead>
               <tr className="border-b border-panel-border text-text-muted">
                 <th scope="col" className="px-2 py-2 font-semibold text-text-strong">
@@ -145,11 +149,7 @@ export function AttachmentsCard({
             </thead>
             <tbody>
               {uploading.map((u) => (
-                <tr
-                  key={`up-${u.name}`}
-                  data-part="uploading"
-                  className="border-b border-panel-border"
-                >
+                <tr key={u.id} data-part="uploading" className="border-b border-panel-border">
                   <td className="px-2 py-2 text-text">{u.name}</td>
                   <td colSpan={4} className="px-2 py-2">
                     {u.error ? (
@@ -162,15 +162,24 @@ export function AttachmentsCard({
                           value={u.progress}
                           max={100}
                           aria-label={t("recordUi.attachments.uploading", { name: u.name })}
-                          className="mr-2 h-1.5 w-32 align-middle"
+                          className="mr-2 h-1.5 w-32 align-middle motion-reduce:indeterminate:sr-only [[data-motion=minimum]_&]:indeterminate:sr-only"
                         />
-                        {Math.round(u.progress)}%
+                        {u.progress === undefined ? (
+                          <span
+                            aria-hidden
+                            className="hidden h-1.5 w-32 rounded-full bg-surface-active align-middle motion-reduce:inline-flex [[data-motion=minimum]_&]:inline-flex"
+                          >
+                            <span className="h-full w-8 rounded-full bg-primary" />
+                          </span>
+                        ) : (
+                          `${Math.round(u.progress)}%`
+                        )}
                       </span>
                     )}
                   </td>
                 </tr>
               ))}
-              {rows.map((row) => {
+              {visibleRows.map((row) => {
                 const safeUrl =
                   row.type === "link" && row.linkUrl ? safeAttachmentUrl(row.linkUrl) : null;
                 return (
@@ -226,7 +235,7 @@ export function AttachmentsCard({
               })}
             </tbody>
           </table>
-          {hasMore ? (
+          {showMore ? (
             <div className="py-2 text-center">
               <Button
                 variant="recordSecondary"
@@ -240,7 +249,7 @@ export function AttachmentsCard({
             </div>
           ) : null}
         </div>
-      )}
+      ) : null}
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}

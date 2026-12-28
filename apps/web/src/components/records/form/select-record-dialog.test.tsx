@@ -225,6 +225,73 @@ test("searching filters records by query", async () => {
   });
 });
 
+test("does not choose a result from the previous search while the next answer is pending", async () => {
+  const user = userEvent.setup();
+  const service = createMockService();
+  const list = vi.mocked(service.list).getMockImplementation();
+  if (!list) throw new Error("Missing record service implementation");
+  const { records } = await list("Contacts", { viewId: "all", page: 1, perPage: 10 });
+  const previousName = String(records[0]?.fields.Full_Name);
+  const nextName = String(records[1]?.fields.Full_Name);
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  vi.mocked(service.list).mockImplementation(async (module, query) => {
+    if (query.search !== previousName) await pending;
+    return list(module, query);
+  });
+  const onDone = vi.fn();
+  render(
+    <SelectRecordDialog
+      module="Contacts"
+      chrome="observed"
+      initialSearch={previousName}
+      recordService={service}
+      onDone={onDone}
+      onCancel={() => {}}
+    />,
+  );
+  const previous = await screen.findByText(previousName);
+  const search = screen.getByRole("textbox", { name: "Search by Contact Name" });
+  await user.clear(search);
+  await user.type(search, nextName);
+  await user.keyboard("{Enter}");
+  await user.click(previous);
+  expect(onDone).not.toHaveBeenCalled();
+  finish();
+  await user.click(await screen.findByText(nextName));
+  expect(onDone).toHaveBeenCalledOnce();
+  expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ name: nextName }));
+});
+
+test.each(["getModule", "listViews"] as const)(
+  "shows a retryable error when %s fails during setup",
+  async (method) => {
+    const user = userEvent.setup();
+    const service = createMockService();
+    vi.mocked(service[method]).mockRejectedValueOnce(new Error("Unavailable"));
+    render(
+      <SelectRecordDialog
+        module="Contacts"
+        recordService={service}
+        onDone={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+    await waitFor(() => expect(service[method]).toHaveBeenCalledOnce());
+    expect(
+      await screen.findByText("Records could not be loaded.", {}, { timeout: 2000 }),
+    ).toBeTruthy();
+    expect(service.list).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search" }));
+    await screen.findAllByRole("radio");
+    expect(service[method]).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Records could not be loaded.")).toBeNull();
+  },
+);
+
 test("observed chrome paints the reference picker and keeps the footer actions out", async () => {
   const user = userEvent.setup();
   const service = createMockService();

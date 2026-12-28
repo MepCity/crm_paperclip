@@ -109,6 +109,8 @@ interface ColumnInfo {
   field?: FieldDefinition;
 }
 
+const NO_RECORDS: readonly RecordData[] = [];
+
 function formatCellText(value: FieldValue | undefined): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "object") {
@@ -166,6 +168,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   const titleId = useId();
   const clientService = useOptionalClientRecordService();
   const format = useFormat();
+  const searchRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const applied = useRef(false);
   const service = recordService ?? clientService;
@@ -174,16 +177,10 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
   const mayCreate = useModulePermission(module, "create");
   const [creating, setCreating] = useState(false);
   const [reload, setReload] = useState(0);
+  const [setupRetry, setSetupRetry] = useState(0);
   const [draftId, setDraftId] = useState<string>(selectedId ?? "");
   const [search, setSearch] = useState<string>(initialSearch.trim());
   const [page, setPage] = useState<number>(1);
-  const [metadata, setMetadata] = useState<ModuleMetadata | null>(null);
-  const [defaultView, setDefaultView] = useState<ListView | null>(null);
-  const [records, setRecords] = useState<readonly RecordData[]>([]);
-  const [moreRecords, setMoreRecords] = useState<boolean>(false);
-  const [totalCount, setTotalCount] = useState<number | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const t = useUiTranslations();
   /** What the user set on the table itself; all of it ends with the dialog. */
   const [columnNames, setColumnNames] = useState<readonly string[] | null>(null);
@@ -202,6 +199,46 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       : (base ?? criteria);
   }, [baseKey, criteria]);
   const excludedKey = excludedIds?.join() ?? "";
+  const setupRequest = useMemo(
+    () => ({ module, service, setupRetry }),
+    [module, service, setupRetry],
+  );
+  const [setup, setSetup] = useState<{
+    request: typeof setupRequest;
+    data: { metadata: ModuleMetadata; view: ListView } | null;
+  } | null>(null);
+  const currentSetup = setup?.request === setupRequest ? setup : null;
+  const metadata = currentSetup?.data?.metadata ?? null;
+  const defaultView = currentSetup?.data?.view ?? null;
+  const setupFailed = !service || (currentSetup !== null && currentSetup.data === null);
+  const searchText = search.trim() || undefined;
+  const listRequest = useMemo(
+    () => ({
+      setupRequest,
+      defaultView,
+      searchText,
+      page,
+      reload,
+      effectiveCriteria,
+      sort,
+      excludedKey,
+    }),
+    [setupRequest, defaultView, searchText, page, reload, effectiveCriteria, sort, excludedKey],
+  );
+  const [answer, setAnswer] = useState<{
+    request: typeof listRequest;
+    data: { records: readonly RecordData[]; moreRecords: boolean; totalCount: number } | null;
+    error?: string;
+  } | null>(null);
+  const currentAnswer = answer?.request === listRequest ? answer : null;
+  const lastPage = answer?.request.setupRequest === setupRequest ? answer.data : null;
+  const records = lastPage?.records ?? NO_RECORDS;
+  const loading = !setupFailed && !currentAnswer;
+  const moreRecords = currentAnswer?.data?.moreRecords ?? false;
+  const totalCount = lastPage?.totalCount ?? null;
+  const listFailed = currentAnswer !== null && currentAnswer.data === null;
+  const loadError =
+    setupFailed || listFailed ? (currentAnswer?.error ?? t("records.picker.loadFailed")) : null;
   const resetTable = () => {
     setColumnNames(null);
     setSort(null);
@@ -226,53 +263,54 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
 
   // 1. Load module metadata and views
   useEffect(() => {
+    const { module, service } = setupRequest;
     if (!service) return;
     let active = true;
 
-    async function init() {
-      if (!service) return;
+    const init = async () => {
       try {
         const [modMeta, defView] = await Promise.all([
           service.getModule(module),
           readDefaultView(service, module),
         ]);
         if (!active) return;
-        setMetadata(modMeta);
-        setDefaultView(defView);
+        setSetup({
+          request: setupRequest,
+          data: defView ? { metadata: modMeta, view: defView } : null,
+        });
       } catch {
-        // Handle error silently or allow fallback
+        if (active) setSetup({ request: setupRequest, data: null });
       }
-    }
+    };
 
     void init();
     return () => {
       active = false;
     };
-  }, [module, service]);
+  }, [setupRequest]);
 
   // 2. Load records whenever viewId, search, or page changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` asks for the same page again
   useEffect(() => {
+    const { setupRequest, defaultView, searchText, page, effectiveCriteria, sort, excludedKey } =
+      listRequest;
+    const { module, service } = setupRequest;
     if (!service || !defaultView) return;
     let active = true;
-    setLoading(true);
 
-    async function loadData() {
-      if (!service || !defaultView) return;
+    const loadData = async () => {
       try {
-        const trimmedSearch = search.trim();
         const [listRes, countRes] = await Promise.all([
           service.list(module, {
             viewId: defaultView.id,
             page,
             perPage: 10,
-            search: trimmedSearch || undefined,
+            search: searchText,
             ...(effectiveCriteria ? { filters: effectiveCriteria } : {}),
             ...(sort ? { sort } : {}),
           }),
           service.count(module, {
             viewId: defaultView.id,
-            search: trimmedSearch || undefined,
+            search: searchText,
             ...(effectiveCriteria ? { filters: effectiveCriteria } : {}),
           }),
         ]);
@@ -284,25 +322,25 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           setPage(page + 1);
           return;
         }
-        setLoadError(null);
-        setRecords(offered);
-        setMoreRecords(listRes.moreRecords);
-        setTotalCount(countRes);
+        setAnswer({
+          request: listRequest,
+          data: { records: offered, moreRecords: listRes.moreRecords, totalCount: countRes },
+        });
       } catch (failure) {
         if (!active) return;
-        setLoadError(failure instanceof Error ? failure.message : t("records.picker.loadFailed"));
-        setRecords([]);
-        setMoreRecords(false);
-      } finally {
-        if (active) setLoading(false);
+        setAnswer({
+          request: listRequest,
+          data: null,
+          ...(failure instanceof Error ? { error: failure.message } : {}),
+        });
       }
-    }
+    };
 
     void loadData();
     return () => {
       active = false;
     };
-  }, [module, service, defaultView, search, page, reload, effectiveCriteria, sort, excludedKey]);
+  }, [listRequest]);
 
   // Determine columns
   const linkField =
@@ -467,7 +505,8 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
 
   /** The observed picker paints no footer action, so choosing a row applies and closes. */
   const choose = (id: string) => {
-    if (isSubmitting) return;
+    if (loading || isSubmitting || !currentAnswer?.data?.records.some((record) => record.id === id))
+      return;
     if (multiple) {
       setSelected((previous) => {
         const next = new Map(previous);
@@ -614,10 +653,33 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
         </tr>
       </thead>
       <tbody>
-        {rowCount === 0 && !loading && (
+        {rowCount === 0 && (
           <tr>
-            <td colSpan={otherCols.length + 2} className="px-6 py-4 text-center text-text-muted">
-              {loadError ?? t("records.lookup.noResults")}
+            <td
+              colSpan={otherCols.length + (observed ? 3 : 2)}
+              className="px-6 py-4 text-center text-text-muted"
+            >
+              {loading ? (
+                <span role="status">{t("records.chrome.loadingMore")}</span>
+              ) : loadError !== null ? (
+                <>
+                  <span role="alert">{loadError}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="ml-2"
+                    onPress={() => {
+                      searchRef.current?.querySelector("input")?.focus();
+                      if (setupFailed) setSetupRetry((attempt) => attempt + 1);
+                      else setReload((attempt) => attempt + 1);
+                    }}
+                  >
+                    {t("common.actions.retry")}
+                  </Button>
+                </>
+              ) : (
+                t("records.lookup.noResults")
+              )}
             </td>
           </tr>
         )}
@@ -626,7 +688,8 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           const dataRow = (
             <tr
               key={record.id}
-              className="cursor-pointer"
+              aria-disabled={loading || undefined}
+              className={loading ? undefined : "cursor-pointer"}
               onClick={(event) => {
                 if (
                   multiple &&
@@ -643,7 +706,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
                     label={recordDisplayName}
                     hideLabel
                     isSelected={selected.has(record.id)}
-                    isDisabled={isSubmitting}
+                    isDisabled={loading || isSubmitting}
                     onChange={() => choose(record.id)}
                   />
                 ) : (
@@ -766,7 +829,11 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
 
       {beforeSearch}
       <div className="select-user-search-row">
-        <div className="select-user-search-field" onKeyDownCapture={onSearchKeyDown}>
+        <div
+          ref={searchRef}
+          className="select-user-search-field"
+          onKeyDownCapture={onSearchKeyDown}
+        >
           <TextField
             variant="filter-search"
             size="fill"
@@ -870,6 +937,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
             <TableRadioGroup
               aria-label={dialogTitle}
               value={draftId}
+              isDisabled={loading || isSubmitting}
               onChange={setDraftId}
               className="select-user-table-group"
             >

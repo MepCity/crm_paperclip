@@ -318,13 +318,14 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
     await assertTransferPermission(deps.ctx, params.module, "create");
     audit = await readSource(sourceParts, deps);
   }
-  const file = form.get("file");
+  const files = form.getAll("file");
+  const file = files[0];
   const url = form.get("attachmentUrl");
   const documentId = form.get("documentId");
   const hasFile = file instanceof File;
   const hasUrl = typeof url === "string" && url !== "";
   const hasDocument = typeof documentId === "string" && documentId !== "";
-  if ([hasFile, hasUrl, hasDocument].filter(Boolean).length !== 1)
+  if (files.length > 1 || [hasFile, hasUrl, hasDocument].filter(Boolean).length !== 1)
     return invalid("file", "Send exactly one file, one document or one attachment URL.");
   if (hasDocument && audit)
     throw new ValidationError({

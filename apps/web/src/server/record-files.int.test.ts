@@ -160,6 +160,25 @@ it("refuses what the attachment rules refuse", async () => {
     expect((await send(org.admin, field, name, body, length)).status, `${field} ${name}`).toBe(400);
 });
 
+it("rejects two attachment files in a single authenticated request", async () => {
+  const records = getRecordService(org.ctx, { automation: false });
+  const { id } = await records.create("Leads", lead({}));
+  const url = `${origin}/crm/v2.2/Leads/${id}/Attachments`;
+  const headers = headersOf(org.admin);
+  const params = { params: Promise.resolve({ module: "Leads", recordId: id }) };
+  const body = new FormData();
+  body.append("file", new File([PDF], "plan.pdf", { type: "application/pdf" }));
+  body.append("file", new File([PDF], "brief.pdf", { type: "application/pdf" }));
+
+  const response = await ADD_ATTACHMENT(
+    new Request(url, { method: "POST", headers, body }),
+    params,
+  );
+  expect(response.status).toBe(400);
+  expect((await response.json()).code).toBe("INVALID_DATA");
+  expect((await LIST_ATTACHMENTS(new Request(url, { headers }), params)).status).toBe(204);
+});
+
 it("removes a file only when no record holds it any more", async () => {
   const blobs = new LocalDiskBlobStore();
   const bytes = async () =>

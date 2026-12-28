@@ -4,7 +4,7 @@ import { supportsAttachmentCard } from "@crm/core/attachments/modules";
 import { type FormatOptions, formatDate } from "@crm/core/format";
 import type { ModuleApiName } from "@crm/core/records";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import type { MessageKey } from "@/i18n/catalogs";
 import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
@@ -31,8 +31,10 @@ interface WireAttachment {
 }
 
 export interface UploadState {
+  id: string;
   name: string;
-  progress: number;
+  /** Undefined while the browser sends the file without reporting bytes. */
+  progress: number | undefined;
   error?: string;
 }
 
@@ -98,6 +100,7 @@ export function useAttachments(
   const t = useStableTranslations();
   const queryClient = useQueryClient();
   const key = attachmentsKey(orgSlug, parentModule, parentId);
+  const scope = JSON.stringify(key);
   // Pages load on demand (the card's "Show more"); never the whole list up front.
   const query = useInfiniteQuery({
     queryKey: key,
@@ -117,7 +120,8 @@ export function useAttachments(
     getNextPageParam: (last, all) => (last.more ? all.length + 1 : undefined),
   });
   const loaded = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const [uploading, setUploading] = useState<UploadState[]>([]);
+  const [uploads, setUploads] = useState<(UploadState & { scope: string })[]>([]);
+  const uploadQueue = useRef(Promise.resolve());
   const refresh = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: key }),
@@ -133,36 +137,46 @@ export function useAttachments(
         return;
       }
       const batch = crypto.randomUUID();
-      setUploading(files.map((file) => ({ name: file.name, progress: 0 })));
-      const failed: UploadState[] = [];
-      for (const [index, file] of files.entries()) {
-        const form = new FormData();
-        form.set("file", file, file.name);
-        try {
-          const response = await fetch(attachmentsPath(parentModule, parentId), {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { [CRM_ORG_HEADER]: orgSlug, "X-Upload-Batch": batch },
-            body: form,
-          });
-          if (!response.ok)
-            failed.push({
-              name: file.name,
-              progress: 0,
-              error: t(uploadErrorKey(response.status)),
-            });
-        } catch {
-          failed.push({ name: file.name, progress: 0, error: t(uploadErrorKey(0)) });
-        }
-        const done = index + 1;
-        setUploading((current) =>
-          current.map((item, i) => (i < done ? { ...item, progress: 100 } : item)),
+      const queued = files.map((file, index) => ({
+        file,
+        row: { id: `${batch}-${index}`, name: file.name, progress: 0, scope },
+      }));
+      setUploads((current) => [...current, ...queued.map(({ row }) => row)]);
+      const update = (id: string, progress: UploadState["progress"], error?: string) =>
+        setUploads((current) =>
+          current.map((row) =>
+            row.id === id ? { ...row, progress, ...(error ? { error } : {}) } : row,
+          ),
         );
-      }
-      await refresh();
-      setUploading(failed);
+
+      const run = uploadQueue.current.then(async () => {
+        const completed = new Set<string>();
+        for (const { file, row } of queued) {
+          update(row.id, undefined);
+          let error: string | undefined;
+          try {
+            const form = new FormData();
+            form.set("file", file, file.name);
+            const response = await fetch(attachmentsPath(parentModule, parentId), {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { [CRM_ORG_HEADER]: orgSlug, "X-Upload-Batch": batch },
+              body: form,
+            });
+            if (!response.ok) error = t(uploadErrorKey(response.status));
+          } catch {
+            error = t(uploadErrorKey(0));
+          }
+          if (error === undefined) completed.add(row.id);
+          update(row.id, error === undefined ? 100 : undefined, error);
+        }
+        await refresh();
+        setUploads((current) => current.filter((row) => !completed.has(row.id)));
+      });
+      uploadQueue.current = run.catch(() => undefined);
+      await uploadQueue.current;
     },
-    [orgSlug, parentModule, parentId, refresh, t],
+    [orgSlug, parentModule, parentId, refresh, scope, t],
   );
 
   const attachFrom = useCallback(
@@ -218,7 +232,7 @@ export function useAttachments(
     hasMore: Boolean(query.hasNextPage),
     loadingMore: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),
-    uploading,
+    uploading: uploads.filter((row) => row.scope === scope),
     upload,
     attachLink,
     attachDocument,
