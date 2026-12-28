@@ -179,6 +179,42 @@ describe("useParentActivities appointments", () => {
 });
 
 describe("useParentActivities query states", () => {
+  it("keeps permitted rows and badges when Calls has cached rows and errors", () => {
+    const permissions = { modules: { Calls: { view: false } } } as unknown as ClientPermissions;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
+    );
+    lists.Tasks = ready({ records: [rec("task", { Subject: "Open task" })] });
+    lists.Events = ready({
+      records: [rec("meeting", { End_DateTime: "2026-01-09T00:00:00Z" })],
+    });
+    views.Calls.isError = true;
+    lists.Calls = {
+      data: { records: [rec("call", { Outgoing_Call_Status: "Scheduled" })] },
+      isError: true,
+      isLoading: true,
+    };
+    const { result } = renderHook(
+      () => ({
+        activities: useParentActivities("Contacts", "parent-1", recordPath),
+        badges: useParentActivityBadges("Contacts", "parent-1"),
+      }),
+      { wrapper },
+    );
+    expect(api.useViews).toHaveBeenCalledWith("Calls", { enabled: false });
+    expect(api.useAllRecordPages).toHaveBeenCalledWith("Calls", expect.anything(), {
+      enabled: false,
+    });
+    expect(result.current.activities).toMatchObject({ isLoading: false, isError: false });
+    expect(result.current.activities.open.flatMap(({ rows }) => rows.map(({ id }) => id))).toEqual([
+      "task",
+    ]);
+    expect(
+      result.current.activities.closed.flatMap(({ rows }) => rows.map(({ id }) => id)),
+    ).toEqual(["meeting"]);
+    expect(result.current.badges).toEqual({ openActivities: 1, closedActivities: 1 });
+  });
+
   it("returns empty categories and settled flags when no records exist", () => {
     const { result } = show();
     expect(result.current).toMatchObject({
@@ -209,16 +245,22 @@ describe("useParentActivities query states", () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it.each(modules)("ignores loading from a disabled %s list without a view", (module) => {
-    views[module] = ready([]);
-    lists[module].isLoading = true;
-    expect(show().result.current.isLoading).toBe(false);
-    expect(api.useAllRecordPages).toHaveBeenCalledWith(
-      module,
-      expect.objectContaining({ viewId: "pending" }),
-      { enabled: false },
-    );
-  });
+  it.each(modules)(
+    "ignores loading and errors from a disabled %s list without a view",
+    (module) => {
+      views[module] = ready([]);
+      lists[module].isLoading = true;
+      lists[module].isError = true;
+      const { result } = show();
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.isError).toBe(false);
+      expect(api.useAllRecordPages).toHaveBeenCalledWith(
+        module,
+        expect.objectContaining({ viewId: "pending" }),
+        { enabled: false },
+      );
+    },
+  );
 
   it.each(modules)("propagates errors from %s views and lists independently", (module) => {
     views[module].isError = true;

@@ -296,6 +296,39 @@ test("observed value lists and currency range use measured dimensions", async ({
   }
 });
 
+test("the owner selector fits its search and rows at phone width", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  await openGallery(page);
+  const panel = page
+    .getByRole("region", { name: "filter editors", exact: true })
+    .getByRole("region", { name: "Field filter editors", exact: true });
+  await panel.getByRole("button", { name: "Clear", exact: true }).click();
+  await panel.getByText("Sample ownerlookup", { exact: true }).click();
+  await panel.getByRole("button", { name: "Sample ownerlookup value", exact: true }).click();
+  const users = page.locator(".filter-user-popover");
+  await expect(users).toBeVisible();
+  const popover = await users.boundingBox();
+  if (!popover) throw new Error("Missing user popover");
+  expect(popover.width).toBeLessThanOrEqual(296);
+  for (const element of [
+    users.getByRole("textbox"),
+    users.getByRole("listbox"),
+    users.getByRole("option").first(),
+  ]) {
+    const box = await element.boundingBox();
+    if (!box) throw new Error("Missing user dropdown control");
+    expect(box.x).toBeGreaterThanOrEqual(popover.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(popover.x + popover.width);
+  }
+  await users.getByRole("textbox").fill("two@example.test");
+  await expect(users.getByRole("option")).toHaveCount(1);
+  await users.getByRole("option").click();
+  await page.keyboard.press("Escape");
+  await expect(panel.getByRole("button", { name: /^Sample ownerlookup value/ })).toContainText(
+    "Sample Two",
+  );
+});
+
 test("observed operator value editors cover date, range, days unit, role search and blocked fields", async ({
   page,
 }) => {

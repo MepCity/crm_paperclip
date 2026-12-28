@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { ValidationError } from "@crm/core/errors";
 import type { FieldDataType, FieldDefinition, FieldValue, ListResult } from "@crm/core/records";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { isLeadInlineEditable } from "@/modules/leads/leads-inline-edit";
@@ -413,24 +416,108 @@ test.each(["choose", "blur", "Enter"])(
   },
 );
 
-test("quiet lookup saves a cleared record immediately", async () => {
+test.each(["blur", "Enter", "Tab"])("quiet lookup saves a clear on %s", async (action) => {
   const reference = { module: "Accounts", id: "linked", name: "North Supply" };
   const save = vi.fn().mockResolvedValue(undefined);
+  const complete = vi.fn();
+  const service = {
+    listViews: async () => [{ id: "all", isDefault: true }],
+    getModule: async () => ({ fields: [], sections: [] }),
+    list: async () => ({ records: [{ id: "other", fields: { Account_Name: "Other Supply" } }] }),
+  };
+  render(
+    <ApiProvider orgSlug="org" service={service as unknown as ClientRecordService}>
+      <InlineFieldEditor
+        quiet
+        field={{ ...field("lookup"), required: false, lookup: { module: "Accounts" } }}
+        value={reference}
+        onSave={save}
+        onCancel={() => {}}
+        onComplete={complete}
+      />
+    </ApiProvider>,
+  );
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Company" });
+  await user.clear(input);
+  await screen.findByRole("option", { name: "Other Supply" });
+  expect(save).not.toHaveBeenCalled();
+  expect(complete).not.toHaveBeenCalled();
+  if (action === "blur") act(() => input.blur());
+  else await user.keyboard(`{${action}}`);
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledExactlyOnceWith({ Company: null }, { Company: reference }),
+  );
+  expect(complete).toHaveBeenCalledOnce();
+});
+
+test("quiet lookup stays open after erasing the last character from an empty cell", async () => {
+  const save = vi.fn();
+  const complete = vi.fn();
   render(
     <InlineFieldEditor
       quiet
       field={{ ...field("lookup"), required: false, lookup: { module: "Accounts" } }}
-      value={reference}
+      value={null}
       onSave={save}
       onCancel={() => {}}
-      onComplete={() => {}}
+      onComplete={complete}
     />,
   );
-  await userEvent.setup().clear(screen.getByRole("textbox", { name: "Company" }));
-  await waitFor(() =>
-    expect(save).toHaveBeenCalledExactlyOnceWith({ Company: null }, { Company: reference }),
-  );
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Company" });
+  await user.type(input, "A{Backspace}New");
+  expect(input).toHaveProperty("value", "New");
+  expect(document.activeElement).toBe(input);
+  expect(save).not.toHaveBeenCalled();
+  expect(complete).not.toHaveBeenCalled();
 });
+
+test.each(["empty", "cleared"])(
+  "Enter submits quick create from a %s inline lookup",
+  async (kind) => {
+    const records = createFixtureRecordService({
+      orgId: randomUUID(),
+      orgSlug: "org",
+      orgName: "Example",
+      userId: "user",
+      role: "admin",
+    });
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    const value =
+      kind === "cleared" ? { module: "Accounts", id: "old", name: "Old account" } : null;
+    const save = vi.fn().mockResolvedValue(undefined);
+    const complete = vi.fn();
+    render(
+      <ApiProvider orgSlug="org" service={service}>
+        <InlineFieldEditor
+          quiet
+          field={{ ...field("lookup"), required: false, lookup: { module: "Accounts" } }}
+          value={value}
+          onSave={save}
+          onCancel={() => {}}
+          onComplete={complete}
+        />
+      </ApiProvider>,
+    );
+    const user = userEvent.setup();
+    if (value) await user.clear(screen.getByRole("textbox", { name: "Company" }));
+    await user.click(await screen.findByRole("option", { name: "New Account" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create Account" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Account Name" }), "North Parts");
+    expect(save).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        { Company: { module: "Accounts", id: expect.any(String), name: "North Parts" } },
+        { Company: value },
+      ),
+    );
+    expect(complete).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Create Account" })).toBeNull();
+  },
+);
 
 test("a revealed value is editable while the save still carries the read projection", async () => {
   const onSave = vi.fn().mockResolvedValue(undefined);

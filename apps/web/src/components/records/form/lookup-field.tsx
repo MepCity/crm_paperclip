@@ -54,6 +54,8 @@ export interface LookupFieldProps
   onValueChange: (value: FieldValue) => void;
   errorMessage?: string;
   recordService?: RecordService | ClientRecordService;
+  /** Leave empty suggestions unhighlighted when clearing a sheet cell. */
+  autoHighlightEmpty?: boolean;
 }
 
 const text = (value: FieldValue | undefined): string =>
@@ -71,6 +73,7 @@ export function LookupField({
   onValueChange,
   errorMessage,
   recordService,
+  autoHighlightEmpty = true,
   isInvalid,
   ...textField
 }: LookupFieldProps) {
@@ -87,7 +90,7 @@ export function LookupField({
   const [open, setOpen] = useState(false);
   const [left, setLeft] = useState(false);
   const [results, setResults] = useState<Results | null>(null);
-  const [active, setActive] = useState<number | "create">(0);
+  const [active, setActive] = useState<number | "create" | null>(null);
   const [moduleInfo, setModuleInfo] = useState<(LookupSource & { data: ModuleMetadata }) | null>(
     null,
   );
@@ -156,7 +159,7 @@ export function LookupField({
       }
       if (!live || latestQuery.current !== query) return;
       setResults(next);
-      setActive((option) => (option === "create" ? option : 0));
+      setActive((option) => (option === "create" ? option : null));
     }
     const timer = query ? setTimeout(() => void search(service), SEARCH_DELAY_MS) : undefined;
     if (!query) void search(service);
@@ -193,7 +196,8 @@ export function LookupField({
       : null;
   const items = current?.items ?? [];
   const count = items.length + Number(newRecordLabel !== null);
-  const activeIndex = active === "create" ? items.length : current ? active : -1;
+  const firstIndex = current && (query || autoHighlightEmpty) ? 0 : -1;
+  const activeIndex = active === "create" ? items.length : ((current && active) ?? firstIndex);
   const optionId = (index: number) => `${listId}-${index}`;
   const startCreate = () => {
     setOpen(false);
@@ -251,7 +255,7 @@ export function LookupField({
             latestQuery.current = nextQuery;
             if (nextQuery !== query) {
               setResults(null);
-              setActive(0);
+              setActive(null);
             }
             setLeft(false);
             setOpen(true);
@@ -260,9 +264,11 @@ export function LookupField({
           onFocus={() => {
             setFocused(true);
             setLeft(false);
-            setActive(0);
-            if (!textField.isReadOnly && !textField.laterModule && (query || !text(value)))
+            setActive(null);
+            if (!textField.isReadOnly && !textField.laterModule && (query || !text(value))) {
+              if (!query) setResults(null);
               setOpen(true);
+            }
           }}
           onBlur={() => {
             setFocused(false);

@@ -66,6 +66,7 @@ export function InlineFieldEditor({
   const [baseline] = useState(value);
   const [projected] = useState(seenValue);
   const [draft, setDraft] = useState(value);
+  const [clearedLookup, setClearedLookup] = useState(false);
   const dateOnly = useDayOnly(field);
   const [error, setError] = useState(initialError);
   const [saving, setSaving] = useState(false);
@@ -73,6 +74,7 @@ export function InlineFieldEditor({
   const restoreFocus = useRef(false);
   const mounted = useRef(true);
   const root = useRef<HTMLDivElement>(null);
+  const exitSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saveLatest = useRef<() => Promise<void>>(async () => {});
   const cancelLatest = useRef<() => void>(() => {});
   const controlId = useId();
@@ -114,6 +116,7 @@ export function InlineFieldEditor({
 
   async function save(next = draft) {
     if (inFlight.current || disabled) return;
+    clearTimeout(exitSave.current);
     const values = { [field.apiName]: next };
     const input = formPayload([field], values, { [field.apiName]: baseline });
     if (Object.keys(input).length === 0) {
@@ -155,16 +158,21 @@ export function InlineFieldEditor({
 
   // The controls open their lists outside the cell, but React still reports what happens there.
   const pressedInside = useRef(false);
+  const focusInside = useRef(false);
   useEffect(() => {
     if (!quiet) return;
     const onPress = () => {
       pressedInside.current = false;
-      setTimeout(() => {
+      clearTimeout(exitSave.current);
+      exitSave.current = setTimeout(() => {
         if (mounted.current && !pressedInside.current) void saveLatest.current();
       }, 0);
     };
     document.addEventListener("pointerdown", onPress, true);
-    return () => document.removeEventListener("pointerdown", onPress, true);
+    return () => {
+      clearTimeout(exitSave.current);
+      document.removeEventListener("pointerdown", onPress, true);
+    };
   }, [quiet]);
 
   return (
@@ -176,20 +184,35 @@ export function InlineFieldEditor({
       onPointerDownCapture={() => {
         pressedInside.current = true;
       }}
+      onFocusCapture={() => {
+        focusInside.current = true;
+      }}
       onBlurCapture={(event) => {
-        if (unfinishedLookup && !root.current?.contains(event.relatedTarget)) {
-          void saveLatest.current();
-        }
+        if (
+          (!unfinishedLookup && !clearedLookup) ||
+          busy ||
+          inFlight.current ||
+          root.current?.contains(event.relatedTarget)
+        )
+          return;
+        focusInside.current = false;
+        clearTimeout(exitSave.current);
+        // A focus event in a child portal still bubbles here before the cell can save.
+        exitSave.current = setTimeout(() => {
+          if (mounted.current && !focusInside.current) void saveLatest.current();
+        }, 0);
       }}
       onKeyDownCapture={(event) => {
         if (quiet && event.key === "Tab" && root.current?.contains(event.target as Node)) {
           event.preventDefault();
-          void saveLatest.current();
+          if (clearedLookup && event.target instanceof HTMLElement) event.target.blur();
+          else void saveLatest.current();
           return;
         }
         if (
           event.key === "Enter" &&
           event.target instanceof HTMLInputElement &&
+          root.current?.contains(event.target) &&
           // An open lookup list takes Enter to pick its highlighted record.
           !event.target.hasAttribute("aria-activedescendant") &&
           field.dataType !== "ownerlookup" &&
@@ -197,7 +220,7 @@ export function InlineFieldEditor({
         ) {
           event.preventDefault();
           event.target.blur();
-          if (unfinishedLookup) return;
+          if (unfinishedLookup || clearedLookup) return;
           setTimeout(() => {
             if (mounted.current) void saveLatest.current();
           }, 0);
@@ -214,7 +237,9 @@ export function InlineFieldEditor({
             setError(undefined);
             if (!quiet) return;
             if (field.dataType === "lookup") {
-              if (typeof next !== "string") void save(next);
+              setClearedLookup(next === null);
+              if (next && typeof next === "object" && "module" in next && "id" in next)
+                void save(next);
             } else if (CHOSEN_AT_ONCE.includes(field.dataType) && next !== null) {
               setTimeout(() => {
                 if (mounted.current) void saveLatest.current();
@@ -229,6 +254,7 @@ export function InlineFieldEditor({
           disabled={busy}
           dateOnly={dateOnly}
           lookupOwnerNames={effectiveOwnerNames}
+          autoHighlightEmptyLookup={!clearedLookup}
         />
         {field.dataType === "ownerlookup" && inline?.module && (
           <OwnerThresholdNotice

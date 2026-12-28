@@ -300,6 +300,48 @@ describe("access security probe (MEP-1468)", () => {
     expect(JSON.parse(count.text)).toEqual({ count: 0 });
   });
 
+  it("breaks ranked list ties by modification time when the display name is hidden", async () => {
+    const standard = (await listProfiles(org.ctx)).find((profile) => profile.kind === "standard");
+    if (!standard) throw new Error("Standard profile missing");
+    const profile = await cloneProfile(org.ctx, {
+      sourceProfileId: standard.id,
+      name: "Probe hidden display name",
+    });
+    await putFieldPermissions(org.ctx, {
+      profileId: profile.id,
+      module: "Leads",
+      fields: [{ field: "Full_Name", access: "hidden" }],
+    });
+    const reader = await addAccessTestMember(org.ctx, { profile: profile.id, role: "Probe Rep" });
+    let now = new Date("2026-01-01T10:00:00Z");
+    const records = createFixtureRecordService(org.ctx, {
+      now: () => now,
+      listMemberIds: async () => [org.ctx.userId, reader.user.id],
+    });
+    const older = await records.create("Leads", {
+      Last_Name: "Rankprobe",
+      Company: "Rankprobe",
+      Owner: reader.user.id,
+    });
+    now = new Date("2026-01-02T10:00:00Z");
+    const newer = await records.create("Leads", {
+      Last_Name: "Different",
+      Company: "Rankprobe",
+      Owner: reader.user.id,
+    });
+
+    const ranked = await call("bulk", reader, "POST", "/crm/v2.2/Leads/bulk", {
+      ...lead(),
+      query: { ...lead().query, sort_by: SEARCH_RELEVANCE_SORT_FIELD, sort_order: "desc" },
+      body: { search: "rankprobe" },
+    });
+    expect(ranked.status).toBe(200);
+    expect(JSON.parse(ranked.text).data.map(({ id }: { id: string }) => id)).toEqual([
+      newer.id,
+      older.id,
+    ]);
+  });
+
   it("returns the ready attachment total only for the parent the reader can see", async () => {
     const records = getRecordService(org.ctx, { automation: false });
     for (const [recordId, name] of [

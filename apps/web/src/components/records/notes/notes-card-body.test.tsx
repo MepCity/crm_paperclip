@@ -1,5 +1,5 @@
 import { UnauthenticatedError } from "@crm/core/errors";
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   updated: [] as unknown[],
   deleted: [] as unknown[],
   refuse: null as Error | null,
+  placeholder: false,
+  upload: vi.fn(async (_id: string, _files: File[]) => []),
   // One stable list, as the real hook returns.
   children: [],
 }));
@@ -32,6 +34,7 @@ vi.mock("@/lib/api/client/hooks", () => {
         data: { records: pagedRecords, moreRecords },
         isLoading: false,
         isError: false,
+        isPlaceholderData: state.placeholder,
       };
     },
     useCreateRecord: () => ({
@@ -62,7 +65,7 @@ vi.mock("@/lib/api/client/hooks", () => {
 vi.mock("./note-attachments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./note-attachments")>()),
   NoteAttachmentList: () => null,
-  useUploadNoteAttachments: () => async () => [],
+  useUploadNoteAttachments: () => state.upload,
   useNoteAttachments: () => ({ data: [] }),
 }));
 
@@ -76,6 +79,8 @@ afterEach(() => {
   state.updated = [];
   state.deleted = [];
   state.refuse = null;
+  state.placeholder = false;
+  state.upload.mockClear();
 });
 
 describe("NotesCardBody", () => {
@@ -186,6 +191,50 @@ describe("NotesCardBody", () => {
         Note_Content: "Initial Content",
       },
     });
+  });
+
+  it("keeps the edit and new-note drafts and files across an uncached scope change", async () => {
+    const user = userEvent.setup();
+    const original = {
+      id: "n1",
+      fields: { Note_Title: "Original", Note_Content: "Stored text", Parent_Id: { id: parent.id } },
+    };
+    state.records = [original];
+    const { rerender } = render(<NotesCardBody {...props} />);
+    await user.click(screen.getByTestId("note-composer-collapsed"));
+    const newTitle = screen.getByRole("textbox", { name: "Title" });
+    await user.type(newTitle, "New draft");
+    await user.click(screen.getByRole("button", { name: "Edit note" }));
+    const editTitle = screen.getAllByRole("textbox", { name: "Title" })[0];
+    if (!editTitle) throw new Error("Edit composer missing");
+    await user.clear(editTitle);
+    await user.type(editTitle, "Edited draft");
+    const [editInput, createInput] = screen.getAllByTestId("note-file-input");
+    if (!editInput || !createInput) throw new Error("File inputs missing");
+    const file = new File(["edit"], "edit.txt", { type: "text/plain" });
+    await user.upload(editInput, file);
+    await user.upload(createInput, new File(["new"], "new.txt", { type: "text/plain" }));
+
+    state.placeholder = true;
+    await user.click(screen.getByRole("button", { name: /Sort notes/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Only Accounts" }));
+    expect(screen.getByRole("status").textContent).toMatch(/Loading/);
+    expect(screen.getAllByRole("textbox", { name: "Title" })).toEqual([editTitle, newTitle]);
+    expect(screen.getByText("edit.txt")).toBeTruthy();
+    expect(screen.getByText("new.txt")).toBeTruthy();
+
+    state.placeholder = false;
+    state.records = [];
+    rerender(<NotesCardBody {...props} />);
+    state.records = [original];
+    rerender(<NotesCardBody {...props} />);
+    expect(editTitle).toHaveProperty("value", "Edited draft");
+    expect(newTitle).toHaveProperty("value", "New draft");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => expect(state.upload).toHaveBeenCalledWith(original.id, [file]));
+    expect(state.updated).toEqual([
+      { id: original.id, input: { Note_Title: "Edited draft", Note_Content: "Stored text" } },
+    ]);
   });
 
   it("deletes a note after confirmation", async () => {

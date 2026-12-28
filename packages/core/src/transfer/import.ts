@@ -757,6 +757,7 @@ async function convert(
       throw new RowError("invalid_value", "$se_module");
     let candidates: { module: string; id: string }[] = [];
     const exact: typeof candidates = [];
+    let hasExactId = false;
     let incomplete = false;
     let unreadable = false;
     for (const module of modules) {
@@ -778,6 +779,7 @@ async function convert(
         const found = ids.map((record) => ({ module, id: record.id }));
         candidates.push(...found);
         exact.push(...found);
+        hasExactId = true;
         continue;
       }
       if (idOnly) continue;
@@ -807,7 +809,12 @@ async function convert(
       }
     }
     // A truncated module could contain another approximate match for the same name.
-    if (incomplete) candidates = exact;
+    if (incomplete) {
+      // A name in the missing pages could win when narrowed to the related account.
+      if (narrow && (!hasExactId || exact.length !== 1))
+        throw new RowError("not_found", field.apiName);
+      candidates = exact;
+    }
     if (candidates.length > 1 && narrow) {
       const narrowed = await narrow(candidates);
       if (narrowed.length) candidates = narrowed;

@@ -109,6 +109,40 @@ test("reports a failed search only after the current request settles", async () 
   expect(screen.queryByText("No records found.")).toBeNull();
 });
 
+test("reopening an empty lookup waits for current rows before Enter can select", async () => {
+  const user = userEvent.setup();
+  const list = service.list.bind(service);
+  const request = vi.spyOn(service, "list");
+  render(<Harness />);
+  await user.tab();
+  const first = (await screen.findAllByRole("option"))[0];
+  if (!first) throw new Error("Missing initial suggestion");
+  const oldName = first.getAttribute("aria-label");
+  const oldId = (await list("Accounts", { viewId: "all-accounts", page: 1, perPage: 10 }))
+    .records[0]?.id;
+  if (!oldId) throw new Error("Missing initial record");
+  await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+  await service.delete("Accounts", [oldId]);
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  request.mockImplementationOnce(async (module, query) => {
+    await pending;
+    return list(module, query);
+  });
+  await user.click(entry());
+  await user.keyboard("{Enter}");
+  expect(current).toBeNull();
+  expect(screen.getByText("Loading…")).toBeTruthy();
+  expect(screen.queryAllByRole("option")).toHaveLength(0);
+  finish();
+  const options = await screen.findAllByRole("option");
+  expect(options.some((option) => option.getAttribute("aria-label") === oldName)).toBe(false);
+  await user.keyboard("{Enter}");
+  expect(current).toMatchObject({ name: options[0]?.getAttribute("aria-label") });
+});
+
 test.each(["click", "Enter"] as const)(
   "ignores %s on a prior suggestion during the text change",
   async (action) => {

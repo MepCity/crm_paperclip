@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseCsv, serializeCsv } from "../../../../../packages/core/src/transfer/csv";
 import { createTransferService } from "../../../../../packages/core/src/transfer/service";
 import type { TransferModule } from "../../../../../packages/core/src/transfer/types";
@@ -252,6 +252,58 @@ describe("reference activity exports", () => {
 });
 
 describe("contacts that share a name", () => {
+  it.each([false, true])(
+    "uses account context only with a complete name scan (%s)",
+    async (truncated) => {
+      const s = setup();
+      const account = await s.records.create("Accounts", { Account_Name: "North Supply" });
+      const contact = await s.records.create("Contacts", {
+        Last_Name: "Parts Buyer",
+        Account_Name: { module: "Accounts", id: account.id },
+      });
+      const lead = await s.records.create("Leads", {
+        Last_Name: "PartsBuyer",
+        Company: "South Supply",
+      });
+      const list = s.records.list.bind(s.records);
+      const scan = vi.spyOn(s.records, "list").mockImplementation(async (module, query) => {
+        if (module !== "Contacts" || query.filters || !truncated) return list(module, query);
+        return {
+          page: query.page,
+          perPage: query.perPage,
+          sort: { field: "id", order: "asc" },
+          records: query.page === 1 ? [contact] : [{ id: "other", fields: { Full_Name: "Other" } }],
+          moreRecords: true,
+        };
+      });
+
+      const { job } = await s.importAuto(
+        "Tasks",
+        ["Konu", "İrtibat Adı", "İlgilisi"],
+        [
+          ["By name", "PartsBuyer", account.id],
+          ["By ID", lead.id, account.id],
+        ],
+      );
+      expect(job.counts).toMatchObject({ created: 2, errors: 0 });
+      expect(job.rows).toEqual(
+        truncated ? [{ row: 2, outcome: "warning", code: "not_found", field: "Who_Id" }] : [],
+      );
+      const byName = await s.find("Tasks", "Subject", "By name");
+      expect(byName.What_Id).toMatchObject({ id: account.id });
+      if (truncated) {
+        expect(scan).toHaveBeenCalledWith("Contacts", expect.objectContaining({ page: 60 }));
+        expect(byName.Who_Id ?? null).toBeNull();
+      } else {
+        expect(byName.Who_Id).toMatchObject({ id: contact.id });
+      }
+      expect((await s.find("Tasks", "Subject", "By ID")).Who_Id).toMatchObject({
+        module: "Leads",
+        id: lead.id,
+      });
+    },
+  );
+
   it("picks the contact of the related account and warns when that does not settle it", async () => {
     const s = setup();
     const first = await s.records.create("Accounts", { Account_Name: "Birinci Firma" });

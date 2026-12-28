@@ -58,6 +58,18 @@ export function NoteList({
   status,
 }: NoteListProps) {
   const copy = useUtilityLabel();
+  const editor =
+    editingId && renderEditor ? <li key={editingId}>{renderEditor(editingId)}</li> : null;
+  const visible = status == null ? sortNotes(items, sort) : [];
+  const rows = visible.map((item) =>
+    item.id === editingId && editor ? (
+      editor
+    ) : (
+      <NoteRow key={item.id} item={item} onEdit={onEdit} onDelete={onDelete} />
+    ),
+  );
+  // Keep the keyed editor in the same list while the current scope is loading or omits its row.
+  if (editor && !visible.some(({ id }) => id === editingId)) rows.push(editor);
   return (
     <div className="note-list">
       <div className="note-list-sort flex justify-end">
@@ -82,20 +94,8 @@ export function NoteList({
           </Select>
         )}
       </div>
-      {status ?? (
-        <>
-          <ul>
-            {sortNotes(items, sort).map((item) =>
-              editingId === item.id && renderEditor ? (
-                <li key={item.id}>{renderEditor(item.id)}</li>
-              ) : (
-                <NoteRow key={item.id} item={item} onEdit={onEdit} onDelete={onDelete} />
-              ),
-            )}
-          </ul>
-          {footer}
-        </>
-      )}
+      {status == null || rows.length > 0 ? <ul>{rows}</ul> : null}
+      {status ?? footer}
     </div>
   );
 }

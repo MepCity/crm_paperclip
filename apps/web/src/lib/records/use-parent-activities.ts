@@ -32,6 +32,7 @@ import {
 } from "./parent-activities";
 
 const PAGE_SIZE = 100;
+const EMPTY_RECORDS: readonly RecordData[] = [];
 
 export interface ParentActivitiesResult {
   isLoading: boolean;
@@ -52,7 +53,7 @@ function useActivityList(
   const appointments = module === APPOINTMENTS;
   // Appointments are part of the card only for a customer whose reader may see them.
   const wanted =
-    !appointments || (readable && parentAppointmentCriteria(parentModule, parentId) !== null);
+    readable && (!appointments || parentAppointmentCriteria(parentModule, parentId) !== null);
   const views = useViews(module, { enabled: wanted });
   const viewId = useMemo(
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
@@ -73,12 +74,12 @@ function useActivityList(
     () => ({ viewId: viewId ?? "pending", perPage: PAGE_SIZE, filters: filters ?? undefined }),
     [viewId, filters],
   );
-  const list = useAllRecordPages(module, query, { enabled: viewId !== null && filters !== null });
-  const records = useMemo(() => (list.data ?? []) as readonly RecordData[], [list.data]);
+  const enabled = viewId !== null && filters !== null;
+  const list = useAllRecordPages(module, query, { enabled });
   return {
-    records,
-    isLoading: views.isLoading || (viewId !== null && filters !== null && list.isLoading),
-    isError: views.isError || list.isError,
+    records: enabled ? (list.data ?? EMPTY_RECORDS) : EMPTY_RECORDS,
+    isLoading: (wanted && views.isLoading) || (enabled && list.isLoading),
+    isError: (wanted && views.isError) || (enabled && list.isError),
   };
 }
 

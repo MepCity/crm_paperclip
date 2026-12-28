@@ -205,7 +205,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
 
   const [sort, setSort] = useState<NoteSortOrder>("recentLast");
   const [composing, setComposing] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<RecordData | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const open = () => {
@@ -331,7 +331,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
       fail(e);
       throw e;
     }
-    setEditingId(null);
+    setEditing(null);
   };
 
   const onDelete = async (id: string) => {
@@ -357,7 +357,6 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     </div>
   ) : undefined;
 
-  const editing = editingId ? records.find((r) => r.id === editingId) : undefined;
   return (
     <div className="flex flex-col gap-3 py-4" data-testid="notes-card-body">
       {ready &&
@@ -379,10 +378,10 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         scope={parentModule === "Accounts" ? { value: scope, onChange: setScope } : undefined}
         onEdit={(id) => {
           setError(null);
-          setEditingId(id);
+          setEditing(records.find((record) => record.id === id) ?? null);
         }}
         onDelete={onDelete}
-        editingId={editingId}
+        editingId={editing?.id}
         footer={
           hasMore ? (
             <div className="flex justify-center pt-2">
@@ -405,7 +404,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
             onExpand={() => {}}
             onCancel={() => {
               setError(null);
-              setEditingId(null);
+              setEditing(null);
             }}
             onSave={saveEdit(id)}
             saving={update.isPending}
@@ -436,7 +435,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
           />
         </div>
       </div>
-      {error && !composing && !editingId ? (
+      {error && !composing && !editing ? (
         <p role="alert" className="text-sm text-danger">
           {error}
         </p>

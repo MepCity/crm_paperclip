@@ -178,6 +178,15 @@
 .filter-user-body .filter-choice-option {
   min-height: var(--size-filter-user-row-height);
 }
+@media (width < 40rem) {
+  .filter-user-search {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .filter-user-body {
+    width: 100%;
+  }
+}
 .filter-user-avatar {
   display: grid;
   place-items: center;

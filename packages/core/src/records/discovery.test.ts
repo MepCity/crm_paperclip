@@ -285,6 +285,29 @@ describe("global search relevance sorting", () => {
     expect(scoreIlgaz({ id: "4", fields: { Account_Name: "Yeni ılgaz" } })).toBe(2);
   });
 
+  it("keeps names matching separate word prefixes above secondary fields in the first page", async () => {
+    let now = new Date("2026-01-01T10:00:00Z");
+    const service = createFixtureRecordService(newCtx(), { now: () => now });
+    const contiguous = await service.create("Accounts", { Account_Name: "Other San Makina" });
+    now = new Date("2026-01-02T10:00:00Z");
+    const wordPrefixes = await service.create("Accounts", { Account_Name: "Sanayi Makina" });
+    now = new Date("2026-01-03T10:00:00Z");
+    for (let index = 0; index < 10; index++) {
+      await service.create("Accounts", {
+        Account_Name: `Supplier ${index}`,
+        Account_Site: "Sanayi Makina",
+      });
+    }
+    const { records } = await service.list("Accounts", {
+      viewId: "all-accounts",
+      page: 1,
+      perPage: 10,
+      search: "san mak",
+      sort: { field: SEARCH_RELEVANCE_SORT_FIELD, order: "desc" },
+    });
+    expect(records.slice(0, 2).map(({ id }) => id)).toEqual([contiguous.id, wordPrefixes.id]);
+  });
+
   it("does not leak a hidden name field through relevance order", async () => {
     const ctx = newCtx();
     let now = new Date("2026-01-01T10:00:00.000Z");
@@ -292,11 +315,13 @@ describe("global search relevance sorting", () => {
     const olderExact = await admin.create("Accounts", {
       Account_Name: "SecretName",
       Description: "SecretName",
+      Account_Site: "SecretName",
     });
     now = new Date("2026-01-02T10:00:00.000Z");
     const newerOther = await admin.create("Accounts", {
       Account_Name: "Plain",
       Description: "SecretName",
+      Account_Site: "SecretName",
     });
 
     const data: AccessData = {
@@ -325,6 +350,14 @@ describe("global search relevance sorting", () => {
     });
     // With Account_Name hidden, both score 0 and order falls back to Modified_Time desc.
     expect(res[0]?.records.map((r) => r.id)).toEqual([newerOther.id, olderExact.id]);
+    const list = await viewer.list("Accounts", {
+      viewId: "all-accounts",
+      page: 1,
+      perPage: 10,
+      search: "SecretName",
+      sort: { field: SEARCH_RELEVANCE_SORT_FIELD, order: "desc" },
+    });
+    expect(list.records.map(({ id }) => id)).toEqual([newerOther.id, olderExact.id]);
   });
 
   it("reads only the returned page when scoring thousands of matches by relevance", async () => {

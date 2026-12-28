@@ -81,6 +81,8 @@ export interface FieldInputProps {
   recordService?: RecordService | ClientRecordService;
   /** Owner id to display name, forwarded to the record picker's owner columns. */
   lookupOwnerNames?: Readonly<Record<string, string>>;
+  /** Whether the lookup highlights its first suggestion when the input is empty. */
+  autoHighlightEmptyLookup?: boolean;
   /** All day: a `datetime` entry shows the day only. */
   dateOnly?: boolean;
   /** Due date of the task whose reminder this is; null while it has none, absent when unknown. */
@@ -232,6 +234,7 @@ function TypedFieldInput({
   inline,
   recordService,
   lookupOwnerNames,
+  autoHighlightEmptyLookup,
   dateOnly,
   dueDate,
   participantModules,
@@ -633,6 +636,7 @@ function TypedFieldInput({
             key={targetModule}
             module={targetModule}
             recordService={recordService}
+            autoHighlightEmpty={autoHighlightEmptyLookup}
             placeholder={placeholder}
             value={value}
             onValueChange={onChange}
