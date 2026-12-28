@@ -1076,6 +1076,7 @@ const SIZE_GROUPS = [
     label: "Select User dialog",
     tokens: [
       "--size-select-user-panel-max-height",
+      "--size-record-picker-mobile-table-max",
       "--size-select-user-summary-text-offset",
       "--size-select-user-summary-label-margin-top",
       "--size-select-user-dialog-width",
@@ -1136,6 +1137,7 @@ const SIZE_GROUPS = [
       "--size-form-strip-height",
       "--size-form-strip-padding-end",
       "--size-form-card-inset",
+      "--size-form-mobile-input-min",
       "--size-form-first-title-center",
       "--size-form-first-content-top",
       "--size-form-section-gap",
@@ -1385,6 +1387,7 @@ const SIZE_GROUPS = [
       "--size-split-editor-label",
       "--size-split-editor-field",
       "--size-split-editor-control",
+      "--size-split-mobile-filter-max",
       "--size-sheet-row",
       "--size-sheet-badge-compact",
       "--size-sheet-column",

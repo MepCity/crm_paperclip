@@ -792,7 +792,10 @@ describe("wire codec", () => {
 });
 
 it("carries what the reader may do with one record, and nothing unknown", () => {
-  const metadata = { apiName: "Leads", fields: [{ apiName: "id", dataType: "text" }] } as never;
+  const metadata = {
+    apiName: "Leads",
+    fields: [{ apiName: "id", dataType: "text", views: {} }],
+  } as never;
   const row = { id: "1", fields: { id: "1" }, $access: "read" as const };
   expect(encodeRecord(row, metadata)).toEqual({ id: "1", $access: "read" });
   expect(decodeRecord({ id: "1", $access: "read" }, metadata)).toEqual(row);
@@ -1119,6 +1122,7 @@ describe("lookup cells of subform rows", () => {
     const rows = {
       apiName: "Parts",
       dataType: "subform",
+      views: {},
       acceptsJsonArray: true,
       subform: {
         columns: [{ apiName: "Part", dataType: "lookup", lookup: { module: "Products" } }],

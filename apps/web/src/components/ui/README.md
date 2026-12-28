@@ -546,6 +546,7 @@ what the "no colour constants" rule forbids.
 | `--size-split-editor-label` | `130px` | Split editor label | measured |
 | `--size-split-editor-field` | `390px` | Split editor field | measured |
 | `--size-split-editor-control` | `34px` | Split editor control | measured |
+| `--size-split-mobile-filter-max` | `40%` | Split view filter panel height on a phone | interim |
 | `--text-split-editor-heading` | `17px` | Split editor heading | measured |
 | `--size-sheet-row` | `35px` | Sheet row | measured |
 | `--size-sheet-badge-compact` | `36px` | Sheet badge compact | measured |
@@ -793,6 +794,7 @@ what the "no colour constants" rule forbids.
 | `--size-detail-timeline-event-row-padding-bottom` | `18px` | no spec row measures the row box: 7 px body offset + 36 px icon + 18 px = a 61 px pitch, which is how the same-day icons land 25 px apart (UI Lead review round 2, item 11). The capture holds one event per day | Interim |
 | `--size-detail-timeline-day-gap` | `16px` | no spec row measures the space between day groups and the capture holds one event per day, so the group gap is unobserved | Interim |
 | `--size-select-user-panel-max-height` | `100dvh` | record-detail.md › Select User dialog › Backdrop and modal › viewport-limited growth (Interim) | from spec |
+| `--size-record-picker-mobile-table-max` | `40dvh` | Record picker table height on a phone | interim |
 | `--size-select-user-summary-text-offset` | `20px` | record-detail.md › Select User dialog › Search and selected summary › label/name baseline y 84 with row top y 64 | from spec |
 | `--size-select-user-summary-label-margin-top` | `5px` | record-detail.md › Select User dialog › Search and selected summary › baseline y 84 with `--text-md` ink box | from spec |
 | `--size-select-user-dialog-width` | `882px` | record-detail.md › Select User dialog › Backdrop and modal › "882 px wide" | from spec |
@@ -842,6 +844,7 @@ what the "no colour constants" rule forbids.
 | `--size-form-strip-height` | `57px` | record-detail.md › Layout › Visual layout › Create/edit form › Fixed title/action strip › "y 50–107" | from spec |
 | `--size-form-strip-padding-end` | `8px` | MEP-172 interim › Save button inset from card right edge | from spec |
 | `--size-form-card-inset` | `12px` | record-detail.md › Layout › Visual layout › Create/edit form › Form surface and Lead Image › "section title starts x 344" with card at x 332 | from spec |
+| `--size-form-mobile-input-min` | `200px` | Narrowest form input on a phone | interim |
 | `--size-form-first-title-center` | `30px` | MEP-172 interim › first section title row center relative to card top | from spec |
 | `--size-form-first-content-top` | `63px` | MEP-172 interim › first section content (Lead Image portrait) below card top | from spec |
 | `--size-form-section-gap` | `55.5px` | MEP-172 interim › legacy/unused (superseded by section-title-center-above/below; not referenced in layout CSS) | from spec |
