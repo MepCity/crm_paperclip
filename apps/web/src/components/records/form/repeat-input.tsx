@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  editRepeatValue,
   parseRepeat,
   REPEAT_FREQUENCIES,
   REPEAT_NUMBER_LIMITS,
@@ -48,7 +49,7 @@ function CountInput({
 }) {
   const t = useUiTranslations();
   const [draft, setDraft] = useState<string | null>(null);
-  const invalid = repeatNumber(String(value), max) === null;
+  const invalid = Number.isNaN(value);
   return (
     <TextField
       id={id}
@@ -88,7 +89,13 @@ export function RepeatInput({
   const { timeZone } = useFormat();
   const mask = useDateMask();
   const [untilDraft, setUntilDraft] = useState<string | null>(null);
-  const write = (next: Partial<Repeat>) => onChange(repeatValue({ ...repeat, ...next }));
+  const write = (next: Partial<Repeat>) =>
+    onChange(draft ? editRepeatValue(value, draft, next) : repeatValue({ ...repeat, ...next }));
+  const invalidNumber = [
+    repeat.interval,
+    end.kind === "count" ? end.count : undefined,
+    monthly?.kind === "day" ? monthly.day : undefined,
+  ].some(Number.isNaN);
   const monthlyKind =
     monthly?.kind === "weekday"
       ? "weekday"
@@ -124,7 +131,8 @@ export function RepeatInput({
             }))}
             onChange={(next) => {
               const frequency = REPEAT_FREQUENCIES.find((item) => item === next);
-              if (frequency) write({ frequency, weekdays: [], monthly: null });
+              if (frequency && frequency !== repeat.frequency)
+                write({ frequency, weekdays: [], monthly: null });
             }}
           />
           <CountInput
@@ -277,7 +285,7 @@ export function RepeatInput({
           ) : null}
         </>
       ) : null}
-      {errorMessage && (!draft || parseRepeat(value)) ? (
+      {errorMessage && !invalidNumber ? (
         <p className="record-form-validation-error">{errorMessage}</p>
       ) : null}
     </div>

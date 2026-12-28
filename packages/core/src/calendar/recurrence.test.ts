@@ -251,6 +251,31 @@ describe("expandRecurrence", () => {
       ).toEqual(["2027-01-31T00:00", "2027-03-31T00:00", "2027-05-31T00:00"]);
     });
 
+    it("keeps the dates and count of a series already generated under the old monthly pattern", () => {
+      const storedOccurrences = [
+        "2027-01-31T09:00",
+        "2027-03-31T09:00",
+        "2027-05-31T09:00",
+        "2027-07-31T09:00",
+      ];
+      const input = {
+        start: "2027-01-31T09:00",
+        windowStart: "2027-01-01T00:00",
+        windowEnd: "2027-12-01T00:00",
+        storedOccurrences,
+      };
+      expect(expandRecurrence({ ...input, rrule: "FREQ=MONTHLY;COUNT=4" })).toEqual(
+        storedOccurrences,
+      );
+      expect(
+        expandRecurrence({
+          ...input,
+          windowStart: "2027-04-01T00:00",
+          rrule: "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=6",
+        }),
+      ).toEqual(["2027-05-31T09:00", "2027-07-31T09:00", "2027-08-31T09:00", "2027-09-30T09:00"]);
+    });
+
     it("handles BYMONTHDAY=-1 (last day of each month)", () => {
       const result = expandRecurrence({
         rrule: "FREQ=MONTHLY;BYMONTHDAY=-1",

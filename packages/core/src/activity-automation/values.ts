@@ -1,3 +1,4 @@
+import { assertSupportedRrule, UnsupportedRecurrenceError } from "../calendar/recurrence";
 import type { FieldValue, RecordData } from "../records";
 import { APPOINTMENTS } from "../records/booking";
 import { addZonedDays, instantOfWallTime, wallTimeOf } from "../time-zone";
@@ -42,6 +43,7 @@ function parts(value: string): Map<string, string> {
     value
       .replace(/^(RRULE|ALARM):/i, "")
       .split(";")
+      .filter((item) => item.trim())
       .map((item) => {
         const at = item.indexOf("=");
         return [item.slice(0, at).trim().toUpperCase(), item.slice(at + 1).trim()] as const;
@@ -95,6 +97,8 @@ function parseTrigger(
   const totalMinutes = (wholeDays * 24 + hours) * 60 + minutes;
   if (!Number.isSafeInteger(totalMinutes)) return null;
   if (time !== undefined || (wholeDays > 0 && hours + minutes === 0 && !raw.includes("T"))) {
+    // Old reminders with a one-digit hour were delivered at the default time.
+    if (time !== undefined && /^\d:[0-5]\d$/.test(time)) time = DEFAULT_REMINDER_TIME;
     if (time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
       return allowUnfinished ? { kind: "days", days: wholeDays, time: "" } : null;
     return { kind: "days", days: wholeDays, time: time ?? DEFAULT_REMINDER_TIME };
@@ -142,27 +146,37 @@ export function repeatSeries(value: unknown): string | null {
 
 export function repeatNumber(raw: string, max: number): number | null {
   const value = Number(raw);
-  return /^\d+$/.test(raw.trim()) && value >= 1 && value <= max ? value : null;
+  return /^\d+$/.test(raw.trim()) && Number.isInteger(value) && value >= 1 && value <= max
+    ? value
+    : null;
 }
 
 /** The editor keeps invalid number drafts until they are corrected or the repeat is turned off. */
 export function parseRepeat(value: unknown, allowUnfinished = false): Repeat | null {
   const rule = repeatRule(value);
   if (!rule) return null;
+  if (!allowUnfinished) {
+    try {
+      assertSupportedRrule(rule);
+    } catch (error) {
+      if (error instanceof UnsupportedRecurrenceError) return null;
+      throw error;
+    }
+  }
   const map = parts(rule);
   const frequency = REPEAT_FREQUENCIES.find((item) => item === map.get("FREQ")?.toUpperCase());
   if (!frequency) return null;
   const numberOf = (key: keyof typeof REPEAT_NUMBER_LIMITS) => {
     const raw = map.get(key);
     if (raw === undefined) return undefined;
-    if (key === "BYMONTHDAY" && raw === "-1") return -1;
+    if (key === "BYMONTHDAY" && /^-0*1$/.test(raw)) return -1;
     const number = key === "BYMONTHDAY" ? raw.replace(/^\+/, "") : raw;
-    return repeatNumber(number, REPEAT_NUMBER_LIMITS[key]) ?? Number.NaN;
+    const max = key === "BYMONTHDAY" ? REPEAT_NUMBER_LIMITS.BYMONTHDAY : Number.POSITIVE_INFINITY;
+    return repeatNumber(number, max) ?? Number.NaN;
   };
   const interval = numberOf("INTERVAL") ?? 1;
   const count = numberOf("COUNT");
   const day = numberOf("BYMONTHDAY");
-  if (!allowUnfinished && [interval, count, day].some(Number.isNaN)) return null;
   const until = /^(\d{4})(\d{2})(\d{2})/.exec(map.get("UNTIL") ?? "");
   const days = (map.get("BYDAY") ?? "").toUpperCase().split(",").filter(Boolean);
   return {
@@ -198,6 +212,27 @@ export function repeatValue(repeat: Repeat): { RRULE: string } {
   if (repeat.end.kind === "count") rule.push(`COUNT=${repeat.end.count}`);
   if (repeat.end.kind === "until") rule.push(`UNTIL=${repeat.end.date.replaceAll("-", "")}`);
   return { RRULE: rule.join(";") };
+}
+
+/** Update the edited parts of a rule while retaining the parts the editor did not touch. */
+export function editRepeatValue(value: unknown, repeat: Repeat, changes: Partial<Repeat>) {
+  const updated = repeatValue({ ...repeat, ...changes });
+  const previous = repeatRule(value);
+  if (!previous || (changes.frequency && changes.frequency !== repeat.frequency)) return updated;
+  const rule = parts(previous);
+  const next = parts(updated.RRULE);
+  const replace = (...keys: string[]) => {
+    for (const key of keys) {
+      const part = next.get(key);
+      if (part === undefined) rule.delete(key);
+      else rule.set(key, part);
+    }
+  };
+  if (changes.interval !== undefined) replace("INTERVAL");
+  if (changes.end) replace("COUNT", "UNTIL");
+  if (changes.weekdays) replace("BYDAY");
+  if (changes.monthly !== undefined) replace("BYDAY", "BYMONTHDAY", "BYSETPOS");
+  return { RRULE: Array.from(rule, ([key, part]) => `${key}=${part}`).join(";") };
 }
 
 /** Minutes before a call for its Reminder picklist value; null for none. */

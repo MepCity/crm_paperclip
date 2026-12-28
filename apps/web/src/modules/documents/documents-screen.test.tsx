@@ -289,6 +289,30 @@ describe("DocumentsScreen", () => {
     expect(restore).toHaveBeenCalledWith("d1", "d1-v1");
   });
 
+  it("moves phone keyboard focus from a row menu to its versions and back", async () => {
+    phoneLayout();
+    const user = userEvent.setup();
+    show("team-projects");
+    const trigger = await screen.findByRole("button", { name: "More actions for Price list.pdf" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const versions = await screen.findByRole("menuitem", { name: "Versions" });
+    versions.focus();
+    await user.keyboard("{Enter}");
+    const panel = await screen.findByRole("region", { name: "Details" });
+    const close = within(panel).getByRole("button", { name: "Close" });
+    await waitFor(() => expect(document.activeElement).toBe(close));
+    await within(panel).findByText("Version 1 · Current");
+    await user.tab();
+    expect(document.activeElement).toBe(
+      within(panel).getByRole("button", { name: "Upload new version" }),
+    );
+    await user.tab({ shift: true });
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("previews text as text and never as markup", async () => {
     const user = userEvent.setup();
     const markup = "<img src=x onerror=alert(1)>";

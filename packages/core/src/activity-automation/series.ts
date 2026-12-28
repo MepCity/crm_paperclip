@@ -219,21 +219,6 @@ export async function topUpSeries(
     const now = clock(deps);
     const wallNow = wallTimeOf(now, timeZone);
     const from = series.recordModule === "Tasks" ? `${wallNow.slice(0, 10)}T00:00` : wallNow;
-    let upcoming: string[];
-    try {
-      upcoming = expandRecurrence({
-        rrule: series.rule,
-        start: series.startsAtWall,
-        windowStart: from > series.startsAtWall ? from : series.startsAtWall,
-        windowEnd: `${Number(wallNow.slice(0, 4)) + 60}-01-01T00:00`,
-        // The first occurrence is the user's own record; it does not count as a later one.
-        maxOccurrences: UPCOMING_OCCURRENCES + 1,
-      }).slice(0, from > series.startsAtWall ? UPCOMING_OCCURRENCES : UPCOMING_OCCURRENCES + 1);
-    } catch (error) {
-      if (!(error instanceof UnsupportedRecurrenceError)) throw error;
-      await tx.update(schema.activitySeries).set({ status: "failed", updatedAt: now }).where(own);
-      return 0;
-    }
     const existing = await tx
       .select()
       .from(schema.activityOccurrences)
@@ -243,6 +228,22 @@ export async function topUpSeries(
           eq(schema.activityOccurrences.seriesId, seriesId),
         ),
       );
+    let upcoming: string[];
+    try {
+      upcoming = expandRecurrence({
+        rrule: series.rule,
+        start: series.startsAtWall,
+        windowStart: from > series.startsAtWall ? from : series.startsAtWall,
+        windowEnd: `${Number(wallNow.slice(0, 4)) + 60}-01-01T00:00`,
+        storedOccurrences: existing.map((row) => row.occursAtWall),
+        // The first occurrence is the user's own record; it does not count as a later one.
+        maxOccurrences: UPCOMING_OCCURRENCES + 1,
+      }).slice(0, from > series.startsAtWall ? UPCOMING_OCCURRENCES : UPCOMING_OCCURRENCES + 1);
+    } catch (error) {
+      if (!(error instanceof UnsupportedRecurrenceError)) throw error;
+      await tx.update(schema.activitySeries).set({ status: "failed", updatedAt: now }).where(own);
+      return 0;
+    }
     const records = deps.recordServiceFor(ctx);
     // Someone who deleted every occurrence, one by one or from a list, wants no new ones.
     if (!(await anyExists(records, existing))) {

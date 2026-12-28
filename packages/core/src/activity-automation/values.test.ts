@@ -73,6 +73,19 @@ describe("when a reminder is due", () => {
     expect(plan("Tasks", { ...fields, Due_Date: null }, "2026-12-20T00:00:00Z")).toEqual([]);
   });
 
+  it("still delivers stored reminders with a one-digit hour at the old default time", () => {
+    expect(
+      plan(
+        "Tasks",
+        {
+          Due_Date: "2027-01-26",
+          Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=9:00" },
+        },
+        "2027-01-24T00:00:00Z",
+      ),
+    ).toEqual([["owner", "2027-01-25T06:00:00.000Z", "POPUP"]]);
+  });
+
   it("repeats a task reminder until the task is closed", () => {
     const fields = {
       Due_Date: "2026-01-31",
@@ -141,6 +154,7 @@ describe("when a reminder is due", () => {
 describe("repeat values", () => {
   it.each([
     "FREQ=DAILY;INTERVAL=2;COUNT=10",
+    "FREQ=DAILY;INTERVAL=100;COUNT=1000",
     "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE;UNTIL=20270131",
     "FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=-1",
     "FREQ=MONTHLY;INTERVAL=3;BYDAY=2TU",

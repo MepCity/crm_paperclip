@@ -291,9 +291,9 @@ function storedRule(value: string, wallDay: string, start: string, timeZone: str
   }
   const rule = parts.join(";");
   try {
-    const monthDay = monthlyRuleDay(rule, day);
+    const monthDay = monthlyRuleDay(rule, Number(start.slice(8, 10)));
     // Named days belong to the file's zone; on another day here they would be the wrong ones.
-    if ((/BYDAY|BYMONTHDAY/.test(rule) || (monthDay ?? 0) > 28) && wallDay !== start) return null;
+    if (/BYDAY|BYMONTHDAY/.test(rule) && wallDay !== start) return null;
     if (!clamped && monthDay !== undefined && monthDay > 28) {
       // Standard month dates skip short months. Make the single-day selection explicit.
       const monthDayPart = parts.findIndex((part) => /^BYMONTHDAY\s*=/.test(part));
@@ -323,14 +323,13 @@ function eventOf(
   const title = unescapeText(get("SUMMARY")?.value ?? "").trim();
   const uid = uidOf(properties);
   const recurrence = get("RRULE")?.value.trim();
-  const monthly = recurrence && /(?:^|;)\s*FREQ\s*=\s*MONTHLY\s*(?:;|$)/i.test(recurrence);
   const repeats = Boolean(recurrence) || Boolean(get("RDATE"));
   const whole = !get("EXDATE") && !get("RDATE") && !changed.has(uid);
   const [wallDay, startDay] =
     "day" in start
       ? [start.day, start.day]
       : [
-          startProperty.value.trim().endsWith("Z") && !monthly
+          startProperty.value.trim().endsWith("Z")
             ? zonedDateTime(new Date(start.instant), timeZone).date
             : start.wallDay,
           zonedDateTime(new Date(start.instant), timeZone).date,

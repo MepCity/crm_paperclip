@@ -167,11 +167,13 @@ test("invalid repeat and reminder numbers prevent saving on the form and at the 
   await user.click(screen.getByRole("button", { name: /^Ends/ }));
   await user.click(screen.getByRole("option", { name: "After a number of times" }));
   const count = screen.getByRole<HTMLInputElement>("textbox", { name: "Number of times" });
-  await enter(count, "0");
-  await user.click(save);
-  expect(count.value).toBe("0");
-  expect(screen.getByText("Enter a whole number between 1 and 999.")).toBeTruthy();
-  expect(create).not.toHaveBeenCalled();
+  for (const value of ["0", "1000"]) {
+    await enter(count, value);
+    await user.click(save);
+    expect(count.value).toBe(value);
+    expect(screen.getByText("Enter a whole number between 1 and 999.")).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  }
   await enter(count, "3");
 
   await user.click(screen.getByRole("switch", { name: "Reminder" }));
@@ -191,7 +193,7 @@ test("invalid repeat and reminder numbers prevent saving on the form and at the 
     Remind_At: { ALARM: expect.stringContaining("TRIGGER=-P2D;TIME=14:30") },
   });
 
-  for (const value of invalidIntervals) {
+  for (const value of ["-2", "0", "1.5", "", "abc"]) {
     await expect(
       service.create("Tasks", {
         Subject: "Invalid repeat",
@@ -216,6 +218,54 @@ test("invalid repeat and reminder numbers prevent saving on the form and at the 
       Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P2D;TIME=25:00" },
     }),
   ).rejects.toMatchObject({ fieldErrors: { Remind_At: ["Enter a valid reminder."] } });
+});
+
+const storedRepeat = { RRULE: "FREQ=DAILY;INTERVAL=100;COUNT=1000" };
+const storedReminder = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=9:00" };
+
+test("the service accepts legacy repeat and reminder values and keeps them through an edit", async () => {
+  const { service } = harness();
+  const record = await service.create("Tasks", {
+    Subject: "Legacy task",
+    Due_Date: "2027-01-26",
+    Recurring_Activity: storedRepeat,
+    Remind_At: storedReminder,
+  });
+  const edited = await service.update("Tasks", record.id, { Subject: "Updated task" });
+  expect(edited.fields).toMatchObject({
+    Subject: "Updated task",
+    Recurring_Activity: storedRepeat,
+    Remind_At: storedReminder,
+  });
+});
+
+test("a task form shows legacy repeat and reminder values and saves an unrelated edit", async () => {
+  const record = {
+    id: "legacy-task",
+    fields: {
+      Subject: "Legacy task",
+      Due_Date: "2027-01-26",
+      Recurring_Activity: storedRepeat,
+      Remind_At: storedReminder,
+    },
+  };
+  const { service, navigate } = harness(record);
+  const update = vi.spyOn(service, "update").mockResolvedValue(record);
+  await screen.findByRole("heading", { name: "Edit Task" });
+  for (const [label, value] of [
+    ["Every how many days", "100"],
+    ["Number of times", "1000"],
+    ["Time", "09:00"],
+  ]) {
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: label });
+    expect(input.value).toBe(value);
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  }
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("combobox", { name: "Subject" }), " updated");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalled());
+  expect(update.mock.calls[0]?.[2]).toEqual({ Subject: "Legacy task updated" });
 });
 
 test("save focuses the required subject without opening suggestions", async () => {

@@ -49,6 +49,8 @@ describe("reading a spreadsheet", () => {
 
   it("canonicalizes numeric cells and preserves digits that cannot round-trip", async () => {
     const values = [
+      "00123",
+      "-00123",
       "123.0",
       "456.00",
       "1E3",
@@ -64,6 +66,8 @@ describe("reading a spreadsheet", () => {
     });
     const table = await readXlsx(one(textRow(1, "Number") + rows.join("")), limits);
     expect(table.rows.flat()).toEqual([
+      "00123",
+      "-00123",
       "123",
       "456",
       "1000",

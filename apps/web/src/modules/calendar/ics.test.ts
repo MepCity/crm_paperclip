@@ -1,3 +1,4 @@
+import { expandRecurrence } from "@crm/core/calendar/recurrence";
 import { describe, expect, it } from "vitest";
 import { ICS_MAX_EVENTS, IcsError, meetingsToIcs, parseIcs } from "./ics";
 
@@ -209,6 +210,25 @@ describe("iCalendar files", () => {
       "FREQ=MONTHLY;COUNT=4;BYMONTHDAY=31;BYSETPOS=1",
       "FREQ=MONTHLY;BYMONTHDAY=30;COUNT=4",
     ]);
+  });
+
+  it("keeps the local monthly date and skips short months after a UTC date change", () => {
+    const [meeting] = parseIcs(
+      wrap(event("DTSTART:20270130T220000Z", "RRULE:FREQ=MONTHLY;COUNT=2")),
+      "Europe/Istanbul",
+    );
+    expect(meeting).toMatchObject({
+      start: "2027-01-30T22:00:00.000Z",
+      rule: "FREQ=MONTHLY;COUNT=2;BYMONTHDAY=31;BYSETPOS=1",
+    });
+    expect(
+      expandRecurrence({
+        rrule: meeting?.rule ?? "",
+        start: "2027-01-31T01:00",
+        windowStart: "2027-01-31T01:00",
+        windowEnd: "2027-05-01T00:00",
+      }),
+    ).toEqual(["2027-01-31T01:00", "2027-03-31T01:00"]);
   });
 
   it("does not cut an emoji in two where a long line is folded", () => {

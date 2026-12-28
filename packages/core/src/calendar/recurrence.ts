@@ -5,6 +5,8 @@ export interface ExpandRecurrenceInput {
   windowEnd: string;
   exdates?: string[];
   maxOccurrences?: number;
+  /** Dates to keep when continuing a monthly series on days 29–31, including its start. */
+  storedOccurrences?: readonly string[];
 }
 
 export class UnsupportedRecurrenceError extends Error {
@@ -577,6 +579,19 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
   } else if (rule.freq === "MONTHLY") {
     let m = 0;
     const byMonthDay = monthlyDay(rule, start.day);
+    const storedMonths = new Map<string, string>();
+    let lastStoredMonth = "";
+    if ((byMonthDay ?? 0) > 28) {
+      // Keep the scheduled months of existing series. Their dates may have been generated
+      // before short months were clamped, and those rows already occupy slots in COUNT.
+      for (const wall of input.storedOccurrences ?? []) {
+        const month = wall.slice(0, 7);
+        const first = storedMonths.get(month);
+        if (first) generatedCount++;
+        if (!first || wall < first) storedMonths.set(month, wall);
+        if (month > lastStoredMonth) lastStoredMonth = month;
+      }
+    }
 
     while (m < MAX_ITERATIONS) {
       const totalMonths = start.year * 12 + (start.month - 1) + m * rule.interval;
@@ -590,7 +605,11 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
       }
 
       let targetDay: number | null = null;
-      if (byMonthDay !== undefined) {
+      const monthKey = monthFirstIso.slice(0, 7);
+      if (monthKey <= lastStoredMonth) {
+        const stored = storedMonths.get(monthKey);
+        if (stored) targetDay = Number(stored.slice(8, 10));
+      } else if (byMonthDay !== undefined) {
         const last = getDaysInMonth(year, month);
         if (!rule.skipShortMonths || byMonthDay <= last)
           targetDay = byMonthDay === -1 ? last : Math.min(byMonthDay, last);

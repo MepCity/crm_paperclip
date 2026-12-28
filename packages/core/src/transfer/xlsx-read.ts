@@ -404,6 +404,8 @@ class Workbook {
     if (type === "d") return [value.trim().replace(/(\.\d+)?Z?$/, ""), DATE_CELL];
     const source = value.trim();
     const look = this.looks[style] ?? "plain";
+    // Integer cells can be identifiers. Keep leading zeroes and every original digit.
+    if (look === "plain" && /^[+-]?\d+$/.test(source)) return [source, NUMBER_CELL];
     if (
       (look === "plain" || look === "percent") &&
       /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(source)

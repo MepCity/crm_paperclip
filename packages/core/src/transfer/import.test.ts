@@ -17,7 +17,9 @@ import {
   validateMapping,
   writable,
 } from "./import";
+import { textRow, workbook } from "./test-files";
 import type { ImportJob, ImportSettings, TransferDependencies, TransferModule } from "./types";
+import { readXlsx } from "./xlsx-read";
 
 function makeField(overrides: Partial<FieldDefinition> & { apiName: string }): FieldDefinition {
   return {
@@ -626,6 +628,45 @@ describe("importRows", () => {
     counts: { created: 0, updated: 0, skipped: 0, errors: 0 },
     undoable: false,
     rows: [],
+  });
+
+  it("matches an Excel integer with leading zeroes to the account with those exact digits", async () => {
+    const padded = await records.create("Accounts", { Account_Name: "00123" });
+    const unpadded = await records.create("Accounts", {
+      Account_Name: "123",
+      Description: "Keep this",
+    });
+    const table = await readXlsx(
+      workbook([
+        {
+          name: "Accounts",
+          rows:
+            textRow(1, "Account Name", "Description") +
+            '<row r="2"><c r="A2"><v>00123</v></c><c r="B2" t="inlineStr"><is><t>New description</t></is></c></row>',
+        },
+      ]),
+      { maxColumns: 3, maxRows: 3, unpackedBytes: 1_000_000, characters: 1000 },
+    );
+    const file = {
+      ...upload([], []),
+      ...table,
+      module: "Accounts",
+      fileName: "example.xlsx",
+    } as const;
+    const config = settings({
+      mode: "update",
+      mapping: [
+        { column: 0, field: "Account_Name" },
+        { column: 1, field: "Description" },
+      ],
+    });
+    const metadata = await records.getModule("Accounts");
+    const matchField = validateMapping(metadata, "Accounts", file, config);
+    const job = { ...newJob(), module: "Accounts" as const, fileName: file.fileName };
+    await importRows(ctx, records, deps, file, config, metadata, matchField, job);
+    expect(job.counts).toMatchObject({ updated: 1, errors: 0 });
+    expect((await records.get("Accounts", padded.id)).fields.Description).toBe("New description");
+    expect((await records.get("Accounts", unpadded.id)).fields.Description).toBe("Keep this");
   });
 
   it.each([false, true])(

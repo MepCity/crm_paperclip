@@ -207,6 +207,9 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   const treeRef = useRef<HTMLElement>(null);
   const treeToggle = useRef<HTMLButtonElement>(null);
   const detailsToggle = useRef<HTMLButtonElement>(null);
+  const detailsClose = useRef<HTMLButtonElement>(null);
+  const rowMenus = useRef(new Map<string, HTMLButtonElement>());
+  const [detailsOrigin, setDetailsOrigin] = useState<{ button: HTMLButtonElement } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -226,6 +229,13 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
       tree?.querySelector<HTMLButtonElement>("button:not(:disabled)");
     entry?.focus();
   }, [phone, treeOpen]);
+
+  useEffect(() => {
+    if (!phone || !showDetails || !detailsOrigin) return;
+    // Wait for the row menu to close and restore focus to its trigger.
+    const frame = requestAnimationFrame(() => detailsClose.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [phone, showDetails, detailsOrigin]);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(searchText.trim()), SEARCH_DELAY_MS);
@@ -309,6 +319,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   useEffect(() => {
     setSelected(new Set());
     setDetailsId(null);
+    setDetailsOrigin(null);
   }, [listKey]);
 
   function closeTree() {
@@ -379,6 +390,8 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
   }
 
   function details(id: string) {
+    const button = rowMenus.current.get(id);
+    setDetailsOrigin(phone && button ? { button } : null);
     setTreeOpen(false);
     setDetailsId(id);
     setShowDetails(true);
@@ -591,9 +604,14 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
         onNewVersion={(item, file) => queue.start([file], { versionOf: item.id })}
         onDownloadVersion={(item, version) => void download(item, version.id)}
         onRestored={refresh}
+        closeRef={detailsClose}
         onClose={() => {
           setShowDetails(false);
-          if (phone) detailsToggle.current?.focus({ preventScroll: true });
+          if (phone) {
+            const origin = detailsOrigin?.button;
+            (origin?.isConnected ? origin : detailsToggle.current)?.focus({ preventScroll: true });
+          }
+          setDetailsOrigin(null);
         }}
       />
     ) : null;
@@ -630,6 +648,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
         className={`flex flex-col items-center gap-1 rounded p-1 disabled:opacity-50 ${showDetails ? "text-primary" : "text-text-muted"}`}
         onClick={() => {
           setTreeOpen(false);
+          setDetailsOrigin(null);
           setDetailsId(chosen.length === 1 ? (chosen[0]?.id ?? null) : null);
           setShowDetails((on) => !on);
         }}
@@ -994,6 +1013,10 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
                 ) : null}
                 <MenuTrigger>
                   <Button
+                    ref={(button) => {
+                      if (button) rowMenus.current.set(row.id, button);
+                      else rowMenus.current.delete(row.id);
+                    }}
                     variant="ghost"
                     size="sm"
                     aria-label={t("modules.documents.moreActionsFor", { name: nameOf(row) })}

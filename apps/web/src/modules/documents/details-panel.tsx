@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
@@ -21,6 +21,7 @@ export function DetailsPanel({
   onNewVersion,
   onDownloadVersion,
   onRestored,
+  closeRef,
   onClose,
 }: {
   port: DocumentsPort;
@@ -33,6 +34,7 @@ export function DetailsPanel({
   onNewVersion: (item: DocumentDetails, file: File) => void;
   onDownloadVersion: (item: DocumentDetails, version: DocumentVersion) => void;
   onRestored: () => void;
+  closeRef?: Ref<HTMLButtonElement>;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
@@ -122,7 +124,12 @@ export function DetailsPanel({
         <h2 className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">
           {details ? nameOf(details) : t("modules.documents.details")}
         </h2>
-        <button type="button" aria-label={t("common.actions.close")} onClick={onClose}>
+        <button
+          ref={closeRef}
+          type="button"
+          aria-label={t("common.actions.close")}
+          onClick={onClose}
+        >
           <Icons.close className="size-4 text-text-muted" />
         </button>
       </div>

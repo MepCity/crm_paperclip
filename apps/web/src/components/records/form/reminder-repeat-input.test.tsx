@@ -1,3 +1,4 @@
+import { expandRecurrence } from "@crm/core/calendar/recurrence";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -128,6 +129,36 @@ describe("ReminderInput", () => {
 });
 
 describe("RepeatInput", () => {
+  test("retains the rule's hidden parts when editing its interval or end", async () => {
+    const { user, last, choose } = setup(RepeatInput, {
+      RRULE: "FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;WKST=SU;COUNT=4",
+    });
+    const count = screen.getByRole("textbox", { name: "Number of times" });
+    await user.clear(count);
+    await user.type(count, "3");
+    expect(last()).toEqual({
+      RRULE: "FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;WKST=SU;COUNT=3",
+    });
+    expect(
+      expandRecurrence({
+        rrule: last().RRULE,
+        start: "2027-01-31T00:00",
+        windowStart: "2027-01-31T00:00",
+        windowEnd: "2027-06-01T00:00",
+      }),
+    ).toEqual(["2027-01-31T00:00", "2027-03-31T00:00", "2027-05-31T00:00"]);
+
+    const interval = screen.getByRole("textbox", { name: "Every how many months" });
+    await user.clear(interval);
+    await user.type(interval, "2");
+    expect(last().RRULE).toContain("BYMONTHDAY=31;BYSETPOS=1;WKST=SU");
+    expect(last().RRULE).toContain("INTERVAL=2");
+    await choose("^Ends", "Never");
+    expect(last()).toEqual({ RRULE: "FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;WKST=SU;INTERVAL=2" });
+    await choose("^Repeats", "Weekly");
+    expect(last()).toEqual({ RRULE: "FREQ=WEEKLY;INTERVAL=2" });
+  });
+
   test("stores weekdays and an end after a number of times", async () => {
     const { user, last, choose } = setup(RepeatInput);
     await user.click(screen.getByRole("switch", { name: "Example" }));

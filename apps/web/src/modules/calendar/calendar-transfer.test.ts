@@ -77,9 +77,9 @@ test("a second import skips all-day events, and repeating events keep their repe
     "DTEND;VALUE=DATE:20270109",
     "END:VEVENT",
     "BEGIN:VEVENT",
-    "SUMMARY:Weekly",
+    "SUMMARY:Long repeat",
     "DTSTART:20270111T090000Z",
-    "RRULE:FREQ=WEEKLY;COUNT=4",
+    "RRULE:FREQ=DAILY;INTERVAL=100;COUNT=1000",
     "END:VEVENT",
     "BEGIN:VEVENT",
     "SUMMARY:Hourly",
@@ -102,8 +102,10 @@ test("a second import skips all-day events, and repeating events keep their repe
     "Europe/Istanbul",
   );
   expect(await importEvents(service, exported, ctx.userId)).toMatchObject({ created: 0 });
-  const weekly = (
+  const repeating = (
     await service.list("Events", { viewId: "all-meetings", page: 1, perPage: 100 })
-  ).records.find((record) => record.fields.Event_Title === "Weekly");
-  expect(weekly?.fields.Recurring_Activity).toEqual({ RRULE: "FREQ=WEEKLY;COUNT=4" });
+  ).records.find((record) => record.fields.Event_Title === "Long repeat");
+  expect(repeating?.fields.Recurring_Activity).toEqual({
+    RRULE: "FREQ=DAILY;INTERVAL=100;COUNT=1000",
+  });
 }, 30_000);
