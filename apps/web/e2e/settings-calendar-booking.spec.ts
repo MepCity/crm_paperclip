@@ -1,6 +1,7 @@
 import { createStandardManagerUser } from "@crm/core/testing";
 import type { Page } from "@playwright/test";
 import { signIn, signUpNewUser } from "./support/auth";
+import { untilTakenOver } from "./support/hydration";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -113,7 +114,10 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
   await page.getByRole("button", { name: "Create Calendar Booking" }).click();
   await page.getByRole("menuitem", { name: "Team Booking" }).click();
   await page.getByRole("textbox", { name: "Booking Form Name" }).fill("Public consultation");
-  await page.getByLabel("Meeting Place").selectOption("Online");
+  // The page keeps what a person chooses before its code has come, not what a script chooses.
+  const place = page.getByLabel("Meeting Place");
+  await untilTakenOver(place);
+  await place.selectOption("Online");
   await page.getByRole("group", { name: "Host Information" }).getByRole("checkbox").first().check();
   await page.getByLabel("Minimum Notice Minutes").selectOption("hours");
   await page.getByLabel("Minimum Notice", { exact: true }).fill("1");
@@ -146,7 +150,9 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
     const competitor = await context.newPage();
     for (const [index, client] of [visitor, competitor].entries()) {
       await client.goto(href);
-      await client.getByLabel("Host Information").selectOption({ index: 1 });
+      const host = client.getByLabel("Host Information");
+      await untilTakenOver(host);
+      await host.selectOption({ index: 1 });
       await client.getByRole("button", { name: "Continue" }).click();
       await chooseTime(client);
       await client.getByRole("button", { name: "Continue" }).click();
