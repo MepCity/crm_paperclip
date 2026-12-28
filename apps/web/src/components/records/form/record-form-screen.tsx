@@ -695,13 +695,18 @@ function LoadedRecordForm({
         const key = rules.fieldLabelKeys?.[field.apiName];
         labels.set(
           field.apiName,
-          (key && !field.custom ? t(key) : rules.labelOverrides?.[field.apiName]) ??
-            (parent ? addressLabel(field, parent) : field.label),
+          key && !field.custom
+            ? t(key)
+            : adapter.getNamedLabel(
+                rules.labelOverrides?.[field.apiName] ??
+                  (parent ? addressLabel(field, parent) : field.label),
+                field.custom,
+              ),
         );
       }
     }
     return labels;
-  }, [sections, rules, fields, t]);
+  }, [sections, rules, fields, t, adapter]);
 
   useEffect(() => {
     if (saving || !errorFocusPending.current || Object.keys(errors).length === 0) return;
