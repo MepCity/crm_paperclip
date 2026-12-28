@@ -90,6 +90,32 @@ describe("CadencesListScreen", () => {
     expect(screen.getByText("Lead Onboarding Sequence")).toBeDefined();
   });
 
+  it.each(["module", "status"])("toggles the %s menu from its own trigger", async (name) => {
+    const user = userEvent.setup();
+    mockFetchCadences.mockResolvedValue([]);
+    render(<CadencesListScreen orgSlug="test-org" />);
+    const outside = await screen.findByTestId("cadence-empty-state");
+    const button = screen.getByTestId(`${name}-filter-button`);
+    const menu = () => screen.queryByTestId(`${name}-filter-menu`);
+
+    await user.click(button);
+    expect(menu()).toBeTruthy();
+    expect(screen.queryByTestId("underlay")).toBeNull();
+    expect(button.closest("[inert]")).toBeNull();
+    expect(button.getAttribute("aria-controls")).toBe(menu()?.id);
+    await user.click(button);
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(button);
+
+    await user.click(button);
+    await user.click(outside);
+    expect(menu()).toBeNull();
+
+    button.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { checked: true }));
+  });
+
   it("opens C2 create dialog and enforces validation on required fields", async () => {
     mockFetchCadences.mockResolvedValue([]);
     mockCreateCadence.mockResolvedValue({ id: "new-cad-123" });

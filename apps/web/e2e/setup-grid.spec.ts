@@ -60,47 +60,48 @@ test("Setup grid full-page layout, search, and navigation to 5+ pages with back 
   // Capture screenshot of our Setup page for side-by-side comparison
   await page.screenshot({ path: "/tmp/setup-ours.png" });
 
-  // 3. Navigate to 5+ settings pages from cards and return back via back arrow
+  // 3. Navigate to settings pages from cards and return through the settings navigation.
+  const setupHome = nav.getByRole("link", { name: "Setup Home", exact: true });
 
   // Destination 1: Personal Settings
   await nav.getByRole("link", { name: "Personal Settings" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings/personal-settings`);
   await expect(page.getByRole("heading", { name: "Locale Information" })).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
+  await setupHome.click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 2: Company Details
   await nav.getByRole("link", { name: "Company Settings" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/company-details$`));
   await expect(page.getByRole("heading", { name: org.name })).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
+  await setupHome.click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 4: Email
   await nav.getByRole("link", { name: "Email" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/email-configuration`));
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
+  await setupHome.click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 5: Modules and Fields
   await nav.getByRole("link", { name: "Modules and Fields" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings/modules`);
   await expect(page.getByRole("columnheader", { name: "Module Name" })).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
+  await setupHome.click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 6: Workflow Rules
   await nav.getByRole("link", { name: "Workflow Rules" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings/workflow-rules`);
   await expect(page.getByRole("heading", { name: "Workflow Rules", level: 2 })).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
+  await setupHome.click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 7: Assignment Rules
   await nav.getByRole("link", { name: "Assignment", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/assignment-rules$`));
   await expect(page.getByRole("heading", { name: "Assignment Rules" })).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
+  await setupHome.click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // 4. Return back to CRM

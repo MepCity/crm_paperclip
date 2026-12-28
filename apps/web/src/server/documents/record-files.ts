@@ -33,7 +33,7 @@ export const ALWAYS_SHOWN_RECORD_FOLDERS = [
   ACTIVITIES_FOLDER,
 ] as const;
 
-/** Reference folder names for standard modules (shown verbatim in every language). */
+/** Default names for standard module folders on the document API. */
 const STANDARD_FOLDER_NAMES: Readonly<Record<string, string>> = {
   Leads: "Leads",
   Contacts: "Contacts",

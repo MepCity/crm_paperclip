@@ -309,7 +309,7 @@ describe("DocumentsScreen", () => {
     expect(screen.queryByText("Late row")).toBeNull();
   });
 
-  it("renders solid green folders, Turkish labels, untranslated standard folders and no Size column", async () => {
+  it("localizes standard folders and keeps custom names alongside the green folder icons", async () => {
     const user = userEvent.setup();
     const recordPort: DocumentsPort = {
       ...port,
@@ -428,7 +428,9 @@ describe("DocumentsScreen", () => {
       </LanguageProvider>,
     );
 
-    await screen.findByRole("button", { name: "Accounts" });
+    await screen.findByRole("button", { name: "Firmalar" });
+    expect(screen.getByRole("checkbox", { name: "Firmalar öğesini seç" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Firmalar için diğer işlemler" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mülkler" })).toBeTruthy();
     expect(screen.queryByText("Hesaplar")).toBeNull();
     expect(screen.queryByText("Boyut")).toBeNull();
@@ -438,7 +440,7 @@ describe("DocumentsScreen", () => {
     expect(breadcrumb.textContent).toContain("Uygulamalar");
 
     const folderSvg = screen
-      .getByRole("button", { name: "Accounts" })
+      .getByRole("button", { name: "Firmalar" })
       .closest("li")
       ?.querySelector("svg[fill='currentColor']");
     expect(folderSvg).toBeTruthy();
@@ -448,6 +450,7 @@ describe("DocumentsScreen", () => {
     await user.click(await screen.findByRole("button", { name: "Kuzey Villa" }));
     expect(await screen.findByRole("button", { name: "Eklentiler" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Eklentiler" }));
+    await screen.findByText("Kullanılabilir öğe yok.");
     await waitFor(() => expect(breadcrumb.textContent).toContain("Mülkler"));
     expect(breadcrumb.textContent).toContain("Eklentiler");
   });

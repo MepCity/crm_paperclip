@@ -48,7 +48,10 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   const org = await createOrganization(page);
   const { bea, close } = await join(page, browser, org);
   await page.goto(`/crm/${org.slug}/settings/sandbox`);
-  await expect(page.getByText("No sandbox yet")).toBeVisible();
+  const intro = page.getByText(
+    /^A test environment where you can evaluate new features and changes without affecting your production data\./,
+  );
+  await expect(intro).toBeVisible();
   await page.getByRole("button", { name: "Create New Sandbox" }).click();
   const dialog = page.getByRole("dialog", { name: "Create New Sandbox" });
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
@@ -106,7 +109,7 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await page.getByRole("button", { name: "Actions for Trial" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("No sandbox yet")).toBeVisible();
+  await expect(intro).toBeVisible();
   expect((await page.goto(`/crm/${org.slug}-trial`))?.status()).toBe(404);
   ignoreFailedResponses(pageErrors, [404]);
 });

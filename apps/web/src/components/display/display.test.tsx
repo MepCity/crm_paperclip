@@ -280,6 +280,27 @@ describe("keyboard shortcuts", () => {
     expect(dialog.textContent).toContain("Search recordsGthenS");
   });
 
+  it("accepts the next shortcut while the shortcuts dialog is still exiting", async () => {
+    show({ shortcuts: true }, page);
+    const user = userEvent.setup();
+    await user.keyboard("z/");
+    const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+    let finish = () => {};
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    Object.defineProperty(dialog.parentElement, "getAnimations", {
+      value: () => [{ finished }],
+    });
+
+    await user.keyboard("{Escape}");
+    expect(dialog.isConnected).toBe(true);
+    expect(dialog.closest("[inert]")).toBeTruthy();
+    await user.keyboard("zt");
+    expect(router.push).toHaveBeenCalledWith("/crm/acme/tab/Tasks/list");
+    await act(async () => finish());
+  });
+
   it("list the parts of the page and move the keyboard there", async () => {
     show({ landmarks: true }, page);
     await userEvent.keyboard("{Shift>}L{/Shift}");

@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { signUpNewUser } from "./support/auth";
+import { waitForOverlayMotion } from "./support/menu";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -25,7 +26,9 @@ test("cadences: C1 empty list → C1a/C1b filter menus → C2 create dialog → 
   const moduleFilterBtn = page.getByTestId("module-filter-button");
   await expect(moduleFilterBtn).toBeVisible();
   await moduleFilterBtn.click();
-  await expect(page.getByTestId("module-filter-menu")).toBeVisible();
+  const moduleFilterMenu = page.getByTestId("module-filter-menu");
+  await expect(moduleFilterMenu).toBeVisible();
+  await waitForOverlayMotion(moduleFilterMenu.locator(".."));
   await page.screenshot({ path: join(evidenceDir, "cadences-c1a-module-filter.png") });
   // Close menu
   await moduleFilterBtn.click();
@@ -35,7 +38,9 @@ test("cadences: C1 empty list → C1a/C1b filter menus → C2 create dialog → 
   const statusFilterBtn = page.getByTestId("status-filter-button");
   await expect(statusFilterBtn).toBeVisible();
   await statusFilterBtn.click();
-  await expect(page.getByTestId("status-filter-menu")).toBeVisible();
+  const statusFilterMenu = page.getByTestId("status-filter-menu");
+  await expect(statusFilterMenu).toBeVisible();
+  await waitForOverlayMotion(statusFilterMenu.locator(".."));
   await page.screenshot({ path: join(evidenceDir, "cadences-c1b-status-filter.png") });
   // Close menu
   await statusFilterBtn.click();
@@ -58,6 +63,7 @@ test("cadences: C1 empty list → C1a/C1b filter menus → C2 create dialog → 
   await expect(audienceSelect).toBeDisabled();
 
   // Screenshot 4: C2 Create Dialog
+  await waitForOverlayMotion(createDialog.locator(".."));
   await page.screenshot({ path: join(evidenceDir, "cadences-c2-dialog.png") });
 
   // Fill Name
