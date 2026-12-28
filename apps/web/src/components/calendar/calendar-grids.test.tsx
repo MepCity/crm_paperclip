@@ -18,9 +18,9 @@ const meeting: CalendarEvent = {
   start: `${date}T09:15`,
   end: `${date}T10:45`,
 };
-const HOUR = 48;
+const HOUR = 74;
 
-/** jsdom has no layout: each day column is 100 px wide and 24 hours of 48 px high. */
+/** jsdom has no layout: each day column is 100 px wide and shows 24 hours. */
 function layOut(days: readonly string[]) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
@@ -72,7 +72,7 @@ test("wall-time helpers cross midnight and bars span days in lanes", () => {
   expect(offHours("2026-10-24", hours)).toEqual([[0, 1440]]);
 });
 
-test("day grid: keyboard slots and items, an hour from a click, now line and off hours", async () => {
+test("day grid: keyboard slots and items, an hour from a click, now line and working-hours ruler", async () => {
   const user = userEvent.setup();
   const onEventClick = vi.fn();
   const onSelect = vi.fn();
@@ -89,6 +89,7 @@ test("day grid: keyboard slots and items, an hour from a click, now line and off
       nowLabel="09:20 AM"
       workingHours={{ days: [4], start: 540, end: 1080 }}
       allDayLabel="All-Day (0)"
+      scrollToMinute={8 * 60}
     />,
   );
   expect(screen.getAllByRole("button", { name: /^Create event 2026/ })).toHaveLength(48);
@@ -121,7 +122,13 @@ test("day grid: keyboard slots and items, an hour from a click, now line and off
   expect(screen.getByRole("img", { name: `Current time ${date}T09:20` })).toBeTruthy();
   expect(screen.getByText("09:20 AM")).toBeTruthy();
   expect(screen.getByText("All-Day (0)")).toBeTruthy();
-  expect(document.querySelectorAll("[data-off-hours]")).toHaveLength(2);
+  expect(document.querySelectorAll("[data-off-hours]")).toHaveLength(0);
+  const ruler = document.querySelector<HTMLElement>("[data-working-hours]");
+  expect(ruler?.style.top).toBe(`${9 * HOUR}px`);
+  expect(ruler?.style.height).toBe(`${9 * HOUR}px`);
+  expect(document.querySelectorAll(".calendar-hour-tick")).toHaveLength(96);
+  expect(document.querySelector(".calendar-time-scroll")?.scrollTop).toBe(8 * HOUR);
+  expect(document.querySelector(".calendar-day-header")).toBeNull();
 });
 
 test("week grid draws all-day bars once across days and clips timed items at midnight", () => {
@@ -257,8 +264,8 @@ test("month: six weeks, spanning bars, +N more, all-day pick and day moves", asy
       onMove={onMove}
     />,
   );
-  expect(screen.getAllByRole("row")).toHaveLength(7);
-  expect(screen.getAllByRole("gridcell", { name: /^\d{4}-\d{2}-\d{2}$/ })).toHaveLength(42);
+  expect(screen.getAllByRole("row")).toHaveLength(6);
+  expect(screen.getAllByRole("gridcell", { name: /^\d{4}-\d{2}-\d{2}$/ })).toHaveLength(35);
   // The bars of a week sit in one more cell of that week's row.
   expect(screen.getAllByRole("gridcell", { name: "Events of the week" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: /^Trip,/ })).toHaveLength(1);

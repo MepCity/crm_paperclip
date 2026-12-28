@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,11 +21,13 @@ import {
   rememberCalendarViewAction,
   saveCalendarPreferencesAction,
 } from "@/app/crm/[orgSlug]/calendar/actions";
-import { addDays, wallMinute } from "@/components/calendar/calendar-date";
+import { addDays, monthDays, wallMinute } from "@/components/calendar/calendar-date";
 import {
   type CalendarMove,
   type CalendarSelection,
+  lastDayOf,
   shiftWall,
+  weekdayOf,
 } from "@/components/calendar/calendar-interactions";
 import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
@@ -46,7 +49,7 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
-import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission, usePermissions } from "@/lib/access";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
@@ -98,7 +101,7 @@ import "./calendar.css";
 
 /** The reference shows at most this many overdue activities and "50+" beyond. */
 const OVERDUE_SHOWN = 50;
-const SIDEBAR_DEFAULT_WIDTH = 256;
+const SIDEBAR_DEFAULT_WIDTH = 260;
 const SIDEBAR_MAX_WIDTH = SIDEBAR_DEFAULT_WIDTH + 100;
 const SIDEBAR_KEY_STEP = 20;
 const clampSidebarWidth = (value: number) =>
@@ -197,7 +200,6 @@ export function CalendarScreen({
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   const t = useUiTranslations();
-  const language = useUiLanguage();
   const orgFormat = useFormat();
   const timeZone = orgFormat.timeZone;
   const locale = orgFormat.language ?? orgFormat.locale;
@@ -226,10 +228,16 @@ export function CalendarScreen({
   const [panelOpen, setPanelOpen] = useState(true);
   const hidePanelRef = useRef<HTMLButtonElement>(null);
   const showPanelRef = useRef<HTMLButtonElement>(null);
+  const focusPanelToggle = useRef(false);
   const togglePanel = (open: boolean) => {
+    focusPanelToggle.current = true;
     setPanelOpen(open);
-    requestAnimationFrame(() => (open ? hidePanelRef : showPanelRef).current?.focus());
   };
+  useLayoutEffect(() => {
+    if (!focusPanelToggle.current) return;
+    focusPanelToggle.current = false;
+    (panelOpen ? hidePanelRef : showPanelRef).current?.focus();
+  }, [panelOpen]);
   const [miniDate, setMiniDate] = useState(date);
   const [search, setSearch] = useState("");
   const [nowWall, setNowWall] = useState(() => wallTime(Date.now(), timeZone));
@@ -301,21 +309,23 @@ export function CalendarScreen({
   };
 
   const range = visibleRange(date, view, weekStartsOn);
-  const itemsKey = [
-    "calendar",
-    orgSlug,
-    userId,
-    "items",
-    mine,
-    kinds.join(),
-    range.start,
-    range.end,
-    timeZone,
-  ];
-  const items = useQuery({
-    queryKey: itemsKey,
-    queryFn: () => loadCalendarItems(service, range, timeZone, { mine, kinds }),
+  const miniRange = visibleRange(miniDate, "month", weekStartsOn);
+  const itemQuery = (span: typeof range) => ({
+    queryKey: [
+      "calendar",
+      orgSlug,
+      userId,
+      "items",
+      mine,
+      kinds.join(),
+      span.start,
+      span.end,
+      timeZone,
+    ],
+    queryFn: () => loadCalendarItems(service, span, timeZone, { mine, kinds }),
   });
+  const items = useQuery(itemQuery(range));
+  const miniItems = useQuery({ ...itemQuery(miniRange), enabled: panelOpen });
   const overdue = useQuery({
     queryKey: ["calendar", orgSlug, userId, "overdue", mine, kinds.join(), today, timeZone],
     queryFn: () => loadOverdueItems(service, timeZone, { mine, kinds }),
@@ -326,6 +336,7 @@ export function CalendarScreen({
   };
 
   const times = useUnavailability(orgSlug, userId, range, timeZone, mine);
+  const miniTimes = useUnavailability(orgSlug, userId, miniRange, timeZone, mine, panelOpen);
   const [marking, setMarking] = useState<UnavailableSpan | null>(null);
   const [blockId, setBlockId] = useState<string | null>(null);
   const block = times.blocks.find((entry) => entry.event.id === blockId);
@@ -338,11 +349,24 @@ export function CalendarScreen({
       (items.data ?? []).map((item) => (moved[item.id] ? { ...item, ...moved[item.id] } : item)),
     [items.data, moved],
   );
+  const miniDays = monthDays(miniDate, weekStartsOn).flat();
+  const markedDays = new Set<string>();
+  for (const event of [
+    ...(miniItems.data ?? []),
+    ...miniTimes.blocks.map((entry) => entry.event),
+  ]) {
+    const displayed = moved[event.id] ? { ...event, ...moved[event.id] } : event;
+    const first = displayed.start.slice(0, 10);
+    const last = lastDayOf(displayed);
+    for (const day of miniDays) {
+      if (day >= first && day <= last) markedDays.add(day);
+    }
+  }
 
   const clock = (time: string) => {
     const hour = Number(time.slice(0, 2));
     if (orgFormat.clock === 24) return `${String(hour).padStart(2, "0")}:${time.slice(3, 5)}`;
-    const suffix = hour < 12 ? (language === "tr" ? "ÖÖ" : "AM") : language === "tr" ? "ÖS" : "PM";
+    const suffix = t(hour < 12 ? "modules.calendar.morning" : "modules.calendar.afternoon");
     return `${String(hour % 12 || 12).padStart(2, "0")}:${time.slice(3, 5)} ${suffix}`;
   };
   const dayName = (value: string, options: Intl.DateTimeFormatOptions) =>
@@ -377,8 +401,8 @@ export function CalendarScreen({
     const Icon = KIND_ICON[item.kind];
     return (
       <span className="flex w-full min-w-0 items-center gap-1">
-        <Icon aria-hidden className="size-3 shrink-0 text-text-muted" />
-        <span className="min-w-0 flex-1 truncate">{titleOf(item)}</span>
+        <Icon aria-hidden className="calendar-month-icon size-3 shrink-0" />
+        <span className="min-w-0 flex-1 truncate font-semibold">{titleOf(item)}</span>
         {!item.allDay && (
           <span className="ml-auto shrink-0 text-[length:var(--size-calendar-month-time-font)] text-text-muted">
             {clock(event.start.slice(11))}
@@ -583,8 +607,7 @@ export function CalendarScreen({
   }
 
   const calendarName = mine ? t("modules.calendar.myCalendar") : t("modules.calendar.allUsers");
-  const viewName = (v: CalendarView) =>
-    orgFormat.language === "tr" ? (v === "day" ? "gün" : v === "week" ? "hafta" : "ay") : v;
+  const viewName = t(`modules.calendar.viewNames.${view}`);
   const weekdayNames = useWeekdayNames();
   const allDayCount = shown.filter(
     (item) => item.allDay && item.start < `${range.end}T00:00` && item.end > `${range.start}T00:00`,
@@ -601,7 +624,30 @@ export function CalendarScreen({
     end: preferences.workEnd === "24:00" ? 1440 : minuteOfTime(preferences.workEnd),
   };
   const holidayOf = (day: string) => holidays.find((holiday) => holiday.date === day)?.name;
-  const nowMinute = minuteOfTime(nowWall.slice(11));
+  const dayHoliday = view === "day" ? holidayOf(date) : undefined;
+  const showOverdue =
+    !items.isPending && overdueCount > 0 && (view === "day" || (view === "week" && containsToday));
+  const overdueButton = showOverdue && (
+    <button
+      ref={overdueRef}
+      type="button"
+      className="calendar-overdue"
+      aria-expanded={overdueOpen}
+      onClick={() => setOverdueOpen((open) => !open)}
+    >
+      {view === "week" && (
+        <span aria-hidden className="calendar-overdue-icon">
+          !
+        </span>
+      )}
+      <span className="truncate">
+        {overdueCount > OVERDUE_SHOWN
+          ? t("modules.calendar.overdueMore")
+          : t("modules.calendar.overdueActivities", { count: overdueCount })}
+      </span>
+    </button>
+  );
+  const compactDate = { day: "2-digit", month: "short", year: "numeric" } as const;
   const gridProps = {
     date,
     events: [...shown, ...times.blocks.map((entry) => entry.event)],
@@ -631,51 +677,57 @@ export function CalendarScreen({
           className="calendar-sidebar"
           style={{ "--calendar-sidebar-width": `${sidebarWidth}px` } as CSSProperties}
         >
-          <div className="calendar-sidebar-header">
-            <h2 className="text-lg font-semibold">{t("modules.calendar.calendar")}</h2>
-            <Button
-              ref={hidePanelRef}
-              variant="railIcon"
-              size="compact"
-              aria-label={t("modules.calendar.hidePanel")}
-              aria-controls="calendar-sidebar"
-              aria-expanded={true}
-              onPress={() => togglePanel(false)}
-            >
-              <Icons.hideMenu className="size-4" aria-hidden />
-            </Button>
-          </div>
-          <div className="mx-3 mb-2">
-            <TextField
-              label={t("modules.calendar.searchCalendars")}
-              hideLabel
-              placeholder={t("modules.calendar.searchPlaceholder")}
-              value={search}
-              onChange={setSearch}
-            />
-          </div>
-          {[
-            { key: "mine", label: t("modules.calendar.myCalendar") },
-            { key: "all", label: t("modules.calendar.allUsers") },
-          ]
-            .filter((item) => foldCase(item.label).includes(foldCase(search)))
-            .map((item) => (
+          <div className="calendar-sidebar-controls">
+            <div className="calendar-sidebar-header">
+              <h2 className="font-semibold">{t("modules.calendar.calendar")}</h2>
               <Button
-                key={item.key}
-                variant="ghost"
-                className="mx-3 justify-start text-inherit"
-                aria-pressed={calendarName === item.label}
-                onPress={() => update({ mine: item.key === "mine" })}
+                ref={hidePanelRef}
+                variant="railIcon"
+                size="compact"
+                aria-label={t("modules.calendar.hidePanel")}
+                aria-controls="calendar-sidebar"
+                aria-expanded={true}
+                onPress={() => togglePanel(false)}
               >
-                {item.label}
+                <Icons.hideMenu className="size-4" aria-hidden />
               </Button>
-            ))}
+            </div>
+            <div className="calendar-sidebar-search">
+              <TextField
+                label={t("modules.calendar.searchCalendars")}
+                variant="filter-search"
+                size="fill"
+                filterSearchWrapperClassName="relative"
+                placeholder={t("modules.calendar.searchPlaceholder")}
+                value={search}
+                onChange={setSearch}
+              />
+            </div>
+            {[
+              { key: "mine", label: t("modules.calendar.myCalendar") },
+              { key: "all", label: t("modules.calendar.allUsers") },
+            ]
+              .filter((item) => foldCase(item.label).includes(foldCase(search)))
+              .map((item) => (
+                <Button
+                  key={item.key}
+                  variant="ghost"
+                  size="compact"
+                  className="calendar-sidebar-choice"
+                  aria-pressed={calendarName === item.label}
+                  onPress={() => update({ mine: item.key === "mine" })}
+                >
+                  {item.label}
+                </Button>
+              ))}
+          </div>
           <div className="calendar-mini">
             <MonthPicker
               shown={miniDate}
               selected={date}
               today={today}
               weekStartsOn={weekStartsOn}
+              markedDays={markedDays}
               onShow={setMiniDate}
               onSelect={selectDate}
             />
@@ -687,7 +739,7 @@ export function CalendarScreen({
           />
         </aside>
       )}
-      <section aria-label={t("modules.calendar.calendarSchedule")} className="min-w-0 flex-1">
+      <section aria-label={t("modules.calendar.calendarSchedule")} className="calendar-schedule">
         <div className="calendar-toolbar">
           <div className="calendar-toolbar-start">
             {!panelOpen && (
@@ -703,7 +755,7 @@ export function CalendarScreen({
                 <Icons.showMenu className="size-4" aria-hidden />
               </Button>
             )}
-            <h2 className="truncate text-lg font-semibold">{calendarName}</h2>
+            <h2 className="truncate text-base font-semibold">{calendarName}</h2>
           </div>
           <fieldset
             aria-label={t("modules.calendar.calendarView")}
@@ -723,9 +775,9 @@ export function CalendarScreen({
           </fieldset>
           <div className="calendar-toolbar-end">
             <MenuTrigger>
-              <Button size="sm">
+              <Button size="toolbar">
                 {t("modules.calendar.create")}
-                <Icons.chevronDown className="ml-2 size-4" aria-hidden />
+                <Icons.recordFormCaret className="ml-2 w-2" aria-hidden />
               </Button>
               <Menu
                 aria-label={t("modules.calendar.createMenu")}
@@ -767,9 +819,9 @@ export function CalendarScreen({
               </Menu>
             </MenuTrigger>
             <MenuTrigger>
-              <Button variant="secondary" size="sm">
+              <Button variant="secondary" size="toolbar" className="calendar-options">
                 {t("modules.calendar.options")}
-                <Icons.chevronDown className="ml-2 size-4" aria-hidden />
+                <Icons.recordFormCaret className="ml-2 w-2" aria-hidden />
               </Button>
               <Menu
                 aria-label={t("modules.calendar.options")}
@@ -796,21 +848,26 @@ export function CalendarScreen({
             weekStartsOn={weekStartsOn}
             onSelect={selectDate}
           />
-          <span className="text-lg font-normal" data-calendar-title>
+          <span className="text-lg font-normal" data-calendar-title={view}>
             {view === "week" ? (
-              `${dayName(range.start, { day: "numeric", month: "short" })} – ${dayName(addDays(range.end, -1), { day: "numeric", month: "short", year: "numeric" })}`
+              <>
+                <DateTitle day={range.start} options={compactDate} />
+                {" – "}
+                <DateTitle day={addDays(range.end, -1)} options={compactDate} />
+              </>
             ) : (
               <DateTitle
                 day={date}
                 options={
                   view === "month"
                     ? { month: "long", year: "numeric" }
-                    : { day: "numeric", month: "short", year: "numeric", weekday: "long" }
+                    : { ...compactDate, day: "numeric", weekday: "long" }
                 }
               />
             )}
           </span>
-          <div className="ml-auto flex gap-2">
+          {dayHoliday && <span className="truncate text-sm text-text-muted">{dayHoliday}</span>}
+          <div className="calendar-date-navigation">
             {!containsToday && (
               <Button
                 variant="secondary"
@@ -822,16 +879,18 @@ export function CalendarScreen({
             )}
             <Button
               variant="secondary"
-              size="sm"
-              aria-label={t("modules.calendar.previousView", { view: viewName(view) })}
+              size="compact"
+              className="calendar-date-button"
+              aria-label={t("modules.calendar.previousView", { view: viewName })}
               onPress={() => selectDate(shiftDate(date, view, -1))}
             >
               ←
             </Button>
             <Button
               variant="secondary"
-              size="sm"
-              aria-label={t("modules.calendar.nextView", { view: viewName(view) })}
+              size="compact"
+              className="calendar-date-button"
+              aria-label={t("modules.calendar.nextView", { view: viewName })}
               onPress={() => selectDate(shiftDate(date, view, 1))}
             >
               →
@@ -860,56 +919,12 @@ export function CalendarScreen({
             </Button>
           </div>
         )}
-        {view !== "month" && overdueCount > 0 && (
-          <div className="px-4 pt-2">
-            <button
-              ref={overdueRef}
-              type="button"
-              className="calendar-overdue w-full rounded px-3 py-1.5 text-left text-sm"
-              aria-expanded={overdueOpen}
-              onClick={() => setOverdueOpen((open) => !open)}
-            >
-              <Icons.error aria-hidden className="mr-1 inline size-4" />
-              {overdueCount > OVERDUE_SHOWN
-                ? t("modules.calendar.overdueMore")
-                : t("modules.calendar.overdueActivities", { count: overdueCount })}
-            </button>
-            <Popover
-              triggerRef={overdueRef}
-              isOpen={overdueOpen}
-              onOpenChange={setOverdueOpen}
-              placement="bottom start"
-              title={t("modules.calendar.overdueActivities", { count: overdueCount })}
-            >
-              <ul className="max-h-80 w-96 overflow-auto">
-                {(overdue.data ?? []).slice(0, OVERDUE_SHOWN).map((item) => {
-                  const Icon = KIND_ICON[item.kind];
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-bg"
-                        onClick={(event) => {
-                          setOverdueOpen(false);
-                          openItem(item, event.currentTarget);
-                        }}
-                      >
-                        <Icon aria-hidden className="size-4 shrink-0" />
-                        <span className="truncate font-semibold">{titleOf(item)}</span>
-                        <span className="ml-auto shrink-0 text-xs text-danger">{whenOf(item)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Popover>
-          </div>
-        )}
-        {items.isPending ? (
-          <p role="status" className="p-4">
+        {items.isPending && (
+          <p role="status" className="sr-only">
             {t("modules.calendar.loading")}
           </p>
-        ) : items.isError ? (
+        )}
+        {items.isError ? (
           <div role="alert" className="p-4">
             {t("modules.calendar.error")}{" "}
             <Button variant="secondary" onPress={() => void items.refetch()}>
@@ -918,15 +933,16 @@ export function CalendarScreen({
           </div>
         ) : (
           <>
-            {items.data.length === 0 && (
-              <p role="status" className="px-4 py-2 text-sm text-text-muted">
+            {items.data?.length === 0 && (
+              <p role="status" className="sr-only">
                 {t("modules.calendar.noEvents")}
               </p>
             )}
-            <div className="calendar-grid">
+            <div className="calendar-grid" inert={items.isPending}>
               {view === "month" ? (
                 <CalendarMonthGrid
                   {...gridProps}
+                  events={items.isPending ? [] : gridProps.events}
                   renderEvent={renderMonthEvent}
                   today={today}
                   weekdayNames={weekdayNames}
@@ -935,21 +951,23 @@ export function CalendarScreen({
                 />
               ) : (
                 <CalendarTimeGrid
+                  key={view}
                   {...gridProps}
+                  events={items.isPending ? [] : gridProps.events}
                   view={view}
-                  now={nowWall}
+                  now={items.isPending ? undefined : nowWall}
                   nowLabel={clock(nowWall.slice(11))}
                   workingHours={workingHours}
                   allDayLabel={t("modules.calendar.allDayCount", { count: allDayCount })}
                   canResize={(event) => itemOf(event)?.kind === "meeting" && !event.allDay}
-                  scrollToMinute={
-                    today >= range.start && today < range.end ? nowMinute : workingHours.start
-                  }
+                  overdue={overdueButton}
+                  scrollToMinute={8 * 60}
                   dayLabel={(value) => {
-                    const day = dayName(value, { day: "numeric", weekday: "long" });
+                    const day = `${weekdayNames[weekdayOf(value)]?.toLocaleUpperCase(locale)} ${value.slice(8)}`;
                     const name = holidayOf(value);
                     return name ? t("modules.calendar.holiday", { day, name }) : day;
                   }}
+                  dayNote={holidayOf}
                   timeLabel={(minute) => clock(`${String(minute / 60).padStart(2, "0")}:00`)}
                 />
               )}
@@ -957,6 +975,37 @@ export function CalendarScreen({
           </>
         )}
       </section>
+      {showOverdue && (
+        <Popover
+          triggerRef={overdueRef}
+          isOpen={overdueOpen}
+          onOpenChange={setOverdueOpen}
+          placement="bottom start"
+          title={t("modules.calendar.overdueActivities", { count: overdueCount })}
+        >
+          <ul className="max-h-80 w-96 overflow-auto">
+            {(overdue.data ?? []).slice(0, OVERDUE_SHOWN).map((item) => {
+              const Icon = KIND_ICON[item.kind];
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-bg"
+                    onClick={() => {
+                      setOverdueOpen(false);
+                      if (overdueRef.current) openItem(item, overdueRef.current);
+                    }}
+                  >
+                    <Icon aria-hidden className="size-4 shrink-0" />
+                    <span className="truncate font-semibold">{titleOf(item)}</span>
+                    <span className="ml-auto shrink-0 text-xs text-danger">{whenOf(item)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Popover>
+      )}
       {opened && (
         <Popover
           triggerRef={opened.ref as RefObject<HTMLElement>}

@@ -33,8 +33,10 @@ export function weekDays(day: CalendarDate, weekStartsOn = 0): CalendarDate[] {
 
 export function monthDays(day: CalendarDate, weekStartsOn = 0): CalendarDate[][] {
   dateOrdinal(day);
-  const start = weekDays(`${day.slice(0, 7)}-01`, weekStartsOn)[0] ?? day;
-  return Array.from({ length: 6 }, (_, row) =>
+  const month = day.slice(0, 7);
+  const start = weekDays(`${month}-01`, weekStartsOn)[0] ?? day;
+  const rows = addDays(start, 35).startsWith(month) ? 6 : 5;
+  return Array.from({ length: rows }, (_, row) =>
     Array.from({ length: 7 }, (_, column) => addDays(start, row * 7 + column)),
   );
 }

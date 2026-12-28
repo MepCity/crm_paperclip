@@ -7,14 +7,19 @@ describe("calendar date arithmetic", () => {
     expect(weekDays("2026-03-11", 1)[0]).toBe("2026-03-09");
     expect(weekDays("2026-03-11", 6)[0]).toBe("2026-03-07");
   });
-  test("always returns six complete weeks, including leap day and adjacent months", () => {
+  test("returns five complete weeks for a month that fits, including leap day", () => {
     const days = monthDays("2024-02-15", 1);
-    expect(days).toHaveLength(6);
+    expect(days).toHaveLength(5);
     expect(days.every((week) => week.length === 7)).toBe(true);
     expect(days[0]?.[0]).toBe("2024-01-29");
-    expect(days[5]?.[6]).toBe("2024-03-10");
+    expect(days[4]?.[6]).toBe("2024-03-03");
     expect(days.flat()).toContain("2024-02-29");
-    expect(new Set(days.flat()).size).toBe(42);
+    expect(new Set(days.flat()).size).toBe(35);
+  });
+  test("keeps the sixth week when the month reaches it", () => {
+    const days = monthDays("2026-08-01", 1);
+    expect(days).toHaveLength(6);
+    expect(days[5]).toContain("2026-08-31");
   });
   test.each(["America/New_York", "Europe/Berlin", "Europe/Istanbul"])(
     "preserves wall days through both DST weeks under %s",

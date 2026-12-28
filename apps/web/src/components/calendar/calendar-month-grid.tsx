@@ -2,7 +2,7 @@
 /** biome-ignore-all lint/a11y/useFocusableInteractive: rows, headers and cells are reached through the buttons they contain. */
 "use client";
 
-import { useRef } from "react";
+import { type CSSProperties, useRef } from "react";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { addDays, monthDays } from "./calendar-date";
@@ -38,12 +38,6 @@ type Gesture =
       y: number;
       moved: boolean;
     };
-
-const ENTRY_HEIGHT = 18;
-const ENTRY_GAP = 3;
-const LANE_PITCH = ENTRY_HEIGHT + ENTRY_GAP;
-const DAY_HEADER_OFFSET = 28;
-const MORE_FOOTER_SPACE = 32;
 
 export function CalendarMonthGrid({
   date,
@@ -115,13 +109,19 @@ export function CalendarMonthGrid({
       : null;
   const label = (event: CalendarEvent) =>
     eventLabel?.(event) ??
-    `${event.title}, ${event.start} to ${event.end}${event.allDay ? ", all day" : ""}`;
+    t("modules.calendar.gridEventLabel", {
+      title: event.title,
+      start: event.start,
+      end: event.end,
+      allDay: event.allDay ? "yes" : "no",
+    });
 
   return (
     <div
       role="grid"
       aria-label={t("modules.calendar.monthCalendar", { month: date.slice(0, 7) })}
       className="calendar-month-grid select-none bg-surface text-text"
+      data-weeks={weeks.length}
     >
       <div
         role="row"
@@ -156,10 +156,16 @@ export function CalendarMonthGrid({
             ref={(el) => {
               rows.current[row] = el;
             }}
-            className="relative grid grid-cols-7 border-b border-border"
-            style={{
-              minHeight: `${DAY_HEADER_OFFSET + maxVisibleEvents * LANE_PITCH + MORE_FOOTER_SPACE}px`,
-            }}
+            className="calendar-month-row relative grid grid-cols-7"
+            data-has-more={hidden.some((count) => count > 0) || undefined}
+            style={
+              {
+                "--calendar-month-lanes": Math.min(
+                  maxVisibleEvents,
+                  bars.reduce((count, bar) => Math.max(count, bar.lane + 1), 0),
+                ),
+              } as CSSProperties
+            }
           >
             {week.map((day, column) => {
               const index = row * 7 + column;
@@ -177,7 +183,8 @@ export function CalendarMonthGrid({
                   }
                   data-outside-month={outside || undefined}
                   data-today={day === today || undefined}
-                  className={`relative border-l border-border p-1 aria-selected:bg-primary-subtle ${note ? "calendar-off-hours" : ""}`}
+                  data-holiday={note ? true : undefined}
+                  className="calendar-month-cell relative border-l border-border aria-selected:bg-primary-subtle"
                   onPointerDown={(event) => {
                     if (event.button !== 0 || event.target !== event.currentTarget) return;
                     event.preventDefault();
@@ -218,7 +225,7 @@ export function CalendarMonthGrid({
                   {(hidden[column] ?? 0) > 0 && (
                     <button
                       type="button"
-                      className="calendar-month-more absolute inset-x-1 bottom-0.5 flex flex-col items-center justify-center leading-tight text-xs font-semibold text-primary hover:underline"
+                      className="calendar-month-more absolute bottom-0 flex flex-col items-center justify-center leading-tight text-xs hover:underline"
                       aria-label={t("modules.calendar.moreEventsOnDay", {
                         count: hidden[column] ?? 0,
                         day,
@@ -249,9 +256,9 @@ export function CalendarMonthGrid({
                       key={bar.event.id}
                       aria-label={label(bar.event)}
                       data-dragging={dragging?.event.id === bar.event.id || undefined}
-                      className={`calendar-item calendar-month-item absolute z-10 flex items-center overflow-hidden rounded-sm px-1.5 text-left text-xs leading-none ${eventClassName?.(bar.event) ?? ""}`}
+                      className={`calendar-item calendar-month-item absolute z-10 flex items-center overflow-hidden px-1.5 text-left leading-none ${eventClassName?.(bar.event) ?? ""}`}
                       style={{
-                        top: `${DAY_HEADER_OFFSET + bar.lane * LANE_PITCH}px`,
+                        top: `calc(var(--size-calendar-month-day-offset) + ${bar.lane} * (var(--size-calendar-month-entry-height) + var(--size-calendar-month-entry-gap)))`,
                         height: "var(--size-calendar-month-entry-height)",
                         left: `calc(${(bar.startColumn / 7) * 100}% + 2px)`,
                         width: `calc(${((bar.endColumn - bar.startColumn + 1) / 7) * 100}% - 4px)`,

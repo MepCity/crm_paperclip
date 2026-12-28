@@ -7,6 +7,72 @@ import { expect, test } from "./support/test";
 /** The address keeps the shown day as `yyyy-MM-dd`. */
 const dayOf = (page: Page) => new URL(page.url()).searchParams.get("date") ?? "";
 
+test("calendar frame keeps its mini month above the utility strip as the schedule scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 771 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/calendar?view=month&date=2026-12-28`);
+
+  const topbar = page.getByRole("banner");
+  const utilities = page.getByRole("contentinfo", { name: "Utilities" });
+  const rail = page.getByRole("complementary", { name: "Navigation rail" });
+  const sidebar = page.getByRole("complementary", { name: "Calendars" });
+  const mini = sidebar.locator(".calendar-mini");
+  const schedule = page.getByRole("region", { name: "Calendar schedule" });
+  const month = schedule.getByRole("grid", { name: "Month calendar 2026-12" });
+  await expect(month).toBeVisible();
+  const utilityTop = (await utilities.boundingBox())?.y;
+  expect(await topbar.boundingBox()).toMatchObject({ x: 325, y: 0 });
+  expect(await rail.boundingBox()).toMatchObject({ x: 0, y: 0, width: 65, height: utilityTop });
+  expect(await sidebar.boundingBox()).toMatchObject({
+    x: 65,
+    y: 0,
+    width: 260,
+    height: utilityTop,
+  });
+  await expect(sidebar.getByRole("textbox", { name: "Search calendars" })).toHaveCSS(
+    "width",
+    "240px",
+  );
+  await expect(sidebar.locator(".calendar-sidebar-header")).toHaveCSS("height", "50px");
+  await expect(schedule.locator(".calendar-toolbar")).toHaveCSS("height", "58px");
+  await expect(schedule.getByRole("group", { name: "Calendar view" })).toHaveCSS("width", "238px");
+  await expect(schedule.locator(".calendar-date-strip")).toHaveCSS("height", "44px");
+  await expect(month.locator(".calendar-day-header")).toHaveCSS("height", "48px");
+  await expect(month.locator(".calendar-month-row")).toHaveCount(5);
+  await expect(month.locator(".calendar-month-row").first()).toHaveCSS("height", "140px");
+
+  const lastMiniDay = mini.getByRole("button", { name: /^Select date/ }).last();
+  await expect(lastMiniDay).toBeInViewport({ ratio: 1 });
+  const miniBefore = await mini.boundingBox();
+  expect((miniBefore?.y ?? 0) + (miniBefore?.height ?? 0)).toBe(utilityTop);
+  const scroll = await schedule.locator(".calendar-grid").evaluate((grid) => {
+    grid.scrollTop = grid.scrollHeight;
+    return grid.scrollTop;
+  });
+  expect(scroll).toBeGreaterThan(0);
+  expect(await mini.boundingBox()).toEqual(miniBefore);
+  await expect(lastMiniDay).toBeInViewport({ ratio: 1 });
+
+  await sidebar.getByRole("button", { name: "Hide calendar panel" }).click();
+  const unfold = schedule.getByRole("button", { name: "Show calendar panel" });
+  await expect(unfold).toBeFocused();
+  expect(await topbar.boundingBox()).toMatchObject({ x: 65 });
+  await unfold.press("Enter");
+  await expect(sidebar.getByRole("button", { name: "Hide calendar panel" })).toBeFocused();
+  expect(await topbar.boundingBox()).toMatchObject({ x: 325 });
+
+  await schedule.getByRole("button", { name: "Week", exact: true }).click();
+  const week = schedule.getByRole("grid", { name: "week calendar 2026-12-28" });
+  await expect(week).toBeVisible();
+  await expect(week.locator(".calendar-overdue-row")).toHaveCSS("height", "34px");
+  expect(await week.locator(".calendar-time-scroll").evaluate((element) => element.scrollTop)).toBe(
+    8 * 74,
+  );
+});
+
 test("calendar shortcut opens native views, navigates dates and opens a meeting", async ({
   page,
 }, testInfo) => {

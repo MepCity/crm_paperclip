@@ -40,12 +40,14 @@ export function useUnavailability(
   range: { start: string; end: string },
   timeZone: string,
   mine: boolean,
+  enabled = true,
 ) {
   const t = useUiTranslations();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["calendar", orgSlug, userId, "unavailability", range.start, range.end, timeZone],
     retry: false,
+    enabled,
     queryFn: async () => {
       const at = (day: string) => new Date(wallInstant(`${day}T00:00`, timeZone)).toISOString();
       const search = new URLSearchParams({ from: at(range.start), to: at(range.end) });

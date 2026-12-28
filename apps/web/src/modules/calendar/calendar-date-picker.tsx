@@ -39,6 +39,7 @@ export function MonthPicker({
   selected,
   today,
   weekStartsOn,
+  markedDays,
   onShow,
   onSelect,
 }: {
@@ -47,6 +48,7 @@ export function MonthPicker({
   selected: string;
   today: string;
   weekStartsOn: number;
+  markedDays?: ReadonlySet<string>;
   onShow: (day: string) => void;
   onSelect: (day: string) => void;
 }) {
@@ -55,8 +57,8 @@ export function MonthPicker({
   const names = useWeekdayNames();
   return (
     <>
-      <div className="flex items-center justify-between">
-        <span>
+      <div className="calendar-picker-heading flex items-center justify-between">
+        <span className="calendar-picker-month">
           {new Date(`${shown}T12:00:00Z`).toLocaleDateString(language ?? locale, {
             month: "long",
             year: "numeric",
@@ -65,7 +67,7 @@ export function MonthPicker({
         </span>
         <Button
           variant="ghost"
-          className="text-inherit"
+          className="calendar-picker-arrow text-inherit"
           aria-label={t("modules.calendar.previousMonth")}
           onPress={() => onShow(shiftDate(shown, "month", -1))}
         >
@@ -73,14 +75,14 @@ export function MonthPicker({
         </Button>
         <Button
           variant="ghost"
-          className="text-inherit"
+          className="calendar-picker-arrow text-inherit"
           aria-label={t("modules.calendar.nextMonth")}
           onPress={() => onShow(shiftDate(shown, "month", 1))}
         >
           ›
         </Button>
       </div>
-      <div className="grid grid-cols-7 text-center text-xs">
+      <div className="calendar-picker-days grid grid-cols-7 text-center text-xs">
         {weekDays(shown, weekStartsOn).map((day) => (
           <span key={day} data-weekend={isWeekend(day) || undefined}>
             {names[new Date(`${day}T12:00:00Z`).getUTCDay()]}
@@ -94,7 +96,10 @@ export function MonthPicker({
               variant="ghost"
               size="sm"
               data-weekend={isWeekend(day) || undefined}
-              className={`text-inherit ${day.slice(0, 7) !== shown.slice(0, 7) ? "opacity-75" : ""} ${day === today ? "font-bold underline" : ""}`}
+              data-outside-month={day.slice(0, 7) !== shown.slice(0, 7) || undefined}
+              data-has-events={markedDays?.has(day) || undefined}
+              aria-current={day === today ? "date" : undefined}
+              className={`calendar-picker-day text-inherit ${day === today ? "font-bold" : ""}`}
               aria-label={t("modules.calendar.selectDate", { date: day })}
               aria-pressed={day === selected}
               onPress={() => onSelect(day)}
@@ -202,8 +207,13 @@ export function CalendarDatePicker({
         setOpen(open);
       }}
     >
-      <Button variant="icon" size="compact" aria-label={t("modules.calendar.calendarDate")}>
-        <Icons.calendar aria-hidden className="size-5" />
+      <Button
+        variant="recordSelector"
+        size="compact"
+        className="calendar-date-button"
+        aria-label={t("modules.calendar.calendarDate")}
+      >
+        <Icons.calendar aria-hidden className="size-4" />
       </Button>
       <Popover title={t("modules.calendar.calendarDate")} hideTitle placement="bottom start">
         {view === "month" ? (

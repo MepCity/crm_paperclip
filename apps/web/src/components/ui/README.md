@@ -1193,16 +1193,17 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-setup-card-icon-gap` | `10px` | Settings home gap between card title icon and text | measured |
 | `--size-setup-link-font` | `14px` | Settings home card link font size | measured |
 | `--size-setup-link-pitch` | `31px` | Settings home card link row pitch | measured |
-| `--size-calendar-heading-row-height` | `40px` | Calendar toolbar and date strip row height | measured |
-| `--size-calendar-day-header-height` | `45px` | Calendar day header row height | measured |
-| `--size-calendar-sidebar-width` | `256px` | Calendar left panel default width | measured |
-| `--size-calendar-sidebar-max-width` | `356px` | Calendar left panel maximum width (+100 px) | measured |
+| `--size-calendar-heading-row-height` | `58px` | Calendar toolbar row height | measured |
+| `--size-calendar-date-row-height` | `44px` | Calendar date strip row height | measured |
+| `--size-calendar-day-header-height` | `48px` | Calendar day header row height | measured |
+| `--size-calendar-sidebar-width` | `260px` | Calendar left panel default width | measured |
+| `--size-calendar-sidebar-max-width` | `360px` | Calendar left panel maximum width (+100 px) | measured |
 | `--size-card-title-font` | `14px` | Dashboard and home page card title font size | measured |
 | `--duration-card-controls` | `150ms` | Dashboard and home page card hover/focus control transition | measured |
-| `--color-calendar-month-entry-bg` | `#eef2f9` | Calendar month view entry pill background | measured |
-| `--size-calendar-month-entry-height` | `18px` | Calendar month view entry single-line height | measured |
-| `--size-calendar-month-day-font` | `13px` | Calendar month view cell day number font size | measured |
-| `--size-calendar-month-time-font` | `10px` | Calendar month view entry right-aligned time font size | measured |
+| `--color-calendar-month-entry-bg` | `#eef1fb` | Calendar month view entry background | measured |
+| `--size-calendar-month-entry-height` | `24px` | Calendar month view entry single-line height | measured |
+| `--size-calendar-month-day-font` | `14px` | Calendar month view cell day number font size | measured |
+| `--size-calendar-month-time-font` | `12px` | Calendar month view entry right-aligned time font size | measured |
 | `--size-home-logo-width` | `104px` | Home page heading company logo box width | measured |
 | `--size-home-logo-height` | `46px` | Home page heading company logo box height | measured |
 | `--size-home-welcome-font` | `20px` | Home page welcome heading font size | measured |

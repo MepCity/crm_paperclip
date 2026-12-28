@@ -40,7 +40,7 @@ test("month navigation clamps leap days and crosses years without skipping month
   expect(shiftDate("2026-12-31", "day", 1)).toBe("2027-01-01");
   expect(shiftDate("2026-12-31", "week", 1)).toBe("2027-01-07");
   expect(visibleRange("2026-01-31", "week")).toEqual({ start: "2026-01-26", end: "2026-02-02" });
-  expect(visibleRange("2026-01-31", "month")).toEqual({ start: "2025-12-29", end: "2026-02-09" });
+  expect(visibleRange("2026-01-31", "month")).toEqual({ start: "2025-12-29", end: "2026-02-02" });
   // A Sunday week start from the preferences moves the visible week.
   expect(visibleRange("2026-01-31", "week", 0)).toEqual({ start: "2026-01-25", end: "2026-02-01" });
 });
