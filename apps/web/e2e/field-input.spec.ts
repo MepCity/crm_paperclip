@@ -631,7 +631,7 @@ test("neighboring choice panels keep their overflow inside the list in a short v
       "listbox",
     ],
     [
-      page.getByRole("button", { name: "Nothing chosen", exact: true }),
+      page.getByRole("button", { name: "Nothing chosen None", exact: true }),
       ".searchable-select-panel",
       "listbox",
     ],

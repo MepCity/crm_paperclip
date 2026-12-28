@@ -212,7 +212,9 @@ test("offers quick create below empty results and selects the new account by key
   expect(entry().getAttribute("aria-activedescendant")).toBe(action.id);
   await user.type(entry(), "Yeni Cam");
   expect(await screen.findByText("No records found.")).toBeTruthy();
-  expect(screen.getAllByRole("option")).toEqual([action]);
+  const [only, ...others] = screen.getAllByRole("option");
+  expect(only?.textContent).toBe("New Account");
+  expect(others).toEqual([]);
   await user.keyboard("{ArrowDown}{Enter}");
   const dialog = await screen.findByRole("dialog", { name: "Create Account" });
   expect(
@@ -223,7 +225,7 @@ test("offers quick create below empty results and selects the new account by key
   expect(current).toMatchObject({ module: "Accounts", name: "Yeni Cam" });
 });
 
-test("requires a keyboard choice for quick create while suggestions are pending", async () => {
+test("offers quick create together with the answer, never while suggestions are pending", async () => {
   const user = userEvent.setup();
   let finish = () => {};
   const pending = new Promise<void>((resolve) => {
@@ -243,16 +245,16 @@ test("requires a keyboard choice for quick create while suggestions are pending"
     </ApiProvider>,
   );
   await user.type(entry(), "Marmara");
-  const action = await screen.findByRole("option", { name: "New Account" });
-  expect(screen.getByText("Loading…")).toBeTruthy();
-  await user.keyboard("{Enter}");
+  expect(await screen.findByText("Loading…")).toBeTruthy();
+  expect(screen.queryByRole("option")).toBeNull();
+  await user.keyboard("{ArrowDown}{Enter}");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(entry().value).toBe("Marmara");
 
-  await user.keyboard("{ArrowDown}");
-  expect(entry().getAttribute("aria-activedescendant")).toBe(action.id);
   finish();
   await screen.findByRole("option", { name: "Marmara Cam" });
+  const action = screen.getByRole("option", { name: "New Account" });
+  await user.keyboard("{ArrowUp}");
   expect(entry().getAttribute("aria-activedescendant")).toBe(action.id);
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("dialog", { name: "Create Account" })).toBeTruthy();

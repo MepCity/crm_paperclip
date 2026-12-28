@@ -188,8 +188,9 @@ export function LookupField({
     onValueChange(item.reference);
   };
 
+  // Comes with the answer: rows arriving above it would move it under the pointer.
   const newRecordLabel =
-    entry && metadata && canOfferCreate && canQuickCreate(metadata)
+    (current || creating) && entry && metadata && canOfferCreate && canQuickCreate(metadata)
       ? t("recordUi.picker.newRecord", {
           module: adapter.getModuleSingular(module, entry.singularLabel),
         })
