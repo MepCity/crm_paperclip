@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { PageTitle, PageTitleContext } from "@/components/shell/page-title";
+import { PageTitleContext } from "@/components/shell/page-title";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { PermissionsProvider } from "@/lib/access";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
@@ -81,8 +81,13 @@ test.each([{}, { CustomModule4: { view: false } }])(
       <LanguageProvider language="tr">
         <PageTitleContext.Provider value={title}>
           <PermissionsProvider permissions={permissions as never}>
-            <ModuleRouteClient module="CustomModule4" kind="list" orgSlug="org">
-              <PageTitle title="CustomModule4s" />
+            <ModuleRouteClient
+              module="CustomModule4"
+              kind="list"
+              orgSlug="org"
+              title="CustomModule4s"
+            >
+              <p>Records</p>
             </ModuleRouteClient>
           </PermissionsProvider>
         </PageTitleContext.Provider>

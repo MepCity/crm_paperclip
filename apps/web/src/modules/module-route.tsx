@@ -202,9 +202,9 @@ export async function renderModuleRoute(
       kind={kind}
       orgSlug={route.orgSlug}
       recordId={recordId}
+      title={module.pageTitle}
       hydration={state ? { state, renderedAt: Date.now() } : undefined}
     >
-      <PageTitle title={module.pageTitle} />
       {await draw(page)}
     </ModuleRouteClient>
   );

@@ -4,6 +4,7 @@ import type { DehydratedState } from "@tanstack/react-query";
 import { type ReactNode, Suspense, use } from "react";
 import { ListSkeleton } from "@/components/records/list/list-skeleton";
 import { AccessDenied } from "@/components/shell/access-denied";
+import { PageTitle } from "@/components/shell/page-title";
 import { usePermissions } from "@/lib/access";
 import { moduleAllows } from "@/lib/access/module-allows";
 import { PageHydration } from "@/lib/api/client/page-hydration";
@@ -89,21 +90,21 @@ export function ModuleRouteClient({
   kind,
   orgSlug,
   recordId,
+  title,
   hydration,
   children,
 }: {
   module: string;
   kind: ModuleRouteKind;
   orgSlug: string;
+  /** Shown while the page's data is still on its way. */
+  title?: string;
   recordId?: string;
   hydration?: Hydration;
   children: ReactNode;
 }) {
-  const screen = (
-    <Permitted module={module} kind={kind}>
-      {children}
-    </Permitted>
-  );
+  const permitted = usePermitted(module, kind);
+  const screen = permitted ? children : <AccessDenied />;
   const checked =
     module === "Leads" && recordId && ["detail", "edit", "clone"].includes(kind) ? (
       <ConvertedLeadGate orgSlug={orgSlug} leadId={recordId}>
@@ -112,39 +113,37 @@ export function ModuleRouteClient({
     ) : (
       screen
     );
-  if (kind !== "detail" && !hydration) return checked;
+  const page =
+    kind !== "detail" && !hydration ? (
+      checked
+    ) : (
+      <Suspense
+        fallback={
+          kind === "list" ? (
+            <ListSkeleton />
+          ) : (
+            <div className="flex h-full min-h-0 flex-col" aria-hidden="true" />
+          )
+        }
+      >
+        {hydration ? <WithPageData hydration={hydration}>{checked}</WithPageData> : checked}
+      </Suspense>
+    );
   return (
-    <Suspense
-      fallback={
-        kind === "list" ? (
-          <ListSkeleton />
-        ) : (
-          <div className="flex h-full min-h-0 flex-col" aria-hidden="true" />
-        )
-      }
-    >
-      {hydration ? <WithPageData hydration={hydration}>{checked}</WithPageData> : checked}
-    </Suspense>
+    <>
+      {title && permitted && <PageTitle title={title} />}
+      {page}
+    </>
   );
 }
 
-function Permitted({
-  module,
-  kind,
-  children,
-}: {
-  module: string;
-  kind: ModuleRouteKind;
-  children: ReactNode;
-}) {
+function usePermitted(module: string, kind: ModuleRouteKind) {
   const permissions = usePermissions();
-  if (
+  return !(
     permissions &&
     (!moduleAllows(permissions, module, "view") ||
       !moduleAllows(permissions, module, routePermission[kind]) ||
       (kind === "tags" && !permissions.tools.tags) ||
       (makesViews.has(kind) && !permissions.tools.manageViews))
-  )
-    return <AccessDenied />;
-  return children;
+  );
 }
