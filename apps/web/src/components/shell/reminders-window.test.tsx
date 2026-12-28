@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
@@ -98,6 +98,33 @@ test("stays closed with nothing due until the footer button asks", async () => {
   await user.click(screen.getByRole("button", { name: "Activity Reminders" }));
   const window = await screen.findByRole("region", { name: "Reminders" });
   expect(within(window).getByText("No reminders are due.")).toBeTruthy();
+});
+
+test.each(["ready", "error"])("a manual open waits for the first request (%s)", async (outcome) => {
+  let finishRequest!: () => void;
+  vi.mocked(apiFetch).mockReturnValue(
+    new Promise((resolve, reject) => {
+      finishRequest =
+        outcome === "error"
+          ? () => reject(new Error("Request failed"))
+          : () => resolve({ items: [], nextCursor: null });
+    }),
+  );
+  render(<RemindersWindow orgSlug="o" userId="viewer" />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Activity Reminders" }));
+  const window = within(screen.getByRole("region", { name: "Reminders" }));
+  expect(window.getByRole("status").textContent).toBe("Loading...");
+  expect(window.queryByText("No reminders are due.")).toBeNull();
+  expect(apiFetch).toHaveBeenCalledOnce();
+
+  await act(async () => finishRequest());
+  if (outcome === "error") {
+    expect(window.getByRole("alert").textContent).toBe("Unable to load records.");
+    expect(window.queryByText("No reminders are due.")).toBeNull();
+  } else {
+    expect(window.getByText("No reminders are due.")).toBeTruthy();
+  }
+  expect(window.queryByRole("status")).toBeNull();
 });
 
 test("dismisses the ticked reminders together", async () => {

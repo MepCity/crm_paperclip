@@ -194,7 +194,7 @@ export function AdvancedSearchScreen({
 
   // Search results
   const [searchGroups, setSearchGroups] = useState<readonly SearchGroup[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(() => initialQuery.trim().length >= 3);
   const [searchError, setSearchError] = useState<unknown | null>(null);
 
   // Request generation trackers
@@ -490,10 +490,13 @@ export function AdvancedSearchScreen({
 
         {/* Results Area */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {!isLoading && submittedQuery.trim().length >= 3 && searchGroups.length === 0 && (
-            <div className="flex flex-col items-center gap-3 rounded-md border border-panel-border bg-surface py-16 text-md text-text-muted">
+          {submittedQuery.trim().length >= 3 && searchGroups.length === 0 && (
+            <div
+              role="status"
+              className="flex flex-col items-center gap-3 rounded-md border border-panel-border bg-surface py-16 text-md text-text-muted"
+            >
               <Icons.package aria-hidden className="size-16 opacity-40" strokeWidth={1} />
-              {t("recordUi.search.empty")}
+              {isLoading ? t("records.utilities.loading") : t("recordUi.search.empty")}
             </div>
           )}
 

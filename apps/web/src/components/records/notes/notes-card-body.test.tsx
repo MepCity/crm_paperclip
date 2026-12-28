@@ -19,7 +19,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/api/client/hooks", () => {
   return {
     useViews: () => ({ data: [{ id: "v1", isDefault: true }], isLoading: false, isError: false }),
-    useAccountChildren: () => state.children,
+    useAccountChildren: () => ({ data: state.children, isLoading: false, isError: false }),
     useUsers: () => ({ data: [{ userId: "u1", name: "Alex Morgan" }] }),
     useUserNames: () => ({ u1: "Alex Morgan" }),
     useRecordList: (_module?: string, query?: { page?: number; perPage?: number }) => {

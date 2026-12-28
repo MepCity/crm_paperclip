@@ -1,8 +1,9 @@
 import type { ClientPermissions } from "@crm/core/access";
 import { SEARCH_RELEVANCE_SORT_FIELD } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLayoutEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { PermissionsProvider } from "@/lib/access";
@@ -68,6 +69,34 @@ afterEach(() => {
 });
 
 describe("AdvancedSearchScreen", () => {
+  it("renders loading for a query from the address before the search effect runs", async () => {
+    const service = createTestService();
+    let finishSearch!: () => void;
+    const search = vi.spyOn(service, "search").mockReturnValue(
+      new Promise((resolve) => {
+        finishSearch = () => resolve([]);
+      }),
+    );
+    const firstCommit = vi.fn();
+    function ObserveFirstCommit() {
+      useLayoutEffect(() => {
+        firstCommit(screen.queryByRole("status")?.textContent, search.mock.calls.length);
+      }, []);
+      return null;
+    }
+    render(
+      <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+        <AdvancedSearchScreen initialQuery="Sample" />
+        <ObserveFirstCommit />
+      </ApiProvider>,
+    );
+    expect(firstCommit).toHaveBeenCalledWith("Loading...", 0);
+    expect(screen.queryByText("No Records Found")).toBeNull();
+    expect(search).toHaveBeenCalledOnce();
+    await act(async () => finishSearch());
+    expect(await screen.findByText("No Records Found")).toBeTruthy();
+  });
+
   it("shows empty state when query is shorter than 3 characters without sending search requests", async () => {
     const service = createTestService();
     const searchSpy = vi.spyOn(service, "search");

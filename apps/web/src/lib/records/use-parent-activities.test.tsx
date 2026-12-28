@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({
   useViews: vi.fn(),
   useAllRecordPages: vi.fn(),
   useUsers: vi.fn(),
-  useAccountChildren: () => noChildren,
+  useAccountChildren: () => ({ data: noChildren, isLoading: false, isError: false }),
   useUserNames: vi.fn(),
 }));
 const noChildren = vi.hoisted(() => []);

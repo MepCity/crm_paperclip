@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { MailAddress } from "@/components/records/masked-values";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -50,10 +51,10 @@ export interface ActivityRelationPanelProps {
   selectedPersonId: string | null;
   onSelectPerson: (personId: string) => void;
   deals: ActivityRelationDeal[];
+  dealsStatus?: "loading" | "error";
+  activitiesStatus?: "loading" | "error";
   /** Appointments are missing for a person who can have none and for a reader who may not see them. */
-  openActivities: Record<Exclude<ActivityRelationKind, "appointments">, ActivityRelationGroup> & {
-    appointments?: ActivityRelationGroup;
-  };
+  openActivities: Partial<Record<ActivityRelationKind, ActivityRelationGroup | undefined>>;
   contactRecordPath: (contactId: string) => string;
   accountRecordPath: (accountId: string) => string;
   dealRecordPath: (dealId: string) => string;
@@ -135,6 +136,8 @@ export function ActivityRelationPanel({
   selectedPersonId,
   onSelectPerson,
   deals,
+  dealsStatus,
+  activitiesStatus,
   openActivities,
   contactRecordPath,
   accountRecordPath,
@@ -284,7 +287,13 @@ export function ActivityRelationPanel({
                   actionLabel={t("records.chrome.new")}
                   onAction={onNewDeal}
                 />
-                {deals.length === 0 ? (
+                {dealsStatus === "error" ? (
+                  <RelatedRecordsListError />
+                ) : dealsStatus === "loading" ? (
+                  <p role="status" className="text-md text-text-muted">
+                    {t("records.utilities.loading")}
+                  </p>
+                ) : deals.length === 0 ? (
                   <p className="text-md text-text">{t("records.chrome.noDeals")}</p>
                 ) : (
                   <ul className="flex flex-col gap-2">
@@ -315,10 +324,17 @@ export function ActivityRelationPanel({
               actionLabel={t("records.chrome.new")}
               onAction={onNewActivity}
             />
-            <ul className="flex flex-col gap-2">
+            {activitiesStatus === "error" ? (
+              <RelatedRecordsListError />
+            ) : activitiesStatus === "loading" ? (
+              <p role="status" className="text-md text-text-muted">
+                {t("records.utilities.loading")}
+              </p>
+            ) : null}
+            <ul className="flex flex-col gap-2 empty:hidden">
               {ACTIVITY_ROWS.map(({ kind, module, label }) => {
                 const group = openActivities[kind];
-                if (!group) return null;
+                if (activitiesStatus || !group) return null;
                 const isOpen = expanded.has(kind);
                 const items = group.items ?? [];
                 return (

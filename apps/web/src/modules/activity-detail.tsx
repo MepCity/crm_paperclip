@@ -90,15 +90,17 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
   const selectedId = selected ?? persons[0]?.id ?? null;
 
   const isContact = personRef?.module === "Contacts";
-  const dealsModule = useModule("Deals");
-  const dealViews = useViews("Deals", { enabled: isContact });
+  const readsDeals = useModulePermission("Deals", "view");
+  const showDeals = isContact && readsDeals;
+  const dealsModule = useModule("Deals", { enabled: showDeals });
+  const dealViews = useViews("Deals", { enabled: showDeals });
   const dealViewId = dealViews.data?.find((view) => view.isDefault)?.id ?? null;
   const dealFilter = useMemo<Criteria | undefined>(
     () =>
-      personRef && isContact
+      personRef && showDeals
         ? { field: "Contact_Name", comparator: "equal", value: personRef.id }
         : undefined,
-    [isContact, personRef],
+    [showDeals, personRef],
   );
   const dealList = useAllRecordPages(
     "Deals",
@@ -110,6 +112,7 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
     { enabled: dealViewId !== null && dealFilter !== undefined },
   );
   const deals = useMemo<ActivityRelationDeal[]>(() => {
+    if (!showDeals) return [];
     const fieldsByName = new Map((dealsModule.data?.fields ?? []).map((f) => [f.apiName, f]));
     const part = (row: RecordData, apiName: string): string | null => {
       const field = fieldsByName.get(apiName);
@@ -128,7 +131,10 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
         .filter((v): v is string => v !== null)
         .join(" · "),
     }));
-  }, [dealList.data, dealsModule.data, orgFormat]);
+  }, [dealList.data, dealsModule.data, orgFormat, showDeals]);
+  const dealsError = showDeals && (dealsModule.isError || dealViews.isError || dealList.isError);
+  const dealsLoading =
+    showDeals && (dealsModule.isLoading || dealViews.isLoading || dealList.isLoading);
 
   const activities = useParentActivities(
     personRef?.module ?? "",
@@ -137,9 +143,10 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
   );
   const groupOf = (kind: "task" | "meeting" | "call" | "appointment") => {
     const category = activities.open.find((c) => c.kind === kind);
+    if (!category) return undefined;
     return {
-      count: category?.count ?? 0,
-      items: (category?.rows ?? []).map((row) => ({
+      count: category.count,
+      items: category.rows.map((row) => ({
         id: row.id,
         label: row.subject,
         path: row.href,
@@ -189,6 +196,10 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
         selectedPersonId={selectedId}
         onSelectPerson={setSelected}
         deals={deals}
+        dealsStatus={dealsError ? "error" : dealsLoading ? "loading" : undefined}
+        activitiesStatus={
+          activities.isError ? "error" : activities.isLoading ? "loading" : undefined
+        }
         openActivities={{
           tasks: groupOf("task"),
           meetings: groupOf("meeting"),

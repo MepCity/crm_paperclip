@@ -1,6 +1,6 @@
 import { ValidationError } from "@crm/core/errors";
-import type { FieldDataType, FieldDefinition, FieldValue } from "@crm/core/records";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import type { FieldDataType, FieldDefinition, FieldValue, ListResult } from "@crm/core/records";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
@@ -351,6 +351,80 @@ test("names owners in the lookup picker and picks a record by its name", async (
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Account Name" }).value).toBe(
     "Acme Corp",
+  );
+});
+
+test.each(["choose", "blur", "Enter"])(
+  "quiet lookup waits through typing before %s",
+  async (action) => {
+    type LookupAnswer = Pick<ListResult, "records" | "moreRecords">;
+    let answer!: (result: LookupAnswer) => void;
+    const list = vi.fn().mockReturnValue(
+      new Promise<LookupAnswer>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const service = { list, listViews: async () => [{ id: "all", isDefault: true }] };
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ApiProvider orgSlug="org" service={service as unknown as ClientRecordService}>
+        <InlineFieldEditor
+          quiet
+          field={{ ...field("lookup"), lookup: { module: "Accounts" } }}
+          value={null}
+          onSave={save}
+          onCancel={() => {}}
+          onComplete={() => {}}
+        />
+      </ApiProvider>,
+    );
+    const user = userEvent.setup();
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Company" });
+    await user.type(input, "North");
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    expect(screen.queryByText(/No matching record for/)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+
+    if (action === "choose") {
+      await act(async () =>
+        answer({
+          records: [{ id: "linked", fields: { Account_Name: "North Supply" } }],
+          moreRecords: false,
+        }),
+      );
+      await user.click(await screen.findByRole("option", { name: "North Supply" }));
+      await waitFor(() =>
+        expect(save).toHaveBeenCalledExactlyOnceWith(
+          { Company: { module: "Accounts", id: "linked", name: "North Supply" } },
+          { Company: null },
+        ),
+      );
+    } else {
+      if (action === "Enter") await user.keyboard("{Enter}");
+      else act(() => input.blur());
+      expect(await screen.findByText(/No matching record for "North"/)).toBeTruthy();
+      await act(async () => answer({ records: [], moreRecords: false }));
+      expect(save).not.toHaveBeenCalled();
+    }
+  },
+);
+
+test("quiet lookup saves a cleared record immediately", async () => {
+  const reference = { module: "Accounts", id: "linked", name: "North Supply" };
+  const save = vi.fn().mockResolvedValue(undefined);
+  render(
+    <InlineFieldEditor
+      quiet
+      field={{ ...field("lookup"), required: false, lookup: { module: "Accounts" } }}
+      value={reference}
+      onSave={save}
+      onCancel={() => {}}
+      onComplete={() => {}}
+    />,
+  );
+  await userEvent.setup().clear(screen.getByRole("textbox", { name: "Company" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledExactlyOnceWith({ Company: null }, { Company: reference }),
   );
 });
 

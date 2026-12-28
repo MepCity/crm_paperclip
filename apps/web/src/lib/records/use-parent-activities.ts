@@ -46,7 +46,7 @@ function useActivityList(
   module: ModuleApiName,
   parentModule: string,
   parentId: string,
-  children: readonly ModuleRecordReference[],
+  children: readonly ModuleRecordReference[] | undefined,
 ) {
   const readable = useModulePermission(module, "view");
   const appointments = module === APPOINTMENTS;
@@ -64,7 +64,9 @@ function useActivityList(
         ? null
         : appointments
           ? parentAppointmentCriteria(parentModule, parentId)
-          : parentActivityCriteria(parentModule, parentId, children),
+          : children === undefined
+            ? null
+            : parentActivityCriteria(parentModule, parentId, children),
     [parentModule, parentId, children, wanted, appointments],
   );
   const query = useMemo(
@@ -87,15 +89,16 @@ export function useParentActivities(
 ): ParentActivitiesResult {
   // An account also shows the activities of its deals.
   const deals = useAccountChildren("Deals", parentModule === "Accounts" ? parentId : null);
-  const tasks = useActivityList("Tasks", parentModule, parentId, deals);
-  const meetings = useActivityList("Events", parentModule, parentId, deals);
-  const calls = useActivityList("Calls", parentModule, parentId, deals);
-  const appointments = useActivityList(APPOINTMENTS, parentModule, parentId, deals);
+  const children = deals.isError ? undefined : deals.data;
+  const tasks = useActivityList("Tasks", parentModule, parentId, children);
+  const meetings = useActivityList("Events", parentModule, parentId, children);
+  const calls = useActivityList("Calls", parentModule, parentId, children);
+  const appointments = useActivityList(APPOINTMENTS, parentModule, parentId, children);
   const users = useUsers();
   const userNames = useUserNames();
   const parts = [tasks, meetings, calls, appointments];
-  const isLoading = parts.some((part) => part.isLoading) || users.isLoading;
-  const isError = parts.some((part) => part.isError);
+  const isLoading = deals.isLoading || parts.some((part) => part.isLoading) || users.isLoading;
+  const isError = deals.isError || parts.some((part) => part.isError);
 
   const display = useMetadataDisplayAdapter();
   const taskText = useValueText("Tasks", { enabled: tasks.records.length > 0 });
@@ -193,9 +196,14 @@ const noPath = () => "#";
 
 /** Rail badge counts for a parent record's Open / Closed Activities cards. */
 export function useParentActivityBadges(parentModule: string, parentId: string) {
-  const { openCount, closedCount } = useParentActivities(parentModule, parentId, noPath);
+  const { openCount, closedCount, isLoading, isError } = useParentActivities(
+    parentModule,
+    parentId,
+    noPath,
+  );
   return useMemo(
-    () => ({ openActivities: openCount, closedActivities: closedCount }),
-    [openCount, closedCount],
+    () =>
+      isLoading || isError ? {} : { openActivities: openCount, closedActivities: closedCount },
+    [openCount, closedCount, isLoading, isError],
   );
 }

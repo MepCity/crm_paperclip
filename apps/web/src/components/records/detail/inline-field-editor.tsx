@@ -38,7 +38,7 @@ export interface InlineFieldEditorProps {
 }
 
 /** One choice is the whole answer; every other control is filled in step by step. */
-const CHOSEN_AT_ONCE = ["picklist", "ownerlookup", "lookup", "boolean"];
+const CHOSEN_AT_ONCE = ["picklist", "ownerlookup", "boolean"];
 
 export function InlineFieldEditor({
   field,
@@ -77,6 +77,7 @@ export function InlineFieldEditor({
   const cancelLatest = useRef<() => void>(() => {});
   const controlId = useId();
   const busy = saving || disabled;
+  const unfinishedLookup = quiet && field.dataType === "lookup" && typeof draft === "string";
   cancelLatest.current = () => {
     if (!busy) onCancel();
   };
@@ -111,9 +112,9 @@ export function InlineFieldEditor({
     root.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
   }, [busy]);
 
-  async function save() {
+  async function save(next = draft) {
     if (inFlight.current || disabled) return;
-    const values = { [field.apiName]: draft };
+    const values = { [field.apiName]: next };
     const input = formPayload([field], values, { [field.apiName]: baseline });
     if (Object.keys(input).length === 0) {
       onComplete();
@@ -175,6 +176,11 @@ export function InlineFieldEditor({
       onPointerDownCapture={() => {
         pressedInside.current = true;
       }}
+      onBlurCapture={(event) => {
+        if (unfinishedLookup && !root.current?.contains(event.relatedTarget)) {
+          void saveLatest.current();
+        }
+      }}
       onKeyDownCapture={(event) => {
         if (quiet && event.key === "Tab" && root.current?.contains(event.target as Node)) {
           event.preventDefault();
@@ -191,6 +197,7 @@ export function InlineFieldEditor({
         ) {
           event.preventDefault();
           event.target.blur();
+          if (unfinishedLookup) return;
           setTimeout(() => {
             if (mounted.current) void saveLatest.current();
           }, 0);
@@ -205,11 +212,14 @@ export function InlineFieldEditor({
           onChange={(next) => {
             setDraft(next);
             setError(undefined);
-            // An emptied lookup may only be on its way to another record.
-            if (quiet && CHOSEN_AT_ONCE.includes(field.dataType) && next !== null)
+            if (!quiet) return;
+            if (field.dataType === "lookup") {
+              if (typeof next !== "string") void save(next);
+            } else if (CHOSEN_AT_ONCE.includes(field.dataType) && next !== null) {
               setTimeout(() => {
                 if (mounted.current) void saveLatest.current();
               }, 0);
+            }
           }}
           users={users}
           hideLabel
