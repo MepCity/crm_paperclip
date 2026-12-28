@@ -302,9 +302,10 @@ test("Task Subject suggestions and Due Date calendar supplement editable text", 
   const panelBox = await page.locator(".record-choice-panel").boundingBox();
   expect(inputBox).not.toBeNull();
   expect(panelBox).not.toBeNull();
-  // TF-07 open-panel geometry is unobserved: board interim rule is exactly the input width.
-  // activities-form.md, label/value columns: x=551–880, 329px value span.
-  expect(inputBox?.width).toBeCloseTo(329, 0);
+  const fieldWidth = await subject.evaluate((input) =>
+    Number.parseFloat(getComputedStyle(input).getPropertyValue("--size-activity-form-field-width")),
+  );
+  expect(inputBox?.width).toBeCloseTo(fieldWidth, 0);
   expect(Math.abs((panelBox?.width ?? 0) - (inputBox?.width ?? 0))).toBeLessThanOrEqual(1);
   if (process.env.PAPERCLIP_RUN_SCRATCH_DIR)
     await page.screenshot({
@@ -342,8 +343,9 @@ test("the date calendar opens above an input at the bottom of the viewport", asy
   await page.setViewportSize({ width: 1485, height: 812 });
   await openCreate(page);
   const due = page.getByRole("textbox", { name: "Due Date", exact: true });
-  await due.evaluate((input) => {
-    Object.assign(input.style, {
+  // Position the frame. The input's height is a percentage of its containing box.
+  await due.locator("..").evaluate((frame) => {
+    Object.assign(frame.style, {
       position: "fixed",
       bottom: "12px",
       left: "50%",
@@ -354,6 +356,10 @@ test("the date calendar opens above an input at the bottom of the viewport", asy
   await due.click();
   const calendar = page.getByRole("dialog", { name: "Due Date calendar" });
   await expect(calendar.locator("..")).toHaveAttribute("data-placement", "top");
+  const [inputBox, calendarBox] = await Promise.all([due.boundingBox(), calendar.boundingBox()]);
+  if (!inputBox || !calendarBox) throw new Error("The date input and calendar must be visible");
+  expect(calendarBox.y).toBeGreaterThanOrEqual(0);
+  expect(calendarBox.y + calendarBox.height).toBeLessThanOrEqual(inputBox.y);
   await due.press("Escape");
   await expect(calendar).toBeHidden();
   await expect(due).toBeFocused();

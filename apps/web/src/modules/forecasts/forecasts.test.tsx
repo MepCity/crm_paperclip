@@ -141,7 +141,8 @@ it("saves a new category for a stage", async () => {
   const calls = actions();
   render(list({ settings: null, actions: calls }));
   await user.click(screen.getByRole("button", { name: "Configure Now" }));
-  await user.click(screen.getByRole("checkbox", { name: "Deal Revenue" }));
+  await user.click(screen.getByText("Deal Revenue", { exact: true }));
+  expect(screen.getByRole("checkbox", { name: "Deal Revenue" })).toHaveProperty("checked", true);
   await user.selectOptions(screen.getByLabelText("Select Field"), "Expected Revenue");
   await user.click(screen.getByRole("button", { name: "Add Category" }));
   await user.type(screen.getByRole("textbox", { name: "Name of Custom 1" }), "Likely");

@@ -139,6 +139,9 @@ describe("line item views", () => {
     expect(document.querySelector('[data-total="grand"]')?.textContent).toBe("30,00");
     screen.getByText("Add row").click();
     const actions = screen.getByRole("button", { name: "Actions for row 1" });
+    const table = screen.getByRole("table", { name: "Quoted Items" });
+    expect(table.parentElement?.classList.contains("line-items__scroll")).toBe(true);
+    expect(table.querySelector("tbody tr td:first-child")?.contains(actions)).toBe(true);
     actions.focus();
     await userEvent.keyboard("{Enter}");
     await userEvent.click(await screen.findByRole("menuitem", { name: "Delete row 1" }));

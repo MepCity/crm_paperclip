@@ -1,5 +1,6 @@
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { signUpNewUser } from "./support/auth";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { createRecord } from "./support/records";
 import { expect, test } from "./support/test";
@@ -17,7 +18,11 @@ test("a forecast is configured, gets a target and counts a won deal", async ({ p
   await expect(intro.locator("li svg").first()).toHaveCSS("width", "150px");
   await page.getByRole("button", { name: "Configure Now" }).click();
   const dialog = page.getByRole("dialog", { name: "Forecast Configuration" });
-  await dialog.getByRole("checkbox", { name: "Deal Revenue" }).check({ force: true });
+  await expect(dialog).toBeVisible();
+  await waitForMotion(dialog);
+  // The native checkbox is visually hidden. Its visible label is the pointer target.
+  await dialog.getByText("Deal Revenue", { exact: true }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Deal Revenue" })).toBeChecked();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 

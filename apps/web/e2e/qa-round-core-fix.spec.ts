@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { signUpNewUser } from "./support/auth";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { assertNoPageErrors, expect, test } from "./support/test";
 
@@ -95,9 +96,14 @@ test("captures Turkish core modules and their corrected entry controls", async (
     }
     if (tab === "Meetings") {
       await page.getByRole("button", { name: "Toplantı Oluştur", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Toplantı Bilgileri" })).toBeVisible();
+      const meeting = page.getByRole("dialog", { name: "Toplantı Bilgileri" });
+      await expect(meeting).toBeVisible();
+      const more = meeting.getByRole("button", { name: "Daha fazla ayrıntı ekle", exact: true });
+      await expect(more).toBeEnabled();
+      await waitForMotion(meeting);
       await shot("Meetings-quick");
-      await page.getByRole("button", { name: "Daha fazla ayrıntı", exact: true }).click();
+      await more.click();
+      await expect(more).toHaveCount(0);
       await shot("Meetings-expanded");
       await page.getByRole("button", { name: "İptal", exact: true }).click();
     }

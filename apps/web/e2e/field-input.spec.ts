@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { DEV_UI_A11Y_EXCLUDE, expectNoA11yViolations } from "./support/a11y";
 import { openGallery } from "./support/gallery";
+import { waitForMotion } from "./support/geometry";
 import { expect, test } from "./support/test";
 import { expectType } from "./support/typography";
 
@@ -69,7 +70,10 @@ async function focusGlowToken(page: import("@playwright/test").Page) {
   });
 }
 
-function expectFocusGlow(shadow: string, tokenShadow: string) {
+async function expectFocusGlow(locator: Locator, tokenShadow: string, required = false) {
+  await waitForMotion(locator);
+  const shadow = await locator.evaluate((element) => getComputedStyle(element).boxShadow);
+  if (required) expect(shadow).toContain("rgb(255, 93, 90) 3px 0px 0px 0px inset");
   expect(shadow).toContain(tokenShadow);
 }
 
@@ -159,14 +163,9 @@ test("form input geometry and composite inks match the measured form rows", asyn
   await expect(frame).toHaveCSS("border-color", "rgb(84, 100, 242)");
   const requiredInput = demo.getByRole("textbox", { name: "text required", exact: true });
   const focusToken = await focusGlowToken(page);
-  expectFocusGlow(
-    await frame.evaluate((element) => getComputedStyle(element).boxShadow),
-    focusToken,
-  );
+  await expectFocusGlow(frame, focusToken);
   await requiredInput.focus();
-  const requiredShadow = await required.evaluate((element) => getComputedStyle(element).boxShadow);
-  expect(requiredShadow).toContain("rgb(255, 93, 90) 3px 0px 0px 0px inset");
-  expectFocusGlow(requiredShadow, focusToken);
+  await expectFocusGlow(required, focusToken, true);
   for (const type of ["email", "phone", "website", "integer", "double", "currency"]) {
     await expect(
       demo.getByRole("textbox", { name: `${type} empty`, exact: true }).locator(".."),
@@ -440,10 +439,7 @@ test("standard, searchable and owner panel geometry matches the dropdown table",
   // h: No placeholder on country search.
   await expect(search).toHaveAttribute("placeholder", "");
   // k: Focused panel search uses the focus glow token.
-  expectFocusGlow(
-    await search.evaluate((element) => getComputedStyle(element).boxShadow),
-    focusToken,
-  );
+  await expectFocusGlow(search, focusToken);
   const countrySelected = page.getByRole("option", { name: "-None-" });
   const countryCheck = countrySelected.locator(".record-choice-check");
   expectPixels(await outerLeftInset(panel, countryCheck), 15);
@@ -582,11 +578,7 @@ test("standard, searchable and owner panel geometry matches the dropdown table",
     "rgb(255, 93, 90) 3px 0px 0px 0px inset",
   );
   await requiredOwner.focus();
-  const requiredOwnerShadow = await requiredOwnerShell.evaluate(
-    (element) => getComputedStyle(element).boxShadow,
-  );
-  expect(requiredOwnerShadow).toContain("rgb(255, 93, 90) 3px 0px 0px 0px inset");
-  expectFocusGlow(requiredOwnerShadow, focusToken);
+  await expectFocusGlow(requiredOwnerShell, focusToken, true);
 });
 
 test("form demo meets the accessibility baseline", async ({ page }) => {

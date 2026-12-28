@@ -839,6 +839,47 @@ test("every date field opens a calendar without a module opt-in", async () => {
   expect(input.hasAttribute("aria-details")).toBe(false);
 });
 
+test.each([
+  [100, "bottom"],
+  [766, "top"],
+])(
+  "places the date calendar %s px from the top on the %s side of the field",
+  async (top, placement) => {
+    const user = userEvent.setup();
+    render(<Controlled type="date" initial="2026-11-10" />);
+    const input = screen.getByRole("textbox", { name: "Example" });
+    const frame = input.closest(".record-input-frame");
+    if (!frame) throw new Error("Missing date field frame");
+    // Supply layout metrics to the real popover positioning code in jsdom.
+    const viewportHeight = vi
+      .spyOn(document.documentElement, "clientHeight", "get")
+      .mockReturnValue(812);
+    const viewportWidth = vi
+      .spyOn(document.documentElement, "clientWidth", "get")
+      .mockReturnValue(1485);
+    const frameRect = vi
+      .spyOn(frame, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(500, top, 200, 34));
+    const inputRect = vi
+      .spyOn(input, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(501, top + 1, 198, 32));
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(250);
+    try {
+      await user.click(input);
+      const calendar = screen.getByRole("dialog", { name: "Example calendar" }).parentElement;
+      expect(calendar?.getAttribute("data-placement")).toBe(placement);
+      expect(calendar?.style.left).toBe("500px");
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(input);
+    } finally {
+      for (const measurement of [height, inputRect, frameRect, viewportWidth, viewportHeight]) {
+        measurement.mockRestore();
+      }
+    }
+  },
+);
+
 test("calendar supports keyboard opening and a disabled field cannot open it", async () => {
   const user = userEvent.setup();
   render(<Controlled type="date" initial="2026-11-10" />);

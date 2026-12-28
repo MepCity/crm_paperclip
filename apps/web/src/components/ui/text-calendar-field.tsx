@@ -22,6 +22,7 @@ export function TextCalendarField({
   const t = useUiTranslations();
   const mask = useDateMask();
   const input = useRef<HTMLInputElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const calendarId = useId();
   const popover = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -60,6 +61,7 @@ export function TextCalendarField({
     <TextField {...props} value={value} onChange={onChange} className="flex flex-col gap-1">
       <Label className={hideLabel ? "sr-only" : "record-label text-md"}>{label}</Label>
       <div
+        ref={frame}
         className="record-control record-input-frame"
         data-required={props.isRequired || undefined}
         data-invalid={props.isInvalid || undefined}
@@ -107,7 +109,7 @@ export function TextCalendarField({
       <Popover
         ref={popover}
         isNonModal
-        triggerRef={input}
+        triggerRef={frame}
         isOpen={open}
         onOpenChange={setOpen}
         placement="bottom start"

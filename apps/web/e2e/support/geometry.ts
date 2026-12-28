@@ -2,6 +2,23 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export type InkBox = { left: number; top: number; width: number; height: number };
 
+/** Wait for finite motion on the target and its containers before reading geometry or ink. */
+export async function waitForMotion(locator: Locator) {
+  await locator.evaluate(async (element) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const animations: Animation[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      animations.push(
+        ...node.getAnimations().filter((animation) => {
+          const timing = animation.effect?.getComputedTiming();
+          return timing && Number.isFinite(timing.endTime);
+        }),
+      );
+    }
+    await Promise.allSettled(animations.map((animation) => animation.finished));
+  });
+}
+
 export async function inlineContentWidth(locator: Locator) {
   return locator.evaluate((element) => {
     const range = document.createRange();

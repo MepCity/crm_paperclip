@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath, moduleRecordEditPath } from "./support/crm-paths";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -32,6 +33,7 @@ test("the Meeting Information window shows its fields in order with the defaults
 }) => {
   const { dialog } = await openDialog(page);
   await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toBeFocused();
+  await waitForMotion(dialog);
   const fromDate = await dialog.getByLabel("From date", { exact: true }).boundingBox();
   const fromTime = await dialog.getByLabel("From time", { exact: true }).boundingBox();
   expect(Math.abs((fromDate?.y ?? 0) - (fromTime?.y ?? 99))).toBeLessThan(2);
@@ -106,6 +108,7 @@ test("Add more details expands the same window and saves the extra field", async
   const windowUrl = page.url();
   await dialog.getByRole("textbox", { name: "Title", exact: true }).fill("Quarterly review");
   const save = dialog.getByRole("button", { name: "Save", exact: true });
+  await waitForMotion(dialog);
   const before = await dialog.boundingBox();
   const footerBefore = await save.boundingBox();
   expect(before?.y).toBe(0);
