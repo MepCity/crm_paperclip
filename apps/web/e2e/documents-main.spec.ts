@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
+import { createRecord } from "./support/records";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\n");
@@ -15,7 +16,7 @@ async function openDocuments(page: Page) {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Documents`);
-  await expect(page.getByText("No items available.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Select Accounts", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add team folder" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Projects");
   await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -23,6 +24,7 @@ async function openDocuments(page: Page) {
     "aria-current",
     "true",
   );
+  await expect(page.getByText("No items available.", { exact: true })).toBeVisible();
   return org;
 }
 
@@ -87,7 +89,11 @@ test("Documents: a document attached to a record shows up in My Folders", async 
   await page.getByTestId("document-input").setInputFiles([text("terms.txt", "terms")]);
   await expect(rows(page)).toHaveCount(1);
 
-  await page.goto(`/crm/${org.slug}/tab/Leads/100000000000000000`);
+  const lead = await createRecord(page, org.slug, "Leads", {
+    Last_Name: "Attachment check",
+    Company: "Example",
+  });
+  await page.goto(`/crm/${org.slug}/tab/Leads/${lead}`);
   const card = page.locator("#related-list-attachments");
   await card.getByRole("button", { name: "Attach" }).click();
   await page.getByRole("menuitem", { name: "Documents" }).click();
@@ -96,4 +102,11 @@ test("Documents: a document attached to a record shows up in My Folders", async 
   await dialog.getByRole("checkbox", { name: "terms.txt" }).check();
   await dialog.getByRole("button", { name: "Attach 1 file" }).click();
   await expect(card.getByText("terms.txt")).toBeVisible();
+
+  await page.goto(`/crm/${org.slug}/tab/Documents`);
+  const contents = page.getByRole("list", { name: "Documents", exact: true });
+  for (const name of ["Leads", "Attachment check", "Attachments"]) {
+    await contents.getByRole("button", { name, exact: true }).click();
+  }
+  await expect(contents.getByRole("button", { name: "terms.txt", exact: true })).toBeVisible();
 });

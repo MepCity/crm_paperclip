@@ -26,13 +26,10 @@ export function usePanelReturnFocus(open: boolean, returnTo?: RefObject<HTMLElem
     wasOpen.current = open;
     if (!closing) return;
     const target = returnTo?.current ?? trigger.current;
-    const frame = requestAnimationFrame(() => {
-      const active = document.activeElement;
-      if (!active || active === document.body || active.closest("[data-exiting]")) {
-        target?.focus({ preventScroll: true });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest("[data-exiting]")) {
+      target?.focus({ preventScroll: true });
+    }
   }, [open, returnTo]);
   return trigger;
 }
@@ -42,5 +39,9 @@ export function renderShellPanel(
   props: ComponentPropsWithRef<"div">,
   { isExiting }: { isExiting: boolean },
 ) {
-  return createElement("div", { ...props, inert: isExiting });
+  return createElement("div", {
+    ...props,
+    inert: isExiting,
+    "aria-hidden": isExiting || undefined,
+  });
 }

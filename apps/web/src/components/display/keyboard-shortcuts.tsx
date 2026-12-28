@@ -29,11 +29,12 @@ export function KeyboardShortcuts({ orgSlug }: { orgSlug: string }) {
 }
 
 const isShown = (one: Element) => one.getClientRects().length > 0;
+const isInactive = (one: Element) => Boolean(one.closest("[inert],[aria-hidden='true']"));
 /** Whether a window lies over this element and keeps everybody away from it. */
 const isBehindWindow = (one: Element) =>
-  Boolean(one.closest("[inert],[aria-hidden='true']")) ||
+  isInactive(one) ||
   [...document.querySelectorAll("[aria-modal='true']")].some(
-    (window) => isShown(window) && !window.contains(one),
+    (window) => !isInactive(window) && isShown(window) && !window.contains(one),
   );
 
 /** Presses the control of the page that carries `data-shortcut`; false when there is none. */
@@ -98,7 +99,7 @@ function useShortcuts(orgSlug: string, show: (open: "shortcuts" | "landmarks") =
       // Keys of an open window or menu belong to it; a passing notice (in its region) is none.
       const covered = [
         ...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="menu"]'),
-      ].some((one) => !one.closest('[role="region"]'));
+      ].some((one) => !isInactive(one) && !one.closest('[role="region"]'));
       if (plain && (isTypingIn(target) || covered)) {
         matcher.clear();
         return;

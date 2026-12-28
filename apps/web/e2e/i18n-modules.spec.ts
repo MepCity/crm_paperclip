@@ -1,4 +1,5 @@
 import { signUpNewUser } from "./support/auth";
+import { waitForOverlayMotion } from "./support/menu";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
@@ -34,7 +35,8 @@ test.describe("CRM modules Turkish localization", () => {
     await page.getByRole("button", { name: "Özel görünümler", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Görünümleri ara" })).toBeVisible();
     // A group without views is not listed, so the menu starts with the public ones.
-    const viewEntries = page.getByRole("menu", { name: "Özel görünümler" }).getByRole("menuitem");
+    const viewMenu = page.getByRole("menu", { name: "Özel görünümler" });
+    const viewEntries = viewMenu.getByRole("menuitem");
     await expect(viewEntries.first()).toHaveText("Ortak Görünümler");
     for (const name of [
       "Tüm Müşteri Adayları",
@@ -43,6 +45,7 @@ test.describe("CRM modules Turkish localization", () => {
       "Özel Görünüm Yönet",
     ])
       await expect(viewEntries.filter({ hasText: name })).toHaveCount(1);
+    await waitForOverlayMotion(viewMenu.locator(".."));
     await page.screenshot({ path: testInfo.outputPath("leads-views-tr.png") });
     await page.keyboard.press("Escape");
 
@@ -138,8 +141,13 @@ test.describe("CRM modules Turkish localization", () => {
     await page.goto(`/crm/${org.slug}/tab/Emails`);
     await expect(page.getByRole("button", { name: "Oluştur" })).toBeVisible();
 
-    await page.goto(`/crm/${org.slug}/calendar`);
-    await expect(page.getByRole("button", { name: "Bugün" })).toBeVisible();
+    await page.goto(`/crm/${org.slug}/calendar?view=month`);
+    const today = page.getByRole("button", { name: "Bugün", exact: true });
+    await expect(today).toHaveCount(0);
+    await page.getByRole("button", { name: "Önceki ay", exact: true }).click();
+    await expect(today).toBeVisible();
+    await today.click();
+    await expect(today).toHaveCount(0);
 
     // 3. Setup (Customization)
     await page.goto(`/crm/${org.slug}/settings`);

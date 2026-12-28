@@ -280,10 +280,13 @@ export function Menu<T extends object>({
   popoverClassName,
   tall,
   anchor,
+  isNonModal,
   ...props
 }: AriaMenuProps<T> & {
   /** Opens the menu at an element that is not a `MenuTrigger` button, until `onClose`. */
   anchor?: { ref: RefObject<HTMLElement | null>; onClose: () => void };
+  /** Keeps the trigger interactive while an anchored menu is open. */
+  isNonModal?: boolean;
   /** Lifts the 320px height cap so a long list does not show a scrollbar that narrows the rows. */
   tall?: boolean;
   /** Measured outer width in px; overrides the named `width` (Activities Actions menu). */
@@ -322,6 +325,7 @@ export function Menu<T extends object>({
   return (
     <Popover
       placement={placement ?? "bottom end"}
+      isNonModal={isNonModal}
       offset={offset ?? (appearance === "record" ? 0 : undefined)}
       className={popoverClassName ? `${popoverClass} ${popoverClassName}` : popoverClass}
       {...(widthPx ? { style: { width: widthPx } } : {})}

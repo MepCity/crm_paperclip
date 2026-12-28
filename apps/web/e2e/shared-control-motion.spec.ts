@@ -81,7 +81,7 @@ test("the shared controls animate after interaction and respect both motion sett
   await expect(slider).toHaveCSS("transition-duration", "0.2s");
   await expect(slider).not.toHaveCSS("transform", "none");
 
-  const tabs = page.getByRole("tablist", { name: "Record views" });
+  const tabs = page.getByRole("tablist", { name: "Record views", exact: true });
   await expect(tabs).not.toHaveAttribute("data-pill-sliding", "");
   await tabs.getByRole("tab", { name: "Timeline" }).click();
   await expect(tabs.getByRole("tab", { name: "Timeline" })).toHaveAttribute(

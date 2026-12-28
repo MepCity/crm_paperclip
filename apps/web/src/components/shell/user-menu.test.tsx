@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DisplayProvider } from "@/components/display/display-provider";
@@ -168,4 +168,30 @@ test("the profile panel closes from its close button and returns focus", async (
   await user.click(close);
   expect(screen.queryByRole("dialog", { name: "User menu" })).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+
+test("Escape returns focus to the user menu trigger during the profile panel's exit", async () => {
+  const user = userEvent.setup();
+  render(
+    <UserMenu user={defaultUser} orgSlug="acme" organizations={[{ name: "Acme", slug: "acme" }]} />,
+  );
+  const trigger = screen.getByRole("button", { name: "User menu" });
+  await user.tab();
+  expect(document.activeElement).toBe(trigger);
+  await user.keyboard("{Enter}");
+  const dialog = await screen.findByRole("dialog", { name: "User menu" });
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Organization: Acme" }));
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  Object.defineProperty(dialog.parentElement, "getAnimations", {
+    value: () => [{ finished }],
+  });
+
+  await user.keyboard("{Escape}");
+  expect(dialog.isConnected).toBe(true);
+  expect(screen.queryByRole("dialog", { name: "User menu" })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  await act(async () => finish());
 });

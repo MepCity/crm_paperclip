@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import type { FieldDefinition, RecordData, SortSpec } from "@crm/core/records";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
@@ -392,6 +394,23 @@ test("the empty view keeps the alphabetical control in its header", () => {
   render(<Harness records={[]} alphabet={{ value: "C", onChange: vi.fn() }} />);
   expect(screen.getByRole("columnheader", { name: "Name" })).toBeTruthy();
   expect(control().textContent).toBe("C");
+});
+
+test("the Turkish alphabetical filter can be clicked without entering its header first", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(
+    <LanguageProvider language="tr">
+      <style>{readFileSync("apps/web/src/components/records/list/list-chrome.css", "utf8")}</style>
+      <Harness records={[]} linkFieldLabel="Kampanya Adı" alphabet={{ value: null, onChange }} />
+    </LanguageProvider>,
+  );
+  const trigger = screen.getByRole("button", { name: "İlk harfe göre filtrele" });
+  expect(getComputedStyle(trigger).pointerEvents).toBe("auto");
+  expect(getComputedStyle(trigger).position).not.toBe("absolute");
+  await user.click(trigger);
+  await user.click(await screen.findByRole("option", { name: "Z" }));
+  expect(onChange).toHaveBeenCalledWith("Z");
 });
 
 test("shows configured linkFieldLabel in link column header, or falls back to metadata label", () => {

@@ -4,6 +4,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
 import { installApp, openApp } from "./support/apps";
 import { signUpNewUser } from "./support/auth";
+import { untilTakenOver } from "./support/hydration";
+import { waitForOverlayMotion } from "./support/menu";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
@@ -208,14 +210,20 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.reload();
+  const appMenu = page.getByRole("button", { name: /^App menu:/ });
+  await untilTakenOver(appMenu);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /^App menu:/ })).toBeFocused();
+  await expect(appMenu).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitemradio", { name: "CRM", exact: true })).toBeFocused();
   await expectNoA11yViolations(page);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: /^App menu:/ })).toBeFocused();
+  await expect(appMenu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "CRM", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(appMenu).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Hide Menu" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -310,6 +318,7 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await page.reload();
   const userMenu = page.getByRole("button", { name: "User menu" });
+  await untilTakenOver(userMenu);
   for (let index = 0; index < 40; index++) {
     try {
       await expect(userMenu).toBeFocused({ timeout: 50 });
@@ -324,6 +333,12 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
   await expectNoA11yViolations(page);
+  await page.keyboard.press("Escape");
+  await expect(userMenu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: /^Organization: / })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/sign-in$/);
 });
@@ -627,12 +642,14 @@ test("the desktop utility cells, reminder window and side panel use the measured
   await expect(reminders).toBeHidden();
   await footer.getByRole("button", { name: "Accessibility" }).click();
   const accessibility = page.getByTestId("accessibility-dialog");
+  await waitForOverlayMotion(accessibility.locator(".."));
   await expectBox(accessibility.locator(".."), { x: 1085, y: 376, width: 400, height: 408 });
   await page.keyboard.press("Escape");
 
   const avatar = page.getByRole("button", { name: "User menu" });
   await avatar.click();
   const profile = page.getByRole("dialog", { name: "User menu" });
+  await waitForOverlayMotion(profile.locator(".."));
   await expectBox(profile, { x: 1084, y: 0, width: 401, height: 812 });
   await expect(profile.locator("..")).toHaveCSS("transform", "none");
   const close = profile.getByRole("button", { name: "Close" });

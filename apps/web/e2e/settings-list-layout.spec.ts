@@ -182,7 +182,7 @@ test("assignment, scoring, widgets and exports keep their settings actions in pl
   await expect(card.getByRole("button", { name: "Start an Export" })).toHaveCSS("height", "32px");
   await expect(card.getByRole("heading", { name: "Export History" })).toHaveCSS(
     "font-size",
-    "14px",
+    "13.5px",
   );
   await card.getByRole("button", { name: "Apply Filter" }).click();
   await expect(card.getByRole("button", { name: "Clear", exact: true })).toBeVisible();

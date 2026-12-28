@@ -1,22 +1,18 @@
-[data-name-column] {
-  &:not(:is(:hover, :focus-within, [data-alphabet-active], :has([aria-expanded="true"]))) {
-    [data-part="alphabet"],
-    [data-part="column-options"] {
-      opacity: 0;
-      pointer-events: none;
-    }
+[data-name-column]:not(
+    :is(:hover, :focus-within, [data-alphabet-active], :has([aria-expanded="true"]))
+  )
+  :is([data-part="alphabet"], [data-part="column-options"]) {
+  opacity: 0;
+}
 
-    [data-part="alphabet"] {
-      position: absolute;
-    }
-  }
-
-  &:is(:hover, :focus-within, [data-alphabet-active], :has([aria-expanded="true"])):has(
-      > [data-part="column-options"]
-    )
-    > [data-part="header-content"] {
-    padding-inline-end: calc(var(--size-list-cell-inset) + var(--size-menu-icon) + var(--space-1));
-  }
+/* Keep the alphabet target in place as the pointer enters the header. */
+[data-name-column]:is(
+  :hover,
+  :focus-within,
+  [data-alphabet-active],
+  :has([aria-expanded="true"], [data-part="alphabet"])
+):has(> [data-part="column-options"]) > [data-part="header-content"] {
+  padding-inline-end: calc(var(--size-list-cell-inset) + var(--size-menu-icon) + var(--space-1));
 }
 
 [data-part="sort"] {

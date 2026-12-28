@@ -34,6 +34,11 @@ describe("SandboxScreen wording", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Kum Havuzu" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Üretim verilerinizi etkilemeden yeni özellikler ve değişiklikleri değerlendirebileceğiniz bir test ortamı\./,
+      ),
+    ).toBeTruthy();
     const history = screen.getByRole("heading", { name: "Dağıtım Geçmişi" });
     const historySection = history.closest("section");
     const tableFrame = historySection?.querySelector("table")?.parentElement;
@@ -68,6 +73,11 @@ describe("SandboxScreen wording", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Sandbox" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^A test environment where you can evaluate new features and changes without affecting your production data\./,
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create New Sandbox" })).toBeTruthy();
   });
 });

@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SettingsListSearch } from "@/components/settings/list-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -31,13 +31,46 @@ function CadenceFilter({
   onChange: (value: string) => void;
 }) {
   const label = options[value];
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  // The non-modal menu closes on focus leaving it. A click on blank space can leave
+  // focus on the body, so also dismiss pointer interactions outside the trigger and menu.
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !trigger.current?.contains(target) &&
+        !document.getElementById(menuId)?.parentElement?.contains(target)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () => document.removeEventListener("pointerdown", dismissOutside, true);
+  }, [menuId, open]);
+
   return (
-    <MenuTrigger>
+    <>
       <Button
+        ref={trigger}
         variant="icon"
         size="compact"
         className="gap-1 text-sm! font-semibold text-text-strong!"
         data-testid={`${name}-filter-button`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onPress={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
       >
         {label}
         <Icons.filterChevronDown
@@ -45,21 +78,30 @@ function CadenceFilter({
           className="h-(--size-settings-filter-caret-height) w-(--size-settings-filter-caret-width)"
         />
       </Button>
-      <Menu
-        placement="bottom start"
-        aria-label={label}
-        data-testid={`${name}-filter-menu`}
-        selectionMode="single"
-        selectedKeys={[value]}
-        onAction={(key) => onChange(String(key))}
-      >
-        {Object.entries(options).map(([key, text]) => (
-          <MenuItem key={key} id={key} className="data-selected:font-semibold">
-            {text}
-          </MenuItem>
-        ))}
-      </Menu>
-    </MenuTrigger>
+      {open && (
+        <Menu
+          id={menuId}
+          anchor={{ ref: trigger, onClose: () => setOpen(false) }}
+          isNonModal
+          shouldCloseOnInteractOutside={(element) => !trigger.current?.contains(element)}
+          placement="bottom start"
+          aria-label={label}
+          data-testid={`${name}-filter-menu`}
+          selectionMode="single"
+          selectedKeys={[value]}
+          onAction={(key) => {
+            setOpen(false);
+            onChange(String(key));
+          }}
+        >
+          {Object.entries(options).map(([key, text]) => (
+            <MenuItem key={key} id={key} className="data-selected:font-semibold">
+              {text}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
   );
 }
 

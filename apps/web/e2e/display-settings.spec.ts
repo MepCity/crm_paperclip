@@ -78,12 +78,22 @@ test("a theme colour works by day, with a light menu", async ({ page }) => {
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/tab/Leads/list`);
   const help = page.getByRole("button", { name: "Help" });
-  const before = await help.evaluate((one) => getComputedStyle(one).backgroundImage);
+  const helpGradient =
+    "linear-gradient(rgba(0, 0, 0, 0.09), rgba(0, 0, 0, 0.09)), linear-gradient(135deg, rgb(138, 107, 224), rgb(106, 91, 232))";
+  await expect(help).toHaveCSS("background-image", helpGradient);
+  const create = page.getByRole("link", { name: "Create Lead", exact: true });
+  const before = await create.evaluate((one) => getComputedStyle(one).backgroundImage);
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("menuitemradio", { name: "Green" }).click();
   await page.getByRole("menuitemradio", { name: "Lite" }).click();
   await page.keyboard.press("Escape");
-  const after = await help.evaluate((one) => getComputedStyle(one).backgroundImage);
+  await expect(page.locator("html")).toHaveAttribute("data-theme-color", "green");
+  await expect(page.locator("#navigation-rail")).toHaveCSS(
+    "background-color",
+    "rgb(244, 246, 251)",
+  );
+  await expect(help).toHaveCSS("background-image", helpGradient);
+  const after = await create.evaluate((one) => getComputedStyle(one).backgroundImage);
   expect(after).toContain("gradient");
   expect(after).not.toBe(before);
   await expectNoA11yViolations(page);

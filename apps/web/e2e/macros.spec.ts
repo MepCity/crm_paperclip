@@ -40,7 +40,10 @@ test("a macro is made on a record and run from the list with a result per record
   // The page of the macros leads back to the record.
   const mine = page.getByRole("region", { name: "Created by me" });
   await expect(mine.getByRole("link", { name: "Welcome call" })).toBeVisible();
-  await page.getByRole("link", { name: /^Back to Macro One/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Back to Macro One", exact: true })
+    .click();
   await expect(page).toHaveURL(`/crm/${slug}/tab/Leads/${ids[0]}`);
   const filled = await openSubmenu("More Options");
   await expect(filled.getByRole("menuitem")).toHaveText([
