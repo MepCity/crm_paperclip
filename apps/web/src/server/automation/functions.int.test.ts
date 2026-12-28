@@ -740,6 +740,8 @@ describe("a schedule", () => {
           FROM jobs WHERE organization_id = ${ctx.orgId} AND payload->>'runId' = ${run.id}`)
             ).rows[0],
         );
+      // Waiting for the start moves the pretended clock too: a renewal it began must be over first.
+      await Promise.all(renew.mock.results.map(({ value }) => value));
       const original = await findJob();
       for (let step = 0; step < 8; step++) {
         const previous = renew.mock.calls.length;

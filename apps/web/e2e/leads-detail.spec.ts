@@ -8,7 +8,7 @@ import {
   moduleRecordEditPath,
   moduleRecordPath,
 } from "./support/crm-paths";
-import { untilTakenOver } from "./support/hydration";
+import { untilSettled } from "./support/hydration";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { isShellBackgroundRequest } from "./support/shell-requests";
@@ -104,8 +104,6 @@ function isActivityCardRequest(request: CrmRequest): boolean {
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/sharing$/.test(request.pathname) ||
     (request.method === "GET" && request.pathname === "/crm/v2.2/mail/conversations") ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/ad_attribution$/.test(request.pathname) ||
-    // How many web form submissions wait in the list that was just left.
-    (request.method === "GET" && request.pathname === "/crm/v2.1/webform_submissions") ||
     // Puts the opened record on the user's "Recent items"; the page does not wait for it.
     (request.method === "POST" && request.pathname === "/crm/v2.2/recent_items")
   );
@@ -271,9 +269,8 @@ test.describe("Lead record detail page", () => {
       const parsed = parseCrmRequest(request.url(), request.method());
       if (parsed) seen.push(parsed);
     };
-    await untilTakenOver(link);
     // The list's own late requests do not belong to the record.
-    await page.waitForLoadState("networkidle");
+    await untilSettled(page, link);
     page.on("request", onRequest);
     await link.click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
