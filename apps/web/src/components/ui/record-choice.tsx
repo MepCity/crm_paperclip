@@ -2,7 +2,7 @@
 
 import { searchKey } from "@crm/core/text";
 import "@/components/parts.css";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -18,6 +18,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 
 import { Icons } from "./icon";
+import { revealChoiceRow } from "./reveal-choice-row";
 
 export interface RecordChoiceOption {
   value: string | null;
@@ -84,12 +85,15 @@ export function RecordChoice({
   const id = controlId ?? generatedId;
   const [open, setOpen] = useState(defaultOpen && !disabled);
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const suppressScrollCloseRef = useRef(false);
 
   useEffect(() => {
     if (!open || !inline) return;
-    const markScrollClose = () => {
+    const markScrollClose = (event: Event) => {
+      if (event.target instanceof Node && listRef.current?.contains(event.target)) return;
       suppressScrollCloseRef.current = true;
     };
     window.addEventListener("scroll", markScrollClose, true);
@@ -113,16 +117,44 @@ export function RecordChoice({
     () => indexed.find((option) => option.value === value)?.id,
     [indexed, value],
   );
+  const searchOptions = searchable && !owner;
   const filtered = useMemo(() => {
     const needle = searchKey(query);
-    if (!needle) return indexed;
-    return indexed.filter(
-      (option) =>
-        option.value === null ||
-        option.labelKey.includes(needle) ||
-        (owner && option.secondaryKey.includes(needle)),
+    if (!query) return indexed;
+    return indexed.filter((option) =>
+      option.value === null
+        ? !searchOptions
+        : option.labelKey.includes(needle) || (owner && option.secondaryKey.includes(needle)),
     );
-  }, [indexed, owner, query]);
+  }, [indexed, owner, query, searchOptions]);
+  const activeOption = activeIndex === null ? undefined : filtered[activeIndex];
+  const listId = `${generatedId}-choices`;
+  const activeRowId = activeOption && `${listId}-${activeOption.id}`;
+
+  useEffect(() => {
+    const revealId =
+      activeIndex === null ? (query ? undefined : selectedId) : filtered[activeIndex]?.id;
+    if (!searchable || revealId === undefined) return;
+    // Wait for the collection and the popover's viewport bounds before measuring the row.
+    const frame = requestAnimationFrame(() => {
+      const list = listRef.current;
+      const row = list?.querySelector(`[data-key="${revealId}"]`);
+      if (list && row) revealChoiceRow(list, row);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeIndex, filtered, query, searchable, selectedId]);
+
+  function resetSearch(next = "") {
+    setQuery(next);
+    setActiveIndex(next ? 0 : null);
+  }
+
+  function choose(option: RecordChoiceOption) {
+    onChange(option.value);
+    setOpen(false);
+    resetSearch();
+  }
+
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const valueId = `${id}-value`;
@@ -151,7 +183,7 @@ export function RecordChoice({
             }
           }
           setOpen(next);
-          setQuery("");
+          resetSearch();
         }}
       >
         {shellClass ? (
@@ -173,7 +205,7 @@ export function RecordChoice({
                 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                   event.preventDefault();
                   setOpen(true);
-                  setQuery("");
+                  resetSearch();
                 }
               }}
               className={triggerClass}
@@ -214,7 +246,7 @@ export function RecordChoice({
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 setOpen(true);
-                setQuery("");
+                resetSearch();
               }
             }}
             className={triggerClass}
@@ -240,49 +272,105 @@ export function RecordChoice({
           isNonModal={inline}
           offset={inline ? -1 : 0}
           placement="bottom start"
-          className={`record-choice-panel ${inline ? "record-inline-choice-panel" : ""} ${owner ? "record-owner-panel" : searchable ? "record-search-panel" : ""}`}
+          data-filtered={(searchOptions && query !== "") || undefined}
+          className={`choice-scroll-panel record-choice-panel ${inline ? "record-inline-choice-panel" : ""} ${owner ? "record-owner-panel" : searchable ? "record-search-panel" : ""}`}
         >
-          <Dialog aria-label={t("common.optionsOf", { label })} className="record-search-dialog">
+          <Dialog
+            aria-label={t("common.optionsOf", { label })}
+            className="choice-scroll-content record-search-dialog"
+          >
             {searchable && (
-              <TextField className="record-panel-search" value={query} onChange={setQuery}>
+              <TextField
+                className="record-panel-search"
+                value={query}
+                onChange={searchOptions ? resetSearch : setQuery}
+              >
                 <Label className="sr-only">{searchLabel}</Label>
                 <Icons.recordPanelSearch aria-hidden className="record-panel-search-icon" />
                 <Input
+                  ref={searchRef}
                   autoFocus
+                  aria-controls={searchOptions ? listId : undefined}
+                  aria-autocomplete={searchOptions ? "list" : undefined}
+                  aria-activedescendant={activeRowId}
                   placeholder={owner ? searchLabel : ""}
                   className="record-control"
                   onKeyDown={(event) => {
-                    if (event.key === "ArrowDown") {
+                    if (event.key === "Enter") {
+                      if (event.nativeEvent.isComposing) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (activeOption) choose(activeOption);
+                    } else if (
+                      searchOptions &&
+                      (event.key === "ArrowDown" || event.key === "ArrowUp")
+                    ) {
+                      event.preventDefault();
+                      const step = event.key === "ArrowDown" ? 1 : -1;
+                      if (filtered.length === 0) return;
+                      const current =
+                        activeIndex ?? filtered.findIndex((option) => option.id === selectedId);
+                      const next =
+                        current < 0 ? (step === 1 ? 0 : filtered.length - 1) : current + step;
+                      setActiveIndex(Math.max(0, Math.min(filtered.length - 1, next)));
+                    } else if (!searchOptions && event.key === "ArrowDown") {
                       event.preventDefault();
                       listRef.current?.focus();
                     }
                   }}
                 />
+                {searchOptions && query && (
+                  <Button
+                    type="button"
+                    className="record-panel-search-clear"
+                    aria-label={t("setup.screen.clearSearch")}
+                    onPress={() => {
+                      resetSearch();
+                      searchRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <Icons.close aria-hidden />
+                  </Button>
+                )}
               </TextField>
             )}
+            {searchOptions && filtered.length === 0 && (
+              <p role="status" className="record-choice-empty">
+                {t("common.customViews.noResults")}
+              </p>
+            )}
             <ListBox
+              id={listId}
               ref={listRef}
               aria-label={t("common.choices", { label })}
               items={filtered}
+              dependencies={[activeRowId]}
               selectionMode="single"
               escapeKeyBehavior="none"
               selectedKeys={selectedId === undefined ? [] : [selectedId]}
               onSelectionChange={(keys) => {
                 const key = keys === "all" ? selectedId : ([...keys][0] ?? selectedId);
                 const option = key === undefined ? undefined : indexed[Number(key)];
-                if (option) {
-                  onChange(option.value);
-                  setOpen(false);
-                  setQuery("");
-                }
+                if (option) choose(option);
               }}
-              className="record-choice-list"
+              className={`choice-scroll-list record-choice-list ${searchOptions && filtered.length === 0 ? "hidden" : ""}`}
               autoFocus={!searchable}
             >
               {(option) => (
                 <ListBoxItem
                   id={option.id}
                   textValue={option.label}
+                  render={
+                    searchOptions
+                      ? (props) => (
+                          <div
+                            {...(props as ComponentPropsWithRef<"div">)}
+                            id={`${listId}-${option.id}`}
+                            data-search-active={activeOption?.id === option.id || undefined}
+                          />
+                        )
+                      : undefined
+                  }
                   className={`record-choice-row ${owner ? "record-owner-row" : ""}`}
                 >
                   {({ isSelected }) => (

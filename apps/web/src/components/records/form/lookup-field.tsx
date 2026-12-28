@@ -10,6 +10,7 @@ import type {
 import { sameText } from "@crm/core/text";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Popover } from "react-aria-components";
+import { revealChoiceRow } from "@/components/ui/reveal-choice-row";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { readDefaultViewId } from "@/lib/api/client/default-view";
@@ -139,7 +140,11 @@ export function LookupField({
     const count = current.items.length;
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && count) {
       event.preventDefault();
-      setActive((index) => (index + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
+      const next = (active + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
+      setActive(next);
+      const list = document.getElementById(listId);
+      const row = document.getElementById(optionId(next));
+      if (list && row) revealChoiceRow(list, row);
     } else if (event.key === "Enter" && activeItem) {
       event.preventDefault();
       event.stopPropagation();
@@ -184,7 +189,7 @@ export function LookupField({
         isOpen={showList}
         onOpenChange={setOpen}
         placement="bottom start"
-        className="record-choice-panel lookup-field-panel"
+        className="choice-scroll-panel record-choice-panel lookup-field-panel"
         style={{ width: frame.current?.offsetWidth }}
       >
         {current?.items.length ? (
@@ -192,7 +197,7 @@ export function LookupField({
             id={listId}
             role="listbox"
             aria-label={textField.label}
-            className="record-choice-list"
+            className="choice-scroll-list record-choice-list"
           >
             {current.items.map((item, index) => (
               // biome-ignore lint/a11y/useKeyWithClickEvents: the entry keeps focus and owns the keys

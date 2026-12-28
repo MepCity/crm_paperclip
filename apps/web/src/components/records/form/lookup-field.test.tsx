@@ -74,6 +74,21 @@ test("selects one of many with the keyboard", async () => {
   expect(current).toMatchObject({ id: ids[second], name: second });
 });
 
+test("keyboard navigation reveals a lookup result inside the list", async () => {
+  const user = userEvent.setup();
+  render(<Harness />);
+  await user.type(entry(), "zirve");
+  const list = await screen.findByRole("listbox");
+  const [, second] = within(list).getAllByRole("option");
+  if (!second) throw new Error("Expected a second lookup result");
+  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 32));
+  vi.spyOn(second, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 32, 300, 32));
+  await user.keyboard("{ArrowDown}");
+  expect(list.scrollTop).toBe(32);
+  expect(document.documentElement.scrollTop).toBe(0);
+  expect(entry().getAttribute("aria-activedescendant")).toBe(second.id);
+});
+
 test("takes a fully typed name when the field is left", async () => {
   const user = userEvent.setup();
   render(<Harness />);

@@ -289,6 +289,90 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 835 });
 });
 
+test("plain and searchable picklists scroll within the panel and save the clicked rows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1485, height: 812 });
+  await openCreate(page);
+  await fillRequired(page);
+
+  const panel = page.locator(".record-choice-panel");
+  const list = panel.getByRole("listbox");
+  const pageScroll = () =>
+    page.evaluate(() => [window.scrollY, document.documentElement.scrollTop]);
+  const listFits = () =>
+    list.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const panelBounds = element.closest(".record-choice-panel")?.getBoundingClientRect();
+      return !!panelBounds && bounds.top >= panelBounds.top && bounds.bottom <= panelBounds.bottom;
+    });
+  const rowFits = (label: string) =>
+    list.getByRole("option", { name: label, exact: true }).evaluate((element) => {
+      const row = element.getBoundingClientRect();
+      const bounds = element.closest("[role=listbox]")?.getBoundingClientRect();
+      return !!bounds && row.top >= bounds.top && row.bottom <= bounds.bottom;
+    });
+
+  for (const [field, label, height] of [
+    ["Lead_Status", "Not Qualified", 224],
+    ["Country", "Zimbabwe", 270],
+  ] as const) {
+    const trigger = page.locator(`[data-form-field="${field}"] .record-choice-trigger`);
+    await trigger.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const before = await pageScroll();
+    await trigger.click();
+    await expect(panel).toHaveCSS("height", `${height}px`);
+    await expect(panel.getByRole("textbox")).toHaveCount(field === "Country" ? 1 : 0);
+    if (field === "Country") {
+      const search = panel.getByRole("textbox");
+      await search.fill("Korea");
+      await expect(list.getByRole("option")).toHaveText(["North Korea", "South Korea"]);
+      await expect(panel).toHaveCSS("height", "116px");
+      await panel.getByRole("button", { name: "Clear search query" }).click();
+      await expect(panel).toHaveCSS("height", "270px");
+    }
+    await expect.poll(listFits).toBe(true);
+    const listBox = await list.boundingBox();
+    if (!listBox) throw new Error("Missing choice list");
+    await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + listBox.height / 2);
+    await page.mouse.wheel(0, 20_000);
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => rowFits(label)).toBe(true);
+    await page.mouse.wheel(0, 400);
+    await waitForMotion(list);
+    expect(await pageScroll()).toEqual(before);
+    const row = await list.getByRole("option", { name: label, exact: true }).boundingBox();
+    if (!row) throw new Error("Missing choice row");
+    await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
+    await expect(trigger).toContainText(label);
+
+    await trigger.click();
+    await expect.poll(() => rowFits(label)).toBe(true);
+    expect(await pageScroll()).toEqual(before);
+    await page.keyboard.press("Escape");
+  }
+
+  await page.setViewportSize({ width: 1485, height: 400 });
+  const country = page.locator('[data-form-field="Country"] .record-choice-trigger');
+  await country.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await country.click();
+  await expect.poll(async () => (await panel.boundingBox())?.height).toBeLessThan(270);
+  await expect.poll(listFits).toBe(true);
+  await expect.poll(() => rowFits("Zimbabwe")).toBe(true);
+  await page.keyboard.press("Escape");
+
+  const createRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" && new URL(request.url()).pathname === "/crm/v2.2/Leads",
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await createRequest).postDataJSON().data[0]).toMatchObject({
+    Lead_Status: "Not Qualified",
+    Country: "Zimbabwe",
+  });
+  await expect(page.locator("[data-record-header]")).toContainText("Form Lead One");
+});
+
 test("create and edit save with ADR write envelopes and changed fields only", async ({ page }) => {
   await openCreate(page);
   await fillRequired(page);

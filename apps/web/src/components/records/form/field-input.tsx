@@ -134,6 +134,8 @@ export function picklistChoices(
   return choices;
 }
 
+const SEARCHABLE_PICKLIST_MIN_OPTIONS = 9;
+
 type DateFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
   /**
    * The contract value: `YYYY-MM-DD`, the entry as typed while it is not a full day, or empty when
@@ -444,7 +446,8 @@ function TypedFieldInput({
           onChange={onChange}
         />
       );
-    case "picklist":
+    case "picklist": {
+      const inventory = options ?? field.picklist ?? [];
       if (field.radio)
         return (
           <div className={hideLabel ? "flex min-h-8 items-center" : undefined}>
@@ -456,9 +459,10 @@ function TypedFieldInput({
               appearance={field.radio.style === "group" ? "buttons" : "radio"}
               // An empty text stands for no choice: a radio group has no null option.
               value={text}
-              options={picklistChoices(options ?? field.picklist ?? [], text || null, noValue).map(
-                (choice) => ({ ...choice, value: choice.value ?? "" }),
-              )}
+              options={picklistChoices(inventory, text || null, noValue).map((choice) => ({
+                ...choice,
+                value: choice.value ?? "",
+              }))}
               isRequired={field.required}
               isDisabled={common.isDisabled}
               isInvalid={common.isInvalid}
@@ -475,8 +479,12 @@ function TypedFieldInput({
           label={field.label}
           value={text || null}
           onChange={onChange}
-          options={picklistChoices(options ?? field.picklist ?? [], text || null, noValue)}
-          searchable={searchable}
+          options={picklistChoices(inventory, text || null, noValue)}
+          searchable={
+            searchable ||
+            inventory.filter((option) => option.storedValue !== "-None-").length >=
+              SEARCHABLE_PICKLIST_MIN_OPTIONS
+          }
           searchLabel={searchLabel}
           disabled={common.isDisabled}
           required={field.required}
@@ -485,6 +493,7 @@ function TypedFieldInput({
           inline={inline}
         />
       );
+    }
     case "multiselectpicklist": {
       const selected = Array.isArray(value) ? (value as string[]) : [];
       const opts = (options ?? field.picklist ?? []).map((opt) => ({

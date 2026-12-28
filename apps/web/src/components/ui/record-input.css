@@ -218,8 +218,31 @@
   height: var(--size-form-portrait);
   color: var(--color-form-portrait);
 }
+/* The positioned panel's inline max-height constrains the scrolling list. */
+.choice-scroll-panel,
+.choice-scroll-content {
+  display: flex;
+  flex-direction: column;
+}
+.choice-scroll-content,
+.choice-scroll-list {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.searchable-select-panel {
+  overflow: clip;
+}
+.choice-scroll-content > :not(.choice-scroll-list, .choice-scroll-content) {
+  flex: none;
+}
+.choice-scroll-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 /* Dropdown panel rows: Country panel, Standard picklist, Owner dropdown. */
 .record-choice-panel {
+  --record-choice-height: var(--size-form-picklist-height);
   box-sizing: border-box;
   width: max-content;
   min-width: min(
@@ -227,21 +250,22 @@
     calc(100dvw - 2 * var(--size-choice-viewport-inset))
   );
   max-width: calc(100dvw - 2 * var(--size-choice-viewport-inset));
-  max-height: var(--available-height);
+  overflow: clip;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-form-control);
   background: var(--color-surface);
   outline: none;
 }
 .record-choice-list {
-  max-height: 100%;
-  overflow: auto;
   padding-block: var(--size-form-list-padding);
   outline: none;
 }
 .record-search-panel .record-choice-list {
   padding-block: 0 var(--size-form-panel-owner-content-bottom);
   padding-top: var(--size-form-panel-list-first-gap);
+}
+.record-search-panel:where([data-filtered]) .record-choice-list {
+  padding-block: var(--space-1) 0;
 }
 .record-owner-panel .record-choice-list {
   padding-top: calc(
@@ -275,7 +299,8 @@
   font-weight: var(--font-weight-semibold);
 }
 .record-choice-row[data-focused]:not([data-selected])::before,
-.record-choice-row[data-hovered]:not([data-selected])::before {
+.record-choice-row[data-hovered]:not([data-selected])::before,
+.record-search-panel:has(input:focus) .record-choice-row[data-search-active]::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -332,19 +357,19 @@
   overflow-wrap: anywhere;
 }
 .record-search-panel {
+  --record-choice-height: var(--size-form-country-height);
   width: max(var(--trigger-width), var(--size-form-panel-search-min-width));
-  height: var(--size-form-country-height);
+}
+.record-search-panel:not([data-filtered]) {
+  height: var(--record-choice-height);
 }
 .record-owner-panel {
+  --record-choice-height: var(--size-form-owner-height);
   width: max(var(--trigger-width), var(--size-form-panel-owner-min-width));
-  height: var(--size-form-owner-height);
+  height: var(--record-choice-height);
 }
 .record-search-dialog {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  max-height: var(--available-height);
-  min-height: 0;
+  max-height: calc(var(--record-choice-height) - 2px);
   outline: none;
 }
 .record-panel-search {
@@ -357,6 +382,32 @@
   width: 100%;
   height: var(--size-form-input-height);
   padding-inline-start: var(--size-form-panel-search-text-inset);
+}
+.record-panel-search:has(:where(.record-panel-search-clear)) .record-control {
+  padding-inline-end: var(--size-form-panel-search-text-inset);
+}
+.record-panel-search-clear {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  inset-block-start: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  transform: translateY(-50%);
+  border-radius: var(--radius-form-control);
+  color: var(--color-text-muted);
+}
+.record-panel-search-clear svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.record-panel-search-clear[data-focus-visible] {
+  outline: 2px solid var(--color-focus-ring);
+}
+.record-choice-empty {
+  padding: var(--space-2) var(--size-form-panel-inset-inline);
+  color: var(--color-text-muted);
 }
 .record-prefix-select .record-control {
   border: 0;
@@ -377,10 +428,6 @@
   color: var(--color-text);
   transform: translateY(-50%);
   pointer-events: none;
-}
-.record-search-dialog .record-choice-list {
-  flex: 1;
-  min-height: 0;
 }
 .record-owner-row {
   height: var(--size-form-panel-owner-row-pitch);

@@ -34,6 +34,7 @@
   max-height: var(--size-filter-operator-list-height);
   padding-bottom: var(--space-1);
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--color-surface);
   outline: none;
 }
@@ -114,10 +115,13 @@
   height: var(--size-filter-currency-range-height);
 }
 
+.filter-choice-popover,
+.filter-user-popover {
+  overflow: clip;
+}
 .filter-choice-popover {
   width: var(--size-filter-choice-width);
   height: var(--size-filter-choice-height);
-  overflow: hidden;
 }
 .filter-choice-content {
   padding: 0;
@@ -128,11 +132,7 @@
 .filter-choice-list {
   margin: 0;
   padding: 0 5px;
-  overflow: auto;
   outline: none;
-}
-.filter-choice-popover .filter-choice-list {
-  height: calc(var(--size-filter-choice-height) - 38px);
 }
 .filter-choice-option {
   display: flex;

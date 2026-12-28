@@ -19,6 +19,9 @@
   border: 0;
   border-radius: var(--radius-status-control);
 }
+.picklist-content {
+  overflow: clip;
+}
 .picklist-pointer {
   position: absolute;
   top: calc(0px - var(--size-status-pointer-height));

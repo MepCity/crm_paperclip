@@ -223,3 +223,119 @@ test("finds an option typed without accents", async () => {
   await user.type(screen.getByRole("textbox"), "igdir");
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Iğdır"]);
 });
+
+test.each([false, true])(
+  "search navigates and picks without submitting with inline=%s",
+  async (inline) => {
+    const user = userEvent.setup();
+    const change = vi.fn();
+    const submit = vi.fn();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <input aria-label="Other field" />
+        <button type="submit">Save</button>
+        <RecordChoice
+          label="Choice"
+          value={null}
+          onChange={change}
+          options={[...options, { value: "al", label: "Alpine" }]}
+          searchable
+          inline={inline}
+        />
+      </form>,
+    );
+    await user.click(screen.getByRole("button", { name: "Choice" }));
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Search" });
+    expect(document.activeElement).toBe(input);
+    await user.type(input, "alp");
+    expect(screen.queryByRole("option", { name: "-None-" })).toBeNull();
+    const alpha = screen.getByRole("option", { name: "Alpha" });
+    const alpine = screen.getByRole("option", { name: "Alpine" });
+    expect(input.getAttribute("aria-activedescendant")).toBe(alpha.id);
+    expect(alpha.hasAttribute("data-search-active")).toBe(true);
+    await user.keyboard("{ArrowDown}");
+    expect(input.getAttribute("aria-activedescendant")).toBe(alpine.id);
+    expect(alpine.hasAttribute("data-search-active")).toBe(true);
+    expect(alpha.hasAttribute("data-search-active")).toBe(false);
+    await user.keyboard("{ArrowUp}");
+    expect(input.getAttribute("aria-activedescendant")).toBe(alpha.id);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(change).toHaveBeenCalledExactlyOnceWith("al");
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  },
+);
+
+test("an empty search cannot choose, clearing restores None, and Escape cancels", async () => {
+  const user = userEvent.setup();
+  const change = vi.fn();
+  const submit = vi.fn();
+  render(
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <button type="submit">Save</button>
+      <RecordChoice label="Choice" value="a" onChange={change} options={options} searchable />
+    </form>,
+  );
+  const trigger = screen.getByRole("button", { name: "Choice" });
+  await user.click(trigger);
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Search" });
+  await user.type(input, "missing");
+  expect(screen.getByRole("status").textContent).toBe("No results found");
+  expect(input.hasAttribute("aria-activedescendant")).toBe(false);
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(change).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Clear search query" }));
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  expect(screen.getByRole("option", { name: "-None-" })).toBeTruthy();
+  await user.type(input, "alp");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+});
+
+test("opening search scrolls its list to a stored option", async () => {
+  const user = userEvent.setup();
+  const rect = vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute("role") === "listbox") return new DOMRect(0, 0, 300, 200);
+      if (this.getAttribute("role") === "option" && this.textContent === "Option 20")
+        return new DOMRect(0, 640, 300, 32);
+      return new DOMRect();
+    });
+  try {
+    render(
+      <RecordChoice
+        label="Choice"
+        value="20"
+        onChange={() => {}}
+        options={Array.from({ length: 20 }, (_, index) => ({
+          value: String(index + 1),
+          label: `Option ${index + 1}`,
+        }))}
+        searchable
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Choice" }));
+    const list = screen.getByRole("listbox");
+    await waitFor(() => expect(list.scrollTop).toBe(472));
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search" }));
+  } finally {
+    rect.mockRestore();
+  }
+});

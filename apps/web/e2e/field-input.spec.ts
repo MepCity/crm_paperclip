@@ -468,15 +468,14 @@ test("standard, searchable and owner panel geometry matches the dropdown table",
   const first = await countrySelected.boundingBox();
   expect((second?.y ?? 0) - (first?.y ?? 0)).toBe(32);
   await search.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await expect(countryUnselected).toHaveAttribute("data-focused", "true");
+  await expect(countryUnselected).toHaveAttribute("data-search-active", "true");
   await expectInsetUnselectedHighlight(countryUnselected, panel);
   await search.focus();
   await countryUnselected.hover();
   await expect(countryUnselected).toHaveAttribute("data-hovered", "true");
   await expectInsetUnselectedHighlight(countryUnselected, panel);
   await search.fill("ALP");
-  await expect(panel.getByRole("option")).toHaveCount(2);
+  await expect(panel.getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Escape");
   const owner = demo.getByRole("button", { name: "ownerlookup filled", exact: true });
   await hydrate(owner);
@@ -608,6 +607,59 @@ test("open form panels meet the accessibility baseline", async ({ page }) => {
       include: ['[role="dialog"]'],
       exclude: [...DEV_UI_A11Y_EXCLUDE],
     });
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("neighboring choice panels keep their overflow inside the list in a short viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1485, height: 300 });
+  await openGallery(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  const filter = page.getByRole("region", { name: "Field filter editors", exact: true });
+  const stage = page
+    .getByRole("region", { name: "status ribbon", exact: true })
+    .locator('[data-status-demo="wide"] [aria-current="step"]')
+    .getByRole("button");
+  for (const [trigger, selector, role] of [
+    [
+      filter.getByRole("button", { name: "Sample picklist value" }),
+      ".filter-choice-popover",
+      "listbox",
+    ],
+    [
+      page.getByRole("button", { name: "Nothing chosen", exact: true }),
+      ".searchable-select-panel",
+      "listbox",
+    ],
+    [stage, ".picklist-stage", "menu"],
+  ] as const) {
+    await hydrate(trigger);
+    await trigger.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await trigger.click();
+    const panel = page.locator(selector).filter({ visible: true });
+    const list = panel.getByRole(role);
+    await expect
+      .poll(() =>
+        list.evaluate((element, panelSelector) => {
+          const panelBounds = element.closest(panelSelector)?.getBoundingClientRect();
+          const listBounds = element.getBoundingClientRect();
+          return (
+            !!panelBounds &&
+            listBounds.bottom <= panelBounds.bottom &&
+            element.scrollHeight > element.clientHeight
+          );
+        }, selector),
+      )
+      .toBe(true);
+    const box = await bounds(list);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const start = await list.evaluate((element) => element.scrollTop);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(start);
     await page.keyboard.press("Escape");
   }
 });

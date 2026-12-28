@@ -150,8 +150,8 @@ export function MultiSelect({
       <Popover
         title={label}
         hideTitle
-        className={variant === "users" ? "filter-user-popover" : "filter-choice-popover"}
-        contentClassName="filter-choice-content"
+        className={`choice-scroll-panel ${variant === "users" ? "filter-user-popover" : "filter-choice-popover"}`}
+        contentClassName="choice-scroll-content filter-choice-content"
       >
         {variant === "users" ? (
           <div className="filter-user-header">
@@ -204,7 +204,7 @@ export function MultiSelect({
             // Keep selected options hidden by search; RAC receives the complete selection.
             onChange(keys === "all" ? options.map((option) => option.id) : [...keys].map(String));
           }}
-          className={`filter-choice-list ${variant === "users" ? "filter-user-body" : ""}`}
+          className={`choice-scroll-list filter-choice-list ${variant === "users" ? "filter-user-body" : ""}`}
         >
           {grouped
             ? groups.map((group) => (

@@ -276,13 +276,41 @@ test("searchable list focuses search, filters case insensitively and retains unl
   expect(document.activeElement).toBe(input);
   expect(screen.getByRole("option", { name: "Stored short value" })).toBeTruthy();
   await user.type(input, "ALP");
-  expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual([
-    "-None-",
-    "Alpha",
-  ]);
-  await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+  expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual(["Alpha"]);
+  await user.keyboard("{Enter}");
   expect(change).toHaveBeenLastCalledWith("a");
 });
+test.each([
+  { count: 8, inline: false },
+  { count: 9, inline: false },
+  { count: 8, inline: true },
+  { count: 9, inline: true },
+])(
+  "picklist search counts $count offered choices with inline=$inline",
+  async ({ count, inline }) => {
+    const user = userEvent.setup();
+    const inventory = [
+      { storedValue: "-None-", displayValue: "-None-" },
+      ...Array.from({ length: count }, (_, index) => ({
+        storedValue: String(index),
+        displayValue: `Option ${index + 1}`,
+      })),
+    ];
+    render(
+      <Controlled
+        type="picklist"
+        options={inventory}
+        inline={inline}
+        initial="Previously stored"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Example" }));
+    expect(screen.getAllByRole("option")).toHaveLength(count + 2);
+    const search = screen.queryByRole("textbox", { name: "Search" });
+    if (count === 8) expect(search).toBeNull();
+    else expect(document.activeElement).toBe(search);
+  },
+);
 test("empty searchable inventory shows only None", async () => {
   const user = userEvent.setup();
   render(<Controlled type="picklist" searchable options={[]} />);

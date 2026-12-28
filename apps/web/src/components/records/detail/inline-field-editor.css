@@ -122,6 +122,7 @@
 /* Keep the inline highlight independent of standard form panel pseudo fills. */
 .record-choice-panel.record-inline-choice-panel .record-choice-row[data-selected],
 .record-choice-panel.record-inline-choice-panel .record-choice-row[data-focused],
+.record-inline-choice-panel:has(input:focus) .record-choice-row[data-search-active],
 .record-choice-panel.record-inline-choice-panel .record-choice-row[data-hovered] {
   background: var(--color-surface-selected);
 }

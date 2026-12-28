@@ -99,10 +99,11 @@ export function PicklistMenu({
       <Popover
         placement={appearance === "stage" ? "bottom start" : "bottom end"}
         offset={appearance === "stage" ? 0 : 8.5}
-        className={`picklist-popover picklist-${appearance}`}
+        className={`choice-scroll-panel picklist-popover picklist-${appearance}`}
       >
         {appearance === "terminal" && <span className="picklist-pointer" aria-hidden />}
         <div
+          className="choice-scroll-content picklist-content"
           onKeyDownCapture={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -111,7 +112,7 @@ export function PicklistMenu({
             }
           }}
         >
-          <Dialog aria-label={label} className="outline-none">
+          <Dialog aria-label={label} className="choice-scroll-content outline-none">
             <TextField value={query} onChange={setQuery} className="picklist-search">
               <Label className="sr-only">{searchLabel}</Label>
               <Icons.filterSearch aria-hidden className="picklist-magnifier" />
@@ -138,7 +139,7 @@ export function PicklistMenu({
               selectionMode="single"
               selectedKeys={selected ? [selected.id] : []}
               onAction={select}
-              className="picklist-options"
+              className="choice-scroll-list picklist-options"
             >
               {groups
                 ? filtered.map((group) => (

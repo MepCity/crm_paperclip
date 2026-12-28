@@ -46,11 +46,11 @@ export function SuggestionField({
       <SuggestionInput maxLength={maxLength} />
       <FieldError className="record-form-validation-error">{errorMessage}</FieldError>
       <Popover
-        className="record-choice-panel"
+        className="choice-scroll-panel record-choice-panel"
         style={{ width: "var(--trigger-width)" }}
         placement="bottom start"
       >
-        <ListBox<{ id: string; label: string }> className="record-choice-list">
+        <ListBox<{ id: string; label: string }> className="choice-scroll-list record-choice-list">
           {(item) => (
             <ListBoxItem id={item.id} textValue={item.label} className="record-choice-row">
               {item.label}

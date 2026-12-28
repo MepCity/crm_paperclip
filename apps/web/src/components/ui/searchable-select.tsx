@@ -159,8 +159,8 @@ export function SearchableSelect<T extends object>({
           hideTitle
           offset={offset}
           placement="bottom start"
-          className={`selection-panel ${popoverClassName ?? ""}`}
-          contentClassName={contentClassName}
+          className={`choice-scroll-panel searchable-select-panel selection-panel ${popoverClassName ?? ""}`}
+          contentClassName={`choice-scroll-content ${contentClassName ?? ""}`}
         >
           <div className={searchClassName}>
             <TextField
@@ -180,7 +180,7 @@ export function SearchableSelect<T extends object>({
               selectedVisible && selectedKey != null ? new Set([selectedKey]) : new Set<string>()
             }
             onSelectionChange={choose}
-            className={`outline-none ${listClassName ?? ""}`}
+            className={`choice-scroll-list outline-none ${listClassName ?? ""}`}
           >
             {children}
           </ListBox>
