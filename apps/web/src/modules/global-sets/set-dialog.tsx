@@ -14,12 +14,13 @@ import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { controlClass } from "@/components/records/criteria/control-class";
 import { picklistColor } from "@/components/records/picklist-color";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Menu, MenuButton, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { hasMultipleLines } from "../settings-modules/field-draft";
 import { MoveButtons, moved, PipelineModal, useChange } from "../settings-pipelines/parts";
-import { loadGlobalSet, loadValueImpact, saveGlobalSet } from "./actions";
+import { deleteGlobalSet, loadGlobalSet, loadValueImpact, saveGlobalSet } from "./actions";
 import { isReplaced } from "./replaced";
 import {
   addSetLabels,
@@ -153,6 +154,8 @@ function SetEditor({
   const [impacts, setImpacts] = useState<ValueImpact[] | null>(null);
   const [replace, setReplace] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deletableSet = set && !set.ready ? set : null;
 
   const limit = valueLimit(set?.id);
   const change = (next: SetDraft) => {
@@ -218,7 +221,9 @@ function SetEditor({
       </PipelineModal>
     );
 
-  const shownError = error ?? (checked && problem ? t(problem.key, problem.values) : null);
+  const shownError = confirmDelete
+    ? null
+    : (error ?? (checked && problem ? t(problem.key, problem.values) : null));
   const add = (labels: readonly string[]): string | null => {
     const result = addSetLabels(draft, labels, { limit });
     if (!result.ok) return t(result.error.key, result.error.values);
@@ -391,6 +396,44 @@ function SetEditor({
         />
         {text("colors")}
       </label>
+      {deletableSet && (
+        <div>
+          <span title={deletableSet.usedIn.length ? text("inUse") : undefined}>
+            <Button
+              variant="secondary"
+              size="sm"
+              isDisabled={busy || deletableSet.usedIn.length > 0}
+              aria-label={text("deleteSet", { name: deletableSet.name })}
+              onPress={() => {
+                clear();
+                setConfirmDelete(true);
+              }}
+            >
+              {t("common.actions.delete")}
+            </Button>
+          </span>
+          <ConfirmDialog
+            tone="danger"
+            isOpen={confirmDelete}
+            onOpenChange={(open) => {
+              if (!open) {
+                clear();
+                setConfirmDelete(false);
+              }
+            }}
+            title={text("deleteTitle", { name: deletableSet.name })}
+            message={text("deleteMessage")}
+            confirmLabel={text("deleteConfirm")}
+            cancelLabel={t("common.actions.cancel")}
+            busy={busy}
+            errorMessage={error}
+            onConfirm={async () => {
+              if (await run(() => deleteGlobalSet(orgSlug, deletableSet.id, deletableSet.name)))
+                onSaved();
+            }}
+          />
+        </div>
+      )}
     </PipelineModal>
   );
 }

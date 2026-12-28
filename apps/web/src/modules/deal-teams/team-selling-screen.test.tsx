@@ -34,6 +34,9 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 it("starts from an empty page and saves the first setup", async () => {
   const user = userEvent.setup();
   show(null);
+  const intro = screen.getByRole("region", { name: "Team Selling & Deal Splits" });
+  expect(within(intro).getByRole("heading", { name: "Team Selling" })).toBeTruthy();
+  expect(intro.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   await user.click(button("Get Started"));
   await user.click(button("Add Role"));
   await user.type(screen.getByLabelText("Name of role 4"), "Legal");

@@ -326,6 +326,12 @@ html[data-motion="minimum"] .settings-page .animate-spin {
   .settings-card {
     flex: 1;
   }
+
+  .settings-page:has(> .field-masking-settings) {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 47.999rem) {

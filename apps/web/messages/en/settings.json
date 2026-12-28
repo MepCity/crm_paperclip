@@ -1093,7 +1093,7 @@
   "layoutStatus": "{name} layout status",
   "globalSets": {
     "title": "Global Sets",
-    "intro": "Global sets are lists of values that pick lists of several modules can share.",
+    "intro": "Global sets define custom picklist values that multiple picklist fields can share across modules.",
     "create": "Create Global Set",
     "edit": "Edit {name}",
     "search": "Search global sets",
@@ -1101,8 +1101,8 @@
     "noMatch": "No global set matches your search.",
     "name": "Global Set Name",
     "usedIn": "Used In",
-    "createdBy": "Created By",
-    "modifiedBy": "Modified By",
+    "createdBy": "Created By:",
+    "modifiedBy": "Modified By:",
     "actions": "Actions",
     "by": "{name}, {time}",
     "names": {

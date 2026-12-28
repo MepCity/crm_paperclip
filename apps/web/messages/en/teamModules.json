@@ -286,6 +286,7 @@
   },
   "newConfigurations": "New Configurations",
   "list": {
+    "intro": "Manage your organization and team modules, their fields, and their layouts.",
     "filter": "Kind of module",
     "all": "All modules",
     "organization": "Organization modules",

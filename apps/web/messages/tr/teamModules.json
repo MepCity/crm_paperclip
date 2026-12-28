@@ -286,6 +286,7 @@
   },
   "newConfigurations": "Yeni Yapılandırmalar",
   "list": {
+    "intro": "Kuruluş ve ekip modüllerinizi, alanlarını ve düzenlerini yönetin.",
     "filter": "Modül türü",
     "all": "Tüm Modüller",
     "organization": "Kuruluş Modülleri",
