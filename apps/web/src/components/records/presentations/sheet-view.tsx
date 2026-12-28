@@ -34,7 +34,6 @@ import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { recordAllows, useModulePermission } from "@/lib/access";
 import { useModule, useUpdateRecord } from "@/lib/api/client/hooks";
-import { isPhoneLayout } from "@/lib/preferences";
 import { recordFormat } from "@/lib/records/record-format";
 
 export interface SheetViewProps {
@@ -142,7 +141,7 @@ export function SheetView({
     if (step) {
       event.preventDefault();
       const order = columns.map((_, index) => index);
-      if (step[1] && nameColumn > 0 && isPhoneLayout()) {
+      if (step[1] && nameColumn > 0 && window.matchMedia?.("(width < 48rem)").matches) {
         order.splice(nameColumn, 1);
         order.unshift(nameColumn);
       }

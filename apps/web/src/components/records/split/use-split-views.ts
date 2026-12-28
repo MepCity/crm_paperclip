@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
-import { useListLayoutPreference } from "@/lib/preferences";
+import { usePreference } from "@/lib/preferences";
 
 const PATH = "/crm/v2.2/split_views";
 /** The open split view in the address of the list. */
@@ -43,7 +43,7 @@ export function useSplitViews(module: string) {
   const queryKey = splitViewsKey(orgSlug, module);
   const query = useQuery({ queryKey, queryFn: () => readSplitViews(orgSlug, module) });
   const requested = useSearchParams().get(SPLIT_PARAM);
-  const [last, setLast] = useListLayoutPreference(`split.view.${module}`, "");
+  const [last, setLast] = usePreference(`split.view.${module}`, "");
   const views = query.data?.views ?? [];
   const defaultId = query.data?.defaultId ?? null;
   const byId = (id: string | null) => views.find((view) => view.id === id);

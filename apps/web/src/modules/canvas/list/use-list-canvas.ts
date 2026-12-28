@@ -5,7 +5,7 @@ import type { CanvasView, ListStyle } from "@crm/core/canvas/model";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useMemo } from "react";
 import { apiFetch } from "@/lib/api/client/fetch";
-import { isPhoneLayout, useListLayoutPreference } from "@/lib/preferences";
+import { usePreference } from "@/lib/preferences";
 import { listCanvasPreference } from "./choice-cookie";
 import { useRememberCanvasChoice } from "./remember-choice";
 
@@ -38,13 +38,10 @@ export function useListCanvas(
   /** Off while the list is shown in another way. */
   shown: boolean,
 ): Omit<ListCanvas, "choose"> {
-  const [chosen, save] = useListLayoutPreference(listCanvasPreference(module), "");
-  const [custom, saveCustom] = useListLayoutPreference(
-    `${listCanvasPreference(module)}.custom`,
-    "",
-  );
-  const [tile, saveTile] = useListLayoutPreference(`${listCanvasPreference(module)}.tile`, "");
-  const [table, saveTable] = useListLayoutPreference(`${listCanvasPreference(module)}.table`, "");
+  const [chosen, save] = usePreference(listCanvasPreference(module), "");
+  const [custom, saveCustom] = usePreference(`${listCanvasPreference(module)}.custom`, "");
+  const [tile, saveTile] = usePreference(`${listCanvasPreference(module)}.tile`, "");
+  const [table, saveTable] = usePreference(`${listCanvasPreference(module)}.table`, "");
   const last = { custom, tile, table };
   const saveLast = { custom: saveCustom, tile: saveTile, table: saveTable };
   const remember = useRememberCanvasChoice(orgSlug);
@@ -83,7 +80,7 @@ export function useListCanvas(
       const style = designs.find((item) => item.id === design)?.listStyle;
       if (style) saveLast[style](design);
       save(design);
-      if (!isPhoneLayout()) remember({ module, design });
+      remember({ module, design });
     },
   };
 }

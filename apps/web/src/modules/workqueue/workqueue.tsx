@@ -24,7 +24,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { isPhoneLayout, useListLayoutPreference } from "@/lib/preferences";
+import { usePreference } from "@/lib/preferences";
 import { recordFormat } from "@/lib/records/record-format";
 import { moduleEntry } from "@/modules/directory";
 import "./workqueue.css";
@@ -180,7 +180,7 @@ export function Workqueue({
   const [specificDate, setSpecificDate] = useState(
     typeof period === "string" ? today : period.date,
   );
-  const [storedWidthsRaw, setStoredWidthsRaw] = useListLayoutPreference(
+  const [storedWidthsRaw, setStoredWidthsRaw] = usePreference(
     `workqueue-column-widths:${view.id}:${selected}`,
     "{}",
   );
@@ -231,13 +231,13 @@ export function Workqueue({
     const target = layout.views.find((item) => item.id === id);
     const first = target && id !== HOME_QUEUE_VIEW ? queueRows(target)[0]?.id : undefined;
     const next = queue ?? first ?? "tasks";
-    if (!isPhoneLayout()) rememberQueue(orgSlug, id, next);
+    rememberQueue(orgSlug, id, next);
     const address = workqueueHref(base, { view: id, queue: next, period: periodParam });
     go(address);
   }
   function select(id: string) {
     setSelected(id);
-    if (!isPhoneLayout()) rememberQueue(orgSlug, view.id, id);
+    rememberQueue(orgSlug, view.id, id);
     const address = href(id);
     // A queue already loaded on page 1 only changes the address, unless the answer for another
     // queue is still on its way: that one would bring its own address and queue back.
