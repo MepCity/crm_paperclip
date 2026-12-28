@@ -199,7 +199,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   } = definition;
 
   const [activeSubtab, setActiveSubtab] = useState(subtabs?.[0]?.id ?? "");
-  const displayTitle = adapter.getRelatedListTitle(id, title);
+  const displayTitle = definition.typedTitle ? title : adapter.getRelatedListTitle(id, title);
   const metadata = context?.parentMetadata;
   const columnModule =
     metadata && (definition.columnModule ?? standardRelatedListModule(metadata.apiName, id));
@@ -222,7 +222,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     orgSlug: "",
     recordPath: () => "#",
     ...context,
-    definition,
+    definition: displayTitle === title ? definition : { ...definition, title: displayTitle },
   });
   const customBody = definition.renderBody?.({
     orgSlug: "",

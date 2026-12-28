@@ -1,5 +1,6 @@
 import { isUnfinishedAlarm, parseAlarm, repeatRule } from "@crm/core/activity-automation/values";
-import { isRecordInstant } from "@crm/core/format";
+import { numberTooLarge } from "@crm/core/errors";
+import { isRecordInstant, numberExceedsLimits, parseNumberInput } from "@crm/core/format";
 import { enteredField, isMaskText } from "@crm/core/masking/model";
 import {
   coordinateRange,
@@ -36,14 +37,28 @@ export type ValidationTexts = {
   format: (label: string) => string;
   lookup: (label: string) => string;
   uploading: (label: string) => string;
+  numberTooLarge?: (value: string | number, field: FieldDefinition) => string | undefined;
 };
 
 const ENGLISH_TEXTS: ValidationTexts = {
   empty: validationEmptyMessage,
   format: validationFormatMessage,
   lookup: validationLookupMessage,
+  numberTooLarge: (value, field) =>
+    oversizedNumber(value, field, { locale: "en-US" }) ? numberTooLarge().text : undefined,
   uploading: (label) => `Wait until the files of ${label} are uploaded.`,
 };
+
+export function oversizedNumber(
+  value: string | number,
+  field: FieldDefinition,
+  format: Parameters<typeof parseNumberInput>[1],
+): boolean {
+  const limits = { maximumDigits: field.maxLength, integer: field.dataType === "integer" };
+  if (typeof value === "number") return numberExceedsLimits(value, limits);
+  const parsed = parseNumberInput(value, format, limits);
+  return parsed.kind === "invalid" && parsed.reason === "tooLarge";
+}
 
 function textsFor(formatEmpty?: ((label: string) => string) | ValidationTexts): ValidationTexts {
   if (!formatEmpty) return ENGLISH_TEXTS;
@@ -112,6 +127,17 @@ function validateField(
   if (field.dataType === "ALARM" && isUnfinishedAlarm(value)) return texts.format(label);
 
   // A numeric input hands over the typed text while it is not a number the field accepts.
+  if (
+    field.dataType === "integer" ||
+    field.dataType === "double" ||
+    field.dataType === "currency"
+  ) {
+    if (untouched) return undefined;
+    if (typeof normalized === "number" || typeof normalized === "string") {
+      const sizeError = texts.numberTooLarge?.(normalized, field);
+      if (sizeError) return sizeError;
+    }
+  }
   if (field.dataType === "integer") {
     if (!Number.isInteger(normalized)) return texts.format(label);
   }

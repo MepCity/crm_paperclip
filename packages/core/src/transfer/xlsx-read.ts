@@ -1,4 +1,5 @@
 import { AppError } from "../errors";
+import { decimalNotation, losesNumericDigits } from "../format/number-input";
 import { turnTaker } from "../turns";
 import { MAX_CONSECUTIVE_BLANK_ROWS } from "./csv";
 import { PackedFile, PackedFileError } from "./packed-file";
@@ -64,8 +65,7 @@ const LAST_DAY = 2_958_466;
 
 /** A day number and its fraction as the wall clock the cell shows. */
 function cellOfNumber(value: number, look: Look, from1904: boolean): [string, number] {
-  if (look === "percent") return [plainNumber(value * 100), NUMBER_CELL];
-  if (look === "plain" || value < 0 || value >= LAST_DAY) return [plainNumber(value), NUMBER_CELL];
+  if (value < 0 || value >= LAST_DAY) return [plainNumber(value), NUMBER_CELL];
   let seconds = Math.round(value * DAY_SECONDS);
   if (look === "elapsed" || (look === "time" && value < 1)) {
     const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
@@ -402,12 +402,23 @@ class Workbook {
     // An error such as #N/A is no value.
     if (type === "e" || !value.trim()) return ["", TEXT_CELL];
     if (type === "d") return [value.trim().replace(/(\.\d+)?Z?$/, ""), DATE_CELL];
-    const number = Number(value);
-    if (!Number.isFinite(number)) return ["", TEXT_CELL];
+    const source = value.trim();
     const look = this.looks[style] ?? "plain";
-    // Programs write record ids with more digits than a number holds.
-    if (look === "plain" && /^\s*-?\d+\s*$/.test(value)) return [value.trim(), NUMBER_CELL];
-    return cellOfNumber(number, look, this.from1904);
+    if (
+      (look === "plain" || look === "percent") &&
+      /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(source)
+    ) {
+      const digits = decimalNotation(source, look === "percent" ? 2 : 0);
+      const number = Number(digits);
+      if (!losesNumericDigits(digits, number) && !Number.isInteger(number)) {
+        const clean = Number(number.toPrecision(15));
+        // Keep the existing removal of calculation noise beyond the supported decimal places.
+        if (clean.toFixed(9) === number.toFixed(9)) return [plainNumber(clean), NUMBER_CELL];
+      }
+      return [digits, NUMBER_CELL];
+    }
+    const number = Number(source);
+    return Number.isFinite(number) ? cellOfNumber(number, look, this.from1904) : ["", TEXT_CELL];
   }
 }
 

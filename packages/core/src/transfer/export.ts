@@ -17,6 +17,7 @@ import type {
 } from "../records/contract";
 import { fileNames, isFileField } from "../records/files";
 import { isMultiLookup, linkedRefs } from "../records/multi-lookup";
+import { historyDurationDigits } from "../records/picklist-history";
 import { serializeCsv, serializeRow } from "./csv";
 import { type ExportFile, type ExportFileWriter, exportFileWriter } from "./export-file";
 import { allView, nameFieldOf } from "./import";
@@ -162,8 +163,13 @@ export async function writeRecordsCsv(
       ];
     if (isFileField(field)) return [fileNames(value)];
     if (isCommentList(field)) return [commentsText(value) ?? ""];
-    if (typeof value === "number" && context.numberFormat)
-      return [formatNumberInput(value, context.numberFormat)];
+    if (typeof value === "number") {
+      const durationDigits = historyDurationDigits(field);
+      if (context.numberFormat || durationDigits !== undefined)
+        return [
+          formatNumberInput(value, context.numberFormat ?? { locale: "en-US" }, durationDigits),
+        ];
+    }
     // An all-day event has a day and no clock, so its stored day is written as it is.
     if (
       field.dataType === "datetime" &&

@@ -376,6 +376,7 @@ function TypedFieldInput({
           minValue={numberLimits?.min}
           maxValue={numberLimits?.max}
           maximumFractionDigits={fieldFractionDigits(field)}
+          maximumDigits={field.maxLength}
           prefix={
             field.dataType === "currency" && currencyPrefix ? (
               <span className="record-currency-prefix">

@@ -52,7 +52,9 @@ export type FormatOptions = {
 export * from "./fiscal-year";
 export {
   formatNumberInput,
+  losesNumericDigits,
   type NumberSeparators,
+  numberExceedsLimits,
   numberSeparators,
   type ParsedNumber,
   parseNumberInput,

@@ -11,6 +11,13 @@ export const LINE_ITEM_DECIMALS = 9;
 /** Decimals of an amount unless the home currency says otherwise. */
 export const AMOUNT_DECIMALS = 2;
 
+export const LINE_NUMBER_FIELDS = [
+  "Quantity",
+  "List_Price",
+  "Discount",
+  "Discount_Percentage",
+] as const;
+
 export interface LineItemInput {
   id?: string;
   Product_Name: { module: string; id: string; name?: string } | null;
@@ -102,24 +109,43 @@ export function computeLineItemTotals(
   const places = options.decimals ?? AMOUNT_DECIMALS;
   const round = (value: number) => roundAmount(value, places);
   const errors: FieldErrorInput = {};
-  const fail = (key: string, message: string | ErrorText) => {
+  const fail = (key: string, message: ErrorText) => {
     errors[key] = [message];
   };
   const allowEmpty = options.allowEmpty === true;
   if (!allowEmpty && (items.length < MIN_LINE_ITEMS || items.length > MAX_LINE_ITEMS))
-    fail(itemsField, `Add between ${MIN_LINE_ITEMS} and ${MAX_LINE_ITEMS} line items.`);
+    fail(
+      itemsField,
+      errorText(
+        "lineItemCount",
+        `Add between ${MIN_LINE_ITEMS} and ${MAX_LINE_ITEMS} line items.`,
+        { min: MIN_LINE_ITEMS, max: MAX_LINE_ITEMS },
+      ),
+    );
   else if (allowEmpty && items.length > MAX_LINE_ITEMS)
-    fail(itemsField, `Add between 0 and ${MAX_LINE_ITEMS} line items.`);
+    fail(
+      itemsField,
+      errorText("lineItemCount", `Add between 0 and ${MAX_LINE_ITEMS} line items.`, {
+        min: 0,
+        max: MAX_LINE_ITEMS,
+      }),
+    );
   const lines = items.map((item, index): LineItemTotals => {
     const key = (field: string) => `${itemsField}[${index}].${field}`;
     if (!item.Product_Name)
       fail(key("Product_Name"), errorText("requiredField", "This field is required."));
     if (!finite(item.Quantity) || item.Quantity <= 0 || !fitsDecimals(item.Quantity))
-      fail(key("Quantity"), "Quantity must be greater than 0 with at most 9 decimals.");
+      fail(
+        key("Quantity"),
+        errorText("lineItemQuantity", "Quantity must be greater than 0 with at most 9 decimals."),
+      );
     if (!finite(item.List_Price) || item.List_Price < 0)
-      fail(key("List_Price"), "List price cannot be negative.");
+      fail(key("List_Price"), errorText("lineItemNegativePrice", "List price cannot be negative."));
     else if (!fitsDecimals(item.List_Price))
-      fail(key("List_Price"), "List price can have at most 9 decimals.");
+      fail(
+        key("List_Price"),
+        errorText("lineItemPriceDecimals", "List price can have at most 9 decimals."),
+      );
     const quantity = finite(item.Quantity) ? item.Quantity : 0;
     const listPrice = finite(item.List_Price) ? item.List_Price : 0;
     const product = quantity * listPrice;
@@ -133,7 +159,10 @@ export function computeLineItemTotals(
     let discount: number;
     if (percent !== null) {
       if (!finite(percent) || percent < 0 || percent > 100)
-        fail(key("Discount_Percentage"), "Discount must be between 0 and 100 percent.");
+        fail(
+          key("Discount_Percentage"),
+          errorText("discountPercentRange", "Discount must be between 0 and 100 percent."),
+        );
       discount = Decimal.of(total)
         .percent(finite(percent) ? percent : 0)
         .round(places);
@@ -141,12 +170,16 @@ export function computeLineItemTotals(
       const entered = item.Discount ?? 0;
       discount = finite(entered) && entered !== 0 ? round(entered) : 0;
       if (!finite(entered) || entered < 0 || discount > total)
-        fail(key("Discount"), "Discount must be between 0 and the line total.");
+        fail(
+          key("Discount"),
+          errorText("lineItemDiscountRange", "Discount must be between 0 and the line total."),
+        );
     }
     const afterDiscount = discount === 0 ? total : Decimal.of(total).minus(discount).round(places);
     const lineTax: LineTaxValue[] = (item.Line_Tax ?? []).map((tax) => {
       const percentage = tax.percentage;
-      if (!finite(percentage) || percentage < 0) fail(key("Line_Tax"), "Choose a listed tax.");
+      if (!finite(percentage) || percentage < 0)
+        fail(key("Line_Tax"), errorText("listedTax", "Choose a listed tax."));
       const pct = finite(percentage) ? percentage : 0;
       return {
         name: tax.name,
@@ -178,14 +211,20 @@ export function computeLineItemTotals(
   let headerDiscount: number;
   if (headerPercent !== null) {
     if (!finite(headerPercent) || headerPercent < 0 || headerPercent > 100)
-      fail("Discount_Percentage", "Discount must be between 0 and 100 percent.");
+      fail(
+        "Discount_Percentage",
+        errorText("discountPercentRange", "Discount must be between 0 and 100 percent."),
+      );
     headerDiscount = Decimal.of(subTotal)
       .percent(finite(headerPercent) ? headerPercent : 0)
       .round(places);
   } else {
     const entered = header.Discount ?? 0;
     if (!finite(entered) || entered < 0 || round(entered) > subTotal)
-      fail("Discount", "Discount must be between 0 and the sub total.");
+      fail(
+        "Discount",
+        errorText("documentDiscountRange", "Discount must be between 0 and the sub total."),
+      );
     headerDiscount = round(finite(entered) ? entered : 0);
   }
   const taxable = Decimal.of(subTotal).minus(headerDiscount);
@@ -193,7 +232,7 @@ export function computeLineItemTotals(
     (header.Header_Tax ?? []).map(({ percentage }) => taxable.percent(percentage).round(places)),
   ).round(places);
   const adjustmentInput = header.Adjustment ?? 0;
-  if (!finite(adjustmentInput)) fail("Adjustment", "Enter a number.");
+  if (!finite(adjustmentInput)) fail("Adjustment", errorText("enterNumber", "Enter a number."));
   const adjustment = round(finite(adjustmentInput) ? adjustmentInput : 0);
   const grandTotal = taxable.plus(headerTax).plus(adjustment).round(places);
   // A document never totals below zero; only the adjustment can take it there.

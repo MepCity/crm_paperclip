@@ -129,7 +129,12 @@ import {
   textValue,
 } from "./form-model";
 import { FormRow, type FormRowColumn } from "./form-row";
-import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
+import {
+  fieldConflict,
+  fieldConflictSummary,
+  formSaveBannerMessage,
+  formSaveFieldErrors,
+} from "./form-save-error";
 import { FormSection } from "./form-section";
 import { validateRanges, validateRecordForm } from "./form-validation";
 import { OwnerThresholdNotice } from "./owner-threshold-notice";
@@ -1101,7 +1106,19 @@ function LoadedRecordForm({
         const field = names[index] ?? "";
         return !byName.has(field) || isHidden(field) || wizard?.asked.has(field) === false;
       });
-      if (elsewhere.length) setBannerMessage([...new Set(elsewhere)].join(" "));
+      const duplicate = fieldConflict(error);
+      const duplicateLabel =
+        duplicate &&
+        (labelsByField.get(duplicate.field) ??
+          metadata.fields.find((field) => field.apiName === duplicate.field && field.views.view)
+            ?.label);
+      const summary = fieldConflictSummary(
+        duplicate,
+        duplicateLabel,
+        t("serverErrors.messages.uniqueValue"),
+      );
+      if (summary) setBannerMessage(summary);
+      else if (elsewhere.length) setBannerMessage([...new Set(elsewhere)].join(" "));
       return;
     }
     if (error instanceof SchemaRevisionMismatchError) setSchemaChanged(true);

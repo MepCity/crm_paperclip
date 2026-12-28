@@ -119,7 +119,9 @@ export type Operation = {
 const ok = (body: unknown): OperationResult => ({ status: 200, body });
 const empty = (): OperationResult => ({ status: 204, body: null });
 const moduleOf = (input: OperationRequest) =>
-  input.params?.module ?? input.query.module ?? invalid("module", "Choose a module.");
+  input.params?.module ??
+  input.query.module ??
+  invalid("module", errorText("chooseModule", "Choose a module."));
 const viewIdOf = (input: OperationRequest) =>
   input.query.cvid || invalid("viewId", "Choose a view.");
 const recordIdOf = (input: OperationRequest) => input.params?.recordId || invalid("id");
@@ -206,8 +208,8 @@ async function writerOf(
         });
       return written(record, "record added");
     },
-    async change(id: string, row: unknown) {
-      const fields = decodeInput(row, metadata);
+    async change(id: string, row: unknown, omitId = false) {
+      const fields = decodeInput(row, metadata, omitId);
       const [options] = writeOptions(body);
       const seen =
         body.seen === undefined ? undefined : update?.decodeSeen(body.seen, fields, metadata);
@@ -471,11 +473,16 @@ export const operations = {
       await records.getModule(module);
       if (isConvertible(module)) {
         const target = input.query.target ?? "Invoices";
-        if (!records.convertDocument) invalid("module", "Document conversion is not supported.");
+        if (!records.convertDocument)
+          invalid(
+            "module",
+            errorText("documentConversionUnsupported", "Document conversion is not supported."),
+          );
         if (target !== "Invoices" && target !== "Sales_Orders") invalid("target");
         return ok({ id: await records.convertDocument(module, recordIdOf(input), target) });
       }
-      if (module !== "Leads") invalid("module", "Only leads can be converted.");
+      if (module !== "Leads")
+        invalid("module", errorText("leadConversionModule", "Only leads can be converted."));
       const body = await bodyWith(input, "convert", ["account", "contact", "deal", "contactRole"]);
       const [account, contact, deal] = await Promise.all([
         convertTarget(records, "Accounts", body.account, "account"),
@@ -612,7 +619,8 @@ export const operations = {
         throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
       const metadata = await records.getModule(PROJECTS);
       const { data, template_id } = await bodyWith(input, "data", ["data", "template_id"]);
-      if (!Array.isArray(data) || data.length !== 1) invalid("data", "Send exactly one record.");
+      if (!Array.isArray(data) || data.length !== 1)
+        invalid("data", errorText("sendOneRecord", "Send exactly one record."));
       if (typeof template_id !== "string") return invalid("template_id");
       const fields = decodeInput((data as unknown[])[0], metadata);
       const { id } = await createProjectFromTemplate(records, template_id, fields);
@@ -879,13 +887,13 @@ export const operations = {
       const rows = rowsOf(body.data);
       const { change } = await writerOf(deps, input, body, true);
       const write = (row: unknown) => {
-        const { id, ...fields } = object(row, "data");
+        const { id } = object(row, "data");
         if (id === undefined || id === null || id === "") {
           const text = errorText("requiredField", "This field is required.");
           throw new ValidationError({ id: [text] }, undefined, "mandatory");
         }
         if (typeof id !== "string") invalid("id");
-        return change(id, fields);
+        return change(id, row, true);
       };
       return each(rows, async (row) => write(row), deps.localizer);
     },
@@ -918,7 +926,7 @@ export const operations = {
     async run(deps, input) {
       const body = await bodyWith(input, "data", ["data", "seen"]);
       if (!Array.isArray(body.data) || body.data.length !== 1)
-        invalid("data", "Send exactly one record.");
+        invalid("data", errorText("sendOneRecord", "Send exactly one record."));
       const { change } = await writerOf(deps, input, body, true);
       return ok(await change(recordIdOf(input), body.data[0]));
     },
@@ -960,7 +968,7 @@ export const operations = {
       const body = await bodyWith(input, "data", ["data", "ids"]);
       const ids = idsOf(body);
       if (!Array.isArray(body.data) || body.data.length !== 1)
-        invalid("data", "Send exactly one record.");
+        invalid("data", errorText("sendOneRecord", "Send exactly one record."));
       const metadata = await records.getModule(module);
       await records.massUpdate(
         module,

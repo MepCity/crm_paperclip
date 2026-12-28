@@ -42,6 +42,7 @@ const OUTCOME_LABELS = {
 } as const satisfies Record<IssueRow["outcome"], MessageKey>;
 
 export function issueMessage(row: ImportRowResult, t: Translate, full = false): string {
+  if (row.code === "number_too_large") return t("serverErrors.messages.numberTooLarge");
   if (row.code === "tax_rate_mismatch")
     return t("records.transfer.taxRateMismatch", {
       value: row.value ?? "",
@@ -84,7 +85,12 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
     t("records.transfer.colReason"),
   ];
   const lines = issueRows(job).map((row) =>
-    [issueLocation(row, t), t(OUTCOME_LABELS[row.outcome]), row.field ?? "", issueMessage(row, t)]
+    [
+      issueLocation(row, t),
+      t(OUTCOME_LABELS[row.outcome]),
+      row.fieldLabel ?? row.field ?? "",
+      issueMessage(row, t),
+    ]
       .map(csvCell)
       .join(","),
   );
@@ -98,7 +104,8 @@ export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Transl
     if (row.outcome !== "warning" && (!row.fileName || row.parentRow !== undefined)) {
       const message = issueMessage(row, t);
       const why = row.fileName ? `${issueLocation(row, t)} — ${message}` : message;
-      reasons.set(row.parentRow ?? row.row, row.field ? `${why} (${row.field})` : why);
+      const field = row.fieldLabel ?? row.field;
+      reasons.set(row.parentRow ?? row.row, field ? `${why} (${field})` : why);
     }
   return [
     [...refused.headers, t("records.transfer.colReason")],

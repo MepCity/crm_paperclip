@@ -27,7 +27,9 @@ export function attachmentUltimateParent(
     !isAttachmentParent(parent.module) ||
     !ctx.registeredModules.includes(parent.module)
   )
-    throw new ValidationError({ Parent_Id: ["Choose a supported parent record."] });
+    throw new ValidationError({
+      Parent_Id: [errorText("supportedParent", "Choose a supported parent record.")],
+    });
   let record = ctx.moduleStore(parent.module).records.get(parent.id);
   if (parent.module === "Notes" && record) {
     parent = attachmentParent(record.fields.Parent_Id);
@@ -37,12 +39,21 @@ export function attachmentUltimateParent(
       !isAttachmentParent(parent.module) ||
       !ctx.registeredModules.includes(parent.module)
     )
-      throw new ValidationError({ Parent_Id: ["Choose a supported ultimate parent record."] });
+      throw new ValidationError({
+        Parent_Id: [
+          errorText("supportedUltimateParent", "Choose a supported ultimate parent record."),
+        ],
+      });
     record = ctx.moduleStore(parent.module).records.get(parent.id);
   }
   if (!record)
     throw new ValidationError({
-      Parent_Id: ["Referenced record does not exist in this organization."],
+      Parent_Id: [
+        errorText(
+          "referenceNotInOrganization",
+          "Referenced record does not exist in this organization.",
+        ),
+      ],
     });
   return parent;
 }
@@ -51,12 +62,18 @@ export const attachmentsHooks: FixtureModuleHooks = {
   applyRules(fields, _input, previous, ctx) {
     attachmentUltimateParent(fields, ctx);
     if (previous && fields.$type !== previous.$type)
-      throw new ValidationError({ $type: ["The attachment storage type cannot be changed."] });
+      throw new ValidationError({
+        $type: [
+          errorText("attachmentStorageFixed", "The attachment storage type cannot be changed."),
+        ],
+      });
     fields.$type ??= "file";
     if (fields.$type !== "file" && fields.$type !== "link")
-      throw new ValidationError({ $type: ["Choose file or link."] });
+      throw new ValidationError({ $type: [errorText("chooseFileOrLink", "Choose file or link.")] });
     if (typeof fields.Size !== "string" || !/^\d+$/.test(fields.Size))
-      throw new ValidationError({ Size: ["Choose a nonnegative byte size."] });
+      throw new ValidationError({
+        Size: [errorText("nonnegativeByteSize", "Choose a nonnegative byte size.")],
+      });
     if (fields.$type === "link") {
       let url: URL;
       try {
@@ -73,7 +90,9 @@ export const attachmentsHooks: FixtureModuleHooks = {
       fields.File_Name = fields.$link_url ?? null;
       fields.Size = "0";
     } else if (fields.$link_url != null)
-      throw new ValidationError({ $link_url: ["Only link attachments have a URL."] });
+      throw new ValidationError({
+        $link_url: [errorText("linkAttachmentUrl", "Only link attachments have a URL.")],
+      });
   },
   afterWrite(record) {
     if (record.fields.$state == null)
@@ -108,10 +127,14 @@ export function fixtureAttachmentLifecycle(ctx: FixtureHookContext) {
       if (!record) throw new NotFoundError("Attachment not found.");
       attachmentUltimateParent(record.fields, ctx);
       if (record.fields.$type !== "file" || record.fields.$state !== "pending")
-        throw new ValidationError({ id: ["Choose a pending file attachment."] });
+        throw new ValidationError({
+          id: [errorText("pendingAttachment", "Choose a pending file attachment.")],
+        });
       if (!/^[A-Za-z0-9_-]+$/.test(data.storageKey))
         throw new ValidationError({
-          storageKey: ["Choose a server-generated opaque storage key."],
+          storageKey: [
+            errorText("generatedStorageKey", "Choose a server-generated opaque storage key."),
+          ],
         });
       Object.assign(record.fields, {
         $storage_key: data.storageKey,

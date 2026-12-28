@@ -1,4 +1,5 @@
-import { invalid } from "./codec";
+import { errorText } from "@crm/core/errors";
+import { invalid, parseRequestJson } from "./codec";
 import type { OperationRequest } from "./operations";
 
 export async function bodyOf(input: OperationRequest): Promise<unknown> {
@@ -6,8 +7,8 @@ export async function bodyOf(input: OperationRequest): Promise<unknown> {
   const text = await input.request?.text();
   if (!text) return undefined;
   try {
-    return JSON.parse(text);
+    return parseRequestJson(text);
   } catch {
-    return invalid("data", "Send valid JSON.");
+    return invalid("data", errorText("validJson", "Send valid JSON."));
   }
 }

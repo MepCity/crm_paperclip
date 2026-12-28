@@ -1,5 +1,6 @@
 import {
   ConflictError,
+  errorText,
   RecordLockedError,
   RecordLockedForApprovalError,
   ValidationError,
@@ -252,7 +253,11 @@ export function duplicateGroups(
     new Set(fields).size !== fields.length ||
     fields.some((name) => !metadata.some((field) => field.apiName === name))
   )
-    throw new ValidationError({ fields: ["Choose between one and three distinct known fields."] });
+    throw new ValidationError({
+      fields: [
+        errorText("dedupDistinctFields", "Choose between one and three distinct known fields."),
+      ],
+    });
   const groups = new Map<string, RecordData[]>();
   for (const record of records) {
     const parts = fields.map((name) =>

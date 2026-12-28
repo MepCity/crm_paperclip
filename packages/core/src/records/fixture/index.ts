@@ -24,6 +24,7 @@ import {
   ConflictError,
   type ErrorText,
   errorText,
+  type FieldErrorInput,
   ForbiddenError,
   isAppError,
   NotFoundError,
@@ -451,7 +452,9 @@ const normalizeInput = (
       value !== null &&
       !(field.acceptsJsonArray ? isJsonArray(value) : isJsonObject(value))
     )
-      throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
+      throw new ValidationError({
+        [field.apiName]: [errorText("invalidFieldType", "Invalid field type.")],
+      });
   }
   const choices = new Set(
     fields
@@ -773,7 +776,10 @@ function effectiveBundle(
   const byId = new Map(effective.fields.map((field) => [field.id, field.apiName]));
   const name = (id: string) => {
     const apiName = byId.get(id);
-    if (!apiName) throw new ValidationError({ fields: ["Inactive schema field reference."] });
+    if (!apiName)
+      throw new ValidationError({
+        fields: [errorText("inactiveSchemaField", "Inactive schema field reference.")],
+      });
     return apiName;
   };
   const baseline = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
@@ -1193,7 +1199,9 @@ export function createFixtureRecordService(
   const state = readyStore(ctx, clock);
   if (!state) throw new Error("Record state is unavailable");
   if (state.schema && options?.schema && state.schema !== options.schema)
-    throw new ConflictError("Organization already has a schema coordinator.");
+    throw new ConflictError(
+      errorText("schemaCoordinatorExists", "Organization already has a schema coordinator."),
+    );
   // Every service of the organization reads the same fields, also one nobody configured.
   const schema = state.schema ?? options?.schema ?? fixtureSchemaCoordinator();
   state.schema = schema;
@@ -2950,7 +2958,12 @@ export function createFixtureRecordService(
     for (const record of rows) {
       const name = record.fields[unique.field];
       if (record.id !== id && typeof name === "string" && foldCase(name.trim()) === key)
-        throw new ValidationError({ [unique.field]: [unique.message] });
+        throw new ValidationError(
+          { [unique.field]: [unique.message] },
+          undefined,
+          "invalid",
+          unique.field,
+        );
     }
   };
   /** An account may not be its own parent, directly or through its own child accounts. */
@@ -2995,8 +3008,18 @@ export function createFixtureRecordService(
         )
       )
         throw new ValidationError(
-          { [field.apiName]: ["This lead is converted. Choose its contact instead."] },
-          "This lead is converted. Choose its contact instead.",
+          {
+            [field.apiName]: [
+              errorText(
+                "chooseConvertedContact",
+                "This lead is converted. Choose its contact instead.",
+              ),
+            ],
+          },
+          errorText(
+            "chooseConvertedContact",
+            "This lead is converted. Choose its contact instead.",
+          ),
         );
     }
   };
@@ -3069,7 +3092,14 @@ export function createFixtureRecordService(
   ) => {
     const source = options?.outside;
     if (!source)
-      throw new ValidationError({ filters: ["E-mail and cadence filters cannot be used here."] });
+      throw new ValidationError({
+        filters: [
+          errorText(
+            "unusableEmailCadenceFilters",
+            "E-mail and cadence filters cannot be used here.",
+          ),
+        ],
+      });
     const key = JSON.stringify(question);
     const at = clock().getTime();
     const known = answers.get(key);
@@ -3116,7 +3146,9 @@ export function createFixtureRecordService(
     const parentsOf = async (row: RelatedModuleFilter): Promise<ReadonlySet<string>> => {
       const relation = relatedFilterRelations[row.module];
       if (!offered.has(row.module) || !(relation.outside || registered(relation.module)))
-        throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
+        throw new ValidationError({
+          relatedModules: [errorText("validRelatedModule", "Choose a valid related module.")],
+        });
       if (relation.outside) {
         for (const criterion of row.criteria) validateCriteria(criterion, EMAIL_FIELDS);
         return outsideSet(["emails", module, row.criteria], async (source) => {
@@ -3366,13 +3398,17 @@ export function createFixtureRecordService(
     if (query.activityFilter !== undefined) {
       validateActivityFilter(query.activityFilter);
       if (!isActivityParent(module))
-        throw new ValidationError({ activityFilter: ["Choose a parent record module."] });
+        throw new ValidationError({
+          activityFilter: [errorText("chooseParentModule", "Choose a parent record module.")],
+        });
     }
     let campaignMembers: Set<string> | undefined;
     if (query.campaignFilter !== undefined) {
       validateCampaignFilter(query.campaignFilter);
       if (module !== "Leads" && module !== "Contacts")
-        throw new ValidationError({ campaignFilter: ["Choose Leads or Contacts."] });
+        throw new ValidationError({
+          campaignFilter: [errorText("chooseLeadsOrContacts", "Choose Leads or Contacts.")],
+        });
       campaignMembers = new Set<string>();
       const filter = query.campaignFilter;
       // Both stores belong to the caller's organization, like ordinary record reads.
@@ -4125,9 +4161,13 @@ export function createFixtureRecordService(
       const bundle = bundleFor(module);
       if (!bundle.readOnly) assertModuleWritable(module);
       if (options?.canReadRecord?.(module, record.id) === false)
-        throw new ValidationError({ permission: ["You cannot restore this record."] });
+        throw new ValidationError({
+          permission: [errorText("restorePermission", "You cannot restore this record.")],
+        });
       if (record.fields.Locked__s === true && !recordLocking.configured(module, record.id))
-        throw new ValidationError({ Locked__s: ["The record is locked."] });
+        throw new ValidationError({
+          Locked__s: [errorText("recordIsLocked", "The record is locked.")],
+        });
       // Restore honours the same per-record optional fields as create/update (e.g. planned calls).
       const writableFields = relaxRequired(bundle, record.fields).filter(
         (field) =>
@@ -4483,7 +4523,12 @@ export function createFixtureRecordService(
       ids.includes(input.masterId)
     )
       throw new ValidationError({
-        duplicateIds: ["Choose one or two distinct duplicates, excluding the master."],
+        duplicateIds: [
+          errorText(
+            "chooseMergeDuplicates",
+            "Choose one or two distinct duplicates, excluding the master.",
+          ),
+        ],
       });
     // Values taken over from a merged record are copied here, so the client never has to send
     // (or know) a link it cannot see.
@@ -4500,7 +4545,9 @@ export function createFixtureRecordService(
     for (const [name, sourceId] of Object.entries(input.sources ?? {})) {
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
       if (!field || field.readOnly || bundle.managedFields.has(name) || !group.includes(sourceId))
-        throw new ValidationError({ sources: ["Choose a field of one of the merged records."] });
+        throw new ValidationError({
+          sources: [errorText("chooseMergeSource", "Choose a field of one of the merged records.")],
+        });
       const value = field.subform
         ? liveLinks(module, recordFor(module, sourceId).fields)[name]
         : recordFor(module, sourceId).fields[name];
@@ -4810,8 +4857,8 @@ export function createFixtureRecordService(
     const assertNotConverted = (lead: RecordData) => {
       if (lead.fields.Converted__s === true)
         throw new ValidationError(
-          { Converted__s: ["This lead is already converted."] },
-          "This lead is already converted.",
+          { Converted__s: [errorText("leadAlreadyConverted", "This lead is already converted.")] },
+          errorText("leadAlreadyConverted", "This lead is already converted."),
         );
     };
     const convertAccess = await accessFor();
@@ -4861,7 +4908,11 @@ export function createFixtureRecordService(
     }
     assertNotConverted(sourceLead);
     if (!input.contact)
-      throw new ValidationError({ contact: ["Choose or create a contact to convert into."] });
+      throw new ValidationError({
+        contact: [
+          errorText("chooseConversionContact", "Choose or create a contact to convert into."),
+        ],
+      });
     const targets = [
       ["Accounts", input.account, "Converted_Account", "accountId"],
       ["Contacts", input.contact, "Converted_Contact", "contactId"],
@@ -4947,6 +4998,7 @@ export function createFixtureRecordService(
           true,
           relaxRequired(bundle, { ...existing.fields, ...normalized }),
           bundle.managedFields,
+          existing.fields,
         );
         validateReferences(module, normalized);
         await validateUsers(module, normalized);
@@ -5678,7 +5730,9 @@ export function createFixtureRecordService(
       assertWebformCanRead();
       const range = { start: Date.parse(from), end: Date.parse(to) };
       if (!(range.end > range.start && range.end - range.start <= 31 * 86_400_000))
-        throw new ValidationError({ from: ["Choose a range of at most 31 days."] });
+        throw new ValidationError({
+          from: [errorText("range31Days", "Choose a range of at most 31 days.")],
+        });
       assertModuleView(await accessFor(), SERVICES);
       const service = recordFor(SERVICES, serviceId).fields;
       await assertRecordLevel(SERVICES, [serviceId], "read");
@@ -5698,7 +5752,8 @@ export function createFixtureRecordService(
     async pendingAppointments(serviceId, from) {
       assertWebformCanRead();
       const start = Date.parse(from);
-      if (!Number.isFinite(start)) throw new ValidationError({ from: ["Enter a valid time."] });
+      if (!Number.isFinite(start))
+        throw new ValidationError({ from: [errorText("enterValidTime", "Enter a valid time.")] });
       assertModuleView(await accessFor(), SERVICES);
       recordFor(SERVICES, serviceId);
       await assertRecordLevel(SERVICES, [serviceId], "edit");
@@ -5920,7 +5975,9 @@ export function createFixtureRecordService(
       if (dedupAccess ? !dedupAccess.tool("findAndMerge", module) : ctx.role !== "admin")
         throw new ForbiddenError(undefined, "permission_denied");
       if (state.deduplicating.has(module))
-        throw new ConflictError("Deduplication is already running for this module.");
+        throw new ConflictError(
+          errorText("dedupRunning", "Deduplication is already running for this module."),
+        );
       state.deduplicating.add(module);
       try {
         // Looks at every record, so it keeps one state and lets others go on meanwhile.
@@ -5980,9 +6037,13 @@ export function createFixtureRecordService(
     async search(query) {
       assertWebformCanRead();
       if (typeof query.text !== "string" || query.text.trim().length < 3)
-        throw new ValidationError({ text: ["Enter at least three characters."] });
+        throw new ValidationError({
+          text: [errorText("enterThreeCharacters", "Enter at least three characters.")],
+        });
       if (query.scope !== undefined && query.scope !== "all" && query.scope !== "nameOrTags")
-        throw new ValidationError({ scope: ["Choose a search scope."] });
+        throw new ValidationError({
+          scope: [errorText("chooseSearchScope", "Choose a search scope.")],
+        });
       const page = query.page ?? 1;
       const perPage = query.perPage ?? 30;
       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(perPage) || perPage < 1)
@@ -6229,21 +6290,21 @@ export function createFixtureRecordService(
       const bundle = bundleFor(module);
       const viewAcc = await accessFor();
       const view = viewFor(module, query.viewId, viewAcc);
-      const errors: Record<string, string[]> = {};
+      const errors: FieldErrorInput = {};
       if (!Number.isSafeInteger(query.page) || query.page < 1)
-        errors.page = ["Choose a positive integer page."];
+        errors.page = [errorText("positivePage", "Choose a positive integer page.")];
       if (
         !(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage) &&
         !(query.perPage === FUNCTION_RECORD_PAGE_SIZE && options?.source === "function") &&
         !(query.perPage === WHOLE_READ_PAGE_SIZE && query.fields)
       )
-        errors.perPage = ["Choose a supported page size."];
+        errors.perPage = [errorText("supportedPageSize", "Choose a supported page size.")];
       if (
         query.fields?.some(
           (name) => !bundle.metadata.fields.some((field) => field.apiName === name),
         )
       )
-        errors.fields = ["Choose known field API names."];
+        errors.fields = [errorText("knownFields", "Choose known field API names.")];
       if (Object.keys(errors).length) throw new ValidationError(errors);
       const fieldMap = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
       const applied = query.sort ?? view.sort ?? DEFAULT_LIST_SORT;
@@ -6413,16 +6474,26 @@ export function createFixtureRecordService(
       const metadata = bundleFor(module).metadata;
       const groupField = metadata.fields.find((field) => field.apiName === query.groupBy);
       if (!groupField || !canSummarizeBy(groupField))
-        throw new ValidationError({ groupBy: ["Choose a known picklist, user or date field."] });
+        throw new ValidationError({
+          groupBy: [
+            errorText("chooseGroupingField", "Choose a known picklist, user or date field."),
+          ],
+        });
       const interval = query.interval ?? "day";
       if (!SUMMARY_INTERVALS.includes(interval))
-        throw new ValidationError({ interval: ["Choose a known period."] });
+        throw new ValidationError({
+          interval: [errorText("choosePeriod", "Choose a known period.")],
+        });
       const aggregate = query.aggregate ?? "sum";
       if (!SUMMARY_AGGREGATES.includes(aggregate))
-        throw new ValidationError({ aggregate: ["Choose a known function."] });
+        throw new ValidationError({
+          aggregate: [errorText("chooseFunction", "Choose a known function.")],
+        });
       const sumField = metadata.fields.find((field) => field.apiName === query.sum);
       if (query.sum !== undefined && (!sumField || !canSummarizeAmount(sumField)))
-        throw new ValidationError({ sum: ["Choose a known numeric field."] });
+        throw new ValidationError({
+          sum: [errorText("chooseKnownNumericField", "Choose a known numeric field.")],
+        });
       const groups = new Map<string | null, RecordData[]>();
       // Every option of a picklist is a group, also one no record has.
       for (const option of groupField.dataType === "picklist" ? (groupField.picklist ?? []) : [])
@@ -6778,6 +6849,7 @@ export function createFixtureRecordService(
           true,
           withStoredTaxes(relaxRequired(bundle, { ...current, ...values }, options), current),
           bundle.managedFields,
+          current,
         );
         validateValueRules(values, definitions, current);
         assertNoParentLoop(module, id, values);
@@ -6934,11 +7006,16 @@ export function createFixtureRecordService(
         bundle.metadata.fields,
       );
       const names = Object.keys(normalized);
-      if (names.length !== 1) throw new ValidationError({ data: ["Choose exactly one field."] });
+      if (names.length !== 1)
+        throw new ValidationError({
+          data: [errorText("chooseOneField", "Choose exactly one field.")],
+        });
       const name = names[0] as string;
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
       if (!field?.massUpdate)
-        throw new ValidationError({ [name]: ["This field cannot be mass updated."] });
+        throw new ValidationError({
+          [name]: [errorText("fieldCannotMassUpdate", "This field cannot be mass updated.")],
+        });
       if (bundle.metadata.validationRules?.some((rule) => ruleFields(rule).includes(name)))
         throw new ValidationError({
           [name]: [

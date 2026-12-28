@@ -1,9 +1,20 @@
-import type { FieldDataType } from "./contract";
+import type { FieldDataType, FieldDefinition } from "./contract";
 
 export const HISTORY_PARENT = "Parent_Id";
 export const HISTORY_MOVED_TO = "Moved_To__s";
 export const HISTORY_DAYS = "Duration_Days";
 export const HISTORY_HOURS = "Duration_Hours";
+
+export function historyDurationDigits(
+  field: Pick<FieldDefinition, "apiName" | "custom" | "dataType" | "readOnly" | "decimalPlaces">,
+): number | undefined {
+  return field.dataType === "double" &&
+    field.readOnly &&
+    !field.custom &&
+    field.apiName === HISTORY_HOURS
+    ? (field.decimalPlaces ?? 2)
+    : undefined;
+}
 
 export const STAGE_HISTORY_COLUMNS = [
   "Stage",

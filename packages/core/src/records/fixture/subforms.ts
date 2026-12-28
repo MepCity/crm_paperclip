@@ -94,7 +94,7 @@ export function rowListErrors(field: FieldDefinition, value: FieldValue): FieldE
   const { subform } = field;
   if (!subform || value === null) return {};
   if (!Array.isArray(value) || subformRows(value).length !== value.length)
-    return { [field.apiName]: ["Send a list of rows."] };
+    return { [field.apiName]: [errorText("concurrentRowsRequired", "Send a list of rows.")] };
   if (subform.type === "standard" && value.length > subform.maxRows)
     return {
       [field.apiName]: [
@@ -105,7 +105,7 @@ export function rowListErrors(field: FieldDefinition, value: FieldValue): FieldE
     };
   const known = new Set(subform.rows?.map((row) => row.id));
   if (subform.type === "fixed" && subformRows(value).some((row) => !known.has(row.id ?? "")))
-    return { [field.apiName]: ["The rows of this list are fixed."] };
+    return { [field.apiName]: [errorText("subformFixedRows", "The rows of this list are fixed.")] };
   return {};
 }
 

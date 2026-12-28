@@ -33,7 +33,11 @@ export const campaignsHooks: FixtureModuleHooks = {
     let parent = referenceId(fields.Parent_Campaign);
     while (parent) {
       if (visited.has(parent))
-        throw new ValidationError({ Parent_Campaign: ["A campaign cannot be its own ancestor."] });
+        throw new ValidationError({
+          Parent_Campaign: [
+            errorText("campaignAncestor", "A campaign cannot be its own ancestor."),
+          ],
+        });
       visited.add(parent);
       parent = referenceId(
         ctx.moduleStore("Campaigns").records.get(parent)?.fields.Parent_Campaign,

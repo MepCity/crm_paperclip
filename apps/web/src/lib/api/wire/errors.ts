@@ -134,6 +134,7 @@ export type WireErrorBody = {
   /** `restorable` is present only for a record in the Recycle Bin the reader could see. */
   details: {
     fields?: FieldErrors;
+    field?: string;
     revision?: string;
     restorable?: boolean;
     current?: RecordChangedError["current"];
@@ -254,7 +255,10 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
         ? new RecordDeletedError(parsed.details.restorable, parsed.message)
         : new NotFoundError(parsed.message);
     case "conflict":
-      return new ConflictError(parsed.message);
+      return new ConflictError(
+        parsed.message,
+        typeof parsed.details.field === "string" ? parsed.details.field : undefined,
+      );
     case "record_changed": {
       const { current, modifiedBy, modifiedTime } = parsed.details;
       if (
@@ -281,6 +285,9 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
           : parsed.code === "LIMIT_EXCEEDED"
             ? "limit"
             : "invalid",
+        typeof parsed.details.field === "string" && Object.hasOwn(fieldErrors, parsed.details.field)
+          ? parsed.details.field
+          : undefined,
       );
     }
     default: {
@@ -320,7 +327,12 @@ export function encodeError(
       error.code === "schema_stale"
         ? { revision: (error as SchemaStaleError).revision }
         : error.code === "validation"
-          ? { fields: copyFieldErrors(localize.fields(error as ValidationError)) }
+          ? {
+              fields: copyFieldErrors(localize.fields(error as ValidationError)),
+              ...((error as ValidationError).duplicateField === undefined
+                ? {}
+                : { field: (error as ValidationError).duplicateField }),
+            }
           : error instanceof RecordChangedError
             ? {
                 current: error.current,
@@ -329,7 +341,9 @@ export function encodeError(
               }
             : error instanceof RecordDeletedError
               ? { restorable: error.restorable }
-              : {};
+              : error.code === "conflict" && (error as ConflictError).field !== undefined
+                ? { field: (error as ConflictError).field }
+                : {};
     return {
       status,
       body: {

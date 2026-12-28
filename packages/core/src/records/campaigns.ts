@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import type { CampaignFilterValue } from "./contract";
 // Interim until membership research confirms the values. No default status.
 export const campaignMemberStatuses = [
@@ -14,7 +14,9 @@ export const campaignMemberStatuses = [
 
 export function validateCampaignFilter(value: unknown): asserts value is CampaignFilterValue {
   const fail = (): never => {
-    throw new ValidationError({ campaignFilter: ["Choose a valid campaign filter."] });
+    throw new ValidationError({
+      campaignFilter: [errorText("validCampaignFilter", "Choose a valid campaign filter.")],
+    });
   };
   if (!value || typeof value !== "object" || Array.isArray(value)) fail();
   const filter = value as Record<string, unknown>;

@@ -332,6 +332,14 @@ describe("values", () => {
       dataType: "integer",
     } as FieldDefinition;
     expect(await withFn.value(ref("function.a1"), count)).toBe(42);
+    const amount: FieldDefinition = { ...count, apiName: "Amount", dataType: "currency" };
+    await expect(
+      makeValues({}, { a1: "1234567890123456.99" }).value(ref("function.a1"), amount),
+    ).rejects.toMatchObject({
+      fieldErrors: { Amount: ["This number is too large to store accurately."] },
+    });
+    expect(await makeValues({}, { a1: "12.50" }).value(ref("function.a1"), amount)).toBe(12.5);
+
     expect(
       await withFn.meets({
         pattern: "1",

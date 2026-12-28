@@ -1,3 +1,4 @@
+import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { ValidationError } from "@crm/core/errors";
 import type { FieldDefinition } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -470,4 +471,50 @@ describe("MassUpdateDialog", () => {
     expect(offered).not.toContain(label(first));
     expect(offered).not.toContain(label(third));
   });
+});
+
+it("names the duplicate field in a mass update and focuses the value that was refused", async () => {
+  const context = { ...ctx, orgId: "mass-update-unique" };
+  const records = createFixtureRecordService(context);
+  await addTestFields(context, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "External_Key",
+      label: "External code",
+      dataType: "text",
+      unique: true,
+      maxLength: 20,
+    },
+  ]);
+  await records.create("Leads", { Last_Name: "First", Company: "Example", External_Key: "taken" });
+  const target = await records.create("Leads", {
+    Last_Name: "Second",
+    Company: "Example",
+    External_Key: "free",
+  });
+  const service = createClientRecordService(records, { listUsers: async () => [] });
+  const onSuccess = vi.fn();
+  render(
+    <MassUpdateDialog
+      isOpen
+      onOpenChange={() => {}}
+      module="Leads"
+      recordIds={[target.id]}
+      fields={massUpdateFieldsInLayoutOrder(await records.getModule("Leads"))}
+      onSuccess={onSuccess}
+    />,
+    { wrapper: wrapper(service) },
+  );
+
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Field" }));
+  await user.click(await screen.findByRole("option", { name: "External code" }));
+  const value = screen.getByRole("textbox", { name: "External code" });
+  await user.type(value, "taken");
+  await user.click(screen.getByRole("button", { name: "Update" }));
+  expect(await screen.findByText("External code: This value is already in use.")).toBeDefined();
+  expect(screen.getByText("External code is already in use.")).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(value));
+  expect(onSuccess).not.toHaveBeenCalled();
+  expect((await records.get("Leads", target.id)).fields.External_Key).toBe("free");
 });

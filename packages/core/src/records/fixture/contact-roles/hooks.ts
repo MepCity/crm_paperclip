@@ -1,4 +1,4 @@
-import { ValidationError } from "../../../errors";
+import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue, RecordData } from "../../contract";
 import type { FixtureHookContext, FixtureModuleHooks } from "../hooks";
 import { contactRoleNames } from "./picklists";
@@ -21,24 +21,36 @@ export const contactRolesHooks: FixtureModuleHooks = {
     if (previous) {
       // interim rule: the parent pair is fixed once the row exists.
       if (deal !== referenceId(previous.Deal))
-        throw new ValidationError({ Deal: ["The deal cannot be changed."] });
+        throw new ValidationError({
+          Deal: [errorText("fixedDeal", "The deal cannot be changed.")],
+        });
       if (contact !== referenceId(previous.Contact))
-        throw new ValidationError({ Contact: ["The contact cannot be changed."] });
+        throw new ValidationError({
+          Contact: [errorText("fixedContact", "The contact cannot be changed.")],
+        });
     } else {
       if (!deal || !ctx.moduleStore("Deals").records.has(deal))
-        throw new ValidationError({ Deal: ["Choose an existing deal."] });
+        throw new ValidationError({
+          Deal: [errorText("existingDeal", "Choose an existing deal.")],
+        });
       if (!contact || !ctx.moduleStore("Contacts").records.has(contact))
-        throw new ValidationError({ Contact: ["Choose an existing contact."] });
+        throw new ValidationError({
+          Contact: [errorText("existingContact", "Choose an existing contact.")],
+        });
       for (const row of ctx.moduleStore(MODULE).records.values())
         if (referenceId(row.fields.Deal) === deal && referenceId(row.fields.Contact) === contact)
           throw new ValidationError({
-            Contact: ["This contact already has a role on the deal."],
+            Contact: [
+              errorText("contactRoleExists", "This contact already has a role on the deal."),
+            ],
           });
     }
     const role = fields.Contact_Role;
     if (role !== null && role !== undefined && role !== "-None-") {
       if (!(contactRoleNames as readonly string[]).includes(String(role)))
-        throw new ValidationError({ Contact_Role: ["Choose a value from the list."] });
+        throw new ValidationError({
+          Contact_Role: [errorText("chooseListValue", "Choose a value from the list.")],
+        });
     } else fields.Contact_Role = null;
   },
 };

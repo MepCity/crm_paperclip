@@ -1112,3 +1112,39 @@ describe("guarded record updates", () => {
     ]);
   });
 });
+
+it("rejects a lossy JSON number before adding, editing or mass updating a record", async () => {
+  const record = await deps.records.create("Leads", {
+    Last_Name: "Example",
+    Company: "Example",
+    Annual_Revenue: 12.5,
+  });
+  const request = (method: string, body: string) => ({
+    ...input(),
+    params: { module: "Leads", recordId: record.id },
+    request: new Request("http://localhost/crm/v2.2/Leads", { method, body }),
+  });
+  const row = '"Annual_Revenue":999999999999999999999999.99';
+  const error = {
+    fieldErrors: { Annual_Revenue: ["This number is too large to store accurately."] },
+  };
+  await expect(
+    operations.create.run(
+      deps,
+      request("POST", `{"data":[{"Last_Name":"Rejected","Company":"Example",${row}}]}`),
+    ),
+  ).rejects.toMatchObject(error);
+  await expect(
+    operations.update.run(deps, request("PUT", `{"data":[{${row}}]}`)),
+  ).rejects.toMatchObject(error);
+  await expect(
+    operations.massUpdate.run(deps, request("POST", `{"ids":["${record.id}"],"data":[{${row}}]}`)),
+  ).rejects.toMatchObject(error);
+  const several = await operations.updateSeveral.run(
+    deps,
+    request("PUT", `{"data":[{"id":"${record.id}",${row}}]}`),
+  );
+  expect(several).toMatchObject({ body: { data: [{ details: { fields: error.fieldErrors } }] } });
+  await operations.update.run(deps, request("PUT", '{"data":[{"Annual_Revenue":12.75e0}]}'));
+  expect((await deps.records.get("Leads", record.id)).fields.Annual_Revenue).toBe(12.75);
+});

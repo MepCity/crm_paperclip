@@ -1,6 +1,5 @@
 "use client";
 
-import { isAppError, type ValidationError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue, RecordInput } from "@crm/core/records";
 import { useEffect, useId, useRef, useState } from "react";
 import type { EditorSave } from "@/components/records/conflict/use-record-conflict";
@@ -9,6 +8,7 @@ import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { FieldInput, type OwnerOption } from "../form/field-input";
 import { formPayload } from "../form/form-model";
+import { fieldConflict, fieldConflictSummary, formSaveFieldErrors } from "../form/form-save-error";
 import { validateRecordForm } from "../form/form-validation";
 import { OwnerThresholdNotice } from "../form/owner-threshold-notice";
 import { useDayOnly } from "./all-day-context";
@@ -139,12 +139,15 @@ export function InlineFieldEditor({
       else if (mounted.current) onComplete();
     } catch (failure) {
       if (mounted.current) {
-        const messages =
-          isAppError(failure) && failure.code === "validation"
-            ? (failure as ValidationError).fieldErrors[field.apiName]
-            : undefined;
+        const duplicate = fieldConflict(failure);
+        if (duplicate) restoreFocus.current = true;
         setError(
-          messages?.join(" ") ||
+          fieldConflictSummary(
+            duplicate,
+            duplicate?.field === field.apiName ? field.label : undefined,
+            t("serverErrors.messages.uniqueValue"),
+          ) ||
+            formSaveFieldErrors(failure)?.[field.apiName] ||
             (failure instanceof Error ? failure.message : t("common.errorShort")),
         );
       }

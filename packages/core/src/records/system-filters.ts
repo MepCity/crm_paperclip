@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import type { RecordData, SystemFiltersValue } from "./contract";
 import type { HistoryEventKind, RecordHistoryEvent } from "./history";
 import {
@@ -47,7 +47,9 @@ export function validateSystemFilters(
   context?: SystemFilterContext,
 ): asserts value is SystemFiltersValue {
   const fail = (key: string): never => {
-    throw new ValidationError({ [`systemFilters.${key}`]: ["Choose a valid system filter."] });
+    throw new ValidationError({
+      [`systemFilters.${key}`]: [errorText("validSystemFilter", "Choose a valid system filter.")],
+    });
   };
   if (!object(value)) fail("filters");
   for (const [key, filter] of Object.entries(value as Record<string, unknown>)) {

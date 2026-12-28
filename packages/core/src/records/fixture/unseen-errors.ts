@@ -30,8 +30,15 @@ export function concealed(error: unknown, known: (name: string) => boolean): unk
     return field === undefined || known(field) ? error : new ConflictError(refused());
   }
   if (error.code !== "validation") return error;
-  const { fieldErrors, fieldErrorTexts, message, messageKey, messageValues, reason } =
-    error as ValidationError;
+  const {
+    fieldErrors,
+    fieldErrorTexts,
+    message,
+    messageKey,
+    messageValues,
+    reason,
+    duplicateField,
+  } = error as ValidationError;
   const names = Object.keys(fieldErrors);
   const seen = names.filter((name) => known(name) || known(fieldOf(name)));
   if (seen.length === names.length) return error;
@@ -56,6 +63,7 @@ export function concealed(error: unknown, known: (name: string) => boolean): unk
           )
         : refused(),
     reason,
+    duplicateField && seen.includes(duplicateField) ? duplicateField : undefined,
   );
 }
 
@@ -80,10 +88,17 @@ export function concealingUnseen<T extends Writes>(
       const access = await accessFor();
       if (!access) throw error;
       // A name they sent tells nothing new.
-      const known = (name: string) =>
-        sent.some((input) => input && Object.hasOwn(input, name)) ||
+      const visible = (name: string) =>
         !modules.some((module) => access.absentFields(module).has(name));
-      throw concealed(error, known);
+      if (
+        isAppError(error) &&
+        (error.code === "conflict" || (error as ValidationError).duplicateField)
+      )
+        throw concealed(error, visible);
+      throw concealed(
+        error,
+        (name) => visible(name) || sent.some((input) => input && Object.hasOwn(input, name)),
+      );
     }
   };
   const { convertLead, convertDocument } = service;

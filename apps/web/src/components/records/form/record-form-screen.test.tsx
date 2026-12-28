@@ -1,4 +1,5 @@
 import { CustomizationService } from "@crm/core/customization";
+import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import {
   ConflictError,
   ForbiddenError,
@@ -6,15 +7,19 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
+import { DOTTED_DAY_FIRST_FORMAT } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
+import { errorLocalizer } from "@/lib/api/error-language";
+import { decodeError, encodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
+import { FormatProvider } from "@/lib/format-context";
 import { withCustomAddressDetails } from "@/lib/records/composite-address-detail";
 import { contactsFormRules } from "@/modules/contacts/contacts-form-rules";
 import { dealsFormRules } from "@/modules/deals/deals-form-rules";
@@ -27,6 +32,11 @@ import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 import { type RecordFormConfig, RecordFormScreen } from "./record-form-screen";
 
 import { SelectUserDialog } from "./select-user-dialog";
+
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 let counter = 0;
 function harness(
@@ -1079,3 +1089,78 @@ test("quote: picking a deal fills its account and the empty address, never typed
   expect(billingCity()?.value).toBe("Typed City");
   expect(part("City", 1)?.value).toBe("Manisa");
 }, 30_000);
+
+test("a copy leaves its unique field empty, localizes a taken value and focuses the field", async () => {
+  const ctx = {
+    orgId: "unique-copy-form",
+    orgSlug: "unique-copy",
+    orgName: "Copy",
+    userId: "copy-owner",
+    role: "admin" as const,
+  };
+  const fixture = createFixtureRecordService(ctx);
+  await addTestFields(ctx, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "External_Key",
+      label: "Harici Kod",
+      dataType: "text",
+      unique: true,
+      maxLength: 20,
+    },
+  ]);
+  const source = await fixture.create("Leads", {
+    Last_Name: "Example",
+    Company: "Example",
+    External_Key: "taken",
+  });
+  const service = createClientRecordService(fixture, { listUsers: async () => [] });
+  vi.spyOn(service, "create").mockImplementation(async (...args) => {
+    try {
+      return await fixture.create(...args);
+    } catch (error) {
+      const { status, body } = encodeError(error, errorLocalizer("tr"));
+      throw decodeError(status, body);
+    }
+  });
+  const navigate = vi.fn();
+  render(
+    <LanguageProvider language="tr">
+      <FormatProvider format={DOTTED_DAY_FIRST_FORMAT}>
+        <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+          <RecordFormScreen
+            config={{
+              module: "Leads",
+              rules: leadsFormRules,
+              navigate,
+              paths: { detail: (id) => id, create: "create", cancel: "origin" },
+            }}
+            currentUserId={ctx.userId}
+            cloneSourceId={source.id}
+          />
+        </ApiProvider>
+      </FormatProvider>
+    </LanguageProvider>,
+  );
+
+  const code = await screen.findByRole("textbox", { name: "Harici Kod" });
+  expect((code as HTMLInputElement).value).toBe("");
+  fireEvent.change(code, { target: { value: "taken" } });
+  const save = screen.getByRole("button", { name: "Kaydet" });
+  await userEvent.click(save);
+  await screen.findByText("Harici Kod: Bu değer zaten kullanılıyor.");
+  expect(screen.getByText("Bu değer zaten kullanılıyor.")).toBeDefined();
+  expect(code.getAttribute("aria-invalid")).toBe("true");
+  await waitFor(() => expect(document.activeElement).toBe(code));
+  expect(navigate).not.toHaveBeenCalled();
+
+  fireEvent.change(code, { target: { value: "free" } });
+  const amount = screen.getByRole("textbox", { name: "Yıllık Gelir" });
+  fireEvent.change(amount, { target: { value: "999999999999999999999999,99" } });
+  await userEvent.click(save);
+  expect(
+    await screen.findByText("Bu sayı çok büyük ve hassasiyeti korunarak kaydedilemiyor."),
+  ).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(amount));
+  expect(service.create).toHaveBeenCalledTimes(1);
+});

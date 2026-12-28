@@ -8,11 +8,13 @@ import {
   fieldOptions,
   retireTestField,
 } from "../../customization/test-fields";
+import { DOTTED_DAY_FIRST_FORMAT } from "../../format";
 import { NO_MASKING } from "../../masking/model";
 import type { OrgContext } from "../../tenancy/types";
-import { serializeCsv } from "../../transfer/csv";
+import { parseCsv, serializeCsv } from "../../transfer/csv";
+import { exportRecords } from "../../transfer/export";
 import { importMetadata } from "../../transfer/import";
-import { createTransferService } from "../../transfer/service";
+import { createTransferService, DEFAULT_TRANSFER_LIMITS } from "../../transfer/service";
 import { createFixtureRecordService } from ".";
 import { fixtureCustomizationPort } from "./metadata-projection";
 
@@ -366,4 +368,34 @@ describe("picklist history", () => {
       importMetadata({ ...shown, fields }, name).fields.find(({ apiName }) => apiName === "Number"),
     ).toMatchObject({ dataType: "text", readOnly: false });
   });
+});
+
+it("exports fractional history hours without rounding the stored duration", async () => {
+  const { service, configure, at, list } = await setup();
+  await configure(true);
+  const lead = await service.create("Leads", row);
+  at("2026-09-01T00:06:23.735Z");
+  await service.update("Leads", lead.id, { Resolution: "closed" });
+  const rows = await list(lead.id);
+  const ended = rows.find(({ fields }) => fields.Duration_Hours !== null);
+  expect(ended?.fields.Duration_Hours).toBe(383735 / 3600000);
+  const field = (await service.getModule(name)).fields.find(
+    ({ apiName }) => apiName === "Duration_Hours",
+  );
+  expect(field).toBeDefined();
+  if (!field || !ended) throw new Error("Expected a completed history row.");
+  const { file } = await exportRecords(
+    service,
+    { module: name, fields: "all", ids: [ended.id] },
+    [field],
+    DEFAULT_TRANSFER_LIMITS,
+    { numberFormat: DOTTED_DAY_FIRST_FORMAT },
+  );
+  const body = new Uint8Array(await new Response(file.stream()).arrayBuffer());
+  expect(parseCsv(body, { charset: "UTF-8", maxColumns: 2, maxRows: 2 }).rows).toEqual([
+    [ended.id, "0,11"],
+  ]);
+  expect((await list(lead.id)).find(({ id }) => id === ended.id)?.fields.Duration_Hours).toBe(
+    383735 / 3600000,
+  );
 });

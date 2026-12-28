@@ -247,3 +247,16 @@ it("lets other work in while it reads a large file", async () => {
   // One piece of work is a few milliseconds; the rest is room for a busy machine.
   expect(longest).toBeLessThan(500);
 });
+
+it("preserves significant source digits so a numeric import can reject precision loss", async () => {
+  const { row } = await firstRow(
+    cell("A2", "999999999999999999999999.99") +
+      cell("B2", "1.00000000000000001E24") +
+      cell("C2", "0.1000000000000000001", ` s="${STYLES.percent}"`),
+  );
+  expect(row?.slice(0, 3)).toEqual([
+    "999999999999999999999999.99",
+    "1000000000000000010000000",
+    "10.00000000000000001",
+  ]);
+});

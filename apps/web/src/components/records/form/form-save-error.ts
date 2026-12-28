@@ -1,4 +1,9 @@
-import { type FieldErrors, isAppError, type ValidationError } from "@crm/core/errors";
+import {
+  type ConflictError,
+  type FieldErrors,
+  isAppError,
+  type ValidationError,
+} from "@crm/core/errors";
 import {
   INTERNAL_ERROR_MESSAGE,
   SchemaRevisionMismatchError,
@@ -16,7 +21,32 @@ function fieldErrorsMap(error: unknown): FieldErrors | null {
       return fieldErrors as FieldErrors;
     }
   }
-  return null;
+  const duplicate = fieldConflict(error);
+  return duplicate ? { [duplicate.field]: [duplicate.message] } : null;
+}
+
+export function fieldConflict(error: unknown): { field: string; message: string } | undefined {
+  if (!isAppError(error)) return undefined;
+  if (error.code === "validation") {
+    const { duplicateField, fieldErrors } = error as ValidationError;
+    if (duplicateField)
+      return {
+        field: duplicateField,
+        message: fieldErrors[duplicateField]?.join(" ") || error.message,
+      };
+  }
+  if (error.code === "conflict") {
+    const { field, message } = error as ConflictError;
+    if (field) return { field, message };
+  }
+}
+
+export function fieldConflictSummary(
+  conflict: ReturnType<typeof fieldConflict>,
+  label: string | undefined,
+  message: string,
+): string | undefined {
+  if (conflict) return label ? `${label}: ${message}` : conflict.message;
 }
 
 function toSingleMessageMap(fieldErrors: FieldErrors): Record<string, string> {

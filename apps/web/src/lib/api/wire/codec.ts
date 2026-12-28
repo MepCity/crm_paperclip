@@ -1,5 +1,6 @@
 import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
-import { ValidationError } from "@crm/core/errors";
+import { type ErrorText, errorText, numberTooLarge, ValidationError } from "@crm/core/errors";
+import { losesNumericDigits } from "@crm/core/format";
 import type {
   Comparator,
   Criteria,
@@ -33,12 +34,14 @@ import {
 } from "@crm/core/records";
 import { validateActivityFilter } from "@crm/core/records/activities";
 import { validateCampaignFilter } from "@crm/core/records/campaigns";
+import { LINE_NUMBER_FIELDS } from "@crm/core/records/line-items";
 import {
   MAX_RELATED_MODULE_CRITERIA,
   MAX_RELATED_MODULE_FILTERS,
   validateRelatedModules,
 } from "@crm/core/records/related-module-filters";
 import { validateSystemFilters } from "@crm/core/records/system-filters";
+import { PRODUCT_LINE_FIELDS } from "@crm/core/records/write-conflict";
 import type { RecordAccess } from "@/lib/access/permissions";
 import { onlyKeys } from "../only-keys";
 import { encodeListSettings, readListSettings } from "./list-settings";
@@ -61,7 +64,31 @@ import type {
   WireViewSummary,
 } from "./types";
 
-export function invalid(key: string, message = "Invalid value."): never {
+const roundedNumbers = new WeakMap<object, Set<string>>();
+
+/** JSON parsing exposes the source before its digits are lost to the number conversion. */
+export function parseRequestJson(text: string): unknown {
+  return JSON.parse(
+    text,
+    function (this: object, key, value: unknown, context?: { source?: string }) {
+      if (
+        typeof value === "number" &&
+        context?.source &&
+        losesNumericDigits(context.source, value)
+      ) {
+        const rounded = roundedNumbers.get(this) ?? new Set<string>();
+        rounded.add(key);
+        roundedNumbers.set(this, rounded);
+      }
+      return value;
+    },
+  );
+}
+
+export function invalid(
+  key: string,
+  message: string | ErrorText = errorText("invalidValue", "Invalid value."),
+): never {
   throw new ValidationError({ [key]: [message] });
 }
 export function object(value: unknown, key: string): Record<string, unknown> {
@@ -69,7 +96,8 @@ export function object(value: unknown, key: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 export function referenceKeys(ref: Record<string, unknown>, keys: readonly string[], key: string) {
-  if (Object.keys(ref).some((name) => !keys.includes(name))) invalid(key, "Unknown reference key.");
+  if (Object.keys(ref).some((name) => !keys.includes(name)))
+    invalid(key, errorText("unknownReferenceKey", "Unknown reference key."));
 }
 function readFieldValue(value: unknown, key: string): FieldValue {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
@@ -201,19 +229,28 @@ export function encodeInput(
   const result: Record<string, WireValue> = Object.create(null);
   for (const [name, value] of Object.entries(input)) {
     const field = metadata.fields.find((candidate) => candidate.apiName === name);
-    if (!field) invalid(name, "Unknown field.");
+    if (!field) invalid(name, errorText("unknownField", "Unknown field."));
     if (
       field.dataType === "ownerlookup" &&
       !field.acceptsJsonArray &&
       value !== null &&
       typeof value !== "string"
     )
-      invalid(name, "Expected a user ID.");
+      invalid(name, errorText("expectedUserId", "Expected a user ID."));
     result[name] = encodeValue(field, value, []);
   }
   return result;
 }
-export function decodeInput(row: unknown, metadata: ModuleMetadata): RecordInput {
+function assertExactInput(
+  source: object,
+  field: Pick<FieldDefinition, "apiName" | "dataType">,
+  path: string,
+) {
+  if (field.dataType === "integer" || field.dataType === "double" || field.dataType === "currency")
+    if (roundedNumbers.get(source)?.has(field.apiName)) invalid(path, numberTooLarge());
+}
+
+export function decodeInput(row: unknown, metadata: ModuleMetadata, omitId = false): RecordInput {
   let source = object(row, "data");
   if (metadata.apiName === "Notes" && Object.hasOwn(source, "$se_module")) {
     const module = source.$se_module;
@@ -227,8 +264,26 @@ export function decodeInput(row: unknown, metadata: ModuleMetadata): RecordInput
   }
   const result: Record<string, FieldValue> = Object.create(null);
   for (const [name, value] of Object.entries(source)) {
+    if (omitId && name === "id") continue;
     const field = metadata.fields.find((candidate) => candidate.apiName === name);
-    if (!field) invalid(name, "Unknown field.");
+    if (!field) invalid(name, errorText("unknownField", "Unknown field."));
+    if (field.views.view && !field.readOnly && field.masked?.open !== false) {
+      assertExactInput(row as object, field, name);
+      if (Array.isArray(value) && (field.subform || PRODUCT_LINE_FIELDS.has(name))) {
+        for (const [index, entry] of value.entries()) {
+          if (!entry || typeof entry !== "object" || !roundedNumbers.has(entry)) continue;
+          const path = `${name}[${index}]`;
+          if (field.subform) {
+            for (const column of field.subform.columns)
+              assertExactInput(entry, column, `${path}.${column.apiName}`);
+          } else {
+            for (const cell of LINE_NUMBER_FIELDS)
+              if (roundedNumbers.get(entry)?.has(cell))
+                invalid(`${path}.${cell}`, numberTooLarge());
+          }
+        }
+      }
+    }
     result[name] = decodeValue(field, value);
   }
   return result;

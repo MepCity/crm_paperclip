@@ -161,7 +161,13 @@ export function fixtureLinkedLists(deps: Dependencies) {
     const ids = [...new Set(relatedIds)];
     if (ids.length < 1 || ids.length > MAX_LINKED_RECORDS)
       throw new ValidationError(
-        { ids: [`Choose between 1 and ${MAX_LINKED_RECORDS} records.`] },
+        {
+          ids: [
+            errorText("linkRecordCount", `Choose between 1 and ${MAX_LINKED_RECORDS} records.`, {
+              max: MAX_LINKED_RECORDS,
+            }),
+          ],
+        },
         undefined,
         "limit",
       );
