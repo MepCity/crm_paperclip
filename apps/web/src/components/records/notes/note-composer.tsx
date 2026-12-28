@@ -238,7 +238,7 @@ export function NoteComposer({
           {error}
         </p>
       ) : null}
-      <div className="-mx-3 -mb-3 flex items-center justify-between border-t border-border bg-surface-muted/30 px-3 py-2">
+      <div className="-mx-3 -mb-3 flex items-center justify-between border-t border-border bg-surface-muted/30 px-3 py-2 max-md:flex-wrap">
         <div className="flex items-center gap-1">
           <Button
             variant="icon"

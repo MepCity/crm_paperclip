@@ -99,7 +99,7 @@ function TargetChoice({
               key={match.reference.id}
               variant="ghost"
               size="compact"
-              className="px-0 text-primary"
+              className="px-0 text-primary max-md:max-w-full max-md:wrap-anywhere max-md:whitespace-normal"
               onPress={() => {
                 onMode("existing");
                 onExisting(match.reference);
@@ -129,7 +129,7 @@ function TargetChoice({
         />
       ) : null}
       {mode === "new" ? (
-        <div className="flex items-center gap-2 text-md">
+        <div className="flex items-center gap-2 text-md max-md:flex-wrap">
           <span>{label}</span>
           <Button
             variant="ghost"
@@ -137,14 +137,14 @@ function TargetChoice({
             onPress={() => setExpanded(!expanded)}
             aria-expanded={expanded}
             aria-label={`${label}: ${name}`}
-            className="rounded-[3px] bg-(--color-control-border) px-2 font-normal"
+            className="rounded-[3px] bg-(--color-control-border) px-2 font-normal max-md:max-w-full max-md:wrap-anywhere max-md:whitespace-normal"
             data-convert-chip
           >
             {name || "—"}
           </Button>
         </div>
       ) : (
-        <div className="w-[390px]">
+        <div className="w-[390px] max-md:max-w-full">
           <FieldInput
             field={lookupField(
               module,
@@ -340,15 +340,15 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
   return (
     <div data-lead-convert className="flex min-h-full bg-surface text-text">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-panel-border px-8">
+        <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-panel-border px-8 max-md:h-auto max-md:flex-wrap max-md:px-3 max-md:py-2">
           <h1 className="text-xl font-bold">{t("records.convert.title")}</h1>
-          <span className="text-md font-semibold text-text-muted">
+          <span className="text-md font-semibold text-text-muted max-md:wrap-anywhere">
             ({fullName}
             {company ? ` - ${company}` : ""})
           </span>
         </header>
         <form
-          className="flex max-w-[845px] flex-col gap-3 px-8 py-8"
+          className="flex max-w-[845px] flex-col gap-3 px-8 py-8 max-md:px-3"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -407,7 +407,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
             onChange={setWithDeal}
           />
           {withDeal ? (
-            <div data-convert-deal className="flex w-[600px] flex-col gap-4">
+            <div data-convert-deal className="flex w-[600px] flex-col gap-4 max-md:max-w-full">
               <DecimalField
                 label={t("records.convert.amount")}
                 prefix={currencySymbol(orgFormat, fields)}
@@ -475,7 +475,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               </Select>
             </div>
           ) : null}
-          <div className="mb-10 flex w-[220px] items-end gap-2">
+          <div className="mb-10 flex w-[220px] items-end gap-2 max-md:w-full max-md:[&>div]:min-w-0 max-md:[&>div]:flex-1">
             <TextField
               label={t("records.convert.ownerOfNewRecords")}
               value={ownerName}
@@ -498,7 +498,7 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
               users={users.data?.map(({ userId: id, name }) => ({ id, name }))}
             />
           ))}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 max-md:flex-wrap">
             <Button
               type="submit"
               variant="recordPrimary"

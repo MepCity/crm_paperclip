@@ -121,6 +121,18 @@ test("nothing of a document can run or load anything", async () => {
   expect(document.querySelector(".print-sheet img")).toBeNull();
 });
 
+test("the preview exposes the landscape paper width to the screen fit container", async () => {
+  const document = filled();
+  document.page.landscape = true;
+  open(document);
+
+  const sheet = await screen.findByRole("region", { name: "Preview of the document" });
+  expect(sheet.parentElement?.hasAttribute("data-inventory-print-fit")).toBe(true);
+  expect(sheet.style.width).toBe("1122px");
+  expect(sheet.style.getPropertyValue("--print-sheet-width")).toBe(sheet.style.width);
+  expect(sheet.style.minHeight).toBe("794px");
+});
+
 test("the page is labelled in the reader's language", async () => {
   open(filled(), "tr");
   expect((await screen.findAllByText("Teklif Şablonu")).length).toBeGreaterThan(0);

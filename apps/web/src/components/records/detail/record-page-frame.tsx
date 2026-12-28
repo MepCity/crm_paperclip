@@ -14,6 +14,7 @@ import {
   observeRelatedEmptyStates,
   scrollRecord,
 } from "./record-page-motion";
+import { RecordRailToggle } from "./record-rail-toggle";
 import "@/components/parts.css";
 
 export interface RelatedListEntry {
@@ -48,6 +49,7 @@ export interface RecordPageFrameProps {
   selectedTabId: string;
   onTabChange: (id: string) => void;
   relatedRailVisible?: boolean;
+  onRailVisibleChange?: (visible: boolean) => void;
   railControl?: ReactNode;
   /** AD-35 / D-35: right end of the tab row, on the same line as the tabs. */
   tabRowEnd?: ReactNode;
@@ -155,6 +157,7 @@ export function RecordPageFrame({
   selectedTabId,
   onTabChange,
   relatedRailVisible = true,
+  onRailVisibleChange,
   railControl,
   tabRowEnd,
   scrollTopLabel,
@@ -166,14 +169,47 @@ export function RecordPageFrame({
   const t = useUiTranslations();
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTopRef = useRef<HTMLButtonElement>(null);
+  const railRef = useRef<HTMLElement>(null);
+  const mobileToggleRef = useRef<HTMLDivElement>(null);
   const pendingTargetRef = useRef<RelatedListEntry | null>(null);
   const programmaticScroll = useRef<"moving" | number | undefined>(undefined);
   const cancelScroll = useRef<(() => void) | undefined>(undefined);
   const clearHighlight = useRef<(() => void) | undefined>(undefined);
   const [scrolled, setScrolled] = useState(false);
+  const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<string>();
   const activeSelectedId =
     selectedRelatedId !== undefined ? selectedRelatedId : uncontrolledSelectedId;
+
+  const closeMobileRail = useCallback(() => {
+    setMobileRailOpen(false);
+    mobileToggleRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (mobileRailOpen) railRef.current?.focus({ preventScroll: true });
+  }, [mobileRailOpen]);
+
+  useEffect(() => {
+    if (!mobileRailOpen) return;
+    const wide = window.matchMedia?.("(min-width: 48rem)");
+    const closeOnWide = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileRailOpen(false);
+    };
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (!railRef.current?.contains(active) && !mobileToggleRef.current?.contains(active)) return;
+      event.preventDefault();
+      closeMobileRail();
+    }
+    wide?.addEventListener?.("change", closeOnWide);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      wide?.removeEventListener?.("change", closeOnWide);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [mobileRailOpen, closeMobileRail]);
 
   const scrollToEntry = useCallback(
     (entry: RelatedListEntry) => {
@@ -290,6 +326,7 @@ export function RecordPageFrame({
       return;
     }
 
+    if (mobileRailOpen) closeMobileRail();
     if (targetTabId !== selectedTabId) {
       pendingTargetRef.current = entry;
       onTabChange(targetTabId);
@@ -307,12 +344,19 @@ export function RecordPageFrame({
       className={`relative flex h-full min-h-0 flex-col overflow-hidden ${sidePanel ? "@container" : ""}`}
     >
       {header}
-      <div className={`flex flex-1 min-h-0 ${sidePanel ? "@max-[600px]:flex-col" : ""}`}>
-        {relatedRailVisible ? (
+      <div
+        data-record-body
+        className={`flex flex-1 min-h-0 ${sidePanel ? "@max-[600px]:flex-col" : ""}`}
+      >
+        {relatedRailVisible || mobileRailOpen ? (
           <nav
+            ref={railRef}
             id="record-related-rail"
             aria-label={relatedListLabel}
             data-record-rail
+            data-desktop-hidden={!relatedRailVisible || undefined}
+            data-mobile-open={mobileRailOpen || undefined}
+            tabIndex={mobileRailOpen ? -1 : undefined}
             className={`shrink-0 w-(--size-record-rail-width) overflow-y-auto bg-surface px-3 group/rail ${narrowHidden}`}
           >
             <div className="flex items-center justify-between h-(--size-record-rail-heading-height) pl-(--size-record-rail-text-inset) pr-1">
@@ -331,6 +375,7 @@ export function RecordPageFrame({
                   return (
                     <Link
                       key={entry.id}
+                      data-record-rail-entry
                       href={`#${entry.targetId}`}
                       variant="body"
                       aria-current={isSelected ? "page" : undefined}
@@ -351,6 +396,7 @@ export function RecordPageFrame({
                 return (
                   <div
                     key={entry.id}
+                    data-record-rail-entry
                     className={`group/row flex items-center justify-between h-(--size-menu-item-height) px-(--size-record-rail-text-inset) rounded-(--radius-md) ${
                       isSelected ? "bg-(--color-surface-active)" : ""
                     }`}
@@ -420,12 +466,29 @@ export function RecordPageFrame({
             data-record-tab-row
             className="flex shrink-0 flex-wrap items-start gap-x-3 min-h-(--size-record-tab-row-height) px-3 pt-(--size-record-tab-top)"
           >
-            {railControl ? (
+            {railControl || onRailVisibleChange ? (
               <div
                 data-record-rail-control
                 className={`shrink-0 size-(--size-record-toggle-slot) ${narrowHidden}`}
               >
-                {railControl}
+                {railControl ??
+                  (onRailVisibleChange && (
+                    <RecordRailToggle
+                      railVisible={relatedRailVisible}
+                      onRailVisibleChange={onRailVisibleChange}
+                    />
+                  ))}
+              </div>
+            ) : null}
+            {onRailVisibleChange ? (
+              <div data-record-mobile-rail-control ref={mobileToggleRef}>
+                <RecordRailToggle
+                  railVisible={mobileRailOpen}
+                  onRailVisibleChange={(open) => {
+                    if (open) setMobileRailOpen(true);
+                    else closeMobileRail();
+                  }}
+                />
               </div>
             ) : null}
             <TabList aria-label={tabsLabel} appearance="record">
@@ -436,7 +499,10 @@ export function RecordPageFrame({
               ))}
             </TabList>
             {tabRowEnd ? (
-              <div className="ml-auto flex h-(--size-record-tab-height) shrink-0 items-center">
+              <div
+                data-record-tab-end
+                className="ml-auto flex h-(--size-record-tab-height) shrink-0 items-center"
+              >
                 {tabRowEnd}
               </div>
             ) : null}

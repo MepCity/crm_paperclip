@@ -59,3 +59,21 @@
   inset-block-start: 8px;
   inset-inline-end: var(--size-detail-card-padding);
 }
+
+@media screen and (width < 48rem) {
+  [data-related-card="notes"] .note-list-sort {
+    position: static;
+  }
+
+  [data-related-card="notes"] .note-row {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  [data-related-card="notes"] .note-row-actions {
+    position: static;
+    display: flex;
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}

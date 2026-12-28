@@ -131,10 +131,13 @@ export function SplitPartTable({
   return (
     <section
       aria-label={title}
-      className="flex min-w-[340px] flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface"
+      className="flex min-w-[340px] flex-1 flex-col overflow-hidden rounded-md border border-panel-border bg-surface max-md:min-w-0 max-md:flex-none"
     >
-      <header className="flex items-center gap-1 border-b border-panel-border px-3 py-2">
-        <h3 className="truncate font-semibold" title={title}>
+      <header className="flex items-center gap-1 border-b border-panel-border px-3 py-2 max-md:flex-wrap">
+        <h3
+          className="truncate font-semibold max-md:wrap-anywhere max-md:whitespace-normal"
+          title={title}
+        >
           {title}
         </h3>
         <span data-part="count" className="text-sm text-text-muted">

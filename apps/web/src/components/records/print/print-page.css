@@ -199,6 +199,28 @@
   display: block;
 }
 
+@media screen and (width < 48rem) {
+  .print-page[data-print-kind="inventory"] {
+    display: block;
+    padding: var(--space-3);
+  }
+
+  [data-print-kind="inventory"] .print-page__toolbar {
+    flex-wrap: wrap;
+    padding: 0 0 var(--space-3);
+    overflow-wrap: anywhere;
+  }
+
+  [data-print-kind="inventory"] .print-preview__ground {
+    padding: var(--space-2);
+  }
+
+  [data-print-kind="inventory"] .print-page__sheet {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
 @media print {
   /* Only the document prints: the application around it takes no room and cuts nothing off. */
   body:has(.print-page) *:not(:has(.print-page), .print-page, .print-page *) {

@@ -126,34 +126,36 @@
     transition: transform var(--duration-switch-knob) ease;
   }
 
-  :where(html:not([data-motion="minimum"])) .crm-record-tab-list::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    top: 50%;
-    left: var(--record-tab-pill-left);
-    width: var(--record-tab-pill-width);
-    height: var(--size-record-tab-slice-height);
-    transform: translateY(-50%);
-    border: 1px solid var(--color-record-tab-border);
-    border-radius: var(--radius-full);
-    background-color: var(--color-record-tab-selected);
-    visibility: hidden;
-    pointer-events: none;
-  }
+  @media (width >= 48rem) {
+    :where(html:not([data-motion="minimum"])) .crm-record-tab-list::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      top: 50%;
+      left: var(--record-tab-pill-left);
+      width: var(--record-tab-pill-width);
+      height: var(--size-record-tab-slice-height);
+      transform: translateY(-50%);
+      border: 1px solid var(--color-record-tab-border);
+      border-radius: var(--radius-full);
+      background-color: var(--color-record-tab-selected);
+      visibility: hidden;
+      pointer-events: none;
+    }
 
-  :where(html:not([data-motion="minimum"])) .crm-record-tab-list[data-pill-sliding]::before {
-    visibility: visible;
-    transition:
-      left var(--duration-record-tab-slide) ease,
-      width var(--duration-record-tab-slide) ease;
-  }
+    :where(html:not([data-motion="minimum"])) .crm-record-tab-list[data-pill-sliding]::before {
+      visibility: visible;
+      transition:
+        left var(--duration-record-tab-slide) ease,
+        width var(--duration-record-tab-slide) ease;
+    }
 
-  :where(html:not([data-motion="minimum"]))
-    .crm-record-tab-list[data-pill-sliding]
-    > [data-selected] {
-    border-color: transparent;
-    background-color: transparent;
+    :where(html:not([data-motion="minimum"]))
+      .crm-record-tab-list[data-pill-sliding]
+      > [data-selected] {
+      border-color: transparent;
+      background-color: transparent;
+    }
   }
 
   :where(html:not([data-motion="minimum"])) .crm-skeleton::after {

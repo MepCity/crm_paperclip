@@ -96,6 +96,17 @@
   text-align: center;
 }
 
+@media screen and (width < 48rem) {
+  [data-inventory-print-fit] {
+    container-type: inline-size;
+  }
+
+  [data-inventory-print-fit] > .print-sheet {
+    /* The unitless width ratio scales the layout box and the paper together. */
+    zoom: min(1, tan(atan2(100cqi, var(--print-sheet-width))));
+  }
+}
+
 @media print {
   .print-sheet {
     /* biome-ignore lint/complexity/noImportantStyles: the inline sizes of the screen. */

@@ -53,3 +53,24 @@
 .line-items__table th.line-items__num {
   text-align: end;
 }
+
+@media screen and (width < 48rem) {
+  .subform__cell:has(input:not([type="checkbox"], [type="radio"])),
+  .subform__cell[data-type="textarea"] {
+    min-width: calc(var(--size-form-mobile-input-min) + 2 * var(--space-2));
+  }
+
+  .subform__cell[data-type="lookup"] {
+    min-width: calc(
+      var(--size-form-mobile-input-min) +
+      var(--size-form-input-end) +
+      2 *
+      var(--space-2) +
+      2px
+    );
+  }
+
+  .subform__cell[data-type="currency"] {
+    min-width: calc(var(--size-form-mobile-input-min) + var(--size-form-prefix-width));
+  }
+}

@@ -176,7 +176,7 @@ export function InventoryRecordPrint({
           </p>
         ) : null}
         {shown ? (
-          <div className="print-page__sheet">
+          <div className="print-page__sheet" data-inventory-print-fit>
             <PrintSheet
               document={shown.document}
               imageUrl={port.imageUrl}

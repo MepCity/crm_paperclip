@@ -143,6 +143,39 @@ test("arrow keys switch the controlled tabs, focus and visible panel", async () 
   expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Overview" }));
 });
 
+test("the phone rail closes on Escape or selection without saving the desktop preference", async () => {
+  const saveDesktopPreference = vi.fn();
+  const { container, user, onRelatedSelectionChange } = setup({
+    relatedRailVisible: false,
+    onRailVisibleChange: saveDesktopPreference,
+  });
+  const controls = container.querySelector<HTMLElement>("[data-record-mobile-rail-control]");
+  if (!controls) throw new Error("Phone rail control missing");
+  const toggle = within(controls).getByRole("button", { name: "Show Related List" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("navigation", { name: "Related lists" })).toBeNull();
+
+  await user.click(toggle);
+  const rail = screen.getByRole("navigation", { name: "Related lists" });
+  expect(rail.hasAttribute("data-mobile-open")).toBe(true);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(rail);
+  await user.keyboard("{Escape}");
+  expect(rail.isConnected).toBe(false);
+  expect(document.activeElement).toBe(toggle);
+
+  await user.click(toggle);
+  await user.tab();
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("link", { name: "History" }));
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("tabpanel", { name: "History" })).toBeTruthy();
+  expect(onRelatedSelectionChange).toHaveBeenCalledExactlyOnceWith("history");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(toggle);
+  expect(saveDesktopPreference).not.toHaveBeenCalled();
+});
+
 test("same-tab rail selection scrolls to its target without changing tabs", async () => {
   const { user, scroller, onTabChange, onRelatedSelectionChange } = setup();
   Object.defineProperty(screen.getByText("Summary content").parentElement, "offsetTop", {

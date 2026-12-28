@@ -652,12 +652,6 @@
 }
 
 @media (max-width: 40rem) {
-  .activity-form-window,
-  .record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"]) {
-    --size-form-label-column-left: min(var(--size-meeting-window-label-width), 27vw);
-    --size-form-label-gap: var(--space-2);
-  }
-
   .activity-form-window__body,
   .activity-form-window__title,
   .activity-form-window__footer {
@@ -666,35 +660,6 @@
 
   .activity-form-window__footer {
     gap: var(--space-2);
-  }
-
-  .record-form-shell[data-form-variant="activity"] .record-form-strip {
-    height: auto;
-    min-height: var(--size-form-strip-height);
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding-block: var(--space-2);
-  }
-}
-
-@media (max-width: 32rem) {
-  :where(
-      .activity-form-window,
-      .record-form-shell[data-form-variant="activity"]:not([data-form-layout="call"])
-    )
-    .record-form-row--full {
-    grid-template-columns: minmax(0, 1fr);
-
-    & > .record-form-row__label {
-      justify-self: start;
-      padding: 0 0 var(--space-1);
-      text-align: start;
-      transform: none;
-    }
-
-    & > .record-form-row__control {
-      grid-column: 1;
-    }
   }
 }
 
@@ -966,30 +931,6 @@
   height: 30px;
   background-color: var(--color-switch-quiet);
 }
-@media (max-width: 40rem) {
-  [data-form-layout="call"] {
-    --size-call-form-box-left: 36%;
-    --size-call-form-label-width: 27vw;
-    --size-call-form-label-gap: var(--space-2);
-  }
-
-  .record-form-shell[data-form-layout="call"] .record-form-strip {
-    padding-inline: var(--space-3);
-  }
-
-  [data-form-layout="call"] .record-form-datetime > :first-child {
-    flex: 1;
-    min-width: 0;
-  }
-
-  [data-form-layout="call"] .record-form-datetime > :nth-child(2) {
-    flex: none;
-  }
-
-  [data-form-layout="call"] .record-form-datetime::after {
-    display: none;
-  }
-}
 
 .record-form-row__hint {
   height: auto;
@@ -997,4 +938,196 @@
   margin-left: var(--space-1);
   padding: 0;
   vertical-align: middle;
+}
+
+@media screen and (width < 48rem) {
+  .record-form-shell {
+    --record-form-content-width: 100%;
+  }
+
+  .record-form-shell .record-form-strip {
+    position: static;
+    height: auto;
+    min-height: var(--size-form-strip-height);
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+  }
+
+  .record-form-strip__title-row {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .record-form-strip__actions {
+    max-width: 100%;
+  }
+
+  .record-form-strip__actions > button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .record-form-grid,
+  .record-form-address-groups--dual {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  .record-form-field-group {
+    padding-inline: var(--space-3);
+  }
+
+  .record-form-column,
+  .record-form-field-group,
+  .record-form-address-groups--dual .record-form-field-group {
+    width: 100%;
+  }
+
+  .record-form-section__header {
+    flex-wrap: wrap;
+  }
+
+  .record-form-section__title {
+    overflow-wrap: anywhere;
+  }
+
+  .record-form-section:first-child,
+  [data-form-layout="call"] .record-form-section:first-child {
+    padding-top: var(--space-3);
+  }
+
+  .record-form-section:first-child .record-form-section__title,
+  [data-form-layout="call"] .record-form-section:first-child .record-form-section__title {
+    position: static;
+    transform: none;
+    margin-block: 0 var(--space-3);
+  }
+
+  .record-form-row,
+  .record-form-field-group .record-form-row--left,
+  .record-form-address-groups--dual .record-form-field-group .record-form-row--left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .record-form-row > .record-form-row__label {
+    justify-self: stretch;
+    padding: 0 0 var(--space-1);
+    text-align: start;
+    transform: none;
+    overflow-wrap: anywhere;
+  }
+
+  .record-form-row > .record-form-row__control {
+    grid-column: 1;
+  }
+
+  .record-form-row__control .record-textarea {
+    resize: vertical;
+  }
+
+  :is(.record-form-shell, .activity-form-window, .record-form-dialog, [data-lead-convert])
+    :is(input, textarea).record-control {
+    font-size: max(var(--text-base), var(--text-md));
+  }
+
+  .record-form-coordinates {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :is(.record-form-shell, .activity-form-window, .record-form-dialog)
+    :is(.record-form-datetime, .record-duration-input) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .record-form-datetime > :nth-child(2) {
+    margin-inline-start: 0;
+  }
+
+  :is(.record-form-shell, .activity-form-window) .record-form-datetime > * > .record-input-frame {
+    border-radius: var(--radius-form-control);
+  }
+
+  .record-form-dialog {
+    padding-inline: var(--space-3);
+  }
+
+  .top-aligned-modal-panel:has(.record-form-dialog) {
+    max-width: 100%;
+  }
+
+  /* A lookup kind or salutation shares the frame, but gets a row of its own. */
+  :is(.record-form-shell, .activity-form-window, .record-form-dialog)
+  .record-input-frame:has(> .record-prefix-select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: auto;
+  }
+
+  .record-input-frame:has(> .record-prefix-select) > .record-prefix-select {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: var(--size-form-input-height);
+    border-bottom: 1px solid var(--color-control-border);
+  }
+
+  .record-input-frame > .record-prefix-select .record-prefix-divider {
+    display: none;
+  }
+
+  .record-input-frame:has(> .record-prefix-select) > input.record-control {
+    min-height: var(--size-form-input-height);
+  }
+
+  .record-form-client-script-tab {
+    position: static;
+    flex-direction: row;
+    gap: var(--space-1);
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  [data-form-layout="call"] :is(.record-form-strip__title-row, .record-form-strip__actions) {
+    transform: none;
+  }
+
+  [data-form-layout="call"] .record-form-row {
+    display: grid;
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  [data-form-layout="call"] .record-form-row > .record-form-row__label {
+    position: static;
+    width: 100%;
+    align-items: flex-start;
+    padding: var(--space-1) var(--space-2);
+    text-align: start;
+    transform: none;
+  }
+
+  [data-form-layout="call"]
+    .record-form-row__label
+    :is(.record-form-row__label-text, .record-choice-trigger) {
+    justify-content: flex-start;
+    text-align: start;
+  }
+
+  [data-form-layout="call"] .record-form-card__body {
+    padding-inline: var(--size-form-card-inset);
+  }
+
+  [data-form-layout="call"] .record-form-datetime > :nth-child(n) {
+    width: 100%;
+  }
+
+  [data-form-layout="call"] .record-form-datetime::after {
+    display: none;
+  }
 }

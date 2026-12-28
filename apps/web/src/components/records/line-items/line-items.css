@@ -489,26 +489,44 @@
   .line-items--editor td.line-items__col-product > * {
     width: var(--size-line-items-product);
   }
-
-  .line-items__quantity > .line-items__input {
-    width: var(--size-line-items-quantity);
-  }
-
-  .line-items__price > .line-items__input {
-    width: var(--size-line-items-price);
-  }
-
-  .line-items--editor .line-items__table .line-items__amount {
-    min-width: var(--size-line-items-amount);
-  }
-
-  .line-items--editor .line-items__table .line-items__popup-trigger {
-    min-width: var(--size-line-items-adjustment);
-  }
 }
 
-@media (max-width: 47.999rem) {
+.line-items__quantity > .line-items__input {
+  width: var(--size-line-items-quantity);
+}
+
+.line-items__price > .line-items__input {
+  width: var(--size-line-items-price);
+}
+
+.line-items--editor .line-items__table .line-items__amount {
+  min-width: var(--size-line-items-amount);
+}
+
+.line-items--editor .line-items__table .line-items__popup-trigger {
+  min-width: var(--size-line-items-adjustment);
+}
+
+@media screen and (width < 48rem) {
+  .line-items__input {
+    font-size: max(var(--text-base), var(--text-line-items));
+  }
+
+  .line-items:has(> table .line-items__input) {
+    overflow-x: auto;
+  }
+
+  .line-items > table td:has(> .line-items__input) {
+    min-width: calc(var(--size-form-mobile-input-min) + 2 * var(--space-2));
+  }
+
   .line-items--editor .line-items__totals > div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .line-items--editor .line-items__totals dt {
+    text-align: start;
+    overflow-wrap: anywhere;
   }
 }

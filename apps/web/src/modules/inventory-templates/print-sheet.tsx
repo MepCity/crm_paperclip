@@ -20,7 +20,7 @@ const PX_PER_MM = 96 / 25.4;
 const px = (millimetres: number) => `${Math.round(millimetres * PX_PER_MM)}px`;
 
 /** The look of the paper itself; the editor and the finished document share it. */
-export function sheetStyle(page: PrintDocument["page"]): CSSProperties {
+export function sheetStyle(page: PrintDocument["page"]): CSSProperties & { width: number } {
   const [short, long] = PAPER[page.paper];
   const { top, right, bottom, left } = page.margins;
   return {
@@ -268,8 +268,13 @@ export function PrintSheet({
   imageUrl: ImageUrl;
   label: string;
 }) {
+  const style = sheetStyle(page);
   return (
-    <section aria-label={label} className="print-sheet shadow-sm" style={sheetStyle(page)}>
+    <section
+      aria-label={label}
+      className="print-sheet shadow-sm"
+      style={{ ...style, "--print-sheet-width": `${style.width}px` } as CSSProperties}
+    >
       {[...header, ...body, ...footer].map((block, at) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a filled document does not change.
         <Block key={at} block={onScreen(block)} imageUrl={imageUrl} />

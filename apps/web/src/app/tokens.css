@@ -514,6 +514,7 @@
   --size-split-editor-label: 130px;
   --size-split-editor-field: 390px;
   --size-split-editor-control: 34px;
+  --size-split-mobile-filter-max: 40%;
   --text-split-editor-heading: 17px;
   --size-sheet-row: 35px;
   --size-sheet-badge-compact: 36px;
@@ -801,6 +802,7 @@
 
   /* Select User dialog — record-detail.md › Layout › Visual layout › Select User dialog */
   --size-select-user-panel-max-height: 100dvh;
+  --size-record-picker-mobile-table-max: 40dvh;
   --size-select-user-summary-text-offset: 20px;
   --size-select-user-summary-label-margin-top: 5px;
   --size-select-user-dialog-width: 882px;
@@ -852,6 +854,7 @@
   --size-form-strip-height: 57px;
   --size-form-strip-padding-end: 8px;
   --size-form-card-inset: 12px;
+  --size-form-mobile-input-min: 200px;
   /* MEP-172 interim vertical rhythm on create/edit form. */
   --size-form-first-title-center: 30px;
   --size-form-first-content-top: 63px;

@@ -121,7 +121,10 @@ function SplitParts({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto" data-part="split">
+    <div
+      className="flex min-h-0 flex-1 gap-3 overflow-x-auto max-md:flex-col max-md:overflow-y-auto"
+      data-part="split"
+    >
       {view.parts.map((part, index) => {
         const title = titleOf(part, index);
         const criteria = partCriteria(field, part);
@@ -131,7 +134,7 @@ function SplitParts({
             <section
               key={key}
               aria-label={title}
-              className="min-w-[340px] flex-1 rounded-md border border-panel-border bg-surface p-6 text-sm text-text-muted"
+              className="min-w-[340px] flex-1 rounded-md border border-panel-border bg-surface p-6 text-sm text-text-muted max-md:min-w-0 max-md:flex-none"
             >
               {t("records.split.concealed")}
             </section>

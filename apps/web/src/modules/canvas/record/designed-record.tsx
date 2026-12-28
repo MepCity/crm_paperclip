@@ -96,6 +96,7 @@ export function DesignedRecordFrame({ canvas, ...props }: FrameProps & { canvas:
         })}
         relatedEntries={[]}
         relatedRailVisible={false}
+        onRailVisibleChange={undefined}
         railControl={undefined}
         sidePanel={undefined}
         tabs={props.tabs.filter(

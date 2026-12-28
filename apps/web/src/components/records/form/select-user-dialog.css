@@ -238,3 +238,52 @@
   min-width: var(--size-select-user-done-width);
   padding-inline: var(--space-2);
 }
+
+@media screen and (width < 48rem) {
+  .select-user-modal-panel {
+    max-width: 100%;
+  }
+
+  .select-user-modal-panel .top-aligned-modal-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .select-user-modal-panel
+    :is(.select-user-title, .select-user-search-row, .select-user-table-wrap, .select-user-footer) {
+    position: static;
+  }
+
+  .select-user-search-row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .select-user-search-field {
+    width: 100%;
+  }
+
+  .select-user-search-field input {
+    font-size: max(var(--text-base), var(--text-md));
+  }
+
+  .select-user-summary {
+    max-width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .select-user-table-wrap {
+    max-height: var(--size-record-picker-mobile-table-max);
+  }
+
+  .select-user-table-frame {
+    overflow-x: auto;
+  }
+
+  .select-user-footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

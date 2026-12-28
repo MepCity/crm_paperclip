@@ -53,3 +53,35 @@
   :is(input:not([type="checkbox"], [type="radio"]), textarea, select, button[aria-haspopup]) {
   border: var(--canvas-input-border);
 }
+
+@media screen and (width < 48rem) {
+  .canvas-form :is(.canvas-grid, .canvas-table) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .canvas-form .canvas-box[data-direction="row"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .canvas-form .canvas-box[data-direction="row"] > .canvas-wide {
+    flex-basis: auto;
+  }
+
+  .canvas-form .canvas-field {
+    min-width: 100%;
+  }
+
+  .canvas-form-control .record-form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .canvas-form-control .record-form-row__label {
+    order: 0;
+  }
+
+  .canvas-form-control > div {
+    min-width: 100%;
+  }
+}

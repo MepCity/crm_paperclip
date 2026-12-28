@@ -32,7 +32,6 @@ import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
-import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { RuleScores } from "@/components/records/detail/rule-scores";
 import { SegmentCard } from "@/components/records/detail/segment-card";
 import { businessCardFields } from "@/components/records/detail/setup/custom-card";
@@ -1364,9 +1363,7 @@ export function RecordDetailScreen({
             : []),
         ]}
         relatedRailVisible={railVisible}
-        railControl={
-          <RecordRailToggle railVisible={railVisible} onRailVisibleChange={setRailVisible} />
-        }
+        onRailVisibleChange={setRailVisible}
         sidePanel={
           rules.SidePanel ? <rules.SidePanel record={displayRecord} orgSlug={orgSlug} /> : undefined
         }

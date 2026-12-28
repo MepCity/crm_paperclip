@@ -183,7 +183,7 @@ export function QuickCreateDialog({
         <form
           ref={formRef}
           noValidate
-          className="flex max-h-dvh flex-col gap-4 overflow-y-auto px-8 py-6"
+          className="record-form-dialog flex max-h-dvh flex-col gap-4 overflow-y-auto px-8 py-6"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -234,7 +234,7 @@ export function QuickCreateDialog({
               </div>
             ))}
           </div>
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-3 max-md:flex-wrap">
             <Button
               variant="secondary"
               size="record"

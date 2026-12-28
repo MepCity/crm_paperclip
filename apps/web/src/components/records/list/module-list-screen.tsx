@@ -1729,6 +1729,7 @@ function ModuleListScreenLoaded({
   return (
     <div
       className="module-list-page"
+      data-split-presentation={presentation === "split" || undefined}
       data-list-variant={config.listVariant}
       data-list-module={config.listVariant ? config.module : undefined}
     >

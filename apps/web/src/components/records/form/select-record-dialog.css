@@ -167,3 +167,29 @@
 .select-record-modal-panel--observed:has(.select-record-table-wrap--filter) {
   min-height: var(--size-select-user-panel-max-height);
 }
+
+@media screen and (width < 48rem) {
+  .select-record-modal-panel .select-record-pagination {
+    position: static;
+    flex-wrap: wrap;
+  }
+
+  .select-record-modal-panel--observed .select-user-title {
+    padding-inline-end: var(--size-menu-item-height);
+    overflow-wrap: anywhere;
+  }
+
+  .select-record-table-wrap--filter {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .select-record-table-wrap--filter > .filter-panel {
+    width: 100%;
+    max-height: var(--size-record-picker-mobile-table-max);
+  }
+
+  .select-record-table-wrap--filter .select-user-table-frame {
+    flex: none;
+  }
+}

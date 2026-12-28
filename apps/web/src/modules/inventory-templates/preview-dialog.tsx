@@ -86,7 +86,7 @@ export function InventoryPreviewDialog({
             ) : null}
           </div>
           {shown.document ? (
-            <div className="min-h-0 overflow-auto bg-bg p-4">
+            <div className="min-h-0 overflow-auto bg-bg p-4" data-inventory-print-fit>
               <PrintSheet
                 document={shown.document}
                 imageUrl={port.imageUrl}
