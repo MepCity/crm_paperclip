@@ -4,6 +4,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { sql } from "drizzle-orm";
 import { closedModules } from "../access";
+import { safeFileName } from "../attachments/content-disposition";
 import { ZipWriter } from "../data-admin/zip-writer";
 import {
   ConflictError,
@@ -95,16 +96,7 @@ class MergeStopped extends Error {
   }
 }
 
-/** A name every system can store; the browser's own rules remove the rest. */
-export const safeFileName = (name: string, fallback: string): string =>
-  name
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is removed.
-    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^\.+/, "")
-    .slice(0, 120)
-    .trim() || fallback;
+export { safeFileName } from "../attachments/content-disposition";
 
 export function createDocumentMergeService(deps: MergeDeps) {
   const now = () => deps.now?.() ?? new Date();

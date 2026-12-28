@@ -20,6 +20,9 @@ export type CurrencyFormat = {
   isActive: boolean;
 };
 
+export const AMOUNT_FORMATS = ["crm", "symbolAfter"] as const;
+export type AmountFormat = (typeof AMOUNT_FORMATS)[number];
+
 /** The locale and the time zone a value is rendered in. */
 export type FormatOptions = {
   locale: string;
@@ -39,6 +42,7 @@ export type FormatOptions = {
   homeCurrency?: string;
   /** ISO code of the amounts being shown, when they belong to a record with its own currency. */
   amountCurrency?: string;
+  amountFormat?: AmountFormat;
   /** The organization's fiscal year; the calendar year when absent. */
   fiscalYear?: FiscalYearSettings;
   /** Interface language for relative time and UI-dependent date text. */
@@ -353,6 +357,24 @@ export function formatCurrency(
 ): string {
   if (value === null || value === undefined) return "";
   const own = options.currencies?.[currency];
+  if (options.amountFormat === "symbolAfter") {
+    const fallback = own
+      ? undefined
+      : new Intl.NumberFormat(options.locale, { style: "currency", currency });
+    const digits = own?.decimalPlaces ?? fallback?.resolvedOptions().maximumFractionDigits;
+    const symbol =
+      own?.symbol ??
+      options.currencySymbols?.[currency] ??
+      fallback?.formatToParts(0).find(({ type }) => type === "currency")?.value ??
+      currency;
+    const formatter = new Intl.NumberFormat(options.locale, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      trailingZeroDisplay: "stripIfInteger",
+      signDisplay: "negative",
+    });
+    return `${withSeparators(formatter, finite(value), options)} ${symbol}`;
+  }
   if (own) {
     const amount = formatNumber(Math.abs(finite(value)), {
       ...options,

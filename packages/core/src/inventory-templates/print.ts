@@ -15,6 +15,14 @@ export interface PrintColumn {
   /** Share of the width; the rest goes to columns without one. */
   width: number | null;
 }
+/** The paper has a light background in every interface theme. */
+export const PRODUCT_NOTE_COLOR = "#666666";
+/** A long cell may need to flow across pages. */
+export const LONG_CELL = 600;
+export type PrintProductCell = { text: string; note?: string; bold?: true };
+export const canSplitProductRow = (row: readonly PrintProductCell[]): boolean =>
+  row.some(({ text, note = "" }) => text.length + note.length > LONG_CELL);
+
 export type PrintLeaf = PrintLook &
   (
     | { type: "text"; html: string }
@@ -28,7 +36,7 @@ export type PrintLeaf = PrintLook &
     | {
         type: "products";
         columns: readonly PrintColumn[];
-        rows: readonly (readonly { text: string; note?: string }[])[];
+        rows: readonly (readonly PrintProductCell[])[];
         headBackground: string;
         headColor: string;
         borders: "lines" | "grid" | "none";

@@ -20,6 +20,7 @@ import {
 } from "@crm/core/inventory-templates/model";
 import { writePdf } from "@crm/core/inventory-templates/pdf";
 import { imageSources, type PrintDocument } from "@crm/core/inventory-templates/print";
+import { DATE_ONLY_SUFFIX } from "@crm/core/mail/merge";
 import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { templateVariables } from "@crm/core/variables";
 import { z } from "zod";
@@ -40,6 +41,15 @@ export const getInventoryTemplateStore = (ctx: OrgContext) =>
 export const layoutOf = async (ctx: OrgContext, module: DocumentModule): Promise<string> =>
   (await getRecordService(ctx).getModuleProjection(module)).layoutId;
 
+function withDateChoice<T extends { name: string }>(
+  field: T,
+  dataType: FieldDefinition["dataType"],
+) {
+  return dataType === "datetime"
+    ? [field, { ...field, name: field.name + DATE_ONLY_SUFFIX }]
+    : [field];
+}
+
 /** Every field a template of the module can name; a name that is not here is shown as an error. */
 export async function listTemplateFields(
   ctx: OrgContext,
@@ -59,7 +69,9 @@ export async function listTemplateFields(
     ...(custom ? { custom: true } : {}),
   });
   return [
-    ...metadata.fields.filter(isMergeField).map((field) => named(module, field)),
+    ...metadata.fields
+      .filter(isMergeField)
+      .flatMap((field) => withDateChoice(named(module, field), field.dataType)),
     ...(await linkedFields(ctx, module, metadata.fields)),
     ...(isDocumentModule(module)
       ? PRODUCT_COLUMNS.map((name) => ({ module: PRODUCT_SOURCE, name, label: name }))
@@ -93,13 +105,18 @@ async function linkedFields(ctx: OrgContext, module: string, fields: readonly Fi
       try {
         return (await service.getModule(target)).fields
           .filter(isMergeField)
-          .map(({ apiName, label, custom }) => ({
-            ...link,
-            name: apiName,
-            label,
-            ...(custom ? { custom: true } : {}),
-            link: { field: field.apiName, label: field.label, module: target as string },
-          }));
+          .flatMap(({ apiName, label, custom, dataType }) =>
+            withDateChoice(
+              {
+                ...link,
+                name: apiName,
+                label,
+                ...(custom ? { custom: true } : {}),
+                link: { field: field.apiName, label: field.label, module: target as string },
+              },
+              dataType,
+            ),
+          );
       } catch (error) {
         // A module this person cannot open has no fields to offer.
         if (error instanceof NotFoundError || error instanceof ForbiddenError) return [];

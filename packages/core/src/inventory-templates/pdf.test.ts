@@ -1,6 +1,7 @@
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { mergeToken } from "../mail/merge";
+import { formatCurrency } from "../format";
+import { mergeHtml, mergeToken, usedMergeFields } from "../mail/merge";
 import { cleanTemplateHtml, readHtml, tableRows } from "./html";
 import { DEFAULT_PAGE, fieldsOf, templateDefinitionSchema } from "./model";
 import { isPrintableImage, writePdf } from "./pdf";
@@ -61,6 +62,43 @@ async function pages(document: PrintDocument, images = new Map()): Promise<strin
 }
 
 describe("the PDF of a template", () => {
+  it("bolds just the product name and carries the whole description across pages", async () => {
+    const format = { locale: "tr-TR", timeZone: "UTC", amountFormat: "symbolAfter" } as const;
+    const amount = formatCurrency(46250.5, "TRY", { ...format, currencySymbols: { TRY: "TL" } });
+    const word = "W".repeat(200);
+    const note = `İlk satır\n${word}\n${"Ayrıntı ".repeat(221)}Ek açıklama Son satır`;
+    expect(note).toHaveLength(2000);
+    const document = print({
+      page: { ...DEFAULT_PAGE, paper: "A5", textSize: 18 },
+      body: [
+        {
+          ...look,
+          type: "products",
+          columns: [
+            { title: "Ürün", align: "left", width: 1 },
+            { title: "Tutar", align: "right", width: 1 },
+          ],
+          rows: [
+            [{ text: "Parça", bold: true, note }, { text: amount }],
+            [{ text: "Sonraki ürün" }, { text: "0 TL" }],
+          ],
+          headBackground: "",
+          headColor: "",
+          borders: "grid",
+          stripes: false,
+        },
+      ],
+    });
+    const all = await pages(document);
+    expect(all.length).toBeGreaterThan(1);
+    for (const page of all) expect(page).toContain("ÜrünTutar");
+    expect(all[0]).toContain(amount);
+    expect(all[0]).toContain("Parçaİlk satır");
+    expect(all.at(-1)).toContain("Son satırSonraki ürün0 TL");
+    expect(all.map((page) => page.replace("ÜrünTutar", "")).join("")).toContain(word);
+    expect(all.join("").match(/Ayrıntı/g)).toHaveLength(221);
+  });
+
   it("writes Turkish letters and signs of currencies", async () => {
     const [page] = await pages(print({ body: [text("<p>İğdiş ŞÇÖÜ ışık ₺1.250,50 €</p>")] }));
     expect(page).toBe("İğdiş ŞÇÖÜ ışık ₺1.250,50 €");
@@ -260,6 +298,20 @@ describe("a template", () => {
     numbers: true,
     html: `<table><tr><td>${row}</td></tr></table>`,
   });
+  it("reads date-only tokens in documents while older email readers leave them alone", () => {
+    const date = mergeToken("Quotes", "Created_Time:date");
+    const time = mergeToken("Quotes", "Created_Time");
+    const text = `<p>${date}|${time}</p>`;
+    const value = (_source: string, name: string) => name;
+    expect(mergeHtml(text, value)).toBe(`<p>${date}|Created_Time</p>`);
+    expect([...usedMergeFields(text)]).toEqual(["Quotes.Created_Time"]);
+    expect([...fieldsOf(templateDefinitionSchema.parse(html(text)))]).toEqual([
+      "Quotes.Created_Time:date",
+      "Quotes.Created_Time",
+    ]);
+    expect(mergeHtml(text, value, "document")).toBe("<p>Created_Time:date|Created_Time</p>");
+  });
+
   it("names its fields and is valid in the ready form", () => {
     for (const module of ["Quotes", "Sales_Orders", "Purchase_Orders", "Invoices"] as const) {
       const definition = standardDefinition(module);

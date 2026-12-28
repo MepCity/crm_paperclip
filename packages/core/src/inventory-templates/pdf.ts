@@ -3,17 +3,15 @@ import pdfmake, { type Content, type DocumentDefinition } from "pdfmake";
 import fonts from "pdfmake/build/vfs_fonts.js";
 import { readHtml } from "./html";
 import { contentWidth, PAPER, SPACES } from "./model";
+import { blank, filled, hexColor, htmlContent, LINE_HEIGHT, PT, ruler } from "./pdf-html";
 import {
-  blank,
-  filled,
-  hexColor,
-  htmlContent,
-  LINE_HEIGHT,
-  LONG_CELL,
-  PT,
-  ruler,
-} from "./pdf-html";
-import { type PrintBlock, type PrintDocument, type PrintLeaf, withPageNumbers } from "./print";
+  canSplitProductRow,
+  PRODUCT_NOTE_COLOR,
+  type PrintBlock,
+  type PrintDocument,
+  type PrintLeaf,
+  withPageNumbers,
+} from "./print";
 
 /** Space between columns and inside a coloured block, in pixels; the screen uses the same. */
 export const COLUMN_GAP = 24;
@@ -146,9 +144,7 @@ class Writer {
         const head = hexColor(block.headBackground);
         const headColor = hexColor(block.headColor);
         const grid = block.borders === "grid";
-        const long = block.rows.some((row) =>
-          row.some(({ text, note = "" }) => text.length + note.length > LONG_CELL),
-        );
+        const long = block.rows.some(canSplitProductRow);
         // The paddings and lines of the cells come off the shares.
         const count = block.columns.length;
         const usable = room - count * 12 * PT - (grid ? (count + 1) * PT : 0);
@@ -167,11 +163,11 @@ class Writer {
                   ...(head ? { fillColor: head } : {}),
                 })),
                 ...block.rows.map((row) =>
-                  row.map(({ text, note }, at) => {
+                  row.map(({ text, note, bold }, at) => {
                     const alignment = block.columns[at]?.align;
-                    const main = this.text(text, { alignment });
+                    const main = this.text(text, { alignment, bold });
                     return note
-                      ? { stack: [main, this.text(note, { color: "#777777", alignment })] }
+                      ? { stack: [main, this.text(note, { color: PRODUCT_NOTE_COLOR, alignment })] }
                       : main;
                   }),
                 ),

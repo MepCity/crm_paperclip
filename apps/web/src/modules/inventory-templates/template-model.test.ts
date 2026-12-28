@@ -3,6 +3,7 @@ import {
   type TemplateDefinition,
   templateDefinitionSchema,
 } from "@crm/core/inventory-templates/model";
+import { mergeToken } from "@crm/core/mail/merge";
 import { expect, it } from "vitest";
 import { translator } from "@/i18n/catalogs";
 import { fieldsFor, unknownFields } from "./fields";
@@ -62,6 +63,50 @@ it("makes every block of the palette in a form that can be saved", () => {
   const body = types.map((type) => newBlock(type, "Quotes", t));
   const definition = { ...designOf("blank", "Quotes", t), body };
   expect(templateDefinitionSchema.safeParse(definition).error?.issues ?? []).toEqual([]);
+});
+
+it("accepts old templates and the two amount styles with or without bold names", () => {
+  const definition = designOf("blank", "Quotes", translator("en"));
+  const block = newBlock("products", "Quotes", translator("en"));
+  const legacy = { ...definition, body: [block] };
+  expect(templateDefinitionSchema.parse(legacy)).toEqual(legacy);
+  for (const amountFormat of ["crm", "symbolAfter"] as const) {
+    const now = {
+      ...legacy,
+      page: { ...legacy.page, amountFormat },
+      body: [{ ...block, boldProductName: true }],
+    };
+    expect(templateDefinitionSchema.parse(now)).toEqual(now);
+  }
+  expect(
+    templateDefinitionSchema.safeParse({
+      ...legacy,
+      page: { ...legacy.page, amountFormat: "other" },
+    }).success,
+  ).toBe(false);
+});
+
+it("checks a date presentation against the picker fields", () => {
+  const t = translator("en");
+  const fields = [
+    { module: "Quotes", name: "Created_Time", label: "Created Time" },
+    { module: "Quotes", name: "Created_Time:date", label: "Created Time" },
+    { module: "Quotes", name: "Subject", label: "Subject" },
+  ];
+  const definition = templateDefinitionSchema.parse({
+    ...designOf("blank", "Quotes", t),
+    body: [
+      { ...newBlock("field", "Quotes", t), field: "Quotes.Created_Time:date" },
+      {
+        ...newBlock("text", "Quotes", t),
+        id: "unknown",
+        html: `<p>${mergeToken("Quotes", "Subject:date")}</p>`,
+      },
+    ],
+  });
+  expect(unknownFields(definition, fields, "Quotes")).toEqual([
+    { path: "Quotes.Subject:date", zone: "body", blockId: "unknown" },
+  ]);
 });
 
 it("finds fields that do not exist or cannot stand where they are", async () => {

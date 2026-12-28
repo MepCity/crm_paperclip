@@ -15,7 +15,7 @@ import {
   templateDefinitionSchema,
   VARIABLE_SOURCE,
 } from "@crm/core/inventory-templates/model";
-import { escapeHtml, mergeToken } from "@crm/core/mail/merge";
+import { DATE_ONLY_SUFFIX, escapeHtml, mergeToken } from "@crm/core/mail/merge";
 import {
   Code,
   Columns2,
@@ -158,7 +158,7 @@ export function InventoryTemplateEditor({
   }, [port, module]);
 
   const isDocument = isDocumentModule(module);
-  const labelOf = (field: TemplateField) =>
+  const baseLabel = (field: TemplateField) =>
     field.link
       ? field.link.module
         ? display.getFieldLabel(field.link.module, {
@@ -182,6 +182,12 @@ export function InventoryTemplateEditor({
                 label: field.label,
                 ...(field.custom ? { custom: true } : {}),
               });
+  const labelOf = (field: TemplateField) =>
+    field.name.endsWith(DATE_ONLY_SUFFIX)
+      ? t("inventoryTemplates.fields.dateOnly", {
+          label: baseLabel({ ...field, name: field.name.slice(0, -DATE_ONLY_SUFFIX.length) }),
+        })
+      : baseLabel(field);
   const sourceName = (id: string) => {
     const link = fields?.find((field) => field.link && field.module === id)?.link;
     if (link) return display.getFieldLabel(module, { apiName: link.field, label: link.label });
@@ -546,6 +552,7 @@ export function InventoryTemplateEditor({
                   block.type === "columns" ? null : (
                     <InventoryBlockView
                       block={block satisfies LeafBlock}
+                      amountFormat={definition.page.amountFormat}
                       view={view}
                       jumps={jumps}
                       editor={editor}

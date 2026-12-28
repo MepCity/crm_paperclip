@@ -2,7 +2,7 @@ import type { OrgTransaction } from "@crm/db/tenancy";
 import { type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { closedTeamSetups } from "../../access/team-setup";
-import { type FieldRename, nameAfter } from "../../customization/field-rename";
+import { type FieldRename, nameAfter, renamedTemplate } from "../../customization/field-rename";
 import { type NamedFieldsOptions, namedFields, namesValue } from "../../customization/named-fields";
 import { refusal, usedRefusal } from "../../customization/refusals";
 import type { CustomizationField, EffectiveModuleDefinition } from "../../customization/types";
@@ -13,8 +13,9 @@ import {
   reportFieldNames,
   reportModules,
 } from "../../definitions/report-relations";
-import { linkSource } from "../../inventory-templates/model";
+import { fieldsOf, linkSource, type TemplateDefinition } from "../../inventory-templates/model";
 import { type KioskDefinition, kioskModules, recordSources } from "../../kiosks/model";
+import { DATE_ONLY_SUFFIX } from "../../mail/merge";
 import type { SplitPart } from "../../split-views/types";
 import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
@@ -312,13 +313,13 @@ const storedDefinitions = (orgId: string, rename = false) => {
     `
         : sql`
     UNION ALL SELECT 'emailTemplate', name, module, jsonb_build_array(subject, body_html)
-      FROM email_templates WHERE ${mine("email_templates")}`
-    }
+      FROM email_templates WHERE ${mine("email_templates")}
     UNION ALL SELECT 'inventoryTemplate', name, module, jsonb_build_array(definition,
         jsonb_build_object('fields', (SELECT jsonb_agg(split_part(used #>> '{}', '.', 2))
           FROM jsonb_path_query(definition, '$.**.field') used
           WHERE split_part(used #>> '{}', '.', 1) = module)))
-      FROM inventory_templates WHERE ${mine("inventory_templates")}`;
+      FROM inventory_templates WHERE ${mine("inventory_templates")}`
+    }`;
 };
 
 type StoredReport = Omit<Parameters<typeof reportFieldNames>[0], "columns"> & {
@@ -355,13 +356,14 @@ async function tableUses(
               (version) => version && mentions(version, module, kioskSources(version, module)),
             )
           : kind === "inventoryTemplate"
-            ? // A letter names the fields of a linked record through the lookup, and so the lookup too.
-              mentions(definition, module, linkSources(orgId, module)) ||
-              (!values &&
-                !rename &&
-                [...target.names].some((field) =>
-                  JSON.stringify(definition).includes(`${linkSource(target.module, field)}.`),
-                ))
+            ? mentionsInventoryTemplate(
+                definition,
+                module,
+                linkSources(orgId, module),
+                mentions,
+                values,
+                target,
+              )
             : mentions(definition, module);
     if (!found) continue;
     const versions = kind === "kiosk" ? (definition as (KioskDefinition | null)[]) : [];
@@ -423,6 +425,38 @@ function linkSources(orgId: string, module: string | null): ReadonlyMap<string, 
   if (!module || !port.organizationHas(orgId, module)) return new Map();
   const { fields } = port.readEffectiveSync(orgId, module);
   return new Map([...lookupSources(fields)].map(([name, to]) => [linkSource(module, name), to]));
+}
+
+function mentionsInventoryTemplate(
+  definition: unknown,
+  module: string | null,
+  sources: ReadonlyMap<string, string>,
+  mentions: Mentions,
+  values: FieldUsesOptions["values"],
+  target: { module: string; names: ReadonlySet<string> },
+): boolean {
+  if (mentions(definition, module, sources)) return true;
+  if (values) return false;
+  // A template names the lookup through which it reads a linked record as well.
+  if (
+    [...target.names].some((field) =>
+      JSON.stringify(definition).includes(`${linkSource(target.module, field)}.`),
+    )
+  )
+    return true;
+  const [template] = definition as [TemplateDefinition];
+  return Boolean(
+    template?.kind &&
+      mentions(
+        {
+          fields: [...fieldsOf(template)].flatMap((path) =>
+            path.endsWith(DATE_ONLY_SUFFIX) ? [path.slice(0, -DATE_ONLY_SUFFIX.length)] : [],
+          ),
+        },
+        module,
+        sources,
+      ),
+  );
 }
 
 /**
@@ -687,7 +721,36 @@ export async function renameStoredBindings(
       [orgId, split.id, split.field && name(split.field), JSON.stringify(parts)],
     );
   }
+  await renameInventoryTemplates(tx, orgId, rename);
   await renameTranslations(tx, orgId, rename);
+}
+
+async function renameInventoryTemplates(tx: OrgTransaction, orgId: string, rename: FieldRename) {
+  const needles = [...rename.names.keys()].flatMap((field) => [
+    `.${field}`,
+    `${linkSource(rename.module, field)}.`,
+  ]);
+  const { rows } = await tx.query<{ id: string; module: string; definition: TemplateDefinition }>(
+    `SELECT id, module, definition FROM inventory_templates WHERE organization_id = $1
+      AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS candidates(needle)
+        WHERE strpos(definition::text, needle) > 0)
+      ORDER BY id FOR UPDATE`,
+    [orgId, needles],
+  );
+  const sources = new Map<string, ReadonlyMap<string, string>>();
+  for (const { id, module, definition } of rows) {
+    const links = sources.get(module) ?? linkSources(orgId, module);
+    sources.set(module, links);
+    const next = renamedTemplate(definition, module, rename, links);
+    if (next === definition) continue;
+    if (rename.hiddenModules?.includes(module))
+      throw usedRefusal("apiName", "fieldRenameInUse", [{ kind: "teamModule", name: "" }]);
+    await tx.query(
+      `UPDATE inventory_templates SET definition = $3::jsonb, revision = revision + 1,
+        modified_at = now() WHERE organization_id = $1 AND id = $2`,
+      [orgId, id, JSON.stringify(next)],
+    );
+  }
 }
 
 async function renameTranslations(

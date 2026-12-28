@@ -163,6 +163,7 @@
   --color-form-portrait: #b2b2b2;
   /* MEP-172 interim: Address field group border on create/edit form. */
   --color-form-field-group-border: #797883;
+  --color-print-product-note: #666666;
 
   /* Figtree is the board-selected open-license typeface (MEP-66, 2026-10-04).
      Its official file is served locally; no reference CRM font file is copied. */
@@ -588,8 +589,6 @@
   --size-detail-cap-height: 10.5px;
   --size-detail-card-width-rail-hidden: 1126px;
   --size-detail-column-width-rail-hidden: 543px;
-  --size-detail-description-label-width: 73px;
-  --size-detail-description-label-extend: 39px;
   --size-detail-field-pencil-size: 14px;
   --size-detail-field-pencil-inset: 12px;
   --size-detail-field-hover-height: 36px;

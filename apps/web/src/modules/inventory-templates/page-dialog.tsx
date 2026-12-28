@@ -1,5 +1,6 @@
 "use client";
 
+import { AMOUNT_FORMATS, type AmountFormat } from "@crm/core/format";
 import {
   contentWidth,
   MARGIN_MAX,
@@ -84,6 +85,17 @@ export function PageDialog({
           value={page.color}
           onChange={(color) => set({ color })}
         />
+        <div className="col-span-2">
+          <Choice
+            label={t("inventoryTemplates.page.amountFormat")}
+            options={AMOUNT_FORMATS.map((id) => ({
+              id,
+              name: t(`inventoryTemplates.page.amountFormats.${id}`),
+            }))}
+            value={page.amountFormat ?? "crm"}
+            onChange={(amountFormat) => set({ amountFormat: amountFormat as AmountFormat })}
+          />
+        </div>
         {definition.kind === "design" ? (
           <>
             <Choice

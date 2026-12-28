@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ATTACHMENT_DOWNLOAD_HEADERS, contentDispositionAttachment } from "./content-disposition";
+import {
+  ATTACHMENT_DOWNLOAD_HEADERS,
+  contentDispositionAttachment,
+  safeFileName,
+} from "./content-disposition";
+
+it("makes a portable basename without losing Turkish letters", () => {
+  expect(safeFileName('  Ölçü / Parça?:*\\<>|"  ', "Belge")).toBe("Ölçü Parça");
+  expect(safeFileName("...", "Belge")).toBe("Belge");
+  expect(safeFileName("NUL", "Belge")).toBe("_NUL");
+  expect(safeFileName("Ş".repeat(100), "", 119)).toBe("Ş".repeat(59));
+});
 
 describe("contentDispositionAttachment", () => {
   it.each([

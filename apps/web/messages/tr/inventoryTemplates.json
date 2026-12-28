@@ -102,6 +102,11 @@
     "left": "Sol",
     "textSize": "Piksel olarak yazı boyutu",
     "color": "Yazı rengi",
+    "amountFormat": "Tutar biçimi",
+    "amountFormats": {
+      "crm": "CRM’deki gibi",
+      "symbolAfter": "Simge tutardan sonra, tam tutarlar ondalıksız"
+    },
     "numbers": "Sayfa numaralarını göster",
     "tooNarrow": "Kenar boşlukları içeriğe çok az yer bırakıyor."
   },
@@ -132,6 +137,7 @@
     "moveColumnDown": "{name} sütununu geriye al",
     "nameRequired": "Ürün adı her zaman tabloda bulunur.",
     "descriptions": "Ürün adının altında açıklama",
+    "boldProductName": "Ürün adı kalın",
     "headBackground": "Başlık arka planı",
     "headColor": "Başlık yazı rengi",
     "lines": {
@@ -185,6 +191,7 @@
     "pageNumber": "Sayfa numarası",
     "pageCount": "Sayfa sayısı",
     "recordName": "Kayıt adı",
+    "dateOnly": "{label} (tarih)",
     "ownerName": "Ad",
     "ownerEmail": "E-posta"
   },
@@ -219,6 +226,7 @@
     "pageBreak": "Yeni sayfa"
   },
   "print": {
+    "fileName": "Belge",
     "template": "Şablon",
     "download": "PDF indir",
     "email": "E-posta eki olarak gönder",

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCurrency, formatNumber } from "@crm/core/format";
+import { type AmountFormat, formatCurrency, formatNumber } from "@crm/core/format";
 import type { LeafBlock, TemplateBlock } from "@crm/core/inventory-templates/model";
 import type { PrintLeaf } from "@crm/core/inventory-templates/print";
 import { Image } from "lucide-react";
@@ -23,6 +23,7 @@ const SAMPLE = [
 /** A block on the page of the editor: texts are written in place, the rest shows as it prints. */
 export function InventoryBlockView({
   block,
+  amountFormat,
   view: { place, index, choose },
   jumps,
   editor,
@@ -34,6 +35,7 @@ export function InventoryBlockView({
   onTyped,
 }: {
   block: Exclude<TemplateBlock, { type: "columns" }>;
+  amountFormat?: AmountFormat;
   view: BlockView;
   /** Counts the steps back and forth; a text is read again after each. */
   jumps: number;
@@ -125,7 +127,8 @@ export function InventoryBlockView({
       </div>
     );
 
-  const money = (value: number) => formatCurrency(value, homeCurrencyCode(format), format);
+  const money = (value: number) =>
+    formatCurrency(value, homeCurrencyCode(format), { ...format, amountFormat });
   function sample(leaf: Exclude<LeafBlock, { type: "text" | "table" }>): PrintLeaf | null {
     const { align, background, space } = leaf;
     const look = { align, background, space };
@@ -178,6 +181,7 @@ export function InventoryBlockView({
               if (field === "Product_Name")
                 return {
                   text: t("records.print.productName"),
+                  ...(leaf.boldProductName ? { bold: true as const } : {}),
                   ...(leaf.descriptions
                     ? { note: t("inventoryTemplates.columns.description") }
                     : {}),

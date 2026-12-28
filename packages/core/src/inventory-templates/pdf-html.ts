@@ -1,6 +1,7 @@
 /// <reference path="./pdfmake.d.ts" />
 import type { Content, TableCell } from "pdfmake";
 import type { HtmlElement, HtmlNode } from "./html";
+import { LONG_CELL } from "./print";
 
 /** Points per CSS pixel. */
 export const PT = 0.75;
@@ -16,8 +17,6 @@ export const HEADINGS: Readonly<Record<string, number>> = {
   h6: 1,
 };
 export const CELL_PADDING = 4;
-/** A row this long may continue on the next page; every shorter one stays in one piece. */
-export const LONG_CELL = 600;
 
 const NAMED: Readonly<Record<string, string>> = {
   black: "#000000",

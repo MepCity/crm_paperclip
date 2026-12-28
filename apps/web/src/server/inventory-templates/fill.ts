@@ -4,6 +4,7 @@ import {
   type OrgContext,
   storedNames,
 } from "@crm/core";
+import { safeFileName } from "@crm/core/attachments";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { type FormatOptions, formatCurrency, formatDate, formatNumber } from "@crm/core/format";
@@ -38,7 +39,13 @@ import {
   type PrintDocument,
   type PrintLeaf,
 } from "@crm/core/inventory-templates/print";
-import { escapeHtml, type MergeValues, mergeHtml, mergeToken } from "@crm/core/mail/merge";
+import {
+  DATE_ONLY_SUFFIX,
+  escapeHtml,
+  type MergeValues,
+  mergeHtml,
+  mergeToken,
+} from "@crm/core/mail/merge";
 import type { ModuleMetadata, RecordData } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import type { LineItemTotals } from "@crm/core/records/line-items";
@@ -81,6 +88,9 @@ const HEADINGS: Readonly<Record<DocumentModule, MessageKey>> = {
 const LINE_SOURCE = new RegExp(`^${PRODUCT_SOURCE}__(\\d+)$`);
 /** A row of the HTML is written once per product; no document needs more than this. */
 const TEXT_MAX = 4_000_000;
+/** Leave room in the filename for both parts, the separator and the extension. */
+const FILE_PART_MAX_BYTES = 118;
+const DOCUMENT_TEXT = { groupFormulaDecimals: true };
 
 type Line = Partial<LineItemTotals> & { id?: string };
 type Fields = RecordData["fields"];
@@ -184,7 +194,14 @@ async function linkedRecords(
         module: target,
         texts:
           typeof id === "string"
-            ? await recordTexts(ctx, target, await service.get(target, id), wanted, format)
+            ? await recordTexts(
+                ctx,
+                target,
+                await service.get(target, id),
+                wanted,
+                format,
+                DOCUMENT_TEXT,
+              )
             : new Map(),
       });
     } catch (error) {
@@ -231,7 +248,10 @@ export async function fillTemplate(
     hasLogo: boolean;
   },
 ): Promise<PrintDocument> {
-  const format: FormatOptions = await loadUserFormat(ctx);
+  const format: FormatOptions = {
+    ...(await loadUserFormat(ctx)),
+    amountFormat: definition.page.amountFormat,
+  };
   const language = supportedLanguage(format.language) ?? defaultLanguage();
   const t = translator(language);
   const translations = await shownTranslations(ctx, language);
@@ -243,16 +263,20 @@ export async function fillTemplate(
   );
   /** What only a quote, order or invoice has. */
   const parts = isDocumentModule(module) ? DOCUMENT_MODULES[module] : null;
-  const { fields } = await templateRecord(ctx, module, record);
+  const visible = await templateRecord(ctx, module, record);
+  const { fields } = visible;
   const stored: unknown = parts ? fields[parts.items] : null;
   const lines: readonly Line[] = Array.isArray(stored) ? stored : [];
   const used = fieldsOf(definition);
+  const names = parts
+    ? new Set([...used, `${module}.${parts.party}`, `${module}.${parts.number}`])
+    : used;
   const uses = (source: string) => [...used].some((path) => path.startsWith(`${source}.`));
 
   const metadata = await getRecordService(ctx).getModule(module);
   const [links, texts, company, sender, variables, codes] = await Promise.all([
     linkedRecords(ctx, module, metadata, record, used, format),
-    recordTexts(ctx, module, record, used, format),
+    recordTexts(ctx, module, record, names, format, DOCUMENT_TEXT),
     uses(ORGANIZATION_SOURCE) ? getOrganizationCompanyDetails(ctx) : null,
     uses(SENDER_SOURCE) ? senderTexts(ctx) : null,
     variableTexts(ctx, used, format),
@@ -361,7 +385,7 @@ export async function fillTemplate(
       .join(join);
   };
   // Cleaned again: a value may have become part of a link address.
-  const merged = (html: string) => cleanTemplateHtml(mergeHtml(html, values));
+  const merged = (html: string) => cleanTemplateHtml(mergeHtml(html, values, "document"));
   const rows = (html: string) => merged(changeRows(html, (row) => perLine(row)));
 
   const labelOf = (field: string) => {
@@ -373,13 +397,17 @@ export async function fillTemplate(
 
   function fieldBlock(block: BlockOf<"field">): PrintLeaf[] {
     const { align, background, space } = block;
-    const [source = "", field = ""] = block.field.split(".");
+    const [source = "", reference = ""] = block.field.split(".");
+    const dateOnly = reference.endsWith(DATE_ONLY_SUFFIX);
+    const field = dateOnly ? reference.slice(0, -DATE_ONLY_SUFFIX.length) : reference;
     // Hidden from the reader or deleted: nothing says that the field is there.
     if (source === module && !shown.has(field)) return [];
     const link = links.get(linkOf(module, source) ?? "");
     const target = link?.metadata?.fields.find(({ apiName }) => apiName === field);
     if (linkOf(module, source) && !(target || (link && !link.metadata))) return [];
-    const value = values(source, field) ?? "";
+    if (dateOnly && (source === module ? shown.get(field) : target)?.dataType !== "datetime")
+      return [];
+    const value = values(source, reference) ?? "";
     if (!value && !block.keepEmpty) return [];
     const own =
       source === module
@@ -393,7 +421,11 @@ export async function fillTemplate(
         align,
         background,
         space,
-        label: block.label === "none" ? "" : block.text || own,
+        label:
+          block.label === "none"
+            ? ""
+            : block.text ||
+              (dateOnly ? t("inventoryTemplates.fields.dateOnly", { label: own }) : own),
         above: block.label === "above",
         value,
       },
@@ -412,6 +444,7 @@ export async function fillTemplate(
         ...(field === PRODUCT_NAME_COLUMN && block.descriptions && line.Description
           ? { note: line.Description }
           : {}),
+        ...(field === PRODUCT_NAME_COLUMN && block.boldProductName ? { bold: true as const } : {}),
       })),
     );
     const widths = columnWidths(columns, cells, definition.page.textSize);
@@ -556,8 +589,19 @@ export async function fillTemplate(
     return filled;
   };
 
+  const partyAndNumber = parts
+    ? [parts.party, parts.number]
+        .map((field) => safeFileName(texts.get(field) ?? "", "", FILE_PART_MAX_BYTES))
+        .filter(Boolean)
+        .join(" - ")
+    : "";
+  const name = recordName(module, visible, "");
   const document = {
-    title: `${singular} - ${recordName(module, record, "") || heading}`,
+    title: parts
+      ? partyAndNumber ||
+        safeFileName(name, "") ||
+        safeFileName(singular, t("inventoryTemplates.print.fileName"))
+      : `${singular} - ${name || heading}`,
     language,
     page: definition.page,
     headerOn: "all",

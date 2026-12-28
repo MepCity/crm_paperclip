@@ -11,6 +11,7 @@ import {
 } from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import {
+  DATE_ONLY_SUFFIX,
   type MergeValues,
   mergeHtml,
   mergeLine,
@@ -160,6 +161,7 @@ export async function recordTexts(
   record: RecordData,
   used: ReadonlySet<string>,
   base: FormatOptions,
+  { groupFormulaDecimals = false }: { groupFormulaDecimals?: boolean } = {},
 ): Promise<ReadonlyMap<string, string>> {
   const service = getRecordService(ctx);
   const [metadata, names, { fields }] = await Promise.all([
@@ -175,7 +177,17 @@ export async function recordTexts(
   const texts = new Map<string, string>();
   for (const field of metadata.fields.filter(isMergeField)) {
     const value = fields[field.apiName];
-    if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
+    if (value === undefined) continue;
+    const path = `${module}.${field.apiName}`;
+    const dateOnly = field.dataType === "datetime" && used.has(path + DATE_ONLY_SUFFIX);
+    if (dateOnly)
+      texts.set(
+        field.apiName + DATE_ONLY_SUFFIX,
+        valueText(field, value, people, format, {
+          dateOnly: isAllDayValue(record, field.apiName) || "reader",
+        }) ?? "",
+      );
+    if (!used.has(path)) continue;
     if (field.dataType === "multiselectlookup") {
       const names = await Promise.all(
         linkedRefs(value).map((ref) => linkedName(service, field, ref)),
@@ -196,7 +208,7 @@ export async function recordTexts(
             value,
             people,
             format,
-            { dateOnly: isAllDayValue(record, field.apiName), groupFormulaDecimals: false },
+            { dateOnly: isAllDayValue(record, field.apiName), groupFormulaDecimals },
           );
     texts.set(field.apiName, shown ?? "");
   }
@@ -235,7 +247,7 @@ async function mergeValues(
   let name: string | null = null;
   if (recordId !== null) {
     const record = await getRecordService(ctx).get(module, recordId);
-    texts = await recordTexts(ctx, module, record, used, format);
+    texts = await recordTexts(ctx, module, record, used, format, { groupFormulaDecimals: false });
     name = recordName(module, record);
   }
   return {

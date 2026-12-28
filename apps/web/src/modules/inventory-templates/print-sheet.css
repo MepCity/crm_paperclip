@@ -79,6 +79,15 @@
 .print-grid tr {
   break-inside: avoid;
 }
+.print-grid--products tr[data-print-splittable] {
+  break-inside: auto;
+}
+.print-grid--products :is(td, th) {
+  overflow-wrap: anywhere;
+}
+.print-grid__product-note {
+  color: var(--color-print-product-note);
+}
 
 .print-sheet__break {
   border-top: 1px dashed #999999;

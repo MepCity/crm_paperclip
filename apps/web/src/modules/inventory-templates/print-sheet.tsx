@@ -3,6 +3,7 @@
 import { cleanTemplateHtml } from "@crm/core/inventory-templates/html";
 import { contentWidth, PAPER, SPACES } from "@crm/core/inventory-templates/model";
 import {
+  canSplitProductRow,
   type PrintBlock,
   type PrintDocument,
   type PrintLeaf,
@@ -149,7 +150,7 @@ function Content({ block, imageUrl }: { block: PrintLeaf; imageUrl: ImageUrl }):
       const whole = block.columns.reduce((sum, { width }) => sum + (width ?? 0), 0);
       return (
         <table
-          className={`print-grid ${block.borders === "none" ? "" : `print-grid--${block.borders}`}`}
+          className={`print-grid print-grid--products ${block.borders === "none" ? "" : `print-grid--${block.borders}`}`}
           style={{ tableLayout: whole ? "fixed" : "auto" }}
           aria-label={t("records.print.lineItems")}
         >
@@ -177,16 +178,17 @@ function Content({ block, imageUrl }: { block: PrintLeaf; imageUrl: ImageUrl }):
               <tr
                 // biome-ignore lint/suspicious/noArrayIndexKey: a row is its position.
                 key={at}
+                data-print-splittable={canSplitProductRow(row) || undefined}
                 style={{ backgroundColor: block.stripes && at % 2 === 1 ? "#f5f6f8" : undefined }}
               >
-                {row.map(({ text, note }, column) => (
+                {row.map(({ text, note, bold }, column) => (
                   <td
                     // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its position.
                     key={column}
                     style={{ textAlign: block.columns[column]?.align, whiteSpace: "pre-line" }}
                   >
-                    {text}
-                    {note ? <div style={{ color: "#777777" }}>{note}</div> : null}
+                    {bold ? <strong>{text}</strong> : text}
+                    {note ? <div className="print-grid__product-note">{note}</div> : null}
                   </td>
                 ))}
               </tr>

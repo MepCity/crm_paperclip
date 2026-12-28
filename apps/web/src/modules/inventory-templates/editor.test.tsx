@@ -115,6 +115,48 @@ it("always keeps the product name in the table and moves the other columns", asy
   ]);
 });
 
+it("updates the product table when its name style and the page's amount format change", async () => {
+  const { port, saved, user } = await open(blank);
+  await user.click(button("Add Product table"));
+  const cell = () => within(layout()).getAllByRole("cell", { name: /Product Name/ })[0];
+  expect(cell()?.querySelector("strong")).toBeNull();
+  await user.click(screen.getByRole("checkbox", { name: "Bold product name" }));
+  expect(cell()?.querySelector("strong")?.textContent).toBe("Product Name");
+  expect(cell()?.querySelector(".print-grid__product-note")?.textContent).toBe("Description");
+  await user.click(button("Page settings"));
+  await user.click(button("As in the CRM Amount format"));
+  await user.click(
+    screen.getByRole("option", { name: "Symbol after the amount, no empty decimals" }),
+  );
+  await user.click(button("Close"));
+  expect(within(layout()).getByText("1,500 TRY")).toBeDefined();
+  await user.click(button("Save"));
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(savedDefinition(port).page.amountFormat).toBe("symbolAfter");
+  expect(savedDefinition(port).body[0]).toMatchObject({ boldProductName: true });
+});
+
+it("inserts the date-only variant as its own merge field", async () => {
+  const port = createTestPort();
+  port.listFields.mockResolvedValue({
+    hasLogo: false,
+    fields: ["Created_Time", "Created_Time:date"].map((name) => ({
+      module: "Quotes",
+      name,
+      label: "Created Time",
+    })),
+  });
+  const { user } = await open(startOf("text", "Quotes"), port);
+  const input = screen.getByRole("textbox", {
+    name: "Text of the template",
+  }) as HTMLTextAreaElement;
+  await user.clear(input);
+  await user.type(input, "#");
+  await user.click(await screen.findByRole("button", { name: /^Created Time \(date\)/ }));
+  expect(input.value).toBe(mergeToken("Quotes", "Created_Time:date"));
+  expect(screen.queryByText(/is not a field/)).toBeNull();
+});
+
 it("keeps blocks that cannot repeat out of the header", async () => {
   const { user } = await open(blank);
   await user.click(screen.getByRole("tab", { name: "Header" }));

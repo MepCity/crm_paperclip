@@ -1,6 +1,8 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: formula field tokens are source text
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
+import { DEFAULT_PAGE, type TemplateDefinition } from "../inventory-templates/model";
+import { mergeToken } from "../mail/merge";
 import {
   ADDRESS_PART_ORDER,
   addressPartName,
@@ -18,6 +20,7 @@ import { loadedStore } from "../records/fixture/open-store";
 import type { OrgContext } from "../tenancy/types";
 import type { CustomizationCommand } from "./commands";
 import { InMemorySchemaCoordinator } from "./coordinator";
+import { renamedTemplate } from "./field-rename";
 import { InMemoryCustomizationAdapter } from "./memory";
 import { CustomizationService } from "./service";
 import {
@@ -29,6 +32,68 @@ import {
 } from "./test-fields";
 
 const measure = { ...fieldBase, apiName: "Measure", label: "Measure", dataType: "double" } as const;
+
+it("renames date presentations in field blocks, HTML and tables without changing labels", () => {
+  const owner = "Contacts";
+  const source = "Contacts__Account_Name";
+  const links = new Map([[source, "Accounts"]]);
+  const oldPath = `${source}.Appointment:date`;
+  const token = mergeToken(source, "Appointment:date");
+  const rename = {
+    module: "Accounts",
+    fieldIds: new Set<string>(),
+    names: new Map([["Appointment", "Visit"]]),
+  };
+  const look = { align: "left", background: "", space: "none" } as const;
+  const definition: TemplateDefinition = {
+    kind: "design",
+    page: DEFAULT_PAGE,
+    headerOn: "all",
+    footerOn: "all",
+    header: [{ ...look, id: "text", type: "text", html: `<p>${token}</p>` }],
+    body: [
+      {
+        ...look,
+        id: "field",
+        type: "field",
+        field: oldPath,
+        text: token,
+        label: "before",
+        keepEmpty: true,
+      },
+    ],
+    footer: [
+      { ...look, id: "table", type: "table", header: false, borders: false, rows: [[token]] },
+    ],
+  };
+  const renamed = renamedTemplate(definition, owner, rename, links);
+  expect(renamed).toMatchObject({
+    header: [{ html: `<p>${mergeToken(source, "Visit:date")}</p>` }],
+    body: [{ field: `${source}.Visit:date`, text: token }],
+    footer: [{ rows: [[mergeToken(source, "Visit:date")]] }],
+  });
+  expect(renamedTemplate(renamed, owner, rename, links)).toBe(renamed);
+  const plain: TemplateDefinition = {
+    kind: "text",
+    page: DEFAULT_PAGE,
+    numbers: false,
+    text: `${token}|${mergeToken(owner, "Appointment:date")}`,
+  };
+  expect(
+    renamedTemplate(
+      plain,
+      owner,
+      {
+        ...rename,
+        module: owner,
+        names: new Map([["Account_Name", "Company"]]),
+      },
+      links,
+    ),
+  ).toMatchObject({
+    text: `${mergeToken("Contacts__Company", "Appointment:date")}|${mergeToken(owner, "Appointment:date")}`,
+  });
+});
 
 function setup(schema?: InMemorySchemaCoordinator) {
   const ctx: OrgContext = {

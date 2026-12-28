@@ -217,12 +217,6 @@
   grid-column: 3 / -1;
 }
 
-.detail-details-row-description > .detail-field-label {
-  width: var(--size-detail-description-label-width);
-  justify-self: end;
-  margin-inline-end: calc(-1 * var(--size-detail-description-label-extend));
-}
-
 .detail-field-edit {
   margin-inline-start: auto;
   margin-block-start: calc(

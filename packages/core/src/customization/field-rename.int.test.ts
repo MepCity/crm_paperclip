@@ -4,6 +4,8 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { DEFAULT_PAGE } from "../inventory-templates/model";
+import { mergeToken } from "../mail/merge";
 import { addressPartNames } from "../records/address-fields";
 import { createFixtureRecordService } from "../records/fixture";
 import { recordFieldChanges } from "../records/fixture/field-changes";
@@ -34,6 +36,56 @@ afterAll(async () => {
   installRecordPersistence(undefined);
   forgetRecordStoresForTests();
   if (db) await closeDb(db);
+});
+
+it("renames date tokens in stored templates within the same organization", async () => {
+  const { ctx } = await createTestOrganization();
+  const { ctx: other } = await createTestOrganization();
+  await addTestFields(ctx, "Accounts", [
+    { ...fieldBase, apiName: "Appointment", label: "Appointment", dataType: "datetime" },
+  ]);
+  const direct = mergeToken("Accounts", "Appointment:date");
+  const linked = mergeToken("Contacts__Account_Name", "Appointment:date");
+  const insert = (org: typeof ctx, module: string, token: string) =>
+    withOrg(org, (tx) =>
+      tx.execute(sql`INSERT INTO inventory_templates
+      (organization_id, module, use, name, definition, visibility, created_by)
+      VALUES (${org.orgId}, ${module}, 'merge', 'Example',
+        ${JSON.stringify({ kind: "html", page: DEFAULT_PAGE, html: `<p>${token}</p>`, numbers: false })}::jsonb,
+        'private', ${org.userId})`),
+    );
+  await insert(ctx, "Accounts", direct);
+  await insert(ctx, "Contacts", linked);
+  await insert(other, "Accounts", direct);
+
+  const records = createFixtureRecordService(ctx);
+  const { fields, revision } = await records.getModuleProjection("Accounts");
+  const fieldId = fields.find(({ apiName }) => apiName === "Appointment")?.id ?? "";
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    "Accounts",
+    { expectedRevision: revision, command: { type: "field.rename", fieldId, apiName: "Visit" } },
+    ["field.rename"],
+  );
+  const templates = (org: typeof ctx) =>
+    withOrg(
+      org,
+      async (tx) =>
+        (
+          await tx.execute(sql`SELECT module, revision, definition ->> 'html' AS html
+      FROM inventory_templates WHERE organization_id = ${org.orgId} ORDER BY module`)
+        ).rows,
+    );
+  expect(await templates(ctx)).toEqual([
+    { module: "Accounts", revision: 2, html: `<p>${mergeToken("Accounts", "Visit:date")}</p>` },
+    {
+      module: "Contacts",
+      revision: 2,
+      html: `<p>${mergeToken("Contacts__Account_Name", "Visit:date")}</p>`,
+    },
+  ]);
+  expect(await templates(other)).toEqual([
+    { module: "Accounts", revision: 1, html: `<p>${direct}</p>` },
+  ]);
 });
 
 it("rolls back refusals and restores the renamed field, values and audit after a restart", async () => {

@@ -31,9 +31,9 @@ export interface ValueTextOptions {
   currencyCode?: string;
   /** Activities list cells use zero-padded dates and 12-hour times. */
   numericDates?: boolean;
-  /** An all-day value shows the same day in every time zone. */
-  dateOnly?: boolean;
-  /** File exports and merge fields keep the original decimal text. */
+  /** All-day values keep their stored day; a reader's day uses their time zone. */
+  dateOnly?: boolean | "reader";
+  /** File exports and email templates keep the original decimal text. */
   groupFormulaDecimals?: boolean;
 }
 
@@ -70,7 +70,7 @@ export function valueText(
 
   if (field.dataType === "datetime" && typeof value === "string") {
     if (options?.dateOnly) {
-      const day = value.slice(0, 10);
+      const day = options.dateOnly === "reader" ? value : value.slice(0, 10);
       return options.numericDates ? formatNumericDate(day, format) : formatDate(day, format);
     }
     if (options?.numericDates) return formatNumericDateTime(value, format);

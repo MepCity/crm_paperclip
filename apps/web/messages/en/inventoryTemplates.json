@@ -102,6 +102,11 @@
     "left": "Left",
     "textSize": "Text size in pixels",
     "color": "Text color",
+    "amountFormat": "Amount format",
+    "amountFormats": {
+      "crm": "As in the CRM",
+      "symbolAfter": "Symbol after the amount, no empty decimals"
+    },
     "numbers": "Show page numbers",
     "tooNarrow": "The margins leave too little room for the content."
   },
@@ -132,6 +137,7 @@
     "moveColumnDown": "Move {name} back",
     "nameRequired": "The product name is always in the table.",
     "descriptions": "Description under the product name",
+    "boldProductName": "Bold product name",
     "headBackground": "Heading background",
     "headColor": "Heading text color",
     "lines": {
@@ -185,6 +191,7 @@
     "pageNumber": "Page number",
     "pageCount": "Number of pages",
     "recordName": "Record name",
+    "dateOnly": "{label} (date)",
     "ownerName": "Name",
     "ownerEmail": "Email"
   },
@@ -219,6 +226,7 @@
     "pageBreak": "New page"
   },
   "print": {
+    "fileName": "Document",
     "template": "Template",
     "download": "Download PDF",
     "email": "Send as email attachment",

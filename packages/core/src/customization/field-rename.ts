@@ -1,3 +1,10 @@
+import {
+  type LeafBlock,
+  linkOf,
+  linkSource,
+  type TemplateDefinition,
+} from "../inventory-templates/model";
+import { DATE_ONLY_SUFFIX, DOCUMENT_MERGE_FIELD } from "../mail/merge";
 import { type FieldDefinition, lookupTargetModules } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { renameFormulaFields } from "../records/formula/parse";
@@ -22,6 +29,71 @@ export const nameAfter =
   ({ names }: FieldRename) =>
   (name: string) =>
     names.get(name) ?? name;
+
+/** Both a field presentation and the lookup that reaches it follow an API name change. */
+export function renamedTemplate(
+  definition: TemplateDefinition,
+  owner: string,
+  rename: FieldRename,
+  sources: ReadonlyMap<string, string>,
+): TemplateDefinition {
+  const name = nameAfter(rename);
+  const path = (source: string, reference: string) => {
+    const lookup = linkOf(owner, source);
+    const nextSource = owner === rename.module && lookup ? linkSource(owner, name(lookup)) : source;
+    const target = source === owner ? owner : (sources.get(source) ?? sources.get(nextSource));
+    if (target !== rename.module) return `${nextSource}.${reference}`;
+    const suffix = reference.endsWith(DATE_ONLY_SUFFIX) ? DATE_ONLY_SUFFIX : "";
+    const field = suffix ? reference.slice(0, -suffix.length) : reference;
+    return `${nextSource}.${name(field)}${suffix}`;
+  };
+  let changed = false;
+  const track = (before: string, after: string) => {
+    changed ||= before !== after;
+    return after;
+  };
+  const text = (value: string) =>
+    track(
+      value,
+      value.replace(
+        DOCUMENT_MERGE_FIELD,
+        (_, source: string, field: string) => `\${${path(source, field)}}`,
+      ),
+    );
+  const leaf = (block: LeafBlock): LeafBlock => {
+    if (block.type === "field") {
+      const [source = "", field = ""] = block.field.split(".");
+      return { ...block, field: track(block.field, path(source, field)) };
+    }
+    if (block.type === "text") return { ...block, html: text(block.html) };
+    if (block.type === "table") return { ...block, rows: block.rows.map((row) => row.map(text)) };
+    return block;
+  };
+  let next: TemplateDefinition;
+  switch (definition.kind) {
+    case "html":
+      next = { ...definition, html: text(definition.html) };
+      break;
+    case "text":
+      next = { ...definition, text: text(definition.text) };
+      break;
+    case "design":
+      next = {
+        ...definition,
+        header: definition.header.map(leaf),
+        body: definition.body.map((block) =>
+          block.type === "columns"
+            ? { ...block, columns: block.columns.map((column) => column.map(leaf)) }
+            : leaf(block),
+        ),
+        footer: definition.footer.map(leaf),
+      };
+      break;
+    default:
+      return definition;
+  }
+  return changed ? next : definition;
+}
 
 export function renamedRelatedListKeys(
   parent: string,

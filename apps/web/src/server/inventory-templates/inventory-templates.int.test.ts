@@ -7,9 +7,12 @@ import {
   putModuleDefaults,
   updateProfile,
 } from "@crm/core/access";
+import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import {
   type DesignDefinition,
+  DOCUMENT_MODULES,
   fieldsOf,
+  INVENTORY_TEMPLATE_MODULES,
   type TemplateDefinition,
 } from "@crm/core/inventory-templates/model";
 import type { PrintDocument } from "@crm/core/inventory-templates/print";
@@ -21,6 +24,7 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { fileNameOf } from "@/modules/inventory-templates/port";
 import { persistLanguage } from "@/server/personal-settings/language";
 import { fillTemplate } from "./fill";
 
@@ -97,6 +101,7 @@ async function call(
   return {
     status: response.status,
     type: response.headers.get("Content-Type"),
+    fileName: fileNameOf(response.headers.get("Content-Disposition")),
     // biome-ignore lint/suspicious/noExplicitAny: answers of many routes.
     body: (isJson ? await response.json() : Buffer.from(await response.arrayBuffer())) as any,
   };
@@ -147,6 +152,33 @@ async function person(change: (permissions: Permissions) => Permissions, hiddenF
 }
 
 describe("a printed document", () => {
+  it.each(INVENTORY_TEMPLATE_MODULES)(
+    "names the PDF of %s after its party and number",
+    async (module) => {
+      const records = createFixtureRecordService(org.ctx);
+      const parts = DOCUMENT_MODULES[module];
+      const isPurchase = module === "Purchase_Orders";
+      const target = isPurchase ? "Vendors" : "Accounts";
+      const party = await records.create(target, { [parts.party]: "Ölçü / Parça?" });
+      const product = await records.create("Products", { Product_Name: `Parça ${module}` });
+      const record = await records.create(module, {
+        Subject: "Örnek",
+        [parts.party]: { module: target, id: party.id },
+        ...(isPurchase ? { PO_Number: "PO/10" } : {}),
+        [parts.items]: [
+          { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 1 },
+        ],
+      });
+      const file = await call("POST", "print/pdf", {
+        json: { module, recordId: record.id, templateId: null },
+      });
+      expect(file.status).toBe(200);
+      expect(file.fileName).toBe(
+        `Ölçü Parça - ${isPurchase ? "PO 10" : record.fields[parts.number]}.pdf`,
+      );
+    },
+  );
+
   it("is the one that was printed before there were templates", async () => {
     const { document, templateId } = await print("Quotes", quote);
     const blocks = flat(document);
@@ -246,6 +278,137 @@ describe("a printed document", () => {
 });
 
 describe("language and money", () => {
+  it("fills amount, date and decimal formula presentations for the record and its links", async () => {
+    const own = await createTestOrganization();
+    const ctx = {
+      ...(await requireOrgContext(own.admin.headers, own.ctx.orgSlug)),
+      timeZone: "Europe/Istanbul",
+      format: { datePattern: "dd.MM.yyyy", clock: 24, numberFormat: "dot-comma" } as const,
+    };
+    await new CurrencyService(ctx).confirmHome({
+      isoCode: "TRY",
+      symbol: "TL",
+      prefixSymbol: true,
+      decimalPlaces: 2,
+    });
+    const instant = {
+      ...fieldBase,
+      apiName: "Event_Instant",
+      label: "Event instant",
+      dataType: "datetime",
+    } as const;
+    const decimal = {
+      ...fieldBase,
+      readOnly: true,
+      massUpdate: false,
+      apiName: "Computed_Decimal",
+      label: "Decimal result",
+      dataType: "double",
+      formula: { expression: "125000", blank: "zero" },
+    } as const;
+    await addTestFields(ctx, "Quotes", [
+      instant,
+      decimal,
+      { ...fieldBase, apiName: "Empty_Amount", label: "Empty amount", dataType: "currency" },
+    ]);
+    await addTestFields(ctx, "Accounts", [
+      instant,
+      {
+        ...decimal,
+        apiName: "Computed_Amount",
+        label: "Currency result",
+        dataType: "currency",
+        formula: { expression: "46250.5", blank: "zero" },
+      },
+    ]);
+    const records = createFixtureRecordService(ctx);
+    await records.saveTaxes(
+      (await records.listTaxes()).map((tax) =>
+        tax.name === "Vat" ? { ...tax, percentage: 20 } : tax,
+      ),
+    );
+    const time = "2026-06-12T22:30:00Z";
+    const account = await records.create("Accounts", { Account_Name: "Ölçü", Event_Instant: time });
+    const product = await records.create("Products", {
+      Product_Name: "Parça",
+      Tax: ["Vat"],
+      Taxable: true,
+    });
+    const note = "İlk satır\nİkinci satır";
+    const record = await records.create("Quotes", {
+      Subject: "Örnek",
+      Account_Name: { module: "Accounts", id: account.id },
+      Event_Instant: time,
+      Adjustment: -1250,
+      Quoted_Items: [
+        {
+          Product_Name: { module: "Products", id: product.id },
+          Description: note,
+          Quantity: 2,
+          List_Price: 46250.5,
+          Line_Tax: [{ name: "Vat" }],
+        },
+      ],
+    });
+    const initial = standardDefinition("Quotes");
+    const tokens = [
+      mergeToken("Quotes", "Event_Instant"),
+      mergeToken("Quotes", "Event_Instant:date"),
+      mergeToken("Quotes__Account_Name", "Event_Instant:date"),
+      mergeToken("Quotes", "Computed_Decimal"),
+      mergeToken("Quotes__Account_Name", "Computed_Amount"),
+      mergeToken("Quotes", "Empty_Amount"),
+    ];
+    const look = { align: "left", background: "", space: "none" } as const;
+    const definition: DesignDefinition = {
+      ...initial,
+      page: { ...initial.page, amountFormat: "symbolAfter" },
+      body: [
+        ...initial.body.map((block) =>
+          block.type === "products"
+            ? {
+                ...block,
+                boldProductName: true,
+                columns: [...block.columns, { field: "Line_Tax" as const, text: "" }],
+              }
+            : block.type === "totals"
+              ? { ...block, keepZero: true }
+              : block,
+        ),
+        {
+          ...look,
+          id: "test-field",
+          type: "field",
+          field: "Quotes.Adjustment",
+          label: "none",
+          text: "",
+          keepEmpty: false,
+        },
+        { ...look, id: "test-text", type: "text", html: `<p>${tokens.join("|")}</p>` },
+      ],
+    };
+    const filled = await fillTemplate(ctx, {
+      module: "Quotes",
+      definition,
+      record: await records.get("Quotes", record.id),
+      hasLogo: false,
+    });
+    const blocks = flat(filled);
+    expect(blocks.at(-1)).toMatchObject({
+      html: "<p>13.06.2026 01:30|13.06.2026|13.06.2026|125.000|46.250,50 TL|</p>",
+    });
+    expect(blocks.at(-2)).toMatchObject({ value: "-1.250 TL" });
+    const products = blocks.find((block) => block.type === "products");
+    expect(products?.rows[0]).toContainEqual({ text: "Parça", note, bold: true });
+    expect(products?.rows[0]).toContainEqual({ text: "2" });
+    expect(products?.rows[0]).toContainEqual({ text: "46.250,50 TL" });
+    expect(products?.rows[0]?.at(-1)?.text).toContain("18.500,20 TL");
+    const totals = blocks.find((block) => block.type === "totals");
+    expect(totals?.rows.map(({ value }) => value)).toEqual(
+      expect.arrayContaining(["0 TL", "-1.250 TL"]),
+    );
+  });
+
   it("prints in the reader's language and the home currency, with the discount before the tax", async () => {
     const own = await createTestOrganization();
     await persistLanguage(own.ctx.userId, "tr");
@@ -307,6 +470,44 @@ describe("language and money", () => {
 });
 
 describe("rights", () => {
+  it("uses the accessible part of the PDF name and removes hidden date variants", async () => {
+    const records = createFixtureRecordService(org.ctx);
+    const record = await records.get("Quotes", quote);
+    await putModuleDefaults(org.ctx, {
+      defaults: [
+        { module: "Quotes", level: "public_read" },
+        { module: "Accounts", level: "public_read" },
+      ],
+    });
+    const noParty = await person((permissions) => permissions, "Account_Name");
+    expect((await print("Quotes", quote, noParty)).document.title).toBe(record.fields.Quote_Number);
+    const noNumber = await person((permissions) => permissions, "Quote_Number");
+    expect((await print("Quotes", quote, noNumber)).document.title).toBe("Öz & Kardeşler");
+    await addTestFields(org.ctx, "Quotes", [
+      { ...fieldBase, apiName: "Private_Instant", label: "Private instant", dataType: "datetime" },
+    ]);
+    await records.update("Quotes", quote, { Private_Instant: "2026-06-12T22:30:00Z" });
+    const noDate = await person(
+      (permissions) => ({
+        ...permissions,
+        admin: { ...permissions.admin, manageTemplates: true },
+      }),
+      "Private_Instant",
+    );
+    const date = mergeToken("Quotes", "Private_Instant:date");
+    expect((await preview(html(`<p>|${date}|</p>`), noDate)).body[0]).toMatchObject({
+      html: "<p>||</p>",
+    });
+    const { body } = await call("GET", "fields", { query: "?module=Quotes" });
+    expect(body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ module: "Quotes", name: "Created_Time" }),
+        expect.objectContaining({ module: "Quotes", name: "Created_Time:date" }),
+        expect.objectContaining({ module: "Quotes__Account_Name", name: "Created_Time:date" }),
+      ]),
+    );
+  });
+
   it("leaves out a field the reader may not see, with its label", async () => {
     const reader = await person((permissions) => permissions, "Grand_Total");
     const shown = flat((await print("Quotes", quote, reader)).document);

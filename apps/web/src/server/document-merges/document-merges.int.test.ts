@@ -272,6 +272,34 @@ describe("templates of mail merge", () => {
 });
 
 describe("what a letter says", () => {
+  it("groups a plain decimal formula in a mail merge document", async () => {
+    await addTestFields(org.ctx, "Contacts", [
+      {
+        ...fieldBase,
+        readOnly: true,
+        massUpdate: false,
+        apiName: "Calculated_Decimal",
+        label: "Calculated decimal",
+        dataType: "double",
+        formula: { expression: "125000", blank: "zero" },
+      },
+    ]);
+    const made = await call("POST", TEMPLATES, {
+      json: {
+        use: "merge",
+        module: "Contacts",
+        name: "Calculated value",
+        definition: letter(`<p>${mergeToken("Contacts", "Calculated_Decimal")}</p>`),
+      },
+    });
+    expect(made.status).toBe(200);
+    const previewed = await call("POST", "document_merges/preview", {
+      json: { module: "Contacts", templateId: made.body.data.id, recordId: ada },
+    });
+    expect(previewed.status).toBe(200);
+    expect(textOf(previewed.body.data)).toMatch(/^<p>125[,. '  ]000<\/p>$/);
+  });
+
   it("is the record, its account and its owner", async () => {
     const { body } = await preview(ada);
     expect(textOf(body.data)).toBe(`Işık|0555 1|Öz &amp; Kardeşler|0312 1|${ownerEmail}`);

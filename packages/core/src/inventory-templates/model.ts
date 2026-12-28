@@ -1,15 +1,16 @@
 import { z } from "zod";
-import { usedMergeFields } from "../mail/merge";
+import { AMOUNT_FORMATS } from "../format";
+import { DOCUMENT_FIELD_PATH, usedMergeFields } from "../mail/merge";
 import { isMadeModule } from "../records/made-modules";
 import { isSafeColor } from "../records/note-html";
 import { cleanTemplateHtml, tableRows } from "./html";
 
 /** Modules whose documents are printed with a template, and where each keeps its product lines. */
 export const DOCUMENT_MODULES = {
-  Quotes: { items: "Quoted_Items", number: "Quote_Number" },
-  Sales_Orders: { items: "Ordered_Items", number: "SO_Number" },
-  Purchase_Orders: { items: "Purchase_Items", number: "PO_Number" },
-  Invoices: { items: "Invoiced_Items", number: "Invoice_Number" },
+  Quotes: { items: "Quoted_Items", number: "Quote_Number", party: "Account_Name" },
+  Sales_Orders: { items: "Ordered_Items", number: "SO_Number", party: "Account_Name" },
+  Purchase_Orders: { items: "Purchase_Items", number: "PO_Number", party: "Vendor_Name" },
+  Invoices: { items: "Invoiced_Items", number: "Invoice_Number", party: "Account_Name" },
 } as const;
 export type DocumentModule = keyof typeof DOCUMENT_MODULES;
 export const INVENTORY_TEMPLATE_MODULES = Object.keys(DOCUMENT_MODULES) as DocumentModule[];
@@ -139,8 +140,8 @@ const leaf = z.discriminatedUnion("type", [
   strict({ type: z.literal("spacer"), height: z.number().int().min(4).max(400) }),
   strict({
     type: z.literal("field"),
-    /** `Module.Field` */
-    field: z.string().regex(/^[A-Za-z]\w{0,99}\.[A-Za-z]\w{0,99}$/),
+    /** `Module.Field`, optionally with the date presentation. */
+    field: z.string().regex(DOCUMENT_FIELD_PATH),
     label: z.enum(["none", "before", "above"]),
     /** Instead of the name the field has. */
     text: title,
@@ -169,6 +170,7 @@ const leaf = z.discriminatedUnion("type", [
       }),
     /** The description of the line under the name of the product. */
     descriptions: z.boolean(),
+    boldProductName: z.boolean().optional(),
     headBackground: z.union([z.literal(""), color]),
     headColor: z.union([z.literal(""), color]),
     borders: z.enum(["lines", "grid", "none"]),
@@ -204,6 +206,7 @@ export const pageSchema = z.strictObject({
   /** Text size in pixels; headings and tables follow it. */
   textSize: z.number().int().min(8).max(24),
   color,
+  amountFormat: z.enum(AMOUNT_FORMATS).optional(),
 });
 export type PageSetup = z.output<typeof pageSchema>;
 
@@ -295,13 +298,16 @@ const textsOf = (entry: TemplateBlock): readonly string[] =>
 
 /** Every merge field a block names, as `Module.Field`. */
 export const fieldsOfBlock = (entry: TemplateBlock): readonly string[] => [
-  ...usedMergeFields(textsOf(entry).join("\n")),
+  ...usedMergeFields(textsOf(entry).join("\n"), "document"),
 ];
 
 /** Every merge field a template names, as `Module.Field`. */
 export function fieldsOf(definition: TemplateDefinition): ReadonlySet<string> {
   if (definition.kind !== "design")
-    return usedMergeFields(definition.kind === "html" ? definition.html : definition.text);
+    return usedMergeFields(
+      definition.kind === "html" ? definition.html : definition.text,
+      "document",
+    );
   return new Set(allBlocks(definition).flatMap(fieldsOfBlock));
 }
 

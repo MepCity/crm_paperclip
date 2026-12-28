@@ -45,6 +45,34 @@ describe("formatNumber", () => {
 });
 
 describe("formatCurrency", () => {
+  it("puts the organization's symbol last and hides only an all-zero fractional part", () => {
+    const format = {
+      locale: "tr-TR",
+      timeZone: TIME_ZONE,
+      currencies: {
+        TRY: {
+          symbol: "TL",
+          prefixSymbol: true,
+          decimalPlaces: 2,
+          exchangeRate: 1,
+          isActive: true,
+        },
+      },
+    };
+    expect(formatCurrency(85000, "TRY", format)).toBe("TL 85.000,00");
+    const after = { ...format, amountFormat: "symbolAfter" } as const;
+    expect(formatCurrency(85000, "TRY", after)).toBe("85.000 TL");
+    expect(formatCurrency(46250.5, "TRY", after)).toBe("46.250,50 TL");
+    expect(formatCurrency(-1250, "TRY", after)).toBe("-1.250 TL");
+    expect(formatCurrency(0, "TRY", after)).toBe("0 TL");
+    expect(formatCurrency(-0.001, "TRY", after)).toBe("0 TL");
+    expect(formatCurrency(null, "TRY", after)).toBe("");
+    expect(formatCurrency(1250.7556, "KWD", { ...after, currencySymbols: { KWD: "KD" } })).toBe(
+      "1.250,756 KD",
+    );
+    expect(formatCurrency(1250.1, "JPY", { ...after, locale: "en-US" })).toBe("1,250 ¥");
+  });
+
   it("takes the fraction digits and the grouping from the currency and the locale", () => {
     const cases = [
       [1234.5, "USD", "$1,234.50", "$1.234,50"],

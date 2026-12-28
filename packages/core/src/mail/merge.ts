@@ -1,6 +1,11 @@
 /** Merge fields of email templates: `${Module.Field}`. Pure; also used by the browser editor. */
 const MERGE_FIELD = /\$\{([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)\}/g;
 
+/** A presentation suffix that readers of the email grammar leave as literal text. */
+export const DATE_ONLY_SUFFIX = ":date";
+export const DOCUMENT_FIELD_PATH = /^[A-Za-z]\w{0,99}\.[A-Za-z]\w{0,99}(?::date)?$/;
+export const DOCUMENT_MERGE_FIELD = /\$\{([A-Za-z]\w*)\.([A-Za-z]\w*(?::date)?)\}/g;
+
 export const mergeToken = (module: string, field: string) => `\${${module}.${field}}`;
 
 /**
@@ -30,8 +35,12 @@ export const severalRecipients = (recipients: readonly { address: string }[]) =>
 export type MergeValues = (module: string, field: string) => string | undefined;
 
 /** The merge fields a text uses, as `Module.Field`. */
-export const usedMergeFields = (text: string): ReadonlySet<string> =>
-  new Set([...text.matchAll(MERGE_FIELD)].map(([, module, field]) => `${module}.${field}`));
+export const usedMergeFields = (text: string, syntax?: "document"): ReadonlySet<string> =>
+  new Set(
+    [...text.matchAll(syntax === "document" ? DOCUMENT_MERGE_FIELD : MERGE_FIELD)].map(
+      ([, module, field]) => `${module}.${field}`,
+    ),
+  );
 
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -47,6 +56,10 @@ export const escapeHtml = (text: string) =>
 /** A link that is one merge field, or a merge field anywhere else. */
 const LINK_OR_FIELD =
   /href="\$\{([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)\}"|\$\{([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)\}/g;
+const DOCUMENT_LINK_OR_FIELD = new RegExp(
+  `href="${DOCUMENT_MERGE_FIELD.source}"|${DOCUMENT_MERGE_FIELD.source}`,
+  "g",
+);
 
 /** An address as people store it: a website often has no `https://`. */
 function linkTo(value: string): string {
@@ -56,10 +69,10 @@ function linkTo(value: string): string {
 }
 
 /** Values are data: they are escaped, so a record can never add markup to the message. */
-export function mergeHtml(html: string, values: MergeValues): string {
+export function mergeHtml(html: string, values: MergeValues, syntax?: "document"): string {
   // One pass: a value that itself reads like a merge field must stay text.
   return html.replace(
-    LINK_OR_FIELD,
+    syntax === "document" ? DOCUMENT_LINK_OR_FIELD : LINK_OR_FIELD,
     (whole, linkModule: string | undefined, linkField: string, module: string, field: string) => {
       const value = linkModule ? values(linkModule, linkField) : values(module, field);
       if (value === undefined) return whole;

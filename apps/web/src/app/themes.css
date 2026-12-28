@@ -64,6 +64,7 @@ html[data-mode]
   --color-mail-compose-tab-text: light-dark(#ffffff, #10131f);
   --color-mail-compose-chip: light-dark(#f0f4fc, #252b3a);
   --color-bg: light-dark(#eef1f9, #12161f);
+  --color-print-product-note: light-dark(#666666, #666666);
   --color-record-print-ground: light-dark(#c6cedb, #12161f);
   --color-record-print-divider: light-dark(#ebecf0, #40495a);
   --color-surface: light-dark(#ffffff, #1b202c);

@@ -483,6 +483,11 @@ function ProductSettings({ block, set }: { block: BlockOf<"products">; set: Set 
         onChange={(descriptions) => set({ descriptions })}
       />
       <Checkbox
+        label={t("inventoryTemplates.settings.boldProductName")}
+        isSelected={block.boldProductName ?? false}
+        onChange={(boldProductName) => set({ boldProductName })}
+      />
+      <Checkbox
         label={t("inventoryTemplates.settings.stripes")}
         isSelected={block.stripes}
         onChange={(stripes) => set({ stripes })}
