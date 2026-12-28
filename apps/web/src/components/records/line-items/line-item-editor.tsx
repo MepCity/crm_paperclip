@@ -21,6 +21,8 @@ import {
   type HeaderState,
   isEmptyLine,
   type LineRow,
+  lineDiscount,
+  lineNumber,
   liveTotals,
   MAX_LINE_ITEMS,
   numberText,
@@ -157,9 +159,9 @@ export function LineItemEditor({
   const headerDiscountPreview =
     header.discountMode === "percent"
       ? subTotal !== null
-        ? percentOf(subTotal, parseNumber(header.discountValue, format) ?? 0, homeDecimals(format))
+        ? percentOf(subTotal, lineDiscount(header, format) ?? 0, homeDecimals(format))
         : null
-      : (parseNumber(header.discountValue, format) ?? 0);
+      : (lineDiscount(header, format) ?? 0);
 
   const taxRow = (
     <div key="tax">
@@ -339,7 +341,7 @@ export function LineItemEditor({
                       onPick={(product) => {
                         const defaults = productLineDefaults(
                           product,
-                          { Quantity: parseNumber(row.quantity, format) ?? undefined },
+                          { Quantity: lineNumber(row, "quantity", format) ?? undefined },
                           taxes,
                         );
                         patch(index, {
@@ -419,7 +421,7 @@ export function LineItemEditor({
                     {row.product && mayUseBooks && !ruleLocks(row, "List_Price", format) ? (
                       <PriceBookPicker
                         label={rowLabel("commerce.priceBooks.choose", index)}
-                        quantity={parseNumber(row.quantity, format) || 1}
+                        quantity={lineNumber(row, "quantity", format) || 1}
                         disabled={disabled}
                         load={() => booksOf(row.product?.id ?? "")}
                         onPick={(book, price) =>

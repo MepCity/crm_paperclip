@@ -47,6 +47,35 @@ describe("reading a spreadsheet", () => {
     expect(row?.slice(0, 3)).toEqual(["", "", "true"]);
   });
 
+  it("canonicalizes numeric cells and preserves digits that cannot round-trip", async () => {
+    const values = [
+      "123.0",
+      "456.00",
+      "1E3",
+      "0.1",
+      "1.10",
+      "12345678901234567891",
+      "-123.0",
+      "-0.10",
+    ];
+    const rows = values.map((value, index) => {
+      const line = index + 2;
+      return `<row r="${line}">${cell(`A${line}`, value)}</row>`;
+    });
+    const table = await readXlsx(one(textRow(1, "Number") + rows.join("")), limits);
+    expect(table.rows.flat()).toEqual([
+      "123",
+      "456",
+      "1000",
+      "0.1",
+      "1.1",
+      "12345678901234567891",
+      "-123",
+      "-0.1",
+    ]);
+    expect(table.kinds?.every((row) => row[0] === NUMBER_CELL)).toBe(true);
+  });
+
   it("shows no noise of the calculation, and every digit of an id", async () => {
     const { row } = await firstRow(
       cell("A2", "0.30000000000000004") +

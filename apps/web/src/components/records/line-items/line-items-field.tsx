@@ -24,6 +24,8 @@ export interface LineItemsFieldProps {
   title: string;
   labels?: Readonly<Record<string, string>>;
   values: Readonly<Record<string, unknown>>;
+  /** The stored baseline. Standalone editors use their starting values; new documents pass null. */
+  previous?: Readonly<Record<string, unknown>> | null;
   disabled?: boolean;
   /** Form errors keyed by field name; `Quoted_Items[0].Quantity` style keys are mapped. */
   errors: Readonly<Record<string, string>>;
@@ -38,6 +40,7 @@ export function LineItemsField({
   title,
   labels,
   values,
+  previous = values,
   disabled,
   errors,
   onChange,
@@ -46,15 +49,20 @@ export function LineItemsField({
   const format = useFormat();
   const { taxes, state: taxesState, reload: reloadTaxes } = useOrganisationTaxes();
   const [rows, setRows] = useState<LineRow[]>(() => {
-    const existing = rowsFromValue(values[field], format);
+    const existing = rowsFromValue(values[field], format, previous?.[field]);
     return existing.length ? existing : [emptyRow()];
   });
-  const [header, setHeader] = useState<HeaderState>(() => headerFromValues(values, format));
+  const [header, setHeader] = useState<HeaderState>(() =>
+    headerFromValues(values, format, previous ?? undefined),
+  );
   const writeRows = (next: LineRow[]) => {
     setRows(next);
     const active = next.filter((row) => !isEmptyLine(row));
-    const previous = rows.filter((row) => !isEmptyLine(row));
-    if (active.length === previous.length && active.every((row, index) => row === previous[index]))
+    const previousRows = rows.filter((row) => !isEmptyLine(row));
+    if (
+      active.length === previousRows.length &&
+      active.every((row, index) => row === previousRows[index])
+    )
       return;
     onChange({ [field]: rowsToValue(active, format, taxes) });
   };

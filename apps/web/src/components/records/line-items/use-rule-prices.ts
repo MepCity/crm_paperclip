@@ -5,7 +5,13 @@ import type { TaxDefinition } from "@crm/core/records/tax";
 import { useEffect, useRef } from "react";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
-import { type LineRow, parseNumber, rowsToValue, withRulePrices } from "./line-item-model";
+import {
+  type LineRow,
+  lineDiscount,
+  lineNumber,
+  rowsToValue,
+  withRulePrices,
+} from "./line-item-model";
 
 /** The document around the lines, as saving it now would send it. */
 export interface LinesDocument {
@@ -48,9 +54,9 @@ export function useRulePrices({
   const ready = rows.filter(
     (row) =>
       row.product &&
-      (parseNumber(row.quantity, format) ?? 0) > 0 &&
-      !Number.isNaN(parseNumber(row.listPrice, format)) &&
-      !Number.isNaN(parseNumber(row.discountValue, format)),
+      (lineNumber(row, "quantity", format) ?? 0) > 0 &&
+      !Number.isNaN(lineNumber(row, "listPrice", format)) &&
+      !Number.isNaN(lineDiscount(row, format)),
   );
   const asks = Boolean(document && module && service?.previewLines && ready.length);
   const lines = asks ? rowsToValue(ready, format, taxes) : [];

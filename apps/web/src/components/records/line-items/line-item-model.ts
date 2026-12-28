@@ -16,6 +16,7 @@ type Translate = (key: MessageKey, values?: MessageValues) => string;
 const englishTranslate: Translate = translator("en");
 
 export type TaxRates = Readonly<Record<string, number>>;
+type SavedDiscount = { discount?: number; percent?: number };
 
 /** One editable row; numbers stay strings while typing so "1." and "" survive. */
 export interface LineRow {
@@ -38,7 +39,7 @@ export interface LineRow {
   /** The product rule that brought the row. */
   productRule?: LineProductRule | null;
   /** The product and quantity the row is stored with; such a row keeps what is typed into it. */
-  stored?: { product: string; quantity: number };
+  stored?: SavedDiscount & { product: string; quantity: number; listPrice?: number };
 }
 
 /** A rule decides over every line until it is stored; after that a person may (ADR 0026 §3). */
@@ -48,7 +49,7 @@ export function ruleLocks(row: LineRow, field: LinePriceRule["field"], format: F
   return !(
     stored &&
     stored.product === row.product?.id &&
-    stored.quantity === parseNumber(row.quantity, format)
+    stored.quantity === lineNumber(row, "quantity", format)
   );
 }
 
@@ -58,6 +59,7 @@ export interface HeaderState {
   taxes: string[];
   rates?: TaxRates;
   adjustment: string;
+  stored?: SavedDiscount & { adjustment?: number };
 }
 
 export const EMPTY_HEADER: HeaderState = {
@@ -100,9 +102,28 @@ export function isEmptyLine(row: LineRow): boolean {
 }
 
 /** Reads a typed number in the organization's notation; empty is `null`, anything else NaN. */
-export function parseNumber(text: string, format: FormatOptions): number | null {
-  const parsed = parseNumberInput(text, format);
+export function parseNumber(text: string, format: FormatOptions, previous?: number): number | null {
+  const parsed = parseNumberInput(text, format, { previous });
   return parsed.kind === "empty" ? null : parsed.kind === "number" ? parsed.value : Number.NaN;
+}
+
+export function lineNumber(row: LineRow, field: "quantity" | "listPrice", format: FormatOptions) {
+  return parseNumber(row[field], format, row.stored?.[field]);
+}
+
+export function lineDiscount(
+  {
+    discountMode,
+    discountValue,
+    stored,
+  }: Pick<LineRow, "discountMode" | "discountValue" | "stored"> | HeaderState,
+  format: FormatOptions,
+) {
+  return parseNumber(
+    discountValue,
+    format,
+    discountMode === "percent" ? stored?.percent : stored?.discount,
+  );
 }
 
 /** The input text of a stored number. NaN, an entry that is not a number, stays unreadable text. */
@@ -118,10 +139,22 @@ function optionalText(value: number | null | undefined, format: FormatOptions): 
 }
 
 type Json = Record<string, unknown>;
+const storedNumber = (value: unknown) => (typeof value === "number" ? value : undefined);
+const storedDiscount = (entry: Readonly<Json>): SavedDiscount => ({
+  discount: storedNumber(entry.Discount),
+  percent: storedNumber(entry.Discount_Percentage),
+});
 
 /** Server/record shape → editable rows. */
-export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] {
+export function rowsFromValue(
+  value: unknown,
+  format: FormatOptions,
+  previous?: unknown,
+): LineRow[] {
   if (!Array.isArray(value)) return [];
+  const saved = new Map(
+    (Array.isArray(previous) ? previous : []).map((row: Json) => [row.id, row]),
+  );
   return value.map((entry: Json) => {
     const percent = entry.Discount_Percentage as number | null | undefined;
     const taxes = Array.isArray(entry.Line_Tax)
@@ -144,15 +177,21 @@ export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] 
       priceBook: (entry.Price_Book_Name as LineRow["priceBook"]) ?? null,
       rule: (entry.Price_Rule as LineRow["rule"]) ?? null,
       productRule: (entry.Product_Rule as LineRow["productRule"]) ?? null,
-      stored: storedLine(entry),
+      stored: storedLine(saved.get(entry.id)),
     } satisfies LineRow;
   });
 }
 
-const storedLine = (entry: Json): LineRow["stored"] => {
+const storedLine = (entry: Json | undefined): LineRow["stored"] => {
+  if (!entry) return undefined;
   const product = (entry.Product_Name as LineRow["product"])?.id;
   return typeof entry.id === "string" && product && typeof entry.Quantity === "number"
-    ? { product, quantity: entry.Quantity }
+    ? {
+        ...storedDiscount(entry),
+        product,
+        quantity: entry.Quantity,
+        listPrice: storedNumber(entry.List_Price),
+      }
     : undefined;
 };
 
@@ -174,7 +213,7 @@ export function withRulePrices(
     const { row: asked, line } = answers.get(row.key) ?? {};
     if (asked !== row || !line) return row;
     // A product rule will set another quantity on saving; its price is not that of this one.
-    if (line.Quantity !== parseNumber(row.quantity, format)) return row;
+    if (line.Quantity !== lineNumber(row, "quantity", format)) return row;
     const rule = line.Price_Rule ?? null;
     if (!rule && !row.rule) return row;
     const percent = line.Discount_Percentage;
@@ -246,8 +285,8 @@ export function rowsToValue(
     const entry: Json = {
       Product_Name: row.product,
       Description: row.description === "" ? null : row.description,
-      Quantity: parseNumber(row.quantity, format) ?? 0,
-      List_Price: parseNumber(row.listPrice, format) ?? 0,
+      Quantity: lineNumber(row, "quantity", format) ?? 0,
+      List_Price: lineNumber(row, "listPrice", format) ?? 0,
       // Only a known rate is written, so that a form drawn again later still takes the real one.
       Line_Tax: row.taxes.map((name) => {
         const percentage = rateOf(name, row.rates, taxes);
@@ -258,7 +297,7 @@ export function rowsToValue(
     if (row.rule) entry.Price_Rule = row.rule;
     if (row.productRule) entry.Product_Rule = row.productRule;
     if (row.id) entry.id = row.id;
-    const discount = parseNumber(row.discountValue, format) ?? 0;
+    const discount = lineDiscount(row, format) ?? 0;
     if (row.discountMode === "percent") {
       entry.Discount_Percentage = discount;
       entry.Discount = 0;
@@ -273,6 +312,7 @@ export function rowsToValue(
 export function headerFromValues(
   values: Readonly<Record<string, unknown>>,
   format: FormatOptions,
+  previous?: Readonly<Json>,
 ): HeaderState {
   const percent = values.Discount_Percentage as number | null | undefined;
   const discount = values.Discount as number | null | undefined;
@@ -285,18 +325,24 @@ export function headerFromValues(
     taxes: Array.isArray(values.Header_Tax) ? (values.Header_Tax as string[]) : [],
     rates: ratesOf((values.Header_Tax_Rates as TaxDefinition[] | undefined) ?? []),
     adjustment: optionalText(values.Adjustment as number | null | undefined, format),
+    stored: previous
+      ? { ...storedDiscount(previous), adjustment: storedNumber(previous.Adjustment) }
+      : undefined,
+  };
+}
+
+function headerAmounts(header: HeaderState, format: FormatOptions) {
+  const discount = lineDiscount(header, format) ?? 0;
+  return {
+    Discount: header.discountMode === "amount" ? discount : 0,
+    Discount_Percentage: header.discountMode === "percent" ? discount : null,
+    Adjustment: parseNumber(header.adjustment, format, header.stored?.adjustment) ?? 0,
   };
 }
 
 /** Header state → record field writes. */
 export function headerToValues(header: HeaderState, format: FormatOptions): Json {
-  const discount = parseNumber(header.discountValue, format) ?? 0;
-  return {
-    Discount: header.discountMode === "amount" ? discount : 0,
-    Discount_Percentage: header.discountMode === "percent" ? discount : null,
-    Header_Tax: header.taxes,
-    Adjustment: parseNumber(header.adjustment, format) ?? 0,
-  };
+  return { ...headerAmounts(header, format), Header_Tax: header.taxes };
 }
 
 export interface LiveTotals {
@@ -356,11 +402,8 @@ export function liveTotals(
     const totals = computeLineItemTotals(
       rows.map((row) => lineInput(row, format, taxes)),
       {
-        ...(header.discountMode === "percent"
-          ? { Discount_Percentage: parseNumber(header.discountValue, format) ?? 0 }
-          : { Discount: parseNumber(header.discountValue, format) ?? 0 }),
+        ...headerAmounts(header, format),
         Header_Tax: taxEntries(header, taxes),
-        Adjustment: parseNumber(header.adjustment, format) ?? 0,
       },
       "",
       { ...decimals, allowEmpty: true },
@@ -434,51 +477,29 @@ export function validateLineItems(
 ): Record<string, string> {
   if (rows.length === 0) return { "": t("recordUi.lineItems.atLeastOne") };
   const errors: Record<string, string> = {};
-  rows.forEach((row, index) => {
-    if (!row.product) errors[`[${index}].Product_Name`] = t("records.form.requiredField");
-    for (const [field, text] of [
-      ["Quantity", row.quantity],
-      ["List_Price", row.listPrice],
-    ] as const) {
-      if (text.trim() !== "" && Number.isNaN(parseNumber(text, format)))
-        errors[`[${index}].${field}`] = t("recordUi.lineItems.enterNumber");
-    }
-  });
-  // Every unreadable entry is named at once, on its own input.
-  const unreadable = (text: string) => Number.isNaN(parseNumber(text, format));
-  rows.forEach((row, index) => {
-    if (unreadable(row.discountValue))
-      errors[`[${index}].${row.discountMode === "percent" ? "Discount_Percentage" : "Discount"}`] =
-        t("recordUi.lineItems.enterNumber");
-  });
-  if (unreadable(header.discountValue))
-    errors[header.discountMode === "percent" ? "Discount_Percentage" : "Discount"] = t(
-      "recordUi.lineItems.enterNumber",
-    );
-  if (unreadable(header.adjustment)) errors.Adjustment = t("recordUi.lineItems.enterNumber");
-  const quantityBad = (row: LineRow) => {
-    const quantity = parseNumber(row.quantity, format);
-    return quantity === null || Number.isNaN(quantity) || quantity <= 0;
+  const checkNumbers = (
+    prefix: string,
+    numbers: Readonly<Record<string, number | null | undefined>>,
+  ) => {
+    for (const [field, value] of Object.entries(numbers))
+      if (Number.isNaN(value)) errors[`${prefix}${field}`] = t("recordUi.lineItems.enterNumber");
   };
-  rows.forEach((row, index) => {
-    if (!errors[`[${index}].Quantity`] && quantityBad(row))
-      errors[`[${index}].Quantity`] = t("recordUi.lineItems.quantityPositive");
+  const lines = rows.map((row, index) => {
+    const line = lineInput(row, format, []);
+    const { Quantity, List_Price, Discount, Discount_Percentage } = line;
+    if (!row.product) errors[`[${index}].Product_Name`] = t("records.form.requiredField");
+    checkNumbers(`[${index}].`, { Quantity, List_Price, Discount, Discount_Percentage });
+    if (Quantity <= 0) errors[`[${index}].Quantity`] = t("recordUi.lineItems.quantityPositive");
+    return line;
   });
+  const amounts = headerAmounts(header, format);
+  checkNumbers("", amounts);
   if (Object.keys(errors).length > 0) return errors;
   try {
     // The rows carry the rates they were shown with.
-    computeLineItemTotals(
-      rows.map((row) => lineInput(row, format, [])),
-      {
-        ...(header.discountMode === "percent"
-          ? { Discount_Percentage: parseNumber(header.discountValue, format) ?? 0 }
-          : { Discount: parseNumber(header.discountValue, format) ?? 0 }),
-        Header_Tax: taxEntries(header, []),
-        Adjustment: parseNumber(header.adjustment, format) ?? 0,
-      },
-      "",
-      { decimals: homeDecimals(format) },
-    );
+    computeLineItemTotals(lines, { ...amounts, Header_Tax: taxEntries(header, []) }, "", {
+      decimals: homeDecimals(format),
+    });
   } catch (error) {
     const { fieldErrors, fieldErrorTexts } = error as {
       fieldErrors?: Record<string, string[]>;

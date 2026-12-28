@@ -999,9 +999,10 @@ function LoadedRecordForm({
       validationTexts,
     );
     if (subformField && (!only || only.has(subformField.apiName))) {
+      const previous = editing ? baseline : undefined;
       const lineErrors = validateLineItems(
-        rowsFromValue(values[subformField.apiName], orgFormat),
-        headerFromValues(values, orgFormat),
+        rowsFromValue(values[subformField.apiName], orgFormat, previous?.[subformField.apiName]),
+        headerFromValues(values, orgFormat, previous),
         orgFormat,
         t,
       );
@@ -1544,6 +1545,7 @@ function LoadedRecordForm({
                 .map((item) => [item.apiName, adapter.getFieldLabel(metadata.apiName, item)]),
             )}
             values={values}
+            previous={editing ? baseline : null}
             disabled={saving || locked}
             errors={errors}
             onChange={changeMany}

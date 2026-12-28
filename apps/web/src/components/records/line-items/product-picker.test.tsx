@@ -75,6 +75,23 @@ test("keeps the typed text when scrolling the page closes the list", async () =>
   expect(entry().value).toBe("Zinc Pipe");
 });
 
+test("Escape cancels a product edit even after scrolling closes its list", async () => {
+  const user = userEvent.setup();
+  await user.type(entry(), "Zinc Pipe");
+  await user.click(await screen.findByRole("button", { name: "Zinc Pipe" }));
+  await user.clear(entry());
+  await user.type(entry(), "Zinc Plate");
+  await screen.findByRole("button", { name: "Zinc Plate" });
+  fireEvent.scroll(document);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Zinc Plate" })).toBeNull());
+
+  await user.keyboard("{Escape}");
+  expect(entry().value).toBe("Zinc Pipe");
+  await user.tab();
+  expect(entry().value).toBe("Zinc Pipe");
+  expect(picked.map((product) => product.Product_Name)).toEqual(["Zinc Pipe"]);
+});
+
 test("keeps text that matches no product and says so", async () => {
   const user = userEvent.setup();
   await user.type(entry(), "Copper");

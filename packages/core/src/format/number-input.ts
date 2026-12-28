@@ -118,6 +118,8 @@ export function parseNumberInput(
     maximumFractionDigits?: number | undefined;
     maximumDigits?: number | undefined;
     integer?: boolean;
+    /** A value already stored for this input may exceed today's numeric limits. */
+    previous?: number | undefined;
   } = {},
 ): ParsedNumber {
   let body = text.trim();
@@ -158,7 +160,10 @@ export function parseNumberInput(
 
   const signed = sign && sign !== "+" ? `-${plain}` : plain;
   const value = Number(signed);
-  if (losesNumericDigits(signed, value) || numberExceedsLimits(value, limits))
+  if (
+    losesNumericDigits(signed, value) ||
+    (value !== limits.previous && numberExceedsLimits(value, limits))
+  )
     return { kind: "invalid", reason: "tooLarge" };
   const digits = (plain.split(".")[1] ?? "").replace(/0+$/, "").length;
   if (limits.maximumFractionDigits !== undefined && digits > limits.maximumFractionDigits)

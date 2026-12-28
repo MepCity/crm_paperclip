@@ -77,6 +77,24 @@ describe("line item model", () => {
     });
   });
 
+  it("preserves a stored amount when writing its row and rejects newly rounded digits", () => {
+    const price = Number("1000000000000000100");
+    const stored = [{ id: "line-1", Product_Name: product, Quantity: 2, List_Price: price }];
+    const [original] = rowsFromValue(stored, DOTTED, stored);
+    if (!original) throw new Error("Missing line");
+    const edited = { ...original, description: "Updated description" };
+    expect(validateLineItems([edited], EMPTY_HEADER, DOTTED)).toEqual({});
+    expect(rowsToValue([edited], DOTTED, TAXES)[0]).toMatchObject({
+      id: "line-1",
+      List_Price: price,
+      Description: "Updated description",
+    });
+    const rounded = { ...edited, listPrice: "1000000000000000101" };
+    expect(validateLineItems([rounded], EMPTY_HEADER, DOTTED)["[0].List_Price"]).toBeTruthy();
+    const copied = rowsFromValue([{ ...stored[0], id: "line-2" }], DOTTED, stored);
+    expect(validateLineItems(copied, EMPTY_HEADER, DOTTED)["[0].List_Price"]).toBeTruthy();
+  });
+
   it("validates required lines, product and quantity", () => {
     expect(validateLineItems([], EMPTY_HEADER, DOTTED)).toEqual({
       "": "Add at least one line item.",
