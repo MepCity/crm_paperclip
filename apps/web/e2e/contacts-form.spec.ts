@@ -10,6 +10,7 @@ import {
   moduleRecordClonePath,
   moduleRecordEditPath,
 } from "./support/crm-paths";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -225,12 +226,14 @@ test("laterModule controls do not navigate or open dialogs", async ({ page }) =>
   const url = page.url();
   await page.getByRole("button", { name: "Edit Page Layout", exact: true }).click({ force: true });
   await expect(page).toHaveURL(url);
-  // The Vendor Name lookup targets a module that does not ship yet, so it stays inert: no
-  // dialog and no navigation. Account Name ships with Module 3 and opens Choose Account.
-  await page
-    .getByRole("button", { name: "Open Vendor Name lookup", exact: true })
-    .click({ force: true });
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The Vendor Name lookup opens its window over the form and leaves the form where it was.
+  await page.getByRole("button", { name: "Open Vendor Name lookup", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await waitForMotion(dialog);
+  await expect(dialog.getByRole("heading", { name: "Choose Vendor" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(url);
   await page.getByRole("button", { name: "Contact Image", exact: true }).click({ force: true });
   await expect(page).toHaveURL(url);
   await page.goto(moduleCreatePath(org.slug, CONTACTS_TAB));

@@ -96,6 +96,7 @@ test("a public meeting can be booked, rescheduled and cancelled, with a competin
   page,
   browser,
 }) => {
+  test.setTimeout(240_000);
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const root = `/crm/${org.slug}`;

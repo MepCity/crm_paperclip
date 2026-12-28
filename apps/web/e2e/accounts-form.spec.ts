@@ -10,6 +10,7 @@ import {
   moduleRecordClonePath,
   moduleRecordEditPath,
 } from "./support/crm-paths";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -146,6 +147,7 @@ test("creates with every field type, a parent account and both addresses", async
   // AF-11: the Parent Account picker is the observed Choose Account dialog.
   await page.getByRole("button", { name: "Open Parent Account lookup", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await waitForMotion(dialog);
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Search by Account Name" })).toBeVisible();
   const parentRadio = dialog.getByRole("radio").first();

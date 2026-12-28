@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -170,6 +171,7 @@ test("two members of one organization chat live: send, unread, read, edit, delet
   const beaEmail = `bea-${crypto.randomUUID()}@example.test`;
   await page.getByRole("button", { name: "New User" }).click();
   const inviteDialog = page.getByRole("dialog", { name: "Invite member" });
+  await waitForMotion(inviteDialog);
   await inviteDialog.getByRole("textbox", { name: "Email" }).fill(beaEmail);
   await inviteDialog.getByRole("button", { name: "Create invitation" }).click();
   const inviteUrl = (await inviteDialog.getByText(/\/invite\//).innerText()).trim();

@@ -1,6 +1,6 @@
 import { signIn, signUpNewUser } from "./support/auth";
 import { moduleRecordPath } from "./support/crm-paths";
-import { expectWithin1 } from "./support/geometry";
+import { expectWithin } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
@@ -39,7 +39,8 @@ test("saved Language switches shell EN/TR, survives reload and another session, 
     ["Kaydet", 73],
   ] as const) {
     const action = draft.getByRole("button", { name, exact: true });
-    expectWithin1((await action.boundingBox())?.width ?? 0, width);
+    // The same font is up to 1.3px wider on Linux.
+    expectWithin((await action.boundingBox())?.width ?? 0, width, 2);
     await expect(action).toHaveCSS("height", "32px");
   }
   await expect(draft.getByRole("link", { name: "Müşteri Adayları", exact: true })).toBeVisible();

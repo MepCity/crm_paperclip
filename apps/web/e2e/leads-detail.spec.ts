@@ -104,6 +104,8 @@ function isActivityCardRequest(request: CrmRequest): boolean {
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/sharing$/.test(request.pathname) ||
     (request.method === "GET" && request.pathname === "/crm/v2.2/mail/conversations") ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/ad_attribution$/.test(request.pathname) ||
+    // How many web form submissions wait in the list that was just left.
+    (request.method === "GET" && request.pathname === "/crm/v2.1/webform_submissions") ||
     // Puts the opened record on the user's "Recent items"; the page does not wait for it.
     (request.method === "POST" && request.pathname === "/crm/v2.2/recent_items")
   );

@@ -53,6 +53,8 @@ test.describe("Campaigns links in Contacts", () => {
     await expect(table).toBeVisible({ timeout: 15_000 });
     await table.getByRole("checkbox").nth(1).check({ force: true });
     await table.getByRole("checkbox").nth(2).check({ force: true });
+    // The bar of the selection replaces the list's own bar, and its Actions with it.
+    await expect(page.getByRole("button", { name: "Clear", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Add to Campaigns" }).click();
     await page.getByRole("menuitem", { name: "Existing", exact: true }).click();
