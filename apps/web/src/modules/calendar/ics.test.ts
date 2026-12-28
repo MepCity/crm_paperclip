@@ -193,6 +193,24 @@ describe("iCalendar files", () => {
     expect(rules(at())).toEqual([[false, null]]);
   });
 
+  it("distinguishes standard skipped months from the calendar rule for clamped dates", () => {
+    const meetings = parseIcs(
+      wrap(
+        event("UID:skip", "DTSTART;VALUE=DATE:20270131", "RRULE:FREQ=MONTHLY;COUNT=4"),
+        event(
+          "UID:clamp",
+          "DTSTART;VALUE=DATE:20270130",
+          "RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1;COUNT=4",
+        ),
+      ),
+      "UTC",
+    );
+    expect(meetings.map(({ rule }) => rule)).toEqual([
+      "FREQ=MONTHLY;COUNT=4;BYMONTHDAY=31;BYSETPOS=1",
+      "FREQ=MONTHLY;BYMONTHDAY=30;COUNT=4",
+    ]);
+  });
+
   it("does not cut an emoji in two where a long line is folded", () => {
     for (let lead = 60; lead < 72; lead++) {
       const title = `${"a".repeat(lead)}🎉🎉 İstanbul`;

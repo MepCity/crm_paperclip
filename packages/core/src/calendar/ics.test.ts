@@ -125,12 +125,46 @@ describe("buildInvitation", () => {
   });
 
   describe("recurrence", () => {
+    it.each([
+      [29, "FREQ=MONTHLY;BYMONTHDAY=29;COUNT=4", "BYMONTHDAY=28,29;BYSETPOS=-1"],
+      [30, "FREQ=MONTHLY;COUNT=4", "BYMONTHDAY=28,29,30;BYSETPOS=-1"],
+      [31, "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=4", "BYMONTHDAY=-1"],
+    ])(
+      "writes the short-month dates that other calendars can expand for day %i",
+      (day, recurrence, days) => {
+        const file = buildInvitation({
+          ...base,
+          start: new Date(`2027-01-${day}T09:00:00Z`),
+          end: new Date(`2027-01-${day}T10:00:00Z`),
+          recurrence,
+        });
+        const rule = file
+          .replace(/\r\n /g, "")
+          .split("\r\n")
+          .find((line) => line.startsWith("RRULE:"));
+        expect(rule).toContain(days);
+        expect(rule).toContain("COUNT=4");
+      },
+    );
+
     it("writes RRULE right after DTEND", () => {
       const lines = buildInvitation({ ...base, recurrence: "FREQ=WEEKLY;BYDAY=MO;COUNT=4" }).split(
         "\r\n",
       );
       const i = lines.findIndex((l) => l.startsWith("DTEND"));
       expect(lines[i + 1]).toBe("RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4");
+    });
+
+    it("keeps the interval and inclusive last date in a timed month-end invitation", () => {
+      const file = buildInvitation({
+        ...base,
+        start: new Date("2027-01-31T09:00:00Z"),
+        end: new Date("2027-01-31T10:00:00Z"),
+        recurrence: "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=31;UNTIL=20270430",
+      });
+      expect(file).toContain(
+        "RRULE:FREQ=MONTHLY;INTERVAL=3;UNTIL=20270430T235959Z;BYMONTHDAY=-1\r\n",
+      );
     });
 
     it("writes RRULE for CANCEL too and strips a RRULE: prefix", () => {

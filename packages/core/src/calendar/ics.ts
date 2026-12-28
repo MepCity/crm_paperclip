@@ -1,5 +1,5 @@
 import { ValidationError } from "../errors";
-import { assertSupportedRrule, UnsupportedRecurrenceError } from "./recurrence";
+import { monthlyRuleDay, UnsupportedRecurrenceError } from "./recurrence";
 
 export type IcsPartstat = "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE";
 
@@ -24,7 +24,7 @@ export interface InvitationInput {
   end: Date;
   /** For all-day events `start`/`end` are UTC dates and `end` is exclusive (one-day event: end = next day). */
   allDay: boolean;
-  /** RFC 5545 RRULE value without the `RRULE:` prefix, e.g. `FREQ=WEEKLY;BYDAY=MO;COUNT=4`. Blank = no recurrence. */
+  /** The meeting's stored recurrence rule, e.g. `FREQ=WEEKLY;BYDAY=MO;COUNT=4`. */
   recurrence?: string;
 }
 
@@ -101,13 +101,31 @@ function normalizeRecurrence(input: InvitationInput): string | undefined {
   const raw = input.recurrence?.trim();
   if (!raw) return undefined;
   const value = raw.replace(/^rrule:/i, "");
+  let day: number | undefined;
   try {
-    assertSupportedRrule(value);
+    day = monthlyRuleDay(value, input.start.getUTCDate());
   } catch (e) {
     if (e instanceof UnsupportedRecurrenceError) fail("recurrence", e.message);
     throw e;
   }
-  return value;
+  if (day === undefined || day <= 28) return value;
+
+  // Standard RRULEs skip invalid dates. Select the latest available day at or below the anchor.
+  const parts = value.split(";").flatMap((part) => {
+    const [key, rawUntil = ""] = part.trim().toUpperCase().split("=");
+    if (key?.trim() === "BYMONTHDAY") return [];
+    if (key?.trim() !== "UNTIL") return [part];
+    const until = rawUntil.trim().replace(/Z$/, "");
+    if (input.allDay) return [`UNTIL=${until.slice(0, 8)}`];
+    const time = until.length === 8 ? `${until}T235959` : until.padEnd(15, "0");
+    return [`UNTIL=${time}Z`];
+  });
+  if (day === 31) parts.push("BYMONTHDAY=-1");
+  else {
+    const days = Array.from({ length: day - 27 }, (_, index) => index + 28);
+    parts.push(`BYMONTHDAY=${days.join(",")}`, "BYSETPOS=-1");
+  }
+  return parts.join(";");
 }
 
 export function buildInvitation(input: InvitationInput): string {

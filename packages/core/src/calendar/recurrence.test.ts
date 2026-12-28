@@ -163,8 +163,8 @@ describe("expandRecurrence", () => {
     });
   });
 
-  describe("BYMONTHDAY=31", () => {
-    it("skips months without 31 days without shifting", () => {
+  describe("monthly days near the end of the month", () => {
+    it("uses the last day of short months and returns to day 31 in longer months", () => {
       const result = expandRecurrence({
         rrule: "FREQ=MONTHLY;BYMONTHDAY=31",
         start: "2026-01-31T11:00",
@@ -173,12 +173,82 @@ describe("expandRecurrence", () => {
       });
       expect(result).toEqual([
         "2026-01-31T11:00",
-        // Feb (28) skipped
+        "2026-02-28T11:00",
         "2026-03-31T11:00",
-        // Apr (30) skipped
+        "2026-04-30T11:00",
         "2026-05-31T11:00",
-        // Jun (30) skipped
+        "2026-06-30T11:00",
       ]);
+    });
+
+    it.each(["FREQ=MONTHLY;COUNT=4", "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=4"])(
+      "counts each month in the measured January 2027 series (%s)",
+      (rrule) => {
+        expect(
+          expandRecurrence({
+            rrule,
+            start: "2027-01-31T00:00",
+            windowStart: "2027-01-01T00:00",
+            windowEnd: "2027-07-01T00:00",
+          }),
+        ).toEqual(["2027-01-31T00:00", "2027-02-28T00:00", "2027-03-31T00:00", "2027-04-30T00:00"]);
+      },
+    );
+
+    it.each([29, 30])("includes leap day and returns to the selected day %i", (day) => {
+      expect(
+        expandRecurrence({
+          rrule: `FREQ=MONTHLY;BYMONTHDAY=${day};COUNT=3`,
+          start: `2028-01-${day}T09:00`,
+          windowStart: "2028-01-01T00:00",
+          windowEnd: "2028-05-01T00:00",
+        }),
+      ).toEqual([`2028-01-${day}T09:00`, "2028-02-29T09:00", `2028-03-${day}T09:00`]);
+    });
+
+    it("keeps intervals, windows and EXDATE without extending COUNT", () => {
+      expect(
+        expandRecurrence({
+          rrule: "FREQ=MONTHLY;BYMONTHDAY=31;INTERVAL=2;COUNT=4",
+          start: "2027-08-31T09:00",
+          windowStart: "2027-09-01T00:00",
+          windowEnd: "2028-06-01T00:00",
+          exdates: ["2027-12-31T09:00"],
+        }),
+      ).toEqual(["2027-10-31T09:00", "2028-02-29T09:00"]);
+    });
+
+    it("does not backfill a clamped February date after a stored series has passed it", () => {
+      expect(
+        expandRecurrence({
+          rrule: "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=4",
+          start: "2027-01-31T00:00",
+          windowStart: "2027-03-01T00:00",
+          windowEnd: "2027-06-01T00:00",
+        }),
+      ).toEqual(["2027-03-31T00:00", "2027-04-30T00:00"]);
+    });
+
+    it("keeps the first date on or after the start and includes a clamped UNTIL day", () => {
+      expect(
+        expandRecurrence({
+          rrule: "FREQ=MONTHLY;BYMONTHDAY=30;UNTIL=20270228",
+          start: "2027-01-31T09:00",
+          windowStart: "2027-01-01T00:00",
+          windowEnd: "2027-05-01T00:00",
+        }),
+      ).toEqual(["2027-02-28T09:00"]);
+    });
+
+    it("keeps the skip pattern of an external monthly calendar rule", () => {
+      expect(
+        expandRecurrence({
+          rrule: "FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;COUNT=3",
+          start: "2027-01-31T00:00",
+          windowStart: "2027-01-31T00:00",
+          windowEnd: "2027-07-01T00:00",
+        }),
+      ).toEqual(["2027-01-31T00:00", "2027-03-31T00:00", "2027-05-31T00:00"]);
     });
 
     it("handles BYMONTHDAY=-1 (last day of each month)", () => {

@@ -16,7 +16,7 @@ export interface MeetingInvitationSource {
   location?: string | null;
   description?: string | null;
   participants: MeetingParticipant[];
-  /** RFC 5545 RRULE value (no `RRULE:` prefix). */
+  /** The meeting's stored recurrence rule. */
   recurrence?: string | null;
 }
 

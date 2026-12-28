@@ -1,4 +1,4 @@
-import { assertSupportedRrule } from "@crm/core/calendar/recurrence";
+import { monthlyRuleDay } from "@crm/core/calendar/recurrence";
 import { zonedDateTime } from "@crm/core/format";
 import type { FieldValue, RecordData } from "@crm/core/records";
 import { addDays } from "@/components/calendar/calendar-date";
@@ -262,7 +262,8 @@ const uidOf = (properties: readonly Property[]) =>
 
 /** The rule in the form meetings store, or null when they cannot repeat that way. */
 function storedRule(value: string, wallDay: string, start: string, timeZone: string) {
-  const [, month, day] = wallDay.split("-").map(Number);
+  const month = Number(wallDay.slice(5, 7));
+  const day = Number(wallDay.slice(8, 10));
   const parts = value.split(";").flatMap((part) => {
     const [key = "", raw = ""] = part.trim().toUpperCase().split("=");
     // Yearly files repeat the month and day of the start; meetings take them from the start.
@@ -280,11 +281,25 @@ function storedRule(value: string, wallDay: string, start: string, timeZone: str
     }
     return part.trim() ? [part.trim().toUpperCase()] : [];
   });
+  const position = parts.indexOf("BYSETPOS=-1");
+  const dayList = parts.findIndex((part) => /^BYMONTHDAY=28,29(?:,30(?:,31)?)?$/.test(part));
+  const clamped = parts.includes("FREQ=MONTHLY") && position >= 0 && dayList >= 0;
+  if (clamped) {
+    // The last available day in this range is the same as clamping the largest day.
+    parts[dayList] = `BYMONTHDAY=${parts[dayList]?.split(",").at(-1)}`;
+    parts.splice(position, 1);
+  }
   const rule = parts.join(";");
-  // Named days belong to the file's zone; on another day here they would be the wrong ones.
-  if (/BYDAY|BYMONTHDAY/.test(rule) && wallDay !== start) return null;
   try {
-    assertSupportedRrule(rule);
+    const monthDay = monthlyRuleDay(rule, day);
+    // Named days belong to the file's zone; on another day here they would be the wrong ones.
+    if ((/BYDAY|BYMONTHDAY/.test(rule) || (monthDay ?? 0) > 28) && wallDay !== start) return null;
+    if (!clamped && monthDay !== undefined && monthDay > 28) {
+      // Standard month dates skip short months. Make the single-day selection explicit.
+      const monthDayPart = parts.findIndex((part) => /^BYMONTHDAY\s*=/.test(part));
+      if (monthDayPart < 0) parts.push(`BYMONTHDAY=${monthDay}`);
+      return [...parts, "BYSETPOS=1"].join(";");
+    }
     return rule;
   } catch {
     return null;
@@ -308,13 +323,14 @@ function eventOf(
   const title = unescapeText(get("SUMMARY")?.value ?? "").trim();
   const uid = uidOf(properties);
   const recurrence = get("RRULE")?.value.trim();
+  const monthly = recurrence && /(?:^|;)\s*FREQ\s*=\s*MONTHLY\s*(?:;|$)/i.test(recurrence);
   const repeats = Boolean(recurrence) || Boolean(get("RDATE"));
   const whole = !get("EXDATE") && !get("RDATE") && !changed.has(uid);
   const [wallDay, startDay] =
     "day" in start
       ? [start.day, start.day]
       : [
-          startProperty.value.trim().endsWith("Z")
+          startProperty.value.trim().endsWith("Z") && !monthly
             ? zonedDateTime(new Date(start.instant), timeZone).date
             : start.wallDay,
           zonedDateTime(new Date(start.instant), timeZone).date,

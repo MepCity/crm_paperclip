@@ -190,6 +190,7 @@ interface ParsedRRule {
   byDays?: Weekday[];
   monthlyByDay?: { ord: number; weekday: Weekday };
   monthlyByMonthDay?: number;
+  skipShortMonths: boolean;
   wkst: Weekday;
 }
 
@@ -237,6 +238,7 @@ function parseRRule(rruleStr: string): ParsedRRule {
     "UNTIL",
     "BYDAY",
     "BYMONTHDAY",
+    "BYSETPOS",
     "WKST",
   ]);
 
@@ -359,6 +361,11 @@ function parseRRule(rruleStr: string): ParsedRRule {
     }
   }
 
+  // A single month day with BYSETPOS=1 preserves a standard calendar's skip behavior on import.
+  const position = parsedMap.get("BYSETPOS");
+  if (position !== undefined && !(position === "1" && (monthlyByMonthDay ?? 0) > 28))
+    throw new UnsupportedRecurrenceError("Unsupported RRULE part: BYSETPOS");
+
   return {
     freq,
     interval,
@@ -367,6 +374,7 @@ function parseRRule(rruleStr: string): ParsedRRule {
     byDays,
     monthlyByDay,
     monthlyByMonthDay,
+    skipShortMonths: position === "1",
     wkst,
   };
 }
@@ -402,6 +410,15 @@ const MAX_ITERATIONS = 100_000;
 /** Throws `UnsupportedRecurrenceError` when the RRULE is outside the supported subset. */
 export function assertSupportedRrule(rrule: string): void {
   parseRRule(rrule);
+}
+
+const monthlyDay = (rule: ParsedRRule, startDay: number) =>
+  rule.monthlyByDay ? undefined : (rule.monthlyByMonthDay ?? startDay);
+
+/** The day of a native monthly rule. Imported skip rules already use the standard pattern. */
+export function monthlyRuleDay(rrule: string, startDay: number): number | undefined {
+  const rule = parseRRule(rrule);
+  return rule.freq === "MONTHLY" && !rule.skipShortMonths ? monthlyDay(rule, startDay) : undefined;
 }
 
 export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
@@ -559,10 +576,7 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
     }
   } else if (rule.freq === "MONTHLY") {
     let m = 0;
-    const byMonthDay =
-      rule.monthlyByDay === undefined && rule.monthlyByMonthDay === undefined
-        ? start.day
-        : rule.monthlyByMonthDay;
+    const byMonthDay = monthlyDay(rule, start.day);
 
     while (m < MAX_ITERATIONS) {
       const totalMonths = start.year * 12 + (start.month - 1) + m * rule.interval;
@@ -577,14 +591,9 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
 
       let targetDay: number | null = null;
       if (byMonthDay !== undefined) {
-        if (byMonthDay === -1) {
-          targetDay = getDaysInMonth(year, month);
-        } else if (byMonthDay <= getDaysInMonth(year, month)) {
-          targetDay = byMonthDay;
-        } else {
-          // Month does not have this day (e.g. 31 in April) - skip month without shifting
-          targetDay = null;
-        }
+        const last = getDaysInMonth(year, month);
+        if (!rule.skipShortMonths || byMonthDay <= last)
+          targetDay = byMonthDay === -1 ? last : Math.min(byMonthDay, last);
       } else if (rule.monthlyByDay !== undefined) {
         targetDay = getNthWeekdayOfMonth(
           year,
