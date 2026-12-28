@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import type { ProductForLine } from "@crm/core/records/line-items";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -60,6 +60,19 @@ test("picks a product with the arrow keys and Enter", async () => {
   await user.keyboard("{ArrowDown}{Enter}");
   expect(picked.map((product) => product.Product_Name)).toEqual([names[1]]);
   expect(entry().value).toBe(names[1]);
+});
+
+test("keeps the typed text when scrolling the page closes the list", async () => {
+  const user = userEvent.setup();
+  await user.type(entry(), "zi");
+  await screen.findByRole("button", { name: "Zinc Pipe" });
+  fireEvent.scroll(document);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Zinc Pipe" })).toBeNull());
+  expect(entry().value).toBe("zi");
+  await user.keyboard("nc pi");
+  expect(entry().value).toBe("zinc pi");
+  await user.click(await screen.findByRole("button", { name: "Zinc Pipe" }));
+  expect(entry().value).toBe("Zinc Pipe");
 });
 
 test("keeps text that matches no product and says so", async () => {

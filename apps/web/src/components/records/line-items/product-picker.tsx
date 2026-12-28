@@ -60,7 +60,9 @@ export function ProductPicker({
   const t = useUiTranslations();
   const service = useOptionalClientRecordService();
   const listId = useId();
+  /** The list may close by itself (the page scrolled); the typed text stays while the entry is edited. */
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [loading, setLoading] = useState(false);
@@ -115,6 +117,7 @@ export function ProductPicker({
   const pick = (hit: ProductHit) => {
     setUnmatched("");
     setOpen(false);
+    setEditing(false);
     onPick(hit);
   };
   const openDialog = (next: "choose" | ModuleMetadata) => {
@@ -122,6 +125,7 @@ export function ProductPicker({
     input.current?.blur();
     leaving.current = false;
     setOpen(false);
+    setEditing(false);
     setDialog(next);
   };
   const newProduct = async () => {
@@ -137,13 +141,14 @@ export function ProductPicker({
   const pickRecord = (record: RecordData) =>
     pick({ id: record.id, ...record.fields } as unknown as ProductHit);
   const leave = () => {
-    if (leaving.current || !open) return;
+    if (leaving.current || !editing) return;
     const typed = text.trim();
     const exact = hits.filter((hit) => hit.Product_Name && sameText(hit.Product_Name, typed));
     if (typed && !loading && exact.length === 1 && exact[0]) pick(exact[0]);
     // With a product already chosen the entry goes back to its name.
     else setUnmatched(value ? "" : typed);
     setOpen(false);
+    setEditing(false);
   };
 
   return (
@@ -161,13 +166,15 @@ export function ProductPicker({
           }
           autoComplete="off"
           disabled={disabled}
-          value={open ? text : (value?.name ?? unmatched)}
+          value={editing ? text : (value?.name ?? unmatched)}
           onFocus={() => {
             setText(unmatched);
+            setEditing(true);
             setOpen(true);
           }}
           onChange={(event) => {
             setText(event.target.value);
+            setEditing(true);
             if (!value) onSearchText?.(event.target.value);
             setOpen(true);
           }}
@@ -178,6 +185,7 @@ export function ProductPicker({
               event.stopPropagation();
               setUnmatched(value ? "" : text.trim());
               setOpen(false);
+              setEditing(false);
             } else if (!open || optionCount === 0) return;
             else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
@@ -284,7 +292,7 @@ export function ProductPicker({
           }}
         />
       ) : null}
-      {unmatched && !open && !value ? (
+      {unmatched && !editing && !value ? (
         <p role="alert" className="line-items__menu-note">
           {t("records.lineItems.noMatchingProduct", { name: unmatched })}
         </p>
