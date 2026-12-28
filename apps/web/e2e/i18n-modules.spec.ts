@@ -144,7 +144,10 @@ test.describe("CRM modules Turkish localization", () => {
     await page.goto(`/crm/${org.slug}/calendar?view=month`);
     const today = page.getByRole("button", { name: "Bugün", exact: true });
     await expect(today).toHaveCount(0);
-    await page.getByRole("button", { name: "Önceki ay", exact: true }).click();
+    await page
+      .locator(".calendar-date-navigation")
+      .getByRole("button", { name: "Önceki ay", exact: true })
+      .click();
     await expect(today).toBeVisible();
     await today.click();
     await expect(today).toHaveCount(0);

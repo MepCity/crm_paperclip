@@ -16,6 +16,7 @@ import { ConflictError, NotFoundError } from "../errors";
 import { saveMaskingSettings } from "../masking";
 import { NO_MASKING } from "../masking/model";
 import { createFixtureRecordService } from "../records/fixture";
+import { MadeModuleService, madeStepsInDatabase } from "../records/fixture/made";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { setOrganizationTimeZone } from "../tenancy";
@@ -98,6 +99,26 @@ async function publishedForm(ctx: OrgContext, settings: Partial<WebformSettings>
 const ayse = { Last_Name: "Yılmaz", Company: "Isı AŞ", Email: "ayse@example.com" };
 
 describe("submissions waiting for a decision", () => {
+  it("returns an empty list notice when a made module is hidden while the list is open", async () => {
+    const { ctx } = await createTestOrganization();
+    const made = new MadeModuleService(ctx, {
+      steps: madeStepsInDatabase,
+      builtInNames: new Map(),
+    });
+    const { apiName: module } = await made.create({
+      singular: "Machine",
+      plural: "Machines",
+      profileIds: [],
+    });
+    await expect(review.list(ctx, { module, notice: true })).resolves.toMatchObject({ total: 0 });
+    await made.arrange([{ apiName: module, visible: false }]);
+    await expect(review.list(ctx, { module, notice: true })).resolves.toMatchObject({
+      submissions: [],
+      total: 0,
+    });
+    await expect(review.list(ctx, { module })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it("keeps a duplicate through a restart and merges the chosen fields into the record", async () => {
     const { ctx } = await createTestOrganization();
     const form = await publishedForm(ctx);

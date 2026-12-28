@@ -44,6 +44,7 @@ test("a forecast is configured, gets a target and counts a won deal", async ({ p
   await page.reload();
   await expect(company).toContainText("25%");
 
+  await page.getByRole("main").getByRole("link", { name: "Forecasts", exact: true }).click();
   const type = page
     .locator("select")
     .filter({ has: page.locator("option").filter({ hasText: "All types" }) });

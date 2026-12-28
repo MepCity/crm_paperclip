@@ -1,7 +1,9 @@
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
+import { tokenValue } from "./support/typography";
 
 test("a list keeps its presentation through a reload and the way back from a record", async ({
   page,
@@ -15,12 +17,13 @@ test("a list keeps its presentation through a reload and the way back from a rec
   await tile("Sheet").click();
   await expect(page).toHaveURL(/presentation=sheet/);
   const grid = page.getByRole("grid");
-  const firstCell = grid.getByRole("gridcell").first();
+  const firstCell = grid.getByRole("gridcell").and(grid.locator("[data-sheet-cell]")).first();
   await expect(firstCell).toBeVisible();
   await expect(grid.getByRole("columnheader", { name: "#" })).toHaveCount(0);
   await firstCell.hover();
   await expect(firstCell).toHaveCSS("height", "35px");
-  await expect(firstCell).toHaveCSS("box-shadow", /1px inset|inset.*1px/);
+  const ink = await tokenValue(page, "color", "--color-text");
+  await expect(firstCell).toHaveCSS("box-shadow", `${ink} 0px 0px 0px 1px inset`);
   await page.reload();
   await expect(grid).toBeVisible();
   await grid.getByRole("link").first().click();
@@ -33,7 +36,7 @@ test("a list keeps its presentation through a reload and the way back from a rec
   await expect(page.getByRole("button", { name: "Sort", exact: true })).toBeDisabled();
   const chart = page.getByRole("region", { name: "Campaigns chart" });
   const group = chart.getByRole("combobox", { name: "Group By" });
-  const period = chart.getByRole("combobox", { name: "Period" });
+  const period = chart.getByRole("combobox", { name: "Period", exact: true });
   const groupBounds = await group.boundingBox();
   const periodBounds = await period.boundingBox();
   expect(groupBounds).not.toBeNull();
@@ -104,11 +107,12 @@ test("the presentation menu opens prepared views and moves the split control", a
   await page.goto(leads);
   const arrow = page.getByRole("button", { name: "More presentations" });
   await arrow.click();
-  const menu = page.getByRole("menu", { name: "Designed lists" });
+  const menu = page.getByRole("menu", { name: "More presentations", exact: true });
+  await waitForMotion(menu);
   const kinds = menu.getByRole("menuitem");
   await expect(kinds).toHaveText(["Custom List View", "Tile View", "Table View"]);
   await expect(kinds.first()).toHaveCSS("height", "30px");
-  await expect(menu.locator("..")).toHaveCSS("width", "160px");
+  await expect(menu.locator("..")).toHaveCSS("width", "210px");
   await menu.getByRole("menuitem", { name: "Tile View" }).click();
 
   const bar = page.locator("[data-part=canvas-toolbar]");
@@ -124,6 +128,7 @@ test("the presentation menu opens prepared views and moves the split control", a
   await expect(tile).toHaveCSS("height", "258px");
 
   await arrow.click();
+  await waitForMotion(menu);
   await expect(menu.getByRole("menuitem", { name: "Split View" })).toBeVisible();
   await page.keyboard.press("Escape");
   await design.selectOption({ label: "Leads - Table View" });
@@ -141,14 +146,17 @@ test("the presentation menu opens prepared views and moves the split control", a
     element.style.width = "410px";
   });
   for (const field of [title, source]) {
-    const label = field.locator(".canvas-field-label");
-    const value = field.locator(".canvas-field-value");
+    const label = field.locator(".canvas-field-label").first();
+    const value = field.locator(".canvas-field-value").first();
     await expect(label).toHaveCSS("white-space", "nowrap");
     const [labelBox, valueBox] = await Promise.all([label.boundingBox(), value.boundingBox()]);
     if (!labelBox || !valueBox) throw new Error("Expected a labelled field");
     expect(valueBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width);
   }
-  const [titleBox, companyBox] = await Promise.all([title.boundingBox(), company.boundingBox()]);
+  const [titleBox, companyBox] = await Promise.all([
+    title.first().boundingBox(),
+    company.first().boundingBox(),
+  ]);
   if (!titleBox || !companyBox) throw new Error("Expected a title and company");
   expect(companyBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
 });

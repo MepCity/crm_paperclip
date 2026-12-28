@@ -391,6 +391,7 @@
     "empty": "No Records Found"
   },
   "detail": {
+    "addRelatedEntry": "Add {list}",
     "detailsCard": "Details card",
     "businessCard": "Business card",
     "footer": "Record Management Section",

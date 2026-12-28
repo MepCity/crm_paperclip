@@ -65,7 +65,7 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await shot("05-template-create");
   await page.goto(`${root}/calendar`);
   await expect(page.getByRole("grid")).toBeVisible();
-  await expect(page.getByRole("columnheader").nth(1)).toHaveText(/^\d{1,2} /);
+  await expect(page.locator('[data-calendar-title="day"]')).toHaveText(/^\d{1,2} /);
   await shot("19-calendar-day");
   await page.getByRole("button", { name: "Oluştur", exact: true }).click();
   await shot("06-calendar-create-menu");

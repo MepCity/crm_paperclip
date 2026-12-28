@@ -4,9 +4,9 @@ import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
 test.describe("Record and list printing", () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ context, page }) => {
     await page.setViewportSize({ width: 1512, height: 771 });
-    await page.addInitScript(() => {
+    await context.addInitScript(() => {
       (window as unknown as { __printCalls: number }).__printCalls = 0;
       window.print = () => {
         (window as unknown as { __printCalls: number }).__printCalls += 1;

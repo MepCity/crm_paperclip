@@ -68,6 +68,7 @@ test("calendar frame keeps its mini month above the utility strip as the schedul
   const week = schedule.getByRole("grid", { name: "week calendar 2026-12-28" });
   await expect(week).toBeVisible();
   await expect(week.locator(".calendar-overdue-row")).toHaveCSS("height", "34px");
+  await expect(week.locator(".calendar-hour-gutter")).toHaveCSS("width", "100px");
   expect(await week.locator(".calendar-time-scroll").evaluate((element) => element.scrollTop)).toBe(
     8 * 74,
   );
@@ -231,7 +232,7 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   await expect(nextMonthBtn).toBeVisible();
 
   // C-018 – C-024: Weekday headers Mon..Sun in documented order
-  const weekdaySpans = miniCalendar.locator(".grid span");
+  const weekdaySpans = miniCalendar.locator(".calendar-picker-days > span");
   await expect(weekdaySpans).toHaveText(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
 
   // C-025 – C-059: Chronological date cells (at least 35 cells)
@@ -282,7 +283,7 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   await expect(datePicker).toBeVisible();
 
   // C-077: Selected date and weekday formatted label
-  const dateLabel = schedule.locator(".calendar-date-strip span.text-lg");
+  const dateLabel = schedule.locator('[data-calendar-title="day"]');
   await expect(dateLabel).toBeVisible();
 
   // Date navigation buttons: Today is hidden when the shown period contains today.
@@ -305,6 +306,8 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
 
   // Column header and day open button
   await expect(dayGrid.getByRole("columnheader", { name: "Time", exact: true })).toBeVisible();
+  const hours = dayGrid.locator(".calendar-hour-gutter");
+  await expect(hours).toHaveCSS("width", "100px");
   await expect(
     dayGrid.getByRole("button", { name: `Open day ${initialDate}`, exact: true }),
   ).toBeVisible();
@@ -366,7 +369,7 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   await expect(page).toHaveURL(new RegExp(`date=${initialDate}`));
 
   // 4. Mini-calendar month navigation
-  const monthHeaderSpan = miniCalendar.locator(".flex > span").first();
+  const monthHeaderSpan = miniCalendar.locator(".calendar-picker-month");
   const initialMonthText = await monthHeaderSpan.textContent();
   await nextMonthBtn.click();
   const nextMonthText = await monthHeaderSpan.textContent();

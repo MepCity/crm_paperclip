@@ -4,14 +4,17 @@ export type InkBox = { left: number; top: number; width: number; height: number 
 
 /** Wait for finite motion on the target and its containers before reading geometry or ink. */
 export async function waitForMotion(locator: Locator) {
+  await locator.waitFor({ state: "visible" });
   await locator.evaluate(async (element) => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const animations: Animation[] = [];
     for (let node: Element | null = element; node; node = node.parentElement) {
       animations.push(
         ...node.getAnimations().filter((animation) => {
-          const timing = animation.effect?.getComputedTiming();
-          return timing && Number.isFinite(timing.endTime);
+          return (
+            (animation.pending || animation.playState === "running") &&
+            Number.isFinite(animation.effect?.getComputedTiming().endTime)
+          );
         }),
       );
     }
@@ -19,25 +22,7 @@ export async function waitForMotion(locator: Locator) {
   });
 }
 
-/** Wait for the panel and its positioning ancestors to finish moving. */
-export async function waitForEntryMotion(locator: Locator) {
-  await locator.waitFor({ state: "visible" });
-  await locator.evaluate(async (element) => {
-    const motion = element.getAnimations();
-    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-      motion.push(...parent.getAnimations());
-    }
-    await Promise.allSettled(
-      motion
-        .filter(
-          (animation) =>
-            (animation.pending || animation.playState === "running") &&
-            Number.isFinite(animation.effect?.getComputedTiming().endTime),
-        )
-        .map((animation) => animation.finished),
-    );
-  });
-}
+export { waitForMotion as waitForEntryMotion };
 
 export async function inlineContentWidth(locator: Locator) {
   return locator.evaluate((element) => {

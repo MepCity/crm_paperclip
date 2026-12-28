@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { contrast } from "@crm/core/canvas/contrast";
 import type { FieldDefinition, RecordData, SortSpec } from "@crm/core/records";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -394,6 +395,35 @@ test("the empty view keeps the alphabetical control in its header", () => {
   render(<Harness records={[]} alphabet={{ value: "C", onChange: vi.fn() }} />);
   expect(screen.getByRole("columnheader", { name: "Name" })).toBeTruthy();
   expect(control().textContent).toBe("C");
+});
+
+test("the record link uses readable ink over the hovered row in both themes", () => {
+  const { container } = render(
+    <>
+      <style>
+        {readFileSync("apps/web/src/components/records/list/module-list-page.css", "utf8")}
+      </style>
+      <Harness records={[record("one", "Lead One")]} />
+    </>,
+  );
+  const link = screen.getByRole("link", { name: "Lead One" });
+  const rules = container.querySelector("style")?.sheet?.cssRules ?? [];
+  const hover = Array.from(rules).find(
+    (rule): rule is CSSStyleRule =>
+      rule instanceof CSSStyleRule &&
+      rule.selectorText.includes(":hover") &&
+      link.matches(rule.selectorText.replace(":hover", "")) &&
+      Boolean(rule.style.getPropertyValue("color")),
+  );
+  const inkToken = hover?.style.getPropertyValue("color").match(/^var\((--[\w-]+)\)$/)?.[1];
+  expect(inkToken).toBe("--color-primary-hover");
+  const themes = readFileSync("apps/web/src/app/themes.css", "utf8");
+  const colors = (token: string) =>
+    themes.match(new RegExp(`${token}: light-dark\\((#[\\da-f]{6}), (#[\\da-f]{6})\\)`, "i"));
+  const [, lightInk = "", darkInk = ""] = colors(inkToken ?? "") ?? [];
+  const [, lightFill = "", darkFill = ""] = colors("--color-surface-selected") ?? [];
+  expect(contrast(lightInk, lightFill)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(darkInk, darkFill)).toBeGreaterThanOrEqual(4.5);
 });
 
 test("the Turkish alphabetical filter can be clicked without entering its header first", async () => {

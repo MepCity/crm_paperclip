@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
-import { waitForEntryMotion } from "./support/geometry";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -38,14 +38,15 @@ async function openDedupPanel(page: Page, module: string) {
   await page.getByRole("menuitem", { name: `Deduplicate ${module}` }).click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByRole("heading", { name: "Select Field" })).toBeVisible();
-  await waitForEntryMotion(panel);
+  await waitForMotion(panel);
   return panel;
 }
 
 async function toggleField(panel: ReturnType<Page["getByRole"]>, name: string) {
   const box = panel.getByRole("checkbox", { name, exact: true });
-  if (await box.isChecked()) await box.uncheck({ force: true });
-  else await box.check({ force: true });
+  const wasChecked = await box.isChecked();
+  await box.locator("xpath=ancestor::label[1]").click();
+  await expect(box).toBeChecked({ checked: !wasChecked });
 }
 
 async function runCleanup(page: Page, module: string) {
@@ -206,7 +207,7 @@ test.describe("Module-wide deduplication", () => {
     await toggleField(panel, "Phone");
     const mobile = panel.getByRole("checkbox", { name: "Mobile", exact: true });
     await expect(mobile).toBeDisabled();
-    await mobile.click({ force: true });
+    await mobile.locator("xpath=ancestor::label[1]").click({ force: true });
     await expect(mobile).not.toBeChecked();
     await expect(panel.getByRole("checkbox", { name: "Email", exact: true })).toBeChecked();
     await panel.getByRole("button", { name: "Cancel" }).click();

@@ -391,6 +391,7 @@
     "empty": "Kayıt Bulunamadı"
   },
   "detail": {
+    "addRelatedEntry": "{list} Ekle",
     "detailsCard": "Ayrıntılar kartı",
     "businessCard": "Kartvizit",
     "footer": "Kayıt Yönetimi Bölümü",

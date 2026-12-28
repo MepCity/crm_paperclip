@@ -9,7 +9,7 @@ import {
   moduleListDefaultPath,
   moduleTagsPath,
 } from "./support/crm-paths";
-import { waitForEntryMotion } from "./support/geometry";
+import { waitForMotion } from "./support/geometry";
 import { untilSettled, untilTakenOver } from "./support/hydration";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
@@ -17,7 +17,7 @@ import { openHydratedList } from "./support/own-browser-navigation";
 import { isShellBackgroundRequest } from "./support/shell-requests";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 import { exerciseTouchedFilter } from "./support/touched-filter";
-import { expectType } from "./support/typography";
+import { expectType, tokenValue } from "./support/typography";
 
 /** Decorative owner avatar in RecordChoice rows (aria-hidden); known open question on img-alt. */
 const OWNER_OPTION_AVATAR_A11Y_EXCLUDE = [
@@ -670,7 +670,7 @@ test.describe("Leads list page", () => {
     const trigger = page.getByRole("button", { name: "Sort", exact: true });
     await trigger.click();
     const dialog = page.locator(".record-sort-popover");
-    await waitForEntryMotion(dialog);
+    await waitForMotion(dialog);
     const anchor = requireBox(await trigger.boundingBox(), "Sort trigger");
     const size = (name: string) => sizeToken(page, `--size-popover-sort-${name}`);
     // The current toolbar anchors the popover 9px below its Sort button.
@@ -1054,8 +1054,9 @@ test.describe("Leads list page", () => {
     await filter.click();
     await expect(filter).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("region", { name: "Filter Leads by" })).toHaveCount(0);
+    await waitForMotion(page.locator(".module-list-table-host"));
     const rowBox = page.getByRole("checkbox", { name: /Select / }).first();
-    await rowBox.check({ force: true });
+    await rowBox.locator("xpath=ancestor::label[1]").click();
     await expect(rowBox).toBeChecked();
   });
 
@@ -1643,6 +1644,17 @@ test.describe("Leads list page", () => {
     await expect(alphabetControl(page)).toHaveText("All");
     await expect.poll(async () => recordIdsInTable(page)).toEqual(baselineIds);
     await expect(page.locator("[data-part=total-value]")).toHaveText(String(initialTotal));
+    const firstLead = page
+      .locator("tbody tr")
+      .first()
+      .locator("[data-part=column]")
+      .nth(await alphabetColumnIndex(page))
+      .getByRole("link");
+    await firstLead.hover();
+    await expect(firstLead).toHaveCSS(
+      "color",
+      await tokenValue(page, "color", "--color-primary-hover"),
+    );
     await expectNoA11yViolations(page);
   });
 

@@ -1,6 +1,4 @@
 .kanban-settings-panel {
-  top: 0;
-  transform: translateX(-50%);
   width: min(100%, 42rem);
   border-radius: var(--radius-lg);
 }
@@ -46,8 +44,6 @@
   }
 }
 .kanban-manage-panel {
-  top: 0;
-  transform: translateX(-50%);
   width: min(100%, 64rem);
   border-radius: var(--radius-lg);
 }

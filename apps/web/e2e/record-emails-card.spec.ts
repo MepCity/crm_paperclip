@@ -12,10 +12,12 @@ const MODULES = [
   { name: "Deals", id: "700000000000000000", scopeControl: "Emails associated with this Deal" },
 ] as const;
 
-// The detail page reads through POST (list bulk, count, record tab). Only these exact shapes are
+// The list and detail pages read through POST (list bulk, count, record tab). Only these paths are
 // allowed, and never for an email module. Any other non-GET request counts as a write.
 const READ_ONLY_POSTS = [
   /^\/crm\/v2\.2\/[A-Za-z_]+\/bulk$/,
+  // The Deals board batches its column reads. Its last request can arrive during navigation.
+  /^\/crm\/v2\.2\/Deals\/actions\/lists$/,
   /^\/crm\/v2\.2\/[A-Za-z_]+\/actions\/count$/,
   /^\/crm\/org-[^/]+\/tab\/[A-Za-z_]+\/\d+$/,
   // The page puts itself on the user's "Recent Items"; the record is not touched.

@@ -21,6 +21,7 @@ export const GET = apiRoute(
       ...(query.owner_id ? { ownerId: query.owner_id } : {}),
       page: pagingNumber(query.page, 1),
       perPage: pagingNumber(query.per_page, 20),
+      notice: query.notice === "1",
     });
   },
   {

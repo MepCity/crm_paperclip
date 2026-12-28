@@ -1,6 +1,7 @@
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
+import { tokenValue } from "./support/typography";
 
 test("Modules and Fields settings screen opens from navigation and searches", async ({ page }) => {
   const failed: string[] = [];
@@ -17,7 +18,10 @@ test("Modules and Fields settings screen opens from navigation and searches", as
   const moduleRow = page.getByRole("row").filter({ has: moduleName });
   await expect(moduleRow).toHaveCSS("height", "52px");
   await expect(moduleName).toHaveCSS("font-size", "14px");
-  await expect(moduleName).toHaveCSS("font-weight", "600");
+  await expect(moduleName).toHaveCSS(
+    "font-weight",
+    await tokenValue(page, "font-weight", "--font-weight-semibold"),
+  );
   await expect(moduleRow.getByTestId("module-icon")).toHaveCSS("width", "32px");
   const track = moduleRow.getByRole("switch").locator("[data-switch-track]");
   await expect(track).toHaveCSS("width", "28px");

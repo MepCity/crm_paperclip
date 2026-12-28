@@ -70,7 +70,7 @@ test.describe("Accounts record detail", () => {
     const notesLink = rail.getByRole("link", { name: "Notes" });
     await expect(notesLink).not.toHaveAttribute("data-later-module");
     await notesLink.click();
-    const addNote = rail.getByRole("button", { name: "Add", exact: true });
+    const addNote = rail.getByRole("button", { name: "Add Notes", exact: true });
     await expect(addNote).not.toHaveAttribute("data-later-module");
     await addNote.click();
     await expect(page.locator("#related-list-notes").getByTestId("note-composer")).toBeVisible();
@@ -259,7 +259,7 @@ test.describe("Accounts record detail", () => {
     await expect(memberAccountsLink).toBeVisible();
     await expect(memberAccountsLink).not.toHaveAttribute("data-later-module");
     await memberAccountsLink.click();
-    const addButton = rail.getByRole("button", { name: "Add", exact: true });
+    const addButton = rail.getByRole("button", { name: "Add Member Accounts", exact: true });
     await expect(addButton).toBeVisible();
     await expect(addButton).not.toHaveAttribute("data-later-module");
     await addButton.click();
@@ -465,7 +465,7 @@ test.describe("Accounts record detail", () => {
     const dealsRailLink = rail.getByRole("link", { name: "Deals" });
     await expect(dealsRailLink).not.toHaveAttribute("data-later-module");
     await dealsRailLink.click();
-    const addButton = rail.getByRole("button", { name: "Add", exact: true });
+    const addButton = rail.getByRole("button", { name: "Add Deals", exact: true });
     await expect(addButton).not.toHaveAttribute("data-later-module");
     await addButton.click();
     await expect(page).toHaveURL(moduleCreatePath(org.slug, DEALS_TAB));

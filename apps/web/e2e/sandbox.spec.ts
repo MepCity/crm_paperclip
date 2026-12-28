@@ -109,6 +109,7 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await page.getByRole("button", { name: "Actions for Trial" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("button", { name: "Actions for Trial" })).toHaveCount(0);
   await expect(intro).toBeVisible();
   expect((await page.goto(`/crm/${org.slug}-trial`))?.status()).toBe(404);
   ignoreFailedResponses(pageErrors, [404]);

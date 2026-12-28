@@ -2,8 +2,11 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { RecordPageFrame, type RecordPageFrameProps } from "./record-page-frame";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(() => {
   cleanup();
@@ -17,7 +20,7 @@ const entries = [
   { id: "history", label: "History", targetId: "history-section", tabId: "history", countBadge: 2 },
 ];
 
-function setup(extra: Partial<RecordPageFrameProps> = {}) {
+function setup(extra: Partial<RecordPageFrameProps> = {}, language?: "tr") {
   const onTabChange = vi.fn();
   const onRelatedSelectionChange = vi.fn();
   function Harness() {
@@ -59,7 +62,15 @@ function setup(extra: Partial<RecordPageFrameProps> = {}) {
       />
     );
   }
-  const result = render(<Harness />);
+  const result = render(
+    language ? (
+      <LanguageProvider language={language}>
+        <Harness />
+      </LanguageProvider>
+    ) : (
+      <Harness />
+    ),
+  );
   const scroller = result.container.querySelector<HTMLElement>("[data-record-scroller]");
   if (!scroller) throw new Error("Record scroller missing");
   return { ...result, scroller, user: userEvent.setup(), onTabChange, onRelatedSelectionChange };
@@ -171,7 +182,7 @@ test("rail actions keep their targets and show without hover for the selected en
   const { user } = setup({
     relatedEntries: entries.map((entry) => ({
       ...entry,
-      railAction: { id: "add", label: `Add ${entry.label}`, onAction },
+      railAction: { id: "add", label: "Add", onAction },
     })),
   });
   const history = screen.getByRole("button", { name: "Add History" });
@@ -184,6 +195,23 @@ test("rail actions keep their targets and show without hover for the selected en
   await user.click(screen.getByRole("link", { name: "History" }));
   expect(summary.classList.contains("opacity-0")).toBe(true);
   expect(history.classList.contains("opacity-0")).toBe(false);
+});
+
+test("names generic rail actions with the displayed related list in Turkish", async () => {
+  const { findByRole } = setup(
+    {
+      relatedEntries: [
+        {
+          id: "deals",
+          label: "Satış Fırsatları",
+          targetId: "deals",
+          railAction: { id: "add", label: "Ekle" },
+        },
+      ],
+    },
+    "tr",
+  );
+  expect(await findByRole("button", { name: "Satış Fırsatları Ekle" })).toBeTruthy();
 });
 
 test("scroll-to-top resets the scroller and related selection", async () => {

@@ -46,8 +46,10 @@ test("a masked phone number is shown to one person and kept from another", async
     Owner: { id: member.userId },
   });
   await page.goto(`/crm/${slug}/settings/field-masking`);
-  await page.getByRole("switch", { name: "Field Masking" }).click({ force: true });
   const settings = page.getByRole("region", { name: "Field Masking" });
+  const toggle = settings.getByRole("switch", { name: "Field Masking" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
   await settings.getByLabel("Module", { exact: true }).selectOption({ label: "Leads" });
   await page.getByLabel("Add a field").selectOption({ label: "Phone" });
   await page
@@ -58,7 +60,7 @@ test("a masked phone number is shown to one person and kept from another", async
   await page.getByRole("option", { name: "Administrator" }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Mask the copies of Phone too" }).click();
-  await page.getByRole("button", { name: "Save" }).click();
+  await settings.locator("footer").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
 
   // The administrator gets the mask first and the value on request.

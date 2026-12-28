@@ -1,6 +1,7 @@
 "use client";
 
 import type { SubmissionDecisionInput, SubmissionPage, SubmissionReview } from "@crm/core/webforms";
+import { isWebformModule } from "@crm/core/webforms/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { invalidateModuleLists } from "@/lib/api/client/hooks";
@@ -19,6 +20,7 @@ export interface SubmissionListFilter {
   page?: number;
   kind?: "unique" | "duplicate";
   ownerId?: string;
+  notice?: boolean;
 }
 
 export function useSubmissions({
@@ -28,6 +30,7 @@ export function useSubmissions({
   page = 1,
   kind,
   ownerId,
+  notice,
 }: SubmissionListFilter) {
   const orgSlug = useOrgSlug();
   const params = new URLSearchParams({
@@ -39,9 +42,11 @@ export function useSubmissions({
   if (formId) params.set("form_id", formId);
   if (kind) params.set("kind", kind);
   if (ownerId) params.set("owner_id", ownerId);
+  if (notice) params.set("notice", "1");
   const query = params.toString();
   return useQuery({
     queryKey: [...submissionsKey(orgSlug), "list", query],
+    enabled: module === undefined || isWebformModule(module),
     queryFn: async () => (await apiFetch(orgSlug, `${PATH}?${query}`)) as SubmissionPage,
     // Visitors and colleagues change this list, not this screen.
     refetchOnMount: "always",

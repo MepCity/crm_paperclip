@@ -1,6 +1,4 @@
 .custom-view-panel {
-  top: 50%;
-  transform: translate(-50%, -50%);
   width: min(100%, 54rem);
   border-radius: var(--radius-lg);
   background: var(--color-surface);

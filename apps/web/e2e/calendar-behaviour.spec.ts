@@ -16,10 +16,7 @@ test("a slot click creates a meeting there; a drag moves it, and reload and Back
   await expect(grid).toBeVisible();
 
   const slot = grid.getByRole("button", { name: `Create event ${DAY}T10:00`, exact: true });
-  await slot.scrollIntoViewIfNeeded();
-  const box = await slot.boundingBox();
-  if (!box) throw new Error("Slot has no box");
-  await page.mouse.click(box.x + 10, box.y + 4);
+  await slot.click({ position: { x: 10, y: 4 } });
   await page.getByRole("menuitem", { name: "New meeting", exact: true }).click();
   const window = page.locator("[data-meeting-information-dialog]");
   await expect(window).toBeVisible();
@@ -39,7 +36,7 @@ test("a slot click creates a meeting there; a drag moves it, and reload and Back
   await page.mouse.move(from.x + 8, from.y + 6);
   await page.mouse.down();
   await page.mouse.move(from.x + 8 + column.width / 2, from.y + 30, { steps: 5 });
-  await page.mouse.move(from.x + 8 + column.width, from.y + 6 + 48, { steps: 5 });
+  await page.mouse.move(from.x + 8 + column.width, from.y + 6 + 74, { steps: 5 });
   await page.mouse.up();
   await expect(page.getByRole("status").filter({ hasText: "was moved." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeVisible();

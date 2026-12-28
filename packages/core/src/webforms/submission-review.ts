@@ -92,6 +92,8 @@ export interface SubmissionQuery {
   ownerId?: string;
   page?: number;
   perPage?: number;
+  /** A list notice may outlive a module being hidden or deleted. */
+  notice?: boolean;
 }
 export interface SubmissionPage {
   submissions: readonly SubmissionSummary[];
@@ -220,7 +222,10 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
     const access = await checkerOf(ctx);
     const kept = new Set((await keptRecords(ctx)).map(({ id }) => id));
     const { module, formId, state = "waiting" } = query;
-    if (module !== undefined) await assertAvailableWebformModule(ctx, module);
+    if (module !== undefined) {
+      if (!query.notice) await assertAvailableWebformModule(ctx, module);
+      else if (!(await availableWebformModule(ctx, module))) return { access, rows: [] };
+    }
     if (formId !== undefined && !UUID.test(formId)) throw new NotFoundError("Webform not found.");
     return withOrg(ctx, async (tx) => {
       const rows = await load(

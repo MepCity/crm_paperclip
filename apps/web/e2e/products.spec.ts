@@ -194,10 +194,11 @@ test("Products detail: header, sections, inline edit, timeline, and related card
   await expect(page.locator('[data-detail-section="Price Information"]')).toBeVisible();
   await expect(page.locator('[data-detail-section="Stock Information"]')).toBeVisible();
   await expect(page.locator('[data-detail-section="Description Information"]')).toBeVisible();
-  await expect(page.locator('[data-detail-field="Vendor_Name"]')).toBeVisible();
+  const details = page.getByRole("region", { name: "Details card" });
+  await expect(details.locator('[data-detail-field="Vendor_Name"]')).toBeVisible();
 
   // Inline edit Product_Code
-  const codeRow = page.locator('[data-detail-field="Product_Code"]');
+  const codeRow = details.locator('[data-detail-field="Product_Code"]');
   if ((await codeRow.count()) > 0) {
     await codeRow.hover();
     const editBtn = codeRow.getByRole("button", { name: "Edit Product Code value" });

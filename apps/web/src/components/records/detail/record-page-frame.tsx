@@ -6,6 +6,8 @@ import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
+import { english } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
 import {
   highlightRelatedHeading,
@@ -161,6 +163,7 @@ export function RecordPageFrame({
   sidePanel,
 }: RecordPageFrameProps) {
   const recordLabel = useRecordLabel();
+  const t = useUiTranslations();
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTopRef = useRef<HTMLButtonElement>(null);
   const pendingTargetRef = useRef<RelatedListEntry | null>(null);
@@ -373,7 +376,12 @@ export function RecordPageFrame({
                         <Button
                           variant="icon"
                           size="compact"
-                          aria-label={recordLabel(entry.railAction.label)}
+                          aria-label={
+                            entry.railAction.label === english.common.actions.add ||
+                            entry.railAction.label === t("common.actions.add")
+                              ? t("recordUi.detail.addRelatedEntry", { list: entry.label })
+                              : recordLabel(entry.railAction.label)
+                          }
                           laterModule={entry.railAction.laterModule}
                           onPress={entry.railAction.onAction}
                           className={`shrink-0 size-5 text-text-muted hover:text-text ${

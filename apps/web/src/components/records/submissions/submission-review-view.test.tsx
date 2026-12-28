@@ -1,11 +1,12 @@
 import type { ModuleMetadata } from "@crm/core/records";
 import type { SubmissionReview } from "@crm/core/webforms";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { SubmissionReviewView } from "./submission-review-view";
+import { WaitingSubmissionsNotice } from "./waiting-submissions-notice";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -71,6 +72,37 @@ const show = () =>
       <SubmissionReviewView id="s-1" onClose={onClose} />
     </ApiProvider>,
   );
+
+test("the waiting notice only queries modules that support web forms", async () => {
+  api.mockResolvedValue({ total: 2 });
+  const notice = (module: string) => (
+    <ApiProvider orgSlug="org" service={service}>
+      <WaitingSubmissionsNotice module={module} />
+    </ApiProvider>
+  );
+  const { rerender } = render(notice("Deals"));
+  await act(async () => {});
+  expect(api).not.toHaveBeenCalled();
+  expect(screen.queryByRole("link")).toBeNull();
+
+  rerender(notice("Leads"));
+  expect(await screen.findByRole("link")).toHaveProperty(
+    "pathname",
+    "/crm/org/tab/Leads/submissions",
+  );
+  expect(api).toHaveBeenCalledExactlyOnceWith(
+    "org",
+    "/crm/v2.1/webform_submissions?state=waiting&page=1&per_page=20&module=Leads",
+  );
+
+  rerender(notice("CustomModule1"));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      "org",
+      "/crm/v2.1/webform_submissions?state=waiting&page=1&per_page=20&module=CustomModule1&notice=1",
+    ),
+  );
+});
 
 test("fills empty fields by default and merges the picked ones", async () => {
   const user = userEvent.setup();

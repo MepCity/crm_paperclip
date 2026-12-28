@@ -578,7 +578,9 @@
   font-size: var(--text-xl);
   font-weight: var(--font-weight-semibold);
 }
+/* The hidden inputs of switches and boxes scroll with the body, not with the window. */
 .activity-form-window__body {
+  position: relative;
   padding: 0 var(--size-meeting-window-content-end) var(--space-3)
     var(--size-meeting-window-content-inset);
   scrollbar-gutter: stable;

@@ -319,7 +319,7 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await page.reload();
   const userMenu = page.getByRole("button", { name: "User menu" });
   await untilTakenOver(userMenu);
-  for (let index = 0; index < 40; index++) {
+  for (let index = 0; index < 120; index++) {
     try {
       await expect(userMenu).toBeFocused({ timeout: 50 });
       break;
@@ -335,6 +335,7 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await expectNoA11yViolations(page);
   await page.keyboard.press("Escape");
   await expect(userMenu).toBeFocused();
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem", { name: /^Organization: / })).toBeFocused();
   await page.keyboard.press("ArrowUp");
@@ -414,7 +415,7 @@ test("Home icon accent and product selector caret match app-shell pinned-link an
 
   await page.getByRole("link", { name: "Calendar", exact: true }).click();
   const unselectedHome = page.getByRole("link", { name: "Home", exact: true });
-  await expect(unselectedHome).toHaveCSS("color", "rgb(194, 203, 222)");
+  await expect(unselectedHome).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(unselectedHome.locator("svg")).toHaveCSS("color", "rgb(90, 120, 255)");
 
   // The app menu belongs to the full Home rail, not the compact calendar rail.

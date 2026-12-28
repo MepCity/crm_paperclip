@@ -9,7 +9,7 @@ import {
   expectWithin1,
   inlineContentWidth,
   textSolidInkBand,
-  waitForEntryMotion,
+  waitForMotion,
 } from "./support/geometry";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
@@ -355,6 +355,10 @@ test("blocked save keeps the form, values and error banner below the strip", asy
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const banner = page.locator("[data-record-form-error-banner]");
   await expect(banner).toHaveText(FORM_SAVE_GENERIC_ERROR_MESSAGE);
+  const failedSave = pageErrors.findIndex(
+    (error) => error.includes("net::ERR_FAILED") && error.endsWith("/crm/v2.2/Leads"),
+  );
+  if (failedSave !== -1) pageErrors.splice(failedSave, 1);
   await expect(page.getByRole("textbox", { name: "Company", exact: true })).toHaveValue(
     "Form Company Net",
   );
@@ -363,17 +367,13 @@ test("blocked save keeps the form, values and error banner below the strip", asy
   const bannerBox = await banner.boundingBox();
   if (!strip || !bannerBox) throw new Error("Missing strip or banner");
   expectWithin1(bannerBox.y, strip.y + strip.height);
-  await expect(banner).toHaveCSS("color", await tokenValue(page, "color", "--color-form-required"));
-  // ADR 0003 §8: measured reference error ink #ff5d5a on white remains below AA.
+  await expect(banner).toHaveCSS("color", await tokenValue(page, "color", "--color-form-error"));
   await expectNoA11yViolations(page, {
     exclude: [
       "#record-form-Salutation-value.record-prefix-empty",
       ".record-form-clear-address > span",
-      "[data-record-form-error-banner]",
     ],
   });
-  const next = pageErrors.filter((error) => !error.includes("net::ERR_FAILED"));
-  pageErrors.splice(0, pageErrors.length, ...next);
   blocked = false;
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("[data-record-header]")).toContainText("Form Lead Net");
@@ -478,7 +478,7 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   const panel = dialog.locator("xpath=..");
-  await waitForEntryMotion(panel);
+  await waitForMotion(panel);
   await expect(panel).toHaveCSS("transform", "none");
   const modalBox = await panel.boundingBox();
   if (!modalBox) throw new Error("Missing dialog");

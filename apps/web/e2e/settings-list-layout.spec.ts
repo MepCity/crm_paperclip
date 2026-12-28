@@ -1,6 +1,7 @@
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
+import { tokenValue } from "./support/typography";
 
 test("module settings share a tab line and the measured subtab introductions", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 771 });
@@ -10,17 +11,31 @@ test("module settings share a tab line and the measured subtab introductions", a
   const card = page.locator(".settings-card");
   const tabs = card.locator("[data-settings-tabs]");
 
-  for (const [path, name] of [
-    ["modules", "Modules"],
-    ["web-tabs", "Web Tab"],
-    ["global-sets", "Global Sets"],
-    ["field-masking", "Field Masking"],
-    ["team-selling", "Team Selling"],
+  for (const [path, name, tab] of [
+    ["modules", "Modules", "Modules"],
+    ["web-tabs", "Web Tab", "Web Tabs"],
+    ["global-sets", "Global Sets", "Global Sets"],
+    ["field-masking", "Field Masking", "Field Masking"],
+    ["team-selling", "Team Selling", "Deal Management"],
   ] as const) {
     await page.goto(`${base}/${path}`);
+    await expect(tabs.getByRole("link")).toHaveText([
+      "Modules",
+      "Web Tabs",
+      "Global Sets",
+      "Field Masking",
+      "Deal Management",
+    ]);
+    await expect(tabs.getByRole("link", { name: tab, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     const heading = card.getByRole("heading", { name, exact: true });
     await expect(heading).toHaveCSS("font-size", "18px");
-    await expect(heading).toHaveCSS("font-weight", "600");
+    await expect(heading).toHaveCSS(
+      "font-weight",
+      await tokenValue(page, "font-weight", "--font-weight-semibold"),
+    );
     const [tabBox, headingBox] = await Promise.all([tabs.boundingBox(), heading.boundingBox()]);
     if (!tabBox || !headingBox) throw new Error("Expected tabs and a heading");
     expect(headingBox.y - tabBox.y - tabBox.height).toBe(26);
@@ -183,7 +198,10 @@ test("web forms have a measured help flag and reports scroll choices above folde
     name: "Convert your website visitors into customers",
   });
   await expect(startHeading).toHaveCSS("font-size", "18px");
-  await expect(startHeading).toHaveCSS("font-weight", "600");
+  await expect(startHeading).toHaveCSS(
+    "font-weight",
+    await tokenValue(page, "font-weight", "--font-weight-semibold"),
+  );
   await expect(startHeading).toHaveCSS("text-align", "center");
   const illustrations = page.getByTestId("webforms-empty-state").getByRole("list");
   await expect(illustrations.getByRole("listitem")).toHaveCount(3);

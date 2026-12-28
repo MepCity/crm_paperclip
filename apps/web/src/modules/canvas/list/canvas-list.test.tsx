@@ -159,7 +159,7 @@ it("opens a prepared kind directly, remembers the last design of that kind and i
   const { arrow, unmount } = await switcher(designs);
   arrow.focus();
   await user.keyboard("{Enter}");
-  const opened = screen.getByRole("menu");
+  const opened = screen.getByRole("menu", { name: "Diğer görünümler" });
   expect(opened.parentElement?.className).toContain("w-(--size-popover-view-types-width)");
   expect(opened.querySelector("[data-focused]")).toBeNull();
   await user.keyboard("{Escape}");
