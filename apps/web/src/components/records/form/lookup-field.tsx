@@ -103,6 +103,9 @@ export function LookupField({
   const canOfferCreate = Boolean(entry && mayCreate && clientService);
   const showList = open && focused && Boolean(service) && !creating;
   const searching = Boolean(query) || showList;
+  // Input handlers can run again before the controlled value has rendered.
+  const latestQuery = useRef(query);
+  latestQuery.current = query;
   const latestChange = useRef(onValueChange);
   latestChange.current = onValueChange;
 
@@ -150,7 +153,7 @@ export function LookupField({
       } catch {
         next = { module, service: source, text: query, items: [], failed: true };
       }
-      if (!live) return;
+      if (!live || latestQuery.current !== query) return;
       setResults(next);
       setActive((option) => (option === "create" ? option : 0));
     }
@@ -212,6 +215,7 @@ export function LookupField({
     } else if (event.key === "Enter" && activeIndex >= 0 && activeIndex < count) {
       event.preventDefault();
       event.stopPropagation();
+      if (latestQuery.current !== query) return;
       const item = items[activeIndex];
       if (item) pick(item);
       else startCreate();
@@ -243,13 +247,15 @@ export function LookupField({
           isInvalid={isInvalid || Boolean(unmatched)}
           errorMessage={unmatched ?? errorMessage}
           onChange={(next) => {
-            if (next.trim() !== query) {
+            const nextQuery = next.trim();
+            latestQuery.current = nextQuery;
+            if (nextQuery !== query) {
               setResults(null);
               setActive(0);
             }
             setLeft(false);
             setOpen(true);
-            onValueChange(next.trim() === "" ? null : next);
+            onValueChange(nextQuery === "" ? null : next);
           }}
           onFocus={() => {
             setFocused(true);
@@ -261,8 +267,9 @@ export function LookupField({
           onBlur={() => {
             setFocused(false);
             setOpen(false);
-            if (!creating && exact) onValueChange(exact);
-            setLeft(!creating && !exact);
+            const matching = latestQuery.current === query ? exact : undefined;
+            if (!creating && matching) onValueChange(matching);
+            setLeft(!creating && !matching);
           }}
         />
         <Popover
@@ -305,7 +312,9 @@ export function LookupField({
                       className="record-choice-row"
                       onMouseDown={(event) => event.preventDefault()}
                       onMouseEnter={() => setActive(index)}
-                      onClick={() => pick(item)}
+                      onClick={() => {
+                        if (latestQuery.current === query) pick(item);
+                      }}
                     >
                       <span>{item.reference.name}</span>
                       {item.detail ? <span className="text-text-muted">{item.detail}</span> : null}

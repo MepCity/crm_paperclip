@@ -1,9 +1,14 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { type AttachmentRow, AttachmentsCard, formatAttachmentSize } from "./attachments-card";
+import { AttachmentsCardContainer } from "./attachments-card-container";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const file: AttachmentRow = {
   id: "a1",
@@ -107,13 +112,102 @@ test("delete asks for confirmation; cancel keeps, confirm deletes", async () => 
 test("upload progress and error rows", () => {
   setup({
     uploading: [
-      { name: "big.pdf", progress: 40 },
-      { name: "bad.exe", progress: 0, error: "File type not allowed" },
+      { id: "upload-1", name: "big.pdf", progress: 40 },
+      { id: "upload-2", name: "bad.exe", progress: 0, error: "File type not allowed" },
     ],
   });
   expect(screen.getByText("big.pdf")).toBeTruthy();
   expect(screen.getByText("40%")).toBeTruthy();
   expect(screen.getByText("File type not allowed").className).toContain("text-danger");
+});
+
+function holdUpload() {
+  let respond = (_response: Response) => {};
+  const pending = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  return { pending, respond };
+}
+
+function renderUploadCard(
+  fetchAttachment: (input: string, init?: RequestInit) => Promise<Response>,
+) {
+  vi.stubGlobal("fetch", fetchAttachment);
+  render(
+    <ApiProvider orgSlug="attachments">
+      <AttachmentsCardContainer parentModule="Leads" parentId="lead-1" targetId="attachments" />
+    </ApiProvider>,
+  );
+  return screen.getByLabelText<HTMLInputElement>("Upload files");
+}
+
+const pdf = (name: string) => new File(["content"], name, { type: "application/pdf" });
+
+test("shows each upload's progress or error while the other files are still running", async () => {
+  const user = userEvent.setup();
+  const first = holdUpload();
+  const last = holdUpload();
+  const stored: string[] = [];
+  const input = renderUploadCard(async (_address, init) => {
+    if (init?.method !== "POST")
+      return Response.json({
+        data: stored.map((name) => ({
+          id: name,
+          File_Name: name,
+          Size: 20,
+          $type: "file",
+          Created_Time: "2026-10-01T00:00:00Z",
+          Created_By: null,
+        })),
+        info: { total: stored.length, more_records: false },
+      });
+    const file = (init.body as FormData).get("file") as File;
+    if (file.name === "rejected.pdf") return new Response(null, { status: 415 });
+    const response = await (file.name === "first.pdf" ? first.pending : last.pending);
+    if (response.ok) stored.push(file.name);
+    return response;
+  });
+  await screen.findByText("No Attachment");
+  await user.upload(input, [pdf("first.pdf"), pdf("rejected.pdf"), pdf("last.pdf")]);
+  const row = (name: string) => within(screen.getByRole("row", { name: new RegExp(name) }));
+  expect(row("first.pdf").getByRole("progressbar").hasAttribute("value")).toBe(false);
+  expect(row("last.pdf").getByText("0%")).toBeTruthy();
+
+  first.respond(new Response(null, { status: 201 }));
+  expect(await row("rejected.pdf").findByRole("alert")).toBeTruthy();
+  expect(row("rejected.pdf").queryByRole("progressbar")).toBeNull();
+  expect(row("first.pdf").getByText("100%")).toBeTruthy();
+  expect(row("last.pdf").getByRole("progressbar").hasAttribute("value")).toBe(false);
+
+  last.respond(new Response(null, { status: 201 }));
+  expect(await screen.findByRole("button", { name: "last.pdf" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "first.pdf" })).toBeTruthy();
+  expect(row("rejected.pdf").getByRole("alert")).toBeTruthy();
+});
+
+test("appends a second selection with the same filename and retains errors from both batches", async () => {
+  const user = userEvent.setup();
+  const first = holdUpload();
+  const second = holdUpload();
+  const requests = vi.fn().mockReturnValueOnce(first.pending).mockReturnValueOnce(second.pending);
+  const input = renderUploadCard(async (_address, init) =>
+    init?.method === "POST" ? requests() : new Response(null, { status: 204 }),
+  );
+  await screen.findByText("No Attachment");
+  await user.upload(input, pdf("copy.pdf"));
+  const firstRow = screen.getByRole("row", { name: /copy.pdf/ });
+  await user.upload(input, pdf("copy.pdf"));
+  const rows = screen.getAllByRole("row", { name: /copy.pdf/ });
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toBe(firstRow);
+  expect(requests).toHaveBeenCalledTimes(1);
+
+  first.respond(new Response(null, { status: 415 }));
+  await waitFor(() => expect(requests).toHaveBeenCalledTimes(2));
+  expect(within(firstRow).getByRole("alert")).toBeTruthy();
+  second.respond(new Response(null, { status: 413 }));
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+  expect(screen.getAllByRole("row", { name: /copy.pdf/ })[0]).toBe(firstRow);
 });
 
 test("canEdit=false hides Attach and delete", () => {
@@ -131,6 +225,15 @@ test("Show more appears only when more pages exist and requests the next page", 
   cleanup();
   setup({ rows: [file] });
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+});
+
+test("offers Show more on an empty page when the server has more records", async () => {
+  const user = userEvent.setup();
+  const onLoadMore = vi.fn();
+  setup({ hasMore: true, onLoadMore });
+  expect(screen.queryByText("No Attachment")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Show more" }));
+  expect(onLoadMore).toHaveBeenCalledOnce();
 });
 
 test("card renders no anchor for unsafe link URL", () => {

@@ -400,6 +400,20 @@ describe("Attachments HTTP handlers", () => {
     }
   });
 
+  it("rejects repeated multipart file parts without storing either attachment", async () => {
+    const deps = setup();
+    const id = await lead(deps);
+    const body = form({ file: pdf("first.pdf") });
+    body.append("file", pdf("second.pdf"));
+    const response = await post(deps, id, body);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "INVALID_DATA",
+      details: { fields: { file: expect.any(Array) } },
+    });
+    expect((await call(deps, { module: "Leads", recordId: id })).status).toBe(204);
+  });
+
   it("rejects disallowed types and mismatching content with 415", async () => {
     const deps = setup();
     const id = await lead(deps);

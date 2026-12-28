@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type FormEvent, useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -108,6 +108,40 @@ test("reports a failed search only after the current request settles", async () 
   expect(await screen.findByText("Records could not be loaded.")).toBeTruthy();
   expect(screen.queryByText("No records found.")).toBeNull();
 });
+
+test.each(["click", "Enter"] as const)(
+  "ignores %s on a prior suggestion during the text change",
+  async (action) => {
+    const user = userEvent.setup();
+    const change = vi.fn();
+    let previous: HTMLElement | undefined;
+    function InterleavedLookup() {
+      const [value, setValue] = useState<FieldValue>(null);
+      return (
+        <FieldInput
+          field={field}
+          value={value}
+          recordService={service}
+          onChange={(next) => {
+            change(next);
+            setValue(next);
+            if (!previous || next !== "zirve") return;
+            if (action === "click") fireEvent.click(previous);
+            else fireEvent.keyDown(entry(), { key: "Enter" });
+          }}
+        />
+      );
+    }
+
+    render(<InterleavedLookup />);
+    await user.type(entry(), "Marmara");
+    previous = await screen.findByRole("option", { name: "Marmara Cam" });
+    act(() => fireEvent.change(entry(), { target: { value: "zirve" } }));
+    expect(change).toHaveBeenLastCalledWith("zirve");
+    expect(await screen.findByRole("option", { name: "Zirve Yapi" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Marmara Cam" })).toBeNull();
+  },
+);
 
 test("ranks prefixes and links a unique exact name after blur beyond a page of matches", async () => {
   const user = userEvent.setup();
