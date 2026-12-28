@@ -444,7 +444,9 @@ export function validateCriteria(
 ): void {
   if ("group" in criteria) {
     if (criteria.groupOperator !== "and" && criteria.groupOperator !== "or")
-      throw new ValidationError({ filters: ["Unknown group operator."] });
+      throw new ValidationError({
+        filters: [errorText("unknownGroupOperator", "Unknown group operator.")],
+      });
     for (const child of criteria.group) validateCriteria(child, fields);
     return;
   }
@@ -454,7 +456,9 @@ export function validateCriteria(
     !COMPARATORS.has(criteria.comparator) ||
     !comparatorFits(field, criteria.comparator, criteria.value)
   )
-    throw new ValidationError({ filters: ["Unknown field or comparator."] });
+    throw new ValidationError({
+      filters: [errorText("unknownFieldComparator", "Unknown field or comparator.")],
+    });
 }
 
 function equalValues(left: FieldValue, right: FieldValue): boolean {

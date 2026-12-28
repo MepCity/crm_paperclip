@@ -2,6 +2,7 @@ import { LAST_ACTIVITY_TIME, RELATED_ACTIVITIES } from "../activity-automation/r
 import { alarmValue } from "../activity-automation/values";
 import {
   AppError,
+  ConflictError,
   errorText,
   ForbiddenError,
   isAppError,
@@ -16,6 +17,7 @@ import {
   formatNumberInput,
   isRecordDay,
   isValidTimeZone,
+  losesNumericDigits,
   type NumberFormatId,
   parseNumberInput,
   wallClockToInstant,
@@ -669,7 +671,15 @@ function readCell(
 }
 
 function numberCell(field: FieldDefinition, text: string, format: FormatOptions): number {
-  const parsed = parseNumberInput(text, format);
+  const parsed = parseNumberInput(text, format, {
+    maximumDigits: field.maxLength,
+    integer: field.dataType === "integer",
+  });
+  if (
+    (parsed.kind === "invalid" && parsed.reason === "tooLarge") ||
+    (/^-?\d+e[+-]?\d+$/i.test(text) && losesNumericDigits(text, Number(text)))
+  )
+    throw new RowError("number_too_large", field.apiName);
   if (parsed.kind !== "number") throw new RowError("invalid_value", field.apiName);
   return parsed.value;
 }
@@ -1671,7 +1681,12 @@ export async function startImport(
             values[field.apiName] = outcome.resolved;
           } else values[field.apiName] = await convertValue();
         } catch (error) {
-          if (!(error instanceof RowError) || !droppable(field.apiName)) throw error;
+          if (
+            !(error instanceof RowError) ||
+            error.code === "number_too_large" ||
+            !droppable(field.apiName)
+          )
+            throw error;
           if (field.apiName === "Owner" && error.code !== "invalid_value") {
             // An owner that cannot be resolved becomes the importing user on new records.
             if (!target) values[field.apiName] = ctx.userId;
@@ -1758,6 +1773,15 @@ export async function startImport(
         } catch (error) {
           // The record layer rejected some optional values: import without them.
           const bad = error instanceof ValidationError ? Object.keys(error.fieldErrors) : [];
+          if (error instanceof ValidationError) {
+            const tooLarge = bad.find((name) =>
+              error.fieldErrorTexts?.[name]?.some((text) => text?.key === "numberTooLarge"),
+            );
+            if (tooLarge) {
+              await assigned?.release();
+              throw new RowError("number_too_large", tooLarge);
+            }
+          }
           for (const name of bad) {
             const indexed = /^(.+?)\[(\d+)\](?:\.(.+))?$/.exec(name);
             const location = dependent?.locations.get(indexed?.[1] ?? name);
@@ -1787,6 +1811,7 @@ export async function startImport(
           if (
             !(error instanceof ValidationError) ||
             error.reason === "mandatory" ||
+            error.duplicateField !== undefined ||
             // A rule refuses the whole row: without the value the record might say something else.
             error.reason === "rule" ||
             attempt >= 5 ||
@@ -1825,21 +1850,29 @@ export async function startImport(
       use(texts);
     } catch (error) {
       if (!(error instanceof RowError) && !isAppError(error)) throw error;
+      const duplicateField =
+        error instanceof ConflictError
+          ? error.field
+          : error instanceof ValidationError
+            ? error.duplicateField
+            : undefined;
       const field =
         error instanceof RowError
           ? error.field
           : error instanceof ValidationError
             ? Object.keys(error.fieldErrors)[0]
-            : undefined;
+            : duplicateField;
       const code =
         error instanceof RowError
           ? error.code
           : error instanceof ValidationError
             ? error.reason === "mandatory"
               ? "required_missing"
-              : error.reason === "rule"
-                ? "validation_rule"
-                : "invalid_value"
+              : error.duplicateField
+                ? "already_exists"
+                : error.reason === "rule"
+                  ? "validation_rule"
+                  : "invalid_value"
             : ["forbidden", "permission_denied", "field_forbidden"].includes(error.code)
               ? "permission_denied"
               : isRestricted(error)
@@ -1855,12 +1888,21 @@ export async function startImport(
                         ? error.code
                         : "invalid_value";
       const details = error instanceof RowError ? error.details : undefined;
+      const duplicate = duplicateField ? byName.get(duplicateField) : undefined;
+      const shownField = duplicateField
+        ? duplicate?.views.view
+          ? duplicateField
+          : undefined
+        : field;
       job.counts.errors++;
       job.rows.push({
         row: lineOf(upload, index),
         outcome: "error",
         code,
-        ...(field ? { field } : {}),
+        ...(shownField ? { field: shownField } : {}),
+        ...(duplicate?.views.view
+          ? { fieldLabel: locale.fieldLabel(upload.module, duplicate) }
+          : {}),
         ...(code === "validation_rule" ? { message: (error as Error).message } : {}),
         ...(details?.fileName ? { parentRow: lineOf(upload, index) } : {}),
         ...details,

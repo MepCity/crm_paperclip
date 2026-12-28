@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import { addDays, startOfZonedDay, zonedDay } from "../format";
 import { APPOINTMENTS } from "./booking";
 import type {
@@ -112,7 +112,9 @@ export function activityDate(module: ModuleApiName, record: RecordData): string 
 }
 export function validateActivityFilter(value: unknown): asserts value is ActivityFilterValue {
   const fail = (): never => {
-    throw new ValidationError({ activityFilter: ["Choose a valid activity filter."] });
+    throw new ValidationError({
+      activityFilter: [errorText("validActivityFilter", "Choose a valid activity filter.")],
+    });
   };
   if (!value || typeof value !== "object" || Array.isArray(value)) fail();
   const filter = value as Record<string, unknown>;

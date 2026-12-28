@@ -133,6 +133,7 @@
     "./records/note-html": "./src/records/note-html.ts",
     "./records/delete-cascade": "./src/records/delete-cascade.ts",
     "./records/access-policy": "./src/records/access-policy.ts",
+    "./records/picklist-history": "./src/records/picklist-history.ts",
     "./records/activities": "./src/records/activities.ts",
     "./records/criteria": "./src/records/fixture/query.ts",
     "./records/field-dependencies": "./src/records/field-dependencies.ts",

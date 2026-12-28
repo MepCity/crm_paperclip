@@ -13,7 +13,9 @@ export const eventsHooks: FixtureModuleHooks = {
         );
     }
     if (Date.parse(String(fields.End_DateTime)) < Date.parse(String(fields.Start_DateTime)))
-      throw new ValidationError({ End_DateTime: ["End must not precede start."] });
+      throw new ValidationError({
+        End_DateTime: [errorText("endBeforeStart", "End must not precede start.")],
+      });
     if (fields.All_day === true) {
       // Stored as the day itself in UTC. An entry that carries a clock is a moment of the zone.
       const day = (field: "Start_DateTime" | "End_DateTime") => {
@@ -43,7 +45,9 @@ export const eventsHooks: FixtureModuleHooks = {
     const participants = fields.Participants;
     if (participants === null) return;
     const fail = (): never => {
-      throw new ValidationError({ Participants: ["Choose up to 50 valid participants."] });
+      throw new ValidationError({
+        Participants: [errorText("chooseParticipants", "Choose up to 50 valid participants.")],
+      });
     };
     if (!Array.isArray(participants) || participants.length > 50) fail();
     fields.Participants = (participants as unknown[]).map((value) => {

@@ -32,7 +32,10 @@ export function fixtureHistoryReader(
     event: RecordHistoryEvent,
   ) => { name?: string; payload: RecordHistoryEvent["payload"] } | null,
 ): RecordHistoryService {
-  const invalid = () => new ValidationError({ history: ["Invalid history query or page token."] });
+  const invalid = () =>
+    new ValidationError({
+      history: [errorText("invalidHistoryQuery", "Invalid history query or page token.")],
+    });
   const canRead = (module: string, id: string) => {
     try {
       assertRecord(module, id);

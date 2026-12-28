@@ -1,5 +1,17 @@
-import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
-import { isRecordDay, isRecordInstant, MAX_RECORD_YEAR, MIN_RECORD_YEAR } from "../../format";
+import {
+  type ErrorText,
+  errorText,
+  type FieldErrorInput,
+  numberTooLarge,
+  ValidationError,
+} from "../../errors";
+import {
+  isRecordDay,
+  isRecordInstant,
+  MAX_RECORD_YEAR,
+  MIN_RECORD_YEAR,
+  numberExceedsLimits,
+} from "../../format";
 import { isValidPhone, isValidWebsite } from "../contact-values";
 import {
   type FieldDefinition,
@@ -20,16 +32,7 @@ function valueLength(value: FieldValue): number | undefined {
   if (typeof value === "string") return value.length;
   if (typeof value === "object" && value !== null && "id" in value)
     return typeof value.id === "string" ? value.id.length : undefined;
-  if (typeof value !== "number") return undefined;
-  // Count numeric digits, excluding sign/decimal separator; expand exponent notation.
-  const [coefficient = "", exponentText] = Math.abs(value).toString().split("e");
-  if (exponentText === undefined) return coefficient.replace(".", "").length;
-  const exponent = Number(exponentText);
-  const [integer = "", fraction = ""] = coefficient.split(".");
-  const decimalPosition = integer.length + exponent;
-  return decimalPosition <= 0
-    ? 1 - decimalPosition + integer.length + fraction.length
-    : Math.max(decimalPosition, integer.length + fraction.length);
+  return undefined;
 }
 export function isValidDateOnly(value: string): boolean {
   return isRecordDay(value);
@@ -95,12 +98,20 @@ function hasControlCharacter(value: unknown): boolean {
 }
 
 /** What a refused value should have been; dates name the format because callers write them by hand. */
-function typeMessage(field: FieldDefinition): string {
+function typeMessage(field: FieldDefinition): ErrorText {
   if (field.dataType === "date")
-    return `Enter a real day between ${MIN_RECORD_YEAR} and ${MAX_RECORD_YEAR} as YYYY-MM-DD.`;
+    return errorText(
+      "recordDateFormat",
+      `Enter a real day between ${MIN_RECORD_YEAR} and ${MAX_RECORD_YEAR} as YYYY-MM-DD.`,
+      { min: MIN_RECORD_YEAR, max: MAX_RECORD_YEAR },
+    );
   if (field.dataType === "datetime")
-    return `Enter a date and time between ${MIN_RECORD_YEAR} and ${MAX_RECORD_YEAR} as YYYY-MM-DDTHH:mm:ss with Z or an offset such as +03:00.`;
-  return "Invalid field type.";
+    return errorText(
+      "recordDateTimeFormat",
+      `Enter a date and time between ${MIN_RECORD_YEAR} and ${MAX_RECORD_YEAR} as YYYY-MM-DDTHH:mm:ss with Z or an offset such as +03:00.`,
+      { min: MIN_RECORD_YEAR, max: MAX_RECORD_YEAR },
+    );
+  return errorText("invalidFieldType", "Invalid field type.");
 }
 
 export function validateInput(
@@ -108,17 +119,19 @@ export function validateInput(
   partial: boolean,
   fields: readonly FieldDefinition[],
   managed: ReadonlySet<string>,
+  previous?: Readonly<Record<string, FieldValue>>,
 ): void {
   const errors: FieldErrorInput = Object.create(null);
   let mandatory = false;
   for (const name of Object.keys(input)) {
-    if (!fields.some((field) => field.apiName === name)) errors[name] = ["Unknown field."];
+    if (!fields.some((field) => field.apiName === name))
+      errors[name] = [errorText("unknownField", "Unknown field.")];
   }
   for (const field of fields) {
     const present = Object.hasOwn(input, field.apiName);
     const value = input[field.apiName];
     if (present && (field.apiName === "Tag" || field.readOnly || managed.has(field.apiName))) {
-      errors[field.apiName] = ["This field is system managed."];
+      errors[field.apiName] = [errorText("systemManagedField", "This field is system managed.")];
       continue;
     }
     if (
@@ -137,23 +150,46 @@ export function validateInput(
       mandatory = true;
       errors[field.apiName] = [errorText("requiredField", "This field is required.")];
     } else if (present) {
+      if (
+        typeof value === "number" &&
+        !Number.isNaN(value) &&
+        (field.dataType === "integer" ||
+          field.dataType === "double" ||
+          field.dataType === "currency")
+      ) {
+        if (previous?.[field.apiName] === value) continue;
+        if (
+          numberExceedsLimits(value, {
+            maximumDigits: field.maxLength,
+            integer: field.dataType === "integer",
+          })
+        ) {
+          errors[field.apiName] = [numberTooLarge()];
+          continue;
+        }
+      }
       if (value === undefined || !acceptsFieldValue(field, value))
         errors[field.apiName] = [typeMessage(field)];
       else if (isSubform(field)) {
         Object.assign(errors, rowListErrors(field, value));
-        if (!errors[field.apiName])
+        if (!errors[field.apiName]) {
+          const before = new Map(
+            subformRows(previous?.[field.apiName]).map((row) => [row.id, row]),
+          );
           Object.assign(
             errors,
-            checkRows(field, value, (cells, columns) => {
+            checkRows(field, value, (cells, columns, row) => {
               try {
-                validateInput(cells, false, columns, new Set());
+                validateInput(cells, false, columns, new Set(), before.get(row.id));
               } catch (error) {
                 mandatory ||= error instanceof ValidationError && error.reason === "mandatory";
                 throw error;
               }
             }),
           );
-      } else if (hasControlCharacter(value)) errors[field.apiName] = ["Invalid characters."];
+        }
+      } else if (hasControlCharacter(value))
+        errors[field.apiName] = [errorText("invalidCharacters", "Invalid characters.")];
       else if (
         !field.acceptsJsonArray &&
         field.dataType !== "ALARM" &&
@@ -161,7 +197,7 @@ export function validateInput(
         field.maxLength !== undefined &&
         (valueLength(value) ?? 0) > field.maxLength
       )
-        errors[field.apiName] = ["Value is too long."];
+        errors[field.apiName] = [errorText("valueTooLong", "Value is too long.")];
       else if (
         field.picklist &&
         !isOpenPicklist(field) &&
@@ -170,7 +206,7 @@ export function validateInput(
           ? value.every((item) => field.picklist?.some((option) => option.storedValue === item))
           : field.picklist.some((option) => option.storedValue === value))
       )
-        errors[field.apiName] = ["Choose a listed option."];
+        errors[field.apiName] = [errorText("listedOption", "Choose a listed option.")];
     }
   }
   if (Object.keys(errors).length)
@@ -189,7 +225,7 @@ export function assertSourceTimes(times: RecordWriteOptions["sourceTimes"]) {
     if (value !== undefined && !(SOURCE_TIME.test(value) && Number.isFinite(Date.parse(value))))
       throw new ValidationError({
         [SOURCE_TIME_FIELDS[key as keyof typeof SOURCE_TIME_FIELDS]]: [
-          "Enter a UTC date and time as YYYY-MM-DDTHH:mm:ssZ.",
+          errorText("sourceTimeFormat", "Enter a UTC date and time as YYYY-MM-DDTHH:mm:ssZ."),
         ],
       });
 }

@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { recordSettingChanges } from "../audit-log/record-settings";
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { SortSpec } from "./contract";
 import {
@@ -28,7 +28,11 @@ function changedFilters(
     next.length > MAX_SAVED_FILTERS ||
     new TextEncoder().encode(JSON.stringify(next)).length > MAX_SAVED_FILTERS_SIZE
   )
-    throw new ValidationError({ save_filter: ["Too many saved filters."] }, undefined, "limit");
+    throw new ValidationError(
+      { save_filter: [errorText("tooManySavedFilters", "Too many saved filters.")] },
+      undefined,
+      "limit",
+    );
   return next;
 }
 

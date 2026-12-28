@@ -29,7 +29,12 @@ import {
   initialFormValues,
   normalizeFormValue,
 } from "./form-model";
-import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
+import {
+  fieldConflict,
+  fieldConflictSummary,
+  formSaveBannerMessage,
+  formSaveFieldErrors,
+} from "./form-save-error";
 import { validateRecordForm } from "./form-validation";
 import { OwnerThresholdNotice } from "./owner-threshold-notice";
 
@@ -160,8 +165,14 @@ export function QuickCreateDialog({
       const hidden = Object.entries(byField)
         .filter(([name]) => !fields.some((field) => field.apiName === name))
         .map(([, message]) => message);
+      const duplicate = fieldConflict(error);
+      const duplicateField = metadata.fields.find(
+        (field) => field.apiName === duplicate?.field && field.views.view,
+      );
+      const label = duplicateField?.label;
       setBanner(
-        formSaveBannerMessage(error, t("records.form.sessionExpired")) ??
+        fieldConflictSummary(duplicate, label, t("serverErrors.messages.uniqueValue")) ??
+          formSaveBannerMessage(error, t("records.form.sessionExpired")) ??
           (hidden.join(" ") || null),
       );
     } finally {

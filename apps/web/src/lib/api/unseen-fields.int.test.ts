@@ -10,7 +10,8 @@ import { POST } from "@/app/crm/v2.2/[module]/route";
 import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
 import { getRecycleBinService } from "@/lib/recycle-bin";
-import { localizedErrorMessage } from "./error-language";
+import { errorLocalizer, localizedErrorMessage } from "./error-language";
+import { encodeError } from "./wire/errors";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 type Member = Awaited<ReturnType<typeof addAccessTestMember>>;
@@ -133,11 +134,43 @@ describe("a rule about a field that is hidden from the person", () => {
     await all.create("Leads", input("C"));
     const taken = await refusal(all.create("Leads", input("D")));
     expect(taken.message).toBe("Secret number is already in use.");
+    expect(encodeError(taken, errorLocalizer("tr")).body).toMatchObject({
+      code: "DUPLICATE_DATA",
+      details: { field: "Secret_Number" },
+      message: "Bu değer zaten kullanılıyor.",
+    });
     // The default value of a field that they do not see is taken.
     const hidden = await refusal(records().create("Leads", { Last_Name: "E", Company: "B" }));
     expect(hidden).toMatchObject({ code: "conflict", messageKey: "unseenFieldRefused" });
+    const hiddenBody = encodeError(hidden, errorLocalizer("tr")).body;
+    expect(hiddenBody.details).toEqual({});
+    expect(JSON.stringify(hiddenBody)).not.toContain("Secret");
     const [entry] = (await getRecycleBinService(person.ctx).list()).entries;
     const back = await refusal(getRecycleBinService(person.ctx).restore([entry?.id ?? ""]));
     expect(Object.keys(back.fieldErrors)).toEqual(["id"]);
   });
+});
+
+it("refuses a rounded JSON amount through the database-backed record route", async () => {
+  const org = await createTestOrganization();
+  const records = getRecordService(org.ctx);
+  const before = await records.count("Leads", { viewId: "all-leads" });
+  const headers = new Headers(org.admin.headers);
+  headers.set("Origin", origin);
+  headers.set("X-CRM-ORG", org.org.slug);
+  headers.set("Content-Type", "application/json");
+  const response = await POST(
+    new Request(new URL("/crm/v2.2/Leads", origin), {
+      method: "POST",
+      headers,
+      body: '{"data":[{"Last_Name":"Example","Company":"Example","Annual_Revenue":999999999999999999999999.99}]}',
+    }),
+    { params: Promise.resolve({ module: "Leads" }) },
+  );
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    code: "INVALID_DATA",
+    details: { fields: { Annual_Revenue: ["This number is too large to store accurately."] } },
+  });
+  expect(await records.count("Leads", { viewId: "all-leads" })).toBe(before);
 });

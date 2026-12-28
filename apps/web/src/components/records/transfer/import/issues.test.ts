@@ -86,3 +86,27 @@ test("the download names a line file and explains the two rates in Turkish", () 
     "Dosyadaki vergi oranı sistemdekiyle uyuşmuyor: KDV - 0.0 % (sistemde %20)",
   );
 });
+
+test("reports readable field labels for duplicates and the Turkish precision refusal", () => {
+  const rows: ImportJob["rows"] = [
+    {
+      row: 2,
+      outcome: "error",
+      field: "External_Key",
+      fieldLabel: "Harici Kod",
+      code: "already_exists",
+    },
+    {
+      row: 3,
+      outcome: "error",
+      field: "Amount",
+      code: "number_too_large",
+    },
+  ];
+  const output = issuesCsv(job({ rows }), translator("tr"));
+  expect(output).toContain("2,Hata,Harici Kod,Kayıt zaten var");
+  expect(output).toContain(
+    "3,Hata,Amount,Bu sayı çok büyük ve hassasiyeti korunarak kaydedilemiyor.",
+  );
+  expect(output).not.toContain("External_Key");
+});

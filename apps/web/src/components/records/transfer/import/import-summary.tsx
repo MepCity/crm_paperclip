@@ -59,7 +59,7 @@ function IssueTable({
   // The same row can carry several identical issues; a running count keeps the keys unique.
   const seen = new Map<string, number>();
   const keyOf = (r: IssueRow) => {
-    const base = `${keyPrefix}-${r.row}-${r.code ?? ""}-${r.field ?? ""}`;
+    const base = `${keyPrefix}-${r.row}-${r.code ?? ""}-${r.fieldLabel ?? r.field ?? ""}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
     return `${base}-${n}`;

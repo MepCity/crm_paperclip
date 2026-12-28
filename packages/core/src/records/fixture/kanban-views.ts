@@ -1,4 +1,4 @@
-import { errorText, NotFoundError, ValidationError } from "../../errors";
+import { errorText, type FieldErrorInput, NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { ModuleMetadata } from "../contract";
 import {
@@ -76,33 +76,37 @@ function validate(
   input: KanbanViewInput,
   siblings: readonly KanbanView[],
 ): KanbanViewInput & { sharedTo: KanbanSharedTo } {
-  const errors: Record<string, string[]> = {};
+  const errors: FieldErrorInput = {};
   const fieldOf = (name: string) => metadata.fields.find((field) => field.apiName === name);
   const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (!name) errors.name = ["Enter a name."];
+  if (!name) errors.name = [errorText("enterName", "Enter a name.")];
   else if (siblings.some((view) => view.name.toLowerCase() === name.toLowerCase()))
-    errors.name = ["A view with this name already exists."];
+    errors.name = [errorText("viewNameTaken", "A view with this name already exists.")];
   const categorize = fieldOf(input.categorizeBy);
   if (categorize?.dataType !== "picklist")
-    errors.categorizeBy = ["Choose a single-select picklist field."];
+    errors.categorizeBy = [
+      errorText("chooseSinglePicklist", "Choose a single-select picklist field."),
+    ];
   if (input.aggregateBy !== null) {
     const aggregate = fieldOf(input.aggregateBy);
     if (!aggregate || !NUMERIC_TYPES.has(aggregate.dataType))
-      errors.aggregateBy = ["Choose a currency or number field."];
+      errors.aggregateBy = [errorText("chooseNumericField", "Choose a currency or number field.")];
   }
   if (!(KANBAN_HEADER_STYLES as readonly string[]).includes(input.headerStyle))
-    errors.headerStyle = ["Choose a supported header style."];
+    errors.headerStyle = [errorText("chooseHeaderStyle", "Choose a supported header style.")];
   const fields = Array.isArray(input.fields) ? input.fields : [];
-  if (!fields.length) errors.fields = ["Choose at least one field."];
+  if (!fields.length)
+    errors.fields = [errorText("chooseAtLeastOneField", "Choose at least one field.")];
   else if (fields.some((field) => !fieldOf(field)))
-    errors.fields = ["Choose known field API names."];
-  else if (new Set(fields).size !== fields.length) errors.fields = ["Choose each field once."];
+    errors.fields = [errorText("knownFields", "Choose known field API names.")];
+  else if (new Set(fields).size !== fields.length)
+    errors.fields = [errorText("chooseFieldOnce", "Choose each field once.")];
   else if (!fields.includes(displayNameField))
-    errors.fields = ["The record name field must be on the card."];
+    errors.fields = [errorText("cardNeedsName", "The record name field must be on the card.")];
   if (Object.keys(errors).length) throw new ValidationError(errors);
   const sharedTo = input.sharedTo ?? "only_me";
   if (!(KANBAN_SHARE_TARGETS as readonly string[]).includes(sharedTo))
-    errors.sharedTo = ["Choose who can see this view."];
+    errors.sharedTo = [errorText("chooseViewAudience", "Choose who can see this view.")];
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return {
     sharedTo,

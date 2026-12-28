@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { AppError, ValidationError } from "../errors";
+import { DOTTED_DAY_FIRST_FORMAT } from "../format";
 import type { FieldDefinition, ModuleMetadata } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import type { OrgContext } from "../tenancy/types";
@@ -728,6 +730,57 @@ describe("importRows", () => {
     ).rejects.toMatchObject(error);
     const { id } = await records.create("Contacts", { Last_Name: "Ordinary" });
     await expect(records.update("Contacts", id, fields)).rejects.toMatchObject(error);
+  });
+
+  it("reports the field for duplicate and oversized values without importing either row", async () => {
+    const context = { ...ctx, orgId: randomUUID() };
+    const store = createFixtureRecordService(context);
+    await addTestFields(context, "Contacts", [
+      {
+        ...fieldBase,
+        apiName: "External_Key",
+        label: "External code",
+        dataType: "text",
+        unique: true,
+        maxLength: 20,
+      },
+      {
+        ...fieldBase,
+        apiName: "Quoted_Budget",
+        label: "Quoted budget",
+        dataType: "currency",
+        maxLength: 16,
+      },
+    ]);
+    await store.create("Contacts", { Last_Name: "Stored", External_Key: "taken" });
+    const columns = ["Last_Name", "External_Key", "Quoted_Budget"];
+    const file = upload(columns, [
+      ["Duplicate", "taken", "12,5"],
+      ["Oversized", "separate", "999999999999999999999999,99"],
+    ]);
+    const config = settings({ mapping: columns.map((field, column) => ({ field, column })) });
+    const job = newJob();
+    await importRows(
+      context,
+      store,
+      { ...deps, numberFormat: async () => DOTTED_DAY_FIRST_FORMAT },
+      file,
+      config,
+      await store.getModule("Contacts"),
+      null,
+      job,
+    );
+    expect(job.counts.created).toBe(0);
+    expect(job.rows).toEqual([
+      {
+        row: 2,
+        outcome: "error",
+        code: "already_exists",
+        field: "External_Key",
+        fieldLabel: "External code",
+      },
+      { row: 3, outcome: "error", code: "number_too_large", field: "Quoted_Budget" },
+    ]);
   });
 
   it("creates, updates, skips and reports row errors", async () => {

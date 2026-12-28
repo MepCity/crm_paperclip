@@ -23,6 +23,7 @@ import {
   subformRows,
 } from "@crm/core/records";
 import { parseDates } from "@crm/core/records/booking";
+import { historyDurationDigits } from "@crm/core/records/picklist-history";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { translator } from "@/i18n/catalogs";
 import { amountCurrencyCode } from "./record-format";
@@ -124,7 +125,7 @@ export function valueText(
 
   // Typed integers and decimals carry no group sign.
   if ((field.dataType === "integer" || field.dataType === "double") && typeof value === "number") {
-    const number = formatNumberInput(value, format);
+    const number = formatNumberInput(value, format, historyDurationDigits(field));
     if (!field.percent) return number;
     return format.language === "tr" ? `%${number}` : `${number}%`;
   }

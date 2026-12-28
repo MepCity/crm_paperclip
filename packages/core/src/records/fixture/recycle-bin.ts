@@ -152,14 +152,18 @@ function deletedOnRange(
       (typeof value.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.time)))
   )
     throw new ValidationError({
-      deletedOn: ["Choose a valid date (YYYY-MM-DD) and time (HH:mm)."],
+      deletedOn: [
+        errorText("recycleDateTime", "Choose a valid date (YYYY-MM-DD) and time (HH:mm)."),
+      ],
     });
   const start =
     value.time === undefined
       ? startOfZonedDay(value.date, timeZone)
       : (zonedDateTimeToInstant(value.date, value.time, timeZone)?.getTime() ?? Number.NaN);
   if (!Number.isFinite(start))
-    throw new ValidationError({ deletedOn: ["Choose a valid calendar date (YYYY-MM-DD)."] });
+    throw new ValidationError({
+      deletedOn: [errorText("recycleDate", "Choose a valid calendar date (YYYY-MM-DD).")],
+    });
   return [
     start,
     value.time === undefined ? startOfZonedDay(addDays(value.date, 1), timeZone) : start + 60_000,
@@ -268,7 +272,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
         (query.deletedBy !== undefined && typeof query.deletedBy !== "string") ||
         (query.deletedByContains !== undefined && typeof query.deletedByContains !== "string")
       )
-        throw new ValidationError({ query: ["Choose valid search values."] });
+        throw new ValidationError({
+          query: [errorText("validSearchValues", "Choose valid search values.")],
+        });
       const related = (id: string) =>
         manifests()
           .get(id)
@@ -348,7 +354,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             const store = moduleStore(ref.module);
             const record = store.deletedRecords?.get(ref.id);
             if (!record || store.records.has(ref.id))
-              throw new ValidationError({ id: ["The record cannot be restored."] });
+              throw new ValidationError({
+                id: [errorText("cannotRestoreRecord", "The record cannot be restored.")],
+              });
             store.records.set(ref.id, record);
             restored.push({ module: ref.module, record });
           }
@@ -380,7 +388,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
               assertUniqueFieldValues([field], store.records.values());
             } catch {
               throw new ValidationError({
-                [seen(module, field.apiName)]: ["This value is already in use."],
+                [seen(module, field.apiName)]: [
+                  errorText("uniqueValue", "This value is already in use."),
+                ],
               });
             }
           }
@@ -395,7 +405,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
               );
               if (keys.has(key))
                 throw new ValidationError({
-                  [fields[0] ?? "id"]: ["This relationship already exists."],
+                  [fields[0] ?? "id"]: [
+                    errorText("relationshipExists", "This relationship already exists."),
+                  ],
                 });
               keys.add(key);
             }

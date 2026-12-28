@@ -88,3 +88,19 @@ test.each([0, 1.234, 1234.565, 2500, 0.1, -12.5, 1234567.89, 0.000001234, 41.008
     expect(read(formatNumberInput(value, EN), EN)).toBe(value);
   },
 );
+
+test("rejects changed significant digits and honors the field's digit limit", () => {
+  expect(read("999999999999999999999999,99", TR, 2)).toBe("tooLarge");
+  expect(read("1000000000000000,01", TR, 2)).toBe("tooLarge");
+  expect(read("0,123456789012345678", TR, 9)).toBe("tooLarge");
+  expect(read("90000000000000,25", TR, 2)).toBe(90000000000000.25);
+  expect(read("0001,25000", TR, 2)).toBe(1.25);
+  expect(parseNumberInput("123,45", TR, { maximumDigits: 4 })).toEqual({
+    kind: "invalid",
+    reason: "tooLarge",
+  });
+  expect(parseNumberInput("9007199254740992", TR, { integer: true })).toEqual({
+    kind: "invalid",
+    reason: "tooLarge",
+  });
+});

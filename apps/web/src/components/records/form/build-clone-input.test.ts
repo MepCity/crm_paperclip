@@ -1,6 +1,6 @@
 import type { FieldDefinition, ModuleMetadata, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { buildCloneInput } from "./build-clone-input";
 
 function field(apiName: string, options: Partial<FieldDefinition> = {}): FieldDefinition {
@@ -97,5 +97,22 @@ describe("buildCloneInput", () => {
     });
     expect(result.Created_By).toBeUndefined();
     expect(result.Record_Image).toBeUndefined();
+  });
+});
+
+test("unique values start empty in a copy, including fields with defaults", () => {
+  const metadata = {
+    ...syntheticMetadata,
+    fields: [
+      ...syntheticMetadata.fields,
+      field("Record_Key", { unique: true, defaultValue: "Default" }),
+      field("Generated_Key", { unique: true, readOnly: true }),
+    ],
+  };
+  expect(
+    buildCloneInput(metadata, { Company: "Example", Record_Key: "Original", Generated_Key: "123" }),
+  ).toEqual({
+    Company: "Example",
+    Record_Key: null,
   });
 });

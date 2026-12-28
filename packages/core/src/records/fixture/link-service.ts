@@ -60,7 +60,13 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
     const ids = [...new Set(relatedIds)];
     if (ids.length < 1 || ids.length > MAX_IDS)
       throw new ValidationError(
-        { ids: [`Choose between 1 and ${MAX_IDS} records.`] },
+        {
+          ids: [
+            errorText("linkRecordCount", `Choose between 1 and ${MAX_IDS} records.`, {
+              max: MAX_IDS,
+            }),
+          ],
+        },
         undefined,
         "limit",
       );
@@ -103,7 +109,13 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
     connectable(module, ...others.map((other) => other.module));
     if (others.length < 1 || others.length > MAX_IDS)
       throw new ValidationError(
-        { ids: [`Choose between 1 and ${MAX_IDS} records.`] },
+        {
+          ids: [
+            errorText("linkRecordCount", `Choose between 1 and ${MAX_IDS} records.`, {
+              max: MAX_IDS,
+            }),
+          ],
+        },
         undefined,
         "limit",
       );

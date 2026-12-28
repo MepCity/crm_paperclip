@@ -19,11 +19,13 @@ export interface DecimalFieldProps
   errorMessage?: string;
   /** Most decimals the field keeps; more than that is an error, never a silent rounding. */
   maximumFractionDigits?: number;
+  maximumDigits?: number | undefined;
   minValue?: number;
   maxValue?: number;
 }
 
 interface DecimalEntryOptions {
+  maximumDigits?: number | undefined;
   value: DecimalValue;
   onChange: (value: DecimalValue) => void;
   maximumFractionDigits?: number;
@@ -36,6 +38,7 @@ function useDecimalEntry({
   value,
   onChange,
   maximumFractionDigits,
+  maximumDigits,
   minValue,
   maxValue,
 }: DecimalEntryOptions) {
@@ -55,14 +58,14 @@ function useDecimalEntry({
     setTouched(false);
   }
 
-  function read(next: string): DecimalValue {
-    const parsed = parseNumberInput(next, format, { maximumFractionDigits });
-    if (parsed.kind === "empty") return null;
-    if (parsed.kind === "invalid") return next;
+  function read(next: string) {
+    const parsed = parseNumberInput(next, format, { maximumFractionDigits, maximumDigits });
+    if (parsed.kind === "empty") return { value: null };
+    if (parsed.kind === "invalid") return { value: next, reason: parsed.reason };
     const outside =
       (minValue !== undefined && parsed.value < minValue) ||
       (maxValue !== undefined && parsed.value > maxValue);
-    return outside ? next : parsed.value;
+    return outside ? { value: next, reason: "range" } : { value: parsed.value };
   }
 
   function step(by: 1 | -1) {
@@ -74,14 +77,16 @@ function useDecimalEntry({
     onChange(kept);
   }
 
+  const problem = touched && typeof draft.value === "string" ? read(text).reason : undefined;
   return {
     text,
     value: draft.value,
     touched,
-    wrong: touched && typeof read(text) === "string",
+    wrong: problem !== undefined,
+    tooLarge: problem === "tooLarge",
     step,
     type(next: string) {
-      const entry = read(next);
+      const { value: entry } = read(next);
       setDraft({ text: next, value: entry });
       if (typeof entry !== "string") setTouched(false);
       onChange(entry);
@@ -105,6 +110,7 @@ export function DecimalField({
   onBlur,
   onKeyDown,
   maximumFractionDigits,
+  maximumDigits,
   minValue,
   maxValue,
   isInvalid,
@@ -112,7 +118,14 @@ export function DecimalField({
   ...props
 }: DecimalFieldProps) {
   const t = useUiTranslations();
-  const entry = useDecimalEntry({ value, onChange, maximumFractionDigits, minValue, maxValue });
+  const entry = useDecimalEntry({
+    value,
+    onChange,
+    maximumFractionDigits,
+    maximumDigits,
+    minValue,
+    maxValue,
+  });
   return (
     <TextField
       inputMode="decimal"
@@ -121,7 +134,11 @@ export function DecimalField({
       isInvalid={Boolean(isInvalid) || entry.wrong}
       errorMessage={
         errorMessage ??
-        (entry.wrong ? t("records.form.fieldInvalid", { field: props.label }) : undefined)
+        (entry.tooLarge
+          ? t("serverErrors.messages.numberTooLarge")
+          : entry.wrong
+            ? t("records.form.fieldInvalid", { field: props.label })
+            : undefined)
       }
       onChange={entry.type}
       onKeyDown={(event) => {
@@ -153,6 +170,7 @@ export function DecimalInput({
   value,
   onChange,
   maximumFractionDigits,
+  maximumDigits,
   minValue,
   maxValue,
   label,
@@ -161,7 +179,14 @@ export function DecimalInput({
 }: DecimalInputProps) {
   const t = useUiTranslations();
   const errorId = useId();
-  const entry = useDecimalEntry({ value, onChange, maximumFractionDigits, minValue, maxValue });
+  const entry = useDecimalEntry({
+    value,
+    onChange,
+    maximumFractionDigits,
+    maximumDigits,
+    minValue,
+    maxValue,
+  });
   const wrong = entry.wrong || (Boolean(required) && entry.touched && entry.text.trim() === "");
   return (
     <>
@@ -178,7 +203,9 @@ export function DecimalInput({
       />
       {wrong && (
         <span id={errorId} role="alert" className="text-xs text-danger">
-          {t("records.form.fieldInvalid", { field: label })}
+          {entry.tooLarge
+            ? t("serverErrors.messages.numberTooLarge")
+            : t("records.form.fieldInvalid", { field: label })}
         </span>
       )}
     </>

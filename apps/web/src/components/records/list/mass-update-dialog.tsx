@@ -13,6 +13,10 @@ import { offeredField } from "@crm/core/records/field-dependencies";
 import { compareText } from "@crm/core/text";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
+import {
+  focusInvalidField,
+  invalidControlSelector,
+} from "@/components/records/form/focus-invalid-field";
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
@@ -25,6 +29,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMassUpdate } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
+import { fieldConflict, fieldConflictSummary } from "../form/form-save-error";
 import "@/components/parts.css";
 
 export interface MassUpdateDialogProps {
@@ -56,6 +61,8 @@ export function MassUpdateDialog({
   const validationTexts = useValidationTexts();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const valueCell = useRef<HTMLDivElement>(null);
+  const focusConflict = useRef(false);
   const [selectedApiName, setSelectedApiName] = useState<string | null>(null);
   const [value, setValue] = useState<FieldValue | undefined>(undefined);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -104,6 +111,13 @@ export function MassUpdateDialog({
   const busy = massUpdate.isPending;
   const updateEnabled = Boolean(selectedField) && !busy;
 
+  useEffect(() => {
+    if (busy || !fieldError || !focusConflict.current) return;
+    focusConflict.current = false;
+    const control = valueCell.current?.querySelector<HTMLElement>(invalidControlSelector);
+    if (control) focusInvalidField(control);
+  }, [busy, fieldError]);
+
   async function submit() {
     if (!selectedField || busy) return;
     setGeneralError(null);
@@ -131,6 +145,19 @@ export function MassUpdateDialog({
       toast({ variant: "success", title: t("records.list.massUpdated") });
       onSuccess();
     } catch (error) {
+      const duplicate = fieldConflict(error);
+      if (duplicate) {
+        const label = fields.find((field) => field.apiName === duplicate.field)?.label;
+        setGeneralError(
+          fieldConflictSummary(duplicate, label, t("serverErrors.messages.uniqueValue")) ??
+            duplicate.message,
+        );
+        if (duplicate.field === selectedField.apiName) {
+          focusConflict.current = true;
+          setFieldError(duplicate.message);
+        }
+        return;
+      }
       if (error instanceof ValidationError) {
         const fieldMessages = error.fieldErrors[selectedField.apiName];
         if (fieldMessages?.length) {
@@ -197,7 +224,7 @@ export function MassUpdateDialog({
               searchLabel={t("records.chrome.search")}
             />
           </div>
-          <div className="mass-update-value-cell">
+          <div className="mass-update-value-cell" ref={valueCell}>
             {selectedField ? (
               <FieldInput
                 field={activeCurrencies(selectedField, format)}

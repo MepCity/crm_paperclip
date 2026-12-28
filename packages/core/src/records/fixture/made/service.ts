@@ -398,7 +398,9 @@ export class MadeModuleService {
     await this.assertConfigures(entries.map(({ apiName }) => apiName));
     const store = await storeOf(this.ctx, this.now);
     if (new Set(entries.map(({ apiName }) => apiName)).size !== entries.length)
-      throw new ValidationError({ modules: ["Name each module once."] });
+      throw new ValidationError({
+        modules: [errorText("eachModuleOnce", "Name each module once.")],
+      });
     await store.transact(() => {
       const current = entries.map(({ apiName }) => existing(store, apiName));
       const places = current.map(({ position }) => position).sort((a, b) => a - b);

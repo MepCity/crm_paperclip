@@ -82,7 +82,7 @@ export function ImportDetails({
                     key={`${r.fileName ?? ""}-${r.parentRow ?? ""}-${r.row}-${r.outcome}-${r.code ?? ""}-${r.field ?? ""}`}
                   >
                     <TableCell>{issueLocation(r, t)}</TableCell>
-                    <TableCell>{r.field ?? "—"}</TableCell>
+                    <TableCell>{r.fieldLabel ?? r.field ?? "—"}</TableCell>
                     <TableCell>{issueMessage(r, t, true)}</TableCell>
                   </TableRow>
                 ))}

@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import type { FieldValue, RelatedFilterModule, RelatedModuleFilter } from "./contract";
 import { isMadeModule } from "./made-modules";
 
@@ -238,12 +238,15 @@ export function relatedParentIds(parentModule: string, value: FieldValue | undef
 export function validateRelatedModules(
   value: unknown,
 ): asserts value is readonly RelatedModuleFilter[] {
-  const fail = (message = "Choose valid related-module conditions."): never => {
+  const fail = (
+    message = errorText("validRelatedConditions", "Choose valid related-module conditions."),
+  ): never => {
     throw new ValidationError({ relatedModules: [message] });
   };
   if (!Array.isArray(value)) fail();
   const rows = value as unknown[];
-  if (rows.length > MAX_RELATED_MODULE_FILTERS) fail("Send at most 3 related-module conditions.");
+  if (rows.length > MAX_RELATED_MODULE_FILTERS)
+    fail(errorText("relatedConditionLimit", "Send at most 3 related-module conditions."));
   for (const item of rows) {
     if (!item || typeof item !== "object" || Array.isArray(item)) fail();
     const entry = item as Record<string, unknown>;
@@ -254,7 +257,9 @@ export function validateRelatedModules(
     if (!Array.isArray(entry.criteria)) fail();
     const criteria = entry.criteria as unknown[];
     if (criteria.length > MAX_RELATED_MODULE_CRITERIA)
-      fail("Send at most 5 criteria per related-module condition.");
+      fail(
+        errorText("relatedCriteriaLimit", "Send at most 5 criteria per related-module condition."),
+      );
     for (const item of criteria) {
       if (!item || typeof item !== "object" || !("field" in item) || "group" in item) fail();
     }

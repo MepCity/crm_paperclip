@@ -43,7 +43,9 @@ export function applyDealRules(
   if (stage?.stage?.category !== "Closed Lost") {
     const lossReason = input.Reason_For_Loss__s;
     if (Object.hasOwn(input, "Reason_For_Loss__s") && lossReason !== null && lossReason !== "")
-      throw new ValidationError({ Reason_For_Loss__s: ["Choose a closed lost stage first."] });
+      throw new ValidationError({
+        Reason_For_Loss__s: [errorText("chooseLostStage", "Choose a closed lost stage first.")],
+      });
     fields.Reason_For_Loss__s = null;
   }
   fields.Expected_Revenue = expectedRevenue(fields.Amount, fields.Probability);

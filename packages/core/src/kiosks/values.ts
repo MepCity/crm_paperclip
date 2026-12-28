@@ -1,8 +1,8 @@
 import { criteriaTree, taskParentField } from "../automation/model";
 import type { RuleCriteria } from "../automation/pattern";
 import { mergeFields } from "../automation/records";
-import { ConflictError, errorText, isAppError } from "../errors";
-import { startOfZonedDay, zonedDay } from "../format";
+import { ConflictError, errorText, isAppError, numberTooLarge, ValidationError } from "../errors";
+import { losesNumericDigits, numberExceedsLimits, startOfZonedDay, zonedDay } from "../format";
 import { coverValue, isClosed } from "../masking/model";
 import type {
   Criteria,
@@ -315,8 +315,16 @@ export class KioskValues {
             : typeof raw === "string" && raw.trim()
               ? Number(raw)
               : Number.NaN;
+        const text = typeof raw === "string" ? raw.trim() : "";
+        const decimal = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text);
+        if (decimal && losesNumericDigits(text, number))
+          throw new ValidationError({ [to.apiName]: [numberTooLarge()] });
         if (!Number.isFinite(number)) return raw as FieldValue;
-        return to.dataType === "integer" ? Math.round(number) : number;
+        const integer = to.dataType === "integer";
+        const stored = integer ? Math.round(number) : number;
+        if (numberExceedsLimits(stored, { integer, maximumDigits: to.maxLength }))
+          throw new ValidationError({ [to.apiName]: [numberTooLarge()] });
+        return stored;
       }
       if (to.dataType === "bigint")
         return typeof raw === "string" || typeof raw === "number"

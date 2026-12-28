@@ -1,4 +1,4 @@
-import { ValidationError } from "../errors";
+import { errorText, ValidationError } from "../errors";
 import {
   addDays,
   DEFAULT_ORGANIZATION_TIME_ZONE,
@@ -77,7 +77,9 @@ export function checkedBookingPreferences(input: unknown): BookingPreferences {
   ];
   if (wrong.length)
     throw new ValidationError(
-      Object.fromEntries(wrong.map((name) => [name, ["Choose on or off."]])),
+      Object.fromEntries(
+        wrong.map((name) => [name, [errorText("chooseOnOrOff", "Choose on or off.")]]),
+      ),
     );
   const next = Object.fromEntries(names.map((name) => [name, sent[name]])) as unknown;
   const preferences = next as BookingPreferences;

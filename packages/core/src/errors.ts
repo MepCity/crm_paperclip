@@ -74,6 +74,9 @@ export function errorText(
   return values ? { key, text, values } : { key, text };
 }
 
+export const numberTooLarge = () =>
+  errorText("numberTooLarge", "This number is too large to store accurately.");
+
 /** Field messages as accepted by `ValidationError`: plain English or keyed. */
 export type FieldErrorInput = Record<string, (string | ErrorText)[]>;
 
@@ -251,11 +254,14 @@ export class ValidationError extends AppError {
   /** Keyed field messages, index-aligned with `fieldErrors`; `null` marks an unkeyed message. */
   readonly fieldErrorTexts?: Record<string, (ErrorText | null)[]>;
   readonly reason: "invalid" | "mandatory" | "limit" | "rule";
+  /** The unique field this validation error refers to. */
+  declare readonly duplicateField?: string;
 
   constructor(
     fieldErrors: FieldErrorInput,
     message: string | ErrorText = errorText("checkFields", "Check the highlighted fields."),
     reason: "invalid" | "mandatory" | "limit" | "rule" = "invalid",
+    duplicateField?: string,
   ) {
     super("validation", message);
     const plain: FieldErrors = {};
@@ -269,6 +275,7 @@ export class ValidationError extends AppError {
     this.fieldErrors = plain;
     if (keyed) this.fieldErrorTexts = texts;
     this.reason = reason;
+    if (duplicateField !== undefined) this.duplicateField = duplicateField;
   }
 }
 

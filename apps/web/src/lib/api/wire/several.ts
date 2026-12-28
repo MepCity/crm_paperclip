@@ -10,7 +10,8 @@ import type { WireWriteResult } from "./types";
 
 /** The records of a request that writes each of them with values of its own. */
 export function rowsOf(data: unknown): readonly unknown[] {
-  if (!Array.isArray(data) || !data.length) invalid("data", "Send at least one record.");
+  if (!Array.isArray(data) || !data.length)
+    invalid("data", errorText("sendAtLeastOneRecord", "Send at least one record."));
   if (data.length > MAX_RECORDS_PER_REQUEST) {
     const text = errorText(
       "apiRecordLimit",
@@ -75,7 +76,12 @@ export function checkedFields(metadata: ModuleMetadata, wanted: unknown): readon
     .map((field) => field.apiName);
   if (wanted === undefined) return possible;
   if (!Array.isArray(wanted) || wanted.some((name) => !possible.includes(name)))
-    invalid("duplicate_check_fields", `Choose from: ${possible.join(", ") || "-"}.`);
+    invalid(
+      "duplicate_check_fields",
+      errorText("chooseDuplicateFields", `Choose from: ${possible.join(", ") || "-"}.`, {
+        fields: possible.join(", ") || "-",
+      }),
+    );
   const unique = open.filter((field) => field.unique).map((field) => field.apiName);
   return [...new Set([...(wanted as string[]), ...unique])];
 }

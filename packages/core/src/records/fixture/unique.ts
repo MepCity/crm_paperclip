@@ -1,4 +1,4 @@
-import { ConflictError } from "../../errors";
+import { ConflictError, errorText } from "../../errors";
 import { foldCase } from "../../text";
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 import { indexedRowsOf, prepareIndex } from "./versioned-map";
@@ -28,7 +28,10 @@ export function assertUniqueFieldValues(
       if (key === null) continue;
       const existing = seen.get(key);
       if (existing && existing !== record.id)
-        throw new ConflictError(`${field.label} is already in use.`, field.apiName);
+        throw new ConflictError(
+          errorText("uniqueValue", `${field.label} is already in use.`),
+          field.apiName,
+        );
       seen.set(key, record.id);
     }
   }

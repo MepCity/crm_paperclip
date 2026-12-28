@@ -1,4 +1,4 @@
-import { ValidationError } from "../../errors";
+import { errorText, ValidationError } from "../../errors";
 import type { FieldDefinition, FieldValue, ModuleRecordReference, RecordData } from "../contract";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { isSubform, shownRows, subformColumns } from "../subform";
@@ -28,7 +28,12 @@ function resolveLinks(
     if (target?.getRecord(id)) return [{ module, id, name: typeof name === "string" ? name : "" }];
     if (options?.requireRegisteredTargets)
       throw new ValidationError({
-        [field.apiName]: ["Referenced record does not exist in this organization."],
+        [field.apiName]: [
+          errorText(
+            "referenceNotInOrganization",
+            "Referenced record does not exist in this organization.",
+          ),
+        ],
       });
     return [];
   });
@@ -91,14 +96,21 @@ export function resolveRecordReferences(
       typeof value.id !== "string" ||
       !acceptsFieldValue(field, value)
     )
-      throw new ValidationError({ [field.apiName]: ["Invalid record reference."] });
+      throw new ValidationError({
+        [field.apiName]: [errorText("invalidReference", "Invalid record reference.")],
+      });
     const targetModule = modules.get(value.module);
     if (!targetModule) continue;
     const target = targetModule.getRecord(value.id);
     if (!target) {
       if (options?.requireRegisteredTargets) {
         throw new ValidationError({
-          [field.apiName]: ["Referenced record does not exist in this organization."],
+          [field.apiName]: [
+            errorText(
+              "referenceNotInOrganization",
+              "Referenced record does not exist in this organization.",
+            ),
+          ],
         });
       }
       resolved[field.apiName] = null;

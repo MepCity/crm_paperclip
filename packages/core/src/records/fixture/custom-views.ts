@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { type RefusalKey, refusalText } from "../../customization/refusals";
-import { type FieldErrorInput, ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  errorText,
+  type FieldErrorInput,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { projectViewForViewer } from "../access-projection";
@@ -205,7 +211,9 @@ export function createFixtureCustomViews(
     for (const { module: name, criteria } of rows) {
       const relation = relatedFilterRelations[name];
       if (!offered.includes(name))
-        throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
+        throw new ValidationError({
+          relatedModules: [errorText("validRelatedModule", "Choose a valid related module.")],
+        });
       if (isShut(name, viewer)) throw new ForbiddenError(undefined, "field_forbidden");
       const fields = relation.outside ? emailFilterFields : moduleOf(relation.module).fields;
       const byName = new Map(fields.map((field) => [field.apiName, field]));

@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "../errors";
+import { errorText, NotFoundError, ValidationError } from "../errors";
 import { findsText } from "../text";
 import type { Criteria, FieldDefinition, FieldValue, RecordData, SortSpec } from "./contract";
 import { isJsonObject } from "./json";
@@ -258,7 +258,13 @@ export function evaluatePortalSelect(
     query.perPage < 1 ||
     query.perPage > PORTAL_MAX_PER_PAGE
   )
-    throw new ValidationError({ perPage: [`Choose 1 to ${PORTAL_MAX_PER_PAGE} records.`] });
+    throw new ValidationError({
+      perPage: [
+        errorText("portalRecordCount", `Choose 1 to ${PORTAL_MAX_PER_PAGE} records.`, {
+          max: PORTAL_MAX_PER_PAGE,
+        }),
+      ],
+    });
   const bindings = bind(source, contactId, contactModule);
   const fieldMap = source.fields(query.module);
   const projected = new Map(

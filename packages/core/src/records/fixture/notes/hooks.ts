@@ -1,4 +1,4 @@
-import { type FieldErrors, ValidationError } from "../../../errors";
+import { errorText, type FieldErrorInput, ValidationError } from "../../../errors";
 import type { FieldValue, ModuleRecordReference } from "../../contract";
 import { isNoteParent } from "../../delete-cascade";
 import { sanitizeNoteHtml } from "../../note-html";
@@ -19,20 +19,25 @@ function parentReference(value: FieldValue | undefined): ModuleRecordReference |
 
 export const notesHooks: FixtureModuleHooks = {
   applyRules(fields, _input, previous, ctx) {
-    const errors: FieldErrors = {};
+    const errors: FieldErrorInput = {};
     const parent = parentReference(fields.Parent_Id);
     if (!parent || !isNoteParent(parent.module)) {
-      errors.Parent_Id = ["Choose a supported parent record."];
+      errors.Parent_Id = [errorText("supportedParent", "Choose a supported parent record.")];
     } else if (
       !ctx.registeredModules.includes(parent.module) ||
       !ctx.moduleStore(parent.module).records.has(parent.id)
     ) {
-      errors.Parent_Id = ["Referenced record does not exist in this organization."];
+      errors.Parent_Id = [
+        errorText(
+          "referenceNotInOrganization",
+          "Referenced record does not exist in this organization.",
+        ),
+      ];
     }
     // Interim: reparenting has not been researched; retain the original binding.
     const oldParent = previous && parentReference(previous.Parent_Id);
     if (previous && (parent?.module !== oldParent?.module || parent?.id !== oldParent?.id)) {
-      errors.Parent_Id = ["The note parent cannot be changed."];
+      errors.Parent_Id = [errorText("fixedNoteParent", "The note parent cannot be changed.")];
     }
     for (const [field, limit] of [
       ["Note_Title", 120],
@@ -40,7 +45,7 @@ export const notesHooks: FixtureModuleHooks = {
     ] as const) {
       // Count the stored content, including any HTML markup.
       if (typeof fields[field] === "string" && fields[field].length > limit) {
-        errors[field] = ["Value is too long."];
+        errors[field] = [errorText("valueTooLong", "Value is too long.")];
       }
     }
     // Stored markup is cleaned by the same allowlist the editor and display use.

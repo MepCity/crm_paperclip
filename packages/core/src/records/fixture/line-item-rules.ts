@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
+import { errorText, type FieldErrorInput, numberTooLarge, ValidationError } from "../../errors";
+import { numberExceedsLimits } from "../../format";
 import type { FieldValue, JsonObject } from "../contract";
 import { applyPriceRules } from "../cpq/apply";
 import { isPriceField } from "../cpq/model";
@@ -39,10 +40,17 @@ function toReference(ref: unknown, module: string, key: string, known: Known): R
   if (ref === null || ref === undefined) return null;
   // A row's lookup has one target module, so the caller need not name it.
   if (!isObject(ref) || (ref.module ?? module) !== module || typeof ref.id !== "string")
-    throw new ValidationError({ [key]: ["Invalid record reference."] });
+    throw new ValidationError({
+      [key]: [errorText("invalidReference", "Invalid record reference.")],
+    });
   if (!known.has(ref.id))
     throw new ValidationError({
-      [key]: ["Referenced record does not exist in this organization."],
+      [key]: [
+        errorText(
+          "referenceNotInOrganization",
+          "Referenced record does not exist in this organization.",
+        ),
+      ],
     });
   // The row shows the record's own name; a caller that sends only the id gets it too.
   const name = known.name(ref.id) ?? (typeof ref.name === "string" ? ref.name : undefined);
@@ -54,9 +62,13 @@ function toItem(
   index: number,
   itemsField: string,
   known: Readonly<Record<"Products" | "Price_Books", Known>>,
+  previous?: Stored,
 ): LineItemInput {
   const key = (field: string) => `${itemsField}[${index}].${field}`;
-  if (!isObject(raw)) throw new ValidationError({ [itemsField]: ["Invalid line item."] });
+  if (!isObject(raw))
+    throw new ValidationError({
+      [itemsField]: [errorText("invalidLineItem", "Invalid line item.")],
+    });
   const product = toReference(raw.Product_Name, "Products", key("Product_Name"), known.Products);
   const priceBook = toReference(
     raw.Price_Book_Name,
@@ -67,7 +79,10 @@ function toItem(
   const num = (field: string): number | null | undefined => {
     const value = raw[field];
     if (value === undefined || value === null) return value as null | undefined;
-    if (typeof value !== "number") throw new ValidationError({ [key(field)]: ["Enter a number."] });
+    if (typeof value !== "number")
+      throw new ValidationError({ [key(field)]: [errorText("enterNumber", "Enter a number.")] });
+    if (previous?.[field] !== value && numberExceedsLimits(value))
+      throw new ValidationError({ [key(field)]: [numberTooLarge()] });
     return value;
   };
   const taxes = raw.Line_Tax;
@@ -296,7 +311,16 @@ export function lineItemRules(
       Products: known("Products", "Product_Name", "Product_Name"),
       Price_Books: known("Price_Books", "Price_Book_Name", "Price_Book_Name"),
     };
-    const checked = rows.map((row, index) => toItem(row, index, itemsField, references));
+    const previousById = new Map(previousRows.map((row) => [row.id, row]));
+    const checked = rows.map((row, index) =>
+      toItem(
+        row,
+        index,
+        itemsField,
+        references,
+        isObject(row) ? previousById.get(row.id as string) : undefined,
+      ),
+    );
     // A conversion keeps the order of its source, so its rows match one to one.
     const kept = (item: LineItemInput, index: number): readonly StoredLine[] => {
       if (ctx.copiedLines) return copied.slice(index, index + 1);
