@@ -11,6 +11,9 @@ test("the dialog slides from the top and stops blocking input when it closes", a
     document.addEventListener("animationstart", (event) => {
       const target = event.target as HTMLElement;
       target.dataset.startedAnimation = event.animationName;
+      // The closing panel is gone within a moment, so what it did is kept on the page.
+      if (target.matches(".crm-dialog-content > div[data-exiting]"))
+        document.body.dataset.exitAnimation = event.animationName;
     });
   });
 
@@ -29,9 +32,8 @@ test("the dialog slides from the top and stops blocking input when it closes", a
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
-  const exitingPanel = page.locator(".crm-dialog-content > div[data-exiting]");
-  await expect(exitingPanel).toHaveAttribute("data-started-animation", "dialog-slide-out");
-  await expect(exitingPanel).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-exit-animation", "dialog-slide-out");
+  await expect(page.locator(".crm-dialog-content > div[data-exiting]")).toHaveCount(0);
 });
 
 test("menus reveal their height and selection lists open without an animation", async ({
@@ -83,12 +85,18 @@ test("the shared controls animate after interaction and respect both motion sett
 
   const tabs = page.getByRole("tablist", { name: "Record views", exact: true });
   await expect(tabs).not.toHaveAttribute("data-pill-sliding", "");
+  // The slide is over within a moment, so that it happened is kept on the page.
+  await tabs.evaluate((list) => {
+    new MutationObserver(() => {
+      if (list.hasAttribute("data-pill-sliding")) document.body.dataset.pillSlid = "";
+    }).observe(list, { attributeFilter: ["data-pill-sliding"] });
+  });
   await tabs.getByRole("tab", { name: "Timeline" }).click();
   await expect(tabs.getByRole("tab", { name: "Timeline" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(tabs).toHaveAttribute("data-pill-sliding", "");
+  await expect(page.locator("body")).toHaveAttribute("data-pill-slid", "");
   await expect(tabs).not.toHaveAttribute("data-pill-sliding", "");
 
   const tooltipTrigger = page.getByRole("button", { name: "Account owner", exact: true });
