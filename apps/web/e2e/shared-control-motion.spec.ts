@@ -41,11 +41,14 @@ test("menus reveal their height and selection lists open without an animation", 
 }) => {
   await openGallery(page);
   await page.evaluate(() => {
-    document.addEventListener("animationstart", (event) => {
-      if (event.animationName === "menu-open" && event.target instanceof HTMLElement) {
-        event.target.dataset.openDuration = getComputedStyle(event.target).animationDuration;
-      }
-    });
+    // Read as soon as the menu is in the page: on a slow machine the short motion is already
+    // over when its start event arrives.
+    new MutationObserver(() => {
+      const box = document.querySelector('[role="menu"]')?.parentElement;
+      if (!box || box.dataset.openDuration) return;
+      const { animationName, animationDuration } = getComputedStyle(box);
+      if (animationName === "menu-open") box.dataset.openDuration = animationDuration;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
   });
   await page.getByRole("button", { name: "Options", exact: true }).click();
   const menu = page.getByRole("menu");
